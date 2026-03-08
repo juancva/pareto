@@ -43,3 +43,6 @@ next-env.d.ts
 
 # MCP config (contains API keys)
 .mcp.json
+
+# Hookify local rules (project-specific, not for sharing)
+.claude/hookify.*.local.md
