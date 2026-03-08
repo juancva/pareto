@@ -1,0 +1,87 @@
+# Platform-first UI
+
+Check existing platform components before building custom.
+Adapt the look, don't reinvent the wheel.
+
+## Lookup Order
+
+1. **Platform component library** — check your platform's pre-built blocks first (e.g., Supabase UI for auth flows, realtime, file uploads)
+2. **shadcn/ui** — general UI primitives (buttons, forms, dialogs, tables)
+3. **Radix UI** — headless components (already used by shadcn)
+4. **Custom** — only when nothing above fits
+
+## Supabase UI Blocks (use before building custom)
+
+| Block | Use case |
+|-------|----------|
+| Password-Based Auth | Login/signup forms |
+| Social Auth | OAuth provider buttons |
+| File Dropzone | File upload areas |
+| Current User Avatar | User profile images |
+| Realtime Chat | Chat features |
+| Realtime Cursors | Collaborative editing |
+| Realtime Avatar Stack | Online presence |
+| Infinite Query Hook | Feeds, timelines |
+
+## Extending Components (Without Creating Chaos)
+
+```tsx
+// GOOD: Use shadcn's variant system — one Button, multiple looks
+<Button variant="default">Primary</Button>
+<Button variant="outline">Secondary</Button>
+<Button variant="destructive">Delete</Button>
+<Button size="sm">Small</Button>
+
+// BAD: Creating separate components
+<PrimaryButton />
+<SecondaryButton />
+<DeleteButton />
+<SmallButton />
+```
+
+### When to Create a Custom Component
+
+```
+Ask yourself:
+1. Does shadcn have something similar? → Use it, customize via className
+2. Is this a new variant? → Add variant to existing component
+3. Is this completely unique? → Create custom, but use Radix primitives
+
+Custom component rules:
+- Must accept className prop (composable)
+- Must forward ref (works with form libraries)
+- Must use project's design tokens (not hardcoded colors)
+- Document with a Storybook story or usage example
+```
+
+### Preventing Component Drift
+
+| Problem | Solution |
+|---------|----------|
+| 5 different button styles | Use variants: `variant="primary"`, `variant="ghost"` |
+| Copy-pasted component with tweaks | Extend via props/className, don't copy |
+| Inconsistent spacing | Use Tailwind spacing scale (p-4, gap-6), not arbitrary values |
+| Hard-coded colors | Use CSS variables from theme (`text-primary`, `bg-muted`) |
+
+## Rules
+
+- Always adapt blocks to project design system (colors, spacing, typography)
+- **Auto-focus the first input** when a page, modal, or form opens:
+  ```tsx
+  // React Hook Form: autoFocus on first field
+  <Input autoFocus {...form.register('name')} />
+
+  // Sheet/Dialog: use onOpenAutoFocus
+  <DialogContent onOpenAutoFocus={(e) => {
+    e.preventDefault(); // prevent default focus, target specific input
+    document.getElementById('first-input')?.focus();
+  }}>
+  ```
+- Never use default/unstyled blocks in production
+- AI agent should check Supabase UI + shadcn before proposing custom components
+- **Variants over new components** — add a prop, don't create a new file
+- **className must be passable** — every component accepts className for overrides
+- **Theme tokens over hard-coded values** — `text-primary` not `text-blue-500`
+- **One source of truth** — if Figma says "Button/Primary", code has `<Button variant="default">`
+
+Ref: https://supabase.com/ui

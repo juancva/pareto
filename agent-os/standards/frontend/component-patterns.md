@@ -1,0 +1,114 @@
+# Component Patterns
+
+Standards for building React components in this project (Next.js + shadcn/ui).
+
+## Named exports — always
+
+```tsx
+// GOOD
+export function LoginForm() { ... }
+
+// BAD — makes refactoring harder
+export default function LoginForm() { ... }
+```
+
+Exception: `page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx` — Next.js requires default exports.
+
+## Extensible component signature (shadcn pattern)
+
+```tsx
+// GOOD — extensible, accepts className and all HTML div props
+export function MyCard({
+  className,
+  ...props
+}: React.ComponentPropsWithoutRef<"div">) {
+  return <div className={cn("rounded-lg border", className)} {...props} />;
+}
+
+// BAD — locks out HTML attributes
+export function MyCard({ title }: { title: string }) { ... }
+```
+
+## Always use cn() for className
+
+```tsx
+import { cn } from "@/lib/utils";
+
+// GOOD — merges and dedupes Tailwind classes properly
+<div className={cn("flex flex-col gap-4", isLoading && "opacity-50", className)} />
+
+// BAD — Tailwind class conflicts won't resolve
+<div className={`flex flex-col gap-4 ${className}`} />
+```
+
+## Async Server Components need Suspense
+
+```tsx
+// GOOD — Suspense boundary prevents the parent from blocking
+<Suspense fallback={<div>Loading...</div>}>
+  <AuthButton />   {/* async server component */}
+</Suspense>
+
+// BAD — the entire page waits for AuthButton to resolve
+<AuthButton />
+```
+
+## Theme-dependent components need mounted state
+
+```tsx
+"use client";
+import { useTheme } from "next-themes";
+
+export function ThemeIcon() {
+  const [mounted, setMounted] = useState(false);
+  const { theme } = useTheme();
+
+  useEffect(() => { setMounted(true); }, []);
+  if (!mounted) return null; // render nothing on server
+
+  return theme === "dark" ? <Moon /> : <Sun />;
+}
+```
+
+## When to split a component
+
+| Signal | Action |
+|--------|--------|
+| Component > 150 lines | Split into smaller pieces |
+| > 3 responsibilities (fetch + transform + render + validate) | Extract hooks/sub-components |
+| Same UI pattern used 2+ places | Extract reusable component |
+| > 5 primitive props | Group into object prop or compose |
+
+## Prop drilling
+
+```tsx
+// BAD: prop drilling through 3+ levels
+<Page user={user}>
+  <Sidebar user={user}>
+    <UserMenu user={user}>  {/* 3 levels deep = too much */}
+
+// GOOD: Context or composition
+<UserProvider value={user}>
+  <Page>
+    <Sidebar>
+      <UserMenu />  {/* reads from context */}
+
+// ALSO GOOD: composition pattern (children)
+<Page>
+  <Sidebar>
+    <UserMenu user={user} />  {/* passed directly, no drilling */}
+```
+
+- Prop drilling OK for 1-2 levels
+- At 3+ levels → use Context, composition, or restructure
+
+## Rules
+
+- **Named exports** for all components (except Next.js file conventions)
+- **`ComponentPropsWithoutRef`** for wrapper components
+- **`cn()`** for all className merging — never template literals
+- **Suspense** for async server components
+- **No business logic in presentational components** — container fetches data, passes clean props to UI
+- **Shared components** in `src/components/`, feature-specific in `src/features/[name]/components/`
+- See also: `useEffect-discipline` for when hooks need extraction
+- See also: `react-anti-patterns` for common AI-generated component bugs

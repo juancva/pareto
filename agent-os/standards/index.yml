@@ -1,0 +1,207 @@
+# Agent OS Standards Index
+
+database:
+  audit-fields:
+    description: "6 audit columns (created_at/by, updated_at/by, deleted_at/by), trigger for updated_at"
+  batch-operation-limits:
+    description: "Cap DELETE/INSERT at 2000 rows per batch to avoid locks and timeouts"
+  column-type-decisions:
+    description: "Timestamps over booleans, TEXT + CHECK over ENUMs, column type selection rules"
+  event-logging:
+    description: "Three tables for three purposes: analytics, security, debugging"
+  fk-strategy:
+    description: "Every FK needs an explicit ON DELETE decision (CASCADE/RESTRICT/SET NULL)"
+  idempotency-and-dedup:
+    description: "Every mutation must be safe to retry — idempotency keys, slug generation, dedup"
+  indexes-optimization-pragmatic:
+    description: "Add indexes when queries are slow, not preemptively — measure before optimizing"
+  migration-safety:
+    description: "Classify every migration by risk (safe/caution/dangerous) before executing"
+  naming-data-model:
+    description: "Plural snake_case tables, snake_case fields, {entity}_id, is_/has_ booleans, _at timestamps"
+  query-anti-patterns:
+    description: "Common AI-generated query mistakes that kill performance (SELECT *, N+1, missing indexes)"
+  search-progressive-upgrade:
+    description: "Start with ILIKE, upgrade to tsvector/trigram when performance demands it"
+  soft-deletes:
+    description: "Never hard-delete records — set deleted_at timestamp, filter in queries and RLS"
+  validation-defense-in-depth:
+    description: "Never rely solely on app-layer validation — CHECK constraints, RLS, and Zod together"
+
+frontend:
+  accessibility-baseline:
+    description: "Semantic HTML, ARIA labels, keyboard navigation, color contrast, form a11y"
+  async-ui-states:
+    description: "Every async operation needs 4 states: loading, error, empty, success"
+  client-rate-limiting:
+    description: "Debounce search inputs, throttle scroll handlers, prevent spam clicks"
+  component-patterns:
+    description: "Named exports, cn() usage, ComponentPropsWithoutRef, Suspense, when to split, prop drilling"
+  error-boundary-strategy:
+    description: "3 levels of error boundaries: app-level, route-level, component-level"
+  feature-flag-lifecycle:
+    description: "Flag lifecycle: create → dev-only → scheduled → active → deprecated → removed"
+  form-patterns:
+    description: "react-hook-form + Zod shared schema, error display, submit states, multi-step forms"
+  graceful-degradation:
+    description: "When something breaks, show something useful — fallbacks for every failure mode"
+  interactive-states:
+    description: "Hover, focus, active, disabled states for all interactive elements"
+  modal-sheet-drawer-patterns:
+    description: "When to use which overlay, portal handling, avoiding removeChild crash"
+  pagination:
+    description: "Server-side pagination by default, cursor-based for large datasets"
+  performance-basics:
+    description: "Measure first, memoize with reason, import specific, lazy-load routes"
+  platform-first-ui:
+    description: "Check Supabase UI and shadcn for existing components before building custom"
+  react-19-forms:
+    description: "useActionState, useFormStatus, useOptimistic — React 19 form hooks"
+  react-anti-patterns:
+    description: "7 common AI-generated React bugs: stale closures, missing keys, effect loops, etc."
+  responsive-design-patterns:
+    description: "Mobile-first Tailwind breakpoints, test on real devices, responsive images"
+  seo-basics:
+    description: "Meta tags per page, generateMetadata, sitemap.ts, robots.ts for public pages"
+  state-management:
+    description: "Decision tree: URL state vs React state vs context vs React Query vs Zustand"
+  tailwind-design-tokens:
+    description: "Semantic CSS variable tokens (bg-background, text-foreground), dark mode, adding colors"
+  theme-dark-mode:
+    description: "CSS variables + next-themes + shadcn — theme switching without hydration mismatch"
+  toast-notification-system:
+    description: "One toast system, global provider, consistent patterns for success/error/info"
+  typography-spacing-system:
+    description: "Consistent font sizes, weights, and spacing scale across the app"
+  useEffect-discipline:
+    description: "useEffect is for side effects only — not for derived state, not for data fetching"
+
+global:
+  ai-assisted-testing:
+    description: "AI generates tests, human approves — 3-layer stack (Vitest + Playwright + autonomous QA)"
+  ai-balance:
+    description: "Standards are guidelines with context, not absolute laws — when to relax rules"
+  ai-code-review-checklist:
+    description: "6 AI slop patterns to catch in 3-second scan before committing AI-generated code"
+  build-process:
+    description: "Build pipeline, CI/CD configuration, environment promotion strategy"
+  documentation-structure:
+    description: "Doc file naming (kebab-case, no numbered prefixes), manifest-first navigation, frontmatter, one concern per file"
+  ci-test-gates:
+    description: "Which tests block merge (P0 unit + integration), which run post-merge (E2E)"
+  code-quality:
+    description: "KISS > YAGNI > DRY, guard clauses, RORO pattern, comment policy, anti-AI-slop checklist"
+  cookie-security:
+    description: "Never store auth tokens in localStorage — httpOnly cookies, SameSite, Secure flags"
+  data-privacy:
+    description: "Users own their data — GDPR deletion, data export, PII handling rules"
+  deployment-basics:
+    description: "Deploy often, deploy safely — environment promotion, rollback strategy, preview deploys"
+  e2e-playwright-patterns:
+    description: "Page Object Model + data-testid + fast auth for 3-5 critical Playwright flows"
+  env-management:
+    description: "t3-env + Zod build-time validation, NEXT_PUBLIC_ rules, .env.example, secrets rotation"
+  error-sanitization:
+    description: "Never log PII, secrets, or account IDs — sanitize errors at API boundaries"
+  error-taxonomy:
+    description: "Consistent error codes and response format across all API boundaries"
+  feature-development-workflow:
+    description: "Full development cycle: BUILD (DB → API → hook → component → states → tests) → REVIEW → TEST → DEPLOY → MONITOR, with DEBUG transversal"
+  git-workflow:
+    description: "Branching strategy, conventional commits, PR format, merge rules"
+  logging-observability:
+    description: "Structured JSON logging, correlation IDs, log levels — without logging PII"
+  monitoring-health-checks:
+    description: "Health check endpoint, uptime monitoring, alerts on error spikes and downtime"
+  naming-conventions:
+    description: "Use native convention of each ecosystem — camelCase JS, snake_case SQL, kebab-case files"
+  observability-developer-workflow:
+    description: "Observability integration at every dev phase: BUILD (reportError, trackEvent), REVIEW (4 sub-reviews), TEST (post-deploy PostHog check), MONITOR (incident detection), DEBUG (transversal — dev-time, review-time, production via MCP)"
+  nextjs-app-router-conventions:
+    description: "App Router file conventions, proxy.ts pattern, route groups, layouts vs templates"
+  package-management:
+    description: "Every dependency is a liability — evaluation criteria, lockfile, update strategy"
+  pre-launch-checklist:
+    description: "Complete checklist before every production deploy: infra, DB, security, Stripe, email, frontend"
+  project-structure:
+    description: "Feature-first organization, path aliases, import order, barrel export rules"
+  safe-refactoring:
+    description: "Working code > perfect code — priority matrix, strangler fig, one concern per PR"
+  security-first:
+    description: "Never trust the frontend — server-side validation, RLS, input sanitization"
+  server-actions-security:
+    description: "3 mandatory checks (auth + validation + authorization), getUser() vs getClaims(), CSRF"
+  tailwind-conventions:
+    description: "Utility-first, shadcn as component library, cn() for class merging"
+  test-data-management:
+    description: "Factory functions for test data, isolated per test, deterministic, no shared state"
+  testing-strategy:
+    description: "TDD for critical logic, 80/20 for CRUD — Vitest setup, file org, mocking, RLS testing"
+  this-project-structure:
+    description: "Where to put new files in this project (pages, components, lib), shadcn install"
+  typescript-strictness:
+    description: "strict + noUncheckedIndexedAccess, satisfies over as, Zod at system boundaries"
+
+integrations:
+  ai-provider:
+    description: "Vercel AI SDK for all LLM interactions — streaming, tool use, provider switching"
+  stripe-integration:
+    description: "Server-side first, never trust client prices, webhook verification, idempotency"
+  transactional-email:
+    description: "Send the right email at the right time — Resend/provider setup, templates, deliverability"
+
+react-query:
+  mutation-validation:
+    description: "Validate mutation inputs with Zod at system boundary — 80/20 rule for validation"
+  optimistic-updates:
+    description: "Optimistic UI only for reversible, low-risk operations with guaranteed rollback"
+  query-key-factory:
+    description: "Centralize all React Query keys in a factory object per domain"
+  request-deduplication:
+    description: "Prevent duplicate requests, race conditions, and wasted API calls"
+  staletime-tiers:
+    description: "Cache freshness per data type: real-time (0s), dynamic (30s), stable (5min), static (1hr)"
+
+supabase:
+  api-versioning:
+    description: "RPC and Edge Function versioning — evolve without breaking existing clients"
+  auth-flow:
+    description: "Auth route structure, client-side form pattern, emailRedirectTo, protected routes"
+  auth-listener-sync-only:
+    description: "NEVER use async/await inside onAuthStateChange — sync state only"
+  background-jobs-async:
+    description: "Edge Functions + pg_cron for operations > 10s — queue pattern, retry logic"
+  client-selection:
+    description: "Which of the 3 Supabase clients to use (browser vs server vs proxy), no global variables"
+  connection-pooling:
+    description: "Supabase connection limits — pooler modes, when to use direct vs pooled"
+  cors-shared-module:
+    description: "One centralized CORS module for all Edge Functions"
+  edge-function-design:
+    description: "Stateless, idempotent Edge Functions with proper HTTP status codes"
+  edge-function-organization:
+    description: "Shared code, utilities, and types across Supabase Edge Functions"
+  env-variables:
+    description: "Required Supabase env vars, NEXT_PUBLIC_ rules, PUBLISHABLE_KEY vs ANON_KEY naming"
+  payment-security:
+    description: "NEVER trust client-provided prices — server-side amount verification, webhook validation"
+  rate-limiting-tiers:
+    description: "Progressive rate limiting: start simple, upgrade as traffic grows"
+  realtime-cleanup:
+    description: "Subscribe/unsubscribe pattern, cleanup on unmount, channel naming conventions"
+  response-envelope:
+    description: "Every RPC and Edge Function returns { data, error, count? } — consistent structure"
+  rls-pragmatic:
+    description: "Fewer comprehensive RLS policies > many narrow ones — test with user client, not admin"
+  rpc-first:
+    description: "Public data access through Postgres RPC functions, not direct table queries"
+  session-proxy-pattern:
+    description: "proxy.ts vs middleware.ts, getClaims() vs getUser(), adding public routes"
+  storage-and-images:
+    description: "Minimum 2 buckets (public/private), image optimization, signed URLs for private files"
+  type-generation:
+    description: "supabase gen types workflow, Database types in clients, regenerate after schema changes"
+  type-safe-rpc:
+    description: "Generated types from database — without them, TypeScript strict mode is useless"
+  webhook-handling:
+    description: "Log, verify signature, deduplicate, process — every incoming webhook must be safe"

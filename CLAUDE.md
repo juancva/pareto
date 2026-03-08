@@ -1,0 +1,108 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Purpose
+
+Pareto boilerplate — a personal Next.js + Supabase starter template with the 20-30% of functionality that applies to 70-80% of apps. Inspired by Bubble's built-in features and Airdev's Canvas framework. New projects fork from this base instead of starting from scratch.
+
+**Current state:** Auth-only (email/password flows, session management, route protection).
+
+**Target app types:** SaaS, marketplaces, internal tools, admin dashboards, client portals, community platforms, booking/scheduling apps, CRM/ERP tools, e-commerce, fintech apps — any app that needs auth, payments, admin, multi-tenant, and CRUD.
+
+**Roadmap ideas:** See [`docs/product/roadmap-ideas.md`](docs/product/roadmap-ideas.md) for the full feature backlog — 27+ features prioritized by importance + cross-app-type coverage across 23 app types. Feature specs in `docs/features/`.
+
+## Commands
+
+```bash
+pnpm dev          # Start dev server
+pnpm build        # Production build
+pnpm start        # Start production server
+pnpm lint         # ESLint
+
+# Add shadcn/ui components (never copy-paste)
+pnpm dlx shadcn@latest add <component-name>
+```
+
+Package manager is **pnpm** (lockfile enforced). No test runner configured yet.
+
+## Architecture
+
+**Stack:** Next.js 16 (App Router) · Supabase (auth, DB) · React 19 · Tailwind + shadcn/ui (New York style) · TypeScript strict
+
+### Route Structure
+
+- `/` — Public landing page
+- `/auth/*` — Auth pages (login, sign-up, forgot-password, update-password, sign-up-success, confirm, error)
+- `/protected/*` — Authenticated pages (redirects to `/auth/login` if no session)
+
+### Session Management (proxy.ts, NOT middleware.ts)
+
+Next.js 16 uses `proxy.ts` at the root (exports `proxy` function) instead of `middleware.ts`. This runs on every request to refresh the Supabase session via `getClaims()` (JWT-only, no network call). Critical rules:
+
+- Never put the Supabase client in a global variable (Fluid compute)
+- Never run code between `createServerClient()` and `supabase.auth.getClaims()`
+- Always return the `supabaseResponse` object with its cookies intact
+- Public routes: `/`, `/auth/*`. Everything else requires authentication.
+
+### Three Supabase Client Variants
+
+| Client | File | Used in |
+|--------|------|---------|
+| **Browser** | `lib/supabase/client.ts` | Client components (`"use client"`) — auth forms, logout |
+| **Server** | `lib/supabase/server.ts` | Server Components, Route Handlers — reads/sets cookies via `next/headers` |
+| **Proxy** | `lib/supabase/proxy.ts` | `proxy.ts` only — integrates cookies with request/response cycle |
+
+Never create additional Supabase client utilities. Always create a new client per request (never global).
+
+### Auth Flow
+
+1. **Sign up** → `signUp()` → success page → email confirmation → `verifyOtp()` → `/protected`
+2. **Login** → `signInWithPassword()` → `/protected`
+3. **Forgot password** → `resetPasswordForEmail()` → email link → `/auth/update-password` → `updateUser({ password })`
+4. **Logout** → `signOut()` → `/auth/login`
+
+Auth forms are client components calling Supabase SDK directly. The `AuthButton` is a server component using `getClaims()`.
+
+### Component Patterns
+
+- Auth forms: client components with `useState` for fields/error/loading, `createClient()` from `lib/supabase/client`
+- Server components: `async` functions using `createClient()` from `lib/supabase/server`
+- shadcn/ui components live in `components/ui/` — auto-generated, customize via props/`cn()` not by editing source
+- Shared components in `components/` — named exports, `React.ComponentPropsWithoutRef<"element">`, `cn()` for className merging
+
+## Design System
+
+- **Primary:** shadcn/ui (New York style) — foundational components (buttons, forms, dialogs, inputs, tables). Install via `pnpm dlx shadcn@latest add <component>`.
+- **Platform blocks:** Supabase UI (https://supabase.com/ui) — use for auth forms, realtime chat, file dropzone, avatar stack, infinite query hook before building custom equivalents.
+- **Secondary (TBD):** When complex UI is needed (dashboards, landing sections, data tables), evaluate Preline UI Pro or Tailwind UI before building custom. Declare here once chosen.
+
+## Key Conventions
+
+- **Path aliases:** Always `@/` (e.g., `@/lib/supabase/client`), never relative `../`
+- **Semantic CSS tokens:** `bg-background`, `text-foreground`, `text-muted-foreground` — never `bg-white`, `text-black`, or hardcoded colors
+- **Dark mode:** CSS variables + `next-themes` with `defaultTheme="system"`. Use `dark:` variants, never conditional render by theme.
+- **Named exports** for all components (no `export default`)
+- **Env vars:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
+- **Observability:** All error reporting, event tracking, and user identification goes through `lib/observability/` — never import `posthog-js` or `posthog-node` directly outside that folder. Use `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`.
+- **PostHog MCP:** Configured in `.mcp.json` for AI-assisted debugging. Claude Code can query errors, analytics, and flags directly.
+
+## Security Rules
+
+- **RLS INSERT/UPDATE parity:** Business logic en INSERT policy DEBE estar también en UPDATE policy — sin esto = privilege escalation (usuario crea record con valores restringidos, luego UPDATE para bypassear)
+- **Principle of least privilege:** RLS default restrictivo; ampliar solo con justificación explícita
+- **Public routes only:** `/` y `/auth/*` — todo lo demás requiere auth (enforced in `proxy.ts`)
+- **Never trust frontend:** Toda lógica crítica de negocio en Edge Functions o RPC, nunca client-side
+- **Never commit secrets:** `.env` gitignored; nunca hardcodear keys (ni como placeholders)
+
+## Standards & Documentation
+
+- **agent-os standards** (`agent-os/standards/index.yml`): 90+ conventions across database, frontend, global, supabase, react-query, and integrations domains. Consult before writing or reviewing code.
+- **DAC docs** (`docs/index.yml`): Documentation-as-Context with technical inventory (DRY guard), domain rules, feature docs, and SOPs. Check `docs/index.yml` first, then drill into relevant files.
+- **Technical inventory** (`docs/architecture/technical-inventory/`): Components, routes, and utilities registries. Check before creating new ones to avoid duplication.
+
+### DAC Sync Rules
+- Check `docs/index.yml` (Master Map) antes de buscar en `/docs`
+- Check `docs/architecture/technical-inventory/` antes de crear componentes, hooks, o funciones (DRY Guard)
+- Post-feature sync: 1–2 docs pequeñas → `/update-docs` en main thread; 3+ archivos o cambios arquitectónicos → delegar a `doc-manager` agent
+- Business rule o threshold mencionado verbalmente → sugerir `/capture-knowledge`

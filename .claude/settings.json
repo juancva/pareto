@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh search repos \"stackprint\" --limit 5 --json fullName,description,stargazersCount)",
+      "Bash(gh search repos \"blueprint-stack\" --limit 5 --json fullName,description,stargazersCount)",
+      "Bash(gh search repos \"headstart\" --limit 5 --json fullName,description,stargazersCount)"
+    ]
+  }
+}

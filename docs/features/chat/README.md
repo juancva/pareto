@@ -1,0 +1,25 @@
+---
+ID: FEAT-CHAT-001
+TITLE: Chat
+AI_CONTEXT: Load when implementing messaging or realtime channels.
+DEPENDENCIES:
+  - ../../architecture/technical-inventory/hooks.md
+STATUS: not-implemented
+---
+
+# Chat
+
+Not implemented yet. Document here when chat/messaging is built.
+
+## What to Document
+
+- Message data model: tables, relationships, indexes
+- Realtime channels: Supabase Realtime subscription setup
+- Read receipts: how message read status is tracked
+- Typing indicators: presence channel implementation
+- File attachments: storage bucket for chat media
+- Channel types: direct messages, group chats, public channels
+
+## Related Standards
+
+- See `agent-os/standards/supabase/realtime-cleanup.md`

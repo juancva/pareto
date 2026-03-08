@@ -1,0 +1,39 @@
+---
+ID: OPS-DEPLOY-001
+TITLE: Deployment Procedure
+AI_CONTEXT: Load when deploying to production or configuring new environments.
+DEPENDENCIES:
+  - ./local-setup.md
+---
+
+# Deployment
+
+## Platform
+
+Vercel with Supabase Vercel Integration. The integration auto-assigns environment variables to the Vercel project.
+
+## Build Configuration
+
+- **Framework:** Next.js 16
+- **Build command:** `next build` (via `pnpm build`)
+- **Runtime config:** `cacheComponents: true` in `next.config.ts`
+
+## Environment Promotion
+
+| Environment | Branch | Supabase Project | Notes |
+|-------------|--------|-----------------|-------|
+| Development | local | Dev project | `.env.local` |
+| Preview | PR branches | TBD | Vercel preview deployments |
+| Production | main | TBD | Vercel production deployment |
+
+## Deployment Checklist
+
+- [ ] Environment variables set in Vercel dashboard
+- [ ] Supabase project URL and keys match target environment
+- [ ] Database migrations applied (when applicable)
+- [ ] Edge Functions deployed (when applicable)
+- [ ] Build succeeds without errors
+
+## Related Standards
+
+- See `agent-os/standards/global/deployment-basics.md`

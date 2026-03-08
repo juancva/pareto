@@ -1,0 +1,24 @@
+---
+ID: INFRA-IMGCDN-001
+TITLE: Image CDN
+AI_CONTEXT: Load when setting up image optimization or CDN transforms.
+DEPENDENCIES: []
+STATUS: not-implemented
+---
+
+# Image CDN
+
+Not implemented yet. Document here when image optimization pipeline is configured.
+
+## What to Document
+
+- Provider: Supabase Image Transformations (Pro plan) / imgix / Cloudinary (TBD)
+- Transform URL pattern: width, height, resize, quality, format
+- CDN caching strategy: cache headers, edge locations
+- Thumbnail presets per context (avatar: 64px, card: 400px, detail: 1200px)
+- Fallback for missing or broken images
+- Cost considerations per transform
+
+## Related Standards
+
+- See `agent-os/standards/supabase/storage-and-images.md`
