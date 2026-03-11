@@ -41,14 +41,25 @@ Include (fix: #[issue]) in test name."
 - Tests are independent (no shared state)
 - Each test < 5 seconds
 
-## Layer 2: Playwright MCP (browser testing)
+## Layer 2: Browser E2E testing
 
-| Scenario | Use Playwright MCP? |
-|----------|---------------------|
-| Verify new UI after building | Yes — build + test in same session |
-| Debug visual bugs | Yes — screenshot, analyze, fix |
-| Generate E2E test scaffolds | Yes — record flow, refactor |
-| Full regression suite | No — use CLI or CI |
+**Tool hierarchy** (use the simplest that fits):
+
+| Tool | When | Token cost | CI-ready |
+|------|------|-----------|----------|
+| **Playwright** (primary) | E2E critical flows (3-5), cross-browser | ~13.7K tokens/session | Yes |
+| **Vercel agent-browser** | E2E when context budget matters | ~93% less than Playwright | Yes |
+| **TestSprite** | Autonomous QA at scale (optional) | Varies | Yes |
+
+| Scenario | Tool |
+|----------|------|
+| Verify new UI after building | Playwright MCP or Vercel agent-browser |
+| Debug visual bugs | Chrome DevTools MCP (`take_screenshot`) — NOT Playwright |
+| Generate E2E test scaffolds | Playwright Codegen |
+| Full regression suite | Playwright CLI or CI |
+| Post-feature autonomous QA | TestSprite |
+
+**Chrome DevTools MCP is NOT Layer 2.** It's a debugging tool (Step 6), not a testing tool (Step 5). See `browser-debugging` standard.
 
 ## Layer 3: Autonomous QA (optional)
 

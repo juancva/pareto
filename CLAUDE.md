@@ -106,3 +106,36 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 - Check `docs/architecture/technical-inventory/` antes de crear componentes, hooks, o funciones (DRY Guard)
 - Post-feature sync: 1–2 docs pequeñas → `/update-docs` en main thread; 3+ archivos o cambios arquitectónicos → delegar a `doc-manager` agent
 - Business rule o threshold mencionado verbalmente → sugerir `/capture-knowledge`
+
+### Standards injection en sub-agentes
+
+`/agent-os:inject-standards` inyecta standards en el main thread — **no en sub-agentes** (que empiezan con contexto limpio).
+
+**Patrón correcto al despachar un sub-agente (ej. builder):**
+1. Corre `/agent-os:inject-standards` en el main thread para identificar los standards relevantes
+2. Incluye en el prompt del sub-agente la lista identificada: `"Aplica: database/audit-fields, supabase/rpc-first, frontend/async-ui-states"`
+3. El sub-agente leerá esos archivos desde `agent-os/standards/{domain}/{standard}.md` con Read tool
+4. Si no pasas lista explícita, el `builder` hace su propio sweep de `agent-os/standards/index.yml`
+
+## Lifecycle Documentation
+
+This project uses the Past/Present/Future documentation system:
+
+- **Present:** `docs/product/app-snapshot.md` — what the app does TODAY. Load first to orient.
+- **Past:** `docs/decisions/` — Architecture Decision Records (ADRs). Immutable. Use `/record-decision` to add.
+- **Future:** `docs/product/roadmap-ideas.md` — feature backlog with lifecycle status column.
+- **Timeline:** `CHANGELOG.md` (project root) — format `[YYYY-MM-DD-name]`. Manual only, meaningful milestones.
+
+**Proactive rules:**
+- After code changes → run `/update-docs` (syncs Technical Inventory + state transitions before shipping)
+- When a feature completes → suggest `/ship-feature` (updates CHANGELOG + app-snapshot + roadmap status)
+- When an architectural decision is made → suggest `/record-decision` (creates ADR)
+- Never re-debate choices already recorded in `docs/decisions/`
+
+## Commit Convention
+
+**One commit per plan task** — not per file, not per feature.
+- Task = unit from `/shape-spec` plan (e.g., "Task 3: Add RLS policies")
+- Run `/senior-commit` after each task before starting the next
+- Exception: trivial tasks < 5 lines may be grouped if tightly coupled
+- Why: each task is independently reversible, git log maps to work units

@@ -77,8 +77,12 @@ frontend:
     description: "useEffect is for side effects only — not for derived state, not for data fetching"
 
 global:
+  correlation-ids:
+    description: "Every request gets a unique x-request-id — trace from frontend click to DB log"
   ai-assisted-testing:
     description: "AI generates tests, human approves — 3-layer stack (Vitest + Playwright + autonomous QA)"
+  browser-debugging:
+    description: "Browser tool selection: Chrome DevTools MCP for debugging (Step 6), Playwright/Vercel agent-browser for testing (Step 5), combo pattern with console logs"
   ai-balance:
     description: "Standards are guidelines with context, not absolute laws — when to relax rules"
   ai-code-review-checklist:
@@ -143,6 +147,8 @@ global:
     description: "strict + noUncheckedIndexedAccess, satisfies over as, Zod at system boundaries"
 
 integrations:
+  fintech-best-practices:
+    description: "Money as integers/DECIMAL (never FLOAT), idempotency keys, append-only audit trails"
   ai-provider:
     description: "Vercel AI SDK for all LLM interactions — streaming, tool use, provider switching"
   stripe-integration:
