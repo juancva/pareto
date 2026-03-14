@@ -1,9 +1,9 @@
 ---
-ID: CTX-STATE-001
 TITLE: User Lifecycle
 AI_CONTEXT: Load when modifying user status, deactivation, or suspension flows.
 DEPENDENCIES:
   - ../domain-rules/roles-permissions.md
+TECH: [domain]
 STATUS: not-implemented
 ---
 

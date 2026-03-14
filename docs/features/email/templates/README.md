@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EMAIL-TEMPLATES-001
 TITLE: Email Templates
 AI_CONTEXT: Load when implementing Email Templates.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

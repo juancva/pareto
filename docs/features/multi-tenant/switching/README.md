@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-MULTI-TENANT-SWITCHING-001
 TITLE: Tenant Switching
 AI_CONTEXT: Load when implementing Tenant Switching.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

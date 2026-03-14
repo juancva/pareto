@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ADMIN-ROLE-MANAGEMENT-001
 TITLE: Role Management
 AI_CONTEXT: Load when implementing Role Management.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

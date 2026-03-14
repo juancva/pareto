@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EXPORT-REPORTS-FORMATS-PDF-001
 TITLE: PDF Export
 AI_CONTEXT: Load when implementing PDF Export.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

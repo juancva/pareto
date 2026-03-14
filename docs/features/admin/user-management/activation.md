@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ADMIN-USER-MANAGEMENT-ACTIVATION-001
 TITLE: Activate / Deactivate Users
 AI_CONTEXT: Load when implementing Activate / Deactivate Users.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

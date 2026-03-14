@@ -1,9 +1,9 @@
 ---
-ID: CONTEXT-DATA-DICTIONARY-RELATIONSHIPS-001
 TITLE: Table Relationships
 AI_CONTEXT: Load when implementing Table Relationships.
 DEPENDENCIES:
   - ../README.md
+TECH: [domain]
 STATUS: not-implemented
 ---
 

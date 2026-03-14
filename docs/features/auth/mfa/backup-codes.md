@@ -1,9 +1,9 @@
 ---
-ID: FEATURES-AUTH-MFA-BACKUP-CODES-001
 TITLE: Backup Codes
 AI_CONTEXT: Load when implementing Backup Codes.
 DEPENDENCIES:
   - ../README.md
+TECH: [supabase]
 STATUS: not-implemented
 ---
 

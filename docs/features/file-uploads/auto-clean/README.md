@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FILE-UPLOADS-AUTO-CLEAN-001
 TITLE: Auto-Clean
 AI_CONTEXT: Load when implementing Auto-Clean.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ACCOUNT-SECURITY-ACTIVE-SESSIONS-001
 TITLE: Active Sessions
 AI_CONTEXT: Load when implementing Active Sessions.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

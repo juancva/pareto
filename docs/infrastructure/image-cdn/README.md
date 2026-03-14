@@ -1,8 +1,10 @@
 ---
-ID: INFRA-IMGCDN-001
 TITLE: Image CDN
 AI_CONTEXT: Load when setting up image optimization or CDN transforms.
 DEPENDENCIES: []
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

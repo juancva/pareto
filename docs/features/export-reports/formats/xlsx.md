@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EXPORT-REPORTS-FORMATS-XLSX-001
 TITLE: XLSX Export
 AI_CONTEXT: Load when implementing XLSX Export.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

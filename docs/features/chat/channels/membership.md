@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-CHAT-CHANNELS-MEMBERSHIP-001
 TITLE: Channel Membership
 AI_CONTEXT: Load when implementing Channel Membership.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-SUBSCRIPTIONS-PLANS-001
 TITLE: Subscription Plans
 AI_CONTEXT: Load when implementing Subscription Plans.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

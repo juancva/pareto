@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-SEARCH-FILTERS-FACETED-SEARCH-001
 TITLE: Faceted Search
 AI_CONTEXT: Load when implementing Faceted Search.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

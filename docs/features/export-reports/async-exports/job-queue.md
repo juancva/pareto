@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EXPORT-REPORTS-ASYNC-EXPORTS-JOB-QUEUE-001
 TITLE: Job Queue
 AI_CONTEXT: Load when implementing Job Queue.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

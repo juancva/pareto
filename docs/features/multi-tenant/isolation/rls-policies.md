@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-MULTI-TENANT-ISOLATION-RLS-POLICIES-001
 TITLE: RLS Policies
 AI_CONTEXT: Load when implementing RLS Policies.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

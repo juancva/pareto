@@ -1,9 +1,11 @@
 ---
-ID: FEAT-IMGOPT-001
 TITLE: Image Optimization
 AI_CONTEXT: Load when implementing image transforms, CDN, or responsive images.
 DEPENDENCIES:
   - ../../infrastructure/image-cdn/README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

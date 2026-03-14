@@ -1,8 +1,10 @@
 ---
-ID: INFRA-STRIPE-001
 TITLE: Stripe Provider
 AI_CONTEXT: Load when setting up or debugging Stripe configuration.
 DEPENDENCIES: []
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

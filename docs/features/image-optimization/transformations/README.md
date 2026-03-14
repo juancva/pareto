@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMAGE-OPTIMIZATION-TRANSFORMATIONS-001
 TITLE: Image Transformations
 AI_CONTEXT: Load when implementing Image Transformations.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

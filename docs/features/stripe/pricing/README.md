@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-PRICING-001
 TITLE: Pricing Architecture
 AI_CONTEXT: Load when implementing Pricing Architecture.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-SEARCH-FILTERS-001
 TITLE: Search Filters
 AI_CONTEXT: Load when implementing Search Filters.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,8 +1,10 @@
 ---
-ID: FEAT-ONBOARD-001
 TITLE: Onboarding
 AI_CONTEXT: Load when implementing wizards, user tours, or onboarding checklists.
 DEPENDENCIES: []
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

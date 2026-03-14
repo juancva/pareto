@@ -1,9 +1,9 @@
 ---
-ID: CONTEXT-DATA-DICTIONARY-FEATURE-TABLES-001
 TITLE: Feature Tables
 AI_CONTEXT: Load when implementing Feature Tables.
 DEPENDENCIES:
   - ../README.md
+TECH: [domain]
 STATUS: not-implemented
 ---
 

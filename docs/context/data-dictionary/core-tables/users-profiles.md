@@ -1,9 +1,9 @@
 ---
-ID: CONTEXT-DATA-DICTIONARY-CORE-TABLES-USERS-PROFILES-001
 TITLE: Users & Profiles
 AI_CONTEXT: Load when implementing Users & Profiles.
 DEPENDENCIES:
   - ../README.md
+TECH: [domain]
 STATUS: not-implemented
 ---
 

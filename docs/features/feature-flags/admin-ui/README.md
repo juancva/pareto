@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FEATURE-FLAGS-ADMIN-UI-001
 TITLE: Flag Admin UI
 AI_CONTEXT: Load when implementing Flag Admin UI.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

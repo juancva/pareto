@@ -1,9 +1,9 @@
 ---
-ID: FEATURES-AUTH-SESSION-001
 TITLE: Session Management
 AI_CONTEXT: Load when implementing Session Management.
 DEPENDENCIES:
   - ../README.md
+TECH: [supabase]
 STATUS: not-implemented
 ---
 

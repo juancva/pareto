@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EVENT-LOGGING-AUDIT-TRAIL-RETENTION-POLICY-001
 TITLE: Retention Policy
 AI_CONTEXT: Load when implementing Retention Policy.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

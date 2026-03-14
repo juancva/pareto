@@ -1,9 +1,11 @@
 ---
-ID: FEAT-EXPORT-001
 TITLE: Export and Reports
 AI_CONTEXT: Load when implementing data exports, CSV/PDF generation, or reports.
 DEPENDENCIES:
   - ../../architecture/technical-inventory/edge-functions.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

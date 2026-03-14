@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-MULTI-TENANT-PROVISIONING-SEED-DATA-001
 TITLE: Seed Data
 AI_CONTEXT: Load when implementing Seed Data.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

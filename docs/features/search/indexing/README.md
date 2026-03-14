@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-SEARCH-INDEXING-001
 TITLE: Indexing Strategy
 AI_CONTEXT: Load when implementing Indexing Strategy.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

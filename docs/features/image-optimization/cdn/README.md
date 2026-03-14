@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMAGE-OPTIMIZATION-CDN-001
 TITLE: CDN Configuration
 AI_CONTEXT: Load when implementing CDN Configuration.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

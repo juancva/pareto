@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ACCOUNT-BILLING-001
 TITLE: Billing & Payments
 AI_CONTEXT: Load when implementing Billing & Payments.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

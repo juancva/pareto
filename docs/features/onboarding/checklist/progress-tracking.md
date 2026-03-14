@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ONBOARDING-CHECKLIST-PROGRESS-TRACKING-001
 TITLE: Progress Tracking
 AI_CONTEXT: Load when implementing Progress Tracking.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

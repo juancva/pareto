@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EVENT-LOGGING-EVENTS-001
 TITLE: Event Definitions
 AI_CONTEXT: Load when implementing Event Definitions.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

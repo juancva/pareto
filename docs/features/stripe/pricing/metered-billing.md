@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-PRICING-METERED-BILLING-001
 TITLE: Metered Billing
 AI_CONTEXT: Load when implementing Metered Billing.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

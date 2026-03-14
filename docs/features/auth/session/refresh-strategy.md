@@ -1,9 +1,9 @@
 ---
-ID: FEATURES-AUTH-SESSION-REFRESH-STRATEGY-001
 TITLE: Session Refresh Strategy
 AI_CONTEXT: Load when implementing Session Refresh Strategy.
 DEPENDENCIES:
   - ../README.md
+TECH: [supabase]
 STATUS: not-implemented
 ---
 

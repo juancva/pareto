@@ -1,9 +1,11 @@
 ---
-ID: OPS-DEPLOY-001
 TITLE: Deployment Procedure
 AI_CONTEXT: Load when deploying to production or configuring new environments.
 DEPENDENCIES:
   - ./local-setup.md
+TECH:
+  - nextjs
+  - supabase
 ---
 
 # Deployment

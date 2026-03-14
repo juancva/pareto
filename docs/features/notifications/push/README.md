@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-PUSH-001
 TITLE: Push Notifications
 AI_CONTEXT: Load when implementing Push Notifications.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-MULTI-TENANT-ISOLATION-TENANT-SCOPED-QUERIES-001
 TITLE: Tenant-Scoped Queries
 AI_CONTEXT: Load when implementing Tenant-Scoped Queries.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

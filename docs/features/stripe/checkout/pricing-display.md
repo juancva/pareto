@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-CHECKOUT-PRICING-DISPLAY-001
 TITLE: Pricing Display
 AI_CONTEXT: Load when implementing Pricing Display.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

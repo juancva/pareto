@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FEATURE-FLAGS-ROLLOUT-PERCENTAGE-ROLLOUT-001
 TITLE: Percentage Rollout
 AI_CONTEXT: Load when implementing Percentage Rollout.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

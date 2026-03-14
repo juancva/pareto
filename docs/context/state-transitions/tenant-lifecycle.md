@@ -1,9 +1,9 @@
 ---
-ID: CTX-STATE-003
 TITLE: Tenant Lifecycle
 AI_CONTEXT: Load when implementing tenant provisioning, suspension, or archival.
 DEPENDENCIES:
   - ../domain-rules/multi-tenant-rules.md
+TECH: [domain]
 STATUS: not-implemented
 ---
 

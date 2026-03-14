@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-SUBSCRIPTIONS-CANCELLATION-001
 TITLE: Cancellation Flow
 AI_CONTEXT: Load when implementing Cancellation Flow.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

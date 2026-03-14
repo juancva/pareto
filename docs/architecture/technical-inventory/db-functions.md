@@ -1,9 +1,11 @@
 ---
-ID: ARCH-INV-004
 TITLE: Database Functions (RPC) Inventory
 AI_CONTEXT: DRY Guard -- check before creating any new RPC or database function.
 DEPENDENCIES:
   - ./routes.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,9 @@
 ---
-ID: FEATURES-AUTH-OAUTH-GOOGLE-001
 TITLE: Google OAuth
 AI_CONTEXT: Load when implementing Google OAuth.
 DEPENDENCIES:
   - ../README.md
+TECH: [supabase]
 STATUS: not-implemented
 ---
 

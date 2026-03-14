@@ -1,9 +1,9 @@
 ---
-ID: CTX-STATE-002
 TITLE: Subscription Lifecycle
 AI_CONTEXT: Load when implementing billing, plan changes, or subscription state management.
 DEPENDENCIES:
   - ../domain-rules/commerce-rules.md
+TECH: [domain]
 STATUS: not-implemented
 ---
 

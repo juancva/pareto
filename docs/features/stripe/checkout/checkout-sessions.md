@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-CHECKOUT-CHECKOUT-SESSIONS-001
 TITLE: Checkout Sessions
 AI_CONTEXT: Load when implementing Checkout Sessions.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

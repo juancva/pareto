@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-CHAT-MESSAGING-MESSAGE-MODEL-001
 TITLE: Message Model
 AI_CONTEXT: Load when implementing Message Model.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

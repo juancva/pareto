@@ -1,8 +1,10 @@
 ---
-ID: INFRA-POSTHOG-001
 TITLE: PostHog Provider
 AI_CONTEXT: Load when configuring observability, error tracking, analytics, feature flags, or session replay.
 DEPENDENCIES: []
+TECH:
+  - posthog
+  - nextjs
 STATUS: active
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-IN-APP-NOTIFICATION-LIST-001
 TITLE: Notification List
 AI_CONTEXT: Load when implementing Notification List.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

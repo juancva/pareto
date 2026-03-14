@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMAGE-OPTIMIZATION-RESPONSIVE-001
 TITLE: Responsive Images
 AI_CONTEXT: Load when implementing Responsive Images.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ERROR-LOGGING-ALERTS-ALERT-RULES-001
 TITLE: Alert Rules
 AI_CONTEXT: Load when implementing Alert Rules.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - sentry
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ONBOARDING-CHECKLIST-001
 TITLE: Onboarding Checklist
 AI_CONTEXT: Load when implementing Onboarding Checklist.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

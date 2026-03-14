@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-PREFERENCES-FREQUENCY-001
 TITLE: Frequency Control
 AI_CONTEXT: Load when implementing Frequency Control.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: ARCH-INV-001
 TITLE: Component Inventory
 AI_CONTEXT: DRY Guard -- check before creating any new component. Lists all existing components with their type and location.
 DEPENDENCIES:
   - ../standards/docs-guidelines.md
+TECH:
+  - nextjs
+  - supabase
 ---
 
 # Component Inventory

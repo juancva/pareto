@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FILE-UPLOADS-ASSOCIATIONS-001
 TITLE: File Associations
 AI_CONTEXT: Load when implementing File Associations.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

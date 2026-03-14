@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EMAIL-TEMPLATES-LAYOUTS-001
 TITLE: Template Layouts
 AI_CONTEXT: Load when implementing Template Layouts.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMPERSONATION-GUARDS-WHO-CAN-IMPERSONATE-001
 TITLE: Who Can Impersonate
 AI_CONTEXT: Load when implementing Who Can Impersonate.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

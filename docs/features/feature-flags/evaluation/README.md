@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FEATURE-FLAGS-EVALUATION-001
 TITLE: Flag Evaluation
 AI_CONTEXT: Load when implementing Flag Evaluation.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

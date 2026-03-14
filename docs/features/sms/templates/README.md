@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-SMS-TEMPLATES-001
 TITLE: SMS Templates
 AI_CONTEXT: Load when implementing SMS Templates.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - twilio
+  - nextjs
 STATUS: not-implemented
 ---
 

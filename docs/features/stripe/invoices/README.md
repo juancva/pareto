@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-INVOICES-001
 TITLE: Invoices
 AI_CONTEXT: Load when implementing Invoices.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

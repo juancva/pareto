@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EVENT-LOGGING-EVENTS-USER-EVENTS-001
 TITLE: User Events
 AI_CONTEXT: Load when implementing User Events.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

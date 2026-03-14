@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-PROVIDERS-001
 TITLE: AI Providers
 AI_CONTEXT: Load when implementing AI Providers.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

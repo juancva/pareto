@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ACCOUNT-PROFILE-FIELDS-001
 TITLE: Profile Fields
 AI_CONTEXT: Load when implementing Profile Fields.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

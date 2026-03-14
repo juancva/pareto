@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ERROR-LOGGING-ALERTS-001
 TITLE: Error Alerts
 AI_CONTEXT: Load when implementing Error Alerts.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - sentry
+  - supabase
 STATUS: not-implemented
 ---
 

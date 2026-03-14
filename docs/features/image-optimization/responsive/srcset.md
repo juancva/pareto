@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMAGE-OPTIMIZATION-RESPONSIVE-SRCSET-001
 TITLE: srcset & sizes
 AI_CONTEXT: Load when implementing srcset & sizes.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

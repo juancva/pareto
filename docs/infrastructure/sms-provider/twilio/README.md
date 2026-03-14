@@ -1,9 +1,11 @@
 ---
-ID: INFRASTRUCTURE-SMS-PROVIDER-TWILIO-001
 TITLE: Twilio
 AI_CONTEXT: Load when implementing Twilio.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - twilio
+  - supabase
 STATUS: not-implemented
 ---
 

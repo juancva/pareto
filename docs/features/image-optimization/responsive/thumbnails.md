@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMAGE-OPTIMIZATION-RESPONSIVE-THUMBNAILS-001
 TITLE: Thumbnail Generation
 AI_CONTEXT: Load when implementing Thumbnail Generation.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

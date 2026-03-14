@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ADMIN-EMAIL-TEMPLATES-001
 TITLE: Email Template Management
 AI_CONTEXT: Load when implementing Email Template Management.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

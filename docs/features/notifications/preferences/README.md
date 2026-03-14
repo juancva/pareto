@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-PREFERENCES-001
 TITLE: Notification Preferences
 AI_CONTEXT: Load when implementing Notification Preferences.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

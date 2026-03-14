@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FEATURE-FLAGS-EVALUATION-SERVER-SIDE-001
 TITLE: Server-Side Evaluation
 AI_CONTEXT: Load when implementing Server-Side Evaluation.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

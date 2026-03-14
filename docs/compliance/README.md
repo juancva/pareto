@@ -1,8 +1,8 @@
 ---
-ID: COMP-001
 TITLE: Compliance
 AI_CONTEXT: Load when regulatory requirements apply (GDPR, HIPAA, SOC2, PCI).
 DEPENDENCIES: []
+TECH: [domain]
 STATUS: not-implemented
 ---
 

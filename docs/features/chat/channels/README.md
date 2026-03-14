@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-CHAT-CHANNELS-001
 TITLE: Channels
 AI_CONTEXT: Load when implementing Channels.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

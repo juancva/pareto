@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMPERSONATION-RUN-AS-FLOW-001
 TITLE: Run-As Flow
 AI_CONTEXT: Load when implementing Run-As Flow.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,9 @@
 ---
-ID: FEATURES-AUTH-MFA-001
 TITLE: Multi-Factor Authentication
 AI_CONTEXT: Load when implementing Multi-Factor Authentication.
 DEPENDENCIES:
   - ../README.md
+TECH: [supabase]
 STATUS: not-implemented
 ---
 

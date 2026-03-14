@@ -1,9 +1,9 @@
 ---
-ID: CONTEXT-DATA-DICTIONARY-CORE-TABLES-APP-SETTINGS-001
 TITLE: App Settings Table
 AI_CONTEXT: Load when implementing App Settings Table.
 DEPENDENCIES:
   - ../README.md
+TECH: [domain]
 STATUS: not-implemented
 ---
 

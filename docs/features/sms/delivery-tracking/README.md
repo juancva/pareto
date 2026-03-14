@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-SMS-DELIVERY-TRACKING-001
 TITLE: Delivery Tracking
 AI_CONTEXT: Load when implementing Delivery Tracking.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - twilio
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ADMIN-ANALYTICS-METRICS-001
 TITLE: Key Metrics
 AI_CONTEXT: Load when implementing Key Metrics.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

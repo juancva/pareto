@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-WEBHOOKS-001
 TITLE: Stripe Webhooks
 AI_CONTEXT: Load when implementing Stripe Webhooks.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

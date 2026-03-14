@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-SMS-PROVIDERS-VONAGE-001
 TITLE: Vonage
 AI_CONTEXT: Load when implementing Vonage.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - twilio
+  - nextjs
 STATUS: not-implemented
 ---
 

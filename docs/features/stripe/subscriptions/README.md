@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-SUBSCRIPTIONS-001
 TITLE: Subscriptions
 AI_CONTEXT: Load when implementing Subscriptions.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

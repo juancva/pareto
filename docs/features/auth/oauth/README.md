@@ -1,9 +1,9 @@
 ---
-ID: FEATURES-AUTH-OAUTH-001
 TITLE: OAuth & Social Login
 AI_CONTEXT: Load when implementing OAuth & Social Login.
 DEPENDENCIES:
   - ../README.md
+TECH: [supabase]
 STATUS: not-implemented
 ---
 

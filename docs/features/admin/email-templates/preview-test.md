@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ADMIN-EMAIL-TEMPLATES-PREVIEW-TEST-001
 TITLE: Preview & Test Send
 AI_CONTEXT: Load when implementing Preview & Test Send.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

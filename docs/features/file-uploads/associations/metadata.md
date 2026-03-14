@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FILE-UPLOADS-ASSOCIATIONS-METADATA-001
 TITLE: File Metadata
 AI_CONTEXT: Load when implementing File Metadata.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,9 @@
 ---
-ID: CTX-ROLES-001
 TITLE: Roles and Permissions
 AI_CONTEXT: Load when implementing RBAC, role hierarchy, or RLS policies.
 DEPENDENCIES:
   - ../../architecture/technical-inventory/db-functions.md
+TECH: [domain]
 STATUS: not-implemented
 ---
 

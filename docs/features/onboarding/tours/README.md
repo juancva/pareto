@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ONBOARDING-TOURS-001
 TITLE: Product Tours
 AI_CONTEXT: Load when implementing Product Tours.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

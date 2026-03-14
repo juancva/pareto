@@ -132,6 +132,24 @@ This project uses the Past/Present/Future documentation system:
 - When an architectural decision is made → suggest `/record-decision` (creates ADR)
 - Never re-debate choices already recorded in `docs/decisions/`
 
+## Planning Pipeline
+
+Pipeline completo de idea → ejecución autónoma. Documentación detallada: `~/.claude/docs/planning-pipeline.md`.
+
+```
+/plan-product → /product-discovery → /intake-spec → /shape-spec → /audit-plan → /refine-phase → /execute-plan → agents
+```
+
+**Decision tree:**
+- No product defined → `/plan-product` first
+- Idea but no user stories → `/product-discovery` (skill) or `product-discoverer` (agent for complex products)
+- Raw docs from client (PRD, stories, scope) → `/intake-spec` → `/shape-spec`
+- Clear spec or feature idea → `/shape-spec` directly
+- Plan 3+ steps or 10+ tasks → `/audit-plan` + `/refine-phase` + `/execute-plan`
+- Simple feature (< 3 steps) → `builder` directly
+
+**AI Build Loop:** `/ai-build-loop` (visual reference). Detailed doc: `~/.claude/docs/ai-build-loop.md`.
+
 ## Commit Convention
 
 **One commit per plan task** — not per file, not per feature.

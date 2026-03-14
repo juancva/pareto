@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMPERSONATION-AUDIT-LOGGING-001
 TITLE: Impersonation Audit Logging
 AI_CONTEXT: Load when implementing Impersonation Audit Logging.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-CHAT-MESSAGING-MESSAGE-HISTORY-001
 TITLE: Message History
 AI_CONTEXT: Load when implementing Message History.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

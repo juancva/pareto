@@ -1,9 +1,9 @@
 ---
-ID: FEATURES-AUTH-SESSION-REALTIME-KICK-OUT-001
 TITLE: Realtime Kick-Out
 AI_CONTEXT: Load when implementing Realtime Kick-Out.
 DEPENDENCIES:
   - ../README.md
+TECH: [supabase]
 STATUS: not-implemented
 ---
 

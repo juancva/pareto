@@ -1,9 +1,9 @@
 ---
-ID: CTX-TENANT-001
 TITLE: Multi-Tenant Rules
 AI_CONTEXT: Load when implementing tenant isolation, switching, or scoped queries.
 DEPENDENCIES:
   - ./roles-permissions.md
+TECH: [domain]
 STATUS: not-implemented
 ---
 

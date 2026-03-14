@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FEATURE-FLAGS-ROLLOUT-USER-TARGETING-001
 TITLE: User Targeting
 AI_CONTEXT: Load when implementing User Targeting.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-MULTI-TENANT-ISOLATION-001
 TITLE: Tenant Isolation
 AI_CONTEXT: Load when implementing Tenant Isolation.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

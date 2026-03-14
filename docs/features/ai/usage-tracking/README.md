@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-USAGE-TRACKING-001
 TITLE: Usage Tracking
 AI_CONTEXT: Load when implementing Usage Tracking.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ACCOUNT-SECURITY-TWO-FACTOR-001
 TITLE: Two-Factor Setup
 AI_CONTEXT: Load when implementing Two-Factor Setup.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

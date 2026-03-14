@@ -1,10 +1,12 @@
 ---
-ID: OPS-MONITOR-001
 TITLE: Monitoring
 AI_CONTEXT: Load when configuring health checks, alerts, or observability.
 DEPENDENCIES:
   - ../../infrastructure/posthog/README.md
   - ../../infrastructure/sentry/README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

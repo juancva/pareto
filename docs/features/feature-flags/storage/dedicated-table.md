@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FEATURE-FLAGS-STORAGE-DEDICATED-TABLE-001
 TITLE: Dedicated Flag Table
 AI_CONTEXT: Load when implementing Dedicated Flag Table.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

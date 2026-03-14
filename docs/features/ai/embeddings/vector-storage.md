@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-EMBEDDINGS-VECTOR-STORAGE-001
 TITLE: Vector Storage
 AI_CONTEXT: Load when implementing Vector Storage.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

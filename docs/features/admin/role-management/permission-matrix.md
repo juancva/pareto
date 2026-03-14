@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ADMIN-ROLE-MANAGEMENT-PERMISSION-MATRIX-001
 TITLE: Permission Matrix
 AI_CONTEXT: Load when implementing Permission Matrix.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

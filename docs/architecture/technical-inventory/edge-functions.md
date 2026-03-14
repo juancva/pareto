@@ -1,9 +1,11 @@
 ---
-ID: ARCH-INV-005
 TITLE: Edge Functions Inventory
 AI_CONTEXT: DRY Guard -- check before creating any new Edge Function.
 DEPENDENCIES:
   - ./db-functions.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

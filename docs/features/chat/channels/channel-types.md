@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-CHAT-CHANNELS-CHANNEL-TYPES-001
 TITLE: Channel Types
 AI_CONTEXT: Load when implementing Channel Types.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

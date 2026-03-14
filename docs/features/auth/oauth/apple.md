@@ -1,9 +1,9 @@
 ---
-ID: FEATURES-AUTH-OAUTH-APPLE-001
 TITLE: Apple Sign-In
 AI_CONTEXT: Load when implementing Apple Sign-In.
 DEPENDENCIES:
   - ../README.md
+TECH: [supabase]
 STATUS: not-implemented
 ---
 

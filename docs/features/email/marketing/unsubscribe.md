@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EMAIL-MARKETING-UNSUBSCRIBE-001
 TITLE: Unsubscribe Flow
 AI_CONTEXT: Load when implementing Unsubscribe Flow.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

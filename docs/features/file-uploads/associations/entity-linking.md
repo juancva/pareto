@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FILE-UPLOADS-ASSOCIATIONS-ENTITY-LINKING-001
 TITLE: Entity Linking
 AI_CONTEXT: Load when implementing Entity Linking.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,10 +1,10 @@
 ---
-ID: FEAT-AUTH-001
 TITLE: Password-Based Authentication
 AI_CONTEXT: Load when modifying auth forms, adding auth methods, or debugging auth issues.
 DEPENDENCIES:
   - ../../context/domain-rules/auth-flow.md
   - ../../architecture/technical-inventory/components.md
+TECH: [supabase]
 ---
 
 # Password-Based Authentication

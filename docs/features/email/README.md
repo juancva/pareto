@@ -1,9 +1,11 @@
 ---
-ID: FEAT-EMAIL-001
 TITLE: Email
 AI_CONTEXT: Load when building email templates or transactional email flows.
 DEPENDENCIES:
   - ../../infrastructure/email-provider/README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

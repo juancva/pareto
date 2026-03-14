@@ -1,9 +1,11 @@
 ---
-ID: INFRASTRUCTURE-AI-PROVIDER-OPENROUTER-001
 TITLE: OpenRouter
 AI_CONTEXT: Load when implementing OpenRouter.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

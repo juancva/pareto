@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-EMAIL-NOTIFICATIONS-DIGESTS-001
 TITLE: Email Digests
 AI_CONTEXT: Load when implementing Email Digests.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

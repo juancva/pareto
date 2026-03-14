@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ERROR-LOGGING-SENTRY-INTEGRATION-001
 TITLE: Sentry Integration
 AI_CONTEXT: Load when implementing Sentry Integration.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - sentry
+  - supabase
 STATUS: not-implemented
 ---
 

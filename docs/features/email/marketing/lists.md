@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EMAIL-MARKETING-LISTS-001
 TITLE: Mailing Lists
 AI_CONTEXT: Load when implementing Mailing Lists.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

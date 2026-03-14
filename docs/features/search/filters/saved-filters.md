@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-SEARCH-FILTERS-SAVED-FILTERS-001
 TITLE: Saved Filters
 AI_CONTEXT: Load when implementing Saved Filters.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

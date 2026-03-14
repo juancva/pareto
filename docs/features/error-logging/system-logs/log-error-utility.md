@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ERROR-LOGGING-SYSTEM-LOGS-LOG-ERROR-UTILITY-001
 TITLE: logError() Utility
 AI_CONTEXT: Load when implementing logError() Utility.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - sentry
+  - supabase
 STATUS: not-implemented
 ---
 

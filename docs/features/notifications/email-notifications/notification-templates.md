@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-EMAIL-NOTIFICATIONS-NOTIFICATION-TEMPLATES-001
 TITLE: Notification Email Templates
 AI_CONTEXT: Load when implementing Notification Email Templates.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

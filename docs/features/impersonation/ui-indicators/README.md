@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMPERSONATION-UI-INDICATORS-001
 TITLE: UI Indicators
 AI_CONTEXT: Load when implementing UI Indicators.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ADMIN-APP-SETTINGS-001
 TITLE: App Settings
 AI_CONTEXT: Load when implementing App Settings.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

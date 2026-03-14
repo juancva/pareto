@@ -1,9 +1,11 @@
 ---
-ID: INFRASTRUCTURE-IMAGE-CDN-IMGIX-001
 TITLE: imgix
 AI_CONTEXT: Load when implementing imgix.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

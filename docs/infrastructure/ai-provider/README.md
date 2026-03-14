@@ -1,8 +1,10 @@
 ---
-ID: INFRA-AI-001
 TITLE: AI Provider
 AI_CONTEXT: Load when setting up LLM/AI service configuration.
 DEPENDENCIES: []
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

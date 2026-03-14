@@ -1,9 +1,11 @@
 ---
-ID: ARCH-INV-002
 TITLE: Route Inventory
 AI_CONTEXT: DRY Guard -- check before creating any new page or API route.
 DEPENDENCIES:
   - ./components.md
+TECH:
+  - nextjs
+  - supabase
 ---
 
 # Route Inventory

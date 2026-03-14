@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ERROR-LOGGING-ALERTS-NOTIFICATION-CHANNELS-001
 TITLE: Alert Notification Channels
 AI_CONTEXT: Load when implementing Alert Notification Channels.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - sentry
+  - supabase
 STATUS: not-implemented
 ---
 

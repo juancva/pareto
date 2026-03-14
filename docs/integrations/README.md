@@ -1,8 +1,8 @@
 ---
-ID: INTEG-001
 TITLE: External Integrations
 AI_CONTEXT: Load when connecting to third-party APIs or external systems.
 DEPENDENCIES: []
+TECH: [domain]
 STATUS: not-implemented
 ---
 

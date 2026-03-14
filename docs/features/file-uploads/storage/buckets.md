@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FILE-UPLOADS-STORAGE-BUCKETS-001
 TITLE: Storage Buckets
 AI_CONTEXT: Load when implementing Storage Buckets.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

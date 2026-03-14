@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ACCOUNT-BILLING-PAYMENT-METHODS-001
 TITLE: Payment Methods
 AI_CONTEXT: Load when implementing Payment Methods.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

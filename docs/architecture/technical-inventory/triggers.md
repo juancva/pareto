@@ -1,9 +1,11 @@
 ---
-ID: ARCH-INV-007
 TITLE: Database Triggers Inventory
 AI_CONTEXT: DRY Guard -- check before creating any new database trigger.
 DEPENDENCIES:
   - ./db-functions.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

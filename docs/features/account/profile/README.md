@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ACCOUNT-PROFILE-001
 TITLE: User Profile
 AI_CONTEXT: Load when implementing User Profile.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

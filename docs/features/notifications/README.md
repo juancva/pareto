@@ -1,9 +1,11 @@
 ---
-ID: FEAT-NOTIF-001
 TITLE: Notifications
 AI_CONTEXT: Load when implementing in-app notifications, push, or notification preferences.
 DEPENDENCIES:
   - ../../architecture/technical-inventory/hooks.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

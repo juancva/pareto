@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ACCOUNT-BILLING-INVOICE-HISTORY-001
 TITLE: Invoice History
 AI_CONTEXT: Load when implementing Invoice History.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

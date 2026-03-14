@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ONBOARDING-TOURS-GUIDED-TOURS-001
 TITLE: Guided Tours
 AI_CONTEXT: Load when implementing Guided Tours.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: ARCH-INV-003
 TITLE: Utilities and Client Inventory
 AI_CONTEXT: DRY Guard -- check before creating any new utility function or Supabase client variant.
 DEPENDENCIES:
   - ./routes.md
+TECH:
+  - nextjs
+  - supabase
 ---
 
 # Utilities and Client Inventory

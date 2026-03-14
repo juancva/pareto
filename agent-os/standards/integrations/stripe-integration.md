@@ -83,6 +83,33 @@ const account = await stripe.accounts.create({
 | **Direct** (with `stripeAccount` header) | Seller | Marketplaces where sellers own the relationship |
 | **Destination** (with `transfer_data`) | Platform | Platforms that control pricing |
 
+## Connect: Charge Model Gotcha
+
+Usar `on_behalf_of: seller` + `transfer_data.destination: seller` (misma cuenta) funciona, pero genera dashboard confuso. Evitar en proyectos nuevos.
+
+**BAD — confuso:**
+```ts
+payment_intent_data: {
+  on_behalf_of: sellerStripeAccountId,       // ← misma cuenta que destination
+  application_fee_amount: Math.round(fee * 100),
+  transfer_data: { destination: sellerStripeAccountId },
+}
+// Dashboard: Transfer $10 bruto + $2 fee deducido SEPARADO del balance del seller
+// Seller net: $8 ✅ — pero difícil de auditar
+```
+
+**GOOD — pure destination charge (recomendado):**
+```ts
+payment_intent_data: {
+  application_fee_amount: Math.round(fee * 100),
+  transfer_data: { destination: sellerStripeAccountId },
+  // Sin on_behalf_of
+}
+// Dashboard: Transfer $8 neto directamente → claro y auditable
+```
+
+> **Regla:** Al usar `application_fee_amount` con Stripe Connect, NO combinar `on_behalf_of` + `transfer_data.destination` misma cuenta. Usar pure destination charge.
+
 ## Rules
 
 - **Checkout Sessions first** — not Payment Intents (unless custom UI is mandatory)

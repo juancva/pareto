@@ -1,9 +1,11 @@
 ---
-ID: FEAT-FILES-001
 TITLE: File Uploads
 AI_CONTEXT: Load when implementing file storage, uploads, or asset management.
 DEPENDENCIES:
   - ../../architecture/technical-inventory/edge-functions.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

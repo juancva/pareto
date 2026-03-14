@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EXPORT-REPORTS-ASYNC-EXPORTS-DOWNLOAD-MANAGEMENT-001
 TITLE: Download Management
 AI_CONTEXT: Load when implementing Download Management.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ONBOARDING-WIZARD-SKIP-LOGIC-001
 TITLE: Skip Logic
 AI_CONTEXT: Load when implementing Skip Logic.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

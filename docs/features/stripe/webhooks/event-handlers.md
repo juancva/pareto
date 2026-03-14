@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-WEBHOOKS-EVENT-HANDLERS-001
 TITLE: Webhook Event Handlers
 AI_CONTEXT: Load when implementing Webhook Event Handlers.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEAT-CHAT-001
 TITLE: Chat
 AI_CONTEXT: Load when implementing messaging or realtime channels.
 DEPENDENCIES:
   - ../../architecture/technical-inventory/hooks.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

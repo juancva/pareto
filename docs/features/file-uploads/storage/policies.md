@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FILE-UPLOADS-STORAGE-POLICIES-001
 TITLE: Storage Policies
 AI_CONTEXT: Load when implementing Storage Policies.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

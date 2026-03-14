@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-EMBEDDINGS-SIMILARITY-SEARCH-001
 TITLE: Similarity Search
 AI_CONTEXT: Load when implementing Similarity Search.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

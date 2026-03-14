@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMPERSONATION-GUARDS-001
 TITLE: Permission Guards
 AI_CONTEXT: Load when implementing Permission Guards.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

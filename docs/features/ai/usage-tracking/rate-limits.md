@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-USAGE-TRACKING-RATE-LIMITS-001
 TITLE: Rate Limits
 AI_CONTEXT: Load when implementing Rate Limits.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

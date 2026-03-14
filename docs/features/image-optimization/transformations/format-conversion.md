@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMAGE-OPTIMIZATION-TRANSFORMATIONS-FORMAT-CONVERSION-001
 TITLE: Format Conversion (WebP/AVIF)
 AI_CONTEXT: Load when implementing Format Conversion (WebP/AVIF).
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-SUBSCRIPTIONS-TRIALS-001
 TITLE: Free Trials
 AI_CONTEXT: Load when implementing Free Trials.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

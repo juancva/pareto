@@ -1,10 +1,12 @@
 ---
-ID: FEAT-ERRLOG-001
 TITLE: Error Logging
 AI_CONTEXT: Load when implementing error tracking, system_logs, or observability.
 DEPENDENCIES:
   - ../../infrastructure/posthog/README.md
   - ../../infrastructure/sentry/README.md
+TECH:
+  - sentry
+  - supabase
 STATUS: partial
 ---
 

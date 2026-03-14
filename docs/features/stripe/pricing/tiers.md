@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-PRICING-TIERS-001
 TITLE: Pricing Tiers
 AI_CONTEXT: Load when implementing Pricing Tiers.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: INFRASTRUCTURE-SMS-PROVIDER-VONAGE-001
 TITLE: Vonage
 AI_CONTEXT: Load when implementing Vonage.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - twilio
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-PROVIDERS-OPENAI-001
 TITLE: OpenAI (Direct)
 AI_CONTEXT: Load when implementing OpenAI (Direct).
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

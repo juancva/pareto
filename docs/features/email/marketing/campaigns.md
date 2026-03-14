@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EMAIL-MARKETING-CAMPAIGNS-001
 TITLE: Campaigns
 AI_CONTEXT: Load when implementing Campaigns.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

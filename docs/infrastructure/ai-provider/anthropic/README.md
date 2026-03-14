@@ -1,9 +1,11 @@
 ---
-ID: INFRASTRUCTURE-AI-PROVIDER-ANTHROPIC-001
 TITLE: Anthropic
 AI_CONTEXT: Load when implementing Anthropic.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

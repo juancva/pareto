@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FILE-UPLOADS-AUTO-CLEAN-CLEANUP-JOBS-001
 TITLE: Cleanup Jobs
 AI_CONTEXT: Load when implementing Cleanup Jobs.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

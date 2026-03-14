@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-CHAT-MESSAGING-001
 TITLE: Messaging
 AI_CONTEXT: Load when implementing Messaging.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

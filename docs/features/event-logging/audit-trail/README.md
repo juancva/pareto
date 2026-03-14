@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EVENT-LOGGING-AUDIT-TRAIL-001
 TITLE: Audit Trail
 AI_CONTEXT: Load when implementing Audit Trail.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

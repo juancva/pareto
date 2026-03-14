@@ -1,9 +1,11 @@
 ---
-ID: OPS-INCIDENT-001
 TITLE: Incident Response
 AI_CONTEXT: Load during production incidents or when establishing incident procedures.
 DEPENDENCIES:
   - ./monitoring.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

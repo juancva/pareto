@@ -1,9 +1,11 @@
 ---
-ID: FEAT-AI-001
 TITLE: AI Features
 AI_CONTEXT: Load when implementing AI/LLM integrations or prompt templates.
 DEPENDENCIES:
   - ../../infrastructure/ai-provider/README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

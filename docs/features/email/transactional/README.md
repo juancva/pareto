@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EMAIL-TRANSACTIONAL-001
 TITLE: Transactional Email
 AI_CONTEXT: Load when implementing Transactional Email.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

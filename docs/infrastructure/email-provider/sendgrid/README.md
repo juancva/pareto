@@ -1,9 +1,11 @@
 ---
-ID: INFRASTRUCTURE-EMAIL-PROVIDER-SENDGRID-001
 TITLE: SendGrid
 AI_CONTEXT: Load when implementing SendGrid.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,10 +1,12 @@
 ---
-ID: ARCH-INV-006
 TITLE: React Hooks Inventory
 AI_CONTEXT: DRY Guard -- check before creating any new React hook.
 DEPENDENCIES:
   - ./db-functions.md
   - ./edge-functions.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

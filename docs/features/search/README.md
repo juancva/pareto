@@ -1,9 +1,11 @@
 ---
-ID: FEAT-SEARCH-001
 TITLE: Search
 AI_CONTEXT: Load when implementing full-text search, filtering, or sorting.
 DEPENDENCIES:
   - ../../architecture/technical-inventory/db-functions.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

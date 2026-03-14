@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FEATURE-FLAGS-ROLLOUT-001
 TITLE: Rollout Strategy
 AI_CONTEXT: Load when implementing Rollout Strategy.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

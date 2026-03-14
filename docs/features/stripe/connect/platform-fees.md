@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-CONNECT-PLATFORM-FEES-001
 TITLE: Platform Fees
 AI_CONTEXT: Load when implementing Platform Fees.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

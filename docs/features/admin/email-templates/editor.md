@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ADMIN-EMAIL-TEMPLATES-EDITOR-001
 TITLE: Template Editor
 AI_CONTEXT: Load when implementing Template Editor.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

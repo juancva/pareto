@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EMAIL-TRANSACTIONAL-WELCOME-001
 TITLE: Welcome Email
 AI_CONTEXT: Load when implementing Welcome Email.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

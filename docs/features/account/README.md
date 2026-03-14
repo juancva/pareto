@@ -1,9 +1,11 @@
 ---
-ID: FEAT-ACCOUNT-001
 TITLE: Account and Profile
 AI_CONTEXT: Load when building user settings, profile page, or account management.
 DEPENDENCIES:
   - ../../context/domain-rules/auth-flow.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-CHECKOUT-ONE-TIME-PAYMENTS-001
 TITLE: One-Time Payments
 AI_CONTEXT: Load when implementing One-Time Payments.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

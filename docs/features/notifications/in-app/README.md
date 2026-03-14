@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-IN-APP-001
 TITLE: In-App Notifications
 AI_CONTEXT: Load when implementing In-App Notifications.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

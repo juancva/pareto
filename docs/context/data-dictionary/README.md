@@ -1,8 +1,8 @@
 ---
-ID: CTX-DATA-001
 TITLE: Data Dictionary
 AI_CONTEXT: Load when creating new tables, RPCs, or modifying the data model.
 DEPENDENCIES: []
+TECH: [domain]
 STATUS: not-implemented
 ---
 

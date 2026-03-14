@@ -1,8 +1,10 @@
 ---
-ID: ARCH-INV-008
 TITLE: Test Coverage Matrix
 AI_CONTEXT: Check before adding tests to avoid duplication. Track test priority and coverage.
 DEPENDENCIES: []
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

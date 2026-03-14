@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-IN-APP-NOTIFICATION-BELL-001
 TITLE: Notification Bell
 AI_CONTEXT: Load when implementing Notification Bell.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

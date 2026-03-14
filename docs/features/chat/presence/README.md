@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-CHAT-PRESENCE-001
 TITLE: Presence
 AI_CONTEXT: Load when implementing Presence.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

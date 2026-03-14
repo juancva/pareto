@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-MULTI-TENANT-PROVISIONING-001
 TITLE: Tenant Provisioning
 AI_CONTEXT: Load when implementing Tenant Provisioning.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

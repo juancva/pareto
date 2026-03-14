@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-WEBHOOKS-RETRY-HANDLING-001
 TITLE: Retry & Idempotency
 AI_CONTEXT: Load when implementing Retry & Idempotency.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

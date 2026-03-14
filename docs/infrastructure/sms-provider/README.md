@@ -1,8 +1,10 @@
 ---
-ID: INFRA-SMS-001
 TITLE: SMS Provider
 AI_CONTEXT: Load when setting up SMS delivery.
 DEPENDENCIES: []
+TECH:
+  - twilio
+  - supabase
 STATUS: not-implemented
 ---
 

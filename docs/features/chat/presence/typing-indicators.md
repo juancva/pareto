@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-CHAT-PRESENCE-TYPING-INDICATORS-001
 TITLE: Typing Indicators
 AI_CONTEXT: Load when implementing Typing Indicators.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

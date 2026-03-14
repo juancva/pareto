@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-SEARCH-FULL-TEXT-POSTGRES-FTS-001
 TITLE: Postgres FTS
 AI_CONTEXT: Load when implementing Postgres FTS.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

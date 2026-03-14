@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-PROMPTS-TEMPLATES-001
 TITLE: Prompt Templates
 AI_CONTEXT: Load when implementing Prompt Templates.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

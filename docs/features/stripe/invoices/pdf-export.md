@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-INVOICES-PDF-EXPORT-001
 TITLE: PDF Export
 AI_CONTEXT: Load when implementing PDF Export.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EMAIL-MARKETING-001
 TITLE: Marketing Email
 AI_CONTEXT: Load when implementing Marketing Email.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

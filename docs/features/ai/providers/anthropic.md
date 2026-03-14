@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-PROVIDERS-ANTHROPIC-001
 TITLE: Anthropic (Direct)
 AI_CONTEXT: Load when implementing Anthropic (Direct).
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

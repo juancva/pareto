@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMPERSONATION-GUARDS-RESTRICTED-ACTIONS-001
 TITLE: Restricted Actions During Impersonation
 AI_CONTEXT: Load when implementing Restricted Actions During Impersonation.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

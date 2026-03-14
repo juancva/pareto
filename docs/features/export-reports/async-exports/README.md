@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EXPORT-REPORTS-ASYNC-EXPORTS-001
 TITLE: Async Exports
 AI_CONTEXT: Load when implementing Async Exports.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

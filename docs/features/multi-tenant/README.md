@@ -1,10 +1,12 @@
 ---
-ID: FEAT-MTENANT-001
 TITLE: Multi-Tenant
 AI_CONTEXT: Load when implementing tenant isolation, switching, or scoped queries.
 DEPENDENCIES:
   - ../../context/domain-rules/multi-tenant-rules.md
   - ../../context/state-transitions/tenant-lifecycle.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

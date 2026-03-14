@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FEATURE-FLAGS-EVALUATION-CLIENT-SIDE-001
 TITLE: Client-Side Evaluation
 AI_CONTEXT: Load when implementing Client-Side Evaluation.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

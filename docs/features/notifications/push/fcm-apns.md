@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-PUSH-FCM-APNS-001
 TITLE: FCM / APNs
 AI_CONTEXT: Load when implementing FCM / APNs.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

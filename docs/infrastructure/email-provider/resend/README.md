@@ -1,9 +1,11 @@
 ---
-ID: INFRASTRUCTURE-EMAIL-PROVIDER-RESEND-001
 TITLE: Resend
 AI_CONTEXT: Load when implementing Resend.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

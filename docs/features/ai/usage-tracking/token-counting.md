@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-USAGE-TRACKING-TOKEN-COUNTING-001
 TITLE: Token Counting
 AI_CONTEXT: Load when implementing Token Counting.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

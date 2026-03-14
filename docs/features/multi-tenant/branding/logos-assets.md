@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-MULTI-TENANT-BRANDING-LOGOS-ASSETS-001
 TITLE: Logos & Assets
 AI_CONTEXT: Load when implementing Logos & Assets.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

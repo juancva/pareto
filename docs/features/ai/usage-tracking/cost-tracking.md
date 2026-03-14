@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-USAGE-TRACKING-COST-TRACKING-001
 TITLE: Cost Tracking
 AI_CONTEXT: Load when implementing Cost Tracking.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,8 +1,8 @@
 ---
-ID: CTX-COMMERCE-001
 TITLE: Commerce Rules
 AI_CONTEXT: Load when implementing Stripe, pricing, fees, refunds, or payment flows.
 DEPENDENCIES: []
+TECH: [domain]
 STATUS: not-implemented
 ---
 

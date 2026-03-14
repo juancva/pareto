@@ -68,21 +68,8 @@ onCLS(metric => reportMetric('CLS', metric));
 
 ## Correlation IDs (Trace a Request End-to-End)
 
-```ts
-// Generate a unique ID per request — pass it through the entire chain
-const requestId = crypto.randomUUID();
-
-// Frontend: attach to every API call
-const { data } = await supabase.rpc('get_products', {}, {
-  headers: { 'x-request-id': requestId },
-});
-
-// Edge Function: read and pass along
-const requestId = req.headers.get('x-request-id') ?? crypto.randomUUID();
-logger.info('products.fetched', { requestId, userId, count: data.length });
-
-// Now you can search logs: "Show me everything for request abc-123"
-```
+Every request gets a unique `x-request-id` — trace it from frontend click to DB log.
+See dedicated standard: `global/correlation-ids`
 
 > **Para novatos:** Correlation IDs son como un número de tracking de un paquete — puedes seguir una solicitud desde que el usuario hizo click hasta que el servidor respondió.
 

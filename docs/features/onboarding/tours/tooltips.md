@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ONBOARDING-TOURS-TOOLTIPS-001
 TITLE: Tooltips
 AI_CONTEXT: Load when implementing Tooltips.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EMAIL-TRANSACTIONAL-CONFIRMATION-001
 TITLE: Confirmation Email
 AI_CONTEXT: Load when implementing Confirmation Email.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

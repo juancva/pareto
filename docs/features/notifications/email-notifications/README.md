@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-EMAIL-NOTIFICATIONS-001
 TITLE: Email Notifications
 AI_CONTEXT: Load when implementing Email Notifications.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

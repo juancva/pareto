@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
     .single();
 
   if (existing) {
-    return new Response(JSON.stringify({ already_processed: true }), {
+    return new Response(JSON.stringify({ data: { already_processed: true }, error: null }), {
       status: 200,
     });
   }
@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
   await processPayment(payload);
   await supabase.from('events').insert({ idempotency_key, ...payload });
 
-  return new Response(JSON.stringify({ success: true }), { status: 200 });
+  return new Response(JSON.stringify({ data: { processed: true }, error: null }), { status: 200 });
 });
 ```
 
@@ -45,18 +45,24 @@ Deno.serve(async (req) => {
 
 ## Response Format
 
+Use `{ data, error }` envelope — consistent with `response-envelope` and `error-taxonomy` standards.
+The HTTP status code communicates success/failure — a `success` field is redundant.
+
 ```ts
-// Always return JSON with consistent structure
+// Success
 return new Response(
-  JSON.stringify({ success: true, data: result }),
+  JSON.stringify({ data: result, error: null }),
   { status: 200, headers: { 'Content-Type': 'application/json' } }
 );
 
+// Error
 return new Response(
-  JSON.stringify({ success: false, error: { code: 'AUTH_001', message: '...' } }),
+  JSON.stringify({ data: null, error: { code: 'AUTH_001', message: 'Not authenticated' } }),
   { status: 401, headers: { 'Content-Type': 'application/json' } }
 );
 ```
+
+See also: `supabase/response-envelope`, `global/error-taxonomy`
 
 ## Rules
 

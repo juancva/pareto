@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ONBOARDING-WIZARD-001
 TITLE: Onboarding Wizard
 AI_CONTEXT: Load when implementing Onboarding Wizard.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

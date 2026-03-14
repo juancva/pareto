@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ONBOARDING-WIZARD-STEP-FLOW-001
 TITLE: Step Flow
 AI_CONTEXT: Load when implementing Step Flow.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

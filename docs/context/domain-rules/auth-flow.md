@@ -1,10 +1,10 @@
 ---
-ID: CTX-AUTH-001
 TITLE: Auth Flow State Diagram
 AI_CONTEXT: Load when modifying auth behavior, adding new auth methods, or debugging auth issues.
 DEPENDENCIES:
   - ../../architecture/technical-inventory/routes.md
   - ../../features/auth/password-auth.md
+TECH: [supabase]
 ---
 
 # Auth Flow

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-FILE-UPLOADS-STORAGE-SIZE-LIMITS-001
 TITLE: Size Limits
 AI_CONTEXT: Load when implementing Size Limits.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

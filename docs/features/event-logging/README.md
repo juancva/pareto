@@ -1,9 +1,11 @@
 ---
-ID: FEAT-EVTLOG-001
 TITLE: Event Logging
 AI_CONTEXT: Load when implementing audit trails or system event tracking.
 DEPENDENCIES:
   - ../../architecture/technical-inventory/triggers.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEAT-FLAGS-001
 TITLE: Feature Flags
 AI_CONTEXT: Load when implementing feature gating, rollouts, or A/B testing.
 DEPENDENCIES:
   - ../../context/domain-rules/roles-permissions.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

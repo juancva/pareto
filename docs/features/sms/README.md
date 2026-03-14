@@ -1,9 +1,11 @@
 ---
-ID: FEAT-SMS-001
 TITLE: SMS
 AI_CONTEXT: Load when implementing SMS notifications or verification.
 DEPENDENCIES:
   - ../../infrastructure/sms-provider/README.md
+TECH:
+  - twilio
+  - nextjs
 STATUS: not-implemented
 ---
 

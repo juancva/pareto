@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-SUBSCRIPTIONS-UPGRADES-DOWNGRADES-001
 TITLE: Plan Changes (Upgrades & Downgrades)
 AI_CONTEXT: Load when implementing Plan Changes (Upgrades & Downgrades).
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

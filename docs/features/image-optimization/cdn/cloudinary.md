@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMAGE-OPTIMIZATION-CDN-CLOUDINARY-001
 TITLE: Cloudinary
 AI_CONTEXT: Load when implementing Cloudinary.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

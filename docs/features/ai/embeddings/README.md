@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-EMBEDDINGS-001
 TITLE: Embeddings
 AI_CONTEXT: Load when implementing Embeddings.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

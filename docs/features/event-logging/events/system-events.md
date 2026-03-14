@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EVENT-LOGGING-EVENTS-SYSTEM-EVENTS-001
 TITLE: System Events
 AI_CONTEXT: Load when implementing System Events.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

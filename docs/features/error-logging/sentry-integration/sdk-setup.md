@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ERROR-LOGGING-SENTRY-INTEGRATION-SDK-SETUP-001
 TITLE: Sentry SDK Setup
 AI_CONTEXT: Load when implementing Sentry SDK Setup.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - sentry
+  - supabase
 STATUS: not-implemented
 ---
 

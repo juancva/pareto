@@ -1,9 +1,11 @@
 ---
-ID: INFRA-SENTRY-001
 TITLE: Sentry Provider
 AI_CONTEXT: Load when adding deep error debugging in production. Phase 2 complement to PostHog.
 DEPENDENCIES:
   - ../posthog/README.md
+TECH:
+  - sentry
+  - nextjs
 STATUS: not-implemented
 ---
 

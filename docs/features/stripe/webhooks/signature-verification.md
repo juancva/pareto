@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-STRIPE-WEBHOOKS-SIGNATURE-VERIFICATION-001
 TITLE: Signature Verification
 AI_CONTEXT: Load when implementing Signature Verification.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

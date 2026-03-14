@@ -1,8 +1,10 @@
 ---
-ID: INFRA-EMAIL-001
 TITLE: Email Provider
 AI_CONTEXT: Load when setting up transactional email delivery.
 DEPENDENCIES: []
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

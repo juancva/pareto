@@ -1,10 +1,12 @@
 ---
-ID: FEAT-STRIPE-001
 TITLE: Stripe Integration
 AI_CONTEXT: Load when implementing payments, subscriptions, or Stripe Connect.
 DEPENDENCIES:
   - ../../context/domain-rules/commerce-rules.md
   - ../../context/state-transitions/subscription-lifecycle.md
+TECH:
+  - stripe
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMAGE-OPTIMIZATION-TRANSFORMATIONS-RESIZE-001
 TITLE: Resize
 AI_CONTEXT: Load when implementing Resize.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

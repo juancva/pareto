@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-SEARCH-FULL-TEXT-001
 TITLE: Full-Text Search
 AI_CONTEXT: Load when implementing Full-Text Search.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

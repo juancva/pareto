@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EXPORT-REPORTS-FORMATS-CSV-001
 TITLE: CSV Export
 AI_CONTEXT: Load when implementing CSV Export.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

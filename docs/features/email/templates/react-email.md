@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EMAIL-TEMPLATES-REACT-EMAIL-001
 TITLE: React Email Components
 AI_CONTEXT: Load when implementing React Email Components.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - resend
+  - nextjs
 STATUS: not-implemented
 ---
 

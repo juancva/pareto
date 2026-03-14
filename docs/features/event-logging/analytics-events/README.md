@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EVENT-LOGGING-ANALYTICS-EVENTS-001
 TITLE: Analytics Events (PostHog)
 AI_CONTEXT: Load when implementing Analytics Events (PostHog).
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

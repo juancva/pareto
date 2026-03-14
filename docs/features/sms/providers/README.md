@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-SMS-PROVIDERS-001
 TITLE: SMS Providers
 AI_CONTEXT: Load when implementing SMS Providers.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - twilio
+  - nextjs
 STATUS: not-implemented
 ---
 

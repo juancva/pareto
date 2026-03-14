@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EXPORT-REPORTS-FORMATS-001
 TITLE: Export Formats
 AI_CONTEXT: Load when implementing Export Formats.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,9 @@
 ---
-ID: CONTEXT-DATA-DICTIONARY-ENUMS-001
 TITLE: Enums & Status Types
 AI_CONTEXT: Load when implementing Enums & Status Types.
 DEPENDENCIES:
   - ../README.md
+TECH: [domain]
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEAT-IMPERSON-001
 TITLE: Impersonation
 AI_CONTEXT: Load when implementing run-as or admin support tools.
 DEPENDENCIES:
   - ../../context/domain-rules/roles-permissions.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-EXPORT-REPORTS-GENERATION-REPORT-TEMPLATES-001
 TITLE: Report Templates
 AI_CONTEXT: Load when implementing Report Templates.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

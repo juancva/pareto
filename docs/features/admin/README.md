@@ -1,9 +1,11 @@
 ---
-ID: FEAT-ADMIN-001
 TITLE: Admin Portal
 AI_CONTEXT: Load when building admin UI, user management, or app settings.
 DEPENDENCIES:
   - ../../context/domain-rules/roles-permissions.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

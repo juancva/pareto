@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-MULTI-TENANT-BRANDING-001
 TITLE: Per-Tenant Branding
 AI_CONTEXT: Load when implementing Per-Tenant Branding.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

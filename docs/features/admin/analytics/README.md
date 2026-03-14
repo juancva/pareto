@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ADMIN-ANALYTICS-001
 TITLE: Admin Analytics
 AI_CONTEXT: Load when implementing Admin Analytics.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

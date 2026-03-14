@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-PUSH-SERVICE-WORKER-001
 TITLE: Service Worker
 AI_CONTEXT: Load when implementing Service Worker.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

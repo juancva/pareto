@@ -1,9 +1,11 @@
 ---
-ID: INFRASTRUCTURE-AI-PROVIDER-OPENAI-001
 TITLE: OpenAI
 AI_CONTEXT: Load when implementing OpenAI.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

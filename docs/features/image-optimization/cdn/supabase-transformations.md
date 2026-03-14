@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMAGE-OPTIMIZATION-CDN-SUPABASE-TRANSFORMATIONS-001
 TITLE: Supabase Transformations
 AI_CONTEXT: Load when implementing Supabase Transformations.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

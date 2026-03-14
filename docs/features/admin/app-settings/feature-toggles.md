@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ADMIN-APP-SETTINGS-FEATURE-TOGGLES-001
 TITLE: Feature Toggles
 AI_CONTEXT: Load when implementing Feature Toggles.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

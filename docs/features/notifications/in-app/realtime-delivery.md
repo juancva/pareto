@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-NOTIFICATIONS-IN-APP-REALTIME-DELIVERY-001
 TITLE: Realtime Delivery
 AI_CONTEXT: Load when implementing Realtime Delivery.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

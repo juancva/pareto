@@ -1,9 +1,9 @@
 ---
-ID: FEATURES-AUTH-MFA-TOTP-001
 TITLE: TOTP (Authenticator App)
 AI_CONTEXT: Load when implementing TOTP (Authenticator App).
 DEPENDENCIES:
   - ../README.md
+TECH: [supabase]
 STATUS: not-implemented
 ---
 

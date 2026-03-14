@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-IMPERSONATION-RUN-AS-FLOW-ENTRY-EXIT-001
 TITLE: Entry & Exit Flow
 AI_CONTEXT: Load when implementing Entry & Exit Flow.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 

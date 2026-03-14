@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-SMS-PROVIDERS-TWILIO-001
 TITLE: Twilio
 AI_CONTEXT: Load when implementing Twilio.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - twilio
+  - nextjs
 STATUS: not-implemented
 ---
 

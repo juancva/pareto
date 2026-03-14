@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-ADMIN-ANALYTICS-DASHBOARD-001
 TITLE: Analytics Dashboard
 AI_CONTEXT: Load when implementing Analytics Dashboard.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - nextjs
+  - supabase
 STATUS: not-implemented
 ---
 

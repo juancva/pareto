@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-AI-PROMPTS-001
 TITLE: Prompt Management
 AI_CONTEXT: Load when implementing Prompt Management.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - openrouter
+  - nextjs
 STATUS: not-implemented
 ---
 

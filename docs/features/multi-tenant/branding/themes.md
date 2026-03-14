@@ -1,9 +1,11 @@
 ---
-ID: FEATURES-MULTI-TENANT-BRANDING-THEMES-001
 TITLE: Custom Themes
 AI_CONTEXT: Load when implementing Custom Themes.
 DEPENDENCIES:
   - ../README.md
+TECH:
+  - supabase
+  - nextjs
 STATUS: not-implemented
 ---
 
