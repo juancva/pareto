@@ -4,1103 +4,1440 @@
 # Status: active (populated) | stub (not-implemented)
 
 files:
+  # ── Lifecycle Documentation (PRESENT / PAST / FUTURE) ──────────────────────
+  - path: product/app-snapshot.md
+    context: "Load FIRST when orienting to this project. Single-file snapshot of what the app does right now."
+    priority: critical
+    status: active
+    tech: [domain]
+  - path: product/mission.md
+    context: "Load when understanding what the product is, who it's for, and why it exists. Also accessible at agent-os/product/mission.md (symlink used by /shape-spec)."
+    priority: high
+    status: active
+    tech: [domain]
+  - path: product/tech-stack.md
+    context: "Load when evaluating technology choices, integration phases, or deciding which libraries/services to use."
+    priority: high
+    status: active
+    tech: [domain]
+  - path: product/roadmap.md
+    context: "Load when planning features or understanding the phased build plan (Phase 1/2/3). For the detailed backlog with lifecycle status, see product/roadmap-ideas.md. Also accessible at agent-os/product/roadmap.md (symlink)."
+    priority: high
+    status: active
+    tech: [domain]
+  - path: decisions/README.md
+    context: "Load when creating a new ADR or reviewing past architectural decisions. Contains template and rules."
+    priority: high
+    status: active
+    tech: [domain]
+  - path: decisions/0001-four-table-logging-system.md
+    context: "Load when designing logging, error tracking, audit trails, or analytics event storage."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0002-testing-in-phase-one.md
+    context: "Load when evaluating testing strategy or phase placement of testing infrastructure."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0003-multi-tenant-in-phase-one.md
+    context: "Load when designing DB schema, RLS policies, or evaluating multi-tenancy timing."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0004-phase-one-scope-user-location-sms-impersonation.md
+    context: "Load when evaluating which features belong in Phase 1 vs later phases."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0005-posthog-first-sentry-phase-two.md
+    context: "Load when making observability decisions, choosing between PostHog and Sentry, or designing lib/observability/."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0006-builder-specialization.md
+    context: "Load when deciding which agent to use for a task, or when evaluating whether to create a new specialized agent. ADR 0006: Builder Specialization."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0007-ai-build-loop-v3-review-enhancement.md
+    context: "Load when modifying the AI Build Loop, /full-review command, reviewer agents, or /deslop and /simplify skills. ADR 0007: Review Enhancement."
+    priority: medium
+    status: active
+    tech: [domain]
+  # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
     priority: critical
-    status: stub
+    status: active
+    tech: [nextjs, supabase]
   - path: architecture/technical-inventory/components.md
     context: "DRY Guard -- check before creating any new component. Lists all existing components with their type and location."
     priority: critical
     status: active
+    tech: [nextjs, supabase]
   - path: architecture/technical-inventory/db-functions.md
     context: "DRY Guard -- check before creating any new RPC or database function."
     priority: critical
     status: stub
+    tech: [supabase, nextjs]
   - path: architecture/technical-inventory/edge-functions.md
     context: "DRY Guard -- check before creating any new Edge Function."
     priority: critical
     status: stub
+    tech: [supabase, nextjs]
   - path: architecture/technical-inventory/hooks.md
     context: "DRY Guard -- check before creating any new React hook."
     priority: critical
     status: stub
+    tech: [nextjs, supabase]
   - path: architecture/technical-inventory/routes.md
     context: "DRY Guard -- check before creating any new page or API route."
     priority: critical
     status: active
+    tech: [nextjs, supabase]
   - path: architecture/technical-inventory/test-coverage-matrix.md
     context: "Check before adding tests to avoid duplication. Track test priority and coverage."
     priority: critical
     status: stub
+    tech: [nextjs, supabase]
   - path: architecture/technical-inventory/triggers.md
     context: "DRY Guard -- check before creating any new database trigger."
     priority: critical
     status: stub
+    tech: [supabase, nextjs]
   - path: architecture/technical-inventory/utilities.md
     context: "DRY Guard -- check before creating any new utility function or Supabase client variant."
     priority: critical
     status: active
+    tech: [nextjs, supabase]
   - path: compliance/README.md
     context: "Load when regulatory requirements apply (GDPR, HIPAA, SOC2, PCI)."
     priority: low
     status: stub
+    tech: [domain]
   - path: context/data-dictionary/README.md
     context: "Load when creating new tables, RPCs, or modifying the data model."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/data-dictionary/core-tables/README.md
     context: "Load when implementing Core Tables."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/data-dictionary/core-tables/app-settings.md
     context: "Load when implementing App Settings Table."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/data-dictionary/core-tables/roles.md
     context: "Load when implementing Roles Table."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/data-dictionary/core-tables/users-profiles.md
     context: "Load when implementing Users & Profiles."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/data-dictionary/enums/README.md
     context: "Load when implementing Enums & Status Types."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/data-dictionary/feature-tables/README.md
     context: "Load when implementing Feature Tables."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/data-dictionary/relationships/README.md
     context: "Load when implementing Table Relationships."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/domain-rules/auth-flow.md
     context: "Load when modifying auth behavior, adding new auth methods, or debugging auth issues."
     priority: critical
     status: active
+    tech: [supabase]
   - path: context/domain-rules/commerce-rules.md
     context: "Load when implementing Stripe, pricing, fees, refunds, or payment flows."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/domain-rules/multi-tenant-rules.md
     context: "Load when implementing tenant isolation, switching, or scoped queries."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/domain-rules/roles-permissions.md
     context: "Load when implementing RBAC, role hierarchy, or RLS policies."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/state-transitions/subscription-lifecycle.md
     context: "Load when implementing billing, plan changes, or subscription state management."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/state-transitions/tenant-lifecycle.md
     context: "Load when implementing tenant provisioning, suspension, or archival."
     priority: high
     status: stub
+    tech: [domain]
   - path: context/state-transitions/user-lifecycle.md
     context: "Load when modifying user status, deactivation, or suspension flows."
     priority: high
     status: stub
+    tech: [domain]
   - path: features/account/README.md
     context: "Load when building user settings, profile page, or account management."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/account/billing/README.md
     context: "Load when implementing Billing & Payments."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/account/billing/invoice-history.md
     context: "Load when implementing Invoice History."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/account/billing/payment-methods.md
     context: "Load when implementing Payment Methods."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/account/billing/plan-management.md
     context: "Load when implementing Plan Management."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/account/profile/README.md
     context: "Load when implementing User Profile."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/account/profile/avatar.md
     context: "Load when implementing Avatar Upload."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/account/profile/fields.md
     context: "Load when implementing Profile Fields."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/account/security/README.md
     context: "Load when implementing Account Security."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/account/security/active-sessions.md
     context: "Load when implementing Active Sessions."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/account/security/password-change.md
     context: "Load when implementing Password Change."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/account/security/two-factor.md
     context: "Load when implementing Two-Factor Setup."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/README.md
     context: "Load when building admin UI, user management, or app settings."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/analytics/README.md
     context: "Load when implementing Admin Analytics."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/analytics/dashboard.md
     context: "Load when implementing Analytics Dashboard."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/analytics/metrics.md
     context: "Load when implementing Key Metrics."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/app-settings/README.md
     context: "Load when implementing App Settings."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/app-settings/feature-toggles.md
     context: "Load when implementing Feature Toggles."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/app-settings/global-config.md
     context: "Load when implementing Global Configuration."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/email-templates/README.md
     context: "Load when implementing Email Template Management."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/email-templates/editor.md
     context: "Load when implementing Template Editor."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/email-templates/preview-test.md
     context: "Load when implementing Preview & Test Send."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/role-management/README.md
     context: "Load when implementing Role Management."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/role-management/permission-matrix.md
     context: "Load when implementing Permission Matrix."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/role-management/role-hierarchy.md
     context: "Load when implementing Role Hierarchy."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/user-management/README.md
     context: "Load when implementing User Management."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/user-management/activation.md
     context: "Load when implementing Activate / Deactivate Users."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/admin/user-management/crud-users.md
     context: "Load when implementing CRUD Users."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: features/ai/README.md
     context: "Load when implementing AI/LLM integrations or prompt templates."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/embeddings/README.md
     context: "Load when implementing Embeddings."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/embeddings/similarity-search.md
     context: "Load when implementing Similarity Search."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/embeddings/vector-storage.md
     context: "Load when implementing Vector Storage."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/prompts/README.md
     context: "Load when implementing Prompt Management."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/prompts/templates.md
     context: "Load when implementing Prompt Templates."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/prompts/versioning.md
     context: "Load when implementing Prompt Versioning."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/providers/README.md
     context: "Load when implementing AI Providers."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/providers/anthropic.md
     context: "Load when implementing Anthropic (Direct)."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/providers/openai.md
     context: "Load when implementing OpenAI (Direct)."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/providers/openrouter.md
     context: "Load when implementing OpenRouter."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/usage-tracking/README.md
     context: "Load when implementing Usage Tracking."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/usage-tracking/cost-tracking.md
     context: "Load when implementing Cost Tracking."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/usage-tracking/rate-limits.md
     context: "Load when implementing Rate Limits."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/ai/usage-tracking/token-counting.md
     context: "Load when implementing Token Counting."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: features/auth/magic-link/README.md
     context: "Load when implementing Magic Link Auth."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/auth/mfa/README.md
     context: "Load when implementing Multi-Factor Authentication."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/auth/mfa/backup-codes.md
     context: "Load when implementing Backup Codes."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/auth/mfa/totp.md
     context: "Load when implementing TOTP (Authenticator App)."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/auth/oauth/README.md
     context: "Load when implementing OAuth & Social Login."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/auth/oauth/apple.md
     context: "Load when implementing Apple Sign-In."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/auth/oauth/github.md
     context: "Load when implementing GitHub OAuth."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/auth/oauth/google.md
     context: "Load when implementing Google OAuth."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/auth/password-auth.md
     context: "Load when modifying auth forms, adding auth methods, or debugging auth issues."
     priority: critical
     status: active
+    tech: [supabase]
   - path: features/auth/session/README.md
     context: "Load when implementing Session Management."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/auth/session/proxy-pattern.md
     context: "Load when implementing Proxy Pattern (proxy.ts)."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/auth/session/realtime-kick-out.md
     context: "Load when implementing Realtime Kick-Out."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/auth/session/refresh-strategy.md
     context: "Load when implementing Session Refresh Strategy."
     priority: critical
     status: stub
+    tech: [supabase]
   - path: features/chat/README.md
     context: "Load when implementing messaging or realtime channels."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/channels/README.md
     context: "Load when implementing Channels."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/channels/channel-types.md
     context: "Load when implementing Channel Types."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/channels/membership.md
     context: "Load when implementing Channel Membership."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/channels/permissions.md
     context: "Load when implementing Channel Permissions."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/messaging/README.md
     context: "Load when implementing Messaging."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/messaging/message-history.md
     context: "Load when implementing Message History."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/messaging/message-model.md
     context: "Load when implementing Message Model."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/messaging/send-receive.md
     context: "Load when implementing Send & Receive."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/presence/README.md
     context: "Load when implementing Presence."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/presence/online-status.md
     context: "Load when implementing Online Status."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/presence/read-receipts.md
     context: "Load when implementing Read Receipts."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/chat/presence/typing-indicators.md
     context: "Load when implementing Typing Indicators."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/email/README.md
     context: "Load when building email templates or transactional email flows."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/email/marketing/README.md
     context: "Load when implementing Marketing Email."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/email/marketing/campaigns.md
     context: "Load when implementing Campaigns."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/email/marketing/lists.md
     context: "Load when implementing Mailing Lists."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/email/marketing/unsubscribe.md
     context: "Load when implementing Unsubscribe Flow."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/email/templates/README.md
     context: "Load when implementing Email Templates."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/email/templates/layouts.md
     context: "Load when implementing Template Layouts."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/email/templates/react-email.md
     context: "Load when implementing React Email Components."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/email/transactional/README.md
     context: "Load when implementing Transactional Email."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/email/transactional/confirmation.md
     context: "Load when implementing Confirmation Email."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/email/transactional/password-reset.md
     context: "Load when implementing Password Reset Email."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/email/transactional/welcome.md
     context: "Load when implementing Welcome Email."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: features/error-logging/README.md
     context: "Load when implementing error tracking, system_logs, or observability."
     priority: high
     status: active
+    tech: [sentry, supabase]
   - path: features/error-logging/alerts/README.md
     context: "Load when implementing Error Alerts."
     priority: high
     status: stub
+    tech: [sentry, supabase]
   - path: features/error-logging/alerts/alert-rules.md
     context: "Load when implementing Alert Rules."
     priority: high
     status: stub
+    tech: [sentry, supabase]
   - path: features/error-logging/alerts/notification-channels.md
     context: "Load when implementing Alert Notification Channels."
     priority: high
     status: stub
+    tech: [sentry, supabase]
   - path: features/error-logging/sentry-integration/README.md
     context: "Load when implementing Sentry Integration."
     priority: high
     status: stub
+    tech: [sentry, supabase]
   - path: features/error-logging/sentry-integration/breadcrumbs.md
     context: "Load when implementing Breadcrumbs."
     priority: high
     status: stub
+    tech: [sentry, supabase]
   - path: features/error-logging/sentry-integration/sdk-setup.md
     context: "Load when implementing Sentry SDK Setup."
     priority: high
     status: stub
+    tech: [sentry, supabase]
   - path: features/error-logging/sentry-integration/source-maps.md
     context: "Load when implementing Source Maps Upload."
     priority: high
     status: stub
+    tech: [sentry, supabase]
   - path: features/error-logging/system-logs/README.md
     context: "Load when implementing System Logs."
     priority: high
     status: stub
+    tech: [sentry, supabase]
   - path: features/error-logging/system-logs/log-error-utility.md
     context: "Load when implementing logError() Utility."
     priority: high
     status: stub
+    tech: [sentry, supabase]
   - path: features/error-logging/system-logs/log-table.md
     context: "Load when implementing system_logs Table."
     priority: high
     status: stub
+    tech: [sentry, supabase]
   - path: features/event-logging/README.md
     context: "Load when implementing audit trails or system event tracking."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/event-logging/analytics-events/README.md
     context: "Load when implementing Analytics Events (PostHog)."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/event-logging/audit-trail/README.md
     context: "Load when implementing Audit Trail."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/event-logging/audit-trail/retention-policy.md
     context: "Load when implementing Retention Policy."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/event-logging/audit-trail/what-to-track.md
     context: "Load when implementing What to Track."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/event-logging/events/README.md
     context: "Load when implementing Event Definitions."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/event-logging/events/system-events.md
     context: "Load when implementing System Events."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/event-logging/events/user-events.md
     context: "Load when implementing User Events."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/export-reports/README.md
     context: "Load when implementing data exports, CSV/PDF generation, or reports."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/export-reports/async-exports/README.md
     context: "Load when implementing Async Exports."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/export-reports/async-exports/download-management.md
     context: "Load when implementing Download Management."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/export-reports/async-exports/job-queue.md
     context: "Load when implementing Job Queue."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/export-reports/formats/README.md
     context: "Load when implementing Export Formats."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/export-reports/formats/csv.md
     context: "Load when implementing CSV Export."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/export-reports/formats/pdf.md
     context: "Load when implementing PDF Export."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/export-reports/formats/xlsx.md
     context: "Load when implementing XLSX Export."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/export-reports/generation/README.md
     context: "Load when implementing Report Generation."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/export-reports/generation/report-templates.md
     context: "Load when implementing Report Templates."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/export-reports/generation/scheduled-reports.md
     context: "Load when implementing Scheduled Reports."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/feature-flags/README.md
     context: "Load when implementing feature gating, rollouts, or A/B testing."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/feature-flags/admin-ui/README.md
     context: "Load when implementing Flag Admin UI."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/feature-flags/evaluation/README.md
     context: "Load when implementing Flag Evaluation."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/feature-flags/evaluation/client-side.md
     context: "Load when implementing Client-Side Evaluation."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/feature-flags/evaluation/server-side.md
     context: "Load when implementing Server-Side Evaluation."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/feature-flags/rollout/README.md
     context: "Load when implementing Rollout Strategy."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/feature-flags/rollout/percentage-rollout.md
     context: "Load when implementing Percentage Rollout."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/feature-flags/rollout/user-targeting.md
     context: "Load when implementing User Targeting."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/feature-flags/storage/README.md
     context: "Load when implementing Flag Storage."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/feature-flags/storage/app-settings-approach.md
     context: "Load when implementing Using app_settings."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/feature-flags/storage/dedicated-table.md
     context: "Load when implementing Dedicated Flag Table."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/file-uploads/README.md
     context: "Load when implementing file storage, uploads, or asset management."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/file-uploads/associations/README.md
     context: "Load when implementing File Associations."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/file-uploads/associations/entity-linking.md
     context: "Load when implementing Entity Linking."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/file-uploads/associations/metadata.md
     context: "Load when implementing File Metadata."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/file-uploads/auto-clean/README.md
     context: "Load when implementing Auto-Clean."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/file-uploads/auto-clean/cleanup-jobs.md
     context: "Load when implementing Cleanup Jobs."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/file-uploads/auto-clean/orphan-detection.md
     context: "Load when implementing Orphan Detection."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/file-uploads/storage/README.md
     context: "Load when implementing Storage Configuration."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/file-uploads/storage/buckets.md
     context: "Load when implementing Storage Buckets."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/file-uploads/storage/policies.md
     context: "Load when implementing Storage Policies."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/file-uploads/storage/size-limits.md
     context: "Load when implementing Size Limits."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/image-optimization/README.md
     context: "Load when implementing image transforms, CDN, or responsive images."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/image-optimization/cdn/README.md
     context: "Load when implementing CDN Configuration."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/image-optimization/cdn/cloudinary.md
     context: "Load when implementing Cloudinary."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/image-optimization/cdn/supabase-transformations.md
     context: "Load when implementing Supabase Transformations."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/image-optimization/responsive/README.md
     context: "Load when implementing Responsive Images."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/image-optimization/responsive/srcset.md
     context: "Load when implementing srcset & sizes."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/image-optimization/responsive/thumbnails.md
     context: "Load when implementing Thumbnail Generation."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/image-optimization/transformations/README.md
     context: "Load when implementing Image Transformations."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/image-optimization/transformations/format-conversion.md
     context: "Load when implementing Format Conversion (WebP/AVIF)."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/image-optimization/transformations/resize.md
     context: "Load when implementing Resize."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/impersonation/README.md
     context: "Load when implementing run-as or admin support tools."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/impersonation/audit/README.md
     context: "Load when implementing Impersonation Audit."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/impersonation/audit/logging.md
     context: "Load when implementing Impersonation Audit Logging."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/impersonation/guards/README.md
     context: "Load when implementing Permission Guards."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/impersonation/guards/restricted-actions.md
     context: "Load when implementing Restricted Actions During Impersonation."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/impersonation/guards/who-can-impersonate.md
     context: "Load when implementing Who Can Impersonate."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/impersonation/run-as-flow/README.md
     context: "Load when implementing Run-As Flow."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/impersonation/run-as-flow/entry-exit.md
     context: "Load when implementing Entry & Exit Flow."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/impersonation/ui-indicators/README.md
     context: "Load when implementing UI Indicators."
     priority: low
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/README.md
     context: "Load when implementing tenant isolation, switching, or scoped queries."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/branding/README.md
     context: "Load when implementing Per-Tenant Branding."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/branding/logos-assets.md
     context: "Load when implementing Logos & Assets."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/branding/themes.md
     context: "Load when implementing Custom Themes."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/isolation/README.md
     context: "Load when implementing Tenant Isolation."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/isolation/rls-policies.md
     context: "Load when implementing RLS Policies."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/isolation/tenant-scoped-queries.md
     context: "Load when implementing Tenant-Scoped Queries."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/provisioning/README.md
     context: "Load when implementing Tenant Provisioning."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/provisioning/create-tenant.md
     context: "Load when implementing Create Tenant Flow."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/provisioning/seed-data.md
     context: "Load when implementing Seed Data."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/switching/README.md
     context: "Load when implementing Tenant Switching."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/switching/context-management.md
     context: "Load when implementing Context Management."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/multi-tenant/switching/tenant-picker.md
     context: "Load when implementing Tenant Picker UI."
     priority: high
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/README.md
     context: "Load when implementing in-app notifications, push, or notification preferences."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/email-notifications/README.md
     context: "Load when implementing Email Notifications."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/email-notifications/digests.md
     context: "Load when implementing Email Digests."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/email-notifications/notification-templates.md
     context: "Load when implementing Notification Email Templates."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/in-app/README.md
     context: "Load when implementing In-App Notifications."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/in-app/notification-bell.md
     context: "Load when implementing Notification Bell."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/in-app/notification-list.md
     context: "Load when implementing Notification List."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/in-app/realtime-delivery.md
     context: "Load when implementing Realtime Delivery."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/preferences/README.md
     context: "Load when implementing Notification Preferences."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/preferences/channel-settings.md
     context: "Load when implementing Per-Channel Settings."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/preferences/frequency.md
     context: "Load when implementing Frequency Control."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/push/README.md
     context: "Load when implementing Push Notifications."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/push/fcm-apns.md
     context: "Load when implementing FCM / APNs."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/notifications/push/service-worker.md
     context: "Load when implementing Service Worker."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/onboarding/README.md
     context: "Load when implementing wizards, user tours, or onboarding checklists."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/onboarding/checklist/README.md
     context: "Load when implementing Onboarding Checklist."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/onboarding/checklist/progress-tracking.md
     context: "Load when implementing Progress Tracking."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/onboarding/tours/README.md
     context: "Load when implementing Product Tours."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/onboarding/tours/guided-tours.md
     context: "Load when implementing Guided Tours."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/onboarding/tours/tooltips.md
     context: "Load when implementing Tooltips."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/onboarding/wizard/README.md
     context: "Load when implementing Onboarding Wizard."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/onboarding/wizard/skip-logic.md
     context: "Load when implementing Skip Logic."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/onboarding/wizard/step-flow.md
     context: "Load when implementing Step Flow."
     priority: low
     status: stub
+    tech: [nextjs, supabase]
   - path: features/search/README.md
     context: "Load when implementing full-text search, filtering, or sorting."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/search/filters/README.md
     context: "Load when implementing Search Filters."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/search/filters/faceted-search.md
     context: "Load when implementing Faceted Search."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/search/filters/saved-filters.md
     context: "Load when implementing Saved Filters."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/search/full-text/README.md
     context: "Load when implementing Full-Text Search."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/search/full-text/external-engines.md
     context: "Load when implementing External Engines (Algolia, Typesense)."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/search/full-text/postgres-fts.md
     context: "Load when implementing Postgres FTS."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/search/indexing/README.md
     context: "Load when implementing Indexing Strategy."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: features/sms/README.md
     context: "Load when implementing SMS notifications or verification."
     priority: low
     status: stub
+    tech: [twilio, nextjs]
   - path: features/sms/delivery-tracking/README.md
     context: "Load when implementing Delivery Tracking."
     priority: low
     status: stub
+    tech: [twilio, nextjs]
   - path: features/sms/providers/README.md
     context: "Load when implementing SMS Providers."
     priority: low
     status: stub
+    tech: [twilio, nextjs]
   - path: features/sms/providers/twilio.md
     context: "Load when implementing Twilio."
     priority: low
     status: stub
+    tech: [twilio, nextjs]
   - path: features/sms/providers/vonage.md
     context: "Load when implementing Vonage."
     priority: low
     status: stub
+    tech: [twilio, nextjs]
   - path: features/sms/templates/README.md
     context: "Load when implementing SMS Templates."
     priority: low
     status: stub
+    tech: [twilio, nextjs]
   - path: features/stripe/README.md
     context: "Load when implementing payments, subscriptions, or Stripe Connect."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/checkout/README.md
     context: "Load when implementing Stripe Checkout."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/checkout/checkout-sessions.md
     context: "Load when implementing Checkout Sessions."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/checkout/one-time-payments.md
     context: "Load when implementing One-Time Payments."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/checkout/pricing-display.md
     context: "Load when implementing Pricing Display."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/connect/README.md
     context: "Load when implementing Stripe Connect."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/connect/marketplace-payouts.md
     context: "Load when implementing Marketplace Payouts."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/connect/platform-fees.md
     context: "Load when implementing Platform Fees."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/connect/seller-onboarding.md
     context: "Load when implementing Seller Onboarding."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/invoices/README.md
     context: "Load when implementing Invoices."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/invoices/generation.md
     context: "Load when implementing Invoice Generation."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/invoices/pdf-export.md
     context: "Load when implementing PDF Export."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/pricing/README.md
     context: "Load when implementing Pricing Architecture."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/pricing/metered-billing.md
     context: "Load when implementing Metered Billing."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/pricing/tiers.md
     context: "Load when implementing Pricing Tiers."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/subscriptions/README.md
     context: "Load when implementing Subscriptions."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/subscriptions/cancellation.md
     context: "Load when implementing Cancellation Flow."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/subscriptions/plans.md
     context: "Load when implementing Subscription Plans."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/subscriptions/trials.md
     context: "Load when implementing Free Trials."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/subscriptions/upgrades-downgrades.md
     context: "Load when implementing Plan Changes (Upgrades & Downgrades)."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/webhooks/README.md
     context: "Load when implementing Stripe Webhooks."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/webhooks/event-handlers.md
     context: "Load when implementing Webhook Event Handlers."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/webhooks/retry-handling.md
     context: "Load when implementing Retry & Idempotency."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: features/stripe/webhooks/signature-verification.md
     context: "Load when implementing Signature Verification."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: infrastructure/ai-provider/README.md
     context: "Load when setting up LLM/AI service configuration."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: infrastructure/ai-provider/anthropic/README.md
     context: "Load when implementing Anthropic."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: infrastructure/ai-provider/openai/README.md
     context: "Load when implementing OpenAI."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: infrastructure/ai-provider/openrouter/README.md
     context: "Load when implementing OpenRouter."
     priority: medium
     status: stub
+    tech: [openrouter, nextjs]
   - path: infrastructure/email-provider/README.md
     context: "Load when setting up transactional email delivery."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: infrastructure/email-provider/resend/README.md
     context: "Load when implementing Resend."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: infrastructure/email-provider/sendgrid/README.md
     context: "Load when implementing SendGrid."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: infrastructure/email-provider/ses/README.md
     context: "Load when implementing Amazon SES."
     priority: medium
     status: stub
+    tech: [resend, nextjs]
   - path: infrastructure/image-cdn/README.md
     context: "Load when setting up image optimization or CDN transforms."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: infrastructure/image-cdn/cloudinary/README.md
     context: "Load when implementing Cloudinary."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: infrastructure/image-cdn/imgix/README.md
     context: "Load when implementing imgix."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: infrastructure/image-cdn/supabase-transformations/README.md
     context: "Load when implementing Supabase Image Transformations."
     priority: medium
     status: stub
+    tech: [supabase, nextjs]
   - path: infrastructure/posthog/README.md
     context: "Load when configuring observability, error tracking, analytics, feature flags, or session replay."
     priority: high
     status: active
+    tech: [posthog, nextjs]
   - path: infrastructure/sentry/README.md
     context: "Load when adding deep error debugging in production. Phase 2 complement to PostHog."
     priority: medium
     status: stub
+    tech: [sentry, nextjs]
   - path: infrastructure/sms-provider/README.md
     context: "Load when setting up SMS delivery."
     priority: medium
     status: stub
+    tech: [twilio, supabase]
   - path: infrastructure/sms-provider/twilio/README.md
     context: "Load when implementing Twilio."
     priority: medium
     status: stub
+    tech: [twilio, supabase]
   - path: infrastructure/sms-provider/vonage/README.md
     context: "Load when implementing Vonage."
     priority: medium
     status: stub
+    tech: [twilio, supabase]
   - path: infrastructure/stripe/README.md
     context: "Load when setting up or debugging Stripe configuration."
     priority: high
     status: stub
+    tech: [stripe, supabase]
   - path: integrations/README.md
     context: "Load when connecting to third-party APIs or external systems."
     priority: low
     status: stub
+    tech: [domain]
   - path: operations-sop/deployment.md
     context: "Load when deploying to production or configuring new environments."
     priority: high
     status: active
+    tech: [nextjs, supabase]
   - path: operations-sop/incident-response.md
     context: "Load during production incidents or when establishing incident procedures."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: operations-sop/local-setup.md
     context: "Load when onboarding a new developer or troubleshooting environment issues."
     priority: high
     status: active
+    tech: [nextjs, supabase]
   - path: operations-sop/monitoring.md
     context: "Load when configuring health checks, alerts, or observability."
     priority: high
     status: stub
+    tech: [nextjs, supabase]
   - path: product/roadmap-ideas.md
     context: "Load when planning new features, prioritizing work, or understanding what the boilerplate aims to include. Not needed for day-to-day coding tasks."
     priority: medium
     status: active
+    tech: [domain]

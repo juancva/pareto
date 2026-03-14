@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to this project are documented here.
+
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for semantic context.
+
+> **For forked projects:** Keep this file and add your own entries below the boilerplate history.
+> Your project's changes start from the fork date forward.
+
+## [Unreleased]
+
+### Added
+- Browser tools integration: Chrome DevTools MCP configured for testing and debugging
+- `.env.example` with required environment variables for quick project setup
+- Hookify local rules and env-example sync hook
+
+---
+
+## [2026-03-08-lifecycle-docs]
+
+### Added
+- `docs/decisions/` folder — Architecture Decision Records (ADRs) using MADR 4.0 minimal format
+- `docs/decisions/README.md` — ADR conventions, template, and rules
+- ADR 0001: Four-table logging system
+- ADR 0002: Testing setup in Phase 1
+- ADR 0003: Multi-tenant architecture in Phase 1
+- ADR 0004: User location, SMS, and Impersonation in Phase 1
+- ADR 0005: PostHog first, Sentry in Phase 2
+- `docs/product/app-snapshot.md` — present-state snapshot (what the app does today)
+- `CHANGELOG.md` — this file; project timeline using `YYYY-MM-DD-name` format
+- Lifecycle `Status` column in `docs/product/roadmap-ideas.md` (tracks feature from idea → shipped)
+- Optional `Ticket` column in `docs/product/roadmap-ideas.md` (PM-tool-agnostic URL field)
+- `/record-decision` skill (user-level) — creates ADRs conversationally from any project
+- `/ship-feature` skill (user-level) — post-ship docs sync checklist for any project
+
+### Changed
+- `agent-os/product/roadmap.md` — Decision Log table extracted to `docs/decisions/` ADRs
+
+---
+
+## [2026-03-07-auth-foundation]
+
+### Added
+- Email/password authentication: sign up, login, forgot password, update password flows
+- Session management via `proxy.ts` (Next.js 16 App Router pattern — replaces `middleware.ts`)
+- Route protection: `/` and `/auth/*` public; all other routes require authenticated session
+- Three Supabase client variants: browser (`lib/supabase/client.ts`), server (`lib/supabase/server.ts`), proxy (`lib/supabase/proxy.ts`)
+- PostHog observability layer: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()` via `lib/observability/`
+- Error boundary (`app/error.tsx`) calling `reportError()` on unhandled React errors
+- PostHog provider (`components/providers/posthog-provider.tsx`) wrapping root layout
+- Feature flags: `lib/observability/flags.ts` — client (`getFeatureFlag`) and server (`getFeatureFlagServer`)
+- PostHog source maps via `@posthog/nextjs-config`
+- shadcn/ui component library (New York style): Button, Card, Input, Label, Badge, Checkbox, DropdownMenu
+- Dark mode via `next-themes` with `defaultTheme="system"` and CSS variables
+- DAC documentation structure: `docs/` with `index.yml` master manifest + 7-pillar architecture
+- agent-os standards: 90+ cross-project coding conventions in `agent-os/standards/`
+- `agent-os/product/` files: `mission.md`, `tech-stack.md`, `roadmap.md` (Phases 1-3)
+- `docs/product/roadmap-ideas.md` — 27-feature backlog across 23 target app types
