@@ -10,6 +10,24 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+---
+
+## [2026-03-14-phase0-supabase-local]
+
+### Added
+- Supabase CLI local development setup: `supabase/config.toml` with local service ports
+- Idempotent `supabase/seed.sql` — pre-wired stubs for roles, app_settings, tenant, and test users (commented until Phase 1 tables exist)
+- `.env.local.example` — local env template with all required keys and inline comments
+- `types/database.types.ts` — placeholder for Supabase-generated TypeScript types; regenerated via `pnpm supabase:gen:types` after schema changes
+- 10 `pnpm supabase:*` scripts: `start`, `stop`, `status`, `reset`, `migration:new`, `migration:up`, `db:diff`, `db:push`, `db:lint`, `gen:types`
+
+### Changed
+- `docs/operations-sop/local-setup.md` — added Supabase local dev section (first-time setup, full migration workflow, test users table, branch strategy)
+
+---
+
+## [2026-03-08-browser-tools]
+
 ### Added
 - Browser tools integration: Chrome DevTools MCP configured for testing and debugging
 - `.env.example` with required environment variables for quick project setup

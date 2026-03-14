@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-14
+> Last updated: 2026-03-14 (Phase 0 — Supabase local dev)
 
 ## What This App Does
 
@@ -30,6 +30,7 @@ Auth-only Next.js + Supabase starter template. Email/password authentication flo
 | agent-os standards (90+ cross-project conventions) | Active | [`agent-os/standards/`](../../agent-os/standards/) |
 | Browser tools (Chrome DevTools MCP for debugging) | Active | `.mcp.json` |
 | `.env.example` sync hook (auto-syncs with `.env.local`) | Active | `.claude/settings.json` |
+| Supabase local development (CLI, migrations, seed, type generation) | Active | [`docs/operations-sop/local-setup.md`](../operations-sop/local-setup.md) |
 
 ## Active Integrations
 
