@@ -90,6 +90,11 @@ Coverage = approximate % of target app types that need this feature.
 | **Background jobs/queues** | ~55% | `backlog` | — | Supabase Edge Functions + `pg_cron` + Supabase Queues (pgmq). `job_runs` table for status/retries. |
 | **Webhooks (outgoing)** | ~50% | `backlog` | — | Let users receive events. `webhook_endpoints` + `webhook_deliveries` tables. HMAC, retry with backoff. |
 | **Impersonation (run-as)** | ~40% | `backlog` | — | Admin "login as" any user. `impersonating_user_id` JWT claim. RLS support, audit trail, visual banner. Moved from P1 to P2 per [ADR-0008](../decisions/0008-re-scope-phase-one-pareto-filter.md). |
+| **OAuth Apple** | ~50% | `backlog` | — | Required by Apple App Store policy if app offers any social login on iOS. Google (P1-11) + Apple covers 80%+ of social auth. |
+| **CSV import** | ~55% | `idea` | — | Inverse of data export. `papaparse` + upload form. CRM, admin tools, bulk user import, migration scenarios. |
+| **Cookie consent banner** | ~80% | `idea` | — | EU/GDPR compliance. `<CookieBanner>` + localStorage state + conditional PostHog init. Add when project targets EU market. |
+| **Dynamic navigation from DB** | ~40% | `idea` | — | `nav_items` table with label, href, role_required, order. Admin-configurable menus. CMS, portals, marketplaces. |
+| **Rich text editor** | ~60% | `idea` | — | Tiptap (`@tiptap/react`). CMS, community, support tickets, email body editing. Reusable `<RichTextEditor>` wrapper. |
 
 ### P3 — Niche (specific app types, build on demand)
 
@@ -101,6 +106,15 @@ Coverage = approximate % of target app types that need this feature.
 | **API keys management** | ~35% | `idea` | — | `api_keys` table (hashed). Generate, revoke, rotate, scope-based permissions, rate limiting, usage tracking. Show key once on creation. |
 | **SMS** | ~25% | `backlog` | — | Twilio. 2FA backup channel, order notifications, appointment reminders. Optional add-on — documented as installation guide. See [ADR-0008](../decisions/0008-re-scope-phase-one-pareto-filter.md). |
 | **UI component library** | ~100% | `building` | — | Ongoing. Data tables, stat cards, activity feeds, timelines, empty states, loading skeletons, confirmation dialogs, multi-step forms. Grows with each feature. |
+| **Marketing blocks library** | ~70% | `idea` | — | Hero sections, feature blocks, pricing tables, FAQ, CTA, testimonials, gallery, team. Use Tailwind UI / Preline as base, not custom. Any SaaS needs a landing page. |
+| **Dashboard widgets** | ~65% | `idea` | — | Chart cards, metric cards, progress bars. Tremor or Recharts wrappers. Admin dashboards, analytics pages, KPI displays. |
+| **Comments/threads** | ~35% | `idea` | — | `comments` table with self-referencing `parent_id`. Nested replies, likes. Community, marketplace, project management. Supabase Realtime for live updates. |
+| **Reviews with ratings** | ~25% | `idea` | — | `reviews` table with numeric rating + text. Star rating component (`@smastrom/react-rating`). Marketplace, e-commerce. |
+| **Calendar/scheduling** | ~30% | `idea` | — | Monthly/weekly views. FullCalendar or `react-day-picker` extended. Cal.com embed for booking. Timezone handling. Booking apps, scheduling, event management. |
+| **Form builder** | ~25% | `idea` | — | Dynamic forms from JSON config. Drag-and-drop field ordering. Export responses as CSV. Internal tools, surveys. Complex — evaluate Typeform/Tally embeds first. |
+| **Drag and drop patterns** | ~40% | `idea` | — | `@dnd-kit/core` + `@dnd-kit/sortable`. Kanban boards, list reordering, admin sorting. Reusable `<SortableList>` wrapper. |
+| **Address autocomplete** | ~25% | `idea` | — | Google Places (`use-places-autocomplete`) or Mapbox. Geolocation via browser API. PostGIS for server-side spatial queries. Real estate, logistics, e-commerce. |
+| **GitHub OAuth** | ~20% | `idea` | — | Dev tools, open source platforms. Extends P1-11 OAuth pattern. |
 
 ## Cross-Reference: Features by App Type
 
@@ -138,6 +152,8 @@ Which features each app type typically needs (core = almost always, common = oft
 ## Inspiration Sources
 
 - **Bubble built-in features**: Auth, data types, workflows, API connector, plugins, file manager, responsive engine, SEO, privacy rules, version control, collaboration, logs
-- **Airdev Canvas framework**: Pre-built pages (admin, account, auth), reusable components, data structure templates, workflow templates, design system, multi-language support
+- **Airdev Canvas framework (v6.1)**: 200+ components, 9-tab admin portal, multi-step auth, 77 design system styles, 28 popup templates, email system (SendGrid/Postmark), Stripe integration, dynamic header/footer management. Full gap analysis done 2026-03-14 — see master plan "Rejected Features" section.
 - **Vercel Stripe Subscription Starter**: Stripe tables, webhook handling, checkout flow, subscription management
 - **Supabase examples**: Auth patterns, RLS policies, Edge Functions, Realtime subscriptions, Storage buckets
+- **Supabase UI** (supabase.com/ui): Platform blocks via shadcn registry — auth forms, dropzone, avatar stack, realtime chat, infinite query hook. Check before building custom.
+- **Vercel AI Elements** (elements.ai-sdk.dev): 29 AI-ready components — conversation, message, prompt input, reasoning, tool use, code blocks. For P3-03.
