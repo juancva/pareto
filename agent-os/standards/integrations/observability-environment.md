@@ -55,9 +55,29 @@ Every event sent to PostHog or Sentry MUST include the `environment` property.
 
 ## Alert rules (dashboard config, not code)
 
-Configure in PostHog/Sentry dashboards:
-- **Email/Slack alerts:** Filter to `environment IN ('preview', 'production')`
+Both PostHog and Sentry can send email/Slack alerts. Configure in their dashboards to filter out localhost noise.
+
+### PostHog alerts
+
+PostHog sends alerts via **Subscriptions** (on insights/dashboards) and **Actions** (on specific events).
+
+1. **Error spike alert:** Create an Insight (e.g., "Errors last 24h") filtered by `environment != development`. Add a Subscription (email/Slack) with threshold.
+2. **Action-based alert:** Create an Action for critical events (e.g., `auth.failed`, `payment.failed`). Add filter `environment != development`. Set up webhook or email notification.
+3. **Dashboard subscription:** Subscribe to a dashboard filtered by `environment IN (preview, production)` for periodic email digests.
+
+### Sentry alerts
+
+Sentry sends email alerts by default on every new error.
+
+1. Go to **Settings > Alerts > Alert Rules**
+2. Edit or create rule, add condition: **"The event's environment is not equal to development"**
+3. This keeps preview + production alerts active while silencing localhost
+
+### General rule
+
+- **Email/Slack alerts:** Filter to `environment IN ('preview', 'production')` in both platforms
 - **Development events:** Visible in dashboard for debugging, but never trigger alerts
+- **Configure in dashboard, not in code** — alert thresholds and channels are operational config, not app logic
 
 ## Vite / React projects (non-Next.js)
 
