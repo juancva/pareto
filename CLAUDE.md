@@ -86,7 +86,8 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 - **Env vars:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
 - **Observability:** All error reporting, event tracking, and user identification goes through `lib/observability/` — never import `posthog-js` or `posthog-node` directly outside that folder. Use `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`.
 - **Observability environment gating:** OFF by default in localhost (prevents false positives). Set `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for AI testing / QA sessions. All events tagged with `environment` property via `getEnvironment()`. Alert rules (email/Slack) only fire for preview + production — configure in dashboard. See `agent-os/standards/integrations/observability-environment.md`.
-- **PostHog MCP:** Configured in `.mcp.json` for AI-assisted debugging. Claude Code can query errors, analytics, and flags directly.
+- **PostHog MCP (user-level):** Configured in `~/.claude.json`. ALWAYS delegate to `debugger` or `error-fixer` agent.
+- **Sentry MCP (user-level):** Configured in `~/.claude.json`. ALWAYS delegate to `debugger` or `error-fixer` agent.
 
 ## Security Rules
 

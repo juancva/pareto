@@ -61,17 +61,22 @@ Both PostHog and Sentry can send email/Slack alerts. Configure in their dashboar
 
 PostHog sends alerts via **Subscriptions** (on insights/dashboards) and **Actions** (on specific events).
 
-1. **Error spike alert:** Create an Insight (e.g., "Errors last 24h") filtered by `environment != development`. Add a Subscription (email/Slack) with threshold.
-2. **Action-based alert:** Create an Action for critical events (e.g., `auth.failed`, `payment.failed`). Add filter `environment != development`. Set up webhook or email notification.
-3. **Dashboard subscription:** Subscribe to a dashboard filtered by `environment IN (preview, production)` for periodic email digests.
+1. **Create Insight:** Product Analytics > New Insight > Trends. Series: `All Events` (or specific event). Name: "Errors - prod & preview environments".
+2. **Add environment filter:** Click "Add filter group" > search `environment` > does not equal > `development`. **Note:** The `environment` property only appears after the first event with that tag arrives — if the project is new/empty, save without the filter and add it later.
+3. **Subscribe:** Click the bell icon (Subscribe) on the saved Insight > configure email frequency and threshold.
+4. **Action-based alerts (optional):** Data Management > Actions > create Action for critical events (e.g., `auth.failed`, `payment.failed`). Add filter `environment != development`. Set up webhook or email notification.
+5. **`$exception` event:** PostHog may not show `$exception` in the event picker if no exceptions have been captured yet. Use `All Events` as a starting point.
 
 ### Sentry alerts
 
 Sentry sends email alerts by default on every new error.
 
 1. Go to **Settings > Alerts > Alert Rules**
-2. Edit or create rule, add condition: **"The event's environment is not equal to development"**
-3. This keeps preview + production alerts active while silencing localhost
+2. Edit or create rule. In step 1, select **"All Environments"** (not a specific one)
+3. In the **IF** section, click **"Add optional filter"** → select **"The event's {attribute} value {match} {value}"**
+4. Set: attribute = `environment`, match = `does not equal`, value = `development`
+5. Note: Sentry does NOT have a dedicated environment filter in alert rules — use the generic attribute filter above
+6. Environments appear in Sentry only after the first event with that tag arrives — if you only see "development", set `ENVIRONMENT=production` in your deploy secrets first
 
 ### General rule
 
@@ -99,5 +104,6 @@ Same pattern, different env var prefix:
 - **Opt-in for testing** — `OBSERVABILITY_ENABLED=true` enables capture on localhost
 - **Alerts only on preview + production** — configure in dashboard, not in code
 - **Edge Functions: set ENVIRONMENT explicitly** — it won't auto-detect
+- **Seed environments on new projects** — PostHog and Sentry only show environments after the first event with that tag. Send test events via API (`curl`) with `environment: development/preview/production` to populate the filter dropdowns before configuring alert rules.
 - See also: `global/observability-developer-workflow` for the full dev cycle
 - See also: `global/env-management` for env var validation patterns
