@@ -24,6 +24,7 @@ Consistency > personal preference.
 | Booleans | `is/has/should` prefix | `isLoading`, `hasError`, `shouldRefetch` |
 | Event handlers | `on` prefix | `onClick`, `onSubmit`, `onChange` |
 | Hooks | `use` prefix | `useCart`, `useAuth` |
+| Migration files | `YYYYMMDDHHMMSS_action_object.sql` | `20260314232100_create_profiles.sql` |
 
 ## File ↔ Export Match
 
@@ -39,3 +40,10 @@ format-date.ts    →  export function formatDate()
 - Platform-mandated: `UPPER_CASE.md` (e.g., `CLAUDE.md`, `README.md`)
 
 See `naming-data-model` for detailed data model naming (IDs, booleans, timestamps, selects).
+
+## Migration Files
+
+- Format: `YYYYMMDDHHMMSS_{action}_{object}.sql` — 14-digit UTC timestamp, never truncated
+- Generate with: `date -u +%Y%m%d%H%M%S` (UTC flag mandatory)
+- BAD: `00000000000000_`, `20260314_` (date only), `2026031423_` (10 digits)
+- See `naming-data-model` for column naming, `migration-safety` for risk classification

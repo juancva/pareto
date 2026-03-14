@@ -16,7 +16,7 @@ database:
   indexes-optimization-pragmatic:
     description: "Add indexes when queries are slow, not preemptively — measure before optimizing"
   migration-safety:
-    description: "Classify every migration by risk (safe/caution/dangerous) before executing"
+    description: "Migration file naming (14-digit UTC timestamp) and risk classification (safe/caution/dangerous)"
   naming-data-model:
     description: "Plural snake_case tables, snake_case fields, {entity}_id, is_/has_ booleans, _at timestamps"
   query-anti-patterns:

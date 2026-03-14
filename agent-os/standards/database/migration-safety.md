@@ -10,6 +10,14 @@ Classify every migration by risk before executing.
 | CAUTION | Add NOT NULL, modify column type, add constraint | Use 3-step pattern (add nullable, backfill, add constraint) |
 | DESTRUCTIVE | Drop column, drop table, rename | Requires backup + approval |
 
+## File Naming
+
+Format: `YYYYMMDDHHMMSS_{action}_{object}.sql` — 14-digit UTC timestamp.
+
+Generate: `date -u +%Y%m%d%H%M%S`
+
+BAD: `00000000000000_`, `20260314_` (missing time), `2026031423_` (truncated)
+
 ## Before Any Migration
 
 1. Check dependencies: `SELECT * FROM pg_depend WHERE ...`
