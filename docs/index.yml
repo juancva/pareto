@@ -65,6 +65,16 @@ files:
     priority: medium
     status: active
     tech: [domain]
+  - path: decisions/0008-re-scope-phase-one-pareto-filter.md
+    context: "Load when discussing Phase 1 scope, feature prioritization, or Pareto filtering. ADR 0008: Re-scope Phase One."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0009-supabase-local-branch-strategy-squash.md
+    context: "Load when discussing development workflow, branch strategy, migration management, or local dev setup. ADR 0009: Supabase Local + Branch Strategy."
+    priority: medium
+    status: active
+    tech: [supabase]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
