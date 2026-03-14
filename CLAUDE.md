@@ -26,6 +26,51 @@ pnpm dlx shadcn@latest add <component-name>
 
 Package manager is **pnpm** (lockfile enforced). No test runner configured yet.
 
+## Development Workflow
+
+### Branch Strategy (3 levels)
+
+```
+main (ultra-clean, forkable)  ←── squash ──  dev (functional features)  ←── merge ──  feat/*
+```
+
+| Branch | What enters | How | When |
+|--------|------------|-----|------|
+| `feat/*` | Free development | Direct commits | Always |
+| `dev` | Complete, functional features | `git merge feat/x` | When feature works |
+| `main` | Clean milestones | `git merge --squash dev` + `supabase migration squash` | When a group of features is ready |
+
+**Rules:**
+- Never commit directly to `main`
+- `dev` receives functional features (not WIP)
+- `feat/*` branches created from `dev`, merged back to `dev`
+- `main` = what gets forked for new projects
+
+### Supabase Local Development
+
+```bash
+pnpm supabase:start     # Start local Supabase (Docker)
+pnpm supabase:reset     # Reset DB: apply migrations + seed from scratch
+pnpm supabase:status    # Show local URLs and keys
+pnpm supabase:stop      # Stop containers
+```
+
+- Local dev uses Docker containers (free, unlimited resets)
+- Studio available at http://127.0.0.1:54323
+- Inbucket (email testing) at http://127.0.0.1:54324
+- Update `.env.local` with local URLs from `supabase status`
+
+### Squash-to-Main Workflow
+
+Before merging `dev` → `main`:
+1. `supabase migration squash` (consolidate migrations)
+2. `supabase db reset` (verify clean schema)
+3. `git checkout main && git merge --squash dev`
+4. Write meaningful commit message
+5. `git checkout dev && git merge main` (sync)
+
+See `scripts/squash-to-main.sh` for the automated version.
+
 ## Architecture
 
 **Stack:** Next.js 16 (App Router) · Supabase (auth, DB) · React 19 · Tailwind + shadcn/ui (New York style) · TypeScript strict
