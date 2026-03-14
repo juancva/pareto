@@ -77,6 +77,12 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 - Store secrets in Vercel/platform env vars, NOT in `.env` files on servers
 - If you accidentally commit a secret, rotate it immediately in the dashboard
 
+## Observability env var
+
+| Variable | Required? | Purpose |
+|----------|-----------|---------|
+| `NEXT_PUBLIC_OBSERVABILITY_ENABLED` | No (localhost only) | Set `true` to enable PostHog/Sentry capture in localhost for AI testing or QA. OFF by default to prevent false positives. See `integrations/observability-environment`. |
+
 ## Rules
 
 - **t3-env + Zod** — validate all env vars at build time, import `env` object everywhere

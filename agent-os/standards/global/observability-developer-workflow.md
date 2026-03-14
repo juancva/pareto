@@ -18,6 +18,14 @@ Never import `posthog-js`, `posthog-node`, or `@sentry/*` directly outside that 
 
 Available functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`, `isFeatureEnabled()`.
 
+### Environment Awareness
+
+Observability is **OFF by default in localhost** to prevent false positives during development. Set `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` (or `VITE_OBSERVABILITY_ENABLED=true`) to enable capture for AI testing or manual QA sessions.
+
+All events are tagged with `environment: 'development' | 'preview' | 'production'`. Alert rules (email/Slack) should only fire for preview and production — configure in the PostHog/Sentry dashboard, not in code.
+
+See `integrations/observability-environment` for the full standard.
+
 ---
 
 ## BUILD — Instrument Every Feature

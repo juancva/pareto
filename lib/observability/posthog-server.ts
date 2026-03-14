@@ -1,11 +1,12 @@
 /** Internal PostHog server-side client. Do NOT import directly — use @/lib/observability. */
 import { PostHog } from "posthog-node";
+import { isObservabilityEnabled } from "./environment";
 
 let instance: PostHog | null = null;
 
 export function getPostHogServer(): PostHog | null {
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
-  if (!key) return null;
+  if (!key || !isObservabilityEnabled()) return null;
 
   if (!instance) {
     instance = new PostHog(key, {

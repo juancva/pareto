@@ -4,6 +4,8 @@
  * Internal implementation: PostHog. If a fork needs Sentry, modify only the internal files.
  */
 
+import { isObservabilityEnabled } from "./environment";
+
 const isServer = typeof window === "undefined";
 
 // ---------- Error reporting ----------
@@ -12,6 +14,7 @@ export function reportError(
   error: unknown,
   context?: Record<string, unknown>,
 ) {
+  if (!isObservabilityEnabled()) return;
   if (isServer) {
     import("./posthog-server").then(({ getPostHogServer }) => {
       const posthog = getPostHogServer();
@@ -33,6 +36,7 @@ export function trackEvent(
   name: string,
   properties?: Record<string, unknown>,
 ) {
+  if (!isObservabilityEnabled()) return;
   if (isServer) {
     import("./posthog-server").then(({ getPostHogServer }) => {
       const posthog = getPostHogServer();
@@ -56,6 +60,7 @@ export function identifyUser(
   userId: string,
   traits?: Record<string, unknown>,
 ) {
+  if (!isObservabilityEnabled()) return;
   if (isServer) {
     import("./posthog-server").then(({ getPostHogServer }) => {
       getPostHogServer()?.identify({ distinctId: userId, properties: traits });
@@ -68,6 +73,7 @@ export function identifyUser(
 }
 
 export function resetUser() {
+  if (!isObservabilityEnabled()) return;
   if (!isServer) {
     import("./posthog-client").then(({ getPostHogClient }) => {
       getPostHogClient().reset();

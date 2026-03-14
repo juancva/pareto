@@ -147,6 +147,8 @@ global:
     description: "strict + noUncheckedIndexedAccess, satisfies over as, Zod at system boundaries"
 
 integrations:
+  observability-environment:
+    description: "Environment-aware observability: OFF by default in localhost, opt-in for testing, environment tagging on all events, alert rules for preview+production only"
   fintech-best-practices:
     description: "Money as integers/DECIMAL (never FLOAT), idempotency keys, append-only audit trails"
   ai-provider:
