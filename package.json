@@ -4,7 +4,17 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "supabase:start": "supabase start",
+    "supabase:stop": "supabase stop",
+    "supabase:status": "supabase status",
+    "supabase:reset": "supabase db reset",
+    "supabase:migration:new": "supabase migration new",
+    "supabase:migration:up": "supabase migration up",
+    "supabase:db:diff": "supabase db diff",
+    "supabase:db:push": "supabase db push",
+    "supabase:db:lint": "supabase db lint",
+    "supabase:gen:types": "supabase gen types typescript --local > types/database.types.ts"
   },
   "dependencies": {
     "@posthog/react": "^1.8.2",
