@@ -1,46 +1,39 @@
 -- ============================================================
 -- Blueprint Boilerplate — Seed Data
--- Idempotent: safe to run multiple times (INSERT ON CONFLICT DO NOTHING)
+-- Idempotent: safe to run multiple times (ON CONFLICT DO NOTHING)
 -- Runs automatically after migrations during `supabase db reset`
 -- ============================================================
 
--- ===== ROLES (requires: Phase 1 — core tables migration) =====
--- These inserts will fail silently until the `roles` table exists.
--- Uncomment after creating the roles table in Phase 1.
+-- ===== 1. DEFAULT TENANT =====
 
--- INSERT INTO public.roles (name, description, is_system)
--- VALUES
---   ('admin',  'Full access to all resources and settings', true),
---   ('member', 'Standard user with access to core features', true),
---   ('viewer', 'Read-only access', true)
--- ON CONFLICT (name) DO NOTHING;
+INSERT INTO tenants (id, name, slug)
+VALUES ('00000000-0000-0000-0000-000000000001', 'Blueprint Dev', 'blueprint-dev')
+ON CONFLICT (slug) DO NOTHING;
 
--- ===== APP SETTINGS (requires: Phase 1 — core tables migration) =====
--- Uncomment after creating the app_settings table in Phase 1.
+-- ===== 2. DEFAULT ROLES (scoped to default tenant) =====
 
--- INSERT INTO public.app_settings (key, value, type, description)
--- VALUES
---   ('app_name',            '"Blueprint"',          'string',  'Application display name'),
---   ('support_email',       '"support@example.com"','string',  'Support contact email'),
---   ('max_file_size_mb',    '10',                   'number',  'Maximum file upload size in MB'),
---   ('allow_registrations', 'true',                 'boolean', 'Whether new user registrations are allowed')
--- ON CONFLICT (key) DO NOTHING;
+INSERT INTO roles (tenant_id, name, description)
+VALUES
+  ('00000000-0000-0000-0000-000000000001', 'admin',  'Full access to all resources and settings'),
+  ('00000000-0000-0000-0000-000000000001', 'member', 'Standard user with access to core features'),
+  ('00000000-0000-0000-0000-000000000001', 'viewer', 'Read-only access')
+ON CONFLICT (tenant_id, name) DO NOTHING;
 
--- ===== TEST TENANT (requires: Phase 1 — multi-tenant migration) =====
--- Uncomment after creating the tenants table in Phase 1.
+-- ===== 3. DEFAULT APP SETTINGS (global — tenant_id IS NULL) =====
 
--- INSERT INTO public.tenants (id, name, slug, is_active)
--- VALUES
---   ('00000000-0000-0000-0000-000000000001', 'Test Organization', 'test-org', true)
--- ON CONFLICT (id) DO NOTHING;
+INSERT INTO app_settings (key, value, description)
+VALUES
+  ('app_name',      '"Blueprint"'::jsonb,          'Application display name'),
+  ('support_email', '"support@example.com"'::jsonb, 'Support contact email')
+ON CONFLICT (key) WHERE tenant_id IS NULL DO NOTHING;
 
--- ===== TEST USERS =====
+-- ===== 4. TEST USERS =====
 -- Auth users cannot be seeded via SQL — they live in auth.users (managed by Supabase Auth).
--- Create test users via Studio (http://127.0.0.1:54323) or CLI:
+-- Create test users via Studio (http://127.0.0.1:54323) or the dashboard:
 --
 --   Admin:   admin@test.com  / Password123!
 --   Member:  member@test.com / Password123!
 --   Viewer:  viewer@test.com / Password123!
 --
--- After Phase 1, assign roles via user_roles table.
+-- After seeding, assign roles via the user_roles table.
 -- See docs/operations-sop/local-setup.md for full instructions.
