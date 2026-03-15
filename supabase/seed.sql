@@ -37,3 +37,6 @@ ON CONFLICT (key) WHERE tenant_id IS NULL DO NOTHING;
 --
 -- After seeding, assign roles via the user_roles table.
 -- See docs/operations-sop/local-setup.md for full instructions.
+
+-- ===== 5. SAMPLE SYSTEM LOG =====
+SELECT log_event('info', 'seed', 'Blueprint boilerplate seeded successfully', '{"version": "1.0"}'::jsonb);
