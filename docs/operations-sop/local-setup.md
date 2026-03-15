@@ -129,7 +129,7 @@ main (ultra-clean, forkable)  ←── squash ──  dev (functional features)
 | Branch | Purpose | Rules |
 |--------|---------|-------|
 | `main` | Forkable boilerplate | Never commit directly. Only receives squash merges from `dev`. |
-| `dev` | Integration / staging | Receives functional features via merge from `feat/*`. |
+| `dev` | Integration / staging | Receives functional features via merge from `feat/*` after quality gates pass. |
 | `feat/*` | Active development | One branch per plan task or feature. Free commits. |
 
 **Naming convention:**
@@ -141,7 +141,12 @@ chore/update-dependencies
 ```
 
 **Merge rules:**
-- `feat/*` → `dev`: `git merge` (preserves commit history in dev)
+- `feat/*` → `dev`: `git merge` (preserves commit history in dev) — **only after quality gates:**
+  1. `npx tsc --noEmit && pnpm lint` — 0 errores
+  2. `/deslop` — remover slop de AI
+  3. `/full-review` — debe pasar (critical/should-fix resueltos)
+  4. QA manual si hay cambios UI (`/visual-qa` o `claude --chrome`)
+  5. Solo entonces: `git checkout dev && git merge feat/X`
 - `dev` → `main`: `git merge --squash` + `supabase migration squash` (clean milestone)
 - See `scripts/squash-to-main.sh` for the automated workflow
 

@@ -104,7 +104,7 @@ depends_on: ["0-2", "0-3"]
 boundary_tier: always
 context_refs:
   - CLAUDE.md (Lifecycle Documentation section)
-verification: "ADRs recorded; feat/infra-setup merged to dev"
+verification: "ADRs recorded; feat/infra-setup quality gates passed; ready to merge to dev"
 standards:
   - global/code-quality
 ```

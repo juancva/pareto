@@ -37,14 +37,21 @@ main (ultra-clean, forkable)  ←── squash ──  dev (functional features)
 | Branch | What enters | How | When |
 |--------|------------|-----|------|
 | `feat/*` | Free development | Direct commits | Always |
-| `dev` | Complete, functional features | `git merge feat/x` | When feature works |
+| `dev` | Complete, functional features | `git merge feat/x` | After quality gates pass |
 | `main` | Clean milestones | `git merge --squash dev` + `supabase migration squash` | When a group of features is ready |
 
 **Rules:**
 - Never commit directly to `main`
-- `dev` receives functional features (not WIP)
+- `dev` receives functional features (not WIP) — only after quality gates pass
 - `feat/*` branches created from `dev`, merged back to `dev`
 - `main` = what gets forked for new projects
+
+**Quality gates before `feat/*` → `dev`:**
+1. `npx tsc --noEmit && pnpm lint` — 0 errores
+2. `/deslop` — remover slop de AI
+3. `/full-review` — debe pasar (critical/should-fix resueltos)
+4. QA manual si hay cambios UI (`/visual-qa` o `claude --chrome`)
+5. Solo entonces: `git checkout dev && git merge feat/X`
 
 ### Supabase Local Development
 
@@ -210,7 +217,7 @@ Pipeline completo de idea → ejecución autónoma. Documentación detallada: `~
 - **URL:** https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7
 - **Workspace:** PKO
 - **Team:** PKO (issues prefixed `PKO-`)
-- **Sync:** `/sync-plan --tool linear` — actualiza Linear desde plan-status.yml
+- **Sync:** `/sync-status` — bidirectional sync (auto-detecta Linear)
 - **Tracking file:** `agent-os/specs/blueprint-master/plan-status.yml`
 
 ## Commit Convention

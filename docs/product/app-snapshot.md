@@ -75,11 +75,19 @@ Pending P1 tables: `system_events` (immutable analytics events, 1yr retention), 
 | `/auth/error` | Public | Auth error handler |
 | `/protected/*` | Auth required | Redirects to `/auth/login` if no session |
 
-## Known Limitations / Tech Debt
+## App Health
 
-- Auth forms show raw SDK errors (not user-friendly messages) — see CLAUDE.md "User-friendly error messages" rule
-- No form validation library (Zod + react-hook-form pending)
-- No test runner configured yet (Vitest + Playwright planned Phase 1)
-- No CI/CD pipeline
-- No email templates (React Email + Resend planned Phase 1)
-- `lib/observability/` PostHog setup complete; `system_logs` DB layer shipped — wire `reportError()` to call `log_event()` as server-side fallback (Phase 1)
+### Known Bugs
+
+No known bugs.
+
+### Tech Debt
+
+| Description | Severity | Linear | Planned |
+|-------------|----------|--------|---------|
+| Auth forms show raw SDK errors instead of user-friendly messages | should-fix | — | Phase 1C |
+| No form validation library (Zod + react-hook-form) | should-fix | — | Phase 1A |
+| No test runner configured (Vitest + Playwright) | should-fix | [PKO-15](https://linear.app/pko/issue/PKO-15) | Phase 1B |
+| No CI/CD pipeline | nice-to-have | — | Backlog |
+| No email templates (React Email + Resend) | should-fix | [PKO-20](https://linear.app/pko/issue/PKO-20) | Phase 1C |
+| Wire `reportError()` to call `log_event()` as server-side fallback | nice-to-have | — | Phase 1B |
