@@ -44,6 +44,7 @@ AS $$
     JOIN public.roles r ON r.id = ur.role_id
     WHERE ur.user_id = (SELECT auth.uid())
       AND r.name = 'admin'
+      AND ur.tenant_id = (SELECT public.get_my_tenant_id())
       AND ur.deleted_at IS NULL
       AND r.deleted_at IS NULL
   )
@@ -73,7 +74,7 @@ ALTER TABLE app_settings ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "profiles_select" ON profiles
   FOR SELECT TO authenticated
   USING (
-    id = (SELECT auth.uid())
+    (id = (SELECT auth.uid()) AND deleted_at IS NULL)
     OR (
       tenant_id = (SELECT public.get_my_tenant_id())
       AND deleted_at IS NULL
@@ -216,8 +217,52 @@ CREATE POLICY "app_settings_update" ON app_settings
   );
 
 -- ============================================================
+-- protect_profile_fields() — prevent users from changing
+-- sensitive fields via direct PostgREST UPDATE.
+-- Service role (admin operations) is exempt.
+-- ============================================================
+CREATE OR REPLACE FUNCTION public.protect_profile_fields()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  -- Allow service_role to change anything (admin operations)
+  IF current_setting('role', true) = 'service_role' THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN
+    RAISE EXCEPTION 'Cannot change tenant_id'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF NEW.is_active IS DISTINCT FROM OLD.is_active THEN
+    RAISE EXCEPTION 'Cannot change is_active'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF NEW.onboarding_completed_at IS DISTINCT FROM OLD.onboarding_completed_at THEN
+    RAISE EXCEPTION 'Cannot change onboarding_completed_at'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+COMMENT ON FUNCTION public.protect_profile_fields() IS
+  'Prevents non-service-role callers from modifying tenant_id, is_active, or onboarding_completed_at on profiles.';
+
+CREATE TRIGGER protect_profile_fields
+  BEFORE UPDATE ON profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_profile_fields();
+
+-- ============================================================
 -- Rollback
 -- ============================================================
+-- DROP TRIGGER IF EXISTS protect_profile_fields ON profiles;
+-- DROP FUNCTION IF EXISTS public.protect_profile_fields();
 -- DROP POLICY IF EXISTS "profiles_select" ON profiles;
 -- DROP POLICY IF EXISTS "profiles_update" ON profiles;
 -- DROP POLICY IF EXISTS "tenants_select" ON tenants;

@@ -51,7 +51,7 @@ BEGIN
   INSERT INTO public.profiles (id, display_name, created_by, updated_by)
   VALUES (
     NEW.id,
-    COALESCE(NEW.raw_user_meta_data->>'display_name', split_part(NEW.email, '@', 1)),
+    COALESCE(NEW.raw_user_meta_data->>'display_name', split_part(split_part(NEW.email, '@', 1), '+', 1)),
     NEW.id,
     NEW.id
   );

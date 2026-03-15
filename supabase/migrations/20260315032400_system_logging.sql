@@ -60,7 +60,8 @@ $$;
 COMMENT ON FUNCTION public.log_event(text, text, text, jsonb) IS
   'Inserts a structured log entry. SECURITY DEFINER bypasses RLS. Sources: edge-function, rpc, trigger, server-action.';
 
-GRANT EXECUTE ON FUNCTION public.log_event(text, text, text, jsonb) TO authenticated, anon, service_role;
+-- No anon grant: unauthenticated users must not write logs directly
+GRANT EXECUTE ON FUNCTION public.log_event(text, text, text, jsonb) TO authenticated, service_role;
 
 -- ============================================================
 -- Rollback

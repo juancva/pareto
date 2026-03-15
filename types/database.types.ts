@@ -184,6 +184,33 @@ export type Database = {
           },
         ]
       }
+      system_logs: {
+        Row: {
+          context: Json
+          created_at: string
+          id: number
+          level: string
+          message: string
+          source: string
+        }
+        Insert: {
+          context?: Json
+          created_at?: string
+          id?: never
+          level: string
+          message: string
+          source: string
+        }
+        Update: {
+          context?: Json
+          created_at?: string
+          id?: never
+          level?: string
+          message?: string
+          source?: string
+        }
+        Relationships: []
+      }
       tenants: {
         Row: {
           created_at: string
@@ -286,7 +313,27 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      hypopg_hidden_indexes: {
+        Row: {
+          am_name: unknown
+          index_name: unknown
+          indexrelid: unknown
+          is_hypo: boolean | null
+          schema_name: unknown
+          table_name: unknown
+        }
+        Relationships: []
+      }
+      hypopg_list_indexes: {
+        Row: {
+          am_name: unknown
+          index_name: string | null
+          indexrelid: unknown
+          schema_name: unknown
+          table_name: unknown
+        }
+        Relationships: []
+      }
     }
     Functions: {
       assign_role: {
@@ -321,13 +368,57 @@ export type Database = {
         Args: { p_page?: number; p_search?: string }
         Returns: Json
       }
+      hypopg: { Args: never; Returns: Record<string, unknown>[] }
+      hypopg_create_index: {
+        Args: { sql_order: string }
+        Returns: Record<string, unknown>[]
+      }
+      hypopg_drop_index: { Args: { indexid: unknown }; Returns: boolean }
+      hypopg_get_indexdef: { Args: { indexid: unknown }; Returns: string }
+      hypopg_hidden_indexes: {
+        Args: never
+        Returns: {
+          indexid: unknown
+        }[]
+      }
+      hypopg_hide_index: { Args: { indexid: unknown }; Returns: boolean }
+      hypopg_relation_size: { Args: { indexid: unknown }; Returns: number }
+      hypopg_reset: { Args: never; Returns: undefined }
+      hypopg_reset_index: { Args: never; Returns: undefined }
+      hypopg_unhide_all_indexes: { Args: never; Returns: undefined }
+      hypopg_unhide_index: { Args: { indexid: unknown }; Returns: boolean }
+      index_advisor: {
+        Args: { query: string }
+        Returns: {
+          errors: string[]
+          index_statements: string[]
+          startup_cost_after: Json
+          startup_cost_before: Json
+          total_cost_after: Json
+          total_cost_before: Json
+        }[]
+      }
       is_admin: { Args: never; Returns: boolean }
+      log_event: {
+        Args: {
+          p_context?: Json
+          p_level: string
+          p_message: string
+          p_source: string
+        }
+        Returns: undefined
+      }
       revoke_role: {
         Args: { p_role_name: string; p_user_id: string }
         Returns: undefined
       }
       update_my_profile: {
-        Args: { p_avatar_url?: string; p_display_name?: string }
+        Args: {
+          p_avatar_url?: string
+          p_clear_avatar_url?: boolean
+          p_clear_display_name?: boolean
+          p_display_name?: string
+        }
         Returns: Json
       }
       upsert_app_setting: {
