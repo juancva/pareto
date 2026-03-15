@@ -2,10 +2,9 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
+import { toAppError } from "@/lib/supabase/errors";
 import { profileKeys } from "@/lib/query-keys/profile";
-import { CACHE_TIERS } from "@/lib/query-config";
 
-/** Shape returned by get_my_profile() RPC */
 interface Profile {
   id: string;
   tenantId: string | null;
@@ -31,6 +30,15 @@ interface ProfileRaw {
   roles: string[];
 }
 
+function isProfileRaw(value: unknown): value is ProfileRaw {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof (value as ProfileRaw).id === "string"
+  );
+}
+
 function toProfile(raw: ProfileRaw): Profile {
   return {
     id: raw.id,
@@ -47,37 +55,40 @@ function toProfile(raw: ProfileRaw): Profile {
 
 /** Fetches the current user's profile with roles. */
 function useProfile() {
-  const supabase = createClient();
-
   return useQuery({
     queryKey: profileKeys.mine(),
-    staleTime: CACHE_TIERS.STANDARD,
     queryFn: async () => {
+      const supabase = createClient();
       const { data, error } = await supabase.rpc("get_my_profile");
-      if (error) throw error;
+      if (error) throw toAppError(error);
       if (!data) return null;
-      return toProfile(data as unknown as ProfileRaw);
+      if (!isProfileRaw(data)) {
+        throw new Error("Unexpected profile shape from server.");
+      }
+      return toProfile(data);
     },
   });
 }
 
 interface UpdateProfileParams {
-  displayName?: string;
-  avatarUrl?: string;
+  displayName?: string | null;
+  avatarUrl?: string | null;
 }
 
-/** Updates the current user's display name and/or avatar URL. */
+/** Updates the current user's display name and/or avatar URL. Pass null to clear a field. */
 function useUpdateProfile() {
-  const supabase = createClient();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async ({ displayName, avatarUrl }: UpdateProfileParams) => {
+      const supabase = createClient();
       const { data, error } = await supabase.rpc("update_my_profile", {
-        p_display_name: displayName ?? null,
-        p_avatar_url: avatarUrl ?? null,
+        p_display_name: displayName === null ? null : (displayName ?? null),
+        p_avatar_url: avatarUrl === null ? null : (avatarUrl ?? null),
+        p_clear_display_name: displayName === null,
+        p_clear_avatar_url: avatarUrl === null,
       });
-      if (error) throw error;
+      if (error) throw toAppError(error);
       return data;
     },
     onSuccess: () => {
