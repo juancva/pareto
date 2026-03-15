@@ -121,6 +121,12 @@ files:
     priority: critical
     status: active
     tech: [nextjs, supabase]
+  # ── Database Foundation ─────────────────────────────────────────────────────
+  - path: database/supabase-foundation.md
+    context: "Load when working on DB schema, migrations, RLS policies, trigger functions, or Supabase config. Complete reference for all P0 database infrastructure."
+    priority: high
+    status: active
+    tech: [supabase, database]
   - path: compliance/README.md
     context: "Load when regulatory requirements apply (GDPR, HIPAA, SOC2, PCI)."
     priority: low
@@ -1448,6 +1454,18 @@ files:
     tech: [nextjs, supabase]
   - path: product/roadmap-ideas.md
     context: "Load when planning new features, prioritizing work, or understanding what the boilerplate aims to include. Not needed for day-to-day coding tasks."
+    priority: medium
+    status: active
+    tech: [domain]
+
+  # ── Planning Artifacts (outside docs/, registered for AI discovery) ──────────
+  - path: ../agent-os/specs/blueprint-master/plan.md
+    context: "Load when executing or planning Blueprint phases. Master plan with 43 YAML task blocks across 10 phases (Phase 0 completed; 1A–3B not-started). Dependency chain: 0 → 1A → 1B → 1C → 1D → 2A/2B/2C → 3A/3B."
+    priority: high
+    status: active
+    tech: [nextjs, supabase, domain]
+  - path: ../agent-os/specs/blueprint-master/plan-status.yml
+    context: "Load when checking execution progress or before running /execute-plan. Tracks phase and task completion. sync.tool=linear (PKO workspace, 43 issues PKO-5 to PKO-63, run /sync-plan to push updates)."
     priority: medium
     status: active
     tech: [domain]

@@ -9,11 +9,11 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-14 (Phase 0 — Supabase local dev)
+> Last updated: 2026-03-15
 
 ## What This App Does
 
-Auth-only Next.js + Supabase starter template. Email/password authentication flows (sign up, login, forgot password, update password), session management via `proxy.ts` (Next.js 16 pattern), and route protection. The boilerplate ships with PostHog observability and shadcn/ui components as the UI foundation. No custom database tables yet — only Supabase auth schema.
+Next.js 16 + Supabase starter template with auth, multi-tenant database foundation, and observability. Email/password authentication flows (sign up, login, forgot password, update password), session management via `proxy.ts` (Next.js 16 pattern), and route protection. Ships with 6 core tables (tenants, profiles, roles, user_roles, app_settings, system_logs), multi-tenant RLS with tenant isolation, audit triggers, an 8-function RPC layer, and PostHog observability. shadcn/ui is the UI foundation.
 
 ## Implemented Features
 
@@ -31,19 +31,35 @@ Auth-only Next.js + Supabase starter template. Email/password authentication flo
 | Browser tools (Chrome DevTools MCP for debugging) | Active | `.mcp.json` |
 | `.env.example` sync hook (auto-syncs with `.env.local`) | Active | `.claude/settings.json` |
 | Supabase local development (CLI, migrations, seed, type generation) | Active | [`docs/operations-sop/local-setup.md`](../operations-sop/local-setup.md) |
+| Blueprint master plan (43-task, 10-phase executable spec, Phase 0 complete) | Active | [`agent-os/specs/blueprint-master/plan.md`](../../agent-os/specs/blueprint-master/plan.md) |
+| Core DB tables (tenants, profiles, roles, user_roles, app_settings) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| Multi-tenant RLS with tenant isolation | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| Audit triggers (set_updated_at, set_audit_user, auto_create_profile) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| 8 RPC functions (profile, settings, roles, logging) | Active | [`docs/architecture/technical-inventory/db-functions.md`](../architecture/technical-inventory/db-functions.md) |
+| System logging (system_logs table + log_event RPC) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| React Query provider + profile/settings hooks | Active | [`docs/architecture/technical-inventory/hooks.md`](../architecture/technical-inventory/hooks.md) |
 
 ## Active Integrations
 
 | Service | Purpose | Config |
 |---------|---------|--------|
-| Supabase | Auth (email/password), DB (schema only — no custom tables yet) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
+| Supabase | Auth (email/password), DB (6 tables, 8 RPCs, multi-tenant RLS) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
 | PostHog | Error tracking, analytics events, session replay, feature flags | `.env.local` — `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` |
 
 ## Data Model
 
-No custom database tables yet. Only Supabase's built-in `auth.users` schema.
+6 tables shipped in P0 (all with full audit fields and multi-tenant RLS):
 
-Core tables planned in Phase 1: `profiles`, `app_settings`, `roles`, `system_logs`, `audit_logs`, `analytics_events`, `integration_logs`.
+| Table | Purpose |
+|-------|---------|
+| `tenants` | Top-level organizational unit. Slug-based identity. |
+| `profiles` | Extends `auth.users` — display_name, avatar_url, is_active, tenant_id, onboarding_completed_at. Auto-created on signup via trigger. |
+| `roles` | Predefined role definitions per tenant: `admin`, `member`, `viewer`. |
+| `user_roles` | Junction table assigning roles to users within a tenant. |
+| `app_settings` | Key-value config store. `tenant_id IS NULL` = global; otherwise tenant-scoped. |
+| `system_logs` | Append-only structured debug/error log. No audit fields. Admin-only read via RLS. |
+
+Pending P1 tables: `system_events` (immutable analytics events, 1yr retention), `audit_log` (compliance change log with old/new data, 3yr retention), `notifications`.
 
 ## Route Map
 
@@ -61,7 +77,6 @@ Core tables planned in Phase 1: `profiles`, `app_settings`, `roles`, `system_log
 
 ## Known Limitations / Tech Debt
 
-- No database tables beyond auth schema
 - Auth forms show raw SDK errors (not user-friendly messages) — see CLAUDE.md "User-friendly error messages" rule
 - No form validation library (Zod + react-hook-form pending)
 - No test runner configured yet (Vitest + Playwright planned Phase 1)
