@@ -64,9 +64,66 @@ export function useRealtimeResource(resourceId: string) {
 - Use `postgres_changes` when RLS allows the user to see the change
 - Use `broadcast` (via DB trigger) when RLS blocks visibility after update
 
+## Realtime is NOT a Durable Queue
+
+Realtime is a change signal, not a guaranteed delivery system. Design accordingly:
+
+- **Initial read (hydration):** Always query/RPC to load current state on mount. Realtime only catches changes AFTER subscription.
+- **Reconnect:** Clients disconnect (network, sleep, tab background). Missed changes are possible. Re-hydrate on reconnect.
+- **Idempotent handlers:** Realtime may deliver the same event twice. Handlers must be safe to run multiple times.
+
+```ts
+// Pattern: hydrate + subscribe
+useEffect(() => {
+  // 1. Initial read (catches everything before subscription)
+  queryClient.invalidateQueries({ queryKey: keys.list() });
+
+  // 2. Subscribe for future changes
+  const channel = supabase
+    .channel('entity-updates')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'entity' },
+      () => queryClient.invalidateQueries({ queryKey: keys.list() })
+    )
+    .subscribe();
+
+  return () => supabase.removeChannel(channel);
+}, []);
+```
+
+**DO NOT use Realtime as:** a job queue, a guaranteed delivery system, or a replacement for server-side authorization.
+
+## Broadcast Channel Pattern (RLS-Bypassing Notifications)
+
+Use `realtime.send()` via SECURITY DEFINER trigger when `postgres_changes` can't deliver — typically when RLS blocks visibility after the change (deactivation, role removal, public settings).
+
+```sql
+CREATE OR REPLACE FUNCTION public.broadcast_settings_change()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, realtime AS $$
+BEGIN
+  PERFORM realtime.send(
+    jsonb_build_object('event', 'settings_changed', 'key', NEW.key, 'value', NEW.value),
+    'settings_changed',       -- event name
+    'app-settings-updates',   -- channel name
+    false                     -- private: false = public channel (no JWT needed)
+  );
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER on_settings_change
+  AFTER UPDATE ON public.app_settings
+  FOR EACH ROW EXECUTE FUNCTION broadcast_settings_change();
+```
+
+**`private` parameter:**
+- `true` (default): requires JWT — use for user-specific notifications
+- `false`: public channel — use for app-wide settings, Terms/Privacy updates
+
 ## When to Use Broadcast vs postgres_changes
 
 ```
 postgres_changes: user can see the row AFTER the change
 broadcast:        user CANNOT see the row after change (deactivation, deletion)
+                  OR notification must reach users who lack RLS access to the table
 ```

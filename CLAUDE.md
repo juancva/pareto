@@ -142,6 +142,12 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 - **Never trust frontend:** Toda lógica crítica de negocio en Edge Functions o RPC, nunca client-side
 - **Never commit secrets:** `.env` gitignored; nunca hardcodear keys (ni como placeholders)
 
+## Imported Knowledge Validation
+
+**Conocimiento importado de medprosshare (marketplace Vite+React+Supabase en producción, ~2025-2026).** Durante la implementación de cada feature que toque estos patterns, verificar con documentación oficial actualizada (Supabase docs, PostgREST changelog, Context7) si las best practices siguen vigentes o si hay mejores alternativas.
+
+Standards afectados: `supabase/rls-silent-failures`, `supabase/realtime-cleanup` (broadcast + durable queue sections), `database/audit-fields` (trigger gotchas), `database/migration-safety` (function gotchas). Memory: `memory/supabase-production-gotchas.md`.
+
 ## Standards & Documentation
 
 - **agent-os standards** (`agent-os/standards/index.yml`): 90+ conventions across database, frontend, global, supabase, react-query, and integrations domains. Consult before writing or reviewing code.

@@ -73,6 +73,10 @@ frontend:
     description: "One toast system, global provider, consistent patterns for success/error/info"
   typography-spacing-system:
     description: "Consistent font sizes, weights, and spacing scale across the app"
+  component-composition:
+    description: "When to split components: >150 lines, >3 responsibilities, >5 primitive props, prop drilling 3+ levels"
+  memory-leak-prevention:
+    description: "Cleanup patterns for event listeners, Realtime subscriptions, timers, and fetch requests"
   useEffect-discipline:
     description: "useEffect is for side effects only — not for derived state, not for data fetching"
 
@@ -105,6 +109,8 @@ global:
     description: "Page Object Model + data-testid + fast auth for 3-5 critical Playwright flows"
   env-management:
     description: "t3-env + Zod build-time validation, NEXT_PUBLIC_ rules, .env.example, secrets rotation"
+  env-validation:
+    description: "Validate env vars at startup with Zod — fail fast, type-safe, single source of truth"
   error-sanitization:
     description: "Never log PII, secrets, or account IDs — sanitize errors at API boundaries"
   error-taxonomy:
@@ -133,6 +139,8 @@ global:
     description: "Working code > perfect code — priority matrix, strangler fig, one concern per PR"
   security-first:
     description: "Never trust the frontend — server-side validation, RLS, input sanitization"
+  security-headers:
+    description: "HTTP security headers (HSTS, CSP, X-Frame-Options, Permissions-Policy) on every response"
   server-actions-security:
     description: "3 mandatory checks (auth + validation + authorization), getUser() vs getClaims(), CSRF"
   tailwind-conventions:
@@ -201,6 +209,8 @@ supabase:
     description: "Every RPC and Edge Function returns { data, error, count? } — consistent structure"
   rls-pragmatic:
     description: "Fewer comprehensive RLS policies > many narrow ones — test with user client, not admin"
+  rls-silent-failures:
+    description: "PostgREST returns 200 with 0 rows when RLS blocks UPDATE/DELETE — always .select().single() and check !data"
   rpc-first:
     description: "Public data access through Postgres RPC functions, not direct table queries"
   session-proxy-pattern:
