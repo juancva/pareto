@@ -1,0 +1,475 @@
+plan: blueprint-master
+plan_file: agent-os/specs/blueprint-master/plan.md
+version: 1
+created_at: "2026-03-14"
+updated_at: "2026-03-15"
+
+phases:
+  - id: phase-0
+    title: "Phase 0 — Dev Infrastructure"
+    status: completed
+  - id: phase-1a
+    title: "Phase 1A — Schema Foundation"
+    status: not-started
+  - id: phase-1b
+    title: "Phase 1B — Testing + Logging + Routes"
+    status: not-started
+  - id: phase-1c
+    title: "Phase 1C — Core Features"
+    status: not-started
+  - id: phase-1d
+    title: "Phase 1D — Stripe + File Uploads"
+    status: not-started
+  - id: phase-2a
+    title: "Phase 2A — Communication + UX Polish"
+    status: not-started
+  - id: phase-2b
+    title: "Phase 2B — Data Features"
+    status: not-started
+  - id: phase-2c
+    title: "Phase 2C — Platform Features"
+    status: not-started
+  - id: phase-3a
+    title: "Phase 3A — Communication + AI"
+    status: not-started
+  - id: phase-3b
+    title: "Phase 3B — Integrations + UI Library"
+    status: not-started
+
+tasks:
+  "0-1":
+    title: "Supabase Local Dev Setup"
+    phase: phase-0
+    status: completed
+    agent: builder
+    layer: infrastructure
+    completed_at: "2026-03-08"
+  "0-2":
+    title: "Branch Strategy Setup"
+    phase: phase-0
+    status: completed
+    agent: builder
+    layer: infrastructure
+    completed_at: "2026-03-08"
+  "0-3":
+    title: "Scripts + DX"
+    phase: phase-0
+    status: completed
+    agent: builder
+    layer: infrastructure
+    completed_at: "2026-03-08"
+  "0-4":
+    title: "ADR + Merge"
+    phase: phase-0
+    status: completed
+    agent: builder
+    layer: infrastructure
+    completed_at: "2026-03-08"
+  "1A-1":
+    title: "Multi-tenant + Core Tables Migration"
+    phase: phase-1a
+    status: not-started
+    agent: migrator
+    layer: database
+  "1A-2":
+    title: "Audit Trigger Functions"
+    phase: phase-1a
+    status: not-started
+    agent: migrator
+    layer: database
+  "1A-3":
+    title: "RLS Policies for Core Tables"
+    phase: phase-1a
+    status: not-started
+    agent: supabase-specialist
+    layer: database
+  "1A-4":
+    title: "Seed Data"
+    phase: phase-1a
+    status: not-started
+    agent: migrator
+    layer: database
+  "1A-5":
+    title: "RPC Functions for Core Tables"
+    phase: phase-1a
+    status: not-started
+    agent: supabase-specialist
+    layer: database
+  "1A-6":
+    title: "TypeScript Types + React Query Hooks"
+    phase: phase-1a
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "1B-1":
+    title: "Testing Setup (Vitest + Playwright)"
+    phase: phase-1b
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+  "1B-2":
+    title: "Four-Table Logging System"
+    phase: phase-1b
+    status: not-started
+    agent: migrator
+    layer: database
+  "1B-3":
+    title: "Route Protection Advanced"
+    phase: phase-1b
+    status: not-started
+    agent: nextjs-specialist
+    layer: backend
+  "1B-4":
+    title: "Unit Tests for Core RPCs + Logging + Routes"
+    phase: phase-1b
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+  "1C-1":
+    title: "Account Page"
+    phase: phase-1c
+    status: not-started
+    agent: builder
+    layer: frontend
+  "1C-2":
+    title: "Email Templates + Resend"
+    phase: phase-1c
+    status: not-started
+    agent: email-specialist
+    layer: backend
+  "1C-3":
+    title: "Admin Portal"
+    phase: phase-1c
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "1C-4":
+    title: "OAuth Google"
+    phase: phase-1c
+    status: not-started
+    agent: supabase-specialist
+    layer: full-stack
+  "1C-5":
+    title: "Event Logging / Audit Trails (Application Layer)"
+    phase: phase-1c
+    status: not-started
+    agent: builder
+    layer: backend
+  "1C-6":
+    title: "Tests for Phase 1C features"
+    phase: phase-1c
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+  "1D-1":
+    title: "Stripe Integration"
+    phase: phase-1d
+    status: not-started
+    agent: stripe-specialist
+    layer: full-stack
+  "1D-2":
+    title: "File Uploads (Supabase Storage)"
+    phase: phase-1d
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "1D-3":
+    title: "Tests for Stripe + File Uploads"
+    phase: phase-1d
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+  "2A-1":
+    title: "Notifications (in-app + Realtime)"
+    phase: phase-2a
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "2A-2":
+    title: "Auth UI Popup/Modal"
+    phase: phase-2a
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+  "2A-3":
+    title: "Onboarding Wizard"
+    phase: phase-2a
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+  "2A-4":
+    title: "Cookie Consent Banner"
+    phase: phase-2a
+    status: not-started
+    agent: builder
+    layer: frontend
+  "2A-5":
+    title: "Tests for Phase 2A features"
+    phase: phase-2a
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+  "2B-1":
+    title: "Search (Postgres FTS)"
+    phase: phase-2b
+    status: not-started
+    agent: supabase-specialist
+    layer: full-stack
+  "2B-2":
+    title: "Data Export (CSV + PDF)"
+    phase: phase-2b
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "2B-3":
+    title: "CSV Import"
+    phase: phase-2b
+    status: not-started
+    agent: builder
+    layer: frontend
+  "2B-4":
+    title: "Image Optimization"
+    phase: phase-2b
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "2B-5":
+    title: "Rich Text Editor (Tiptap)"
+    phase: phase-2b
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+  "2B-6":
+    title: "Tests for Phase 2B features"
+    phase: phase-2b
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+  "2C-1":
+    title: "Invitation System"
+    phase: phase-2c
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "2C-2":
+    title: "Background Jobs (pg_cron + Queues)"
+    phase: phase-2c
+    status: not-started
+    agent: supabase-specialist
+    layer: database
+  "2C-3":
+    title: "Webhooks Outgoing"
+    phase: phase-2c
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "2C-4":
+    title: "Impersonation"
+    phase: phase-2c
+    status: not-started
+    agent: supabase-specialist
+    layer: full-stack
+  "2C-5":
+    title: "OAuth Apple"
+    phase: phase-2c
+    status: not-started
+    agent: supabase-specialist
+    layer: full-stack
+  "2C-6":
+    title: "Auth Enhancements (Magic Link)"
+    phase: phase-2c
+    status: not-started
+    agent: supabase-specialist
+    layer: full-stack
+  "2C-7":
+    title: "Tests for Phase 2C features"
+    phase: phase-2c
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+  "3A-1":
+    title: "Chat (Supabase Realtime)"
+    phase: phase-3a
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "3A-2":
+    title: "AI Features (Vercel AI SDK + OpenRouter)"
+    phase: phase-3a
+    status: not-started
+    agent: ai-specialist
+    layer: full-stack
+  "3A-3":
+    title: "i18n (next-intl)"
+    phase: phase-3a
+    status: not-started
+    agent: nextjs-specialist
+    layer: frontend
+  "3A-4":
+    title: "Comments/Threads"
+    phase: phase-3a
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "3A-5":
+    title: "Tests for Phase 3A features"
+    phase: phase-3a
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+  "3B-1":
+    title: "API Keys Management"
+    phase: phase-3b
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "3B-2":
+    title: "SMS Add-on Guide"
+    phase: phase-3b
+    status: not-started
+    agent: doc-manager
+    layer: infrastructure
+  "3B-3":
+    title: "Marketing Blocks Library"
+    phase: phase-3b
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+  "3B-4":
+    title: "Dashboard Widgets"
+    phase: phase-3b
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+  "3B-5":
+    title: "Reviews + Ratings"
+    phase: phase-3b
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "3B-6":
+    title: "Calendar/Scheduling"
+    phase: phase-3b
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+  "3B-7":
+    title: "Form Builder"
+    phase: phase-3b
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "3B-8":
+    title: "Drag and Drop Patterns"
+    phase: phase-3b
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+  "3B-9":
+    title: "Address Autocomplete"
+    phase: phase-3b
+    status: not-started
+    agent: builder
+    layer: frontend
+  "3B-10":
+    title: "GitHub OAuth"
+    phase: phase-3b
+    status: not-started
+    agent: supabase-specialist
+    layer: full-stack
+  "3B-11":
+    title: "User Location Add-on Guide"
+    phase: phase-3b
+    status: not-started
+    agent: doc-manager
+    layer: infrastructure
+  "3B-12":
+    title: "Dynamic Navigation from DB"
+    phase: phase-3b
+    status: not-started
+    agent: builder
+    layer: full-stack
+  "3B-13":
+    title: "Tests for Phase 3B features"
+    phase: phase-3b
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+
+sync:
+  tool: linear
+  workspace: pko
+  project_id: "809f7861-883b-4058-80db-f85163c5c1bd"
+  project_url: "https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7"
+  last_synced: "2026-03-15T03:20:00"
+  milestones:
+    phase-0: "a56c0725-6d72-4ec6-b85f-5f1d9f8e705a"
+    phase-1a: "fe7b5fa4-11b7-49d2-8f25-15a908b2bf9e"
+    phase-1b: "75b05628-27b7-49b7-8a38-7fcc8dc0abd2"
+    phase-1c: "67b75b91-4c9c-4dbe-80a9-9abf4be33a52"
+    phase-1d: "501ff5c5-97e3-45ad-a4fe-b949c112208b"
+    phase-2a: "bdacad9f-901b-423e-b470-cf2161d15e0a"
+    phase-2b: "79349256-3cb3-4f75-84b7-9ff498baf157"
+    phase-2c: "b697e102-e87c-4446-b58b-687281dafb58"
+    phase-3a: "1706e8a0-f392-4200-8150-8aac93a0d772"
+    phase-3b: "4353261f-8e66-4d01-bae9-bd0d80d9da7d"
+  issues:
+    "0-1": { external_id: "PKO-5", status: "synced" }
+    "0-2": { external_id: "PKO-6", status: "synced" }
+    "0-3": { external_id: "PKO-7", status: "synced" }
+    "0-4": { external_id: "PKO-8", status: "synced" }
+    "1A-1": { external_id: "PKO-9", status: "synced" }
+    "1A-2": { external_id: "PKO-10", status: "synced" }
+    "1A-3": { external_id: "PKO-11", status: "synced" }
+    "1A-4": { external_id: "PKO-12", status: "synced" }
+    "1A-5": { external_id: "PKO-13", status: "synced" }
+    "1A-6": { external_id: "PKO-14", status: "synced" }
+    "1B-1": { external_id: "PKO-15", status: "synced" }
+    "1B-2": { external_id: "PKO-16", status: "synced" }
+    "1B-3": { external_id: "PKO-17", status: "synced" }
+    "1B-4": { external_id: "PKO-18", status: "synced" }
+    "1C-1": { external_id: "PKO-19", status: "synced" }
+    "1C-2": { external_id: "PKO-20", status: "synced" }
+    "1C-3": { external_id: "PKO-21", status: "synced" }
+    "1C-4": { external_id: "PKO-22", status: "synced" }
+    "1C-5": { external_id: "PKO-23", status: "synced" }
+    "1C-6": { external_id: "PKO-24", status: "synced" }
+    "1D-1": { external_id: "PKO-25", status: "synced" }
+    "1D-2": { external_id: "PKO-26", status: "synced" }
+    "1D-3": { external_id: "PKO-27", status: "synced" }
+    "2A-1": { external_id: "PKO-28", status: "synced" }
+    "2A-2": { external_id: "PKO-29", status: "synced" }
+    "2A-3": { external_id: "PKO-30", status: "synced" }
+    "2A-4": { external_id: "PKO-31", status: "synced" }
+    "2A-5": { external_id: "PKO-32", status: "synced" }
+    "2B-1": { external_id: "PKO-33", status: "synced" }
+    "2B-2": { external_id: "PKO-34", status: "synced" }
+    "2B-3": { external_id: "PKO-35", status: "synced" }
+    "2B-4": { external_id: "PKO-36", status: "synced" }
+    "2B-5": { external_id: "PKO-37", status: "synced" }
+    "2B-6": { external_id: "PKO-38", status: "synced" }
+    "2C-1": { external_id: "PKO-39", status: "synced" }
+    "2C-2": { external_id: "PKO-40", status: "synced" }
+    "2C-3": { external_id: "PKO-41", status: "synced" }
+    "2C-4": { external_id: "PKO-42", status: "synced" }
+    "2C-5": { external_id: "PKO-43", status: "synced" }
+    "2C-6": { external_id: "PKO-44", status: "synced" }
+    "2C-7": { external_id: "PKO-45", status: "synced" }
+    "3A-1": { external_id: "PKO-46", status: "synced" }
+    "3A-2": { external_id: "PKO-47", status: "synced" }
+    "3A-3": { external_id: "PKO-48", status: "synced" }
+    "3A-4": { external_id: "PKO-49", status: "synced" }
+    "3A-5": { external_id: "PKO-50", status: "synced" }
+    "3B-1": { external_id: "PKO-51", status: "synced" }
+    "3B-2": { external_id: "PKO-52", status: "synced" }
+    "3B-3": { external_id: "PKO-53", status: "synced" }
+    "3B-4": { external_id: "PKO-54", status: "synced" }
+    "3B-5": { external_id: "PKO-55", status: "synced" }
+    "3B-6": { external_id: "PKO-56", status: "synced" }
+    "3B-7": { external_id: "PKO-57", status: "synced" }
+    "3B-8": { external_id: "PKO-58", status: "synced" }
+    "3B-9": { external_id: "PKO-59", status: "synced" }
+    "3B-10": { external_id: "PKO-60", status: "synced" }
+    "3B-11": { external_id: "PKO-61", status: "synced" }
+    "3B-12": { external_id: "PKO-62", status: "synced" }
+    "3B-13": { external_id: "PKO-63", status: "synced" }

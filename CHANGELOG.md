@@ -12,6 +12,15 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ---
 
+## [2026-03-14-blueprint-master-plan]
+
+### Added
+- `agent-os/specs/blueprint-master/plan.md` — master executable plan: 43 YAML task blocks across 10 phases (Phase 0 → 1A → 1B → 1C → 1D → 2A/2B/2C → 3A/3B). Includes Airdev Canvas gap analysis and rejected features rationale.
+- `agent-os/specs/blueprint-master/plan-status.yml` — execution tracking file; Phase 0 completed, phases 1A–3B not-started. Connected to Linear (workspace: PKO, project: Blueprint Boilerplate).
+- `docs/index.yml` — registered planning spec artifacts for AI discovery (pointer to `agent-os/specs/blueprint-master/`)
+
+---
+
 ## [2026-03-14-phase0-supabase-local]
 
 ### Added

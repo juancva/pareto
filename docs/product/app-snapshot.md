@@ -82,4 +82,4 @@ Pending P1 tables: `system_events` (immutable analytics events, 1yr retention), 
 - No test runner configured yet (Vitest + Playwright planned Phase 1)
 - No CI/CD pipeline
 - No email templates (React Email + Resend planned Phase 1)
-- `lib/observability/` PostHog setup complete; `system_logs` DB fallback pending Phase 1 DB layer
+- `lib/observability/` PostHog setup complete; `system_logs` DB layer shipped — wire `reportError()` to call `log_event()` as server-side fallback (Phase 1)

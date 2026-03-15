@@ -203,6 +203,16 @@ Pipeline completo de idea → ejecución autónoma. Documentación detallada: `~
 
 **AI Build Loop:** `/ai-build-loop` (visual reference). Detailed doc: `~/.claude/docs/ai-build-loop.md`.
 
+## PM Tool
+
+- **Tool:** Linear
+- **Project:** Blueprint Boilerplate
+- **URL:** https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7
+- **Workspace:** PKO
+- **Team:** PKO (issues prefixed `PKO-`)
+- **Sync:** `/sync-plan --tool linear` — actualiza Linear desde plan-status.yml
+- **Tracking file:** `agent-os/specs/blueprint-master/plan-status.yml`
+
 ## Commit Convention
 
 **One commit per plan task** — not per file, not per feature.
