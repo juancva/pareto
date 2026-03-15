@@ -6,7 +6,7 @@
 -- ============================================================
 
 -- ============================================================
--- 1. get_my_profile() — returns current user's profile + roles
+-- 1. get_my_profile() — returns current user's profile + org roles
 -- Consumer: frontend profile page, auth context
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.get_my_profile()
@@ -21,20 +21,24 @@ DECLARE
 BEGIN
   IF (SELECT auth.uid()) IS NULL THEN
     RAISE EXCEPTION 'Not authenticated'
-      USING ERRCODE = '28000'; -- invalid_authorization_specification
+      USING ERRCODE = '28000';
   END IF;
 
   SELECT json_build_object(
     'id',                      p.id,
-    'tenant_id',               p.tenant_id,
-    'display_name',            p.display_name,
+    'organization_id',         p.organization_id,
+    'email',                   p.email,
+    'first_name',              p.first_name,
+    'last_name',               p.last_name,
     'avatar_url',              p.avatar_url,
+    'timezone',                p.timezone,
+    'role',                    p.role,
     'is_active',               p.is_active,
     'onboarding_completed_at', p.onboarding_completed_at,
     'created_at',              p.created_at,
     'updated_at',              p.updated_at,
-    'roles',                   COALESCE(
-      (SELECT json_agg(r.name ORDER BY r.name)
+    'org_roles',               COALESCE(
+      (SELECT json_agg(r.slug ORDER BY r.slug)
        FROM public.user_roles ur
        JOIN public.roles r ON r.id = ur.role_id
        WHERE ur.user_id = p.id
@@ -52,7 +56,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.get_my_profile() IS
-  'Returns current user profile with role names array. Used by auth context and profile page.';
+  'Returns current user profile with org role slugs array. Used by auth context and profile page.';
 
 GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated;
 
@@ -61,10 +65,14 @@ GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated;
 -- Consumer: profile settings form
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.update_my_profile(
-  p_display_name       text    DEFAULT NULL,
-  p_avatar_url         text    DEFAULT NULL,
-  p_clear_display_name boolean DEFAULT false,
-  p_clear_avatar_url   boolean DEFAULT false
+  p_first_name       text    DEFAULT NULL,
+  p_last_name        text    DEFAULT NULL,
+  p_avatar_url       text    DEFAULT NULL,
+  p_timezone         text    DEFAULT NULL,
+  p_clear_first_name boolean DEFAULT false,
+  p_clear_last_name  boolean DEFAULT false,
+  p_clear_avatar_url boolean DEFAULT false,
+  p_clear_timezone   boolean DEFAULT false
 )
 RETURNS json
 LANGUAGE plpgsql
@@ -75,10 +83,16 @@ AS $$
 DECLARE
   v_result json;
 BEGIN
-  -- Validate display_name length
-  IF p_display_name IS NOT NULL AND length(p_display_name) > 100 THEN
-    RAISE EXCEPTION 'display_name must be 100 characters or fewer'
-      USING ERRCODE = '22023'; -- invalid_parameter_value
+  -- Validate first_name length
+  IF p_first_name IS NOT NULL AND (length(p_first_name) < 2 OR length(p_first_name) > 100) THEN
+    RAISE EXCEPTION 'first_name must be between 2 and 100 characters'
+      USING ERRCODE = '22023';
+  END IF;
+
+  -- Validate last_name length
+  IF p_last_name IS NOT NULL AND (length(p_last_name) < 2 OR length(p_last_name) > 100) THEN
+    RAISE EXCEPTION 'last_name must be between 2 and 100 characters'
+      USING ERRCODE = '22023';
   END IF;
 
   -- Validate avatar_url format and length
@@ -95,25 +109,39 @@ BEGIN
 
   UPDATE public.profiles
   SET
-    display_name = CASE
-      WHEN p_clear_display_name THEN NULL
-      WHEN p_display_name IS NOT NULL THEN p_display_name
-      ELSE display_name
+    first_name = CASE
+      WHEN p_clear_first_name THEN NULL
+      WHEN p_first_name IS NOT NULL THEN p_first_name
+      ELSE first_name
+    END,
+    last_name = CASE
+      WHEN p_clear_last_name THEN NULL
+      WHEN p_last_name IS NOT NULL THEN p_last_name
+      ELSE last_name
     END,
     avatar_url = CASE
       WHEN p_clear_avatar_url THEN NULL
       WHEN p_avatar_url IS NOT NULL THEN p_avatar_url
       ELSE avatar_url
     END,
-    updated_at   = now(),
-    updated_by   = (SELECT auth.uid())
+    timezone = CASE
+      WHEN p_clear_timezone THEN NULL
+      WHEN p_timezone IS NOT NULL THEN p_timezone
+      ELSE timezone
+    END,
+    updated_at = now(),
+    updated_by = (SELECT auth.uid())
   WHERE id = (SELECT auth.uid())
     AND deleted_at IS NULL
   RETURNING json_build_object(
     'id',                      id,
-    'tenant_id',               tenant_id,
-    'display_name',            display_name,
+    'organization_id',         organization_id,
+    'email',                   email,
+    'first_name',              first_name,
+    'last_name',               last_name,
     'avatar_url',              avatar_url,
+    'timezone',                timezone,
+    'role',                    role,
     'is_active',               is_active,
     'onboarding_completed_at', onboarding_completed_at,
     'created_at',              created_at,
@@ -122,20 +150,20 @@ BEGIN
 
   IF v_result IS NULL THEN
     RAISE EXCEPTION 'Profile not found'
-      USING ERRCODE = 'P0002'; -- no_data_found
+      USING ERRCODE = 'P0002';
   END IF;
 
   RETURN v_result;
 END;
 $$;
 
-COMMENT ON FUNCTION public.update_my_profile(text, text, boolean, boolean) IS
-  'Updates current user display_name and/or avatar_url. Use p_clear_* to set a field to NULL.';
+COMMENT ON FUNCTION public.update_my_profile(text, text, text, text, boolean, boolean, boolean, boolean) IS
+  'Updates current user profile fields. Use p_clear_* to set a field to NULL.';
 
-GRANT EXECUTE ON FUNCTION public.update_my_profile(text, text, boolean, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.update_my_profile(text, text, text, text, boolean, boolean, boolean, boolean) TO authenticated;
 
 -- ============================================================
--- 3. get_app_settings() — returns global + tenant settings
+-- 3. get_app_settings() — returns global settings
 -- Consumer: app config loader
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.get_app_settings()
@@ -145,72 +173,73 @@ STABLE
 SECURITY INVOKER
 SET search_path = pg_temp, pg_catalog, public
 AS $$
-  -- Global settings (tenant_id IS NULL) are intentionally accessible to all
-  -- authenticated users, including those without a tenant. This is by design:
-  -- global settings contain non-sensitive app configuration.
   SELECT *
   FROM public.app_settings
-  WHERE (tenant_id IS NULL OR tenant_id = public.get_my_tenant_id())
-    AND deleted_at IS NULL
+  WHERE deleted_at IS NULL
   ORDER BY key;
 $$;
 
 COMMENT ON FUNCTION public.get_app_settings() IS
-  'Returns global settings (tenant_id IS NULL) plus settings for the current user tenant.';
+  'Returns all global app settings.';
 
 GRANT EXECUTE ON FUNCTION public.get_app_settings() TO authenticated;
 
 -- ============================================================
--- 4. upsert_app_setting() — create or update a tenant setting
+-- 4. upsert_app_setting() — create or update a global setting
 -- Consumer: admin settings panel
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.upsert_app_setting(
-  p_key   text,
-  p_value jsonb
+  p_key         text,
+  p_value       jsonb,
+  p_description text DEFAULT NULL
 )
 RETURNS app_settings
 LANGUAGE plpgsql
 VOLATILE
-SECURITY INVOKER
+SECURITY DEFINER
 SET search_path = pg_temp, pg_catalog, public
 AS $$
 DECLARE
-  v_tenant_id uuid := public.get_my_tenant_id();
-  v_result    public.app_settings;
+  v_result public.app_settings;
 BEGIN
-  -- RLS on app_settings enforces admin-only writes;
-  -- this function relies on that policy.
+  -- Explicit admin check: SECURITY DEFINER bypasses RLS
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Admin access required'
+      USING ERRCODE = '42501';
+  END IF;
 
   -- Validate key format: lowercase, starts with letter, 2-64 chars, only a-z, 0-9, _
   IF p_key !~ '^[a-z][a-z0-9_]{1,63}$' THEN
     RAISE EXCEPTION 'Invalid setting key: must be 2-64 lowercase alphanumeric chars starting with a letter'
-      USING ERRCODE = '22023'; -- invalid_parameter_value
+      USING ERRCODE = '22023';
   END IF;
 
-  INSERT INTO public.app_settings (tenant_id, key, value, created_by, updated_by)
-  VALUES (v_tenant_id, p_key, p_value, (SELECT auth.uid()), (SELECT auth.uid()))
-  ON CONFLICT (tenant_id, key)
+  INSERT INTO public.app_settings (key, value, description, created_by, updated_by)
+  VALUES (p_key, p_value, p_description, (SELECT auth.uid()), (SELECT auth.uid()))
+  ON CONFLICT (key)
   DO UPDATE SET
-    value      = EXCLUDED.value,
-    updated_at = now(),
-    updated_by = (SELECT auth.uid())
+    value       = EXCLUDED.value,
+    description = COALESCE(EXCLUDED.description, app_settings.description),
+    updated_at  = now(),
+    updated_by  = (SELECT auth.uid())
   RETURNING * INTO v_result;
 
   RETURN v_result;
 END;
 $$;
 
-COMMENT ON FUNCTION public.upsert_app_setting(text, jsonb) IS
-  'Inserts or updates a tenant-scoped app setting. Admin-only access enforced by RLS.';
+COMMENT ON FUNCTION public.upsert_app_setting(text, jsonb, text) IS
+  'Inserts or updates a global app setting. App admin only.';
 
-GRANT EXECUTE ON FUNCTION public.upsert_app_setting(text, jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.upsert_app_setting(text, jsonb, text) TO authenticated;
 
 -- ============================================================
--- 5. get_tenant_members() — paginated tenant member list
--- SECURITY DEFINER: reads profiles across users in the tenant.
+-- 5. get_organization_members() — paginated org member list
+-- SECURITY DEFINER: reads profiles across users in the org.
 -- Consumer: admin member management page
 -- ============================================================
-CREATE OR REPLACE FUNCTION public.get_tenant_members(
+CREATE OR REPLACE FUNCTION public.get_organization_members(
+  p_org_id uuid,
   p_page   int  DEFAULT 1,
   p_search text DEFAULT ''
 )
@@ -221,16 +250,15 @@ SECURITY DEFINER
 SET search_path = pg_temp, pg_catalog, public
 AS $$
 DECLARE
-  v_tenant_id uuid := public.get_my_tenant_id();
-  v_limit     int  := 20;
-  v_offset    int;
-  v_total     int;
-  v_members   json;
+  v_limit   int := 20;
+  v_offset  int;
+  v_total   int;
+  v_members json;
 BEGIN
-  -- Explicit admin check: SECURITY DEFINER bypasses RLS
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Admin access required'
-      USING ERRCODE = '42501'; -- insufficient_privilege
+  -- Explicit org admin check: SECURITY DEFINER bypasses RLS
+  IF NOT public.is_org_admin(p_org_id) THEN
+    RAISE EXCEPTION 'Organization admin access required'
+      USING ERRCODE = '42501';
   END IF;
 
   -- Clamp page to minimum 1
@@ -242,37 +270,39 @@ BEGIN
 
   -- Single query with COUNT(*) OVER() to avoid duplicate scan
   SELECT
-    COALESCE(json_agg(row_to_json(m) ORDER BY m.display_name), '[]'::json),
+    COALESCE(json_agg(row_to_json(m) ORDER BY m.last_name, m.first_name), '[]'::json),
     COALESCE(max(m.total_count), 0)
   INTO v_members, v_total
   FROM (
     SELECT
       p.id,
-      p.display_name,
+      p.email,
+      p.first_name,
+      p.last_name,
       p.avatar_url,
       p.is_active,
       p.created_at,
-      u.email,
       COALESCE(
-        (SELECT json_agg(r.name ORDER BY r.name)
+        (SELECT json_agg(r.slug ORDER BY r.slug)
          FROM public.user_roles ur
          JOIN public.roles r ON r.id = ur.role_id
          WHERE ur.user_id = p.id
+           AND ur.organization_id = p_org_id
            AND ur.deleted_at IS NULL
            AND r.deleted_at IS NULL),
         '[]'::json
       ) AS roles,
       COUNT(*) OVER() AS total_count
     FROM public.profiles p
-    JOIN auth.users u ON u.id = p.id
-    WHERE p.tenant_id = v_tenant_id
+    WHERE p.organization_id = p_org_id
       AND p.deleted_at IS NULL
       AND (
         p_search = ''
-        OR p.display_name ILIKE '%' || p_search || '%'
-        OR u.email ILIKE '%' || p_search || '%'
+        OR p.first_name ILIKE '%' || p_search || '%'
+        OR p.last_name ILIKE '%' || p_search || '%'
+        OR p.email ILIKE '%' || p_search || '%'
       )
-    ORDER BY p.display_name
+    ORDER BY p.last_name, p.first_name
     LIMIT v_limit
     OFFSET v_offset
   ) m;
@@ -286,19 +316,20 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION public.get_tenant_members(int, text) IS
-  'Paginated tenant member list with roles. Admin only. SECURITY DEFINER to read across profiles.';
+COMMENT ON FUNCTION public.get_organization_members(uuid, int, text) IS
+  'Paginated organization member list with roles. Org admin only. SECURITY DEFINER to read across profiles.';
 
-GRANT EXECUTE ON FUNCTION public.get_tenant_members(int, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_organization_members(uuid, int, text) TO authenticated;
 
 -- ============================================================
--- 6. assign_role() — assigns a role to a user in the tenant
+-- 6. assign_role() — assigns a role to a user in an organization
 -- SECURITY DEFINER: writes user_roles for another user.
 -- Consumer: admin role management
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.assign_role(
   p_user_id   uuid,
-  p_role_name text
+  p_role_slug text,
+  p_org_id    uuid
 )
 RETURNS json
 LANGUAGE plpgsql
@@ -307,36 +338,34 @@ SECURITY DEFINER
 SET search_path = pg_temp, pg_catalog, public
 AS $$
 DECLARE
-  v_tenant_id uuid := public.get_my_tenant_id();
-  v_role_id   uuid;
-  v_result    json;
+  v_role_id uuid;
+  v_result  json;
 BEGIN
-  -- Explicit admin check
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Admin access required'
+  -- Explicit org admin check
+  IF NOT public.is_org_admin(p_org_id) THEN
+    RAISE EXCEPTION 'Organization admin access required'
       USING ERRCODE = '42501';
   END IF;
 
-  -- Look up role in the same tenant
+  -- Look up role by slug (global table)
   SELECT id INTO v_role_id
   FROM public.roles
-  WHERE name = p_role_name
-    AND tenant_id = v_tenant_id
+  WHERE slug = p_role_slug
     AND deleted_at IS NULL;
 
   IF v_role_id IS NULL THEN
-    RAISE EXCEPTION 'Role "%" not found in tenant', p_role_name
+    RAISE EXCEPTION 'Role "%" not found', p_role_slug
       USING ERRCODE = 'P0002';
   END IF;
 
-  -- Verify target user belongs to the same tenant
+  -- Verify target user belongs to the same organization
   IF NOT EXISTS (
     SELECT 1 FROM public.profiles
     WHERE id = p_user_id
-      AND tenant_id = v_tenant_id
+      AND organization_id = p_org_id
       AND deleted_at IS NULL
   ) THEN
-    RAISE EXCEPTION 'User not found in tenant'
+    RAISE EXCEPTION 'User not found in organization'
       USING ERRCODE = 'P0002';
   END IF;
 
@@ -349,26 +378,26 @@ BEGIN
     updated_by = (SELECT auth.uid())
   WHERE user_id = p_user_id
     AND role_id = v_role_id
-    AND tenant_id = v_tenant_id
+    AND organization_id = p_org_id
     AND deleted_at IS NOT NULL
   RETURNING json_build_object(
-    'id',        id,
-    'user_id',   user_id,
-    'role_id',   role_id,
-    'tenant_id', tenant_id,
-    'created_at', created_at
+    'id',              id,
+    'user_id',         user_id,
+    'role_id',         role_id,
+    'organization_id', organization_id,
+    'created_at',      created_at
   ) INTO v_result;
 
   -- If no soft-deleted row found, insert new
   IF v_result IS NULL THEN
-    INSERT INTO public.user_roles (user_id, role_id, tenant_id, created_by, updated_by)
-    VALUES (p_user_id, v_role_id, v_tenant_id, (SELECT auth.uid()), (SELECT auth.uid()))
+    INSERT INTO public.user_roles (user_id, role_id, organization_id, created_by, updated_by)
+    VALUES (p_user_id, v_role_id, p_org_id, (SELECT auth.uid()), (SELECT auth.uid()))
     RETURNING json_build_object(
-      'id',        id,
-      'user_id',   user_id,
-      'role_id',   role_id,
-      'tenant_id', tenant_id,
-      'created_at', created_at
+      'id',              id,
+      'user_id',         user_id,
+      'role_id',         role_id,
+      'organization_id', organization_id,
+      'created_at',      created_at
     ) INTO v_result;
   END IF;
 
@@ -376,10 +405,10 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION public.assign_role(uuid, text) IS
-  'Assigns a role to a user in the callers tenant. Admin only. SECURITY DEFINER to write user_roles for another user.';
+COMMENT ON FUNCTION public.assign_role(uuid, text, uuid) IS
+  'Assigns a role to a user in an organization. Org admin only. SECURITY DEFINER to write user_roles for another user.';
 
-GRANT EXECUTE ON FUNCTION public.assign_role(uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.assign_role(uuid, text, uuid) TO authenticated;
 
 -- ============================================================
 -- 7. revoke_role() — soft-deletes a role assignment
@@ -388,7 +417,8 @@ GRANT EXECUTE ON FUNCTION public.assign_role(uuid, text) TO authenticated;
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.revoke_role(
   p_user_id   uuid,
-  p_role_name text
+  p_role_slug text,
+  p_org_id    uuid
 )
 RETURNS void
 LANGUAGE plpgsql
@@ -397,25 +427,23 @@ SECURITY DEFINER
 SET search_path = pg_temp, pg_catalog, public
 AS $$
 DECLARE
-  v_tenant_id uuid := public.get_my_tenant_id();
-  v_role_id   uuid;
-  v_affected  int;
+  v_role_id  uuid;
+  v_affected int;
 BEGIN
-  -- Explicit admin check
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Admin access required'
+  -- Explicit org admin check
+  IF NOT public.is_org_admin(p_org_id) THEN
+    RAISE EXCEPTION 'Organization admin access required'
       USING ERRCODE = '42501';
   END IF;
 
-  -- Look up role in the same tenant
+  -- Look up role by slug (global table)
   SELECT id INTO v_role_id
   FROM public.roles
-  WHERE name = p_role_name
-    AND tenant_id = v_tenant_id
+  WHERE slug = p_role_slug
     AND deleted_at IS NULL;
 
   IF v_role_id IS NULL THEN
-    RAISE EXCEPTION 'Role "%" not found in tenant', p_role_name
+    RAISE EXCEPTION 'Role "%" not found', p_role_slug
       USING ERRCODE = 'P0002';
   END IF;
 
@@ -428,7 +456,7 @@ BEGIN
     updated_by = (SELECT auth.uid())
   WHERE user_id = p_user_id
     AND role_id = v_role_id
-    AND tenant_id = v_tenant_id
+    AND organization_id = p_org_id
     AND deleted_at IS NULL;
 
   GET DIAGNOSTICS v_affected = ROW_COUNT;
@@ -440,18 +468,18 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION public.revoke_role(uuid, text) IS
-  'Soft-deletes a role assignment for a user. Admin only. SECURITY DEFINER to write user_roles for another user.';
+COMMENT ON FUNCTION public.revoke_role(uuid, text, uuid) IS
+  'Soft-deletes a role assignment for a user. Org admin only. SECURITY DEFINER to write user_roles for another user.';
 
-GRANT EXECUTE ON FUNCTION public.revoke_role(uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.revoke_role(uuid, text, uuid) TO authenticated;
 
 -- ============================================================
 -- Rollback
 -- ============================================================
--- DROP FUNCTION IF EXISTS public.revoke_role(uuid, text);
--- DROP FUNCTION IF EXISTS public.assign_role(uuid, text);
--- DROP FUNCTION IF EXISTS public.get_tenant_members(int, text);
--- DROP FUNCTION IF EXISTS public.upsert_app_setting(text, jsonb);
+-- DROP FUNCTION IF EXISTS public.revoke_role(uuid, text, uuid);
+-- DROP FUNCTION IF EXISTS public.assign_role(uuid, text, uuid);
+-- DROP FUNCTION IF EXISTS public.get_organization_members(uuid, int, text);
+-- DROP FUNCTION IF EXISTS public.upsert_app_setting(text, jsonb, text);
 -- DROP FUNCTION IF EXISTS public.get_app_settings();
--- DROP FUNCTION IF EXISTS public.update_my_profile(text, text, boolean, boolean);
+-- DROP FUNCTION IF EXISTS public.update_my_profile(text, text, text, text, boolean, boolean, boolean, boolean);
 -- DROP FUNCTION IF EXISTS public.get_my_profile();

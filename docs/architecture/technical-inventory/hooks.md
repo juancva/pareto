@@ -24,10 +24,10 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 
 | Hook | Type | Calls | Description | File |
 |------|------|-------|-------------|------|
-| `useProfile()` | query | `get_my_profile` | Fetches current user profile + roles; includes runtime shape guard (`isProfileRaw`) | `lib/hooks/use-profile.ts` |
-| `useUpdateProfile()` | mutation | `update_my_profile` | Updates `displayName`/`avatarUrl`; pass `null` to clear a field (maps to `p_clear_*` RPC params); invalidates profile cache on success | `lib/hooks/use-profile.ts` |
-| `useAppSettings()` | query | `get_app_settings` | Fetches global + tenant settings; uses `CACHE_TIERS.STABLE` stale time | `lib/hooks/use-app-settings.ts` |
-| `useUpsertAppSetting()` | mutation | `upsert_app_setting` | Creates or updates a tenant-scoped setting; admin-only (enforced by RLS); invalidates settings cache on success | `lib/hooks/use-app-settings.ts` |
+| `useProfile()` | query | `get_my_profile` | Fetches current user profile + org roles; includes runtime shape guard (`isProfileRaw`); transforms snake_case RPC response to camelCase `Profile` type | `lib/hooks/use-profile.ts` |
+| `useUpdateProfile()` | mutation | `update_my_profile` | Updates `firstName`, `lastName`, `avatarUrl`, `timezone`; pass `null` to clear a field (maps to `p_clear_*` RPC params); invalidates profile cache on success | `lib/hooks/use-profile.ts` |
+| `useAppSettings()` | query | `get_app_settings` | Fetches global app settings as `AppSettingRow[]`; uses `CACHE_TIERS.STABLE` stale time | `lib/hooks/use-app-settings.ts` |
+| `useUpsertAppSetting()` | mutation | `upsert_app_setting` | Creates or updates a global setting with optional `description`; app admin only (enforced by RPC explicit check); invalidates settings cache on success | `lib/hooks/use-app-settings.ts` |
 
 ## Related Standards
 

@@ -43,7 +43,6 @@ export type Database = {
           description: string | null
           id: string
           key: string
-          tenant_id: string | null
           updated_at: string
           updated_by: string | null
           value: Json
@@ -56,7 +55,6 @@ export type Database = {
           description?: string | null
           id?: string
           key: string
-          tenant_id?: string | null
           updated_at?: string
           updated_by?: string | null
           value: Json
@@ -69,20 +67,50 @@ export type Database = {
           description?: string | null
           id?: string
           key?: string
-          tenant_id?: string | null
           updated_at?: string
           updated_by?: string | null
           value?: Json
         }
-        Relationships: [
-          {
-            foreignKeyName: "app_settings_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
+      }
+      organizations: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          id: string
+          name: string
+          slug: string
+          timezone: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          id?: string
+          name: string
+          slug: string
+          timezone?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          id?: string
+          name?: string
+          slug?: string
+          timezone?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -91,11 +119,15 @@ export type Database = {
           created_by: string | null
           deleted_at: string | null
           deleted_by: string | null
-          display_name: string | null
+          email: string
+          first_name: string | null
           id: string
           is_active: boolean
+          last_name: string | null
           onboarding_completed_at: string | null
-          tenant_id: string | null
+          organization_id: string | null
+          role: string
+          timezone: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -105,11 +137,15 @@ export type Database = {
           created_by?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
-          display_name?: string | null
+          email: string
+          first_name?: string | null
           id: string
           is_active?: boolean
+          last_name?: string | null
           onboarding_completed_at?: string | null
-          tenant_id?: string | null
+          organization_id?: string | null
+          role?: string
+          timezone?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -119,20 +155,24 @@ export type Database = {
           created_by?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
-          display_name?: string | null
+          email?: string
+          first_name?: string | null
           id?: string
           is_active?: boolean
+          last_name?: string | null
           onboarding_completed_at?: string | null
-          tenant_id?: string | null
+          organization_id?: string | null
+          role?: string
+          timezone?: string | null
           updated_at?: string
           updated_by?: string | null
         }
         Relationships: [
           {
-            foreignKeyName: "profiles_tenant_id_fkey"
-            columns: ["tenant_id"]
+            foreignKeyName: "profiles_organization_id_fkey"
+            columns: ["organization_id"]
             isOneToOne: false
-            referencedRelation: "tenants"
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -146,7 +186,7 @@ export type Database = {
           description: string | null
           id: string
           name: string
-          tenant_id: string
+          slug: string
           updated_at: string
           updated_by: string | null
         }
@@ -158,7 +198,7 @@ export type Database = {
           description?: string | null
           id?: string
           name: string
-          tenant_id: string
+          slug: string
           updated_at?: string
           updated_by?: string | null
         }
@@ -170,19 +210,11 @@ export type Database = {
           description?: string | null
           id?: string
           name?: string
-          tenant_id?: string
+          slug?: string
           updated_at?: string
           updated_by?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "roles_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       system_logs: {
         Row: {
@@ -211,45 +243,6 @@ export type Database = {
         }
         Relationships: []
       }
-      tenants: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          deleted_at: string | null
-          deleted_by: string | null
-          id: string
-          name: string
-          settings: Json | null
-          slug: string
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          deleted_at?: string | null
-          deleted_by?: string | null
-          id?: string
-          name: string
-          settings?: Json | null
-          slug: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          deleted_at?: string | null
-          deleted_by?: string | null
-          id?: string
-          name?: string
-          settings?: Json | null
-          slug?: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: []
-      }
       user_roles: {
         Row: {
           created_at: string
@@ -257,8 +250,8 @@ export type Database = {
           deleted_at: string | null
           deleted_by: string | null
           id: string
+          organization_id: string
           role_id: string
-          tenant_id: string
           updated_at: string
           updated_by: string | null
           user_id: string
@@ -269,8 +262,8 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
+          organization_id: string
           role_id: string
-          tenant_id: string
           updated_at?: string
           updated_by?: string | null
           user_id: string
@@ -281,25 +274,25 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
+          organization_id?: string
           role_id?: string
-          tenant_id?: string
           updated_at?: string
           updated_by?: string | null
           user_id?: string
         }
         Relationships: [
           {
+            foreignKeyName: "user_roles_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "user_roles_role_id_fkey"
             columns: ["role_id"]
             isOneToOne: false
             referencedRelation: "roles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "user_roles_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
             referencedColumns: ["id"]
           },
           {
@@ -337,7 +330,7 @@ export type Database = {
     }
     Functions: {
       assign_role: {
-        Args: { p_role_name: string; p_user_id: string }
+        Args: { p_org_id: string; p_role_slug: string; p_user_id: string }
         Returns: Json
       }
       get_app_settings: {
@@ -350,7 +343,6 @@ export type Database = {
           description: string | null
           id: string
           key: string
-          tenant_id: string | null
           updated_at: string
           updated_by: string | null
           value: Json
@@ -362,10 +354,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_my_organization_id: { Args: never; Returns: string }
       get_my_profile: { Args: never; Returns: Json }
-      get_my_tenant_id: { Args: never; Returns: string }
-      get_tenant_members: {
-        Args: { p_page?: number; p_search?: string }
+      get_organization_members: {
+        Args: { p_org_id: string; p_page?: number; p_search?: string }
         Returns: Json
       }
       hypopg: { Args: never; Returns: Record<string, unknown>[] }
@@ -399,6 +391,7 @@ export type Database = {
         }[]
       }
       is_admin: { Args: never; Returns: boolean }
+      is_org_admin: { Args: { p_org_id: string }; Returns: boolean }
       log_event: {
         Args: {
           p_context?: Json
@@ -409,20 +402,24 @@ export type Database = {
         Returns: undefined
       }
       revoke_role: {
-        Args: { p_role_name: string; p_user_id: string }
+        Args: { p_org_id: string; p_role_slug: string; p_user_id: string }
         Returns: undefined
       }
       update_my_profile: {
         Args: {
           p_avatar_url?: string
           p_clear_avatar_url?: boolean
-          p_clear_display_name?: boolean
-          p_display_name?: string
+          p_clear_first_name?: boolean
+          p_clear_last_name?: boolean
+          p_clear_timezone?: boolean
+          p_first_name?: string
+          p_last_name?: string
+          p_timezone?: string
         }
         Returns: Json
       }
       upsert_app_setting: {
-        Args: { p_key: string; p_value: Json }
+        Args: { p_description?: string; p_key: string; p_value: Json }
         Returns: {
           created_at: string
           created_by: string | null
@@ -431,7 +428,6 @@ export type Database = {
           description: string | null
           id: string
           key: string
-          tenant_id: string | null
           updated_at: string
           updated_by: string | null
           value: Json

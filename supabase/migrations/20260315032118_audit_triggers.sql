@@ -48,10 +48,12 @@ COMMENT ON FUNCTION set_audit_user() IS 'Auto-populate created_by/updated_by fro
 CREATE OR REPLACE FUNCTION auto_create_profile()
 RETURNS TRIGGER AS $$
 BEGIN
-  INSERT INTO public.profiles (id, display_name, created_by, updated_by)
+  INSERT INTO public.profiles (id, email, first_name, role, created_by, updated_by)
   VALUES (
     NEW.id,
-    COALESCE(NEW.raw_user_meta_data->>'display_name', split_part(split_part(NEW.email, '@', 1), '+', 1)),
+    NEW.email,
+    COALESCE(NEW.raw_user_meta_data->>'first_name', NULL),
+    'standard',
     NEW.id,
     NEW.id
   );
@@ -65,10 +67,10 @@ COMMENT ON FUNCTION auto_create_profile() IS 'Auto-create a profiles row when a 
 -- 4. Apply triggers to all core tables
 -- ============================================================
 
--- tenants
-CREATE TRIGGER set_updated_at BEFORE UPDATE ON tenants
+-- organizations
+CREATE TRIGGER set_updated_at BEFORE UPDATE ON organizations
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-CREATE TRIGGER set_audit_user BEFORE INSERT OR UPDATE ON tenants
+CREATE TRIGGER set_audit_user BEFORE INSERT OR UPDATE ON organizations
   FOR EACH ROW EXECUTE FUNCTION set_audit_user();
 
 -- profiles
@@ -115,8 +117,8 @@ CREATE TRIGGER on_auth_user_created
 -- DROP TRIGGER IF EXISTS set_updated_at ON roles;
 -- DROP TRIGGER IF EXISTS set_audit_user ON profiles;
 -- DROP TRIGGER IF EXISTS set_updated_at ON profiles;
--- DROP TRIGGER IF EXISTS set_audit_user ON tenants;
--- DROP TRIGGER IF EXISTS set_updated_at ON tenants;
+-- DROP TRIGGER IF EXISTS set_audit_user ON organizations;
+-- DROP TRIGGER IF EXISTS set_updated_at ON organizations;
 -- DROP FUNCTION IF EXISTS auto_create_profile();
 -- DROP FUNCTION IF EXISTS set_audit_user();
 -- DROP FUNCTION IF EXISTS set_updated_at();

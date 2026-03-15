@@ -9,7 +9,7 @@ import type { Database } from "@/types/database.types";
 
 type AppSettingRow = Database["public"]["Tables"]["app_settings"]["Row"];
 
-/** Fetches global + tenant-scoped app settings. */
+/** Fetches global app settings. */
 function useAppSettings() {
   return useQuery({
     queryKey: appSettingsKeys.all,
@@ -26,18 +26,20 @@ function useAppSettings() {
 interface UpsertAppSettingParams {
   key: string;
   value: unknown;
+  description?: string;
 }
 
-/** Creates or updates a tenant-scoped app setting. Admin only. */
+/** Creates or updates a global app setting. Platform admin only. */
 function useUpsertAppSetting() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ key, value }: UpsertAppSettingParams) => {
+    mutationFn: async ({ key, value, description }: UpsertAppSettingParams) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("upsert_app_setting", {
         p_key: key,
         p_value: value as Database["public"]["Tables"]["app_settings"]["Row"]["value"],
+        p_description: description ?? null,
       });
       if (error) throw toAppError(error);
       return data;

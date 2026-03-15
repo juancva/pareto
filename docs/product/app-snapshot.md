@@ -13,7 +13,7 @@ TECH: [domain]
 
 ## What This App Does
 
-Next.js 16 + Supabase starter template with auth, multi-tenant database foundation, and observability. Email/password authentication flows (sign up, login, forgot password, update password), session management via `proxy.ts` (Next.js 16 pattern), and route protection. Ships with 6 core tables (tenants, profiles, roles, user_roles, app_settings, system_logs), multi-tenant RLS with tenant isolation, audit triggers, an 8-function RPC layer, and PostHog observability. shadcn/ui is the UI foundation.
+Next.js 16 + Supabase starter template with auth, multi-org database foundation, and observability. Email/password authentication flows (sign up, login, forgot password, update password), session management via `proxy.ts` (Next.js 16 pattern), and route protection. Ships with 6 core tables (organizations, profiles, roles, user_roles, app_settings, system_logs), organization-scoped RLS with two-tier role system (app-level + org-level), audit triggers, an 8-function RPC layer, and PostHog observability. shadcn/ui is the UI foundation.
 
 ## Implemented Features
 
@@ -27,13 +27,13 @@ Next.js 16 + Supabase starter template with auth, multi-tenant database foundati
 | shadcn/ui component library (New York style) | Active | — |
 | Dark mode via `next-themes` | Active | — |
 | DAC documentation structure (`docs/` + `index.yml`) | Active | [`docs/index.yml`](../index.yml) |
-| agent-os standards (90+ cross-project conventions) | Active | [`agent-os/standards/`](../../agent-os/standards/) |
+| agent-os standards (95+ cross-project conventions) | Active | [`agent-os/standards/`](../../agent-os/standards/) |
 | Browser tools (Chrome DevTools MCP for debugging) | Active | `.mcp.json` |
 | `.env.example` sync hook (auto-syncs with `.env.local`) | Active | `.claude/settings.json` |
 | Supabase local development (CLI, migrations, seed, type generation) | Active | [`docs/operations-sop/local-setup.md`](../operations-sop/local-setup.md) |
 | Blueprint master plan (43-task, 10-phase executable spec, Phase 0 complete) | Active | [`agent-os/specs/blueprint-master/plan.md`](../../agent-os/specs/blueprint-master/plan.md) |
-| Core DB tables (tenants, profiles, roles, user_roles, app_settings) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
-| Multi-tenant RLS with tenant isolation | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| Core DB tables (organizations, profiles, roles, user_roles, app_settings) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| Organization-scoped RLS with two-tier role system | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Audit triggers (set_updated_at, set_audit_user, auto_create_profile, protect_profile_fields) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | 8 RPC functions (profile, settings, roles, logging) | Active | [`docs/architecture/technical-inventory/db-functions.md`](../architecture/technical-inventory/db-functions.md) |
 | System logging (system_logs table + log_event RPC) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
@@ -43,21 +43,23 @@ Next.js 16 + Supabase starter template with auth, multi-tenant database foundati
 
 | Service | Purpose | Config |
 |---------|---------|--------|
-| Supabase | Auth (email/password), DB (6 tables, 8 RPCs, multi-tenant RLS) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
+| Supabase | Auth (email/password), DB (6 tables, 8 RPCs, org-scoped RLS) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
 | PostHog | Error tracking, analytics events, session replay, feature flags | `.env.local` — `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` |
 
 ## Data Model
 
-6 tables shipped in P0 (all with full audit fields and multi-tenant RLS):
+6 tables shipped in P0 (all with full audit fields and organization-scoped RLS):
 
 | Table | Purpose |
 |-------|---------|
-| `tenants` | Top-level organizational unit. Slug-based identity. |
-| `profiles` | Extends `auth.users` — display_name, avatar_url, is_active, tenant_id, onboarding_completed_at. Auto-created on signup via trigger. |
-| `roles` | Predefined role definitions per tenant: `admin`, `member`, `viewer`. |
-| `user_roles` | Junction table assigning roles to users within a tenant. |
-| `app_settings` | Key-value config store. `tenant_id IS NULL` = global; otherwise tenant-scoped. |
-| `system_logs` | Append-only structured debug/error log. No audit fields. Admin-only read via RLS. |
+| `organizations` | Top-level organizational unit. Name, slug, timezone. |
+| `profiles` | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, role (app-level: admin/standard), organization_id, is_active, onboarding_completed_at. Auto-created on signup via trigger. |
+| `roles` | Global role definitions with slug: `owner`, `admin`, `member`. |
+| `user_roles` | Junction table assigning org-level roles to users within an organization (user_id, role_id, organization_id). |
+| `app_settings` | Global key-value config store (key, value, description). |
+| `system_logs` | Append-only structured debug/error log. No audit fields. App-admin-only read via RLS. |
+
+**Two-tier role system:** App-level (`profiles.role`: admin/standard) for platform-wide access + org-level (`user_roles`: owner/admin/member) for organization-scoped permissions. See `docs/database/supabase-foundation.md` for details.
 
 Pending P1 tables: `system_events` (immutable analytics events, 1yr retention), `audit_log` (compliance change log with old/new data, 3yr retention), `notifications`.
 

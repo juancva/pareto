@@ -42,15 +42,34 @@ END $$;
 
 | Table | Purpose | Phase | Status |
 |-------|---------|-------|--------|
-| `tenants` | Top-level organizational unit for multi-tenancy | P0 | Shipped |
-| `profiles` | Extends `auth.users` with app-specific data | P0 | Shipped |
-| `roles` | Predefined role definitions scoped to a tenant (`admin`, `member`, `viewer`) | P0 | Shipped |
-| `user_roles` | Junction table assigning roles to users within a tenant | P0 | Shipped |
-| `app_settings` | Key-value config store, global (`tenant_id IS NULL`) or per-tenant | P0 | Shipped |
+| `organizations` | Top-level organizational unit for multi-tenancy (name, slug, timezone) | P0 | Shipped |
+| `profiles` | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, role (app-level), organization_id, is_active, onboarding_completed_at. Auto-created on signup via trigger. | P0 | Shipped |
+| `roles` | Global role definitions with slug identifier: `owner`, `admin`, `member`. No per-org scoping. | P0 | Shipped |
+| `user_roles` | Junction table assigning roles to users within an organization (user_id, role_id, organization_id). | P0 | Shipped |
+| `app_settings` | Global key-value config store (key, value, description). No per-org scoping. | P0 | Shipped |
 | `system_logs` | Structured server-side debug/error logs. Append-only. | P0 | Shipped |
 | `system_events` | Immutable event log: who did what, when, to what entity | P1 | Pending |
 | `audit_log` | Compliance-grade change log: old/new row data per mutation | P1 | Pending |
 | `notifications` | In-app notification records with read status | P1 | Pending |
+
+### Two-Tier Role System
+
+The schema implements two distinct authorization levels:
+
+**App-level roles** (`profiles.role` column):
+- `admin` — platform administrator (can manage global settings, roles table, view system_logs)
+- `standard` — normal user (default for new signups)
+- Checked via `is_admin()` helper function
+
+**Org-level roles** (`user_roles` table + `roles` table):
+- `owner` — organization owner (full org management)
+- `admin` — organization administrator (member management, org settings)
+- `member` — standard organization member
+- Checked via `is_org_admin(p_org_id)` helper function (returns true for `owner` or `admin` slugs)
+
+This separation allows a user to be a standard app user but still be an owner/admin within their organization.
+
+### Audit Fields
 
 All P0 tables follow the standard audit field pattern:
 
@@ -75,12 +94,14 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 |----------|-------|--------|-------|
 | `set_updated_at()` | BEFORE UPDATE | All 5 core tables | Sets `updated_at = now()` |
 | `set_audit_user()` | BEFORE INSERT OR UPDATE | All 5 core tables | Populates `created_by`/`updated_by` from `auth.uid()` |
-| `auto_create_profile()` | AFTER INSERT on `auth.users` | Creates row in `profiles` | SECURITY DEFINER — see decision below. Strips `+tag` from email when deriving default `display_name` using `split_part(split_part(email, '@', 1), '+', 1)` |
-| `protect_profile_fields()` | BEFORE UPDATE on `profiles` | `profiles` | Prevents users from modifying `tenant_id`, `is_active`, or `onboarding_completed_at` via direct PostgREST UPDATE. `service_role` is exempt for admin operations. |
+| `auto_create_profile()` | AFTER INSERT on `auth.users` | Creates row in `profiles` | SECURITY DEFINER — see decision below. Inserts `email` from `auth.users`, `first_name` from `raw_user_meta_data->>'first_name'` (if provided), `role = 'standard'`, and sets `created_by`/`updated_by = NEW.id`. |
+| `protect_profile_fields()` | BEFORE UPDATE on `profiles` | `profiles` | Prevents users from modifying `role`, `organization_id`, `is_active`, or `onboarding_completed_at` via direct PostgREST UPDATE. `service_role` is exempt for admin operations. |
 
 **Why `auto_create_profile` is SECURITY DEFINER:** During the Supabase signup flow, `auth.uid()` may not be available in the trigger context. The function sets `created_by` and `updated_by` explicitly to `NEW.id` (the new user's ID) rather than relying on `auth.uid()`.
 
 **Why `set_audit_user` uses COALESCE:** `COALESCE(NEW.created_by, auth.uid())` allows SECURITY DEFINER functions (like `auto_create_profile`) to pre-populate `created_by` before the trigger fires. Without COALESCE, the trigger would always overwrite the explicitly set value with the result of `auth.uid()` — which may be NULL in system contexts.
+
+**Naming convention:** See `agent-os/standards/database/trigger-naming.md` for trigger naming patterns and taxonomy.
 
 ### Pending (P1)
 
@@ -94,17 +115,19 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 
 All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent search_path injection. See `docs/architecture/technical-inventory/db-functions.md` for full signatures.
 
+**Security:** ALL functions MUST have explicit `SET search_path`. See `agent-os/standards/database/function-security.md`.
+
 ### Shipped (P0)
 
 | Function | Type | Auth | Purpose |
 |----------|------|------|---------|
-| `get_my_profile()` | STABLE | INVOKER | Returns current user profile + roles; raises `28000` if unauthenticated |
-| `update_my_profile(display_name, avatar_url, clear_display_name, clear_avatar_url)` | VOLATILE | INVOKER | Updates own profile; `p_clear_*=true` sets field to NULL; validates URL (https://) + lengths |
-| `get_app_settings()` | STABLE | INVOKER | Returns global + current-tenant settings |
-| `upsert_app_setting(key, value)` | VOLATILE | INVOKER | Inserts or updates a tenant-scoped setting; validates key format; admin-only via RLS |
-| `get_tenant_members(page, search)` | STABLE | **DEFINER** | Paginated tenant member list with roles; single-query `COUNT(*) OVER()`; escapes ILIKE wildcards; admin-only |
-| `assign_role(user_id, role_name)` | VOLATILE | **DEFINER** | Assigns a role; reactivates soft-deleted assignment if found; admin-only |
-| `revoke_role(user_id, role_name)` | VOLATILE | **DEFINER** | Soft-deletes a role assignment; admin-only |
+| `get_my_profile()` | STABLE | INVOKER | Returns current user profile + org role slugs array; raises `28000` if unauthenticated |
+| `update_my_profile(first_name, last_name, avatar_url, timezone, clear_first_name, clear_last_name, clear_avatar_url, clear_timezone)` | VOLATILE | INVOKER | Updates own profile; non-NULL sets value, `p_clear_*=true` sets NULL; validates URL (https://) + name lengths (2-100 chars); returns updated profile |
+| `get_app_settings()` | STABLE | INVOKER | Returns all global app settings |
+| `upsert_app_setting(key, value, description)` | VOLATILE | **DEFINER** | Inserts or updates a global setting; validates key format; app-admin-only via explicit `is_admin()` check |
+| `get_organization_members(org_id, page, search)` | STABLE | **DEFINER** | Paginated org member list with roles; single-query `COUNT(*) OVER()`; escapes ILIKE wildcards; org-admin-only via `is_org_admin(p_org_id)` |
+| `assign_role(user_id, role_slug, org_id)` | VOLATILE | **DEFINER** | Assigns a role to a user in an org; verifies user belongs to org; reactivates soft-deleted assignment if found; org-admin-only |
+| `revoke_role(user_id, role_slug, org_id)` | VOLATILE | **DEFINER** | Soft-deletes a role assignment; org-admin-only |
 | `log_event(level, source, message, context)` | VOLATILE | **DEFINER** | Inserts structured log entry bypassing RLS |
 
 `log_event` is SECURITY DEFINER because `system_logs` has no INSERT policy — all writes must go through this function. It is granted to `authenticated` and `service_role` (anon grant was removed to prevent unauthenticated log injection).
@@ -121,39 +144,40 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent sea
 
 ### Helper functions
 
-Both helpers are `STABLE SECURITY DEFINER` with restricted `search_path` for query-planner caching and injection prevention.
+All three helpers are `STABLE SECURITY DEFINER` with restricted `search_path` for query-planner caching and injection prevention.
 
 | Function | Returns | Purpose |
 |----------|---------|---------|
-| `get_my_tenant_id()` | `uuid` | Reads `profiles.tenant_id` for the current user — used in every RLS policy |
-| `is_admin()` | `boolean` | Checks if current user has `admin` role **in their own tenant** (tenant-scoped join) — used for admin-only policies |
+| `get_my_organization_id()` | `uuid` | Reads `profiles.organization_id` for the current user — used in RLS policies for org isolation |
+| `is_admin()` | `boolean` | Checks if current user has app-level admin role (`profiles.role = 'admin'`) — used for admin-only policies on global tables (roles, app_settings, system_logs) |
+| `is_org_admin(p_org_id)` | `boolean` | Checks if current user has `admin` or `owner` org-level role in the given organization (via `user_roles` + `roles` join) — used for org-scoped admin policies |
 
-### Tenant isolation pattern
+### Organization isolation pattern
 
-Every SELECT policy on tables with `tenant_id` filters by `get_my_tenant_id()`:
+Every SELECT policy on tables with `organization_id` filters by `get_my_organization_id()`:
 
 ```sql
-USING (tenant_id = (SELECT public.get_my_tenant_id()) AND deleted_at IS NULL)
+USING (organization_id = (SELECT public.get_my_organization_id()) AND deleted_at IS NULL)
 ```
 
 ### INSERT/UPDATE parity rule
 
 Business logic in an INSERT policy must also appear in the corresponding UPDATE policy. Without this, a user could create a record with restricted values and then UPDATE to bypass the restriction. See CLAUDE.md "RLS INSERT/UPDATE parity" rule.
 
-Example from `roles`:
+### RLS policy summary
 
-```sql
-CREATE POLICY "roles_insert" ON roles FOR INSERT TO authenticated
-  WITH CHECK (tenant_id = (SELECT public.get_my_tenant_id()) AND (SELECT public.is_admin()));
-
-CREATE POLICY "roles_update" ON roles FOR UPDATE TO authenticated
-  USING  (tenant_id = (SELECT public.get_my_tenant_id()) AND (SELECT public.is_admin()))
-  WITH CHECK (tenant_id = (SELECT public.get_my_tenant_id()) AND (SELECT public.is_admin()));
-```
+| Table | SELECT | INSERT | UPDATE | DELETE |
+|-------|--------|--------|--------|--------|
+| `profiles` | Own profile OR same-org members | None (trigger-created) | Own profile only | None (soft delete) |
+| `organizations` | Own org only | None (future feature) | Org admins only | None (soft delete) |
+| `roles` | All authenticated (global) | App admin only | App admin only | None (soft delete) |
+| `user_roles` | Same-org members | Org admin only | Org admin only | Org admin only |
+| `app_settings` | All authenticated (global) | App admin only | App admin only | None (soft delete) |
+| `system_logs` | App admin only | None (via `log_event()` RPC) | None | None |
 
 ### Soft delete in SELECT policies
 
-All SELECT policies include `AND deleted_at IS NULL`. There are no DELETE policies on `tenants`, `profiles`, `roles`, or `app_settings` — deletion is done by setting `deleted_at` via UPDATE.
+All SELECT policies include `AND deleted_at IS NULL`. There are no DELETE policies on `organizations`, `profiles`, `roles`, or `app_settings` — deletion is done by setting `deleted_at` via UPDATE.
 
 `user_roles` is the exception: it has a DELETE policy for role unassignment.
 

@@ -75,6 +75,26 @@ files:
     priority: medium
     status: active
     tech: [supabase]
+  - path: decisions/0010-audit-triggers.md
+    context: "Load when designing audit triggers, created_by/updated_by automation, or trigger functions."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0011-rls-strategy.md
+    context: "Load when discussing RLS policies, tenant isolation, role-based access, or security architecture."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0012-rename-tenants-to-organizations.md
+    context: "Load when discussing multi-tenant naming, organization tables, or tenant_id references."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0013-two-tier-role-system.md
+    context: "Load when discussing roles, permissions, admin checks, is_admin(), is_org_admin(), or authorization architecture."
+    priority: medium
+    status: active
+    tech: [supabase]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
@@ -183,14 +203,14 @@ files:
     status: stub
     tech: [domain]
   - path: context/domain-rules/multi-tenant-rules.md
-    context: "Load when implementing tenant isolation, switching, or scoped queries."
+    context: "Load when implementing organization isolation, switching, or scoped queries."
     priority: high
-    status: stub
+    status: active
     tech: [domain]
   - path: context/domain-rules/roles-permissions.md
-    context: "Load when implementing RBAC, role hierarchy, or RLS policies."
+    context: "Load when implementing RBAC, two-tier role system, or RLS policies."
     priority: high
-    status: stub
+    status: active
     tech: [domain]
   - path: context/state-transitions/subscription-lifecycle.md
     context: "Load when implementing billing, plan changes, or subscription state management."
@@ -198,7 +218,7 @@ files:
     status: stub
     tech: [domain]
   - path: context/state-transitions/tenant-lifecycle.md
-    context: "Load when implementing tenant provisioning, suspension, or archival."
+    context: "Load when implementing organization provisioning, suspension, or archival."
     priority: high
     status: stub
     tech: [domain]

@@ -1,25 +1,40 @@
 ---
-TITLE: Multi-Tenant Rules
-AI_CONTEXT: Load when implementing tenant isolation, switching, or scoped queries.
+TITLE: Multi-Organization Rules
+AI_CONTEXT: Load when implementing organization isolation, switching, or scoped queries.
 DEPENDENCIES:
   - ./roles-permissions.md
 TECH: [domain]
-STATUS: not-implemented
+STATUS: active
 ---
 
-# Multi-Tenant Rules
+# Multi-Organization Rules
 
-Not implemented yet. Document here when multi-tenancy is built.
+## Isolation Strategy
 
-## What to Document
+Shared database with Row Level Security (RLS). All organization-scoped tables use `organization_id` column filtered by `get_my_organization_id()` helper.
 
-- Tenant isolation strategy (shared DB with RLS vs schema-per-tenant)
-- Data partitioning: which tables are tenant-scoped
-- Tenant switching: how users switch between tenants
-- Tenant-scoped queries: helper functions or RLS patterns
-- Onboarding: tenant creation flow
-- Cross-tenant access: admin/support viewing other tenants
+## Organization-Scoped Tables
+
+| Table | Scoping | Notes |
+|-------|---------|-------|
+| `organizations` | Self (PK) | Users see only their own org |
+| `profiles` | `organization_id` FK | Users see own profile + same-org profiles |
+| `user_roles` | `organization_id` FK | Org admin manages assignments |
+| `roles` | Global (no org scope) | All authenticated users can read |
+| `app_settings` | Global (no org scope) | All authenticated users can read |
+
+## RLS Helper
+
+`get_my_organization_id()` — reads `profiles.organization_id` for `auth.uid()`. Used in every org-scoped SELECT/INSERT/UPDATE/DELETE policy.
+
+## Pending Features
+
+- Organization switching (users belonging to multiple orgs)
+- Organization creation flow (provisioning)
+- Cross-organization access (support/admin viewing other orgs)
+- Organization suspension and archival
 
 ## Related Standards
 
 - See `agent-os/standards/supabase/rls-pragmatic.md`
+- See `docs/database/supabase-foundation.md` for full RLS policy details

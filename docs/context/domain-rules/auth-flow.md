@@ -76,3 +76,7 @@ TECH: [supabase]
 
 - See `agent-os/standards/supabase/auth-flow.md`
 - See `agent-os/standards/global/security-first.md`
+
+## Related Patterns
+
+**Edge Function calls:** All authenticated Edge Function calls must refresh the session token first. See `agent-os/standards/supabase/edge-function-design.md` (Client-Side Auth Pattern section).

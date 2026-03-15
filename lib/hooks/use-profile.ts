@@ -7,27 +7,35 @@ import { profileKeys } from "@/lib/query-keys/profile";
 
 interface Profile {
   id: string;
-  tenantId: string | null;
-  displayName: string | null;
+  organizationId: string | null;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
   avatarUrl: string | null;
+  timezone: string | null;
+  role: "admin" | "standard";
   isActive: boolean;
   onboardingCompletedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  roles: string[];
+  orgRoles: string[];
 }
 
-/** Raw JSON shape from the RPC (snake_case) */
+/** Raw JSON shape from the get_my_profile RPC (snake_case) */
 interface ProfileRaw {
   id: string;
-  tenant_id: string | null;
-  display_name: string | null;
+  organization_id: string | null;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
   avatar_url: string | null;
+  timezone: string | null;
+  role: "admin" | "standard";
   is_active: boolean;
   onboarding_completed_at: string | null;
   created_at: string;
   updated_at: string;
-  roles: string[];
+  org_roles: string[];
 }
 
 function isProfileRaw(value: unknown): value is ProfileRaw {
@@ -42,18 +50,22 @@ function isProfileRaw(value: unknown): value is ProfileRaw {
 function toProfile(raw: ProfileRaw): Profile {
   return {
     id: raw.id,
-    tenantId: raw.tenant_id,
-    displayName: raw.display_name,
+    organizationId: raw.organization_id,
+    email: raw.email,
+    firstName: raw.first_name,
+    lastName: raw.last_name,
     avatarUrl: raw.avatar_url,
+    timezone: raw.timezone,
+    role: raw.role,
     isActive: raw.is_active,
     onboardingCompletedAt: raw.onboarding_completed_at,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
-    roles: raw.roles ?? [],
+    orgRoles: raw.org_roles ?? [],
   };
 }
 
-/** Fetches the current user's profile with roles. */
+/** Fetches the current user's profile with org-level roles. */
 function useProfile() {
   return useQuery({
     queryKey: profileKeys.mine(),
@@ -71,22 +83,33 @@ function useProfile() {
 }
 
 interface UpdateProfileParams {
-  displayName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
   avatarUrl?: string | null;
+  timezone?: string | null;
 }
 
-/** Updates the current user's display name and/or avatar URL. Pass null to clear a field. */
+/** Updates the current user's profile fields. Pass null to clear a field. */
 function useUpdateProfile() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ displayName, avatarUrl }: UpdateProfileParams) => {
+    mutationFn: async ({
+      firstName,
+      lastName,
+      avatarUrl,
+      timezone,
+    }: UpdateProfileParams) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("update_my_profile", {
-        p_display_name: displayName === null ? null : (displayName ?? null),
+        p_first_name: firstName === null ? null : (firstName ?? null),
+        p_last_name: lastName === null ? null : (lastName ?? null),
         p_avatar_url: avatarUrl === null ? null : (avatarUrl ?? null),
-        p_clear_display_name: displayName === null,
+        p_timezone: timezone === null ? null : (timezone ?? null),
+        p_clear_first_name: firstName === null,
+        p_clear_last_name: lastName === null,
         p_clear_avatar_url: avatarUrl === null,
+        p_clear_timezone: timezone === null,
       });
       if (error) throw toAppError(error);
       return data;

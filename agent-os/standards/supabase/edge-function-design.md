@@ -64,6 +64,34 @@ return new Response(
 
 See also: `supabase/response-envelope`, `global/error-taxonomy`
 
+## Client-Side Auth Pattern
+
+Edge Function calls from the browser can fail with 401 if the cached token is stale (after OAuth redirect, long inactivity, or before autoRefreshToken triggers).
+
+```ts
+// BAD: may fail with 401 if cached token is stale
+const { data, error } = await supabase.functions.invoke('my-function', { body: {} });
+
+// GOOD: force session refresh before calling
+async function invokeEdgeFunction<T>(functionName: string, body: Record<string, unknown>): Promise<T> {
+  const { data: sessionData, error: sessionError } = await supabase.auth.refreshSession();
+
+  if (sessionError || !sessionData.session) {
+    throw new Error('Not authenticated. Please log in again.');
+  }
+
+  const { data: result, error: fnError } = await supabase.functions.invoke(functionName, {
+    body,
+    headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+  });
+
+  if (fnError) throw new Error(fnError.message || `Failed to call ${functionName}`);
+  return result;
+}
+```
+
+**When NOT to use** (unauthenticated flows like password reset, magic links): call with anon key directly, no session refresh.
+
 ## Rules
 
 - Stateless: no in-memory state between invocations
@@ -72,5 +100,7 @@ See also: `supabase/response-envelope`, `global/error-taxonomy`
 - Validate all inputs at the top (guard clauses)
 - Log errors to `system_logs` table
 - CORS headers for browser-invoked functions
+- `invokeEdgeFunction` helper for ALL authenticated Edge Function calls — force session refresh before each call
+- Unauthenticated flows (password reset, magic links): use anon key directly, no session refresh
 
 Ref: https://supabase.com/docs/guides/functions/best-practices

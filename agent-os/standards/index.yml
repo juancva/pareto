@@ -3,6 +3,8 @@
 database:
   audit-fields:
     description: "6 audit columns (created_at/by, updated_at/by, deleted_at/by), trigger for updated_at"
+  column-ordering:
+    description: "Column group order: PK → FKs → required → optional → audit fields last. Column tetris for high-volume tables."
   batch-operation-limits:
     description: "Cap DELETE/INSERT at 2000 rows per batch to avoid locks and timeouts"
   column-type-decisions:
@@ -23,8 +25,12 @@ database:
     description: "Common AI-generated query mistakes that kill performance (SELECT *, N+1, missing indexes)"
   search-progressive-upgrade:
     description: "Start with ILIKE, upgrade to tsvector/trigram when performance demands it"
+  function-security:
+    description: "ALL functions MUST SET search_path — INVOKER vs DEFINER patterns, REVOKE PUBLIC"
   soft-deletes:
     description: "Never hard-delete records — set deleted_at timestamp, filter in queries and RLS"
+  trigger-naming:
+    description: "Trigger naming conventions, taxonomy (audit/sync/validation/rate-limit/broadcast), performance tips"
   validation-defense-in-depth:
     description: "Never rely solely on app-layer validation — CHECK constraints, RLS, and Zod together"
 
@@ -43,6 +49,8 @@ frontend:
     description: "Flag lifecycle: create → dev-only → scheduled → active → deprecated → removed"
   form-patterns:
     description: "react-hook-form + Zod shared schema, error display, submit states, multi-step forms"
+  form-submission-patterns:
+    description: "Client+server validation flow, shared Zod schema, error display strategy, submit states, multi-step"
   graceful-degradation:
     description: "When something breaks, show something useful — fallbacks for every failure mode"
   interactive-states:
@@ -147,6 +155,10 @@ global:
     description: "Utility-first, shadcn as component library, cn() for class merging"
   test-data-management:
     description: "Factory functions for test data, isolated per test, deterministic, no shared state"
+  mocking-strategy:
+    description: "Mock external boundaries (APIs, time, browser), not internal logic — Supabase, Stripe, React Query patterns"
+  testing-file-organization:
+    description: "Colocate unit tests, __tests__/ for integration, tests/e2e/ for Playwright, naming conventions"
   testing-strategy:
     description: "TDD for critical logic, 80/20 for CRUD — Vitest setup, file org, mocking, RLS testing"
   this-project-structure:

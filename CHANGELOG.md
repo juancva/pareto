@@ -10,6 +10,24 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added
+- 5 new agent-os standards imported from medprosshare production learnings: `database/trigger-naming`, `database/function-security`, `frontend/form-submission-patterns`, `global/mocking-strategy`, `global/testing-file-organization`
+- Enhanced `supabase/edge-function-design` with Client-Side Auth Pattern (`invokeEdgeFunction` helper)
+- `docs/context/domain-rules/auth-flow.md` — edge function auth reference
+- `docs/database/supabase-foundation.md` — trigger naming and function security standard references
+- `memory/frontend-production-gotchas.md` — 3 production gotchas (React Query cache collision, sessionStorage auth leak, SVG compression hang)
+
+### Changed
+- Renamed `tenants` to `organizations` for industry-standard naming
+- Restructured profiles: `first_name`/`last_name` instead of `display_name`, added `email`/`timezone`/`role` columns
+- Simplified roles to global definitions with slug (`owner`/`admin`/`member`) — removed per-tenant scoping and `viewer` role
+- Simplified app_settings to global-only (removed tenant scoping)
+- Added two-tier role system: app-level (`profiles.role`: admin/standard) + org-level (`user_roles` with `organization_id`)
+- New RLS helpers: `get_my_organization_id()`, `is_admin()` (app-level), `is_org_admin(p_org_id)` (org-level)
+- Updated all RPC signatures: `get_organization_members(org_id, page, search)`, `assign_role(user_id, role_slug, org_id)`, `revoke_role(user_id, role_slug, org_id)`, `update_my_profile(first_name, last_name, avatar_url, timezone, ...)`
+- `auto_create_profile` trigger now inserts `email`, `first_name` (from metadata), `role = 'standard'`
+- `protect_profile_fields` trigger now guards `role` and `organization_id` (instead of `tenant_id`)
+
 ---
 
 ## [2026-03-15-quality-gates-docs]
