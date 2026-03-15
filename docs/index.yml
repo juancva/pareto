@@ -99,7 +99,7 @@ files:
   - path: architecture/technical-inventory/hooks.md
     context: "DRY Guard -- check before creating any new React hook."
     priority: critical
-    status: stub
+    status: active
     tech: [nextjs, supabase]
   - path: architecture/technical-inventory/routes.md
     context: "DRY Guard -- check before creating any new page or API route."

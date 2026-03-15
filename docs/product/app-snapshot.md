@@ -34,7 +34,7 @@ Next.js 16 + Supabase starter template with auth, multi-tenant database foundati
 | Blueprint master plan (43-task, 10-phase executable spec, Phase 0 complete) | Active | [`agent-os/specs/blueprint-master/plan.md`](../../agent-os/specs/blueprint-master/plan.md) |
 | Core DB tables (tenants, profiles, roles, user_roles, app_settings) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Multi-tenant RLS with tenant isolation | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
-| Audit triggers (set_updated_at, set_audit_user, auto_create_profile) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| Audit triggers (set_updated_at, set_audit_user, auto_create_profile, protect_profile_fields) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | 8 RPC functions (profile, settings, roles, logging) | Active | [`docs/architecture/technical-inventory/db-functions.md`](../architecture/technical-inventory/db-functions.md) |
 | System logging (system_logs table + log_event RPC) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | React Query provider + profile/settings hooks | Active | [`docs/architecture/technical-inventory/hooks.md`](../architecture/technical-inventory/hooks.md) |

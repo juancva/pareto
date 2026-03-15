@@ -12,6 +12,16 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ---
 
+## [2026-03-15-quality-gates-docs]
+
+### Changed
+- `CLAUDE.md` — added explicit pre-merge quality gates checklist (lint, deslop, full-review, visual QA) before `feat/*` → `dev`; fixed `/sync-status` command reference
+- `agent-os/standards/global/ci-test-gates.md` — replaced "PR" gate with "Pre-merge" gate reflecting local branching model; moved E2E to staging gate
+- `docs/operations-sop/local-setup.md` — documented quality gates inline in merge rules section
+- `docs/product/app-snapshot.md` — restructured tech debt into structured App Health table with severity, Linear links, and planned phase
+
+---
+
 ## [2026-03-14-blueprint-master-plan]
 
 ### Added

@@ -75,7 +75,8 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 |----------|-------|--------|-------|
 | `set_updated_at()` | BEFORE UPDATE | All 5 core tables | Sets `updated_at = now()` |
 | `set_audit_user()` | BEFORE INSERT OR UPDATE | All 5 core tables | Populates `created_by`/`updated_by` from `auth.uid()` |
-| `auto_create_profile()` | AFTER INSERT on `auth.users` | Creates row in `profiles` | SECURITY DEFINER — see decision below |
+| `auto_create_profile()` | AFTER INSERT on `auth.users` | Creates row in `profiles` | SECURITY DEFINER — see decision below. Strips `+tag` from email when deriving default `display_name` using `split_part(split_part(email, '@', 1), '+', 1)` |
+| `protect_profile_fields()` | BEFORE UPDATE on `profiles` | `profiles` | Prevents users from modifying `tenant_id`, `is_active`, or `onboarding_completed_at` via direct PostgREST UPDATE. `service_role` is exempt for admin operations. |
 
 **Why `auto_create_profile` is SECURITY DEFINER:** During the Supabase signup flow, `auth.uid()` may not be available in the trigger context. The function sets `created_by` and `updated_by` explicitly to `NEW.id` (the new user's ID) rather than relying on `auth.uid()`.
 
@@ -97,16 +98,16 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent sea
 
 | Function | Type | Auth | Purpose |
 |----------|------|------|---------|
-| `get_my_profile()` | STABLE | INVOKER | Returns current user profile with roles array |
-| `update_my_profile(display_name, avatar_url)` | VOLATILE | INVOKER | Updates own profile fields; only non-NULL params applied |
+| `get_my_profile()` | STABLE | INVOKER | Returns current user profile + roles; raises `28000` if unauthenticated |
+| `update_my_profile(display_name, avatar_url, clear_display_name, clear_avatar_url)` | VOLATILE | INVOKER | Updates own profile; `p_clear_*=true` sets field to NULL; validates URL (https://) + lengths |
 | `get_app_settings()` | STABLE | INVOKER | Returns global + current-tenant settings |
-| `upsert_app_setting(key, value)` | VOLATILE | INVOKER | Inserts or updates a tenant-scoped setting; admin-only via RLS |
-| `get_tenant_members(page, search)` | STABLE | **DEFINER** | Paginated tenant member list with roles; admin-only via explicit check |
-| `assign_role(user_id, role_name)` | VOLATILE | **DEFINER** | Assigns a role to a user in the caller's tenant; admin-only |
+| `upsert_app_setting(key, value)` | VOLATILE | INVOKER | Inserts or updates a tenant-scoped setting; validates key format; admin-only via RLS |
+| `get_tenant_members(page, search)` | STABLE | **DEFINER** | Paginated tenant member list with roles; single-query `COUNT(*) OVER()`; escapes ILIKE wildcards; admin-only |
+| `assign_role(user_id, role_name)` | VOLATILE | **DEFINER** | Assigns a role; reactivates soft-deleted assignment if found; admin-only |
 | `revoke_role(user_id, role_name)` | VOLATILE | **DEFINER** | Soft-deletes a role assignment; admin-only |
 | `log_event(level, source, message, context)` | VOLATILE | **DEFINER** | Inserts structured log entry bypassing RLS |
 
-`log_event` is SECURITY DEFINER because `system_logs` has no INSERT policy — all writes must go through this function. It is granted to `authenticated`, `anon`, and `service_role`.
+`log_event` is SECURITY DEFINER because `system_logs` has no INSERT policy — all writes must go through this function. It is granted to `authenticated` and `service_role` (anon grant was removed to prevent unauthenticated log injection).
 
 ### Pending (P1)
 
@@ -125,7 +126,7 @@ Both helpers are `STABLE SECURITY DEFINER` with restricted `search_path` for que
 | Function | Returns | Purpose |
 |----------|---------|---------|
 | `get_my_tenant_id()` | `uuid` | Reads `profiles.tenant_id` for the current user — used in every RLS policy |
-| `is_admin()` | `boolean` | Checks if current user has `admin` role — used for admin-only policies |
+| `is_admin()` | `boolean` | Checks if current user has `admin` role **in their own tenant** (tenant-scoped join) — used for admin-only policies |
 
 ### Tenant isolation pattern
 
