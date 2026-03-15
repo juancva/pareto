@@ -120,39 +120,38 @@ Roles are assigned after Phase 1 core tables migration creates the `roles` and `
 
 ## Branch Strategy
 
-Three-level hierarchy: `main` ← `dev` ← `feature/*`
+Three-level hierarchy: `main` ← `dev` ← `feat/*`
 
 ```
-feature/p1-01-core-tables ──PR──▶ dev ──PR──▶ main (production)
+main (ultra-clean, forkable)  ←── squash ──  dev (functional features)  ←── merge ──  feat/*
 ```
 
 | Branch | Purpose | Rules |
 |--------|---------|-------|
-| `main` | Production | Protected. Only merged from `dev` via PR. Never commit directly. |
-| `dev` | Integration / staging | Always deployable. Feature branches merge here first. |
-| `feature/*` | Active development | One branch per plan task. Deleted after merge. |
+| `main` | Forkable boilerplate | Never commit directly. Only receives squash merges from `dev`. |
+| `dev` | Integration / staging | Receives functional features via merge from `feat/*`. |
+| `feat/*` | Active development | One branch per plan task or feature. Free commits. |
 
 **Naming convention:**
 ```bash
-feature/p0-01-supabase-local
-feature/p1-01-core-tables
+feat/schema-foundation
+feat/testing-logging-routes
 fix/login-redirect-loop
 chore/update-dependencies
 ```
 
-**PR rules:**
-- `feature/*` → `dev`: squash merge (one clean commit per task)
-- `dev` → `main`: merge commit (preserves dev history)
-- PRs to `main` require passing CI (tests + lint + build)
+**Merge rules:**
+- `feat/*` → `dev`: `git merge` (preserves commit history in dev)
+- `dev` → `main`: `git merge --squash` + `supabase migration squash` (clean milestone)
+- See `scripts/squash-to-main.sh` for the automated workflow
 
 **Creating a new feature branch:**
 ```bash
 git checkout dev
-git pull origin dev
-git checkout -b feature/pN-NN-description
+git checkout -b feat/my-feature
 ```
 
-See `agent-os/standards/global/git-workflow.md` for commit format and PR template.
+See CLAUDE.md "Development Workflow" section for full details.
 
 ## Related Standards
 

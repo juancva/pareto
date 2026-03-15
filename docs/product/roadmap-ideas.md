@@ -58,7 +58,7 @@ Coverage = approximate % of target app types that need this feature.
 
 | Feature | Coverage | Status | Ticket | Details |
 |---------|----------|--------|--------|---------|
-| **Development infrastructure** | ~100% | `building` | — | Supabase Local (Docker), 3-level branch strategy (main/dev/feature/*), migration squash workflow, pnpm scripts. Prerequisite for all DB features. |
+| **Development infrastructure** | ~100% | `shipped` | — | Supabase Local (Docker), 3-level branch strategy (main/dev/feature/*), migration squash workflow, pnpm scripts. Prerequisite for all DB features. |
 | **Auth (email/password, OAuth, MFA)** | ~100% | `shipped:partial` | — | Email/password done. Missing: OAuth providers (Google, GitHub, etc.), magic link login, MFA/2FA setup, phone auth. Every app needs auth — it's the entry point for everything else. |
 | **Core tables + audit triggers** | ~95% | `committed` | — | `profiles` (extends auth.users), `app_settings` (global config), `roles` (permission system). Audit triggers: `created_at`, `created_by`, `updated_at`, `updated_by` auto-populated on every table. `deleted_at`/`deleted_by` for soft deletes. This is the data foundation — without it, nothing else works. |
 | **Error logging (dual fallback)** | ~100% | `shipped:partial` | — | PostHog active. `system_logs` table + `logError()` pending Phase 1 DB layer. Sentry as Phase 2 complement. See [ADR-0005](../decisions/0005-posthog-first-sentry-phase-two.md). |
