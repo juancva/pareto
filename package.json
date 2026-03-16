@@ -58,5 +58,10 @@
     "tailwindcss-animate": "^1.0.7",
     "@tanstack/react-query-devtools": "^5.91.3",
     "typescript": "^5"
+  },
+  "pnpm": {
+    "overrides": {
+      "flatted": ">=3.4.0"
+    }
   }
 }

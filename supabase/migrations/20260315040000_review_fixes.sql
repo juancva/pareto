@@ -15,12 +15,15 @@ ALTER TABLE user_roles ADD CONSTRAINT user_roles_user_id_role_id_organization_id
 
 -- ============================================================
 -- FIX 2 (CRITICAL): upsert_app_setting() resurrects soft-deleted
--- settings without clearing deleted_at/deleted_by
+-- settings without clearing deleted_at/deleted_by.
+-- Must match the 5-param signature from core_rpcs.sql.
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.upsert_app_setting(
   p_key         text,
   p_value       jsonb,
-  p_description text DEFAULT NULL
+  p_description text    DEFAULT NULL,
+  p_value_type  text    DEFAULT 'string',
+  p_is_public   boolean DEFAULT false
 )
 RETURNS app_settings
 LANGUAGE plpgsql
@@ -41,12 +44,14 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  INSERT INTO public.app_settings (key, value, description, created_by, updated_by)
-  VALUES (p_key, p_value, p_description, (SELECT auth.uid()), (SELECT auth.uid()))
+  INSERT INTO public.app_settings (key, value, description, value_type, is_public, created_by, updated_by)
+  VALUES (p_key, p_value, p_description, p_value_type, p_is_public, (SELECT auth.uid()), (SELECT auth.uid()))
   ON CONFLICT (key)
   DO UPDATE SET
     value       = EXCLUDED.value,
     description = COALESCE(EXCLUDED.description, app_settings.description),
+    value_type  = EXCLUDED.value_type,
+    is_public   = EXCLUDED.is_public,
     updated_at  = now(),
     updated_by  = (SELECT auth.uid()),
     deleted_at  = NULL,
@@ -575,6 +580,22 @@ BEGIN
     END IF;
   END IF;
 
+  -- Prevent revoking the last owner (org would be permanently stuck)
+  IF p_role_slug = 'owner' THEN
+    IF (
+      SELECT count(*)
+      FROM public.user_roles ur
+      JOIN public.roles r ON r.id = ur.role_id
+      WHERE ur.organization_id = p_org_id
+        AND r.slug = 'owner'
+        AND ur.deleted_at IS NULL
+        AND r.deleted_at IS NULL
+    ) <= 1 THEN
+      RAISE EXCEPTION 'Cannot revoke the last owner role in an organization'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
   -- Look up role by slug (global table)
   SELECT id INTO v_role_id
   FROM public.roles
@@ -659,3 +680,64 @@ GRANT EXECUTE ON FUNCTION public.get_app_settings() TO authenticated;
 -- FIX 21 (NICE-TO-HAVE): log_event p_context default to '{}'::jsonb
 -- ============================================================
 -- Already handled by COALESCE in FIX 3 body — no additional change needed.
+
+-- ============================================================
+-- ROUND 4 FIXES
+-- ============================================================
+
+-- ============================================================
+-- FIX 22 (CRITICAL): get_my_organization_id() missing deleted_at filter
+-- Soft-deleted users with active JWT can access org data via all
+-- org-scoped RLS policies that depend on this function.
+-- ============================================================
+CREATE OR REPLACE FUNCTION public.get_my_organization_id()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_temp, pg_catalog, public
+AS $$
+  SELECT organization_id
+  FROM public.profiles
+  WHERE id = (SELECT auth.uid())
+    AND deleted_at IS NULL
+$$;
+
+-- ============================================================
+-- FIX 23 (SHOULD-FIX): organizations_update RLS missing deleted_at filter
+-- Org admins could UPDATE a soft-deleted organization record.
+-- ============================================================
+DROP POLICY IF EXISTS "organizations_update" ON organizations;
+CREATE POLICY "organizations_update" ON organizations
+  FOR UPDATE TO authenticated
+  USING (
+    id = (SELECT public.get_my_organization_id())
+    AND (SELECT public.is_org_admin(id))
+    AND deleted_at IS NULL
+  )
+  WITH CHECK (
+    id = (SELECT public.get_my_organization_id())
+    AND (SELECT public.is_org_admin(id))
+    AND deleted_at IS NULL
+  );
+
+-- ============================================================
+-- FIX 24 (SHOULD-FIX): get_public_app_settings() SELECT * exposes
+-- audit fields to anonymous users. Same pattern as FIX 20.
+-- ============================================================
+DROP FUNCTION IF EXISTS public.get_public_app_settings();
+CREATE OR REPLACE FUNCTION public.get_public_app_settings()
+RETURNS TABLE(key text, value jsonb, description text)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = pg_temp, pg_catalog, public
+AS $$
+  SELECT a.key, a.value, a.description
+  FROM public.app_settings a
+  WHERE a.is_public = true
+    AND a.deleted_at IS NULL
+  ORDER BY a.key;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_public_app_settings() TO anon, authenticated;

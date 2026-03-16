@@ -7,7 +7,12 @@ import { appSettingsKeys } from "@/lib/query-keys/app-settings";
 import { CACHE_TIERS } from "@/lib/query-config";
 import type { Database } from "@/types/database.types";
 
-type AppSettingRow = Database["public"]["Tables"]["app_settings"]["Row"];
+/** Narrow type matching actual RPC return (audit fields excluded). */
+interface AppSetting {
+  key: string;
+  value: Database["public"]["Tables"]["app_settings"]["Row"]["value"];
+  description: string | null;
+}
 
 /** Fetches global app settings. */
 function useAppSettings() {
@@ -18,7 +23,7 @@ function useAppSettings() {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("get_app_settings");
       if (error) throw toAppError(error);
-      return (data ?? []) as AppSettingRow[];
+      return (data ?? []) as AppSetting[];
     },
   });
 }
@@ -63,10 +68,10 @@ function usePublicAppSettings() {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("get_public_app_settings");
       if (error) throw toAppError(error);
-      return (data ?? []) as AppSettingRow[];
+      return (data ?? []) as AppSetting[];
     },
   });
 }
 
 export { useAppSettings, usePublicAppSettings, useUpsertAppSetting };
-export type { UpsertAppSettingParams };
+export type { AppSetting, UpsertAppSettingParams };
