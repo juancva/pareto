@@ -2,7 +2,7 @@ plan: blueprint-master
 plan_file: agent-os/specs/blueprint-master/plan.md
 version: 2
 created_at: "2026-03-14"
-updated_at: "2026-03-15"
+updated_at: "2026-03-16"
 
 phases:
   - id: phase-0
@@ -14,7 +14,8 @@ phases:
     completed_at: "2026-03-15"
   - id: phase-1b
     title: "Phase 1B — Vitest + Logging + Route Guards"
-    status: not-started
+    status: completed
+    completed_at: "2026-03-15"
   - id: phase-1c
     title: "Phase 1C — Essential User Experience"
     status: not-started
@@ -140,27 +141,31 @@ tasks:
   "1B-1":
     title: "Vitest Setup + Test Utilities"
     phase: phase-1b
-    status: not-started
+    status: completed
     agent: test-writer
     layer: infrastructure
+    completed_at: "2026-03-15"
   "1B-2":
     title: "Four-Table Logging System"
     phase: phase-1b
-    status: not-started
+    status: completed
     agent: migrator
     layer: database
+    completed_at: "2026-03-15"
   "1B-3":
     title: "Route Protection Advanced"
     phase: phase-1b
-    status: not-started
+    status: completed
     agent: nextjs-specialist
     layer: backend
+    completed_at: "2026-03-15"
   "1B-4":
     title: "Unit Tests for Core RPCs + Logging + Routes"
     phase: phase-1b
-    status: not-started
+    status: completed
     agent: test-writer
     layer: infrastructure
+    completed_at: "2026-03-15"
 
   # === Phase 1C — Essential User Experience ===
   "1C-1":

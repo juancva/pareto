@@ -1167,6 +1167,12 @@ standards:
 tdd: true
 ```
 
+> **📚 Production notes (auth edge cases to cover in tests):**
+>
+> - **Double-logout:** Call `signOut()` twice in rapid succession — must not throw or leave broken session state.
+> - **Password reset — user enumeration prevention:** The forgot-password endpoint must return the exact same success response (`"Check Your Email"`) for both registered and unregistered emails. A different response reveals whether an account exists. Verify with a non-existent email.
+> - **Password reset link reuse:** Clicking a reset link a second time after the password has been updated must show a clear error (expired/invalid token), not a silent failure or redirect to a blank update-password page.
+
 ---
 
 ## Phase 3C — Communication Features
@@ -1604,6 +1610,16 @@ standards:
   - global/code-quality
 tdd: false
 ```
+
+> **📚 Production-derived E2E scenarios to include (from medprosshare gotchas):**
+>
+> These are real bugs that escaped unit tests and only appeared in full E2E flows:
+>
+> 1. **Logout with expired/refreshed token** — trigger logout when the access token is stale (wait or mock expiry); verify user cannot reach `/protected` afterward and all `sb-*` cookies are gone.
+> 2. **Avatar null → initials without flash** — new user (no `avatar_url`); verify the avatar area shows initials immediately with no white-frame flash between mount and fallback render.
+> 3. **Avatar update reflected across tabs** — update avatar in Tab A; switch to Tab B (which has the same page open); verify the new avatar appears without a manual reload (Realtime / React Query invalidation).
+> 4. **sessionStorage isolation between users** — log in as User A, trigger any state that gets persisted to `sessionStorage`, log out, log in as User B; verify User A's persisted state does not appear for User B.
+> 5. **Multi-file upload: file object survives form navigation** — if the account form has multi-step sections, select an avatar file, navigate to another section and back, submit; verify the original file is still attached (not lost due to re-render serialization).
 
 ```yaml
 task_id: "3F-2"
