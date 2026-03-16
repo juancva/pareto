@@ -2,8 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
-import { toAuthError } from "@/lib/supabase/errors";
-import { type AuthError } from "@supabase/supabase-js";
+import { handleAuthError } from "@/lib/supabase/errors";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -26,7 +25,7 @@ export function UpdatePasswordForm({
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
-  const handleForgotPassword = async (e: React.FormEvent) => {
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     const supabase = createClient();
     setIsLoading(true);
@@ -38,10 +37,8 @@ export function UpdatePasswordForm({
       // Update this route to redirect to an authenticated route. The user already has an active session.
       router.push("/protected");
     } catch (err: unknown) {
-      const mapped = err instanceof Error && "status" in err
-        ? toAuthError(err as AuthError)
-        : null;
-      setError(mapped?.message ?? "Something went wrong. Please try again.");
+      setError(handleAuthError(err));
+      await new Promise((r) => setTimeout(r, 2000));
     } finally {
       setIsLoading(false);
     }
@@ -57,17 +54,18 @@ export function UpdatePasswordForm({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleForgotPassword} aria-describedby={error ? "update-pw-error" : undefined}>
+          <form onSubmit={handleUpdatePassword}>
             <div className="flex flex-col gap-6">
               <div className="grid gap-2">
                 <Label htmlFor="password">New password</Label>
                 <Input
                   id="password"
                   type="password"
-                  placeholder="New password"
+                  placeholder="Min. 6 characters"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  aria-describedby={error ? "update-pw-error" : undefined}
                 />
               </div>
               {error && <p id="update-pw-error" role="alert" className="text-sm text-destructive">{error}</p>}

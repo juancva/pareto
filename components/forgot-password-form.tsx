@@ -2,8 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
-import { toAuthError } from "@/lib/supabase/errors";
-import { type AuthError } from "@supabase/supabase-js";
+import { handleAuthError } from "@/lib/supabase/errors";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -35,15 +34,13 @@ export function ForgotPasswordForm({
     try {
       // The url which will be included in the email. This URL needs to be configured in your redirect URLs in the Supabase dashboard at https://supabase.com/dashboard/project/_/auth/url-configuration
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/update-password`,
+        redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/auth/update-password`,
       });
       if (error) throw error;
       setSuccess(true);
     } catch (err: unknown) {
-      const mapped = err instanceof Error && "status" in err
-        ? toAuthError(err as AuthError)
-        : null;
-      setError(mapped?.message ?? "Something went wrong. Please try again.");
+      setError(handleAuthError(err));
+      await new Promise((r) => setTimeout(r, 2000));
     } finally {
       setIsLoading(false);
     }
@@ -74,7 +71,7 @@ export function ForgotPasswordForm({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleForgotPassword} aria-describedby={error ? "forgot-error" : undefined}>
+            <form onSubmit={handleForgotPassword}>
               <div className="flex flex-col gap-6">
                 <div className="grid gap-2">
                   <Label htmlFor="email">Email</Label>
@@ -85,6 +82,7 @@ export function ForgotPasswordForm({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    aria-describedby={error ? "forgot-error" : undefined}
                   />
                 </div>
                 {error && <p id="forgot-error" role="alert" className="text-sm text-destructive">{error}</p>}

@@ -2,8 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
-import { toAuthError } from "@/lib/supabase/errors";
-import { type AuthError } from "@supabase/supabase-js";
+import { handleAuthError } from "@/lib/supabase/errors";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -46,16 +45,14 @@ export function SignUpForm({
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/protected`,
+          emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/protected`,
         },
       });
       if (error) throw error;
       router.push("/auth/sign-up-success");
     } catch (err: unknown) {
-      const mapped = err instanceof Error && "status" in err
-        ? toAuthError(err as AuthError)
-        : null;
-      setError(mapped?.message ?? "Something went wrong. Please try again.");
+      setError(handleAuthError(err));
+      await new Promise((r) => setTimeout(r, 2000));
     } finally {
       setIsLoading(false);
     }
@@ -69,7 +66,7 @@ export function SignUpForm({
           <CardDescription>Create a new account</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSignUp} aria-describedby={error ? "signup-error" : undefined}>
+          <form onSubmit={handleSignUp}>
             <div className="flex flex-col gap-6">
               <div className="grid gap-2">
                 <Label htmlFor="email">Email</Label>

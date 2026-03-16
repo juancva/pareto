@@ -88,7 +88,7 @@ function useProfile() {
       }
       return toProfile(data);
     },
-    staleTime: CACHE_TIERS.STANDARD,
+    staleTime: CACHE_TIERS.STABLE,
   });
 }
 

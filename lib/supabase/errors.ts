@@ -18,12 +18,15 @@ const ERROR_MESSAGES: Record<string, string> = {
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials: "Invalid email or password.",
   email_not_confirmed: "Please confirm your email before logging in.",
-  user_not_found: "No account found with this email.",
+  user_not_found: "Invalid email or password.",
   email_exists: "An account with this email already exists.",
   weak_password: "Password is too weak. Use at least 6 characters.",
   over_request_rate_limit: "Too many attempts. Please wait a moment and try again.",
   same_password: "New password must be different from your current password.",
   otp_expired: "The link has expired. Please request a new one.",
+  session_not_found: "Your session has expired. Please request a new reset link.",
+  flow_state_not_found: "Your reset link has expired. Please request a new one.",
+  flow_state_expired: "Your reset link has expired. Please request a new one.",
 };
 
 export const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
@@ -47,4 +50,13 @@ export function toAuthError(error: AuthError): Error {
     reportError(error, { code, status: error.status });
   }
   return new Error(message);
+}
+
+/** Handles unknown errors from auth operations. Use in catch blocks to avoid unsafe casts. */
+export function handleAuthError(err: unknown): string {
+  if (err instanceof Error && "status" in err) {
+    return toAuthError(err as AuthError).message;
+  }
+  reportError(err instanceof Error ? err : new Error(String(err)));
+  return FALLBACK_MESSAGE;
 }

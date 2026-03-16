@@ -2,8 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
-import { toAuthError } from "@/lib/supabase/errors";
-import { type AuthError } from "@supabase/supabase-js";
+import { handleAuthError } from "@/lib/supabase/errors";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -43,10 +42,8 @@ export function LoginForm({
       // Update this route to redirect to an authenticated route. The user already has an active session.
       router.push("/protected");
     } catch (err: unknown) {
-      const mapped = err instanceof Error && "status" in err
-        ? toAuthError(err as AuthError)
-        : null;
-      setError(mapped?.message ?? "Something went wrong. Please try again.");
+      setError(handleAuthError(err));
+      await new Promise((r) => setTimeout(r, 2000));
     } finally {
       setIsLoading(false);
     }
@@ -62,7 +59,7 @@ export function LoginForm({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleLogin} aria-describedby={error ? "login-error" : undefined}>
+          <form onSubmit={handleLogin}>
             <div className="flex flex-col gap-6">
               <div className="grid gap-2">
                 <Label htmlFor="email">Email</Label>
