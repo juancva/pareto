@@ -87,7 +87,6 @@ export function LoginForm({
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  aria-describedby={error ? "login-error" : undefined}
                 />
               </div>
               {error && <p id="login-error" role="alert" className="text-sm text-destructive">{error}</p>}

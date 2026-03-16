@@ -58,7 +58,7 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
     const returnPath = request.nextUrl.pathname + request.nextUrl.search;
-    url.searchParams.set("returnUrl", encodeURIComponent(returnPath));
+    url.searchParams.set("returnUrl", returnPath);
     return NextResponse.redirect(url);
   }
 

@@ -5,7 +5,7 @@
  * Server-only: do not import from client components.
  */
 
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import type {
   AuditEventPayload,
   AnalyticsEventPayload,
@@ -18,10 +18,12 @@ async function callRpc(
   params: Record<string, unknown>,
 ): Promise<void> {
   try {
-    const supabase = await createClient();
-    await supabase.rpc(fnName, params);
-  } catch {
+    const supabase = createServiceClient();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await supabase.rpc(fnName as any, params as any);
+  } catch (err) {
     // Swallow — logging must never crash app flow
+    console.error(`[logging] RPC ${fnName} failed:`, err);
   }
 }
 
@@ -84,8 +86,6 @@ export function logAudit(payload: AuditEventPayload): Promise<void> {
   });
 }
 
-// ---------- Analytics events ----------
-
 /** Record a server-side analytics event */
 export function logAnalytics(payload: AnalyticsEventPayload): Promise<void> {
   return callRpc("log_analytics_event", {
@@ -95,8 +95,6 @@ export function logAnalytics(payload: AnalyticsEventPayload): Promise<void> {
     p_session_id: payload.sessionId ?? null,
   });
 }
-
-// ---------- Integration logs ----------
 
 /** Record an inbound/outbound third-party API call */
 export function logIntegration(payload: IntegrationLogPayload): Promise<void> {

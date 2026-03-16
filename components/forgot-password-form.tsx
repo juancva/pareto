@@ -82,7 +82,6 @@ export function ForgotPasswordForm({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    aria-describedby={error ? "forgot-error" : undefined}
                   />
                 </div>
                 {error && <p id="forgot-error" role="alert" className="text-sm text-destructive">{error}</p>}
