@@ -95,7 +95,7 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 | `set_updated_at()` | BEFORE UPDATE | All 5 core tables | Sets `updated_at = now()` |
 | `set_audit_user()` | BEFORE INSERT OR UPDATE | All 5 core tables | Populates `created_by`/`updated_by` from `auth.uid()` |
 | `auto_create_profile()` | AFTER INSERT on `auth.users` | Creates row in `profiles` + assigns default `member` role in `user_roles` | SECURITY DEFINER — see decision below. Inserts `email` from `auth.users`, `first_name` from `raw_user_meta_data->>'first_name'` (if provided), `role = 'standard'`, and sets `created_by`/`updated_by = NEW.id`. Also assigns default 'member' role in `user_roles`. |
-| `protect_profile_fields()` | BEFORE UPDATE on `profiles` | `profiles` | Prevents users from modifying `role`, `organization_id`, `is_active`, `onboarding_completed_at`, `deactivated_at`, `deactivated_by`, `deleted_at`, or `deleted_by` via direct PostgREST UPDATE. `service_role` is exempt for admin operations. |
+| `protect_profile_fields()` | BEFORE UPDATE on `profiles` | `profiles` | Prevents users from modifying `email`, `role`, `organization_id`, `is_active`, `onboarding_completed_at`, `created_at`, `created_by`, `deactivated_at`, `deactivated_by`, `deleted_at`, or `deleted_by` via direct PostgREST UPDATE. `service_role` is exempt for admin operations. |
 
 **Why `auto_create_profile` is SECURITY DEFINER:** During the Supabase signup flow, `auth.uid()` may not be available in the trigger context. The function sets `created_by` and `updated_by` explicitly to `NEW.id` (the new user's ID) rather than relying on `auth.uid()`.
 
@@ -134,6 +134,8 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent sea
 | `log_event(level, source, message, context)` | VOLATILE | **DEFINER** | Inserts structured log entry bypassing RLS |
 
 `log_event` is SECURITY DEFINER because `system_logs` has no INSERT policy — all writes must go through this function. It is granted to `service_role` only — the `authenticated` grant was revoked to prevent arbitrary users from injecting log entries. Input validation: level must be one of `error`/`warn`/`info`/`debug`; source truncated to 255 chars, message to 4 096 chars, context rejected if >64 KB.
+
+**`current_setting('role', true)` gotcha:** Direct psql connections (seeds, migrations) return `'none'` — not `NULL` and not `'postgres'`. The allow-list for `log_event` includes `'none'` so seeds work. When writing role-guard checks, always include `'none'` alongside `'postgres'`, `'service_role'`, and `'supabase_admin'`.
 
 ### Pending (P1)
 

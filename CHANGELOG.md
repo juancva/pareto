@@ -10,7 +10,17 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added
+- `get_public_app_settings()` RPC — SECURITY INVOKER, returns public settings (`is_public = true`), granted to anon + authenticated
+- `app_settings` columns: `value_type` (text, CHECK: string|integer|boolean|json) and `is_public` (boolean) for granular access control
+- `profiles` columns: `deactivated_at` (timestamptz) and `deactivated_by` (uuid FK) for soft-deactivation
+- `auto_create_profile()` trigger now also assigns default 'member' role in `user_roles`
+
 ### Changed
+- `app_settings` RLS: split single SELECT policy into `app_settings_select_public` (anon+authenticated, is_public=true) and `app_settings_select_admin` (authenticated, is_admin())
+- `upsert_app_setting()` RPC now accepts `p_value_type` and `p_is_public` params
+- `get_organization_members()` RPC now filters out deactivated profiles (`deactivated_at IS NULL`)
+- `protect_profile_fields()` trigger now also protects `deactivated_at` and `deactivated_by`
 - Restructured master plan from 10 phases to 16 focused phases, reordered by "what makes the boilerplate forkable fastest". Key changes: split old 1C (Core Features) into 1C (Essential UX) + 1D (Admin + Audit), moved Stripe to Phase 4A (last), moved AI to Phase 4B, dissolved old 1D (Stripe + File Uploads — files moved to 2B, Stripe to 4A), split old 3B (13 tasks) into 3D (UI Library) + 3E (Integrations). Total: 48 tasks across 16 phases.
 
 ### Added

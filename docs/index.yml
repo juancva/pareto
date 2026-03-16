@@ -110,6 +110,11 @@ files:
     priority: medium
     status: active
     tech: [supabase]
+  - path: decisions/0017-current-setting-role-none-gotcha.md
+    context: "Load when writing role-guard checks in SECURITY DEFINER functions or any PL/pgSQL that reads current_setting('role'). ADR 0017: direct psql returns 'none', not NULL."
+    priority: medium
+    status: active
+    tech: [supabase]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."

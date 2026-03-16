@@ -445,13 +445,33 @@ files:
     - tests/unit/account/profile-form.test.ts
     - tests/e2e/account/account-page.spec.ts
     - tests/e2e/auth/oauth.spec.ts
-depends_on: ["1C-1", "1C-2"]
+depends_on: ["1C-1", "1C-2", "1C-4"]
 boundary_tier: always
 verification: "pnpm test:unit + pnpm test:e2e pass"
 standards:
   - global/code-quality
 tdd: true
 ```
+
+### Context Notes for 1C-1 (Account Page)
+
+**medprosshare reference patterns (adapt, don't copy UI):**
+- `src/components/settings/profile-form.tsx` — avatar upload/remove, first/last name, Zod validation
+- `src/components/settings/security-form.tsx` — password change (re-verify current), email change (2-step confirmation)
+- `src/pages/portal/PortalAccount.tsx` — tab layout (Profile + Security)
+
+**Improvements over medprosshare:**
+- Use RPC for profile updates (`update_my_profile()` already exists) instead of direct table access
+- Avatar URL in `profiles.avatar_url` column (already exists), not `auth.users.user_metadata`
+- Add Zod validation via `react-hook-form` + shared schema
+- Check `deactivated_at` — show "account suspended" state if deactivated
+- Use Next.js Server Components where possible, Client Components for forms
+
+### Context Notes for 1B-3 (Route Protection)
+
+- Check `deactivated_at` in `proxy.ts` — redirect deactivated users to `/auth/deactivated` page
+- Reference: medprosshare `AuthContext.tsx` checks both `deactivated_at` and `deleted_at`
+- Deactivated user can still see their own profile (for the suspended page), but not access app features
 
 ---
 
@@ -580,6 +600,34 @@ standards:
   - supabase/realtime-cleanup
   - react-query/query-patterns
   - frontend/async-ui-states
+  - global/code-quality
+tdd: false
+```
+
+```yaml
+task_id: "2A-4"
+title: "Realtime App Settings"
+agent: supabase-specialist
+layer: full-stack
+action: create
+files:
+  create:
+    - supabase/migrations/YYYYMMDDHHMMSS_app_settings_broadcast.sql
+    - lib/hooks/use-realtime-app-settings.ts
+  modify:
+    - lib/hooks/use-app-settings.ts
+    - lib/query-keys/app-settings.ts
+depends_on: ["1A-6"]
+boundary_tier: always
+context_refs:
+  - "medprosshare src/hooks/useRealtimeAppSettings.ts — broadcast channel pattern for cache invalidation"
+  - "medprosshare supabase/migrations/20260207053254_add_app_settings_broadcast_trigger.sql — DB trigger that sends broadcast event on UPDATE"
+  - "Pattern: DB trigger → Supabase Realtime broadcast → frontend hook invalidates React Query cache"
+  - "Use Supabase channel.on('broadcast', ...) not postgres_changes (broadcast is lighter for settings)"
+verification: "Change app_setting in Studio → UI updates without refresh; no stale cache; channel cleanup on unmount"
+standards:
+  - supabase/realtime-cleanup
+  - react-query/query-patterns
   - global/code-quality
 tdd: false
 ```

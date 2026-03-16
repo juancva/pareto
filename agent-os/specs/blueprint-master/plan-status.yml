@@ -169,6 +169,12 @@ tasks:
     status: not-started
     agent: supabase-specialist
     layer: full-stack
+  "1C-4":
+    title: "Avatar Storage Setup"
+    phase: phase-1c
+    status: not-started
+    agent: supabase-specialist
+    layer: full-stack
   "1C-3":
     title: "Tests for Phase 1C"
     phase: phase-1c
@@ -208,6 +214,12 @@ tasks:
     phase: phase-2a
     status: not-started
     agent: builder
+    layer: full-stack
+  "2A-4":
+    title: "Realtime App Settings"
+    phase: phase-2a
+    status: not-started
+    agent: supabase-specialist
     layer: full-stack
   "2A-3":
     title: "Tests for Phase 2A"
@@ -475,7 +487,7 @@ sync:
   workspace: pko
   project_id: "809f7861-883b-4058-80db-f85163c5c1bd"
   project_url: "https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7"
-  last_synced: "2026-03-15T22:52:00"
+  last_synced: "2026-03-16T00:24:00"
   needs_resync: false
 
   milestones:
@@ -549,6 +561,7 @@ sync:
     # Phase 1C
     "1C-1": PKO-19
     "1C-2": PKO-22
+    "1C-4": PKO-68
     "1C-3": PKO-24
     # Phase 1D
     "1D-1": PKO-21
@@ -557,6 +570,7 @@ sync:
     # Phase 2A
     "2A-1": PKO-20
     "2A-2": PKO-28
+    "2A-4": PKO-69
     "2A-3": PKO-32
     # Phase 2B
     "2B-1": PKO-26
