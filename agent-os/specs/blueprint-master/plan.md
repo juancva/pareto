@@ -525,7 +525,9 @@ files:
     - components/admin/log-viewer.tsx
 depends_on: ["1B-3", "1B-2"]
 boundary_tier: always
-verification: "Admin sees portal; non-admin gets 403; CRUD users, edit settings, view logs"
+context_refs:
+  - "deactivate_my_account() RPC — MUST be created in this phase's migration. Called by components/account/danger-zone.tsx (Phase 1C). Sets profiles.deactivated_at = now(), profiles.is_active = false for auth.uid(). RLS: user can only deactivate their own account. Admin deactivation (deactivate_user(p_user_id)) is a separate RPC in the same migration."
+verification: "Admin sees portal; non-admin gets 403; CRUD users, edit settings, view logs; deactivate_my_account() RPC exists and sets deactivated_at + is_active=false"
 standards:
   - supabase/rpc-first
   - frontend/async-ui-states

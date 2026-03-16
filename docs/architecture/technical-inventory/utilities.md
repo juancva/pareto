@@ -30,11 +30,21 @@ Four client variants for different execution contexts. See `agent-os/standards/s
 | `validatePassword(password)` | `lib/auth/validate-password.ts` | Returns a user-facing error string if the password fails policy (min 8 chars, uppercase, lowercase, digit), or `null` if valid. Used in sign-up and update-password forms. |
 | `getInitials(firstName?, lastName?, email?)` | `lib/utils/initials.ts` | Derives 1-2 char display initials with a 5-level fallback cascade: first+last initials → first 2 chars of first → first char of first → first 2 of last → first of last → first of email → "U". Used by `UserAvatar`. |
 
+## Auth Guards (Server-Side)
+
+Server-side guards for protected pages and role-gated routes. Never call from `proxy.ts` (proxy stays JWT-only via `getClaims()`). Each guard beyond `requireAuth` makes a DB round-trip.
+
+| Function | File | Description |
+|----------|------|-------------|
+| `requireAuth()` | `lib/auth/guards.ts` | Verifies session via JWT claims (no DB call). Redirects to `/auth/login` if no valid session. Returns `JwtClaims`. Use when only session presence is needed. |
+| `requireActiveUser()` | `lib/auth/guards.ts` | Verifies session AND active profile (DB round-trip via `get_my_profile`). Redirects to `/auth/login?reason=deactivated` if `is_active === false`. Returns `{ profile: UserProfile }`. Use on pages that need deactivation awareness. |
+| `requireRole(role, options?)` | `lib/auth/guards.ts` | Calls `requireActiveUser()` first, then checks `profile.role`. Redirects to `options.redirectTo` (default: `/`) if role does not match. Returns `{ profile: UserProfile }`. |
+
 ## Storage Utilities
 
 | Function | File | Description |
 |----------|------|-------------|
-| `uploadAvatar(file)` | `lib/storage/avatars.ts` | Compresses image via `browser-image-compression` (1 MB, 1200px, WebP), upserts to `avatars/{userId}/avatar.webp` bucket path, returns public URL. Browser-only. |
+| `uploadAvatar(file, userId)` | `lib/storage/avatars.ts` | Compresses image via `browser-image-compression` (1 MB, 1200px, WebP), upserts to `avatars/{userId}/avatar.webp` bucket path, returns public URL. Browser-only. |
 | `removeAvatar(_userId)` | `lib/storage/avatars.ts` | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal. |
 | `getAvatarPublicUrl(userId)` | `lib/storage/avatars.ts` | Returns the public URL for a user's avatar from the `avatars` bucket (`{userId}/avatar.webp` path). Synchronous — no network call. |
 

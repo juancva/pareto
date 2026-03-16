@@ -172,7 +172,7 @@ tasks:
   "1C-1":
     title: "Account Page"
     phase: phase-1c
-    status: completed
+    status: ready-for-qa
     completed_at: "2026-03-16T04:53:00Z"
     agent: builder
     layer: frontend
@@ -181,41 +181,48 @@ tasks:
         title: "Create lib/utils/initials.ts"
         description: "Export getInitials(firstName?, lastName?, email?): string. Fallback chain: trim inputs, then f[0]+l[0] → f[0..1] → l[0..1] → e[0] → 'U'."
         verification: "Pure function, no imports. getInitials('John','Doe') returns 'JD'. getInitials() returns 'U'."
-        status: not-started
+        status: completed
+        completed_at: "2026-03-16T04:53:37Z"
       "1C-1.2":
         title: "Create components/ui/user-avatar.tsx"
         description: "Props: src?, firstName?, lastName?, email?, size (sm/md/lg), className. When src falsy: plain <div> with initials. When src truthy: Radix Avatar. Named export."
         verification: "Renders initials div when src null. Renders Radix when src provided. Size prop changes dimensions."
-        status: not-started
+        status: completed
+        completed_at: "2026-03-16T04:53:39Z"
       "1C-1.3":
         title: "Create app/account/page.tsx + layout.tsx"
         description: "Async server component. Call requireAuth(). Fetch profile via supabase.rpc('get_my_profile'). Pass to client forms. layout.tsx is minimal wrapper."
         verification: "No auth → redirects to /auth/login. Authenticated → renders page with profile data."
-        status: not-started
+        status: completed
+        completed_at: "2026-03-16T04:53:41Z"
       "1C-1.4":
         title: "Create components/account/profile-form.tsx"
         description: "Client component. Zod schema for first_name/last_name. useMutation calling update_my_profile RPC. Success toast. Avatar placeholder (disabled upload button). Errors via handleAuthError()."
         verification: "Form renders with values. Submit updates profile. Loading spinner on submit."
-        status: not-started
+        status: completed
+        completed_at: "2026-03-16T04:53:42Z"
       "1C-1.5":
         title: "Create components/account/password-form.tsx"
         description: "Client component. Fields: new_password, confirm_password. Password strength from sign-up-form pattern. On submit: supabase.auth.updateUser({ password }). Success toast."
         verification: "Strength indicator appears. Mismatch blocks submit. Success toast shown."
-        status: not-started
+        status: completed
+        completed_at: "2026-03-16T04:53:44Z"
       "1C-1.6":
         title: "Create components/account/email-change-form.tsx"
         description: "Client component. new_email field (Zod email). On submit: supabase.auth.updateUser({ email }). Show 'Check your email at {email}' confirmation state."
         verification: "Submits and shows confirmation state. Error for invalid format."
-        status: not-started
+        status: completed
+        completed_at: "2026-03-16T04:53:45Z"
       "1C-1.7":
         title: "Create sessions-list.tsx + danger-zone.tsx"
         description: "sessions-list: show current session, 'Sign out all other devices' → signOut({ scope: 'others' }). danger-zone: dialog with DELETE confirmation → update_my_profile({ p_is_active: false })."
         verification: "Sessions list renders. Sign out calls correct API. Dialog requires confirmation text."
-        status: not-started
+        status: completed
+        completed_at: "2026-03-16T04:53:47Z"
   "1C-2":
     title: "OAuth Google"
     phase: phase-1c
-    status: completed
+    status: ready-for-qa
     completed_at: "2026-03-16T04:52:00Z"
     agent: supabase-specialist
     layer: full-stack
@@ -239,7 +246,7 @@ tasks:
   "1C-4":
     title: "Avatar Storage Setup"
     phase: phase-1c
-    status: completed
+    status: ready-for-qa
     completed_at: "2026-03-16"
     agent: supabase-specialist
     layer: full-stack
@@ -262,7 +269,7 @@ tasks:
   "1C-3":
     title: "Unit Tests for Phase 1C"
     phase: phase-1c
-    status: completed
+    status: ready-for-qa
     completed_at: "2026-03-16"
     agent: test-writer
     layer: infrastructure
@@ -290,6 +297,12 @@ tasks:
     status: not-started
     agent: builder
     layer: full-stack
+    subtasks:
+      "1D-1.1":
+        title: "Create deactivate_my_account() RPC"
+        description: "Add to admin_rpcs migration: deactivate_my_account() sets profiles.deactivated_at=now(), is_active=false for auth.uid(). RLS: user can only deactivate own account. Also add admin-side deactivate_user(p_user_id uuid) for admin portal. Called by components/account/danger-zone.tsx (Phase 1C stub)."
+        verification: "RPC exists in DB. danger-zone.tsx calls it successfully. Deactivated user gets redirected by proxy.ts."
+        status: not-started
   "1D-2":
     title: "Event Logging / Audit Trails (Application Layer)"
     phase: phase-1d
@@ -613,10 +626,11 @@ tasks:
 
 sync:
   tool: linear
+  mcp: linear-personal
   workspace: pko
   project_id: "809f7861-883b-4058-80db-f85163c5c1bd"
   project_url: "https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7"
-  last_synced: "2026-03-16T17:00:00"
+  last_synced: "2026-03-16T18:45:00"
   needs_resync: false
 
   milestones:
@@ -717,6 +731,7 @@ sync:
     "1C-3.3": PKO-91
     # Phase 1D
     "1D-1": PKO-21
+    "1D-1.1": PKO-92
     "1D-2": PKO-23
     "1D-3": PKO-64
     # Phase 2A

@@ -29,6 +29,19 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `supabase/config.toml` — added `[auth.external.google]` section with env var refs.
 - `.env.local.example` — added `SUPABASE_AUTH_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_GOOGLE_SECRET`.
 - `agent-os/standards/supabase/service-role-client.md` — new standard documenting service-role client usage and restrictions.
+- `app/account/page.tsx` — switched from `requireAuth()` (JWT-only) to `requireActiveUser()` (DB round-trip) to enforce deactivation checks on the account page.
+- `lib/storage/avatars.ts` — added `"use client"` directive; `uploadAvatar` accepts explicit `userId` param instead of reading from auth context.
+- `lib/logging/index.ts` — uses `reportError()` from `lib/observability/` instead of `console.error` for server-side error surfacing.
+
+### Fixed
+- `danger-zone.tsx` — calls `signOut()` and redirects to `/auth/login` after deactivation (previously did not sign out).
+- `oauth-button.tsx` — added error recovery state and `aria-hidden` on decorative SVGs for a11y compliance.
+- `profile-form.tsx` — added `role=alert` + `aria-describedby` on error messages; Save button disabled during avatar upload.
+- `auth/callback/route.ts` — replaced `console.error` with `reportError()` + `logError()` for production-grade error surfacing.
+- `sessions-list.tsx` — destructive "revoke others" action now uses `AlertDialog` for confirmation.
+- `update-password-form.tsx` — uses `onAuthStateChange` with `PASSWORD_RECOVERY` event check to avoid race condition on session state.
+- `user-avatar.tsx` — corrected contrast tokens to use semantic design system values.
+- `password-form.tsx` — strength indicator uses semantic design tokens instead of hardcoded color classes.
 
 ---
 

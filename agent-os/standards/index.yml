@@ -227,6 +227,8 @@ supabase:
     description: "PostgREST returns 200 with 0 rows when RLS blocks UPDATE/DELETE — always .select().single() and check !data"
   sdk-type-guards:
     description: "Use SDK-exported type guards (isAuthError) — never manual property checks or unsafe casts"
+  audit-log-rpc:
+    description: "Append-only log table RPCs must use SECURITY DEFINER + REVOKE authenticated — writes via service_role only, never from browser client"
   service-role-client:
     description: "lib/supabase/service.ts is the SSoT for the service-role client — always import server-only, never expose to browser or client components"
   rpc-first:
