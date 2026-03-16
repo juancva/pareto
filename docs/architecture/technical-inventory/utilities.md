@@ -28,6 +28,15 @@ Four client variants for different execution contexts. See `agent-os/standards/s
 | `cn(...inputs)` | `lib/utils.ts` | Merges CSS class names via `clsx` + `tailwind-merge`. Use for conditional Tailwind classes. |
 | `hasEnvVars` | `lib/utils.ts` | Boolean check for `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Tutorial utility -- can be removed when env is always configured. |
 | `validatePassword(password)` | `lib/auth/validate-password.ts` | Returns a user-facing error string if the password fails policy (min 8 chars, uppercase, lowercase, digit), or `null` if valid. Used in sign-up and update-password forms. |
+| `getInitials(firstName?, lastName?, email?)` | `lib/utils/initials.ts` | Derives 1-2 char display initials with a 5-level fallback cascade: first+last initials → first 2 chars of first → first char of first → first 2 of last → first of last → first of email → "U". Used by `UserAvatar`. |
+
+## Storage Utilities
+
+| Function | File | Description |
+|----------|------|-------------|
+| `uploadAvatar(file)` | `lib/storage/avatars.ts` | Compresses image via `browser-image-compression` (1 MB, 1200px, WebP), upserts to `avatars/{userId}/avatar.webp` bucket path, returns public URL. Browser-only. |
+| `removeAvatar(_userId)` | `lib/storage/avatars.ts` | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal. |
+| `getAvatarPublicUrl(userId)` | `lib/storage/avatars.ts` | Returns the public URL for a user's avatar from the `avatars` bucket (`{userId}/avatar.webp` path). Synchronous — no network call. |
 
 ## Observability Utilities
 

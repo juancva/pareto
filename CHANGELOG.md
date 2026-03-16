@@ -12,6 +12,26 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ---
 
+## [2026-03-16-phase1c-account-oauth-avatars]
+
+### Added
+- Account management page (`/account`) — profile form (avatar upload/remove, first/last name), email change with OTP confirmation, password change with 4-rule strength indicator, active sessions list with revoke-others, danger zone with typed-DELETE confirmation.
+- Google OAuth — `OAuthButton` component, `[auth.external.google]` config in `supabase/config.toml`, `/auth/callback` route handler (code exchange, `identifyUser`, `trackEvent`).
+- Avatar storage — `avatars` Supabase Storage bucket (public, 5 MB, image/* MIME), 4 RLS policies (owner upload/update/delete via `split_part` path ownership check, public read). Migration: `20260316045508_avatar_storage.sql`.
+- `lib/storage/avatars.ts` — `uploadAvatar()` (WebP compression via `browser-image-compression`), `removeAvatar()` (no-op by design), `getAvatarPublicUrl()`.
+- `lib/utils/initials.ts` — `getInitials()` with 5-level fallback cascade (first+last → first 2 → first 1 → last 2 → last 1 → email[0] → "U").
+- `UserAvatar` component (`components/ui/user-avatar.tsx`) — Radix Avatar wrapper with initials fallback; bypasses Radix when `src` is null to avoid AvatarFallback flash timing bug.
+- `lib/supabase/service.ts` — service-role Supabase client for server-only admin operations (bypasses RLS).
+- Tests: `tests/unit/auth/oauth-callback.test.ts` (5 tests), `tests/unit/storage/avatars.test.ts` (7 tests), `tests/unit/utils/initials.test.ts` (13 tests, 100% branch coverage).
+
+### Changed
+- `components/login-form.tsx` and `components/sign-up-form.tsx` — added `OAuthButton` + Separator for Google OAuth.
+- `supabase/config.toml` — added `[auth.external.google]` section with env var refs.
+- `.env.local.example` — added `SUPABASE_AUTH_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_GOOGLE_SECRET`.
+- `agent-os/standards/supabase/service-role-client.md` — new standard documenting service-role client usage and restrictions.
+
+---
+
 ## [2026-03-16-logging-security-fixes]
 
 ### Changed

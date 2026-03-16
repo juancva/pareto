@@ -9,11 +9,11 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-15 (Phase 1B: logging library, three new logging tables, auth password requirements, Tailwind v4 CSS migration)
+> Last updated: 2026-03-16 (Phase 1C: account management, Google OAuth, avatar storage, OAuthButton)
 
 ## What This App Does
 
-Next.js 16 + Supabase starter template with auth, multi-org database foundation, observability, and server-side logging. Email/password authentication flows (sign up, login, forgot password, update password) with frontend password validation (min 8 chars, uppercase, lowercase, digit). Session management via `proxy.ts` (Next.js 16 pattern), route protection, and Supabase auth config (email confirmation disabled, password requirements enforced). Ships with 9 core tables (organizations, profiles, roles, user_roles, app_settings, system_logs, audit_logs, analytics_events, integration_logs), organization-scoped RLS, a 12-function RPC layer, a 7-function server-side logging library (`lib/logging/`), and PostHog observability. shadcn/ui + Tailwind v4 CSS-based config is the UI foundation.
+Next.js 16 + Supabase starter template with auth, multi-org database foundation, observability, and server-side logging. Email/password + Google OAuth authentication with account management (profile, avatar, email change, password change, sessions, danger zone). Session management via `proxy.ts` (Next.js 16 pattern), route protection, and Supabase auth config. Ships with 9 core tables, organization-scoped RLS, a 13-function RPC layer, a 7-function server-side logging library (`lib/logging/`), PostHog observability, avatar storage (Supabase Storage `avatars` bucket, WebP compression), and shadcn/ui + Tailwind v4 CSS foundation.
 
 ## Implemented Features
 
@@ -35,19 +35,24 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Core DB tables (organizations, profiles, roles, user_roles, app_settings) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Organization-scoped RLS with two-tier role system | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Audit triggers (set_updated_at, set_audit_user, auto_create_profile, protect_profile_fields) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
-| 12 RPC functions (profile, settings, roles, logging) | Active | [`docs/architecture/technical-inventory/db-functions.md`](../architecture/technical-inventory/db-functions.md) |
+| 12 RPC functions (profile, settings, roles, logging) + 1 pending (deactivate_my_account, Phase 1D) | Active | [`docs/architecture/technical-inventory/db-functions.md`](../architecture/technical-inventory/db-functions.md) |
 | System logging (system_logs table + log_event RPC) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Server-side logging library (`lib/logging/`) — 7 functions, 4 log tables | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md) |
 | Three extended logging tables (audit_logs, analytics_events, integration_logs) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Auth password requirements (min 8 chars, uppercase, lowercase, digit) — Supabase config + frontend validation | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Tailwind v4 CSS-based config (removed `tailwind.config.ts`, moved to `globals.css` `@theme`) | Active | `app/globals.css` |
 | React Query provider + profile/settings hooks | Active | [`docs/architecture/technical-inventory/hooks.md`](../architecture/technical-inventory/hooks.md) |
+| Google OAuth (sign in with Google via `/auth/callback`) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| Account management page (`/account`) — profile, avatar, email, password, sessions, danger zone | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md) |
+| Avatar upload + storage (`avatars` bucket, WebP, 5 MB limit, 4 RLS policies) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| `getInitials()` utility — 5-level fallback for display initials | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md) |
+| `UserAvatar` component — Radix Avatar with initials fallback, no flash bug | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md) |
 
 ## Active Integrations
 
 | Service | Purpose | Config |
 |---------|---------|--------|
-| Supabase | Auth (email/password), DB (9 tables, 12 RPCs, org-scoped RLS, 4 logging tables service_role-only) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
+| Supabase | Auth (email/password + Google OAuth), DB (9 tables, 13 RPCs, org-scoped RLS, 4 logging tables service_role-only), Storage (`avatars` bucket) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_AUTH_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_GOOGLE_SECRET` |
 | PostHog | Error tracking, analytics events, session replay, feature flags | `.env.local` — `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` |
 
 ## Data Model
@@ -83,6 +88,8 @@ Pending tables: `notifications`.
 | `/auth/sign-up-success` | Public | Post-signup confirmation page |
 | `/auth/error` | Public | Auth error handler |
 | `/protected/*` | Auth required | Redirects to `/auth/login` if no session |
+| `/account` | Auth required | Account management (profile, avatar, email, password, sessions, danger zone) |
+| `/auth/callback` | Public | OAuth callback — exchanges code for session, redirects to `next` param |
 
 ## App Health
 
@@ -94,7 +101,7 @@ No known bugs.
 
 | Description | Severity | Linear | Planned |
 |-------------|----------|--------|---------|
-| Auth forms show raw SDK errors instead of user-friendly messages | should-fix | — | Phase 1C (Essential UX) |
+| Auth forms show raw SDK errors instead of user-friendly messages (account forms not yet mapped) | should-fix | — | Phase 1D |
 | No form validation library (Zod + react-hook-form) | should-fix | — | Phase 1A |
 | No test runner configured | should-fix | [PKO-15](https://linear.app/pko/issue/PKO-15) | Phase 1B (Vitest), Phase 3F (E2E) |
 | No CI/CD pipeline | nice-to-have | — | Backlog |

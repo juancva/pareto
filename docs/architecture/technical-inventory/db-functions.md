@@ -39,9 +39,11 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` for injection 
 | `log_analytics_event(user_id, event_name, properties, session_id)` | Inserts a server-side analytics event into `analytics_events`, bypassing RLS via SECURITY DEFINER; all params optional | `p_user_id uuid`, `p_event_name text`, `p_properties jsonb`, `p_session_id text` | void | service_role only (SECURITY DEFINER; authenticated grant revoked in `20260316042633_logging_security_fixes.sql`) | `supabase/migrations/20260316032201_three_logging_tables.sql` |
 | `log_integration_event(service, direction, status_code, request_summary, response_summary, duration_ms)` | Inserts an inbound/outbound third-party API call record into `integration_logs`, bypassing RLS via SECURITY DEFINER; `direction` must be `inbound` or `outbound` | `p_service text`, `p_direction text`, `p_status_code int`, `p_request_summary text`, `p_response_summary text`, `p_duration_ms int` | void | service_role only (SECURITY DEFINER; authenticated grant revoked in `20260316042633_logging_security_fixes.sql`) | `supabase/migrations/20260316032201_three_logging_tables.sql` |
 
-## RPC Functions (P1 — Pending)
+## RPC Functions (P1D — Pending)
 
-_None remaining — all planned logging RPCs shipped in P0/P1._
+| Function | Description | Inputs | Outputs | Auth | File |
+|----------|-------------|--------|---------|------|------|
+| `deactivate_my_account()` | Soft-deactivates the current user's account — sets `deactivated_at` and `deactivated_by` on `profiles`. Called by `danger-zone.tsx` with typed-DELETE confirmation. Not yet implemented — blocked on Phase 1D. | none | void | authenticated | pending |
 
 ## Related Standards
 

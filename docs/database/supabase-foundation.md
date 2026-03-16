@@ -307,12 +307,61 @@ Supabase requires email confirmation by default. Blueprint disables it so users 
 - Frontend validation mirrors these rules in `components/sign-up-form.tsx` and `components/update-password-form.tsx`.
 - **Production:** Also set via Dashboard → Authentication → Settings → Password, or Management API.
 
+### Google OAuth
+
+Configured in `supabase/config.toml` under `[auth.external.google]`.
+
+| Setting | Value |
+|---------|-------|
+| `enabled` | `true` |
+| `client_id` | `env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)` |
+| `secret` | `env(SUPABASE_AUTH_GOOGLE_SECRET)` |
+| `redirect_uri` | `{SUPABASE_URL}/auth/v1/callback` |
+
+- **Production:** Set credentials in Dashboard → Authentication → Providers → Google.
+- **Callback handler:** `app/auth/callback/route.ts` — exchanges `code` for session, calls `identifyUser` + `trackEvent("oauth_login_success")`, redirects to `next` param.
+- **UI:** `OAuthButton` component in `components/auth/oauth-button.tsx`. Placed in `login-form.tsx` and `sign-up-form.tsx` with a Separator.
+
 ### Leaked Password Protection (HaveIBeenPwned)
 
 - **Not enabled by default** — requires Supabase Pro plan.
 - Enable in Dashboard → Authentication → Settings → Passwords → "Prevent use of leaked passwords".
 - When enabled, Supabase checks new passwords against the HIBP database and rejects known-compromised ones.
 - Frontend error handling for this is not yet implemented — add `isLeakedPasswordError()` helper when enabling (see medprosshare `src/utils/auth-errors.ts` for reference).
+
+---
+
+## 9. Storage
+
+### Avatars Bucket
+
+Migration: `supabase/migrations/20260316045508_avatar_storage.sql`
+
+| Setting | Value |
+|---------|-------|
+| Bucket name | `avatars` |
+| Access | Public (files served without auth token) |
+| Max file size | 5 MB |
+| Allowed MIME types | `image/*` |
+
+#### File path pattern
+
+`{user_id}/avatar.webp` — one file per user, always named `avatar.webp`. Upserted on upload (no versioning needed).
+
+#### RLS Policies
+
+| Policy | Operation | Target | Rule |
+|--------|-----------|--------|------|
+| `avatars_select` | SELECT | `public` | All authenticated users can read (bucket is public) |
+| `avatars_insert` | INSERT | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
+| `avatars_update` | UPDATE | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
+| `avatars_delete` | DELETE | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
+
+**`removeAvatar` is a no-op by design:** The file is never deleted from storage. Only `avatar_url` is cleared via `update_my_profile()` RPC. This prevents accidental data loss and avoids re-upload on accidental removal.
+
+#### Client utilities
+
+See `lib/storage/avatars.ts` — `uploadAvatar()`, `removeAvatar()`, `getAvatarPublicUrl()`.
 
 ---
 

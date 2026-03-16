@@ -22,12 +22,14 @@ TECH:
 | `/auth/update-password` | `app/auth/update-password/page.tsx` | No | Renders `<UpdatePasswordForm />` (accessed via email link) |
 | `/auth/error` | `app/auth/error/page.tsx` | No | Auth error display page |
 | `/protected` | `app/protected/page.tsx` | Yes | Shows user claims via `getClaims()`, redirects to `/auth/login` if no session |
+| `/account` | `app/account/page.tsx` | Yes | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireAuth()`. |
 
 ## API Routes
 
 | Route | File | Method | Auth | Description |
 |-------|------|--------|------|-------------|
 | `/auth/confirm` | `app/auth/confirm/route.ts` | GET | No | OTP token verification via `verifyOtp()`. Handles email confirmation and password recovery links. Redirects to `next` param on success, `/auth/error` on failure. |
+| `/auth/callback` | `app/auth/callback/route.ts` | GET | No | OAuth callback — exchanges `code` for session via `exchangeCodeForSession()`, calls `identifyUser` + `trackEvent("oauth_login_success")`, redirects to `next` param (validated via `getSafeRedirect()`). |
 
 ## Layouts
 
