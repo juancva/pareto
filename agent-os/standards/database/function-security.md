@@ -70,6 +70,21 @@ GRANT EXECUTE ON FUNCTION public.get_user_stats(uuid) TO authenticated;
 | SECURITY INVOKER | `pg_catalog, public` | Deterministic resolution, no elevation |
 | SECURITY DEFINER | `pg_temp, pg_catalog, public` | `pg_temp` first blocks temp object hijacking |
 
+## Signature Mismatch Gotcha
+
+`CREATE OR REPLACE FUNCTION` only replaces a function with the **exact same parameter signature**. If you change the number of parameters, PostgreSQL creates a **second overloaded function** — the original remains. This silently creates two functions with different behavior.
+
+```sql
+-- BAD: Creates a 3-param OVERLOAD instead of replacing the 5-param original
+CREATE OR REPLACE FUNCTION upsert_setting(p_key text, p_value jsonb, p_desc text) ...
+
+-- GOOD: Match the original signature exactly, or DROP first
+DROP FUNCTION IF EXISTS public.upsert_setting(text, jsonb, text, text, boolean);
+CREATE OR REPLACE FUNCTION upsert_setting(p_key text, p_value jsonb, p_desc text, p_type text, p_public boolean) ...
+```
+
+When fixing a function in a later migration: always match the original parameter list, or `DROP FUNCTION IF EXISTS` with the old signature first.
+
 ## Rules
 
 - Every function MUST include `SET search_path` -- no exceptions

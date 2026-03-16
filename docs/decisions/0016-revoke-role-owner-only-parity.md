@@ -27,3 +27,4 @@ DEPENDENCIES: [decisions/0015-role-hierarchy-owner-only-escalation.md]
 
 - Role escalation rules are now fully symmetric: assign and revoke of sensitive roles require the same privilege level.
 - Future role guards must be applied to both `assign_role` and `revoke_role` whenever a role-specific restriction is added to one.
+- Last-owner guard added: `revoke_role` counts active owners before revoking — prevents orphaning an org with zero owners (no recovery path without superadmin).
