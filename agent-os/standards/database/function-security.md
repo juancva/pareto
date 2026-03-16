@@ -70,6 +70,36 @@ GRANT EXECUTE ON FUNCTION public.get_user_stats(uuid) TO authenticated;
 | SECURITY INVOKER | `pg_catalog, public` | Deterministic resolution, no elevation |
 | SECURITY DEFINER | `pg_temp, pg_catalog, public` | `pg_temp` first blocks temp object hijacking |
 
+## RETURNS TABLE Narrowing
+
+Prefer `RETURNS TABLE(...)` over `RETURNS SETOF tablename`. Narrowing the return type prevents future columns from leaking and reduces payload size.
+
+```sql
+-- BAD: exposes ALL columns, including future sensitive ones
+CREATE OR REPLACE FUNCTION public.get_app_settings()
+RETURNS SETOF app_settings
+LANGUAGE plpgsql STABLE
+SET search_path = pg_temp, pg_catalog, public
+AS $$
+BEGIN
+  RETURN QUERY SELECT * FROM app_settings;
+END;
+$$;
+
+-- GOOD: explicit column list — new columns don't auto-expose
+CREATE OR REPLACE FUNCTION public.get_app_settings()
+RETURNS TABLE(key text, value jsonb, description text)
+LANGUAGE plpgsql STABLE
+SET search_path = pg_temp, pg_catalog, public
+AS $$
+BEGIN
+  RETURN QUERY SELECT s.key, s.value, s.description FROM app_settings s;
+END;
+$$;
+```
+
+When to use `RETURNS SETOF`: only for internal/admin functions where the caller needs all columns and the table schema is stable.
+
 ## Signature Mismatch Gotcha
 
 `CREATE OR REPLACE FUNCTION` only replaces a function with the **exact same parameter signature**. If you change the number of parameters, PostgreSQL creates a **second overloaded function** — the original remains. This silently creates two functions with different behavior.

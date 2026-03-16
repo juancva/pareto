@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-15 (review fixes: constraint, RPC security, trigger hardening)
+> Last updated: 2026-03-15 (round 6: FORCE RLS on system_logs, RETURNS TABLE narrowing, get_organization_members SECURITY DEFINER restored, moddatetime removed, trigger search_path hardened, TRIM on update_my_profile)
 
 ## What This App Does
 

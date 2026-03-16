@@ -22,7 +22,9 @@ function useAppSettings() {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("get_app_settings");
       if (error) throw toAppError(error);
-      return (data ?? []) as AppSetting[];
+      const rows = data ?? [];
+      if (!Array.isArray(rows)) return [];
+      return rows as AppSetting[];
     },
   });
 }
@@ -67,7 +69,9 @@ function usePublicAppSettings() {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("get_public_app_settings");
       if (error) throw toAppError(error);
-      return (data ?? []) as AppSetting[];
+      const rows = data ?? [];
+      if (!Array.isArray(rows)) return [];
+      return rows as AppSetting[];
     },
   });
 }

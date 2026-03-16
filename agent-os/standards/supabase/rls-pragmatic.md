@@ -84,6 +84,21 @@ CREATE POLICY "update_post" ON posts FOR UPDATE
   WITH CHECK (author_id = auth.uid() AND has_license());
 ```
 
+## FORCE ROW LEVEL SECURITY
+
+By default, table owners (the `postgres` role) bypass RLS even when it's enabled. Use `FORCE ROW LEVEL SECURITY` on tables where the owner might execute queries (e.g., via SECURITY DEFINER functions, triggers, or direct psql).
+
+```sql
+-- BAD: postgres bypasses RLS on this table
+ALTER TABLE public.system_logs ENABLE ROW LEVEL SECURITY;
+
+-- GOOD: even postgres must pass RLS policies
+ALTER TABLE public.system_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.system_logs FORCE ROW LEVEL SECURITY;
+```
+
+Apply to tables with sensitive data (logs, audit trails, financial records). Not needed on tables where only `authenticated`/`anon` roles query.
+
 ## Anti-patterns
 
 - Multiple policies for same operation on same table

@@ -115,6 +115,11 @@ files:
     priority: medium
     status: active
     tech: [supabase]
+  - path: decisions/0018-get-organization-members-security-definer.md
+    context: "Load when modifying get_organization_members or any multi-org RPC that reads across organization boundaries. ADR 0018: must be SECURITY DEFINER due to RLS scoping."
+    priority: medium
+    status: active
+    tech: [supabase]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
@@ -232,6 +237,11 @@ files:
     priority: high
     status: active
     tech: [domain]
+  - path: context/domain-rules/sql-gotchas.md
+    context: "Load when writing SQL functions with text input or configuring RLS. Covers TRIM-before-empty-check and FORCE ROW LEVEL SECURITY gotchas."
+    priority: medium
+    status: active
+    tech: [supabase]
   - path: context/state-transitions/subscription-lifecycle.md
     context: "Load when implementing billing, plan changes, or subscription state management."
     priority: high

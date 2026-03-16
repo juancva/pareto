@@ -1,4 +1,4 @@
-import type { PostgrestError } from "@supabase/supabase-js";
+import type { AuthError, PostgrestError } from "@supabase/supabase-js";
 import { reportError } from "@/lib/observability";
 
 /** User-friendly messages for common Supabase/PostgREST error codes. */
@@ -14,6 +14,18 @@ const ERROR_MESSAGES: Record<string, string> = {
   PGRST301: "Connection to the database timed out. Please try again.",
 };
 
+/** User-friendly messages for common Supabase Auth error codes. */
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  invalid_credentials: "Invalid email or password.",
+  email_not_confirmed: "Please confirm your email before logging in.",
+  user_not_found: "No account found with this email.",
+  email_exists: "An account with this email already exists.",
+  weak_password: "Password is too weak. Use at least 6 characters.",
+  over_request_rate_limit: "Too many attempts. Please wait a moment and try again.",
+  same_password: "New password must be different from your current password.",
+  otp_expired: "The link has expired. Please request a new one.",
+};
+
 export const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
 
 /** Maps a PostgREST error to a user-friendly Error, logging unexpected errors via observability. */
@@ -22,6 +34,17 @@ export function toAppError(error: PostgrestError): Error {
   const isExpected = error.code in ERROR_MESSAGES;
   if (!isExpected) {
     reportError(error, { code: error.code, details: error.details });
+  }
+  return new Error(message);
+}
+
+/** Maps a Supabase AuthError to a user-friendly Error, logging unexpected errors via observability. */
+export function toAuthError(error: AuthError): Error {
+  const code = error.code ?? "";
+  const message = AUTH_ERROR_MESSAGES[code] ?? FALLBACK_MESSAGE;
+  const isExpected = code in AUTH_ERROR_MESSAGES;
+  if (!isExpected) {
+    reportError(error, { code, status: error.status });
   }
   return new Error(message);
 }
