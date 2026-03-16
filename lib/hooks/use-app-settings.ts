@@ -27,6 +27,8 @@ interface UpsertAppSettingParams {
   key: string;
   value: unknown;
   description?: string;
+  valueType?: "string" | "integer" | "boolean" | "json";
+  isPublic?: boolean;
 }
 
 /** Creates or updates a global app setting. Platform admin only. */
@@ -34,12 +36,14 @@ function useUpsertAppSetting() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ key, value, description }: UpsertAppSettingParams) => {
+    mutationFn: async ({ key, value, description, valueType, isPublic }: UpsertAppSettingParams) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("upsert_app_setting", {
         p_key: key,
         p_value: value as Database["public"]["Tables"]["app_settings"]["Row"]["value"],
         p_description: description ?? null,
+        p_value_type: valueType ?? "string",
+        p_is_public: isPublic ?? false,
       });
       if (error) throw toAppError(error);
       return data;
@@ -50,5 +54,19 @@ function useUpsertAppSetting() {
   });
 }
 
-export { useAppSettings, useUpsertAppSetting };
+/** Fetches public app settings. Available to all users including anonymous. */
+function usePublicAppSettings() {
+  return useQuery({
+    queryKey: appSettingsKeys.public,
+    staleTime: CACHE_TIERS.STABLE,
+    queryFn: async () => {
+      const supabase = createClient();
+      const { data, error } = await supabase.rpc("get_public_app_settings");
+      if (error) throw toAppError(error);
+      return (data ?? []) as AppSettingRow[];
+    },
+  });
+}
+
+export { useAppSettings, usePublicAppSettings, useUpsertAppSetting };
 export type { UpsertAppSettingParams };
