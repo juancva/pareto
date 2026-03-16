@@ -81,6 +81,7 @@ Coverage = approximate % of target app types that need this feature.
 
 | Feature | Coverage | Status | Ticket | Details |
 |---------|----------|--------|--------|---------|
+| **Auth-aware header + mobile nav** | ~100% | `backlog` | [PKO-71](https://linear.app/pko/issue/PKO-71) | Shared responsive header: logo, theme switcher, auth state (Login/SignUp or avatar dropdown). Mobile Sheet drawer. Replaces duplicated inline navs. Plan: `docs/features/header/plan.md`. Gotchas from medprosshare (Radix Avatar bug, initials fallback, key prop). Evaluate shadcn `navigation-menu` before implementing. |
 | **Auth UI (popup/modal)** | ~80% | `backlog` | — | Login/signup as dialog component (not full-page redirect). Trigger from any button. Tabs: login / sign up. Redirect back to current page after auth. |
 | **Onboarding flow/wizard** | ~75% | `backlog` | — | Multi-step onboarding after first login. Reusable `<StepWizard>` component. Stores progress in `profiles.onboarding_completed_at`. Resume if abandoned. |
 | **Data export (CSV, PDF)** | ~70% | `backlog` | — | Export any data table. Edge Function for large datasets. Required for GDPR, compliance, admin reporting. |
@@ -95,6 +96,7 @@ Coverage = approximate % of target app types that need this feature.
 | **Cookie consent banner** | ~80% | `idea` | — | EU/GDPR compliance. `<CookieBanner>` + localStorage state + conditional PostHog init. Add when project targets EU market. |
 | **Dynamic navigation from DB** | ~40% | `idea` | — | `nav_items` table with label, href, role_required, order. Admin-configurable menus. CMS, portals, marketplaces. |
 | **Rich text editor** | ~60% | `idea` | — | Tiptap (`@tiptap/react`). CMS, community, support tickets, email body editing. Reusable `<RichTextEditor>` wrapper. |
+| **Legal pages (Privacy Policy + ToS)** | ~95% | `committed` | — | Admin-editable legal content stored in `app_settings` (keys: `privacy_policy_content`, `terms_of_service_content`). No new table — reuses existing key-value store. Public RSC pages at `/legal/privacy` and `/legal/terms`. Server-side DOMPurify sanitization (allowlist: h1-h3, p, br, strong, em, u, a, ul, ol, li). Admin editor in admin portal. Linked from cookie consent banner and sign-up form. Phase 2C task 2C-4. |
 
 ### P3 — Niche (specific app types, build on demand)
 
