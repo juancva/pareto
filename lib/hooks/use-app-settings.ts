@@ -14,7 +14,6 @@ interface AppSetting {
   description: string | null;
 }
 
-/** Fetches global app settings. */
 function useAppSettings() {
   return useQuery({
     queryKey: appSettingsKeys.all,

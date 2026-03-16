@@ -42,4 +42,5 @@ ON CONFLICT (key) DO NOTHING;
 -- See docs/operations-sop/local-setup.md for full instructions.
 
 -- ===== 5. SAMPLE SYSTEM LOG =====
+-- log_event() is restricted to service_role only. This works because seeds run as postgres superuser.
 SELECT log_event('info', 'seed', 'Blueprint boilerplate seeded successfully', '{"version": "1.0"}'::jsonb);
