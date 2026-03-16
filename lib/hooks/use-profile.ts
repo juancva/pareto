@@ -2,8 +2,10 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
-import { toAppError } from "@/lib/supabase/errors";
+import { toAppError, FALLBACK_MESSAGE } from "@/lib/supabase/errors";
+import { reportError } from "@/lib/observability";
 import { profileKeys } from "@/lib/query-keys/profile";
+import { CACHE_TIERS } from "@/lib/query-config";
 
 interface Profile {
   id: string;
@@ -16,12 +18,14 @@ interface Profile {
   role: "admin" | "standard";
   isActive: boolean;
   onboardingCompletedAt: string | null;
+  deactivatedAt: string | null;
   createdAt: string;
   updatedAt: string;
   orgRoles: string[];
 }
 
-/** Raw JSON shape from the get_my_profile RPC (snake_case) */
+/** Raw JSON shape from the get_my_profile RPC (snake_case).
+ * TODO: Derive from Database["public"]["Functions"]["get_my_profile"]["Returns"] once types are regenerated. */
 interface ProfileRaw {
   id: string;
   organization_id: string | null;
@@ -33,6 +37,7 @@ interface ProfileRaw {
   role: "admin" | "standard";
   is_active: boolean;
   onboarding_completed_at: string | null;
+  deactivated_at: string | null;
   created_at: string;
   updated_at: string;
   org_roles: string[];
@@ -59,6 +64,7 @@ function toProfile(raw: ProfileRaw): Profile {
     role: raw.role,
     isActive: raw.is_active,
     onboardingCompletedAt: raw.onboarding_completed_at,
+    deactivatedAt: raw.deactivated_at,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
     orgRoles: raw.org_roles ?? [],
@@ -75,10 +81,12 @@ function useProfile() {
       if (error) throw toAppError(error);
       if (!data) return null;
       if (!isProfileRaw(data)) {
-        throw new Error("Unexpected profile shape from server.");
+        reportError(new Error("Unexpected profile shape from get_my_profile RPC"), { data });
+        throw new Error(FALLBACK_MESSAGE);
       }
       return toProfile(data);
     },
+    staleTime: CACHE_TIERS.STANDARD,
   });
 }
 
@@ -102,10 +110,10 @@ function useUpdateProfile() {
     }: UpdateProfileParams) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("update_my_profile", {
-        p_first_name: firstName === null ? null : (firstName ?? null),
-        p_last_name: lastName === null ? null : (lastName ?? null),
-        p_avatar_url: avatarUrl === null ? null : (avatarUrl ?? null),
-        p_timezone: timezone === null ? null : (timezone ?? null),
+        p_first_name: firstName ?? null,
+        p_last_name: lastName ?? null,
+        p_avatar_url: avatarUrl ?? null,
+        p_timezone: timezone ?? null,
         p_clear_first_name: firstName === null,
         p_clear_last_name: lastName === null,
         p_clear_avatar_url: avatarUrl === null,

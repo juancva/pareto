@@ -35,6 +35,7 @@ BEGIN
     'role',                    p.role,
     'is_active',               p.is_active,
     'onboarding_completed_at', p.onboarding_completed_at,
+    'deactivated_at',          p.deactivated_at,
     'created_at',              p.created_at,
     'updated_at',              p.updated_at,
     'org_roles',               COALESCE(
@@ -191,7 +192,9 @@ GRANT EXECUTE ON FUNCTION public.get_app_settings() TO authenticated;
 CREATE OR REPLACE FUNCTION public.upsert_app_setting(
   p_key         text,
   p_value       jsonb,
-  p_description text DEFAULT NULL
+  p_description text    DEFAULT NULL,
+  p_value_type  text    DEFAULT 'string',
+  p_is_public   boolean DEFAULT false
 )
 RETURNS app_settings
 LANGUAGE plpgsql
@@ -214,12 +217,14 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  INSERT INTO public.app_settings (key, value, description, created_by, updated_by)
-  VALUES (p_key, p_value, p_description, (SELECT auth.uid()), (SELECT auth.uid()))
+  INSERT INTO public.app_settings (key, value, description, value_type, is_public, created_by, updated_by)
+  VALUES (p_key, p_value, p_description, p_value_type, p_is_public, (SELECT auth.uid()), (SELECT auth.uid()))
   ON CONFLICT (key)
   DO UPDATE SET
     value       = EXCLUDED.value,
     description = COALESCE(EXCLUDED.description, app_settings.description),
+    value_type  = EXCLUDED.value_type,
+    is_public   = EXCLUDED.is_public,
     updated_at  = now(),
     updated_by  = (SELECT auth.uid())
   RETURNING * INTO v_result;
@@ -228,10 +233,33 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION public.upsert_app_setting(text, jsonb, text) IS
+COMMENT ON FUNCTION public.upsert_app_setting(text, jsonb, text, text, boolean) IS
   'Inserts or updates a global app setting. App admin only.';
 
-GRANT EXECUTE ON FUNCTION public.upsert_app_setting(text, jsonb, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.upsert_app_setting(text, jsonb, text, text, boolean) TO authenticated;
+
+-- ============================================================
+-- 4b. get_public_app_settings() — returns public settings (anon-safe)
+-- Consumer: public pages (terms, privacy policy, landing)
+-- ============================================================
+CREATE OR REPLACE FUNCTION public.get_public_app_settings()
+RETURNS SETOF app_settings
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = pg_temp, pg_catalog, public
+AS $$
+  SELECT *
+  FROM public.app_settings
+  WHERE is_public = true
+    AND deleted_at IS NULL
+  ORDER BY key;
+$$;
+
+COMMENT ON FUNCTION public.get_public_app_settings() IS
+  'Returns public app settings. Accessible by anon and authenticated users.';
+
+GRANT EXECUTE ON FUNCTION public.get_public_app_settings() TO anon, authenticated;
 
 -- ============================================================
 -- 5. get_organization_members() — paginated org member list
@@ -479,7 +507,8 @@ GRANT EXECUTE ON FUNCTION public.revoke_role(uuid, text, uuid) TO authenticated;
 -- DROP FUNCTION IF EXISTS public.revoke_role(uuid, text, uuid);
 -- DROP FUNCTION IF EXISTS public.assign_role(uuid, text, uuid);
 -- DROP FUNCTION IF EXISTS public.get_organization_members(uuid, int, text);
--- DROP FUNCTION IF EXISTS public.upsert_app_setting(text, jsonb, text);
+-- DROP FUNCTION IF EXISTS public.get_public_app_settings();
+-- DROP FUNCTION IF EXISTS public.upsert_app_setting(text, jsonb, text, text, boolean);
 -- DROP FUNCTION IF EXISTS public.get_app_settings();
 -- DROP FUNCTION IF EXISTS public.update_my_profile(text, text, text, text, boolean, boolean, boolean, boolean);
 -- DROP FUNCTION IF EXISTS public.get_my_profile();

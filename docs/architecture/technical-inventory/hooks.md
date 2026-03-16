@@ -14,17 +14,20 @@ STATUS: active
 
 All hooks are client-only (`"use client"`). Each creates a fresh `createClient()` inside `queryFn`/`mutationFn` — never stored in module scope (Fluid compute requirement). Error handling goes through `toAppError()` (`lib/supabase/errors.ts`), which maps PostgREST codes to user-friendly messages and reports raw errors via `reportError()`.
 
+`QueryProvider` sets default `gcTime: CACHE_TIERS.GC` (10 min) so inactive queries stay in memory for navigations. ReactQueryDevtools loaded lazily via `next/dynamic` (`ssr: false`) to keep the dev bundle lean.
+
 ## Utility Helpers
 
 | Helper | Type | Description | File |
 |--------|------|-------------|------|
 | `toAppError(error)` | utility | Maps a `PostgrestError` to a user-friendly `Error`; logs raw error via `reportError()` | `lib/supabase/errors.ts` |
+| `FALLBACK_MESSAGE` | constant | Exported fallback string `"Something went wrong. Please try again."` used when no specific error message applies | `lib/supabase/errors.ts` |
 
 ## Hooks (P0 — Shipped)
 
 | Hook | Type | Calls | Description | File |
 |------|------|-------|-------------|------|
-| `useProfile()` | query | `get_my_profile` | Fetches current user profile + org roles; includes runtime shape guard (`isProfileRaw`); transforms snake_case RPC response to camelCase `Profile` type | `lib/hooks/use-profile.ts` |
+| `useProfile()` | query | `get_my_profile` | Fetches current user profile + org roles; explicit `staleTime: CACHE_TIERS.STANDARD`; runtime shape guard (`isProfileRaw`) reports unexpected shapes via `reportError()` + throws `FALLBACK_MESSAGE`; transforms snake_case RPC response to camelCase `Profile` type | `lib/hooks/use-profile.ts` |
 | `useUpdateProfile()` | mutation | `update_my_profile` | Updates `firstName`, `lastName`, `avatarUrl`, `timezone`; pass `null` to clear a field (maps to `p_clear_*` RPC params); invalidates profile cache on success | `lib/hooks/use-profile.ts` |
 | `useAppSettings()` | query | `get_app_settings` | Fetches global app settings as `AppSettingRow[]`; uses `CACHE_TIERS.STABLE` stale time | `lib/hooks/use-app-settings.ts` |
 | `useUpsertAppSetting()` | mutation | `upsert_app_setting` | Creates or updates a global setting with optional `description`; app admin only (enforced by RPC explicit check); invalidates settings cache on success | `lib/hooks/use-app-settings.ts` |

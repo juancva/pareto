@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-15
+> Last updated: 2026-03-15 (review fixes: constraint, RPC security, trigger hardening)
 
 ## What This App Does
 
@@ -31,7 +31,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Browser tools (Chrome DevTools MCP for debugging) | Active | `.mcp.json` |
 | `.env.example` sync hook (auto-syncs with `.env.local`) | Active | `.claude/settings.json` |
 | Supabase local development (CLI, migrations, seed, type generation) | Active | [`docs/operations-sop/local-setup.md`](../operations-sop/local-setup.md) |
-| Blueprint master plan (43-task, 10-phase executable spec, Phase 0 complete) | Active | [`agent-os/specs/blueprint-master/plan.md`](../../agent-os/specs/blueprint-master/plan.md) |
+| Blueprint master plan (48-task, 16-phase executable spec, Phase 0+1A complete) | Active | [`agent-os/specs/blueprint-master/plan.md`](../../agent-os/specs/blueprint-master/plan.md) |
 | Core DB tables (organizations, profiles, roles, user_roles, app_settings) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Organization-scoped RLS with two-tier role system | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Audit triggers (set_updated_at, set_audit_user, auto_create_profile, protect_profile_fields) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
@@ -55,7 +55,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | `organizations` | Top-level organizational unit. Name, slug, timezone. |
 | `profiles` | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, role (app-level: admin/standard), organization_id, is_active, onboarding_completed_at. Auto-created on signup via trigger. |
 | `roles` | Global role definitions with slug: `owner`, `admin`, `member`. |
-| `user_roles` | Junction table assigning org-level roles to users within an organization (user_id, role_id, organization_id). |
+| `user_roles` | Junction table assigning org-level roles to users within an organization (user_id, role_id, organization_id). UNIQUE on all three columns — same role may be held in different organizations. |
 | `app_settings` | Global key-value config store (key, value, description). |
 | `system_logs` | Append-only structured debug/error log. No audit fields. App-admin-only read via RLS. |
 
@@ -87,9 +87,9 @@ No known bugs.
 
 | Description | Severity | Linear | Planned |
 |-------------|----------|--------|---------|
-| Auth forms show raw SDK errors instead of user-friendly messages | should-fix | — | Phase 1C |
+| Auth forms show raw SDK errors instead of user-friendly messages | should-fix | — | Phase 1C (Essential UX) |
 | No form validation library (Zod + react-hook-form) | should-fix | — | Phase 1A |
 | No test runner configured (Vitest + Playwright) | should-fix | [PKO-15](https://linear.app/pko/issue/PKO-15) | Phase 1B |
 | No CI/CD pipeline | nice-to-have | — | Backlog |
-| No email templates (React Email + Resend) | should-fix | [PKO-20](https://linear.app/pko/issue/PKO-20) | Phase 1C |
+| No email templates (React Email + Resend) | should-fix | [PKO-20](https://linear.app/pko/issue/PKO-20) | Phase 2A (Email + Notifications) |
 | Wire `reportError()` to call `log_event()` as server-side fallback | nice-to-have | — | Phase 1B |

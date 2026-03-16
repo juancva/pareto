@@ -21,10 +21,10 @@ ON CONFLICT (slug) DO NOTHING;
 
 -- ===== 3. DEFAULT APP SETTINGS (global) =====
 
-INSERT INTO app_settings (key, value, description)
+INSERT INTO app_settings (key, value, description, value_type, is_public)
 VALUES
-  ('app_name',      '"Blueprint"'::jsonb,          'Application display name'),
-  ('support_email', '"support@example.com"'::jsonb, 'Support contact email')
+  ('app_name',      '"Blueprint"'::jsonb,          'Application display name',  'string', true),
+  ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', false)
 ON CONFLICT (key) DO NOTHING;
 
 -- ===== 4. TEST USERS =====

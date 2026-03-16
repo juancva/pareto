@@ -192,14 +192,18 @@ CREATE POLICY "user_roles_delete" ON user_roles
   );
 
 -- ============================================================
--- app_settings — global table, all authenticated can read,
--- app admin only for writes
+-- app_settings — global table, public settings readable by
+-- anon + authenticated, all settings readable by admin.
 -- No DELETE policy (soft delete via UPDATE)
 -- ============================================================
 
-CREATE POLICY "app_settings_select" ON app_settings
+CREATE POLICY "app_settings_select_public" ON app_settings
+  FOR SELECT TO anon, authenticated
+  USING (is_public = true AND deleted_at IS NULL);
+
+CREATE POLICY "app_settings_select_admin" ON app_settings
   FOR SELECT TO authenticated
-  USING (deleted_at IS NULL);
+  USING ((SELECT public.is_admin()) AND deleted_at IS NULL);
 
 -- INSERT/UPDATE parity: app admin only
 CREATE POLICY "app_settings_insert" ON app_settings
@@ -275,7 +279,8 @@ CREATE TRIGGER protect_profile_fields
 -- DROP POLICY IF EXISTS "user_roles_insert" ON user_roles;
 -- DROP POLICY IF EXISTS "user_roles_update" ON user_roles;
 -- DROP POLICY IF EXISTS "user_roles_delete" ON user_roles;
--- DROP POLICY IF EXISTS "app_settings_select" ON app_settings;
+-- DROP POLICY IF EXISTS "app_settings_select_public" ON app_settings;
+-- DROP POLICY IF EXISTS "app_settings_select_admin" ON app_settings;
 -- DROP POLICY IF EXISTS "app_settings_insert" ON app_settings;
 -- DROP POLICY IF EXISTS "app_settings_update" ON app_settings;
 -- ALTER TABLE profiles DISABLE ROW LEVEL SECURITY;

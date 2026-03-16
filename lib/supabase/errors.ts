@@ -11,7 +11,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   PGRST301: "Connection to the database timed out. Please try again.",
 };
 
-const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
+export const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
 
 /** Maps a PostgREST error to a user-friendly Error, logging the raw error via observability. */
 export function toAppError(error: PostgrestError): Error {

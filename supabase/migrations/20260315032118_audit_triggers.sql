@@ -47,6 +47,8 @@ COMMENT ON FUNCTION set_audit_user() IS 'Auto-populate created_by/updated_by fro
 -- ============================================================
 CREATE OR REPLACE FUNCTION auto_create_profile()
 RETURNS TRIGGER AS $$
+DECLARE
+  v_member_role_id uuid;
 BEGIN
   INSERT INTO public.profiles (id, email, first_name, role, created_by, updated_by)
   VALUES (
@@ -57,6 +59,15 @@ BEGIN
     NEW.id,
     NEW.id
   );
+
+  -- Auto-assign default 'member' role in user_roles (app-level, no org yet)
+  SELECT id INTO v_member_role_id FROM public.roles WHERE slug = 'member' AND deleted_at IS NULL;
+
+  IF v_member_role_id IS NOT NULL THEN
+    INSERT INTO public.user_roles (user_id, role_id, created_by, updated_by)
+    VALUES (NEW.id, v_member_role_id, NEW.id, NEW.id);
+  END IF;
+
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_temp, pg_catalog, public;

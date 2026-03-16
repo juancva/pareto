@@ -8,4 +8,6 @@ export const CACHE_TIERS = {
   STANDARD: 60 * 1000,
   /** Slow-changing: settings, feature flags, lookups */
   STABLE: 5 * 60 * 1000,
+  /** Garbage collection: how long inactive queries stay in memory */
+  GC: 10 * 60 * 1000,
 } as const;

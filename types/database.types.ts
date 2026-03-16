@@ -42,10 +42,12 @@ export type Database = {
           deleted_by: string | null
           description: string | null
           id: string
+          is_public: boolean
           key: string
           updated_at: string
           updated_by: string | null
           value: Json
+          value_type: string
         }
         Insert: {
           created_at?: string
@@ -54,10 +56,12 @@ export type Database = {
           deleted_by?: string | null
           description?: string | null
           id?: string
+          is_public?: boolean
           key: string
           updated_at?: string
           updated_by?: string | null
           value: Json
+          value_type?: string
         }
         Update: {
           created_at?: string
@@ -66,10 +70,12 @@ export type Database = {
           deleted_by?: string | null
           description?: string | null
           id?: string
+          is_public?: boolean
           key?: string
           updated_at?: string
           updated_by?: string | null
           value?: Json
+          value_type?: string
         }
         Relationships: []
       }
@@ -117,6 +123,8 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           created_by: string | null
+          deactivated_at: string | null
+          deactivated_by: string | null
           deleted_at: string | null
           deleted_by: string | null
           email: string
@@ -135,6 +143,8 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           created_by?: string | null
+          deactivated_at?: string | null
+          deactivated_by?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
           email: string
@@ -153,6 +163,8 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           created_by?: string | null
+          deactivated_at?: string | null
+          deactivated_by?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
           email?: string
@@ -336,16 +348,32 @@ export type Database = {
       get_app_settings: {
         Args: never
         Returns: {
+          description: string
+          key: string
+          value: Json
+        }[]
+      }
+      get_my_organization_id: { Args: never; Returns: string }
+      get_my_profile: { Args: never; Returns: Json }
+      get_organization_members: {
+        Args: { p_org_id: string; p_page?: number; p_search?: string }
+        Returns: Json
+      }
+      get_public_app_settings: {
+        Args: never
+        Returns: {
           created_at: string
           created_by: string | null
           deleted_at: string | null
           deleted_by: string | null
           description: string | null
           id: string
+          is_public: boolean
           key: string
           updated_at: string
           updated_by: string | null
           value: Json
+          value_type: string
         }[]
         SetofOptions: {
           from: "*"
@@ -353,12 +381,6 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
-      }
-      get_my_organization_id: { Args: never; Returns: string }
-      get_my_profile: { Args: never; Returns: Json }
-      get_organization_members: {
-        Args: { p_org_id: string; p_page?: number; p_search?: string }
-        Returns: Json
       }
       hypopg: { Args: never; Returns: Record<string, unknown>[] }
       hypopg_create_index: {
@@ -418,27 +440,59 @@ export type Database = {
         }
         Returns: Json
       }
-      upsert_app_setting: {
-        Args: { p_description?: string; p_key: string; p_value: Json }
-        Returns: {
-          created_at: string
-          created_by: string | null
-          deleted_at: string | null
-          deleted_by: string | null
-          description: string | null
-          id: string
-          key: string
-          updated_at: string
-          updated_by: string | null
-          value: Json
-        }
-        SetofOptions: {
-          from: "*"
-          to: "app_settings"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
+      upsert_app_setting:
+        | {
+            Args: { p_description?: string; p_key: string; p_value: Json }
+            Returns: {
+              created_at: string
+              created_by: string | null
+              deleted_at: string | null
+              deleted_by: string | null
+              description: string | null
+              id: string
+              is_public: boolean
+              key: string
+              updated_at: string
+              updated_by: string | null
+              value: Json
+              value_type: string
+            }
+            SetofOptions: {
+              from: "*"
+              to: "app_settings"
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
+        | {
+            Args: {
+              p_description?: string
+              p_is_public?: boolean
+              p_key: string
+              p_value: Json
+              p_value_type?: string
+            }
+            Returns: {
+              created_at: string
+              created_by: string | null
+              deleted_at: string | null
+              deleted_by: string | null
+              description: string | null
+              id: string
+              is_public: boolean
+              key: string
+              updated_at: string
+              updated_by: string | null
+              value: Json
+              value_type: string
+            }
+            SetofOptions: {
+              from: "*"
+              to: "app_settings"
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
     }
     Enums: {
       [_ in never]: never

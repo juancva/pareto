@@ -45,7 +45,7 @@ END $$;
 | `organizations` | Top-level organizational unit for multi-tenancy (name, slug, timezone) | P0 | Shipped |
 | `profiles` | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, role (app-level), organization_id, is_active, onboarding_completed_at. Auto-created on signup via trigger. | P0 | Shipped |
 | `roles` | Global role definitions with slug identifier: `owner`, `admin`, `member`. No per-org scoping. | P0 | Shipped |
-| `user_roles` | Junction table assigning roles to users within an organization (user_id, role_id, organization_id). | P0 | Shipped |
+| `user_roles` | Junction table assigning roles to users within an organization (user_id, role_id, organization_id). UNIQUE constraint includes all three columns — a user may hold the same role in different organizations. | P0 | Shipped |
 | `app_settings` | Global key-value config store (key, value, description). No per-org scoping. | P0 | Shipped |
 | `system_logs` | Structured server-side debug/error logs. Append-only. | P0 | Shipped |
 | `system_events` | Immutable event log: who did what, when, to what entity | P1 | Pending |
@@ -95,11 +95,13 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 | `set_updated_at()` | BEFORE UPDATE | All 5 core tables | Sets `updated_at = now()` |
 | `set_audit_user()` | BEFORE INSERT OR UPDATE | All 5 core tables | Populates `created_by`/`updated_by` from `auth.uid()` |
 | `auto_create_profile()` | AFTER INSERT on `auth.users` | Creates row in `profiles` | SECURITY DEFINER — see decision below. Inserts `email` from `auth.users`, `first_name` from `raw_user_meta_data->>'first_name'` (if provided), `role = 'standard'`, and sets `created_by`/`updated_by = NEW.id`. |
-| `protect_profile_fields()` | BEFORE UPDATE on `profiles` | `profiles` | Prevents users from modifying `role`, `organization_id`, `is_active`, or `onboarding_completed_at` via direct PostgREST UPDATE. `service_role` is exempt for admin operations. |
+| `protect_profile_fields()` | BEFORE UPDATE on `profiles` | `profiles` | Prevents users from modifying `role`, `organization_id`, `is_active`, `onboarding_completed_at`, `deleted_at`, or `deleted_by` via direct PostgREST UPDATE. `service_role` is exempt for admin operations. |
 
 **Why `auto_create_profile` is SECURITY DEFINER:** During the Supabase signup flow, `auth.uid()` may not be available in the trigger context. The function sets `created_by` and `updated_by` explicitly to `NEW.id` (the new user's ID) rather than relying on `auth.uid()`.
 
 **Why `set_audit_user` uses COALESCE:** `COALESCE(NEW.created_by, auth.uid())` allows SECURITY DEFINER functions (like `auto_create_profile`) to pre-populate `created_by` before the trigger fires. Without COALESCE, the trigger would always overwrite the explicitly set value with the result of `auth.uid()` — which may be NULL in system contexts.
+
+**`set_audit_user` caches `auth.uid()`:** The function captures `auth.uid()` into a local variable at the start (`v_uid uuid := (SELECT auth.uid())`), then references `v_uid` for both `created_by` and `updated_by`. This avoids two separate `auth.uid()` calls per trigger invocation on INSERT.
 
 **Naming convention:** See `agent-os/standards/database/trigger-naming.md` for trigger naming patterns and taxonomy.
 
@@ -122,15 +124,15 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent sea
 | Function | Type | Auth | Purpose |
 |----------|------|------|---------|
 | `get_my_profile()` | STABLE | INVOKER | Returns current user profile + org role slugs array; raises `28000` if unauthenticated |
-| `update_my_profile(first_name, last_name, avatar_url, timezone, clear_first_name, clear_last_name, clear_avatar_url, clear_timezone)` | VOLATILE | INVOKER | Updates own profile; non-NULL sets value, `p_clear_*=true` sets NULL; validates URL (https://) + name lengths (2-100 chars); returns updated profile |
-| `get_app_settings()` | STABLE | INVOKER | Returns all global app settings |
-| `upsert_app_setting(key, value, description)` | VOLATILE | **DEFINER** | Inserts or updates a global setting; validates key format; app-admin-only via explicit `is_admin()` check |
-| `get_organization_members(org_id, page, search)` | STABLE | **DEFINER** | Paginated org member list with roles; single-query `COUNT(*) OVER()`; escapes ILIKE wildcards; org-admin-only via `is_org_admin(p_org_id)` |
-| `assign_role(user_id, role_slug, org_id)` | VOLATILE | **DEFINER** | Assigns a role to a user in an org; verifies user belongs to org; reactivates soft-deleted assignment if found; org-admin-only |
-| `revoke_role(user_id, role_slug, org_id)` | VOLATILE | **DEFINER** | Soft-deletes a role assignment; org-admin-only |
+| `update_my_profile(first_name, last_name, avatar_url, timezone, clear_first_name, clear_last_name, clear_avatar_url, clear_timezone)` | VOLATILE | INVOKER | Updates own profile; empty/whitespace strings treated as NULL (triggers clear); non-NULL sets value, `p_clear_*=true` sets NULL; validates URL (https://) + name lengths (2-100 chars); returns updated profile |
+| `get_app_settings()` | STABLE | INVOKER | Returns global app settings as `TABLE(key, value, description)` — audit fields excluded |
+| `upsert_app_setting(key, value, description)` | VOLATILE | **DEFINER** | Inserts or updates a global setting; validates key format; ON CONFLICT clears `deleted_at`/`deleted_by` to resurrect soft-deleted settings; app-admin-only via explicit `is_admin()` check |
+| `get_organization_members(org_id, page, search)` | STABLE | **DEFINER** | Paginated org member list with roles; `COUNT(*) OVER()` for single-query totals; roles aggregated via `LEFT JOIN LATERAL` (avoids correlated subquery per row); escapes ILIKE wildcards; org-admin-only via `is_org_admin(p_org_id)` |
+| `assign_role(user_id, role_slug, org_id)` | VOLATILE | **DEFINER** | Assigns a role to a user in an org; normalizes slug to lowercase; owner-only restriction for assigning `owner` role; idempotent (returns existing if active duplicate); race condition guard via `unique_violation` handler; reactivates soft-deleted assignment if found; org-admin-only |
+| `revoke_role(user_id, role_slug, org_id)` | VOLATILE | **DEFINER** | Soft-deletes a role assignment; normalizes slug to lowercase; owner-only restriction for revoking `owner` role (parity with `assign_role`); org-admin-only |
 | `log_event(level, source, message, context)` | VOLATILE | **DEFINER** | Inserts structured log entry bypassing RLS |
 
-`log_event` is SECURITY DEFINER because `system_logs` has no INSERT policy — all writes must go through this function. It is granted to `authenticated` and `service_role` (anon grant was removed to prevent unauthenticated log injection).
+`log_event` is SECURITY DEFINER because `system_logs` has no INSERT policy — all writes must go through this function. It is granted to `service_role` only — the `authenticated` grant was revoked to prevent arbitrary users from injecting log entries. Input validation: level must be one of `error`/`warn`/`info`/`debug`; source truncated to 255 chars, message to 4 096 chars, context rejected if >64 KB.
 
 ### Pending (P1)
 
@@ -168,7 +170,7 @@ Business logic in an INSERT policy must also appear in the corresponding UPDATE 
 
 | Table | SELECT | INSERT | UPDATE | DELETE |
 |-------|--------|--------|--------|--------|
-| `profiles` | Own profile OR same-org members | None (trigger-created) | Own profile only | None (soft delete) |
+| `profiles` | Own profile OR same-org members (org must be non-NULL) | None (trigger-created) | Own profile only (non-deleted) | None (soft delete) |
 | `organizations` | Own org only | None (future feature) | Org admins only | None (soft delete) |
 | `roles` | All authenticated (global) | App admin only | App admin only | None (soft delete) |
 | `user_roles` | Same-org members | Org admin only | Org admin only | Org admin only |

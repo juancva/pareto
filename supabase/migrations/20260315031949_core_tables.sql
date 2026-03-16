@@ -41,6 +41,8 @@ CREATE TABLE profiles (
   role                    text        NOT NULL DEFAULT 'standard' CHECK (role IN ('admin', 'standard')),
   is_active               boolean     NOT NULL DEFAULT true,
   onboarding_completed_at timestamptz,
+  deactivated_at          timestamptz,
+  deactivated_by          uuid        REFERENCES auth.users(id) ON DELETE SET NULL,
 
   -- audit fields
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -106,10 +108,12 @@ CREATE INDEX idx_user_roles_organization_user ON user_roles(organization_id, use
 -- 5. app_settings — global key-value configuration
 -- ============================================================
 CREATE TABLE app_settings (
-  id          uuid  PRIMARY KEY DEFAULT gen_random_uuid(),
-  key         text  NOT NULL UNIQUE,
-  value       jsonb NOT NULL,
+  id          uuid    PRIMARY KEY DEFAULT gen_random_uuid(),
+  key         text    NOT NULL UNIQUE,
+  value       jsonb   NOT NULL,
   description text,
+  value_type  text    NOT NULL DEFAULT 'string' CHECK (value_type IN ('string', 'integer', 'boolean', 'json')),
+  is_public   boolean NOT NULL DEFAULT false,
 
   -- audit fields
   created_at timestamptz NOT NULL DEFAULT now(),

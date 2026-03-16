@@ -95,6 +95,21 @@ files:
     priority: medium
     status: active
     tech: [supabase]
+  - path: decisions/0014-system-logging-service-role-only.md
+    context: "Load when modifying log_event(), system_logs RLS, or adding new log producers. ADR 0014: log_event restricted to service_role."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0015-role-hierarchy-owner-only-escalation.md
+    context: "Load when modifying assign_role(), revoke_role(), or owner-level permissions. ADR 0015: only owners can assign/revoke owner role."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0016-revoke-role-owner-only-parity.md
+    context: "Load when modifying assign_role, revoke_role, or role escalation logic in user_roles. ADR 0016: revoke_role owner-only parity with assign_role."
+    priority: medium
+    status: active
+    tech: [supabase]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."

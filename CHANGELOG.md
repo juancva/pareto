@@ -10,6 +10,9 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Changed
+- Restructured master plan from 10 phases to 16 focused phases, reordered by "what makes the boilerplate forkable fastest". Key changes: split old 1C (Core Features) into 1C (Essential UX) + 1D (Admin + Audit), moved Stripe to Phase 4A (last), moved AI to Phase 4B, dissolved old 1D (Stripe + File Uploads — files moved to 2B, Stripe to 4A), split old 3B (13 tasks) into 3D (UI Library) + 3E (Integrations). Total: 48 tasks across 16 phases.
+
 ### Added
 - 5 new agent-os standards imported from medprosshare production learnings: `database/trigger-naming`, `database/function-security`, `frontend/form-submission-patterns`, `global/mocking-strategy`, `global/testing-file-organization`
 - Enhanced `supabase/edge-function-design` with Client-Side Auth Pattern (`invokeEdgeFunction` helper)
