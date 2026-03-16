@@ -21,14 +21,15 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 | Helper | Type | Description | File |
 |--------|------|-------------|------|
 | `toAppError(error)` | utility | Maps a `PostgrestError` to a user-friendly `Error`; logs unexpected codes via `reportError()` | `lib/supabase/errors.ts` |
-| `toAuthError(error)` | utility | Maps a Supabase `AuthError` to a user-friendly `Error` using `AUTH_ERROR_MESSAGES` map; logs unexpected auth codes via `reportError()`; used in all auth form components | `lib/supabase/errors.ts` |
+| `toAuthError(error)` | utility | Maps a Supabase `AuthError` to a user-friendly `Error` using `AUTH_ERROR_MESSAGES` map; logs unexpected auth codes via `reportError()`; internal to `handleAuthError` | `lib/supabase/errors.ts` |
+| `handleAuthError(err)` | utility | Single catch-block handler for auth form errors; uses SDK `isAuthError()` discriminant to route to `toAuthError()` or `reportError()` + fallback; returns user-friendly string; SSoT for all four auth forms | `lib/supabase/errors.ts` |
 | `FALLBACK_MESSAGE` | constant | Exported fallback string `"Something went wrong. Please try again."` used by both `toAppError` and `toAuthError` when no specific message applies | `lib/supabase/errors.ts` |
 
 ## Hooks (P0 — Shipped)
 
 | Hook | Type | Calls | Description | File |
 |------|------|-------|-------------|------|
-| `useProfile()` | query | `get_my_profile` | Fetches current user profile + org roles; explicit `staleTime: CACHE_TIERS.STANDARD`; runtime shape guard (`isProfileRaw`) reports unexpected shapes via `reportError()` + throws `FALLBACK_MESSAGE`; transforms snake_case RPC response to camelCase `Profile` type | `lib/hooks/use-profile.ts` |
+| `useProfile()` | query | `get_my_profile` | Fetches current user profile + org roles; `staleTime: CACHE_TIERS.STABLE`; runtime shape guard (`isProfileRaw`) reports unexpected shapes via `reportError()` + throws `FALLBACK_MESSAGE`; transforms snake_case RPC response to camelCase `Profile` type | `lib/hooks/use-profile.ts` |
 | `useUpdateProfile()` | mutation | `update_my_profile` | Updates `firstName`, `lastName`, `avatarUrl`, `timezone`; pass `null` to clear a field (maps to `p_clear_*` RPC params); invalidates profile cache on success | `lib/hooks/use-profile.ts` |
 | `useAppSettings()` | query | `get_app_settings` | Fetches global app settings as `AppSettingRow[]`; uses `CACHE_TIERS.STABLE` stale time | `lib/hooks/use-app-settings.ts` |
 | `usePublicAppSettings()` | query | `get_public_app_settings` | Fetches public app settings (`is_public = true`); uses `CACHE_TIERS.STABLE` stale time; anonymous-safe | `lib/hooks/use-app-settings.ts` |
