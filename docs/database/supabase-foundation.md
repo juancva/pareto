@@ -48,7 +48,7 @@ END $$;
 | `roles` | Global role definitions with slug identifier: `owner`, `admin`, `member`. No per-org scoping. | P0 | Shipped |
 | `user_roles` | Junction table assigning roles to users within an organization (user_id, role_id, organization_id). UNIQUE constraint includes all three columns — a user may hold the same role in different organizations. | P0 | Shipped |
 | `app_settings` | Global key-value config store (key, value, value_type, description, is_public). No per-org scoping. `value_type` CHECK constraint: 'string'\|'integer'\|'boolean'\|'json'. `is_public` controls anonymous access. | P0 | Shipped |
-| `system_logs` | Structured server-side debug/error logs. Append-only. `FORCE ROW LEVEL SECURITY` applied — prevents table owner (`postgres`) from bypassing RLS. | P0 | Shipped |
+| `system_logs` | Structured server-side debug/error logs. Append-only. `FORCE ROW LEVEL SECURITY` applied. | P0 | Shipped |
 | `system_events` | Immutable event log: who did what, when, to what entity | P1 | Pending |
 | `audit_log` | Compliance-grade change log: old/new row data per mutation | P1 | Pending |
 | `notifications` | In-app notification records with read status | P1 | Pending |
@@ -129,9 +129,9 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent sea
 | `get_app_settings()` | STABLE | INVOKER | Returns global app settings as `TABLE(key text, value jsonb, description text)` — audit fields and `is_public`/`value_type` columns excluded; requires authenticated |
 | `get_public_app_settings()` | STABLE | INVOKER | Returns public settings (`is_public = true`) as `TABLE(key text, value jsonb, description text)`; granted to anon + authenticated |
 | `upsert_app_setting(key, value, description, value_type, is_public)` | VOLATILE | **DEFINER** | Inserts or updates a global setting; accepts `p_value_type` and `p_is_public` params; validates key format; ON CONFLICT clears `deleted_at`/`deleted_by` to resurrect soft-deleted settings; app-admin-only via explicit `is_admin()` check |
-| `get_organization_members(org_id, page, search)` | STABLE | **DEFINER** | Paginated org member list with roles; SECURITY DEFINER required — INVOKER breaks multi-org because user_roles RLS filters by caller's org, not `p_org_id`; filters out deactivated profiles (`deactivated_at IS NULL`) and deleted profiles; `COUNT(*) OVER()` for single-query totals; roles aggregated via correlated subquery per row; escapes ILIKE wildcards; org-admin-only via explicit `is_org_admin(p_org_id)` check |
-| `assign_role(user_id, role_slug, org_id)` | VOLATILE | **DEFINER** | Assigns a role to a user in an org; normalizes slug to lowercase; owner-only restriction for assigning `owner` role; idempotent (returns existing if active duplicate); race condition guard via `unique_violation` handler; reactivates soft-deleted assignment if found; org-admin-only |
-| `revoke_role(user_id, role_slug, org_id)` | VOLATILE | **DEFINER** | Soft-deletes a role assignment; normalizes slug to lowercase; owner-only restriction for revoking `owner` role (parity with `assign_role`); last-owner guard prevents orphaning org; org-admin-only |
+| `get_organization_members(org_id, page, search)` | STABLE | **DEFINER** | Paginated org member list with roles; SECURITY DEFINER required — INVOKER breaks multi-org because user_roles RLS filters by caller's org, not `p_org_id`; cross-org guard: caller's `get_my_organization_id()` must equal `p_org_id` before `is_org_admin()` check; filters out deactivated profiles (`deactivated_at IS NULL`) and deleted profiles; `COUNT(*) OVER()` for single-query totals; roles aggregated via correlated subquery per row; escapes ILIKE wildcards |
+| `assign_role(user_id, role_slug, org_id)` | VOLATILE | **DEFINER** | Assigns a role to a user in an org; normalizes slug to lowercase; cross-org guard: caller's `get_my_organization_id()` must equal `p_org_id`; owner-only restriction for assigning `owner` role; idempotent (returns existing if active duplicate); race condition guard via `unique_violation` handler; reactivates soft-deleted assignment if found; org-admin-only |
+| `revoke_role(user_id, role_slug, org_id)` | VOLATILE | **DEFINER** | Soft-deletes a role assignment; normalizes slug to lowercase; cross-org guard: caller's `get_my_organization_id()` must equal `p_org_id`; self-revocation guard: admins/owners cannot revoke their own admin or owner role; owner-only restriction for revoking `owner` role; last-owner guard prevents orphaning org; org-admin-only |
 | `log_event(level, source, message, context)` | VOLATILE | **DEFINER** | Inserts structured log entry bypassing RLS |
 
 `log_event` is SECURITY DEFINER because `system_logs` has no INSERT policy — all writes must go through this function. It is granted to `service_role` only — the `authenticated` grant was revoked to prevent arbitrary users from injecting log entries. Input validation: level must be one of `error`/`warn`/`info`/`debug`; source truncated to 255 chars, message to 4 096 chars, context rejected if >64 KB.
@@ -157,6 +157,20 @@ All three helpers are `STABLE SECURITY DEFINER` with restricted `search_path` fo
 | `get_my_organization_id()` | `uuid` | Reads `profiles.organization_id` for the current user — used in RLS policies for org isolation |
 | `is_admin()` | `boolean` | Checks if current user has app-level admin role (`profiles.role = 'admin'`) — used for admin-only policies on global tables (roles, app_settings, system_logs) |
 | `is_org_admin(p_org_id)` | `boolean` | Checks if current user has `admin` or `owner` org-level role in the given organization (via `user_roles` + `roles` join) — used for org-scoped admin policies |
+
+### FORCE ROW LEVEL SECURITY
+
+All 5 core tables have `FORCE ROW LEVEL SECURITY` applied (round 7). This ensures the table owner (`postgres`) also obeys RLS policies — without it, direct `postgres`-role connections (migrations, seeds, psql) bypass RLS silently.
+
+```sql
+ALTER TABLE public.profiles      FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.organizations FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.roles         FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.user_roles    FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.app_settings  FORCE ROW LEVEL SECURITY;
+```
+
+`system_logs` had this applied in round 6 (it has no INSERT policy — all writes go through `log_event()` RPC).
 
 ### Organization isolation pattern
 
