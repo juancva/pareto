@@ -1,3 +1,4 @@
+import { isAuthError } from "@supabase/supabase-js";
 import type { AuthError, PostgrestError } from "@supabase/supabase-js";
 import { reportError } from "@/lib/observability";
 
@@ -54,8 +55,8 @@ export function toAuthError(error: AuthError): Error {
 
 /** Handles unknown errors from auth operations. Use in catch blocks to avoid unsafe casts. */
 export function handleAuthError(err: unknown): string {
-  if (err instanceof Error && "__isAuthError" in err) {
-    return toAuthError(err as unknown as AuthError).message;
+  if (isAuthError(err)) {
+    return toAuthError(err).message;
   }
   reportError(err instanceof Error ? err : new Error(String(err)));
   return FALLBACK_MESSAGE;
