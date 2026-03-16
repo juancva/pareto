@@ -37,10 +37,10 @@ export function PasswordForm() {
     strengthScore <= 1
       ? "bg-destructive"
       : strengthScore <= 2
-        ? "bg-yellow-500"
+        ? "bg-primary/40"
         : strengthScore <= 3
-          ? "bg-blue-500"
-          : "bg-green-500";
+          ? "bg-primary/60"
+          : "bg-primary";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +106,7 @@ export function PasswordForm() {
               {strengthRules.map((rule) => (
                 <li
                   key={rule.label}
-                  className={`text-xs ${rule.met ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}`}
+                  className={`text-xs ${rule.met ? "text-primary" : "text-muted-foreground"}`}
                 >
                   {rule.met ? "✓" : "○"} {rule.label}
                 </li>

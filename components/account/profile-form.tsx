@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useUpdateProfile } from "@/lib/hooks/use-profile";
-import { uploadAvatar, removeAvatar } from "@/lib/storage/avatars";
+import { uploadAvatar } from "@/lib/storage/avatars";
 import { toAppError } from "@/lib/supabase/errors";
 import { reportError } from "@/lib/observability";
 
@@ -77,11 +77,9 @@ export function ProfileForm({
       setCurrentAvatarUrl(`${publicUrl}?t=${Date.now()}`);
       toast.success("Avatar updated.");
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Failed to upload avatar.";
-      setAvatarError(message);
+      setAvatarError("Failed to upload avatar. Please try again.");
       reportError(
-        err instanceof Error ? err : new Error(message),
+        err instanceof Error ? err : new Error("Avatar upload failed"),
         { userId, fileName: file.name },
       );
     } finally {
@@ -94,16 +92,14 @@ export function ProfileForm({
     setIsUploading(true);
 
     try {
-      await removeAvatar(userId);
+      // Avatar file is preserved in storage; removal only clears the profile reference.
       await updateProfile.mutateAsync({ avatarUrl: null });
       setCurrentAvatarUrl(null);
       toast.success("Avatar removed.");
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Failed to remove avatar.";
-      setAvatarError(message);
+      setAvatarError("Failed to remove avatar. Please try again.");
       reportError(
-        err instanceof Error ? err : new Error(message),
+        err instanceof Error ? err : new Error("Avatar remove failed"),
         { userId },
       );
     } finally {
@@ -128,6 +124,8 @@ export function ProfileForm({
     }
 
     try {
+      // Only firstName/lastName — avatarUrl is updated separately via handleAvatarUpload.
+      // The hook treats undefined as "keep existing" and null as "clear to NULL".
       await updateProfile.mutateAsync({
         firstName: parsed.data.firstName,
         lastName: parsed.data.lastName,
