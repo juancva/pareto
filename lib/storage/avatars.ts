@@ -14,7 +14,7 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   const compressed = await imageCompression(file, {
     maxSizeMB: MAX_SIZE_MB,
     maxWidthOrHeight: MAX_DIMENSION,
-    useWebWorker: false,
+    useWebWorker: true,
     fileType: "image/webp",
   });
 
