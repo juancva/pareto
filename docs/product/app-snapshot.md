@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-16 (round 7: auth error handling SSoT via handleAuthError, isLoading guard on auth forms, aria-describedby on login/signup, useProfile staleTime → STABLE, ReactQueryDevtools bundle gating, emailRedirectTo on forgot-password)
+> Last updated: 2026-03-15 (round 6: FORCE RLS on system_logs, RETURNS TABLE narrowing, get_organization_members SECURITY DEFINER restored, moddatetime removed, trigger search_path hardened, TRIM on update_my_profile)
 
 ## What This App Does
 
@@ -87,6 +87,7 @@ No known bugs.
 
 | Description | Severity | Linear | Planned |
 |-------------|----------|--------|---------|
+| Auth forms show raw SDK errors instead of user-friendly messages | should-fix | — | Phase 1C (Essential UX) |
 | No form validation library (Zod + react-hook-form) | should-fix | — | Phase 1A |
 | No test runner configured (Vitest + Playwright) | should-fix | [PKO-15](https://linear.app/pko/issue/PKO-15) | Phase 1B |
 | No CI/CD pipeline | nice-to-have | — | Backlog |

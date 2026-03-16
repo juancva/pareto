@@ -10,19 +10,6 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
-### Changed
-- Auth error handling consolidated to `handleAuthError()` SSoT in `lib/supabase/errors.ts` — all four auth forms use SDK `isAuthError()` discriminant instead of manual `__isAuthError` checks
-- Auth forms (`login`, `sign-up`, `forgot-password`, `update-password`) hardened: `isLoading` guard prevents double-submit, `aria-describedby` wires inputs to error messages for screen readers
-- `useProfile` staleTime upgraded from `CACHE_TIERS.STANDARD` to `CACHE_TIERS.STABLE` (profile data changes rarely)
-- `ReactQueryDevtools` now loaded conditionally (dev-only, lazy `next/dynamic`) to keep production bundle clean
-- `emailRedirectTo` added to forgot-password flow to ensure correct redirect origin
-- ESLint config updated to ignore `.next/` directory; Tailwind config switched to ES module import
-
-### Fixed
-- Auth forms no longer show raw Supabase SDK error strings — user-friendly messages via `AUTH_ERROR_MESSAGES` map for all known auth error codes
-
----
-
 ### Added
 - `get_public_app_settings()` RPC — SECURITY INVOKER, returns public settings (`is_public = true`), granted to anon + authenticated
 - `app_settings` columns: `value_type` (text, CHECK: string|integer|boolean|json) and `is_public` (boolean) for granular access control

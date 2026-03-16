@@ -3,8 +3,6 @@ import { Geist } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
-import { Header } from "@/components/header/header";
-import { Footer } from "@/components/footer";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
@@ -39,11 +37,7 @@ export default function RootLayout({
               enableSystem
               disableTransitionOnChange
             >
-              <Header />
-              <div className="min-h-screen flex flex-col">
-                {children}
-                <Footer />
-              </div>
+              {children}
             </ThemeProvider>
           </QueryProvider>
         </PostHogProvider>
