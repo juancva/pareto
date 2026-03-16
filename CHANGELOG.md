@@ -12,6 +12,19 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ---
 
+## [2026-03-16-logging-security-fixes]
+
+### Changed
+- Revoked `EXECUTE` on `log_audit_event()`, `log_analytics_event()`, `log_integration_event()` from the `authenticated` role — these RPCs are now `service_role` only, matching the `log_event()` pattern.
+- Added `FORCE ROW LEVEL SECURITY` to `audit_logs`, `analytics_events`, `integration_logs`.
+- Hardened SELECT policies on the three logging tables to explicitly target `TO authenticated` (defense-in-depth).
+
+### Fixed
+- Route guard in `proxy.ts` now correctly preserves `returnUrl` for post-login redirect.
+- Auth forms now use `handleAuthError()` for safe `unknown` error handling in catch blocks.
+
+---
+
 ## [2026-03-15-phase1b-logging-auth-tailwind]
 
 ### Added

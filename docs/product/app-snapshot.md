@@ -47,7 +47,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 
 | Service | Purpose | Config |
 |---------|---------|--------|
-| Supabase | Auth (email/password), DB (6 tables, 9 RPCs, org-scoped RLS) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
+| Supabase | Auth (email/password), DB (9 tables, 12 RPCs, org-scoped RLS, 4 logging tables service_role-only) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
 | PostHog | Error tracking, analytics events, session replay, feature flags | `.env.local` — `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` |
 
 ## Data Model

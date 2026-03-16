@@ -49,8 +49,9 @@ END $$;
 | `user_roles` | Junction table assigning roles to users within an organization (user_id, role_id, organization_id). UNIQUE constraint includes all three columns — a user may hold the same role in different organizations. | P0 | Shipped |
 | `app_settings` | Global key-value config store (key, value, value_type, description, is_public). No per-org scoping. `value_type` CHECK constraint: 'string'\|'integer'\|'boolean'\|'json'. `is_public` controls anonymous access. | P0 | Shipped |
 | `system_logs` | Structured server-side debug/error logs. Append-only. `FORCE ROW LEVEL SECURITY` applied. | P0 | Shipped |
-| `system_events` | Immutable event log: who did what, when, to what entity | P1 | Pending |
-| `audit_log` | Compliance-grade change log: old/new row data per mutation | P1 | Pending |
+| `audit_logs` | Immutable compliance audit trail. Records user actions on entities with optional before/after JSON snapshots. Admin-only read, SECURITY DEFINER insert via `log_audit_event()`. `FORCE ROW LEVEL SECURITY` applied. | P1 | Shipped |
+| `analytics_events` | Server-side product analytics events. Supplements PostHog for DB-queryable analytics. Admin-only read, SECURITY DEFINER insert via `log_analytics_event()`. `FORCE ROW LEVEL SECURITY` applied. | P1 | Shipped |
+| `integration_logs` | Tracks inbound/outbound third-party API calls (Stripe webhooks, email sends, etc.). Admin-only read, SECURITY DEFINER insert via `log_integration_event()`. `FORCE ROW LEVEL SECURITY` applied. | P1 | Shipped |
 | `notifications` | In-app notification records with read status | P1 | Pending |
 
 ### Two-Tier Role System

@@ -12,13 +12,14 @@ TECH:
 
 ## Supabase Clients
 
-Three client variants for different execution contexts. See `agent-os/standards/supabase/client-selection.md`.
+Four client variants for different execution contexts. See `agent-os/standards/supabase/client-selection.md`.
 
 | Client | File | When to Use |
 |--------|------|-------------|
 | Browser | `lib/supabase/client.ts` | `"use client"` components. Uses `createBrowserClient()` from `@supabase/ssr`. |
 | Server | `lib/supabase/server.ts` | Server Components, Route Handlers, Server Actions. Uses `createServerClient()` with `cookies()`. Always create a new instance per function call (Fluid compute requirement). |
-| Proxy | `lib/supabase/proxy.ts` | Called by `proxy.ts` middleware only. Handles session refresh via `getClaims()` and auth gate redirect. Uses `createServerClient()` with request/response cookie bridging. |
+| Proxy | `lib/supabase/proxy.ts` | Called by `proxy.ts` middleware only. Handles session refresh via `getClaims()`, auth gate redirect (preserves `returnUrl` query param), and cookie bridging. |
+| Service | `lib/supabase/service.ts` | Server-only. Uses `SUPABASE_SERVICE_ROLE_KEY` — bypasses RLS. Exclusively for logging RPCs and future admin tasks. Never expose to browser or client components. |
 
 ## General Utilities
 
@@ -26,6 +27,7 @@ Three client variants for different execution contexts. See `agent-os/standards/
 |----------|------|-------------|
 | `cn(...inputs)` | `lib/utils.ts` | Merges CSS class names via `clsx` + `tailwind-merge`. Use for conditional Tailwind classes. |
 | `hasEnvVars` | `lib/utils.ts` | Boolean check for `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Tutorial utility -- can be removed when env is always configured. |
+| `validatePassword(password)` | `lib/auth/validate-password.ts` | Returns a user-facing error string if the password fails policy (min 8 chars, uppercase, lowercase, digit), or `null` if valid. Used in sign-up and update-password forms. |
 
 ## Observability Utilities
 

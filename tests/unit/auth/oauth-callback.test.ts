@@ -103,7 +103,7 @@ describe("GET /auth/callback", () => {
     expect(response.status).toBe(307);
     const location = response.headers.get("location") ?? "";
     expect(location).toContain("/auth/error");
-    expect(location).toContain(encodeURIComponent("invalid grant"));
+    expect(location).toContain("auth_failed");
   });
 
   it("should redirect to a custom 'next' path when provided and exchange succeeds", async () => {

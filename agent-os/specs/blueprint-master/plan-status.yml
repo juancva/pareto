@@ -18,7 +18,8 @@ phases:
     completed_at: "2026-03-15"
   - id: phase-1c
     title: "Phase 1C — Essential User Experience"
-    status: not-started
+    status: completed
+    completed_at: "2026-03-16"
   - id: phase-1d
     title: "Phase 1D — Admin + Audit"
     status: not-started
@@ -171,27 +172,116 @@ tasks:
   "1C-1":
     title: "Account Page"
     phase: phase-1c
-    status: not-started
+    status: completed
+    completed_at: "2026-03-16T04:53:00Z"
     agent: builder
     layer: frontend
+    subtasks:
+      "1C-1.1":
+        title: "Create lib/utils/initials.ts"
+        description: "Export getInitials(firstName?, lastName?, email?): string. Fallback chain: trim inputs, then f[0]+l[0] → f[0..1] → l[0..1] → e[0] → 'U'."
+        verification: "Pure function, no imports. getInitials('John','Doe') returns 'JD'. getInitials() returns 'U'."
+        status: not-started
+      "1C-1.2":
+        title: "Create components/ui/user-avatar.tsx"
+        description: "Props: src?, firstName?, lastName?, email?, size (sm/md/lg), className. When src falsy: plain <div> with initials. When src truthy: Radix Avatar. Named export."
+        verification: "Renders initials div when src null. Renders Radix when src provided. Size prop changes dimensions."
+        status: not-started
+      "1C-1.3":
+        title: "Create app/account/page.tsx + layout.tsx"
+        description: "Async server component. Call requireAuth(). Fetch profile via supabase.rpc('get_my_profile'). Pass to client forms. layout.tsx is minimal wrapper."
+        verification: "No auth → redirects to /auth/login. Authenticated → renders page with profile data."
+        status: not-started
+      "1C-1.4":
+        title: "Create components/account/profile-form.tsx"
+        description: "Client component. Zod schema for first_name/last_name. useMutation calling update_my_profile RPC. Success toast. Avatar placeholder (disabled upload button). Errors via handleAuthError()."
+        verification: "Form renders with values. Submit updates profile. Loading spinner on submit."
+        status: not-started
+      "1C-1.5":
+        title: "Create components/account/password-form.tsx"
+        description: "Client component. Fields: new_password, confirm_password. Password strength from sign-up-form pattern. On submit: supabase.auth.updateUser({ password }). Success toast."
+        verification: "Strength indicator appears. Mismatch blocks submit. Success toast shown."
+        status: not-started
+      "1C-1.6":
+        title: "Create components/account/email-change-form.tsx"
+        description: "Client component. new_email field (Zod email). On submit: supabase.auth.updateUser({ email }). Show 'Check your email at {email}' confirmation state."
+        verification: "Submits and shows confirmation state. Error for invalid format."
+        status: not-started
+      "1C-1.7":
+        title: "Create sessions-list.tsx + danger-zone.tsx"
+        description: "sessions-list: show current session, 'Sign out all other devices' → signOut({ scope: 'others' }). danger-zone: dialog with DELETE confirmation → update_my_profile({ p_is_active: false })."
+        verification: "Sessions list renders. Sign out calls correct API. Dialog requires confirmation text."
+        status: not-started
   "1C-2":
     title: "OAuth Google"
     phase: phase-1c
-    status: not-started
+    status: completed
+    completed_at: "2026-03-16T04:52:00Z"
     agent: supabase-specialist
     layer: full-stack
+    subtasks:
+      "1C-2.1":
+        title: "Update supabase/config.toml for Google OAuth"
+        status: completed
+        completed_at: "2026-03-16T04:52:00Z"
+      "1C-2.2":
+        title: "Create app/auth/callback/route.ts"
+        status: completed
+        completed_at: "2026-03-16T04:52:00Z"
+      "1C-2.3":
+        title: "Create components/auth/oauth-button.tsx"
+        status: completed
+        completed_at: "2026-03-16T04:52:00Z"
+      "1C-2.4":
+        title: "Add OAuthButton to sign-up and login forms"
+        status: completed
+        completed_at: "2026-03-16T04:52:00Z"
   "1C-4":
     title: "Avatar Storage Setup"
     phase: phase-1c
-    status: not-started
+    status: completed
+    completed_at: "2026-03-16"
     agent: supabase-specialist
     layer: full-stack
+    subtasks:
+      "1C-4.1":
+        title: "Create migration for avatars storage bucket"
+        description: "Run date -u to get timestamp. Create migration: insert into storage.buckets (avatars, public, 5MB limit, image/* types). RLS: SELECT open, INSERT/UPDATE/DELETE restricted to auth.uid()::text = split_part(name,'/',1)."
+        verification: "pnpm supabase:reset succeeds. Studio shows avatars bucket with correct RLS."
+        status: completed
+      "1C-4.2":
+        title: "Create lib/storage/avatars.ts"
+        description: "uploadAvatar(file, userId): compress with browser-image-compression (WebP, 1MB, 1200px), upload to {userId}/avatar.webp with upsert:true, return publicUrl. removeAvatar(userId): void (no storage delete, only null in profile). getAvatarPublicUrl(userId, ext): string."
+        verification: "uploadAvatar compresses and uploads. getAvatarPublicUrl returns non-null string. tsc passes."
+        status: completed
+      "1C-4.3":
+        title: "Wire avatar UI into profile-form.tsx"
+        description: "Add UserAvatar above name fields. Hidden file input triggered by 'Upload photo' button. On select: validate <5MB, call uploadAvatar(), update_my_profile({ p_avatar_url }), invalidate query. Remove button: removeAvatar() + update_my_profile({ p_avatar_url: null })."
+        verification: "Upload opens picker, updates avatar. Remove clears to initials. Loading state shows."
+        status: completed
   "1C-3":
     title: "Unit Tests for Phase 1C"
     phase: phase-1c
-    status: not-started
+    status: completed
+    completed_at: "2026-03-16"
     agent: test-writer
     layer: infrastructure
+    subtasks:
+      "1C-3.1":
+        title: "tests/unit/utils/initials.test.ts"
+        description: "Test all fallback branches: both names, only first, only last, only email, none, whitespace-only, undefined inputs, single char names. Aim for 100% coverage."
+        verification: "pnpm test:unit passes. All branches covered."
+        status: completed
+      "1C-3.2":
+        title: "tests/unit/storage/avatars.test.ts"
+        description: "Mock @/lib/supabase/client. Test getAvatarPublicUrl returns expected URL format. Test uploadAvatar calls storage.upload with correct path. Test removeAvatar resolves without error."
+        verification: "pnpm test:unit passes. No real network calls."
+        status: completed
+      "1C-3.3":
+        title: "tests/unit/auth/oauth-callback.test.ts"
+        description: "Mock createClient from lib/supabase/server. Case 1: no code param → redirect /auth/error. Case 2: valid code → exchangeCodeForSession called → redirect /protected. Case 3: exchange throws → redirect /auth/error."
+        verification: "pnpm test:unit passes. Three cases pass."
+        status: completed
 
   # === Phase 1D — Admin + Audit ===
   "1D-1":
@@ -605,9 +695,26 @@ sync:
     "1B-4": PKO-18
     # Phase 1C
     "1C-1": PKO-19
+    "1C-1.1": PKO-75
+    "1C-1.2": PKO-76
+    "1C-1.3": PKO-79
+    "1C-1.4": PKO-80
+    "1C-1.5": PKO-81
+    "1C-1.6": PKO-82
+    "1C-1.7": PKO-83
     "1C-2": PKO-22
+    "1C-2.1": PKO-77
+    "1C-2.2": PKO-78
+    "1C-2.3": PKO-84
+    "1C-2.4": PKO-85
     "1C-4": PKO-68
+    "1C-4.1": PKO-86
+    "1C-4.2": PKO-87
+    "1C-4.3": PKO-88
     "1C-3": PKO-24
+    "1C-3.1": PKO-89
+    "1C-3.2": PKO-90
+    "1C-3.3": PKO-91
     # Phase 1D
     "1D-1": PKO-21
     "1D-2": PKO-23

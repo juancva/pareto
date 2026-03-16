@@ -21,8 +21,9 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 | Helper | Type | Description | File |
 |--------|------|-------------|------|
 | `toAppError(error)` | utility | Maps a `PostgrestError` to a user-friendly `Error`; logs unexpected codes via `reportError()` | `lib/supabase/errors.ts` |
-| `toAuthError(error)` | utility | Maps a Supabase `AuthError` to a user-friendly `Error` using `AUTH_ERROR_MESSAGES` map; logs unexpected auth codes via `reportError()`; used in all auth form components | `lib/supabase/errors.ts` |
-| `FALLBACK_MESSAGE` | constant | Exported fallback string `"Something went wrong. Please try again."` used by both `toAppError` and `toAuthError` when no specific message applies | `lib/supabase/errors.ts` |
+| `toAuthError(error)` | utility | Maps a Supabase `AuthError` to a user-friendly `Error` using `AUTH_ERROR_MESSAGES` map; logs unexpected auth codes via `reportError()` | `lib/supabase/errors.ts` |
+| `handleAuthError(err)` | utility | Handles `unknown` errors from auth catch blocks; delegates to `toAuthError` if the error is an `AuthError`, otherwise reports via `reportError()` and returns `FALLBACK_MESSAGE`; used in all four auth form components | `lib/supabase/errors.ts` |
+| `FALLBACK_MESSAGE` | constant | Exported fallback string `"Something went wrong. Please try again."` used by error helpers when no specific message applies | `lib/supabase/errors.ts` |
 
 ## Hooks (P0 — Shipped)
 
