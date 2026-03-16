@@ -68,6 +68,7 @@ Dynamic:
 
 ## Rules
 
+- **`aria-describedby` on `<Input>`, never on `<form>`** — screen readers associate the description with the focused element, not the form container. Use conditional: `aria-describedby={error ? "field-error" : undefined}`
 - **Label every input** — visible or sr-only
 - **4.5:1 contrast minimum** — check with DevTools color picker
 - **Don't rely on color alone** — add icon or text for status

@@ -24,14 +24,14 @@ tailwind-merge   → Merge conflicting classes (cn() helper)
 .card { background: white; padding: 24px; border-radius: 8px; box-shadow: ... }
 
 // ✅ GOOD — Tailwind utilities
-<div className="bg-card p-6 rounded-lg shadow-sm">
+<div className="bg-card p-6 rounded-lg shadow-xs">
 
 // ❌ BAD — @apply in globals (defeats the purpose)
 @apply bg-white p-6 rounded-lg shadow-sm;
 
 // ✅ GOOD — if you must extract, use a component
 function Card({ children }) {
-  return <div className="bg-card p-6 rounded-lg shadow-sm">{children}</div>;
+  return <div className="bg-card p-6 rounded-lg shadow-xs">{children}</div>;
 }
 ```
 
@@ -163,7 +163,7 @@ See `theme-dark-mode` for the full color token map.
 
 ```tsx
 // Tailwind default focus ring
-<button className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+<button className="focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
 
 // shadcn components include this by default — don't override it
 ```

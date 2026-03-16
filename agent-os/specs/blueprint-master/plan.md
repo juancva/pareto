@@ -1,17 +1,17 @@
 ---
 TITLE: Blueprint Master Plan
-AI_CONTEXT: Plan ejecutable con todas las fases del boilerplate Blueprint (Phases 0-4B). 48 tasks totales, 16 fases, reordenado por "qué hace el boilerplate forkable más rápido". Stripe y AI al final.
+AI_CONTEXT: Plan ejecutable con todas las fases del boilerplate Blueprint (Phases 0-4C). 51 tasks totales, 18 fases, reordenado por "qué hace el boilerplate forkable más rápido". Testing progresivo (Vitest Tier 1, E2E Tier 3, AI Testing Tier 4). Stripe y AI al final.
 TECH: [nextjs, supabase, typescript]
 ---
 
-# Blueprint Master Plan — Phases 0-4B
+# Blueprint Master Plan — Phases 0-4C
 
 ## Dependency Graph
 
 ```
 Phase 0 (Dev Infra) ── BLOCKS ──> Phase 1A (Schema Foundation)
                                        |
-                                       +──> Phase 1B (Testing + Logging)
+                                       +──> Phase 1B (Vitest + Logging + Route Guards)
                                        |        |
                                        |        +──> Phase 1C (Essential UX)
                                        |        |        |
@@ -30,19 +30,21 @@ Phase 0 (Dev Infra) ── BLOCKS ──> Phase 1A (Schema Foundation)
                                        |        |                          +──> Phase 3C (Communication)
                                        |        |                          +──> Phase 3D (UI Library)
                                        |        |                          +──> Phase 3E (Integrations)
+                                       |        |                          +──> Phase 3F (E2E Testing)
                                        |        |                                    |
                                        |        |                                    +──> Phase 4A (Stripe)
                                        |        |                                    +──> Phase 4B (AI)
+                                       |        |                                    +──> Phase 4C (AI Testing)
 ```
 
 ## Reorder Rationale (v2, 2026-03-15)
 
 Original plan had 10 phases mixing unrelated concerns (Stripe + File Uploads, Communication + UX). Restructured to 16 focused phases ordered by "what makes the boilerplate forkable fastest":
 
-1. **Tier 1 (1B-1D):** Minimum for a functional fork — testing, account page, admin, audit
+1. **Tier 1 (1B-1D):** Minimum for a functional fork — Vitest setup, logging, route guards, account page, admin, audit. Unit tests enabled from Phase 1B onward.
 2. **Tier 2 (2A-2D):** Features 70%+ apps need — email, notifications, files, search, data I/O
-3. **Tier 3 (3A-3E):** Mature platform features — invitations, background jobs, auth extensions, UI library
-4. **Tier 4 (4A-4B):** Stripe (separate, last by design) and AI (niche, evolves fast)
+3. **Tier 3 (3A-3F):** Mature platform features — invitations, background jobs, auth extensions, UI library, integrations, **E2E testing** (agent-browser + Playwright)
+4. **Tier 4 (4A-4C):** Stripe, AI features, **AI-assisted testing** (TestSprite)
 
 Key splits: old 1C → 1C + 1D, old 1D dissolved (Stripe → 4A, Files → 2B), old 3B → 3D + 3E.
 
@@ -257,12 +259,12 @@ tdd: false
 
 ---
 
-## Phase 1B — Testing + Logging
+## Phase 1B — Vitest + Logging + Route Guards
 > Branch: feat/testing-logging | Merge to: dev
 
 ```yaml
 task_id: "1B-1"
-title: "Testing Setup (Vitest + Playwright)"
+title: "Vitest Setup + Test Utilities"
 agent: test-writer
 layer: infrastructure
 action: create
@@ -270,20 +272,20 @@ files:
   create:
     - vitest.config.ts
     - vitest.setup.ts
-    - playwright.config.ts
     - tests/unit/.gitkeep
-    - tests/e2e/.gitkeep
     - tests/utils/supabase-test-client.ts
   modify:
     - package.json
 depends_on: ["1A-6"]
 boundary_tier: always
-verification: "pnpm test:unit runs (0 tests OK); pnpm test:e2e runs (0 tests OK)"
+verification: "pnpm test:unit runs (0 tests OK)"
 standards:
   - global/code-quality
   - global/naming-conventions
 tdd: false
 ```
+
+> **📚 Production note (React Query test setup):** Always create test `QueryClient` with `retry: false, gcTime: 0`. Without `retry: false`, failed queries retry 3× by default and tests hang for several seconds. Without `gcTime: 0`, stale cache from previous tests leaks into the next. Reference: `agent-os/standards/react-query/query-patterns.md`.
 
 ```yaml
 task_id: "1B-2"
@@ -332,6 +334,8 @@ standards:
 tdd: false
 ```
 
+> **📚 Production note (signOut + expired token):** `supabase.auth.signOut()` in auth-js v2 can silently skip internal `_removeSession()` when the refresh token is expired or the network fails. The session may remain in browser cookies. In Next.js (cookie-based session via `proxy.ts`): the logout Server Action or Route Handler must explicitly delete the `sb-*` cookie via `response.cookies.delete()` before redirecting — don't rely solely on `signOut()` to clean up server-side state. Test case: call logout with an expired token and verify the user cannot reach protected routes afterward.
+
 ```yaml
 task_id: "1B-4"
 title: "Unit Tests for Core RPCs + Logging + Routes"
@@ -342,10 +346,10 @@ files:
   create:
     - tests/unit/rpcs/core-rpcs.test.ts
     - tests/unit/logging/logging.test.ts
-    - tests/e2e/auth/route-protection.spec.ts
+    - tests/unit/auth/route-guards.test.ts
 depends_on: ["1B-1", "1B-2", "1B-3"]
 boundary_tier: always
-verification: "All tests pass: pnpm test:unit + pnpm test:e2e"
+verification: "All tests pass: pnpm test:unit"
 standards:
   - global/code-quality
 tdd: true
@@ -382,6 +386,12 @@ standards:
   - global/code-quality
 tdd: false
 ```
+
+> **📚 Production notes (from medprosshare account management):**
+>
+> - **`getInitials()` fallback cascade:** Implement as `firstName + lastName` → `firstName[0..1]` → `lastName[0..1]` → `email[0]` → `"U"`. All inputs must be `.trim()`'d first — a name with leading spaces would produce a space as the initial.
+> - **`sessionStorage` user-scoping:** Any state persisted to `sessionStorage` (saved form values, preferences, filter state) must include `_userId` in the stored object. On read, verify `stored._userId === currentUserId` and discard if different — `sessionStorage` survives logout within the same tab, so User A's data can leak to User B.
+> - **Schema evolution in persisted data:** When the shape of a stored object evolves (new fields added), use shallow merge on read: `{ ...defaults, ...storedValue }`. Without this, new fields are `undefined` for users who already have data stored from a previous schema version.
 
 ```yaml
 task_id: "1C-2"
@@ -426,7 +436,17 @@ context_refs:
   - "Path convention: avatars/{user_id}/{timestamp}.{ext}"
   - "RLS: owner-only write, public read"
   - "profiles.avatar_url column already exists"
-verification: "Avatar upload/remove works; file appears in Supabase Storage; avatar_url updated in profile; old avatar cleaned up on replace"
+  - "GOTCHA: Radix Avatar AvatarFallback timing bug when avatarUrl is null — bypass Radix entirely and render plain <div> with initials instead; use Radix only when URL exists"
+  - "GOTCHA: Storage upload — always upsert: false to prevent accidental overwrite of different user's file"
+  - "GOTCHA: getPublicUrl() returns { data: { publicUrl } } — publicUrl is never null if bucket is public; don't null-check data itself"
+  - "GOTCHA: On avatar removal, set avatar_url: null in profiles only — do NOT delete the file from Storage (preserve history)"
+  - "GOTCHA: After supabase.auth.updateUser() or RPC call, update local React state directly from the response — faster and more reliable than re-fetching profile"
+  - "Create components/ui/user-avatar.tsx — domain component wrapping Radix Avatar with automatic fallback to initials div"
+  - "Create lib/utils/initials.ts with getInitials(firstName, lastName, email) — fallback chain: first+last → first[0:2] → last[0:2] → email[0] → 'U'"
+  - "GOTCHA (image compression): Compress to WebP before upload — maxWidthOrHeight: 1200, maxSizeMB: 1, quality: 0.85, useWebWorker: true (browser-image-compression). SVGs skip compression (vector format)."
+  - "GOTCHA (File objects in form state): File objects from the browser's File API are not serializable and can be lost across re-renders when passed through react-hook-form or similar. Pattern: store the File in a module-level Map (file store) keyed by a UUID string; persist only the UUID in the form. Retrieve the File from the store at submit time."
+  - "GOTCHA (Supabase Image Transforms): URL transforms (/render/image/) are a Pro-tier Supabase feature. They are NOT available in local dev (supabase start) — requests to the render endpoint return 404. Gate behind an env var (e.g. NEXT_PUBLIC_SUPABASE_IMAGE_TRANSFORMS=true) and always fall back to the plain public URL when transforms are unavailable."
+verification: "Avatar upload/remove works; file appears in Supabase Storage; avatar_url updated in profiles; initials shown when no avatar; old avatar preserved in Storage on replace"
 standards:
   - supabase/rpc-first
   - global/security-first
@@ -436,18 +456,18 @@ tdd: false
 
 ```yaml
 task_id: "1C-3"
-title: "Tests for Phase 1C"
+title: "Unit Tests for Phase 1C"
 agent: test-writer
 layer: infrastructure
 action: create
 files:
   create:
     - tests/unit/account/profile-form.test.ts
-    - tests/e2e/account/account-page.spec.ts
-    - tests/e2e/auth/oauth.spec.ts
-depends_on: ["1C-1", "1C-2", "1C-4"]
+    - tests/unit/auth/oauth.test.ts
+    - tests/unit/storage/avatars.test.ts
+depends_on: ["1B-1", "1C-1", "1C-2", "1C-4"]
 boundary_tier: always
-verification: "pnpm test:unit + pnpm test:e2e pass"
+verification: "pnpm test:unit pass"
 standards:
   - global/code-quality
 tdd: true
@@ -466,6 +486,13 @@ tdd: true
 - Add Zod validation via `react-hook-form` + shared schema
 - Check `deactivated_at` — show "account suspended" state if deactivated
 - Use Next.js Server Components where possible, Client Components for forms
+
+**Avatar component pattern (from medprosshare — adapt for Next.js 16):**
+- Create `components/ui/user-avatar.tsx` — domain component (not a shadcn/ui primitive, lives in `components/ui/` as a project-level shared component)
+- Props: `avatarUrl: string | null`, `firstName?: string | null`, `lastName?: string | null`, `email?: string | null`, `size?: "sm" | "md" | "lg"`, `className?: string`
+- When `avatarUrl` is null/undefined: render a plain `<div>` with initials and bg color — bypass Radix `<Avatar>` entirely (Radix `AvatarFallback` has a timing issue when no image URL is provided)
+- When `avatarUrl` exists: render Radix `<Avatar>` + `<AvatarImage>` with `<AvatarFallback>` as safety net only
+- Create `lib/utils/initials.ts` exporting `getInitials(firstName, lastName, email)` — used by `UserAvatar` and any other component needing initials
 
 ### Context Notes for 1B-3 (Route Protection)
 
@@ -498,7 +525,9 @@ files:
     - components/admin/log-viewer.tsx
 depends_on: ["1B-3", "1B-2"]
 boundary_tier: always
-verification: "Admin sees portal; non-admin gets 403; CRUD users, edit settings, view logs"
+context_refs:
+  - "deactivate_my_account() RPC — MUST be created in this phase's migration. Called by components/account/danger-zone.tsx (Phase 1C). Sets profiles.deactivated_at = now(), profiles.is_active = false for auth.uid(). RLS: user can only deactivate their own account. Admin deactivation (deactivate_user(p_user_id)) is a separate RPC in the same migration."
+verification: "Admin sees portal; non-admin gets 403; CRUD users, edit settings, view logs; deactivate_my_account() RPC exists and sets deactivated_at + is_active=false"
 standards:
   - supabase/rpc-first
   - frontend/async-ui-states
@@ -808,6 +837,47 @@ standards:
 tdd: false
 ```
 
+```yaml
+task_id: "2C-4"
+title: "Legal Pages (Privacy Policy + Terms of Service)"
+agent: builder
+layer: full-stack
+action: create
+files:
+  create:
+    - app/(public)/legal/privacy/page.tsx
+    - app/(public)/legal/terms/page.tsx
+    - components/legal/legal-page-shell.tsx
+    - components/admin/legal-editor.tsx
+    - lib/legal/sanitize-html.ts
+    - lib/hooks/use-legal-content.ts
+  modify:
+    - supabase/seed.sql
+depends_on: ["1A-4", "1D-1"]
+boundary_tier: always
+context_refs:
+  - "app_settings table (key-value store, already exists from Phase 1A) — store legal content as keys: privacy_policy_content, terms_of_service_content"
+  - "No new migration needed: app_settings already handles arbitrary text values via its value column"
+  - "Public pages are Server Components — fetch content server-side via get_app_settings() RPC, no client-side loading state"
+  - "Admin editor lives inside admin portal (Phase 1D) — add a Legal section/tab there"
+  - "medprosshare lib/legal-html.ts — 3-layer sanitization: (1) detect if input is HTML or plain text, (2) normalize line breaks to <p>/<br>, (3) DOMPurify with conservative allowlist"
+  - "SECURITY: Always sanitize on render, never trust DB content directly. DOMPurify ALLOWED_TAGS: [h1, h2, h3, p, br, strong, em, u, a, ul, ol, li]. ALLOWED_ATTR: [href, target, rel, title]"
+  - "SECURITY: Admin-only write — gate upsert_app_setting() behind admin role check in the Route Handler or Server Action"
+  - "Realtime: NOT needed for public pages (Server Component fetch is sufficient). Admin editor can use optimistic update locally"
+  - "Seed default placeholder content for both keys in supabase/seed.sql so pages render on fresh install"
+  - "Link /legal/privacy and /legal/terms in: cookie consent banner footer + sign-up form ('By signing up you agree to our Terms...')"
+verification: >
+  /legal/privacy and /legal/terms render server-side with sanitized content from app_settings;
+  admin can edit content via admin portal legal section;
+  seed provides default content on fresh install;
+  links from cookie banner and sign-up form navigate correctly
+standards:
+  - global/security-first
+  - frontend/async-ui-states
+  - global/code-quality
+tdd: false
+```
+
 ---
 
 ## Phase 2D — Data I/O
@@ -1098,6 +1168,12 @@ standards:
   - global/code-quality
 tdd: true
 ```
+
+> **📚 Production notes (auth edge cases to cover in tests):**
+>
+> - **Double-logout:** Call `signOut()` twice in rapid succession — must not throw or leave broken session state.
+> - **Password reset — user enumeration prevention:** The forgot-password endpoint must return the exact same success response (`"Check Your Email"`) for both registered and unregistered emails. A different response reveals whether an account exists. Verify with a non-existent email.
+> - **Password reset link reuse:** Clicking a reset link a second time after the password has been updated must show a clear error (expired/invalid token), not a silent failure or redirect to a blank update-password page.
 
 ---
 
@@ -1508,4 +1584,79 @@ verification: "pnpm test:unit pass"
 standards:
   - global/code-quality
 tdd: true
+```
+
+---
+
+## Phase 3F — E2E Testing
+> Branch: feat/e2e-testing | Merge to: dev
+
+```yaml
+task_id: "3F-1"
+title: "Vercel agent-browser Setup + Critical Flow E2E"
+agent: test-writer
+layer: infrastructure
+action: create
+files:
+  create:
+    - tests/e2e/.gitkeep
+    - tests/e2e/auth/login-flow.spec.ts
+    - tests/e2e/account/account-management.spec.ts
+    - tests/e2e/admin/admin-portal.spec.ts
+  modify:
+    - package.json
+depends_on: ["1B-1"]
+boundary_tier: always
+verification: "3-5 critical flows (auth, account, admin) tested via agent-browser; pnpm test:e2e runs"
+standards:
+  - global/code-quality
+tdd: false
+```
+
+> **📚 Production-derived E2E scenarios to include (from medprosshare gotchas):**
+>
+> These are real bugs that escaped unit tests and only appeared in full E2E flows:
+>
+> 1. **Logout with expired/refreshed token** — trigger logout when the access token is stale (wait or mock expiry); verify user cannot reach `/protected` afterward and all `sb-*` cookies are gone.
+> 2. **Avatar null → initials without flash** — new user (no `avatar_url`); verify the avatar area shows initials immediately with no white-frame flash between mount and fallback render.
+> 3. **Avatar update reflected across tabs** — update avatar in Tab A; switch to Tab B (which has the same page open); verify the new avatar appears without a manual reload (Realtime / React Query invalidation).
+> 4. **sessionStorage isolation between users** — log in as User A, trigger any state that gets persisted to `sessionStorage`, log out, log in as User B; verify User A's persisted state does not appear for User B.
+> 5. **Multi-file upload: file object survives form navigation** — if the account form has multi-step sections, select an avatar file, navigate to another section and back, submit; verify the original file is still attached (not lost due to re-render serialization).
+
+```yaml
+task_id: "3F-2"
+title: "Playwright Setup + CI Integration"
+agent: test-writer
+layer: infrastructure
+action: create
+files:
+  create:
+    - playwright.config.ts
+  modify:
+    - package.json
+depends_on: ["3F-1"]
+boundary_tier: always
+verification: "Playwright runs same E2E suite cross-browser; CI config includes e2e step"
+standards:
+  - global/code-quality
+tdd: false
+```
+
+---
+
+## Phase 4C — AI-Assisted Testing
+> Branch: feat/ai-testing | Merge to: dev
+
+```yaml
+task_id: "4C-1"
+title: "TestSprite Integration for Autonomous Regression"
+agent: test-writer
+layer: infrastructure
+action: create
+depends_on: ["3F-2"]
+boundary_tier: ask_first
+verification: "TestSprite runs regression suite against deployed preview; reports regressions automatically"
+standards:
+  - global/code-quality
+tdd: false
 ```

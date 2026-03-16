@@ -16,24 +16,52 @@ Installed via `npx shadcn@latest add <component>`. Do not hand-edit these files.
 
 | Component | File | Description |
 |-----------|------|-------------|
-| Button | `components/ui/button.tsx` | Button with variants (default, destructive, outline, secondary, ghost, link) |
-| Card | `components/ui/card.tsx` | Card container with Header, Title, Description, Content, Footer |
-| Input | `components/ui/input.tsx` | Text input field |
-| Label | `components/ui/label.tsx` | Form label |
+| Alert | `components/ui/alert.tsx` | Alert banner with variants (default, destructive) |
+| Avatar | `components/ui/avatar.tsx` | Radix Avatar primitive with AvatarImage + AvatarFallback |
 | Badge | `components/ui/badge.tsx` | Badge with variants (default, secondary, destructive, outline) |
+| Button | `components/ui/button.tsx` | Button with variants (default, destructive, outline, secondary, ghost, link) |
+| Calendar | `components/ui/calendar.tsx` | Date picker calendar |
+| Card | `components/ui/card.tsx` | Card container with Header, Title, Description, Content, Footer |
 | Checkbox | `components/ui/checkbox.tsx` | Checkbox input |
+| Command | `components/ui/command.tsx` | Command palette / combobox primitive |
+| Dialog | `components/ui/dialog.tsx` | Modal dialog with trigger, content, header, footer |
 | DropdownMenu | `components/ui/dropdown-menu.tsx` | Dropdown menu with trigger, content, items |
+| Input | `components/ui/input.tsx` | Text input field |
+| ScrollArea | `components/ui/scroll-area.tsx` | Scrollable container with custom scrollbar |
+| Select | `components/ui/select.tsx` | Select dropdown with trigger, content, items |
+| Switch | `components/ui/switch.tsx` | Toggle switch |
+| Table | `components/ui/table.tsx` | Table with header, body, row, cell |
+| Tabs | `components/ui/tabs.tsx` | Tabbed interface with list, trigger, content |
+| Textarea | `components/ui/textarea.tsx` | Multi-line text input |
+| Tooltip | `components/ui/tooltip.tsx` | Tooltip with provider, trigger, content |
+
+## Composite UI Components (custom)
+
+| Component | File | Type | Description |
+|-----------|------|------|-------------|
+| UserAvatar | `components/ui/user-avatar.tsx` | Client | Avatar with automatic initials fallback via `getInitials()`. Bypasses Radix when `src` is null to avoid flash timing bug. Supports `sm`/`md`/`lg` sizes. |
 
 ## Auth Components
 
 | Component | File | Type | Description |
 |-----------|------|------|-------------|
-| LoginForm | `components/login-form.tsx` | Client | Email/password login via `signInWithPassword()`. Redirects to `/protected` on success. |
-| SignUpForm | `components/sign-up-form.tsx` | Client | Registration via `signUp()` with password confirmation. Redirects to `/auth/sign-up-success`. |
+| LoginForm | `components/login-form.tsx` | Client | Email/password login via `signInWithPassword()` + Google OAuth button. Redirects to `/protected` on success. |
+| SignUpForm | `components/sign-up-form.tsx` | Client | Registration via `signUp()` with password confirmation + Google OAuth button. Redirects to `/auth/sign-up-success`. |
 | ForgotPasswordForm | `components/forgot-password-form.tsx` | Client | Password reset request via `resetPasswordForEmail()`. |
 | UpdatePasswordForm | `components/update-password-form.tsx` | Client | New password submission via `updateUser({ password })`. Redirects to `/protected`. |
 | AuthButton | `components/auth-button.tsx` | Server | Conditionally renders login link or user email + logout button based on session. |
 | LogoutButton | `components/logout-button.tsx` | Client | Calls `signOut()` and redirects to `/auth/login`. |
+| OAuthButton | `components/auth/oauth-button.tsx` | Client | Reusable Google (and future GitHub) OAuth trigger. Calls `signInWithOAuth()` with `redirectTo: /auth/callback`. Accepts `provider` prop. |
+
+## Account Components
+
+| Component | File | Type | Description |
+|-----------|------|------|-------------|
+| ProfileForm | `components/account/profile-form.tsx` | Client | Avatar upload/remove + first_name/last_name fields. Calls `uploadAvatar()` / `removeAvatar()` then `useUpdateProfile()` mutation. |
+| EmailChangeForm | `components/account/email-change-form.tsx` | Client | Email change with OTP confirmation state. Uses Supabase `updateUser({ email })`. |
+| PasswordForm | `components/account/password-form.tsx` | Client | Password change with 4-rule visual strength indicator. Uses `validatePassword()` + `updateUser({ password })`. |
+| SessionsList | `components/account/sessions-list.tsx` | Client | Lists active sessions and allows revoking all others via `signOut({ scope: 'others' })`. |
+| DangerZone | `components/account/danger-zone.tsx` | Client | Account deactivation with typed "DELETE" confirmation dialog. Calls `deactivate_my_account()` RPC (not yet implemented — Phase 1D). |
 
 ## Provider Components
 

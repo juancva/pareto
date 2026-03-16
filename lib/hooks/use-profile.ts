@@ -6,6 +6,7 @@ import { toAppError, FALLBACK_MESSAGE } from "@/lib/supabase/errors";
 import { reportError } from "@/lib/observability";
 import { profileKeys } from "@/lib/query-keys/profile";
 import { CACHE_TIERS } from "@/lib/query-config";
+import type { AppRole, UserProfile as ProfileRaw } from "@/lib/auth/types";
 
 interface Profile {
   id: string;
@@ -15,32 +16,13 @@ interface Profile {
   lastName: string | null;
   avatarUrl: string | null;
   timezone: string | null;
-  role: "admin" | "standard";
+  role: AppRole;
   isActive: boolean;
   onboardingCompletedAt: string | null;
   deactivatedAt: string | null;
   createdAt: string;
   updatedAt: string;
   orgRoles: string[];
-}
-
-/** Raw JSON shape from the get_my_profile RPC (snake_case).
- * TODO: Derive from Database["public"]["Functions"]["get_my_profile"]["Returns"] once types are regenerated. */
-interface ProfileRaw {
-  id: string;
-  organization_id: string | null;
-  email: string;
-  first_name: string | null;
-  last_name: string | null;
-  avatar_url: string | null;
-  timezone: string | null;
-  role: "admin" | "standard";
-  is_active: boolean;
-  onboarding_completed_at: string | null;
-  deactivated_at: string | null;
-  created_at: string;
-  updated_at: string;
-  org_roles: string[];
 }
 
 function isProfileRaw(value: unknown): value is ProfileRaw {
@@ -112,6 +94,8 @@ function useUpdateProfile() {
       timezone,
     }: UpdateProfileParams) => {
       const supabase = createClient();
+      // RPC CASE logic: clear=true → NULL, value IS NOT NULL → update, value IS NULL+clear=false → keep existing.
+      // undefined ?? null sends null + clear=false, which correctly falls through to "keep existing".
       const { data, error } = await supabase.rpc("update_my_profile", {
         p_first_name: firstName ?? null,
         p_last_name: lastName ?? null,

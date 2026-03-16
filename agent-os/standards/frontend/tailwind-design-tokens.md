@@ -29,7 +29,7 @@ This project uses CSS variable-based design tokens via shadcn/ui. Always use sem
 | `destructive` / `destructive-foreground` | Error states, delete actions |
 | `border` | All borders |
 | `input` | Input field borders |
-| `ring` | Focus rings |
+| `ring-3` | Focus rings |
 
 ## Dark mode
 

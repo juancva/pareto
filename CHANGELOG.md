@@ -10,6 +10,74 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+---
+
+## [2026-03-16-phase1c-account-oauth-avatars]
+
+### Added
+- Account management page (`/account`) — profile form (avatar upload/remove, first/last name), email change with OTP confirmation, password change with 4-rule strength indicator, active sessions list with revoke-others, danger zone with typed-DELETE confirmation.
+- Google OAuth — `OAuthButton` component, `[auth.external.google]` config in `supabase/config.toml`, `/auth/callback` route handler (code exchange, `identifyUser`, `trackEvent`).
+- Avatar storage — `avatars` Supabase Storage bucket (public, 5 MB, image/* MIME), 4 RLS policies (owner upload/update/delete via `split_part` path ownership check, public read). Migration: `20260316045508_avatar_storage.sql`.
+- `lib/storage/avatars.ts` — `uploadAvatar()` (WebP compression via `browser-image-compression`), `removeAvatar()` (no-op by design), `getAvatarPublicUrl()`.
+- `lib/utils/initials.ts` — `getInitials()` with 5-level fallback cascade (first+last → first 2 → first 1 → last 2 → last 1 → email[0] → "U").
+- `UserAvatar` component (`components/ui/user-avatar.tsx`) — Radix Avatar wrapper with initials fallback; bypasses Radix when `src` is null to avoid AvatarFallback flash timing bug.
+- `lib/supabase/service.ts` — service-role Supabase client for server-only admin operations (bypasses RLS).
+- Tests: `tests/unit/auth/oauth-callback.test.ts` (5 tests), `tests/unit/storage/avatars.test.ts` (7 tests), `tests/unit/utils/initials.test.ts` (13 tests, 100% branch coverage).
+
+### Changed
+- `components/login-form.tsx` and `components/sign-up-form.tsx` — added `OAuthButton` + Separator for Google OAuth.
+- `supabase/config.toml` — added `[auth.external.google]` section with env var refs.
+- `.env.local.example` — added `SUPABASE_AUTH_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_GOOGLE_SECRET`.
+- `agent-os/standards/supabase/service-role-client.md` — new standard documenting service-role client usage and restrictions.
+- `app/account/page.tsx` — switched from `requireAuth()` (JWT-only) to `requireActiveUser()` (DB round-trip) to enforce deactivation checks on the account page.
+- `lib/storage/avatars.ts` — added `"use client"` directive; `uploadAvatar` accepts explicit `userId` param instead of reading from auth context.
+- `lib/logging/index.ts` — uses `reportError()` from `lib/observability/` instead of `console.error` for server-side error surfacing.
+
+### Fixed
+- `danger-zone.tsx` — calls `signOut()` and redirects to `/auth/login` after deactivation (previously did not sign out).
+- `oauth-button.tsx` — added error recovery state and `aria-hidden` on decorative SVGs for a11y compliance.
+- `profile-form.tsx` — added `role=alert` + `aria-describedby` on error messages; Save button disabled during avatar upload.
+- `auth/callback/route.ts` — replaced `console.error` with `reportError()` + `logError()` for production-grade error surfacing.
+- `sessions-list.tsx` — destructive "revoke others" action now uses `AlertDialog` for confirmation.
+- `update-password-form.tsx` — uses `onAuthStateChange` with `PASSWORD_RECOVERY` event check to avoid race condition on session state.
+- `user-avatar.tsx` — corrected contrast tokens to use semantic design system values.
+- `password-form.tsx` — strength indicator uses semantic design tokens instead of hardcoded color classes.
+
+---
+
+## [2026-03-16-logging-security-fixes]
+
+### Changed
+- Revoked `EXECUTE` on `log_audit_event()`, `log_analytics_event()`, `log_integration_event()` from the `authenticated` role — these RPCs are now `service_role` only, matching the `log_event()` pattern.
+- Added `FORCE ROW LEVEL SECURITY` to `audit_logs`, `analytics_events`, `integration_logs`.
+- Hardened SELECT policies on the three logging tables to explicitly target `TO authenticated` (defense-in-depth).
+
+### Fixed
+- Route guard in `proxy.ts` now correctly preserves `returnUrl` for post-login redirect.
+- Auth forms now use `handleAuthError()` for safe `unknown` error handling in catch blocks.
+
+---
+
+## [2026-03-15-phase1b-logging-auth-tailwind]
+
+### Added
+- `lib/logging/` — 7-function server-side logging library (`logError`, `logWarn`, `logInfo`, `logDebug`, `logAudit`, `logAnalytics`, `logIntegration`) wrapping the four logging RPCs. Errors swallowed silently — logging never crashes app flow.
+- `lib/logging/types.ts` — TypeScript payload types for all four log categories (`LogLevel`, `SystemLogPayload`, `AuditEventPayload`, `AnalyticsEventPayload`, `IntegrationLogPayload`).
+- Three new DB tables + RPCs: `audit_logs` (`log_audit_event()`), `analytics_events` (`log_analytics_event()`), `integration_logs` (`log_integration_event()`) — all append-only, admin-only read, SECURITY DEFINER insert.
+- Frontend password validation in `sign-up-form.tsx` and `update-password-form.tsx` — min 8 chars, at least one uppercase, one lowercase, one digit.
+
+### Changed
+- Supabase auth config (`supabase/config.toml`) — `minimum_password_length = 8`, `password_requirements = "lower_upper_letters_digits"`, `double_confirm_changes = false` (email confirmation disabled for faster dev onboarding).
+- Tailwind v4 CSS-based config: deleted `tailwind.config.ts`, moved all design tokens to `app/globals.css` `@theme` block. Updated `postcss.config.mjs`. Updated `agent-os/standards/frontend/tailwind-design-tokens.md` and `agent-os/standards/global/tailwind-conventions.md`.
+- `docs/database/supabase-foundation.md` — added Section 8 documenting auth configuration and password requirements.
+
+### Fixed
+- Resolved tech debt: `reportError()` now has server-side logging path via `logError()` in `lib/logging/`.
+
+---
+
+## [Unreleased — carried forward]
+
 ### Added
 - `get_public_app_settings()` RPC — SECURITY INVOKER, returns public settings (`is_public = true`), granted to anon + authenticated
 - `app_settings` columns: `value_type` (text, CHECK: string|integer|boolean|json) and `is_public` (boolean) for granular access control
@@ -17,6 +85,8 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `auto_create_profile()` trigger now also assigns default 'member' role in `user_roles`
 
 ### Changed
+- Master plan restructured: testing distributed progressively across tiers — Vitest in 1B, E2E in 3F, AI testing in 4C (ADR-0019). 18 phases, 51 tasks.
+- Phase 1B renamed to "Vitest + Logging + Route Guards" (was "Testing + Logging")
 - `app_settings` RLS: split single SELECT policy into `app_settings_select_public` (anon+authenticated, is_public=true) and `app_settings_select_admin` (authenticated, is_admin())
 - `upsert_app_setting()` RPC now accepts `p_value_type` and `p_is_public` params
 - `get_organization_members()` RPC now filters out deactivated profiles (`deactivated_at IS NULL`)

@@ -47,6 +47,8 @@ frontend:
     description: "3 levels of error boundaries: app-level, route-level, component-level"
   feature-flag-lifecycle:
     description: "Flag lifecycle: create → dev-only → scheduled → active → deprecated → removed"
+  form-handler-guard:
+    description: "if (isLoading) return as first line in async form handlers — disabled button is UX, handler guard is protection"
   form-patterns:
     description: "react-hook-form + Zod shared schema, error display, submit states, multi-step forms"
   form-submission-patterns:
@@ -223,6 +225,12 @@ supabase:
     description: "Fewer comprehensive RLS policies > many narrow ones — test with user client, not admin"
   rls-silent-failures:
     description: "PostgREST returns 200 with 0 rows when RLS blocks UPDATE/DELETE — always .select().single() and check !data"
+  sdk-type-guards:
+    description: "Use SDK-exported type guards (isAuthError) — never manual property checks or unsafe casts"
+  audit-log-rpc:
+    description: "Append-only log table RPCs must use SECURITY DEFINER + REVOKE authenticated — writes via service_role only, never from browser client"
+  service-role-client:
+    description: "lib/supabase/service.ts is the SSoT for the service-role client — always import server-only, never expose to browser or client components"
   rpc-first:
     description: "Public data access through Postgres RPC functions, not direct table queries"
   session-proxy-pattern:

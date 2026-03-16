@@ -49,8 +49,9 @@ END $$;
 | `user_roles` | Junction table assigning roles to users within an organization (user_id, role_id, organization_id). UNIQUE constraint includes all three columns — a user may hold the same role in different organizations. | P0 | Shipped |
 | `app_settings` | Global key-value config store (key, value, value_type, description, is_public). No per-org scoping. `value_type` CHECK constraint: 'string'\|'integer'\|'boolean'\|'json'. `is_public` controls anonymous access. | P0 | Shipped |
 | `system_logs` | Structured server-side debug/error logs. Append-only. `FORCE ROW LEVEL SECURITY` applied. | P0 | Shipped |
-| `system_events` | Immutable event log: who did what, when, to what entity | P1 | Pending |
-| `audit_log` | Compliance-grade change log: old/new row data per mutation | P1 | Pending |
+| `audit_logs` | Immutable compliance audit trail. Records user actions on entities with optional before/after JSON snapshots. Admin-only read, SECURITY DEFINER insert via `log_audit_event()`. `FORCE ROW LEVEL SECURITY` applied. | P1 | Shipped |
+| `analytics_events` | Server-side product analytics events. Supplements PostHog for DB-queryable analytics. Admin-only read, SECURITY DEFINER insert via `log_analytics_event()`. `FORCE ROW LEVEL SECURITY` applied. | P1 | Shipped |
+| `integration_logs` | Tracks inbound/outbound third-party API calls (Stripe webhooks, email sends, etc.). Admin-only read, SECURITY DEFINER insert via `log_integration_event()`. `FORCE ROW LEVEL SECURITY` applied. | P1 | Shipped |
 | `notifications` | In-app notification records with read status | P1 | Pending |
 
 ### Two-Tier Role System
@@ -278,7 +279,93 @@ Lessons from production and from this implementation:
 
 ---
 
-## 8. Setup Checklist
+## 8. Auth Configuration (Non-Default Settings)
+
+These settings differ from Supabase defaults and must be applied to every new project forked from this blueprint.
+
+### Email Confirmation — Disabled
+
+Supabase requires email confirmation by default. Blueprint disables it so users are logged in immediately after signup.
+
+| Setting | Supabase default | Blueprint |
+|---------|-----------------|-----------|
+| `enable_confirmations` | `true` | **`false`** |
+| `double_confirm_changes` | `true` | **`false`** |
+
+- `config.toml` already ships with these values — applies to local dev automatically.
+- **Production:** Set in Dashboard → Authentication → Settings → Email Auth, or via Management API: `PATCH /v1/projects/{id}/config/auth` with `mailer_autoconfirm: true, mailer_secure_email_change_enabled: false`.
+- **Signup flow:** Users are auto-logged in after signup and redirected to `/protected`. No `/auth/sign-up-success` email-check step.
+
+### Password Requirements
+
+| Setting | Supabase default | Blueprint |
+|---------|-----------------|-----------|
+| Minimum length | 6 chars | **8 chars** |
+| Complexity | None | **Lowercase + uppercase + digits** (`lower_upper_letters_digits`) |
+
+- `config.toml` ships with `minimum_password_length = 8` and `password_requirements = "lower_upper_letters_digits"`.
+- Frontend validation mirrors these rules in `components/sign-up-form.tsx` and `components/update-password-form.tsx`.
+- **Production:** Also set via Dashboard → Authentication → Settings → Password, or Management API.
+
+### Google OAuth
+
+Configured in `supabase/config.toml` under `[auth.external.google]`.
+
+| Setting | Value |
+|---------|-------|
+| `enabled` | `true` |
+| `client_id` | `env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)` |
+| `secret` | `env(SUPABASE_AUTH_GOOGLE_SECRET)` |
+| `redirect_uri` | `{SUPABASE_URL}/auth/v1/callback` |
+
+- **Production:** Set credentials in Dashboard → Authentication → Providers → Google.
+- **Callback handler:** `app/auth/callback/route.ts` — exchanges `code` for session, calls `identifyUser` + `trackEvent("oauth_login_success")`, redirects to `next` param.
+- **UI:** `OAuthButton` component in `components/auth/oauth-button.tsx`. Placed in `login-form.tsx` and `sign-up-form.tsx` with a Separator.
+
+### Leaked Password Protection (HaveIBeenPwned)
+
+- **Not enabled by default** — requires Supabase Pro plan.
+- Enable in Dashboard → Authentication → Settings → Passwords → "Prevent use of leaked passwords".
+- When enabled, Supabase checks new passwords against the HIBP database and rejects known-compromised ones.
+- Frontend error handling for this is not yet implemented — add `isLeakedPasswordError()` helper when enabling (see medprosshare `src/utils/auth-errors.ts` for reference).
+
+---
+
+## 9. Storage
+
+### Avatars Bucket
+
+Migration: `supabase/migrations/20260316045508_avatar_storage.sql`
+
+| Setting | Value |
+|---------|-------|
+| Bucket name | `avatars` |
+| Access | Public (files served without auth token) |
+| Max file size | 5 MB |
+| Allowed MIME types | `image/*` |
+
+#### File path pattern
+
+`{user_id}/avatar.webp` — one file per user, always named `avatar.webp`. Upserted on upload (no versioning needed).
+
+#### RLS Policies
+
+| Policy | Operation | Target | Rule |
+|--------|-----------|--------|------|
+| `avatars_select` | SELECT | `public` | All authenticated users can read (bucket is public) |
+| `avatars_insert` | INSERT | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
+| `avatars_update` | UPDATE | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
+| `avatars_delete` | DELETE | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
+
+**`removeAvatar` is a no-op by design:** The file is never deleted from storage. Only `avatar_url` is cleared via `update_my_profile()` RPC. This prevents accidental data loss and avoids re-upload on accidental removal.
+
+#### Client utilities
+
+See `lib/storage/avatars.ts` — `uploadAvatar()`, `removeAvatar()`, `getAvatarPublicUrl()`.
+
+---
+
+## 10. Setup Checklist
 
 Steps to get a project forked from this blueprint running end-to-end:
 
@@ -297,7 +384,7 @@ Steps to get a project forked from this blueprint running end-to-end:
 
 ---
 
-## 9. Environment Strategy
+## 11. Environment Strategy
 
 | Environment | Supabase | Purpose | Reset safe? |
 |-------------|----------|---------|-------------|

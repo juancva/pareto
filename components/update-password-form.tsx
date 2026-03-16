@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
+import { validatePassword } from "@/lib/auth/validate-password";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -14,7 +15,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
 export function UpdatePasswordForm({
   className,
@@ -23,7 +25,37 @@ export function UpdatePasswordForm({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [hasSession, setHasSession] = useState<boolean | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    const supabase = createClient();
+
+    // Listen for PASSWORD_RECOVERY event — more reliable than getSession()
+    // which can resolve before the auth state change processes.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event: AuthChangeEvent, session: Session | null) => {
+        if (event === "PASSWORD_RECOVERY") {
+          setHasSession(true);
+        } else if (event === "SIGNED_OUT" || (!session && event === "INITIAL_SESSION")) {
+          setHasSession(false);
+        }
+      },
+    );
+
+    // Fallback: if no PASSWORD_RECOVERY event fires, mark the link as expired.
+    // Only sets false — the positive case (true) requires the PASSWORD_RECOVERY
+    // event, since getSession() could return any existing session, not just
+    // one from a reset flow.
+    supabase.auth.getSession().then(({ data }) => {
+      setHasSession((current) => {
+        if (current !== null) return current; // event already fired
+        return data.session ? null : false; // session exists but no event yet → keep loading; no session → expired
+      });
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,10 +64,16 @@ export function UpdatePasswordForm({
     setIsLoading(true);
     setError(null);
 
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      setError(passwordError);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
-      // Update this route to redirect to an authenticated route. The user already has an active session.
       router.push("/protected");
     } catch (err: unknown) {
       setError(handleAuthError(err));
@@ -43,6 +81,42 @@ export function UpdatePasswordForm({
       setIsLoading(false);
     }
   };
+
+  if (hasSession === null) {
+    return (
+      <div className={cn("flex flex-col gap-6", className)} {...props}>
+        <Card>
+          <CardHeader>
+            <div className="h-7 w-48 animate-pulse rounded bg-muted" />
+            <div className="h-4 w-64 animate-pulse rounded bg-muted mt-1" />
+          </CardHeader>
+          <CardContent>
+            <div className="h-10 w-full animate-pulse rounded bg-muted" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (hasSession === false) {
+    return (
+      <div className={cn("flex flex-col gap-6", className)} {...props}>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-2xl">Link Expired</CardTitle>
+            <CardDescription>
+              Your password reset link has expired or is invalid.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild className="w-full">
+              <a href="/auth/forgot-password">Request a new reset link</a>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
@@ -61,14 +135,14 @@ export function UpdatePasswordForm({
                 <Input
                   id="password"
                   type="password"
-                  placeholder="Min. 6 characters"
+                  placeholder="Min. 8 characters"
                   required
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  aria-describedby={error ? "update-pw-error" : undefined}
                 />
               </div>
-              {error && <p id="update-pw-error" role="alert" className="text-sm text-destructive">{error}</p>}
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? "Saving..." : "Save new password"}
               </Button>

@@ -120,6 +120,11 @@ files:
     priority: medium
     status: active
     tech: [supabase]
+  - path: decisions/0019-progressive-testing-strategy.md
+    context: "Load when planning testing phases, adding test tools, or questioning why Playwright/E2E isn't in Phase 1B. ADR 0019: Progressive Testing Strategy."
+    priority: medium
+    status: active
+    tech: [domain]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
@@ -1507,6 +1512,18 @@ files:
     priority: medium
     status: active
     tech: [domain]
+
+  # ── QA Test Plans ───────────────────────────────────────────────────────────
+  - path: qa/2026-03-15-1B-auth-flows.md
+    context: "Load when testing auth flows (login, sign-up, forgot-password, OAuth, session management). QA test plan for Phase 1B."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
+  - path: qa/2026-03-15-1C-avatar-profile.md
+    context: "Load when testing account management features (avatar upload, profile edit, email change, password change, sessions, danger zone). QA test plan for Phase 1C."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
 
   # ── Planning Artifacts (outside docs/, registered for AI discovery) ──────────
   - path: ../agent-os/specs/blueprint-master/plan.md

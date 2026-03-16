@@ -225,8 +225,9 @@ Pipeline completo de idea → ejecución autónoma. Documentación detallada: `~
 - **Tool:** Linear
 - **Project:** Blueprint Boilerplate
 - **URL:** https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7
-- **Workspace:** PKO
+- **Workspace:** PKO (personal workspace)
 - **Team:** PKO (issues prefixed `PKO-`)
+- **MCP to use:** `linear-personal` — ALWAYS use this MCP for Blueprint and all PKO projects. NEVER use `linear-iquilez` here.
 - **Sync:** `/sync-status` — bidirectional sync (auto-detecta Linear)
 - **Tracking file:** `agent-os/specs/blueprint-master/plan-status.yml`
 
