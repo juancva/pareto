@@ -49,6 +49,22 @@ Centralized API — all code uses these functions, never PostHog/Sentry directly
 | `lib/observability/posthog-client.ts` | Returns the `posthog-js` singleton via `getPostHogClient()`. Initialization is handled by `PostHogProvider`. |
 | `lib/observability/posthog-server.ts` | Returns a lazily-initialized `posthog-node` singleton via `getPostHogServer()`. Returns `null` when `NEXT_PUBLIC_POSTHOG_KEY` is unset. |
 
+## Server-Side Logging Utilities
+
+Centralized logging API — all server code uses these functions to write to the four logging tables. Never call RPCs directly; always use these wrappers. Server-only: do not import from client components.
+
+| Function | File | Description |
+|----------|------|-------------|
+| `logError(source, message, context?)` | `lib/logging/index.ts` | Writes an `error`-level entry to `system_logs` via `log_event()` RPC. |
+| `logWarn(source, message, context?)` | `lib/logging/index.ts` | Writes a `warn`-level entry to `system_logs` via `log_event()` RPC. |
+| `logInfo(source, message, context?)` | `lib/logging/index.ts` | Writes an `info`-level entry to `system_logs` via `log_event()` RPC. |
+| `logDebug(source, message, context?)` | `lib/logging/index.ts` | Writes a `debug`-level entry to `system_logs` via `log_event()` RPC. |
+| `logAudit(payload: AuditEventPayload)` | `lib/logging/index.ts` | Records a user action + optional before/after snapshots into `audit_logs` via `log_audit_event()` RPC. |
+| `logAnalytics(payload: AnalyticsEventPayload)` | `lib/logging/index.ts` | Records a server-side product event into `analytics_events` via `log_analytics_event()` RPC. |
+| `logIntegration(payload: IntegrationLogPayload)` | `lib/logging/index.ts` | Records an inbound/outbound third-party API call into `integration_logs` via `log_integration_event()` RPC. |
+
+All functions swallow errors silently — logging must never crash app flow. Types defined in `lib/logging/types.ts`.
+
 ## Related Standards
 
 - See `agent-os/standards/supabase/client-selection.md`

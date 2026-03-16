@@ -13,8 +13,6 @@ import type {
   LogLevel,
 } from "./types";
 
-// ---------- Internal helper ----------
-
 async function callRpc(
   fnName: string,
   params: Record<string, unknown>,
@@ -26,8 +24,6 @@ async function callRpc(
     // Swallow — logging must never crash app flow
   }
 }
-
-// ---------- System logs (log_event) ----------
 
 function logSystem(
   level: LogLevel,
@@ -43,7 +39,6 @@ function logSystem(
   });
 }
 
-/** Log an error-level system event */
 export function logError(
   source: string,
   message: string,
@@ -52,7 +47,6 @@ export function logError(
   return logSystem("error", source, message, context);
 }
 
-/** Log a warn-level system event */
 export function logWarn(
   source: string,
   message: string,
@@ -61,7 +55,6 @@ export function logWarn(
   return logSystem("warn", source, message, context);
 }
 
-/** Log an info-level system event */
 export function logInfo(
   source: string,
   message: string,
@@ -70,7 +63,6 @@ export function logInfo(
   return logSystem("info", source, message, context);
 }
 
-/** Log a debug-level system event */
 export function logDebug(
   source: string,
   message: string,
@@ -78,8 +70,6 @@ export function logDebug(
 ): Promise<void> {
   return logSystem("debug", source, message, context);
 }
-
-// ---------- Audit logs ----------
 
 /** Record an audit trail entry for a user action */
 export function logAudit(payload: AuditEventPayload): Promise<void> {

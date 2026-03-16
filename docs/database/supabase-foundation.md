@@ -278,7 +278,44 @@ Lessons from production and from this implementation:
 
 ---
 
-## 8. Setup Checklist
+## 8. Auth Configuration (Non-Default Settings)
+
+These settings differ from Supabase defaults and must be applied to every new project forked from this blueprint.
+
+### Email Confirmation — Disabled
+
+Supabase requires email confirmation by default. Blueprint disables it so users are logged in immediately after signup.
+
+| Setting | Supabase default | Blueprint |
+|---------|-----------------|-----------|
+| `enable_confirmations` | `true` | **`false`** |
+| `double_confirm_changes` | `true` | **`false`** |
+
+- `config.toml` already ships with these values — applies to local dev automatically.
+- **Production:** Set in Dashboard → Authentication → Settings → Email Auth, or via Management API: `PATCH /v1/projects/{id}/config/auth` with `mailer_autoconfirm: true, mailer_secure_email_change_enabled: false`.
+- **Signup flow:** Users are auto-logged in after signup and redirected to `/protected`. No `/auth/sign-up-success` email-check step.
+
+### Password Requirements
+
+| Setting | Supabase default | Blueprint |
+|---------|-----------------|-----------|
+| Minimum length | 6 chars | **8 chars** |
+| Complexity | None | **Lowercase + uppercase + digits** (`lower_upper_letters_digits`) |
+
+- `config.toml` ships with `minimum_password_length = 8` and `password_requirements = "lower_upper_letters_digits"`.
+- Frontend validation mirrors these rules in `components/sign-up-form.tsx` and `components/update-password-form.tsx`.
+- **Production:** Also set via Dashboard → Authentication → Settings → Password, or Management API.
+
+### Leaked Password Protection (HaveIBeenPwned)
+
+- **Not enabled by default** — requires Supabase Pro plan.
+- Enable in Dashboard → Authentication → Settings → Passwords → "Prevent use of leaked passwords".
+- When enabled, Supabase checks new passwords against the HIBP database and rejects known-compromised ones.
+- Frontend error handling for this is not yet implemented — add `isLeakedPasswordError()` helper when enabling (see medprosshare `src/utils/auth-errors.ts` for reference).
+
+---
+
+## 10. Setup Checklist
 
 Steps to get a project forked from this blueprint running end-to-end:
 
@@ -297,7 +334,7 @@ Steps to get a project forked from this blueprint running end-to-end:
 
 ---
 
-## 9. Environment Strategy
+## 11. Environment Strategy
 
 | Environment | Supabase | Purpose | Reset safe? |
 |-------------|----------|---------|-------------|

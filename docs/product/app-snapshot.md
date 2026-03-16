@@ -9,11 +9,11 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-15 (round 6: FORCE RLS on system_logs, RETURNS TABLE narrowing, get_organization_members SECURITY DEFINER restored, moddatetime removed, trigger search_path hardened, TRIM on update_my_profile)
+> Last updated: 2026-03-15 (Phase 1B: logging library, three new logging tables, auth password requirements, Tailwind v4 CSS migration)
 
 ## What This App Does
 
-Next.js 16 + Supabase starter template with auth, multi-org database foundation, and observability. Email/password authentication flows (sign up, login, forgot password, update password), session management via `proxy.ts` (Next.js 16 pattern), and route protection. Ships with 6 core tables (organizations, profiles, roles, user_roles, app_settings, system_logs), organization-scoped RLS with two-tier role system (app-level + org-level), audit triggers, a 9-function RPC layer, and PostHog observability. shadcn/ui is the UI foundation.
+Next.js 16 + Supabase starter template with auth, multi-org database foundation, observability, and server-side logging. Email/password authentication flows (sign up, login, forgot password, update password) with frontend password validation (min 8 chars, uppercase, lowercase, digit). Session management via `proxy.ts` (Next.js 16 pattern), route protection, and Supabase auth config (email confirmation disabled, password requirements enforced). Ships with 9 core tables (organizations, profiles, roles, user_roles, app_settings, system_logs, audit_logs, analytics_events, integration_logs), organization-scoped RLS, a 12-function RPC layer, a 7-function server-side logging library (`lib/logging/`), and PostHog observability. shadcn/ui + Tailwind v4 CSS-based config is the UI foundation.
 
 ## Implemented Features
 
@@ -35,8 +35,12 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Core DB tables (organizations, profiles, roles, user_roles, app_settings) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Organization-scoped RLS with two-tier role system | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Audit triggers (set_updated_at, set_audit_user, auto_create_profile, protect_profile_fields) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
-| 9 RPC functions (profile, settings, roles, logging) | Active | [`docs/architecture/technical-inventory/db-functions.md`](../architecture/technical-inventory/db-functions.md) |
+| 12 RPC functions (profile, settings, roles, logging) | Active | [`docs/architecture/technical-inventory/db-functions.md`](../architecture/technical-inventory/db-functions.md) |
 | System logging (system_logs table + log_event RPC) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| Server-side logging library (`lib/logging/`) — 7 functions, 4 log tables | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md) |
+| Three extended logging tables (audit_logs, analytics_events, integration_logs) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| Auth password requirements (min 8 chars, uppercase, lowercase, digit) — Supabase config + frontend validation | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| Tailwind v4 CSS-based config (removed `tailwind.config.ts`, moved to `globals.css` `@theme`) | Active | `app/globals.css` |
 | React Query provider + profile/settings hooks | Active | [`docs/architecture/technical-inventory/hooks.md`](../architecture/technical-inventory/hooks.md) |
 
 ## Active Integrations
@@ -48,7 +52,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 
 ## Data Model
 
-6 tables shipped in P0 (all with full audit fields and organization-scoped RLS):
+9 tables shipped across P0/P1 (logging tables are append-only, no audit fields; org tables have full audit fields and org-scoped RLS):
 
 | Table | Purpose |
 |-------|---------|
@@ -58,10 +62,13 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | `user_roles` | Junction table assigning org-level roles to users within an organization (user_id, role_id, organization_id). UNIQUE on all three columns — same role may be held in different organizations. |
 | `app_settings` | Global key-value config store (key, value, value_type, description, is_public). `value_type` CHECK: string\|integer\|boolean\|json. `is_public` enables anonymous access via `get_public_app_settings()` RPC. |
 | `system_logs` | Append-only structured debug/error log. No audit fields. App-admin-only read via RLS. |
+| `audit_logs` | Immutable compliance audit trail. Records user actions on entities with optional before/after JSON snapshots. Admin-only read, SECURITY DEFINER insert via `log_audit_event()`. |
+| `analytics_events` | Server-side product analytics events. Supplements PostHog for DB-queryable analytics. Admin-only read, SECURITY DEFINER insert via `log_analytics_event()`. |
+| `integration_logs` | Tracks inbound/outbound third-party API calls (Stripe webhooks, email sends, etc.). Admin-only read, SECURITY DEFINER insert via `log_integration_event()`. |
 
 **Two-tier role system:** App-level (`profiles.role`: admin/standard) for platform-wide access + org-level (`user_roles`: owner/admin/member) for organization-scoped permissions. See `docs/database/supabase-foundation.md` for details.
 
-Pending P1 tables: `system_events` (immutable analytics events, 1yr retention), `audit_log` (compliance change log with old/new data, 3yr retention), `notifications`.
+Pending tables: `notifications`.
 
 ## Route Map
 
@@ -92,4 +99,3 @@ No known bugs.
 | No test runner configured | should-fix | [PKO-15](https://linear.app/pko/issue/PKO-15) | Phase 1B (Vitest), Phase 3F (E2E) |
 | No CI/CD pipeline | nice-to-have | — | Backlog |
 | No email templates (React Email + Resend) | should-fix | [PKO-20](https://linear.app/pko/issue/PKO-20) | Phase 2A (Email + Notifications) |
-| Wire `reportError()` to call `log_event()` as server-side fallback | nice-to-have | — | Phase 1B |

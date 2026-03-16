@@ -10,6 +10,28 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+---
+
+## [2026-03-15-phase1b-logging-auth-tailwind]
+
+### Added
+- `lib/logging/` — 7-function server-side logging library (`logError`, `logWarn`, `logInfo`, `logDebug`, `logAudit`, `logAnalytics`, `logIntegration`) wrapping the four logging RPCs. Errors swallowed silently — logging never crashes app flow.
+- `lib/logging/types.ts` — TypeScript payload types for all four log categories (`LogLevel`, `SystemLogPayload`, `AuditEventPayload`, `AnalyticsEventPayload`, `IntegrationLogPayload`).
+- Three new DB tables + RPCs: `audit_logs` (`log_audit_event()`), `analytics_events` (`log_analytics_event()`), `integration_logs` (`log_integration_event()`) — all append-only, admin-only read, SECURITY DEFINER insert.
+- Frontend password validation in `sign-up-form.tsx` and `update-password-form.tsx` — min 8 chars, at least one uppercase, one lowercase, one digit.
+
+### Changed
+- Supabase auth config (`supabase/config.toml`) — `minimum_password_length = 8`, `password_requirements = "lower_upper_letters_digits"`, `double_confirm_changes = false` (email confirmation disabled for faster dev onboarding).
+- Tailwind v4 CSS-based config: deleted `tailwind.config.ts`, moved all design tokens to `app/globals.css` `@theme` block. Updated `postcss.config.mjs`. Updated `agent-os/standards/frontend/tailwind-design-tokens.md` and `agent-os/standards/global/tailwind-conventions.md`.
+- `docs/database/supabase-foundation.md` — added Section 8 documenting auth configuration and password requirements.
+
+### Fixed
+- Resolved tech debt: `reportError()` now has server-side logging path via `logError()` in `lib/logging/`.
+
+---
+
+## [Unreleased — carried forward]
+
 ### Added
 - `get_public_app_settings()` RPC — SECURITY INVOKER, returns public settings (`is_public = true`), granted to anon + authenticated
 - `app_settings` columns: `value_type` (text, CHECK: string|integer|boolean|json) and `is_public` (boolean) for granular access control
