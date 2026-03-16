@@ -31,7 +31,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Browser tools (Chrome DevTools MCP for debugging) | Active | `.mcp.json` |
 | `.env.example` sync hook (auto-syncs with `.env.local`) | Active | `.claude/settings.json` |
 | Supabase local development (CLI, migrations, seed, type generation) | Active | [`docs/operations-sop/local-setup.md`](../operations-sop/local-setup.md) |
-| Blueprint master plan (48-task, 16-phase executable spec, Phase 0+1A complete) | Active | [`agent-os/specs/blueprint-master/plan.md`](../../agent-os/specs/blueprint-master/plan.md) |
+| Blueprint master plan (51-task, 18-phase executable spec, Phase 0+1A complete) | Active | [`agent-os/specs/blueprint-master/plan.md`](../../agent-os/specs/blueprint-master/plan.md) |
 | Core DB tables (organizations, profiles, roles, user_roles, app_settings) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Organization-scoped RLS with two-tier role system | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Audit triggers (set_updated_at, set_audit_user, auto_create_profile, protect_profile_fields) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
@@ -89,7 +89,7 @@ No known bugs.
 |-------------|----------|--------|---------|
 | Auth forms show raw SDK errors instead of user-friendly messages | should-fix | — | Phase 1C (Essential UX) |
 | No form validation library (Zod + react-hook-form) | should-fix | — | Phase 1A |
-| No test runner configured (Vitest + Playwright) | should-fix | [PKO-15](https://linear.app/pko/issue/PKO-15) | Phase 1B |
+| No test runner configured | should-fix | [PKO-15](https://linear.app/pko/issue/PKO-15) | Phase 1B (Vitest), Phase 3F (E2E) |
 | No CI/CD pipeline | nice-to-have | — | Backlog |
 | No email templates (React Email + Resend) | should-fix | [PKO-20](https://linear.app/pko/issue/PKO-20) | Phase 2A (Email + Notifications) |
 | Wire `reportError()` to call `log_event()` as server-side fallback | nice-to-have | — | Phase 1B |

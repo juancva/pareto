@@ -17,6 +17,8 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `auto_create_profile()` trigger now also assigns default 'member' role in `user_roles`
 
 ### Changed
+- Master plan restructured: testing distributed progressively across tiers — Vitest in 1B, E2E in 3F, AI testing in 4C (ADR-0019). 18 phases, 51 tasks.
+- Phase 1B renamed to "Vitest + Logging + Route Guards" (was "Testing + Logging")
 - `app_settings` RLS: split single SELECT policy into `app_settings_select_public` (anon+authenticated, is_public=true) and `app_settings_select_admin` (authenticated, is_admin())
 - `upsert_app_setting()` RPC now accepts `p_value_type` and `p_is_public` params
 - `get_organization_members()` RPC now filters out deactivated profiles (`deactivated_at IS NULL`)

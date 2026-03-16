@@ -13,7 +13,7 @@ phases:
     status: completed
     completed_at: "2026-03-15"
   - id: phase-1b
-    title: "Phase 1B — Testing + Logging"
+    title: "Phase 1B — Vitest + Logging + Route Guards"
     status: not-started
   - id: phase-1c
     title: "Phase 1C — Essential User Experience"
@@ -53,6 +53,12 @@ phases:
     status: not-started
   - id: phase-4b
     title: "Phase 4B — AI Features"
+    status: not-started
+  - id: phase-3f
+    title: "Phase 3F — E2E Testing"
+    status: not-started
+  - id: phase-4c
+    title: "Phase 4C — AI-Assisted Testing"
     status: not-started
 
 tasks:
@@ -130,9 +136,9 @@ tasks:
     layer: full-stack
     completed_at: "2026-03-15"
 
-  # === Phase 1B — Testing + Logging ===
+  # === Phase 1B — Vitest + Logging + Route Guards ===
   "1B-1":
-    title: "Testing Setup (Vitest + Playwright)"
+    title: "Vitest Setup + Test Utilities"
     phase: phase-1b
     status: not-started
     agent: test-writer
@@ -176,7 +182,7 @@ tasks:
     agent: supabase-specialist
     layer: full-stack
   "1C-3":
-    title: "Tests for Phase 1C"
+    title: "Unit Tests for Phase 1C"
     phase: phase-1c
     status: not-started
     agent: test-writer
@@ -273,6 +279,12 @@ tasks:
     status: not-started
     agent: builder
     layer: frontend
+  "2C-4":
+    title: "Legal Pages (Privacy Policy + Terms of Service)"
+    phase: phase-2c
+    status: not-started
+    agent: builder
+    layer: full-stack
 
   # === Phase 2D — Data I/O ===
   "2D-1":
@@ -482,12 +494,34 @@ tasks:
     agent: test-writer
     layer: infrastructure
 
+  # === Phase 3F — E2E Testing ===
+  "3F-1":
+    title: "Vercel agent-browser Setup + Critical Flow E2E"
+    phase: phase-3f
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+  "3F-2":
+    title: "Playwright Setup + CI Integration"
+    phase: phase-3f
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+
+  # === Phase 4C — AI-Assisted Testing ===
+  "4C-1":
+    title: "TestSprite Integration for Autonomous Regression"
+    phase: phase-4c
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+
 sync:
   tool: linear
   workspace: pko
   project_id: "809f7861-883b-4058-80db-f85163c5c1bd"
   project_url: "https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7"
-  last_synced: "2026-03-16T00:24:00"
+  last_synced: "2026-03-16T17:00:00"
   needs_resync: false
 
   milestones:
@@ -499,7 +533,7 @@ sync:
       name: "Phase 1A — Schema Foundation"
     phase-1b:
       id: "75b05628-27b7-49b7-8a38-7fcc8dc0abd2"
-      name: "Phase 1B — Testing + Logging"
+      name: "Phase 1B — Vitest + Logging + Route Guards"
     phase-1c:
       id: "67b75b91-4c9c-4dbe-80a9-9abf4be33a52"
       name: "Phase 1C — Essential User Experience"
@@ -539,6 +573,12 @@ sync:
     phase-4b:
       id: "9a2b1724-a6f7-4552-b43c-2238ff9550b1"
       name: "Phase 4B — AI Features"
+    phase-3f:
+      id: "094dfbc9-4f8b-48d2-82ef-351a63d026d6"
+      name: "Phase 3F — E2E Testing"
+    phase-4c:
+      id: "15bd4ffa-c349-47ea-913f-5639bbbd29b8"
+      name: "Phase 4C — AI-Assisted Testing"
 
   issues:
     # Phase 0
@@ -581,6 +621,7 @@ sync:
     "2C-1": PKO-30
     "2C-2": PKO-29
     "2C-3": PKO-31
+    "2C-4": PKO-70
     # Phase 2D
     "2D-1": PKO-34
     "2D-2": PKO-35
@@ -621,7 +662,14 @@ sync:
     # Phase 4B
     "4B-1": PKO-47
     "4B-2": PKO-67
+    # Phase 3F
+    "3F-1": PKO-72
+    "3F-2": PKO-73
+    # Phase 4C
+    "4C-1": PKO-74
 
   notes:
     - "PKO-63 repurposed as 'Tests for Phase 3D' (no plan task — 3D has no dedicated test task in plan)"
     - "Milestone sort order in Linear needs manual reorder for 2C/2D/3B/3E (new milestones appended at end)"
+    - "2026-03-15: Restructured testing — Vitest stays in 1B, Playwright/agent-browser moved to 3F, TestSprite to 4C. New milestones 3F + 4C need creation in Linear."
+    - "Tasks 3F-1, 3F-2, 4C-1 need Linear issues created via /sync-status"
