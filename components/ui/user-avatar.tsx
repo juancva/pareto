@@ -48,7 +48,7 @@ export function UserAvatar({
     return (
       <div
         className={cn(
-          "flex shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground font-medium select-none",
+          "flex shrink-0 items-center justify-center rounded-full bg-muted text-foreground font-medium select-none",
           sizeClass,
           textClass,
           className,
@@ -61,7 +61,7 @@ export function UserAvatar({
   }
 
   return (
-    <Avatar className={cn(sizeClass, className)}>
+    <Avatar className={cn("shrink-0", sizeClass, className)}>
       <AvatarImage src={src} alt={`Avatar for ${firstName ?? email ?? "user"}`} />
       <AvatarFallback className={textClass}>{initials}</AvatarFallback>
     </Avatar>

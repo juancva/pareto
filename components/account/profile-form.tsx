@@ -71,7 +71,7 @@ export function ProfileForm({
     setIsUploading(true);
 
     try {
-      const publicUrl = await uploadAvatar(file);
+      const publicUrl = await uploadAvatar(file, userId);
       await updateProfile.mutateAsync({ avatarUrl: publicUrl });
       // Append cache-buster so the browser fetches the new image
       setCurrentAvatarUrl(`${publicUrl}?t=${Date.now()}`);
@@ -154,6 +154,7 @@ export function ProfileForm({
             variant="outline"
             size="sm"
             disabled={isUploading}
+            className="min-w-[120px]"
             onClick={() => fileInputRef.current?.click()}
           >
             {isUploading ? (
@@ -180,13 +181,13 @@ export function ProfileForm({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp,image/gif"
           className="hidden"
           onChange={handleAvatarUpload}
         />
       </div>
       {avatarError && (
-        <p className="text-sm text-destructive">{avatarError}</p>
+        <p role="alert" className="text-sm text-destructive">{avatarError}</p>
       )}
 
       <div className="grid gap-2">
@@ -197,9 +198,10 @@ export function ProfileForm({
           value={firstName}
           onChange={(e) => setFirstName(e.target.value)}
           autoComplete="given-name"
+          aria-describedby={fieldErrors.firstName ? "first-name-error" : undefined}
         />
         {fieldErrors.firstName && (
-          <p className="text-sm text-destructive">{fieldErrors.firstName}</p>
+          <p id="first-name-error" role="alert" className="text-sm text-destructive">{fieldErrors.firstName}</p>
         )}
       </div>
 
@@ -211,9 +213,10 @@ export function ProfileForm({
           value={lastName}
           onChange={(e) => setLastName(e.target.value)}
           autoComplete="family-name"
+          aria-describedby={fieldErrors.lastName ? "last-name-error" : undefined}
         />
         {fieldErrors.lastName && (
-          <p className="text-sm text-destructive">{fieldErrors.lastName}</p>
+          <p id="last-name-error" role="alert" className="text-sm text-destructive">{fieldErrors.lastName}</p>
         )}
       </div>
 
@@ -224,7 +227,7 @@ export function ProfileForm({
       )}
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={updateProfile.isPending}>
+        <Button type="submit" disabled={updateProfile.isPending || isUploading}>
           {updateProfile.isPending ? "Saving..." : "Save changes"}
         </Button>
       </div>

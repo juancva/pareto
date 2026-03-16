@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
 export function UpdatePasswordForm({
   className,
@@ -29,10 +30,28 @@ export function UpdatePasswordForm({
 
   useEffect(() => {
     const supabase = createClient();
+
+    // Listen for PASSWORD_RECOVERY event — more reliable than getSession()
+    // which can resolve before the auth state change processes.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event: AuthChangeEvent, session: Session | null) => {
+        if (event === "PASSWORD_RECOVERY") {
+          setHasSession(true);
+        } else if (event === "SIGNED_OUT" || (!session && event === "INITIAL_SESSION")) {
+          setHasSession(false);
+        }
+      },
+    );
+
+    // Fallback: if no auth event fires quickly, check current session
     supabase.auth.getSession().then(({ data }) => {
-      setHasSession(!!data.session);
+      if (hasSession === null) {
+        setHasSession(!!data.session);
+      }
     });
-  }, []);
+
+    return () => subscription.unsubscribe();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +79,19 @@ export function UpdatePasswordForm({
   };
 
   if (hasSession === null) {
-    return null;
+    return (
+      <div className={cn("flex flex-col gap-6", className)} {...props}>
+        <Card>
+          <CardHeader>
+            <div className="h-7 w-48 animate-pulse rounded bg-muted" />
+            <div className="h-4 w-64 animate-pulse rounded bg-muted mt-1" />
+          </CardHeader>
+          <CardContent>
+            <div className="h-10 w-full animate-pulse rounded bg-muted" />
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   if (hasSession === false) {
@@ -102,6 +133,7 @@ export function UpdatePasswordForm({
                   type="password"
                   placeholder="Min. 8 characters"
                   required
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />

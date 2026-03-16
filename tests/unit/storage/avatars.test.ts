@@ -7,17 +7,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // --- Hoisted mocks (must be declared before imports) ---
 
-const { mockUpload, mockGetPublicUrl, mockGetUser } = vi.hoisted(() => ({
+const { mockUpload, mockGetPublicUrl } = vi.hoisted(() => ({
   mockUpload: vi.fn().mockResolvedValue({ error: null }),
   mockGetPublicUrl: vi.fn().mockReturnValue({
     data: { publicUrl: "https://cdn.example.com/avatars/user-123/avatar.webp" },
   }),
-  mockGetUser: vi.fn().mockResolvedValue({ data: { user: { id: "user-123" } } }),
 }));
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: vi.fn(() => ({
-    auth: { getUser: mockGetUser },
     storage: {
       from: vi.fn(() => ({
         upload: mockUpload,
@@ -66,7 +64,7 @@ describe("uploadAvatar", () => {
   });
 
   it("should call storage.upload with the correct path and upsert option", async () => {
-    await uploadAvatar(mockFile);
+    await uploadAvatar(mockFile, "user-123");
 
     expect(mockUpload).toHaveBeenCalledWith(
       "user-123/avatar.webp",
@@ -76,7 +74,7 @@ describe("uploadAvatar", () => {
   });
 
   it("should return the public URL after a successful upload", async () => {
-    const url = await uploadAvatar(mockFile);
+    const url = await uploadAvatar(mockFile, "user-123");
 
     expect(url).toBe("https://cdn.example.com/avatars/user-123/avatar.webp");
   });
@@ -85,7 +83,7 @@ describe("uploadAvatar", () => {
     const storageError = new Error("Storage quota exceeded");
     mockUpload.mockResolvedValue({ error: storageError });
 
-    await expect(uploadAvatar(mockFile)).rejects.toThrow(
+    await expect(uploadAvatar(mockFile, "user-123")).rejects.toThrow(
       "Storage quota exceeded",
     );
   });

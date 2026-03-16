@@ -15,7 +15,6 @@ export function PasswordForm() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Password strength: counts satisfied rules out of 4
   const strengthRules = [
     { label: "At least 8 characters", met: newPassword.length >= 8 },
     { label: "Uppercase letter", met: /[A-Z]/.test(newPassword) },
@@ -37,10 +36,17 @@ export function PasswordForm() {
     strengthScore <= 1
       ? "bg-destructive"
       : strengthScore <= 2
-        ? "bg-primary/40"
+        ? "bg-muted-foreground"
         : strengthScore <= 3
-          ? "bg-primary/60"
+          ? "bg-primary/70"
           : "bg-primary";
+
+  const strengthLabelColor =
+    strengthScore <= 1
+      ? "text-destructive"
+      : strengthScore <= 3
+        ? "text-muted-foreground"
+        : "text-primary";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,11 +91,12 @@ export function PasswordForm() {
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
           autoComplete="new-password"
+          aria-describedby={newPassword.length > 0 ? "password-strength" : undefined}
           required
         />
         {newPassword.length > 0 && (
           <div className="space-y-1">
-            <div className="flex gap-1">
+            <div className="flex gap-1" aria-hidden="true">
               {strengthRules.map((_, i) => (
                 <div
                   key={i}
@@ -100,15 +107,19 @@ export function PasswordForm() {
               ))}
             </div>
             {strengthLabel && (
-              <p className="text-xs text-muted-foreground">{strengthLabel}</p>
+              <p id="password-strength" className={`text-xs ${strengthLabelColor}`}>
+                Password strength: {strengthLabel}
+              </p>
             )}
             <ul className="space-y-0.5">
               {strengthRules.map((rule) => (
                 <li
                   key={rule.label}
-                  className={`text-xs ${rule.met ? "text-primary" : "text-muted-foreground"}`}
+                  aria-label={`${rule.label}: ${rule.met ? "met" : "not met"}`}
+                  className={`text-xs flex items-center gap-1 ${rule.met ? "text-primary" : "text-muted-foreground"}`}
                 >
-                  {rule.met ? "✓" : "○"} {rule.label}
+                  <span aria-hidden="true">{rule.met ? "✓" : "○"}</span>
+                  {rule.label}
                 </li>
               ))}
             </ul>

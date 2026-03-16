@@ -7,12 +7,22 @@ import { handleAuthError } from "@/lib/supabase/errors";
 import { Button } from "@/components/ui/button";
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 export function SessionsList() {
   const [isLoading, setIsLoading] = useState(false);
@@ -45,14 +55,9 @@ export function SessionsList() {
             <Badge variant="secondary">Active</Badge>
           </div>
           <CardDescription>
-            This device — signed in now
+            This device — signed in now. Signing out other devices will not affect this session.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            This is your current session. Signing out other devices will not affect this session.
-          </p>
-        </CardContent>
       </Card>
 
       {error && (
@@ -62,13 +67,27 @@ export function SessionsList() {
       )}
 
       <div className="flex justify-end">
-        <Button
-          variant="outline"
-          onClick={handleSignOutOthers}
-          disabled={isLoading}
-        >
-          {isLoading ? "Signing out..." : "Sign out all other devices"}
-        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="outline" disabled={isLoading}>
+              {isLoading ? "Signing out..." : "Sign out all other devices"}
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Sign out other devices?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will immediately end all other active sessions. Your current session will not be affected.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleSignOutOthers}>
+                Sign out
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   );

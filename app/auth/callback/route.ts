@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { identifyUser, trackEvent } from "@/lib/observability";
+import { identifyUser, trackEvent, reportError } from "@/lib/observability";
 import { NextResponse, type NextRequest } from "next/server";
 
 function getSafeRedirect(next: string | null): string {
@@ -23,12 +23,12 @@ export async function GET(request: NextRequest) {
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
-    console.error("OAuth callback error:", error);
+    reportError(error, { context: "oauth_callback" });
     return NextResponse.redirect(`${origin}/auth/error?error=auth_failed`);
   }
 
   const user = data.user;
-  identifyUser(user.id, { email: user.email });
+  identifyUser(user.id, { ...(user.email ? { email: user.email } : {}) });
   trackEvent("oauth_login_success", {
     distinctId: user.id,
     provider: user.app_metadata?.provider,

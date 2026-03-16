@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { toAppError } from "@/lib/supabase/errors";
@@ -20,6 +21,7 @@ import { Label } from "@/components/ui/label";
 const CONFIRMATION_WORD = "DELETE";
 
 export function DangerZone() {
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -40,8 +42,9 @@ export function DangerZone() {
       const { error: rpcError } = await supabase.rpc("deactivate_my_account" as never);
       if (rpcError) throw toAppError(rpcError);
 
+      await supabase.auth.signOut();
       toast.success("Your account has been deactivated.");
-      setIsOpen(false);
+      router.push("/auth/login?reason=deactivated");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setError(message);

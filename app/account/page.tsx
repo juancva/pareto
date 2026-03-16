@@ -1,19 +1,13 @@
-import { requireAuth } from "@/lib/auth/guards";
-import { createClient } from "@/lib/supabase/server";
+import { requireActiveUser } from "@/lib/auth/guards";
 import { ProfileForm } from "@/components/account/profile-form";
 import { PasswordForm } from "@/components/account/password-form";
 import { EmailChangeForm } from "@/components/account/email-change-form";
 import { SessionsList } from "@/components/account/sessions-list";
 import { DangerZone } from "@/components/account/danger-zone";
 import { Separator } from "@/components/ui/separator";
-import type { UserProfile } from "@/lib/auth/types";
 
 export default async function AccountPage() {
-  const claims = await requireAuth();
-
-  const supabase = await createClient();
-  const { data: profileRaw } = await supabase.rpc("get_my_profile");
-  const profile = profileRaw as UserProfile | null;
+  const { profile } = await requireActiveUser();
 
   return (
     <div className="flex-1 w-full max-w-2xl mx-auto flex flex-col gap-8 py-8 px-4">
@@ -31,11 +25,11 @@ export default async function AccountPage() {
           Profile
         </h2>
         <ProfileForm
-          initialFirstName={profile?.first_name ?? ""}
-          initialLastName={profile?.last_name ?? ""}
-          avatarUrl={profile?.avatar_url ?? null}
-          email={claims.email as string | undefined}
-          userId={claims.sub as string}
+          initialFirstName={profile.first_name ?? ""}
+          initialLastName={profile.last_name ?? ""}
+          avatarUrl={profile.avatar_url ?? null}
+          email={profile.email}
+          userId={profile.id}
         />
       </section>
 
@@ -54,7 +48,7 @@ export default async function AccountPage() {
         <h2 id="email-heading" className="text-xl font-semibold mb-4">
           Email address
         </h2>
-        <EmailChangeForm currentEmail={claims.email as string | undefined} />
+        <EmailChangeForm currentEmail={profile.email} />
       </section>
 
       <Separator />
@@ -69,7 +63,7 @@ export default async function AccountPage() {
       <Separator />
 
       <section aria-labelledby="danger-heading">
-        <h2 id="danger-heading" className="text-xl font-semibold mb-4 text-destructive">
+        <h2 id="danger-heading" className="text-xl font-semibold mb-4">
           Danger zone
         </h2>
         <DangerZone />

@@ -2,8 +2,8 @@
  * Centralized server-side logging API.
  * Wraps Supabase RPC functions for system_logs, audit_logs, analytics_events, integration_logs.
  * All functions swallow errors silently — logging must never crash app flow.
- * Server-only: do not import from client components.
  */
+import "server-only";
 
 import { createServiceClient } from "@/lib/supabase/service";
 import type {
@@ -22,7 +22,6 @@ async function callRpc(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await supabase.rpc(fnName as any, params as any);
   } catch (err) {
-    // Swallow — logging must never crash app flow
     console.error(`[logging] RPC ${fnName} failed:`, err);
   }
 }

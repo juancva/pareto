@@ -1,19 +1,6 @@
 /**
- * Server-side auth guards for use in Server Components and Server Actions.
- *
- * These functions NEVER run in proxy.ts — they require a DB round-trip.
- * proxy.ts stays JWT-only (getClaims). Deactivation and role checks happen here.
- *
- * Usage examples:
- *
- * // Require any authenticated user (JWT check only, no DB call):
- * const claims = await requireAuth();
- *
- * // Require an active, non-deactivated user (DB round-trip via get_my_profile):
- * const { profile } = await requireActiveUser();
- *
- * // Require an active user with admin role:
- * const { profile } = await requireRole("admin");
+ * Server-side auth guards — never run in proxy.ts (proxy stays JWT-only via getClaims).
+ * All guards require a DB round-trip; use requireAuth() when only session presence is needed.
  */
 
 import { redirect } from "next/navigation";
