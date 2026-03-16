@@ -14,7 +14,10 @@
     "supabase:db:diff": "supabase db diff",
     "supabase:db:push": "supabase db push",
     "supabase:db:lint": "supabase db lint",
-    "supabase:gen:types": "supabase gen types typescript --local > types/database.types.ts"
+    "supabase:gen:types": "supabase gen types typescript --local > types/database.types.ts",
+    "test:unit": "vitest run",
+    "test:unit:watch": "vitest",
+    "test:unit:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -47,17 +50,23 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@posthog/nextjs-config": "^1.8.19",
+    "@tanstack/react-query-devtools": "^5.91.3",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.0.1",
     "autoprefixer": "^10.4.20",
     "eslint": "^9",
     "eslint-config-next": "15.3.1",
+    "jsdom": "^29.0.0",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
     "tailwindcss-animate": "^1.0.7",
-    "@tanstack/react-query-devtools": "^5.91.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.0"
   },
   "pnpm": {
     "overrides": {
