@@ -43,15 +43,19 @@ export function UpdatePasswordForm({
       },
     );
 
-    // Fallback: if no auth event fires quickly, check current session
+    // Fallback: if no PASSWORD_RECOVERY event fires, mark the link as expired.
+    // Only sets false — the positive case (true) requires the PASSWORD_RECOVERY
+    // event, since getSession() could return any existing session, not just
+    // one from a reset flow.
     supabase.auth.getSession().then(({ data }) => {
-      if (hasSession === null) {
-        setHasSession(!!data.session);
-      }
+      setHasSession((current) => {
+        if (current !== null) return current; // event already fired
+        return data.session ? null : false; // session exists but no event yet → keep loading; no session → expired
+      });
     });
 
     return () => subscription.unsubscribe();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();

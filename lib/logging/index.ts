@@ -6,6 +6,7 @@
 import "server-only";
 
 import { createServiceClient } from "@/lib/supabase/service";
+import { reportError } from "@/lib/observability";
 import type {
   AuditEventPayload,
   AnalyticsEventPayload,
@@ -22,7 +23,8 @@ async function callRpc(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await supabase.rpc(fnName as any, params as any);
   } catch (err) {
-    console.error(`[logging] RPC ${fnName} failed:`, err);
+    // Safe to call reportError here — observability (PostHog) is a separate system from DB logging, no recursion risk.
+    reportError(err instanceof Error ? err : new Error(`RPC ${fnName} failed`), { fnName });
   }
 }
 

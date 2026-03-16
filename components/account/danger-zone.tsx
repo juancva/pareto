@@ -46,7 +46,10 @@ export function DangerZone() {
       toast.success("Your account has been deactivated.");
       router.push("/auth/login?reason=deactivated");
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
+      // 'code' in err distinguishes AppError (user-friendly) from raw SDK/network errors
+      const message = err instanceof Error && "code" in err
+        ? err.message
+        : "Something went wrong. Please try again.";
       setError(message);
     } finally {
       setIsLoading(false);

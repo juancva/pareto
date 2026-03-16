@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useUpdateProfile } from "@/lib/hooks/use-profile";
 import { uploadAvatar } from "@/lib/storage/avatars";
-import { toAppError } from "@/lib/supabase/errors";
 import { reportError } from "@/lib/observability";
 
 const profileSchema = z.object({
@@ -133,7 +132,7 @@ export function ProfileForm({
       toast.success("Profile updated.");
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : toAppError(err as never).message;
+        err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setSubmitError(message);
     }
   };
