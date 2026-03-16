@@ -44,11 +44,13 @@ interface ProfileRaw {
 }
 
 function isProfileRaw(value: unknown): value is ProfileRaw {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "id" in value &&
-    typeof (value as ProfileRaw).id === "string"
+    typeof v.id === "string" &&
+    typeof v.email === "string" &&
+    (v.role === "admin" || v.role === "standard") &&
+    Array.isArray(v.org_roles)
   );
 }
 
@@ -86,11 +88,11 @@ function useProfile() {
       }
       return toProfile(data);
     },
-    staleTime: CACHE_TIERS.FRESH,
-    refetchOnWindowFocus: true,
+    staleTime: CACHE_TIERS.STANDARD,
   });
 }
 
+/** undefined = keep existing value, null = clear field to NULL. */
 interface UpdateProfileParams {
   firstName?: string | null;
   lastName?: string | null;
@@ -124,7 +126,7 @@ function useUpdateProfile() {
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: profileKeys.all });
+      queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
     },
   });
 }
