@@ -94,6 +94,8 @@ function useUpdateProfile() {
       timezone,
     }: UpdateProfileParams) => {
       const supabase = createClient();
+      // RPC CASE logic: clear=true → NULL, value IS NOT NULL → update, value IS NULL+clear=false → keep existing.
+      // undefined ?? null sends null + clear=false, which correctly falls through to "keep existing".
       const { data, error } = await supabase.rpc("update_my_profile", {
         p_first_name: firstName ?? null,
         p_last_name: lastName ?? null,
