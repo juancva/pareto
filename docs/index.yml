@@ -1513,6 +1513,18 @@ files:
     status: active
     tech: [domain]
 
+  # ── QA Test Plans ───────────────────────────────────────────────────────────
+  - path: qa/2026-03-15-1B-auth-flows.md
+    context: "Load when testing auth flows (login, sign-up, forgot-password, OAuth, session management). QA test plan for Phase 1B."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
+  - path: qa/2026-03-15-1C-avatar-profile.md
+    context: "Load when testing account management features (avatar upload, profile edit, email change, password change, sessions, danger zone). QA test plan for Phase 1C."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
+
   # ── Planning Artifacts (outside docs/, registered for AI discovery) ──────────
   - path: ../agent-os/specs/blueprint-master/plan.md
     context: "Load when executing or planning Blueprint phases. Master plan with 43 YAML task blocks across 10 phases (Phase 0 completed; 1A–3B not-started). Dependency chain: 0 → 1A → 1B → 1C → 1D → 2A/2B/2C → 3A/3B."
