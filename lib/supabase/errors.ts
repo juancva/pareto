@@ -54,8 +54,8 @@ export function toAuthError(error: AuthError): Error {
 
 /** Handles unknown errors from auth operations. Use in catch blocks to avoid unsafe casts. */
 export function handleAuthError(err: unknown): string {
-  if (err instanceof Error && "status" in err) {
-    return toAuthError(err as AuthError).message;
+  if (err instanceof Error && "__isAuthError" in err) {
+    return toAuthError(err as unknown as AuthError).message;
   }
   reportError(err instanceof Error ? err : new Error(String(err)));
   return FALLBACK_MESSAGE;

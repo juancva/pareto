@@ -29,6 +29,7 @@ export function LoginForm({
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     const supabase = createClient();
     setIsLoading(true);
     setError(null);
@@ -39,11 +40,9 @@ export function LoginForm({
         password,
       });
       if (error) throw error;
-      // Update this route to redirect to an authenticated route. The user already has an active session.
       router.push("/protected");
     } catch (err: unknown) {
       setError(handleAuthError(err));
-      await new Promise((r) => setTimeout(r, 2000));
     } finally {
       setIsLoading(false);
     }
@@ -88,6 +87,7 @@ export function LoginForm({
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  aria-describedby={error ? "login-error" : undefined}
                 />
               </div>
               {error && <p id="login-error" role="alert" className="text-sm text-destructive">{error}</p>}

@@ -27,6 +27,7 @@ export function ForgotPasswordForm({
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     const supabase = createClient();
     setIsLoading(true);
     setError(null);
@@ -40,7 +41,6 @@ export function ForgotPasswordForm({
       setSuccess(true);
     } catch (err: unknown) {
       setError(handleAuthError(err));
-      await new Promise((r) => setTimeout(r, 2000));
     } finally {
       setIsLoading(false);
     }

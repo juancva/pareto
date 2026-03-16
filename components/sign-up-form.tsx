@@ -30,6 +30,7 @@ export function SignUpForm({
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     const supabase = createClient();
     setIsLoading(true);
     setError(null);
@@ -52,7 +53,6 @@ export function SignUpForm({
       router.push("/auth/sign-up-success");
     } catch (err: unknown) {
       setError(handleAuthError(err));
-      await new Promise((r) => setTimeout(r, 2000));
     } finally {
       setIsLoading(false);
     }
@@ -89,6 +89,7 @@ export function SignUpForm({
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  aria-describedby={error ? "signup-error" : undefined}
                 />
               </div>
               <div className="grid gap-2">
@@ -101,6 +102,7 @@ export function SignUpForm({
                   required
                   value={repeatPassword}
                   onChange={(e) => setRepeatPassword(e.target.value)}
+                  aria-describedby={error ? "signup-error" : undefined}
                 />
               </div>
               {error && <p id="signup-error" role="alert" className="text-sm text-destructive">{error}</p>}
