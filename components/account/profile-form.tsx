@@ -131,9 +131,8 @@ export function ProfileForm({
       });
       toast.success("Profile updated.");
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Something went wrong. Please try again.";
-      setSubmitError(message);
+      reportError(err instanceof Error ? err : new Error("Profile update failed"), { source: "profile-form" });
+      setSubmitError("Failed to update profile. Please try again.");
     }
   };
 
