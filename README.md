@@ -1,109 +1,215 @@
-<a href="https://demo-nextjs-with-supabase.vercel.app/">
-  <img alt="Next.js and Supabase Starter Kit - the fastest way to build apps with Next.js and Supabase" src="https://demo-nextjs-with-supabase.vercel.app/opengraph-image.png">
-  <h1 align="center">Next.js and Supabase Starter Kit</h1>
-</a>
+# Blueprint
 
-<p align="center">
- The fastest way to build apps with Next.js and Supabase
-</p>
+**The 20% of functionality that 80% of apps need.**
 
-<p align="center">
-  <a href="#features"><strong>Features</strong></a> ·
-  <a href="#demo"><strong>Demo</strong></a> ·
-  <a href="#deploy-to-vercel"><strong>Deploy to Vercel</strong></a> ·
-  <a href="#clone-and-run-locally"><strong>Clone and run locally</strong></a> ·
-  <a href="#feedback-and-issues"><strong>Feedback and issues</strong></a>
-  <a href="#more-supabase-examples"><strong>More Examples</strong></a>
-</p>
-<br/>
+Blueprint is a Next.js + Supabase starter template built for teams and solo developers who don't want to spend weeks rebuilding auth, roles, logging, and database patterns from scratch. Fork it, add your business logic, ship your product.
 
-## Features
+## The Problem
 
-- Works across the entire [Next.js](https://nextjs.org) stack
-  - App Router
-  - Pages Router
-  - Proxy
-  - Client
-  - Server
-  - It just works!
-- supabase-ssr. A package to configure Supabase Auth to use cookies
-- Password-based authentication block installed via the [Supabase UI Library](https://supabase.com/ui/docs/nextjs/password-based-auth)
-- Styling with [Tailwind CSS](https://tailwindcss.com)
-- Components with [shadcn/ui](https://ui.shadcn.com/)
-- Optional deployment with [Supabase Vercel Integration and Vercel deploy](#deploy-your-own)
-  - Environment variables automatically assigned to Vercel project
+Every new project starts the same way: set up authentication, create user profiles, add role-based access, configure error tracking, build an account page, write database triggers, set up a design system. By the time all of that works, you've spent weeks on infrastructure instead of your actual product.
 
-## Demo
+Most starter templates give you a login form and call it a day. Blueprint gives you the full foundation.
 
-You can view a fully working demo at [demo-nextjs-with-supabase.vercel.app](https://demo-nextjs-with-supabase.vercel.app/).
+## What You Get
+
+### Authentication & Account Management
+
+Complete auth flows, not just a login form.
+
+- **Email/password + Google OAuth** (ready to add more providers)
+- **Session management** via `proxy.ts` that refreshes JWT tokens on every request with zero database calls
+- **Full account page:** avatar upload with automatic WebP compression, email change with OTP verification, password change with 4-rule strength validation, active sessions list with remote logout, account deactivation with typed confirmation
+- **Three levels of route protection:** basic session check, active user verification, role-based access control
+- **User-friendly error messages** that map technical error codes to clear, actionable text (no more "Error: invalid_grant" shown to users)
+
+### Multi-Tenant Architecture
+
+Multi-tenancy is an architectural decision. Adding it later means rewriting your database, your queries, and your security policies. Blueprint ships with it from day one.
+
+- **9 database tables** with `organization_id` scoping built in
+- **Two-tier role system:** app-level roles (admin, standard) for platform-wide permissions, plus org-level roles (owner, admin, member) for team-specific access
+- **Automatic org creation on signup:** a database trigger creates the organization, profile, and owner role in a single transaction. Zero friction for the user.
+- **Smart org naming:** the organization name updates automatically with the user's name until they manually set one. Small detail, big UX win.
+- **Row-Level Security (RLS)** policies enforce tenant isolation at the database level. One organization can never see another's data.
+
+### Security (Production-Grade)
+
+These are the kind of fixes that only surface after security reviews, production incidents, or careful auditing. Blueprint ships with them already applied.
+
+- **FORCE ROW LEVEL SECURITY** on every table. Even if someone accidentally disables RLS, the database still blocks unauthorized access.
+- **INSERT/UPDATE policy parity.** Without this, a user could create a record with restricted values, then update it to bypass the restriction. Every INSERT policy has a matching UPDATE policy.
+- **Role escalation prevention.** Only organization owners can assign the owner role. Admins cannot promote themselves.
+- **Service-role-only logging.** Users cannot write to system log tables directly. All logging goes through server-side functions with access controls.
+- **OAuth redirect protection.** The callback handler only redirects to a whitelist of allowed paths, preventing open redirect attacks.
+- **Password validation on both sides.** The same rules (8+ characters, uppercase, lowercase, digit) are enforced in the frontend forms and the database config.
+- **Input validation on all database functions.** Length limits, URL format checks, type validation. Defense in depth, not just one layer.
+- **20 Architecture Decision Records** documenting every security choice with context and reasoning.
+
+### Observability & Logging
+
+Production apps need more than `console.log`. Blueprint ships with a logging system designed for debugging, compliance, and analytics.
+
+- **Centralized observability API:** `reportError()`, `trackEvent()`, `identifyUser()`. Your app code calls these functions. The underlying provider (currently PostHog) can be swapped without changing a single line of application code.
+- **Four-table logging system:** system logs (errors, warnings), audit trail (who changed what, when), analytics events (product metrics), integration logs (third-party API calls). Each table is purpose-built for its use case.
+- **Append-only audit tables.** Once a log entry is written, it cannot be modified or deleted. Compliance-grade immutability.
+- **Environment gating.** Observability is OFF by default in localhost to prevent noise during development. Toggle it on for testing, and it automatically tags events with the environment (development, preview, production).
+- **Error boundary** that catches unhandled React errors and reports them automatically.
+- **Server-side logging library** with 7 functions (logError, logWarn, logInfo, logDebug, logAudit, logAnalytics, logIntegration). Structured, typed, never just a string dump.
+
+### UI & Design System
+
+A consistent, theme-aware design system out of the box.
+
+- **26+ shadcn/ui components** pre-installed (New York style): buttons, forms, dialogs, tables, cards, dropdowns, toasts, and more
+- **Semantic design tokens only.** No hardcoded colors anywhere. `bg-background`, `text-foreground`, `border-border`. Dark mode works automatically because every color is a CSS variable.
+- **Tailwind v4** with CSS-based configuration
+- **System-aware dark mode** via next-themes
+- **Avatar component** with a 5-level initials fallback cascade (first+last, first two letters, email initial, generic fallback). No flash or loading glitches.
+- **Toast notifications** via Sonner
+
+### Testing Foundation
+
+Tests that actually run, not just a testing framework installed.
+
+- **Vitest + React Testing Library** configured and passing
+- **30+ tests across 6 suites:** auth guards (JWT validation, deactivation checks), OAuth callback flow, logging functions, avatar storage operations, utility functions (100% branch coverage), RPC calls
+- **Test patterns** ready to extend as you add features
+
+### 14 Database Functions (RPCs)
+
+A ready-to-use API layer between your app and the database.
+
+- **Profile:** get current user profile, update name/avatar with automatic org sync
+- **Organization:** rename organization, list members with pagination
+- **Roles:** assign roles, revoke roles, check admin status (app-level and org-level)
+- **Settings:** get app settings, get public settings, create or update settings
+- **Logging:** write system events, audit events, analytics events, integration events (service-role only)
+
+### Documentation System
+
+Blueprint includes a structured documentation system (DAC) designed to keep AI tools and developers aligned as the project grows.
+
+- **`docs/index.yml`** serves as a master manifest. AI tools and developers check it first to find any document.
+- **Technical inventory** registers every component, hook, endpoint, and database function. Check it before creating something new to avoid duplication.
+- **95+ coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations). These are enforced during code review.
+- **Feature docs, domain rules, and operations SOPs** for onboarding and maintenance.
+
+## Blueprint vs. Alternatives
+
+| What you need | From Scratch | Supabase Starter | Blueprint |
+|---|---|---|---|
+| Auth (email + OAuth) | Build it | Login form | Full auth + account management page |
+| Multi-tenant | Retrofit later | Not included | Ready from day one (9 tables, RLS) |
+| Role system | Build it | Not included | Two-tier (app + org level) |
+| Observability | Set up yourself | Not included | Centralized layer + 4-table logging |
+| Security hardening | Hope you catch everything | Basic | 20+ fixes applied, documented in ADRs |
+| Design system | Install + configure | Minimal | 26+ components, dark mode, semantic tokens |
+| Testing | Set up yourself | Not included | 30+ tests running, patterns ready |
+| Documentation | Write from scratch | README only | DAC system + 95+ standards |
+| Error handling | Build it | Raw SDK errors | User-friendly messages + reporting |
+| Database triggers | Write yourself | Not included | Audit, auto-create profile/org, field protection |
+| Avatar upload | Build the flow | Not included | Storage + WebP compression + RLS |
+| Time to first feature | Weeks | Days | Hours |
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 16 (App Router) |
+| Database & Auth | Supabase (PostgreSQL, Auth, Storage, Realtime) |
+| UI | React 19 + Tailwind v4 + shadcn/ui (New York) |
+| Data Fetching | TanStack React Query v5 |
+| Forms | react-hook-form + Zod |
+| Observability | PostHog (client + server) |
+| Testing | Vitest + React Testing Library |
+| Language | TypeScript (strict mode) |
+| Package Manager | pnpm |
+
+## Quick Start
+
+1. **Fork this repository** (or clone it)
+
+2. **Install dependencies**
+   ```bash
+   pnpm install
+   ```
+
+3. **Set up environment variables**
+   ```bash
+   cp .env.local.example .env.local
+   # Fill in your Supabase project URL, publishable key, and service role key
+   ```
+
+4. **Start Supabase locally** (requires Docker)
+   ```bash
+   pnpm supabase:start    # Start local containers
+   pnpm supabase:reset    # Apply migrations + seed data
+   ```
+
+5. **Start the dev server**
+   ```bash
+   pnpm dev
+   ```
+
+   Open [http://localhost:3000](http://localhost:3000). Local Supabase Studio is at [http://127.0.0.1:54323](http://127.0.0.1:54323).
+
+## Project Structure
+
+```
+lib/
+  auth/           # Auth guards (JWT, deactivation, role checks)
+  hooks/          # React Query hooks (useProfile, useUpdateOrganization)
+  logging/        # Server-side logging (7 functions wrapping RPC layer)
+  observability/  # PostHog integration (reportError, trackEvent, identifyUser)
+  storage/        # Avatar upload, compression, URL generation
+  supabase/       # Three client variants (browser, server, proxy)
+  utils/          # Helpers (getInitials, cn/classnames)
+
+components/
+  ui/             # shadcn/ui components (read-only, customize via props)
+  auth/           # Auth forms (login, signup, OAuth)
+  account/        # Account page sections (profile, email, password, sessions)
+
+supabase/
+  migrations/     # 14 SQL migration files (schema, RLS, RPCs, triggers)
+  config.toml     # Auth config, rate limits, password rules
+  seed.sql        # Idempotent seed data
+
+docs/             # DAC documentation system
+  index.yml       # Master manifest
+  architecture/   # Technical inventory, diagrams
+  product/        # App snapshot, roadmap
+  decisions/      # Architecture Decision Records (20 ADRs)
+
+agent-os/
+  standards/      # 95+ coding standards (database, frontend, global, etc.)
+
+tests/
+  unit/           # 6 test suites, 30+ tests
+```
+
+## Current State & Roadmap
+
+Blueprint's auth foundation is complete and production-hardened. Here is what is coming next:
+
+- **Email & Notifications:** React Email templates + Resend, in-app notification bell with Realtime delivery
+- **Search & File Uploads:** Full-text search (PostgreSQL), multi-file uploader with Supabase Storage
+- **Admin Portal:** User management, app settings UI, feature flags, email preview
+- **Payments:** Stripe integration (checkout, subscriptions, webhooks with signature verification)
+- **Advanced Features:** Chat (Realtime), AI features (Vercel AI SDK + OpenRouter), onboarding wizard, data export
+
+See [roadmap-ideas.md](docs/product/roadmap-ideas.md) for the full feature backlog with priorities.
 
 ## Deploy to Vercel
 
-Vercel deployment will guide you through creating a Supabase account and project.
-
-After installation of the Supabase integration, all relevant environment variables will be assigned to the project so the deployment is fully functioning.
-
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&project-name=nextjs-with-supabase&repository-name=nextjs-with-supabase&demo-title=nextjs-with-supabase&demo-description=This+starter+configures+Supabase+Auth+to+use+cookies%2C+making+the+user%27s+session+available+throughout+the+entire+Next.js+app+-+Client+Components%2C+Server+Components%2C+Route+Handlers%2C+Server+Actions+and+Middleware.&demo-url=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2F&external-id=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&demo-image=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2Fopengraph-image.png)
 
-The above will also clone the Starter kit to your GitHub, you can clone that locally and develop locally.
+## Built On
 
-If you wish to just develop locally and not deploy to Vercel, [follow the steps below](#clone-and-run-locally).
+Blueprint is built on top of the [Next.js and Supabase Starter Kit](https://github.com/vercel/next.js/tree/canary/examples/with-supabase) by Vercel. The original template provides the Supabase client setup and basic auth flow. Blueprint extends it with multi-tenancy, security hardening, observability, testing, and the full account management layer documented above.
 
-## Clone and run locally
+See [`README.original.md`](README.original.md) for the original Supabase Starter Kit documentation.
 
-1. You'll first need a Supabase project which can be made [via the Supabase dashboard](https://database.new)
+## License
 
-2. Create a Next.js app using the Supabase Starter template npx command
-
-   ```bash
-   npx create-next-app --example with-supabase with-supabase-app
-   ```
-
-   ```bash
-   yarn create next-app --example with-supabase with-supabase-app
-   ```
-
-   ```bash
-   pnpm create next-app --example with-supabase with-supabase-app
-   ```
-
-3. Use `cd` to change into the app's directory
-
-   ```bash
-   cd with-supabase-app
-   ```
-
-4. Rename `.env.example` to `.env.local` and update the following:
-
-  ```env
-  NEXT_PUBLIC_SUPABASE_URL=[INSERT SUPABASE PROJECT URL]
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=[INSERT SUPABASE PROJECT API PUBLISHABLE OR ANON KEY]
-  ```
-  > [!NOTE]
-  > This example uses `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, which refers to Supabase's new **publishable** key format.
-  > Both legacy **anon** keys and new **publishable** keys can be used with this variable name during the transition period. Supabase's dashboard may show `NEXT_PUBLIC_SUPABASE_ANON_KEY`; its value can be used in this example.
-  > See the [full announcement](https://github.com/orgs/supabase/discussions/29260) for more information.
-
-  Both `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` can be found in [your Supabase project's API settings](https://supabase.com/dashboard/project/_?showConnect=true)
-
-5. You can now run the Next.js local development server:
-
-   ```bash
-   npm run dev
-   ```
-
-   The starter kit should now be running on [localhost:3000](http://localhost:3000/).
-
-6. This template comes with the default shadcn/ui style initialized. If you instead want other ui.shadcn styles, delete `components.json` and [re-install shadcn/ui](https://ui.shadcn.com/docs/installation/next)
-
-> Check out [the docs for Local Development](https://supabase.com/docs/guides/getting-started/local-development) to also run Supabase locally.
-
-## Feedback and issues
-
-Please file feedback and issues over on the [Supabase GitHub org](https://github.com/supabase/supabase/issues/new/choose).
-
-## More Supabase examples
-
-- [Next.js Subscription Payments Starter](https://github.com/vercel/nextjs-subscription-payments)
-- [Cookie-based Auth and the Next.js 13 App Router (free course)](https://youtube.com/playlist?list=PL5S4mPUpp4OtMhpnp93EFSo42iQ40XjbF)
-- [Supabase Auth and the Next.js App Router](https://github.com/supabase/supabase/tree/master/examples/auth/nextjs)
+MIT
