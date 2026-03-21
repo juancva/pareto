@@ -6,8 +6,8 @@
 
 -- ===== 1. DEFAULT ORGANIZATION =====
 
-INSERT INTO organizations (id, name, slug)
-VALUES ('00000000-0000-0000-0000-000000000001', 'Blueprint Dev', 'blueprint-dev')
+INSERT INTO organizations (id, name, slug, is_name_custom)
+VALUES ('00000000-0000-0000-0000-000000000001', 'Blueprint Dev', 'blueprint-dev', true)
 ON CONFLICT (slug) DO NOTHING;
 
 -- ===== 2. DEFAULT ROLES (global — no org FK) =====

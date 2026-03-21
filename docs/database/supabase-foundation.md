@@ -43,7 +43,7 @@ END $$;
 
 | Table | Purpose | Phase | Status |
 |-------|---------|-------|--------|
-| `organizations` | Top-level organizational unit for multi-tenancy (name, slug, timezone) | P0 | Shipped |
+| `organizations` | Top-level organizational unit for multi-tenancy (name, slug, timezone, `is_name_custom`). `is_name_custom = false` means the name auto-updates with the owner's `first_name`; `true` means the user manually set it and it is locked. | P0 | Shipped |
 | `profiles` | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, role (app-level), organization_id, is_active, onboarding_completed_at, deactivated_at, deactivated_by. Auto-created on signup via trigger. | P0 | Shipped |
 | `roles` | Global role definitions with slug identifier: `owner`, `admin`, `member`. No per-org scoping. | P0 | Shipped |
 | `user_roles` | Junction table assigning roles to users within an organization (user_id, role_id, organization_id). UNIQUE constraint includes all three columns — a user may hold the same role in different organizations. | P0 | Shipped |
@@ -96,7 +96,7 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 |----------|-------|--------|-------|
 | `set_updated_at()` | BEFORE UPDATE | All 5 core tables | Sets `updated_at = now()`; explicit `SET search_path = pg_temp, pg_catalog, public` |
 | `set_audit_user()` | BEFORE INSERT OR UPDATE | All 5 core tables | Populates `created_by`/`updated_by` from `auth.uid()`; explicit `SET search_path = pg_temp, pg_catalog, public` |
-| `auto_create_profile()` | AFTER INSERT on `auth.users` | Creates row in `profiles` + assigns default `member` role in `user_roles` | SECURITY DEFINER — see decision below. Inserts `email` from `auth.users`, `first_name` from `raw_user_meta_data->>'first_name'` (trimmed + truncated to 100 chars; empty/whitespace normalized to NULL), `role = 'standard'`, and sets `created_by`/`updated_by = NEW.id`. Also assigns default 'member' role in `user_roles`. |
+| `auto_create_profile()` | AFTER INSERT on `auth.users` | Creates org → profile → owner role in one transaction | SECURITY DEFINER. On new signup: (1) creates a personal `organizations` row (`is_name_custom = false`, name = `"{first_name}'s organization"`); (2) inserts `profiles` row linked to the new org; (3) assigns `owner` role in `user_roles`. `first_name` sourced from `raw_user_meta_data`, trimmed + capped at 85 chars (leaving room for the "'s organization" suffix). Migration: `20260318151511_org_auto_create.sql`. |
 | `protect_profile_fields()` | BEFORE UPDATE on `profiles` | `profiles` | Prevents users from modifying `email`, `role`, `organization_id`, `is_active`, `onboarding_completed_at`, `created_at`, `created_by`, `deactivated_at`, `deactivated_by`, `deleted_at`, or `deleted_by` via direct PostgREST UPDATE. `service_role` is exempt for admin operations. |
 
 **Why `auto_create_profile` is SECURITY DEFINER:** During the Supabase signup flow, `auth.uid()` may not be available in the trigger context. The function sets `created_by` and `updated_by` explicitly to `NEW.id` (the new user's ID) rather than relying on `auth.uid()`.
@@ -125,8 +125,9 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent sea
 
 | Function | Type | Auth | Purpose |
 |----------|------|------|---------|
-| `get_my_profile()` | STABLE | INVOKER | Returns current user profile + org role slugs array; raises `28000` if unauthenticated |
-| `update_my_profile(first_name, last_name, avatar_url, timezone, clear_first_name, clear_last_name, clear_avatar_url, clear_timezone)` | VOLATILE | INVOKER | Updates own profile; empty/whitespace strings treated as NULL (triggers clear); non-NULL sets value, `p_clear_*=true` sets NULL; validates URL (https://) + name lengths (2-100 chars); returns updated profile |
+| `get_my_profile()` | STABLE | INVOKER | Returns current user profile + `organization_name` (LEFT JOIN organizations) + org role slugs array; raises `28000` if unauthenticated |
+| `update_my_profile(...)` | VOLATILE | **DEFINER** | Updates own profile; SECURITY DEFINER to write `organizations`; auto-updates org name when `first_name` changes if `is_name_custom = false`; validates URL (https://) + name lengths (2-100 chars) |
+| `update_my_organization_name(p_name)` | VOLATILE | **DEFINER** | Sets org name and locks auto-naming (`is_name_custom = true`); validates name 2-100 chars |
 | `get_app_settings()` | STABLE | INVOKER | Returns global app settings as `TABLE(key text, value jsonb, description text)` — audit fields and `is_public`/`value_type` columns excluded; requires authenticated |
 | `get_public_app_settings()` | STABLE | INVOKER | Returns public settings (`is_public = true`) as `TABLE(key text, value jsonb, description text)`; granted to anon + authenticated |
 | `upsert_app_setting(key, value, description, value_type, is_public)` | VOLATILE | **DEFINER** | Inserts or updates a global setting; accepts `p_value_type` and `p_is_public` params; validates key format; ON CONFLICT clears `deleted_at`/`deleted_by` to resurrect soft-deleted settings; app-admin-only via explicit `is_admin()` check |
