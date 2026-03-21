@@ -1,0 +1,165 @@
+# Cursor Pagination
+
+Offset pagination degrades O(N) at depth — the database reads and discards N rows before returning results.
+Use keyset (cursor) pagination for feeds and APIs. Use offset for page-number UIs where Previous/Next/jump-to-page navigation is required.
+
+> **Analogy:** Offset is like asking a librarian "skip 5,000 books then give me the next 20" — they still count every book. Cursor is like "start after *Moby Dick*" — instant, regardless of position.
+
+## When to Use Which
+
+| UX need | Result set | Strategy |
+|---------|------------|----------|
+| Page navigation (Previous / Next / jump to page N) — tables, admin, search | Bounded by filters | Offset + restrictive filters + depth limit (~50 pages max) |
+| Infinite scroll / Load more — feeds, chat, timeline | Any | Cursor (keyset) |
+| API endpoints for third-party consumers | Any | Cursor (keyset) |
+| Bare OFFSET without filters or depth limit | Any | **Never** — kills database at depth |
+
+- Offset is safe when filters bound the result set. Show "Refine your search" at the depth limit.
+- Never layer offset on top of cursor: `WHERE id > cursor OFFSET 40` still scans 40 rows.
+
+## Simple Keyset (Sort by Unique Column)
+
+```sql
+-- BAD: scans and discards N rows before returning
+SELECT * FROM products ORDER BY id LIMIT 20 OFFSET 100000;
+-- 2,221ms at 100K offset (Shopify benchmark)
+
+-- GOOD: index-direct, constant time regardless of depth
+SELECT * FROM products
+WHERE id > $1       -- $1 = last_id from previous page
+ORDER BY id ASC
+LIMIT 21;           -- page_size + 1 to detect hasMore
+```
+
+- If `results.length > page_size` then `hasMore = true`. Drop the extra item before returning.
+- No separate COUNT query needed.
+
+## Compound Sort (Non-Unique Column + ID Tiebreaker)
+
+Always add `id` as tiebreaker when sorting by non-unique columns (title, price, created_at with duplicates).
+
+**Approach A — OR pattern** (works with mixed ASC/DESC):
+```sql
+SELECT * FROM products
+WHERE (title > $1) OR (title = $1 AND id > $2)
+ORDER BY title ASC, id ASC
+LIMIT 21;
+```
+
+**Approach B — ROW comparison** (preferred when all sorts are same direction):
+```sql
+SELECT * FROM products
+WHERE (title, id) > ($1, $2)
+ORDER BY title ASC, id ASC
+LIMIT 21;
+```
+
+- ROW comparison requires a composite index: `CREATE INDEX ON products (title, id)`
+- Use OR pattern when sort directions differ (ASC + DESC mix)
+
+## Opaque Cursor Encoding
+
+Never expose raw column values to clients — they reveal schema and can be forged.
+Encode all ORDER BY fields into a single opaque token:
+
+```sql
+-- Encode (in RPC, at response time)
+encode(convert_to(
+  json_build_object('title', v_last_title, 'id', v_last_id)::text,
+  'UTF8'
+), 'base64')
+
+-- Decode (on next request)
+(convert_from(decode(p_cursor, 'base64'), 'UTF8')::json)->>'title'
+```
+
+Response format follows `supabase/response-envelope`:
+```json
+{ "data": [...], "pagination": { "hasMore": true, "cursor": "eyJ0..." } }
+```
+
+For bidirectional navigation, encode both directions:
+```json
+{ "data": [...], "pagination": { "next": "eyJ0...", "prev": "eyJ1..." } }
+```
+
+## Bidirectional Cursors (Previous/Next Buttons)
+
+Invert ORDER BY and comparison operators to navigate backward:
+
+```sql
+-- Forward (next page)
+WHERE id > $last_id ORDER BY id ASC
+
+-- Backward (prev page) — then reverse the result set in application code
+WHERE id < $first_id ORDER BY id DESC
+```
+
+- Store `first_id` and `last_id` of the current page client-side (or encode in `prev`/`next` cursor tokens)
+- Not needed for infinite scroll (forward-only by design)
+
+## RPC Skeleton
+
+Short pattern — see `supabase/rpc-first` for full function conventions:
+
+```sql
+CREATE OR REPLACE FUNCTION get_products_paginated(
+  p_cursor  text    DEFAULT NULL,
+  p_size    int     DEFAULT 20
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = ''
+AS $$
+DECLARE
+  v_last_id uuid;
+BEGIN
+  IF p_cursor IS NOT NULL THEN
+    v_last_id := (
+      (convert_from(decode(p_cursor, 'base64'), 'UTF8')::json)->>'id'
+    )::uuid;
+  END IF;
+
+  RETURN (
+    SELECT jsonb_build_object(
+      'data', COALESCE(jsonb_agg(row_to_json(t.*)), '[]'::jsonb),
+      'pagination', jsonb_build_object(
+        'hasMore', count(*) > p_size
+        -- encode cursor from last row here
+      )
+    )
+    FROM (
+      SELECT * FROM public.products
+      WHERE (p_cursor IS NULL OR id > v_last_id)
+      ORDER BY id ASC
+      LIMIT p_size + 1
+    ) t
+  );
+END; $$;
+```
+
+## Performance Reference
+
+| Offset depth | Offset | Cursor | Speedup |
+|---|---|---|---|
+| 1,000 | 39ms | 5ms | 8x |
+| 10,000 | 216ms | 5ms | 43x |
+| 100,000 | 2,221ms | 5ms | **444x** |
+
+Source: https://shopify.engineering/pagination-relative-cursors
+
+## Rules
+
+- **Cursor for feeds/APIs** — constant time at any depth, no page jumping needed
+- **Offset for page-number UI** — always with restrictive filters + depth limit (~50 pages)
+- **Never bare OFFSET** on unbounded result sets — add filters or switch to cursor
+- **Fetch `page_size + 1`** to detect `hasMore` without a COUNT query
+- **Opaque cursors only** — never expose raw column values to clients
+- **Cursor must encode all ORDER BY fields** — missing a field produces wrong or skipped results
+- **DESC sort inverts operators**: use `<` instead of `>`
+- **Nullable sort columns**: handle NULLs explicitly (NULLs sort last in ASC by default in Postgres)
+- **Composite index required** for compound sort cursors — match ORDER BY exactly
+- **Xano**: apply same concepts using native `page`/`per_page` params and filter system — same rules, Xano abstracts the SQL
+- See also: `frontend/pagination` for UI pattern decision (when Previous/Next/jump is needed)
+- See also: `supabase/response-envelope` for cursor response format
+- See also: `supabase/rpc-first` for full RPC function conventions
+- See also: `database/query-anti-patterns` for offset as anti-pattern context
+- See also: `database/indexes-optimization-pragmatic` for composite index strategy

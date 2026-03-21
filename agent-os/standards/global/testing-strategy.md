@@ -2,6 +2,9 @@
 
 TDD for critical business logic. 80/20 for standard CRUD/UI. Vitest for unit/integration, Playwright for E2E.
 
+> **Spec-first:** Tests verify spec contracts. Without a spec, tests can verify the wrong behavior.
+> See `spec-driven-development` for the contract layer that feeds TDD.
+
 ## TDD required for
 
 - Financial calculations (prices, fees, refunds)

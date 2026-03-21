@@ -5,10 +5,12 @@ Adapt the look, don't reinvent the wheel.
 
 ## Lookup Order
 
-1. **Platform component library** — check your platform's pre-built blocks first (e.g., Supabase UI for auth flows, realtime, file uploads)
-2. **shadcn/ui** — general UI primitives (buttons, forms, dialogs, tables)
-3. **Radix UI** — headless components (already used by shadcn)
-4. **Custom** — only when nothing above fits
+1. **shadcn/ui + compatible registries** — core primitives (buttons, forms, dialogs, tables) + directory extensions (MagicUI, Aceternity, Origin UI, 21st.dev)
+2. **Supabase UI** — platform blocks for Supabase projects (auth forms, realtime chat, file dropzone, avatar stack, infinite query)
+3. **Vercel AI Elements** — 29 AI-ready components (chat bubbles, markdown renderer, code blocks). Use when adding AI features.
+4. **Vercel AI SDK hooks** (`@ai-sdk/react`) — useChat, useCompletion, useObject. Pair with AI Elements.
+5. **Pro libraries** — Preline UI Pro, Tailwind UI, etc. Ask user before purchasing.
+6. **Custom** — LAST resort. Ask user first. Must show evidence of platform search.
 
 ## Supabase UI Blocks (use before building custom)
 
@@ -45,7 +47,7 @@ Adapt the look, don't reinvent the wheel.
 Ask yourself:
 1. Does shadcn have something similar? → Use it, customize via className
 2. Is this a new variant? → Add variant to existing component
-3. Is this completely unique? → Create custom, but use Radix primitives
+3. Is this completely unique? → Create custom, but use shadcn primitives
 
 Custom component rules:
 - Must accept className prop (composable)

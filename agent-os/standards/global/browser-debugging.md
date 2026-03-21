@@ -1,13 +1,13 @@
 # Browser Debugging & Testing Tools
 
-Two complementary browser tools + testing stack. Select by purpose.
+Three complementary browser tools + testing stack. Select by purpose.
 
 ## Testing & Verification Pyramid
 
 ```
                       /  Human QA  \               Step 8: claude --chrome + user
                      /--------------\
-                    /  E2E (3-5 flows) \           Step 5: Playwright > Vercel agent-browser
+                    /  E2E (3-5 flows) \           Step 5: agent-browser (primary) > Playwright (CI)
                    /--------------------\
                   / Visual verification   \        claude --chrome screenshots/GIFs
                  /------------------------\
@@ -19,14 +19,15 @@ Two complementary browser tools + testing stack. Select by purpose.
 
 Vitest always runs first (gate). Browser tools layer on top — never replace automated tests.
 
-## Two Browser Tools
+## Three Browser Tools
 
-| Tool | Purpose | Protocol | Your Chrome session |
-|------|---------|----------|-------------------|
-| **`claude --chrome`** (native) | QA/testing: navigate, click, fill forms, screenshots, GIFs, console | Native Messaging | YES — real profile |
-| **Chrome DevTools MCP** | Deep debugging: source-mapped traces, perf profiling, network, a11y | CDP | NO — debug instance |
+| Tool | Purpose | Protocol | Your Chrome session | Headed |
+|------|---------|----------|-------------------|--------|
+| **`claude --chrome`** (native) | QA/testing: navigate, click, fill forms, screenshots, GIFs, console | Native Messaging | YES — real profile | YES |
+| **`agent-browser`** (Vercel) | Autonomous headless E2E, 93% fewer tokens than Playwright MCP | CDP (Chromium) | NO — headless instance | NO (default) |
+| **Chrome DevTools MCP** | Deep debugging: source-mapped traces, perf profiling, network, a11y | CDP | NO — debug instance | NO |
 
-Both work from Cursor terminal. They complement each other.
+All work from Cursor terminal. They complement each other — never compete.
 
 ## Tool Selection
 
@@ -35,10 +36,10 @@ Both work from Cursor terminal. They complement each other.
 | Tool | When | Why |
 |------|------|-----|
 | Vitest | Always (step 3 + 5) | Unit + integration, fast, CI-ready |
-| Playwright | E2E critical flows (3-5) | Cross-browser, mature, Page Object Model |
-| Vercel agent-browser | E2E when context matters | 93% fewer tokens |
+| **`agent-browser`** | Autonomous headless E2E (3-5 flows) | 93% fewer tokens, snapshot+refs workflow, CI-ready |
+| Playwright | E2E cross-browser (when Safari/Firefox matters) | Cross-browser, mature, Page Object Model |
 | TestSprite | Post-feature regression | Autonomous QA at scale (optional) |
-| **`claude --chrome`** | Quick visual QA, form testing | Real session, GIF recording, human intervention |
+| **`claude --chrome`** | Quick visual QA, form testing, human-assisted | Real session, GIF recording, human intervention |
 
 ### Debugging (Step 6)
 
@@ -46,19 +47,43 @@ Both work from Cursor terminal. They complement each other.
 |------|------|
 | Console errors + custom debug logs | `claude --chrome` OR Chrome DevTools MCP |
 | Reproduce user actions in real session | `claude --chrome` |
+| Autonomous headless reproduction | `agent-browser` (snapshot → click → fill → screenshot) |
 | Network inspection (detailed payloads) | Chrome DevTools MCP |
+| HAR capture for offline analysis | `agent-browser network har start/stop` |
 | Source-mapped stack traces | Chrome DevTools MCP |
-| Performance profiling | Chrome DevTools MCP |
+| Performance profiling | Chrome DevTools MCP or `agent-browser profiler start/stop` |
 | Accessibility audits | Chrome DevTools MCP |
 | Production errors | PostHog/Sentry MCP → delegate to agent |
 
 ### Decision Shortcut
 
 ```
-Test a flow as a real user?        → claude --chrome
-Debug internals (network, perf)?   → Chrome DevTools MCP
-Automated E2E for CI?              → Playwright
-Production error triage?           → PostHog/Sentry (delegate)
+Test a flow as a real user?            → claude --chrome
+Autonomous headless E2E?               → agent-browser
+Debug internals (network, perf)?       → Chrome DevTools MCP
+Automated E2E for CI (cross-browser)?  → Playwright
+Production error triage?               → PostHog/Sentry (delegate)
+```
+
+## BAD: Parsing raw HTML for interaction
+
+```bash
+# DON'T — fragile, wastes tokens
+curl https://example.com | grep -o 'id="submit"'
+```
+
+## GOOD: Snapshot + refs workflow (agent-browser)
+
+```bash
+agent-browser open http://localhost:3000/auth/login
+agent-browser wait --load networkidle
+agent-browser snapshot -i
+# Output: @e1 [input] "Email", @e2 [input] "Password", @e3 [button] "Sign In"
+agent-browser fill @e1 "user@example.com"
+agent-browser fill @e2 "password123"
+agent-browser click @e3
+agent-browser wait --url "**/protected"
+agent-browser screenshot /tmp/login-success.png
 ```
 
 ## BAD: Skipping verification
@@ -78,6 +103,44 @@ claude --chrome → navigate → screenshot (after)
 # or GIF recording of the whole flow
 ```
 
+## agent-browser Auth for Protected Routes
+
+Use `state save`/`state load` or `--session-name` to persist auth across runs:
+
+```bash
+# First run: login and save state
+agent-browser open http://localhost:3000/auth/login
+agent-browser snapshot -i && agent-browser fill @e1 "user@test.com" && agent-browser fill @e2 "password"
+agent-browser click @e3 && agent-browser wait --url "**/protected"
+agent-browser state save ./test-auth.json  # Add to .gitignore
+
+# Future runs: load saved state
+agent-browser state load ./test-auth.json
+agent-browser open http://localhost:3000/protected/dashboard
+```
+
+Or use `--session-name` for auto-persistence:
+```bash
+agent-browser --session-name blueprint open http://localhost:3000/auth/login
+# ... login flow ...
+agent-browser close  # State auto-saved
+# Next time: state auto-restored
+agent-browser --session-name blueprint open http://localhost:3000/protected
+```
+
+## agent-browser Viewport & Responsive Testing
+
+```bash
+# Desktop
+agent-browser set viewport 1440 900 && agent-browser screenshot desktop.png
+# Tablet
+agent-browser set viewport 768 1024 && agent-browser screenshot tablet.png
+# Mobile
+agent-browser set viewport 375 812 && agent-browser screenshot mobile.png
+# Device emulation (viewport + user agent)
+agent-browser set device "iPhone 14" && agent-browser screenshot iphone.png
+```
+
 ## Combo Patterns
 
 ### Pattern 1: Console Logs + `claude --chrome`
@@ -95,14 +158,32 @@ claude --chrome → navigate → screenshot (after)
 3. Bug found? → Chrome DevTools MCP for deep inspection (Step 6)
 4. Fix → `claude --chrome` to re-verify
 
+### Pattern 3: agent-browser reproduce → DevTools MCP inspect
+
+1. `agent-browser open <url>` → `snapshot -i` → reproduce the bug via clicks/fills
+2. `agent-browser get cdp-url` → connect Chrome DevTools MCP to the same session
+3. Chrome DevTools MCP → `list_console_messages`, `list_network_requests`, `performance_start_trace`
+4. Fix → `agent-browser screenshot` to verify
+
+### Pattern 4: agent-browser responsive QA
+
+1. For each viewport (1440, 768, 375): `agent-browser set viewport W H` → `screenshot`
+2. `agent-browser diff screenshot --baseline before.png` for visual regression
+3. `agent-browser console` to check for viewport-specific errors
+
 ## Rules
 
-- `claude --chrome` = QA/testing tool (Step 5/8), Chrome DevTools MCP = debugging tool (Step 6)
-- Both are valid for reading console logs — use whichever is already active
+- `claude --chrome` = human-assisted QA (Step 5/8), `agent-browser` = autonomous headless E2E (Step 5), Chrome DevTools MCP = debugging (Step 6)
+- `agent-browser` is primary for E2E — use Playwright only when cross-browser (Safari/Firefox) is required
+- Always `wait --load networkidle` after `open` before `snapshot` (avoid pre-hydration snapshots)
+- Always re-snapshot after navigation or DOM changes (refs invalidate)
 - Delegate Chrome DevTools MCP complex calls to `debugger` agent (context protection)
+- Delegate extended agent-browser flows to `test-writer` or `debugger` agent
 - Always cleanup debug console.logs before commit
 - Round-trip screenshots (before/after) for evidence-based fix verification
 - `claude --chrome` gotcha: service worker goes idle → `/chrome` → reconnect
+- `agent-browser` gotcha: first run downloads Chromium (~400MB); always `agent-browser close` when done
+- Command reference: `~/.agents/skills/agent-browser/SKILL.md` (full docs with auth, sessions, iframes, eval, batch)
 - See also: `ai-assisted-testing` for the 3-layer testing stack
 - See also: `e2e-playwright-patterns` for Playwright E2E conventions
 - See also: `testing-strategy` for the test pyramid
