@@ -157,3 +157,4 @@ if (!isValidUuid(id)) return { error: 'Invalid ID' };
 - See also: `indexes-optimization-pragmatic` for indexing strategy
 - See also: `batch-operation-limits` for `.in()` limits and DELETE batches
 - See also: `search-progressive-upgrade` for full-text search patterns
+- See also: `response-shaping` for the positive pattern (explicit columns per DTO tier)

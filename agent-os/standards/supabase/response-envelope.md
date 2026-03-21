@@ -55,6 +55,7 @@ RATE_001  — Rate limit exceeded
 - `count` field only present when response is a paginated list
 - Edge Functions: use `new Response(JSON.stringify({ data, error }), { status, headers })`
 - RPC functions: return the data directly (Supabase wraps it), throw for errors
+- See also: `response-shaping` for what goes inside the `data` field (DTO tiers)
 
 ## Pagination Response Format
 

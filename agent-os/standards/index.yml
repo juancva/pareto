@@ -3,6 +3,8 @@
 database:
   audit-fields:
     description: "6 audit columns (created_at/by, updated_at/by, deleted_at/by), trigger for updated_at"
+  cursor-pagination:
+    description: "Keyset (cursor) for feeds/APIs, offset for page-number UIs — decision table, compound sort OR pattern, opaque cursors, bidirectional navigation, performance benchmarks"
   column-ordering:
     description: "Column group order: PK → FKs → required → optional → audit fields last. Column tetris for high-volume tables."
   batch-operation-limits:
@@ -96,19 +98,23 @@ global:
   ai-assisted-testing:
     description: "AI generates tests, human approves — 3-layer stack (Vitest + Playwright + autonomous QA)"
   browser-debugging:
-    description: "Browser tool selection: Chrome DevTools MCP for debugging (Step 6), Playwright/Vercel agent-browser for testing (Step 5), combo pattern with console logs"
+    description: "Three browser tools: agent-browser (autonomous headless E2E), claude --chrome (human-assisted QA), Chrome DevTools MCP (debugging). Decision matrix, auth, viewport, combo patterns"
   ai-balance:
     description: "Standards are guidelines with context, not absolute laws — when to relax rules"
   ai-code-review-checklist:
     description: "6 AI slop patterns to catch in 3-second scan before committing AI-generated code"
   build-process:
     description: "Build pipeline, CI/CD configuration, environment promotion strategy"
+  description-writing-style:
+    description: "Plain professional English for all descriptions -- active voice, AI-searchable, non-native friendly"
   documentation-structure:
     description: "Doc file naming (kebab-case, no numbered prefixes), manifest-first navigation, frontmatter, one concern per file"
   ci-test-gates:
     description: "Which tests block merge (P0 unit + integration), which run post-merge (E2E)"
   code-quality:
     description: "KISS > YAGNI > DRY, guard clauses, RORO pattern, comment policy, anti-AI-slop checklist"
+  response-shaping:
+    description: "Named DTO tiers (Ref, Summary, Detail) for API responses. Define types upfront, implement mappers on-demand"
   cookie-security:
     description: "Never store auth tokens in localStorage — httpOnly cookies, SameSite, Secure flags"
   data-privacy:
@@ -149,6 +155,8 @@ global:
     description: "Working code > perfect code — priority matrix, strangler fig, one concern per PR"
   security-first:
     description: "Never trust the frontend — server-side validation, RLS, input sanitization"
+  spec-driven-development:
+    description: "Spec before code -- follow contracts exactly, derive tests from spec, flag deviations"
   security-headers:
     description: "HTTP security headers (HSTS, CSP, X-Frame-Options, Permissions-Policy) on every response"
   server-actions-security:
