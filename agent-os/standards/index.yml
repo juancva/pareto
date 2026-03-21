@@ -115,6 +115,8 @@ global:
     description: "KISS > YAGNI > DRY, guard clauses, RORO pattern, comment policy, anti-AI-slop checklist"
   response-shaping:
     description: "Named DTO tiers (Ref, Summary, Detail) for API responses. Define types upfront, implement mappers on-demand"
+  visual-regression:
+    description: "Catch unintended UI changes via screenshot baselines. Activation criteria, Playwright setup, CI integration, cross-stack tool selection"
   cookie-security:
     description: "Never store auth tokens in localStorage — httpOnly cookies, SameSite, Secure flags"
   data-privacy:
