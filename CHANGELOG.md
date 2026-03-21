@@ -10,6 +10,22 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added
+- `supabase/migrations/20260318151511_org_auto_create.sql` — org auto-create on signup: `auto_create_profile()` rewritten to create org → profile → owner role in one transaction; `is_name_custom` flag on `organizations` (false = auto-updates with first_name, true = locked).
+- `update_my_organization_name(p_name)` RPC — sets org name and locks auto-naming permanently (`is_name_custom = true`); SECURITY DEFINER; validates 2–100 chars.
+- `useUpdateOrganizationName()` hook (`lib/hooks/use-profile.ts`) — mutation wrapper for `update_my_organization_name`; invalidates profile cache on success.
+- `agent-os/standards/database/cursor-pagination.md` — keyset pagination standard: decision table, Shopify benchmarks (444x speedup at 100K depth), compound sort OR pattern, opaque cursor encoding, bidirectional navigation, RPC skeleton.
+- `agent-os/standards/global/description-writing-style.md` — description writing standard: active voice, entity + action + domain, AI-searchable, ASCII-only.
+- `agent-os/standards/global/spec-driven-development.md` — SDD standard: Spec → Tests → Implementation order, mandatory spec triggers, minimal spec template, SDD+TDD relationship.
+
+### Changed
+- `update_my_profile()` RPC promoted from SECURITY INVOKER to SECURITY DEFINER — required to write `organizations.name` when `first_name` changes.
+- `get_my_profile()` now returns `organization_name` (LEFT JOIN organizations) in addition to existing fields.
+- `lib/auth/types.ts` — `UserProfile` interface gains `organization_name: string | null` field.
+- `lib/hooks/use-profile.ts` — `Profile` type gains `organizationName` field; `toProfile()` mapper updated; staleTime corrected to `CACHE_TIERS.STABLE`.
+- `agent-os/standards/frontend/pagination.md` — updated with Previous/Next/jump navigation rules, backend strategy table (offset vs cursor vs `useInfiniteQuery`), code examples, cross-references to `database/cursor-pagination`.
+- `supabase/seed.sql` — organizations seed row includes `is_name_custom = true` for the dev org.
+
 ---
 
 ## [2026-03-16-phase1c-account-oauth-avatars]

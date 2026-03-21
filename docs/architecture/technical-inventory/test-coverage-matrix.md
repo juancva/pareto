@@ -5,26 +5,48 @@ DEPENDENCIES: []
 TECH:
   - nextjs
   - supabase
-STATUS: not-implemented
+STATUS: active
 ---
 
 # Test Coverage Matrix
 
-No tests exist yet. No test framework is configured.
+Test framework: **Vitest** (configured in Phase 1B). Config: `vitest.config.ts`. Setup: `vitest.setup.ts`. Test client helper: `tests/utils/supabase-test-client.ts`.
 
-## What to Document
+Run: `pnpm test` (watch mode) or `pnpm test --run` (CI/single pass).
 
-For each test file, add a row to this table:
+## Unit Tests (P0 — Auth/Security)
 
-| Test File | Tests | Priority | Status | File |
-|-----------|-------|----------|--------|------|
-| _example.test.ts_ | _What it tests_ | _P0/P1/P2_ | _pass/fail_ | _path_ |
+| Test File | What It Tests | Priority | Status | File |
+|-----------|--------------|----------|--------|------|
+| `oauth-callback.test.ts` | OAuth `/auth/callback` route — successful code exchange, missing code, exchange failure, `identifyUser`/`trackEvent` observability calls, `getSafeRedirect` validation | P0 | pass | `tests/unit/auth/oauth-callback.test.ts` |
+| `route-guards.test.ts` | Server-side auth guards — `requireAuth()` redirect on no session, `requireActiveUser()` deactivation redirect, `requireRole()` role mismatch redirect, successful pass-through | P0 | pass | `tests/unit/auth/route-guards.test.ts` |
 
-Priority levels:
-- **P0:** Security, auth, payments -- must never break
+## Unit Tests (P1 — Business Logic)
+
+| Test File | What It Tests | Priority | Status | File |
+|-----------|--------------|----------|--------|------|
+| `logging.test.ts` | Server-side logging module — each of 7 functions calls correct RPC with expected params; failed RPC does NOT propagate (logging never crashes app flow) | P1 | pass | `tests/unit/logging/logging.test.ts` |
+| `core-rpcs.test.ts` | Core RPC response shape and error handling — `get_my_profile`, `get_app_settings` hook integration at module boundary | P1 | pass | `tests/unit/rpcs/core-rpcs.test.ts` |
+| `avatars.test.ts` | Storage utilities — `uploadAvatar()` compression + upsert, `removeAvatar()` no-op behavior, `getAvatarPublicUrl()` path construction; 7 tests | P1 | pass | `tests/unit/storage/avatars.test.ts` |
+
+## Unit Tests (P2 — Utilities)
+
+| Test File | What It Tests | Priority | Status | File |
+|-----------|--------------|----------|--------|------|
+| `initials.test.ts` | `getInitials()` 5-level fallback cascade — first+last, first-only 2 chars, first-only 1 char, last-only, email fallback, undefined/"U" fallback; 13 tests, 100% branch coverage | P2 | pass | `tests/unit/utils/initials.test.ts` |
+
+## E2E Tests
+
+Not yet configured. Planned: Phase 3F (Playwright).
+
+## Priority Levels
+
+- **P0:** Security, auth, payments — must never break
 - **P1:** Business logic, state transitions, webhooks
 - **P2:** UI, edge cases, nice-to-have coverage
 
 ## Related Standards
 
 - See `agent-os/standards/global/testing-strategy.md`
+- See `agent-os/standards/global/mocking-strategy.md`
+- See `agent-os/standards/global/testing-file-organization.md`

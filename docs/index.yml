@@ -157,20 +157,25 @@ files:
     status: active
     tech: [nextjs, supabase]
   - path: architecture/technical-inventory/test-coverage-matrix.md
-    context: "Check before adding tests to avoid duplication. Track test priority and coverage."
+    context: "Check before adding tests to avoid duplication. Track test priority and coverage. 6 unit test files across auth, logging, rpcs, storage, utils."
     priority: critical
-    status: stub
+    status: active
     tech: [nextjs, supabase]
   - path: architecture/technical-inventory/triggers.md
-    context: "DRY Guard -- check before creating any new database trigger."
+    context: "DRY Guard -- check before creating any new database trigger. 12 active triggers across audit, profile creation, and field protection."
     priority: critical
-    status: stub
+    status: active
     tech: [supabase, nextjs]
   - path: architecture/technical-inventory/utilities.md
     context: "DRY Guard -- check before creating any new utility function or Supabase client variant."
     priority: critical
     status: active
     tech: [nextjs, supabase]
+  - path: ../agent-os/standards/global/spec-driven-development.md
+    context: "Load before implementing features -- defines the Spec -> Tests -> Implementation order, when specs are mandatory vs optional, and minimal spec template."
+    priority: high
+    status: active
+    tech: [domain]
   # ── Database Foundation ─────────────────────────────────────────────────────
   - path: database/supabase-foundation.md
     context: "Load when working on DB schema, migrations, RLS policies, trigger functions, or Supabase config. Complete reference for all P0 database infrastructure."

@@ -9,11 +9,11 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-16 (Phase 1C: account management, Google OAuth, avatar storage, OAuthButton)
+> Last updated: 2026-03-21 (org auto-create on signup: auto_create_profile rewritten, is_name_custom flag, update_my_organization_name RPC, useUpdateOrganizationName hook; pagination standards added)
 
 ## What This App Does
 
-Next.js 16 + Supabase starter template with auth, multi-org database foundation, observability, and server-side logging. Email/password + Google OAuth authentication with account management (profile, avatar, email change, password change, sessions, danger zone). Session management via `proxy.ts` (Next.js 16 pattern), route protection, and Supabase auth config. Ships with 9 core tables, organization-scoped RLS, a 13-function RPC layer, a 7-function server-side logging library (`lib/logging/`), PostHog observability, avatar storage (Supabase Storage `avatars` bucket, WebP compression), and shadcn/ui + Tailwind v4 CSS foundation.
+Next.js 16 + Supabase starter template with auth, multi-org database foundation, observability, and server-side logging. Email/password + Google OAuth authentication with account management (profile, avatar, email change, password change, sessions, danger zone). Session management via `proxy.ts` (Next.js 16 pattern), route protection, and Supabase auth config. Ships with 9 core tables, organization-scoped RLS, a 14-function RPC layer (including org auto-create and org name management), a 7-function server-side logging library (`lib/logging/`), PostHog observability, avatar storage (Supabase Storage `avatars` bucket, WebP compression), and shadcn/ui + Tailwind v4 CSS foundation. New users get a personal organization auto-created on signup with smart naming (updates with first_name until manually locked).
 
 ## Implemented Features
 
@@ -35,7 +35,8 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Core DB tables (organizations, profiles, roles, user_roles, app_settings) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Organization-scoped RLS with two-tier role system | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Audit triggers (set_updated_at, set_audit_user, auto_create_profile, protect_profile_fields) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
-| 12 RPC functions (profile, settings, roles, logging) + 1 pending (deactivate_my_account, Phase 1D) | Active | [`docs/architecture/technical-inventory/db-functions.md`](../architecture/technical-inventory/db-functions.md) |
+| 14 RPC functions (profile, org name, settings, roles, logging) + 1 pending (deactivate_my_account, Phase 1D) | Active | [`docs/architecture/technical-inventory/db-functions.md`](../architecture/technical-inventory/db-functions.md) |
+| Org auto-create on signup (auto_create_profile creates org + profile + owner role; is_name_custom flag for smart naming) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | System logging (system_logs table + log_event RPC) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Server-side logging library (`lib/logging/`) — 7 functions, 4 log tables | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md) |
 | Three extended logging tables (audit_logs, analytics_events, integration_logs) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
@@ -47,6 +48,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Avatar upload + storage (`avatars` bucket, WebP, 5 MB limit, 4 RLS policies) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | `getInitials()` utility — 5-level fallback for display initials | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md) |
 | `UserAvatar` component — Radix Avatar with initials fallback, no flash bug | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md) |
+| Vitest unit test suite — 6 test files, 30+ tests covering auth guards, OAuth, logging, RPCs, storage, utils | Active | [`docs/architecture/technical-inventory/test-coverage-matrix.md`](../architecture/technical-inventory/test-coverage-matrix.md) |
 
 ## Active Integrations
 
@@ -54,6 +56,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 |---------|---------|--------|
 | Supabase | Auth (email/password + Google OAuth), DB (9 tables, 13 RPCs, org-scoped RLS, 4 logging tables service_role-only), Storage (`avatars` bucket) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_AUTH_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_GOOGLE_SECRET` |
 | PostHog | Error tracking, analytics events, session replay, feature flags | `.env.local` — `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` |
+| agent-browser (Vercel) | Autonomous headless E2E testing, QA automation, debugging reproduction | CLI global v0.21.1. Skill: `~/.agents/skills/agent-browser/SKILL.md` |
 
 ## Data Model
 
@@ -61,7 +64,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 
 | Table | Purpose |
 |-------|---------|
-| `organizations` | Top-level organizational unit. Name, slug, timezone. |
+| `organizations` | Top-level organizational unit. Name, slug, timezone, `is_name_custom` (false = auto-updates with owner's first_name; true = manually locked). |
 | `profiles` | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, role (app-level: admin/standard), organization_id, is_active, onboarding_completed_at, deactivated_at, deactivated_by. Auto-created on signup via trigger (also assigns default 'member' role). |
 | `roles` | Global role definitions with slug: `owner`, `admin`, `member`. |
 | `user_roles` | Junction table assigning org-level roles to users within an organization (user_id, role_id, organization_id). UNIQUE on all three columns — same role may be held in different organizations. |
@@ -103,6 +106,6 @@ No known bugs.
 |-------------|----------|--------|---------|
 | Auth forms show raw SDK errors instead of user-friendly messages (account forms not yet mapped) | should-fix | — | Phase 1D |
 | No form validation library (Zod + react-hook-form) | should-fix | — | Phase 1A |
-| No test runner configured | should-fix | [PKO-15](https://linear.app/pko/issue/PKO-15) | Phase 1B (Vitest), Phase 3F (E2E) |
+| No E2E test framework | nice-to-have | [PKO-15](https://linear.app/pko/issue/PKO-15) | Phase 3F (Playwright) |
 | No CI/CD pipeline | nice-to-have | — | Backlog |
 | No email templates (React Email + Resend) | should-fix | [PKO-20](https://linear.app/pko/issue/PKO-20) | Phase 2A (Email + Notifications) |
