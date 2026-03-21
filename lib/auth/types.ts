@@ -16,10 +16,11 @@ export type JwtClaims = NonNullable<
 /** Application-level roles stored in profiles.role column. */
 export type AppRole = "admin" | "standard";
 
-/** Shape returned by the get_my_profile() RPC (camelCase after JSON parse). */
+/** Raw RPC response from get_my_profile() (snake_case). Transformed to Profile DTO in use-profile.ts. */
 export interface UserProfile {
   id: string;
   organization_id: string | null;
+  organization_name: string | null;
   email: string;
   first_name: string | null;
   last_name: string | null;

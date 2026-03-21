@@ -8,9 +8,11 @@ import { profileKeys } from "@/lib/query-keys/profile";
 import { CACHE_TIERS } from "@/lib/query-config";
 import type { AppRole, UserProfile as ProfileRaw } from "@/lib/auth/types";
 
+/** CamelCase DTO for UI consumption. Equivalent to ProfileDetail tier (see lib/types/dto-tiers.ts). */
 interface Profile {
   id: string;
   organizationId: string | null;
+  organizationName: string | null;
   email: string;
   firstName: string | null;
   lastName: string | null;
@@ -40,6 +42,7 @@ function toProfile(raw: ProfileRaw): Profile {
   return {
     id: raw.id,
     organizationId: raw.organization_id,
+    organizationName: raw.organization_name,
     email: raw.email,
     firstName: raw.first_name,
     lastName: raw.last_name,
@@ -115,5 +118,26 @@ function useUpdateProfile() {
   });
 }
 
-export { useProfile, useUpdateProfile };
+/** Updates the current user's organization name. Locks auto-naming permanently. */
+function useUpdateOrganizationName() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const supabase = createClient();
+      const { data, error } = await supabase.rpc(
+        "update_my_organization_name",
+        { p_name: name },
+      );
+      if (error) throw toAppError(error);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
+    },
+    onError: (err) => reportError(err),
+  });
+}
+
+export { useProfile, useUpdateProfile, useUpdateOrganizationName };
 export type { Profile, UpdateProfileParams };
