@@ -2,7 +2,8 @@ plan: blueprint-master
 plan_file: agent-os/specs/blueprint-master/plan.md
 version: 2
 created_at: "2026-03-14"
-updated_at: "2026-03-16"
+updated_at: "2026-03-17"
+last_synced: "2026-03-17T15:57:32Z"
 
 phases:
   - id: phase-0
@@ -630,7 +631,7 @@ sync:
   workspace: pko
   project_id: "809f7861-883b-4058-80db-f85163c5c1bd"
   project_url: "https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7"
-  last_synced: "2026-03-16T18:45:00"
+  last_synced: "2026-03-17T15:57:32Z"
   needs_resync: false
 
   milestones:
@@ -689,114 +690,115 @@ sync:
       id: "15bd4ffa-c349-47ea-913f-5639bbbd29b8"
       name: "Phase 4C — AI-Assisted Testing"
 
-  issues:
+  items:
     # Phase 0
-    "0-1": PKO-5
-    "0-2": PKO-6
-    "0-3": PKO-7
-    "0-4": PKO-8
+    "0-1": { linear_id: PKO-5, last_pushed_status: completed }
+    "0-2": { linear_id: PKO-6, last_pushed_status: completed }
+    "0-3": { linear_id: PKO-7, last_pushed_status: completed }
+    "0-4": { linear_id: PKO-8, last_pushed_status: completed }
     # Phase 1A
-    "1A-1": PKO-9
-    "1A-2": PKO-10
-    "1A-3": PKO-11
-    "1A-4": PKO-12
-    "1A-5": PKO-13
-    "1A-6": PKO-14
+    "1A-1": { linear_id: PKO-9, last_pushed_status: completed }
+    "1A-2": { linear_id: PKO-10, last_pushed_status: completed }
+    "1A-3": { linear_id: PKO-11, last_pushed_status: completed }
+    "1A-4": { linear_id: PKO-12, last_pushed_status: completed }
+    "1A-5": { linear_id: PKO-13, last_pushed_status: completed }
+    "1A-6": { linear_id: PKO-14, last_pushed_status: completed }
     # Phase 1B
-    "1B-1": PKO-15
-    "1B-2": PKO-16
-    "1B-3": PKO-17
-    "1B-4": PKO-18
+    "1B-1": { linear_id: PKO-15, last_pushed_status: completed }
+    "1B-2": { linear_id: PKO-16, last_pushed_status: completed }
+    "1B-3": { linear_id: PKO-17, last_pushed_status: completed }
+    "1B-4": { linear_id: PKO-18, last_pushed_status: completed }
     # Phase 1C
-    "1C-1": PKO-19
-    "1C-1.1": PKO-75
-    "1C-1.2": PKO-76
-    "1C-1.3": PKO-79
-    "1C-1.4": PKO-80
-    "1C-1.5": PKO-81
-    "1C-1.6": PKO-82
-    "1C-1.7": PKO-83
-    "1C-2": PKO-22
-    "1C-2.1": PKO-77
-    "1C-2.2": PKO-78
-    "1C-2.3": PKO-84
-    "1C-2.4": PKO-85
-    "1C-4": PKO-68
-    "1C-4.1": PKO-86
-    "1C-4.2": PKO-87
-    "1C-4.3": PKO-88
-    "1C-3": PKO-24
-    "1C-3.1": PKO-89
-    "1C-3.2": PKO-90
-    "1C-3.3": PKO-91
+    "1C-1": { linear_id: PKO-19, last_pushed_status: ready-for-qa }
+    "1C-1.1": { linear_id: PKO-75, last_pushed_status: completed }
+    "1C-1.2": { linear_id: PKO-76, last_pushed_status: completed }
+    "1C-1.3": { linear_id: PKO-79, last_pushed_status: completed }
+    "1C-1.4": { linear_id: PKO-80, last_pushed_status: completed }
+    "1C-1.5": { linear_id: PKO-81, last_pushed_status: completed }
+    "1C-1.6": { linear_id: PKO-82, last_pushed_status: completed }
+    "1C-1.7": { linear_id: PKO-83, last_pushed_status: completed }
+    "1C-2": { linear_id: PKO-22, last_pushed_status: ready-for-qa }
+    "1C-2.1": { linear_id: PKO-77, last_pushed_status: completed }
+    "1C-2.2": { linear_id: PKO-78, last_pushed_status: completed }
+    "1C-2.3": { linear_id: PKO-84, last_pushed_status: completed }
+    "1C-2.4": { linear_id: PKO-85, last_pushed_status: completed }
+    "1C-4": { linear_id: PKO-68, last_pushed_status: ready-for-qa }
+    "1C-4.1": { linear_id: PKO-86, last_pushed_status: completed }
+    "1C-4.2": { linear_id: PKO-87, last_pushed_status: completed }
+    "1C-4.3": { linear_id: PKO-88, last_pushed_status: completed }
+    "1C-3": { linear_id: PKO-24, last_pushed_status: ready-for-qa }
+    "1C-3.1": { linear_id: PKO-89, last_pushed_status: completed }
+    "1C-3.2": { linear_id: PKO-90, last_pushed_status: completed }
+    "1C-3.3": { linear_id: PKO-91, last_pushed_status: completed }
     # Phase 1D
-    "1D-1": PKO-21
-    "1D-1.1": PKO-92
-    "1D-2": PKO-23
-    "1D-3": PKO-64
+    "1D-1": { linear_id: PKO-21, last_pushed_status: not-started }
+    "1D-1.1": { linear_id: PKO-92, last_pushed_status: not-started }
+    "1D-2": { linear_id: PKO-23, last_pushed_status: not-started }
+    "1D-3": { linear_id: PKO-64, last_pushed_status: not-started }
     # Phase 2A
-    "2A-1": PKO-20
-    "2A-2": PKO-28
-    "2A-4": PKO-69
-    "2A-3": PKO-32
+    "2A-1": { linear_id: PKO-20, last_pushed_status: not-started }
+    "2A-2": { linear_id: PKO-28, last_pushed_status: not-started }
+    "2A-4": { linear_id: PKO-69, last_pushed_status: not-started }
+    "2A-3": { linear_id: PKO-32, last_pushed_status: not-started }
     # Phase 2B
-    "2B-1": PKO-26
-    "2B-2": PKO-36
-    "2B-3": PKO-33
-    "2B-4": PKO-27
+    "2B-1": { linear_id: PKO-26, last_pushed_status: not-started }
+    "2B-2": { linear_id: PKO-36, last_pushed_status: not-started }
+    "2B-3": { linear_id: PKO-33, last_pushed_status: not-started }
+    "2B-4": { linear_id: PKO-27, last_pushed_status: not-started }
     # Phase 2C
-    "2C-1": PKO-30
-    "2C-2": PKO-29
-    "2C-3": PKO-31
-    "2C-4": PKO-70
+    "2C-1": { linear_id: PKO-30, last_pushed_status: not-started }
+    "2C-2": { linear_id: PKO-29, last_pushed_status: not-started }
+    "2C-3": { linear_id: PKO-31, last_pushed_status: not-started }
+    "2C-4": { linear_id: PKO-70, last_pushed_status: not-started }
     # Phase 2D
-    "2D-1": PKO-34
-    "2D-2": PKO-35
-    "2D-3": PKO-37
-    "2D-4": PKO-38
+    "2D-1": { linear_id: PKO-34, last_pushed_status: not-started }
+    "2D-2": { linear_id: PKO-35, last_pushed_status: not-started }
+    "2D-3": { linear_id: PKO-37, last_pushed_status: not-started }
+    "2D-4": { linear_id: PKO-38, last_pushed_status: not-started }
     # Phase 3A
-    "3A-1": PKO-39
-    "3A-2": PKO-40
-    "3A-3": PKO-41
-    "3A-4": PKO-62
-    "3A-5": PKO-45
+    "3A-1": { linear_id: PKO-39, last_pushed_status: not-started }
+    "3A-2": { linear_id: PKO-40, last_pushed_status: not-started }
+    "3A-3": { linear_id: PKO-41, last_pushed_status: not-started }
+    "3A-4": { linear_id: PKO-62, last_pushed_status: not-started }
+    "3A-5": { linear_id: PKO-45, last_pushed_status: not-started }
     # Phase 3B
-    "3B-1": PKO-43
-    "3B-2": PKO-44
-    "3B-3": PKO-60
-    "3B-4": PKO-42
-    "3B-5": PKO-65
+    "3B-1": { linear_id: PKO-43, last_pushed_status: not-started }
+    "3B-2": { linear_id: PKO-44, last_pushed_status: not-started }
+    "3B-3": { linear_id: PKO-60, last_pushed_status: not-started }
+    "3B-4": { linear_id: PKO-42, last_pushed_status: not-started }
+    "3B-5": { linear_id: PKO-65, last_pushed_status: not-started }
     # Phase 3C
-    "3C-1": PKO-46
-    "3C-2": PKO-49
-    "3C-3": PKO-48
-    "3C-4": PKO-50
+    "3C-1": { linear_id: PKO-46, last_pushed_status: not-started }
+    "3C-2": { linear_id: PKO-49, last_pushed_status: not-started }
+    "3C-3": { linear_id: PKO-48, last_pushed_status: not-started }
+    "3C-4": { linear_id: PKO-50, last_pushed_status: not-started }
     # Phase 3D
-    "3D-1": PKO-53
-    "3D-2": PKO-54
-    "3D-3": PKO-56
-    "3D-4": PKO-57
-    "3D-5": PKO-58
-    "3D-6": PKO-55
-    "3D-7": PKO-59
+    "3D-1": { linear_id: PKO-53, last_pushed_status: not-started }
+    "3D-2": { linear_id: PKO-54, last_pushed_status: not-started }
+    "3D-3": { linear_id: PKO-56, last_pushed_status: not-started }
+    "3D-4": { linear_id: PKO-57, last_pushed_status: not-started }
+    "3D-5": { linear_id: PKO-58, last_pushed_status: not-started }
+    "3D-6": { linear_id: PKO-55, last_pushed_status: not-started }
+    "3D-7": { linear_id: PKO-59, last_pushed_status: not-started }
+    "3D-8": { linear_id: PKO-63, last_pushed_status: not-started }
     # Phase 3E
-    "3E-1": PKO-51
-    "3E-2": PKO-52
-    "3E-3": PKO-61
+    "3E-1": { linear_id: PKO-51, last_pushed_status: not-started }
+    "3E-2": { linear_id: PKO-52, last_pushed_status: not-started }
+    "3E-3": { linear_id: PKO-61, last_pushed_status: not-started }
     # Phase 4A
-    "4A-1": PKO-25
-    "4A-2": PKO-66
+    "4A-1": { linear_id: PKO-25, last_pushed_status: not-started }
+    "4A-2": { linear_id: PKO-66, last_pushed_status: not-started }
     # Phase 4B
-    "4B-1": PKO-47
-    "4B-2": PKO-67
+    "4B-1": { linear_id: PKO-47, last_pushed_status: not-started }
+    "4B-2": { linear_id: PKO-67, last_pushed_status: not-started }
     # Phase 3F
-    "3F-1": PKO-72
-    "3F-2": PKO-73
+    "3F-1": { linear_id: PKO-72, last_pushed_status: not-started }
+    "3F-2": { linear_id: PKO-73, last_pushed_status: not-started }
     # Phase 4C
-    "4C-1": PKO-74
+    "4C-1": { linear_id: PKO-74, last_pushed_status: not-started }
 
   notes:
-    - "PKO-63 repurposed as 'Tests for Phase 3D' (no plan task — 3D has no dedicated test task in plan)"
+    - "PKO-63 repurposed as 'Tests for Phase 3D' (task 3D-8 — not in original plan.md, added as 3D-8)"
+    - "2026-03-16: Full description refresh — all 91+ issues updated with rich descriptions from plan.md YAML task blocks"
+    - "2026-03-16: Migrated issues: flat map → items: with last_pushed_status per issue"
     - "Milestone sort order in Linear needs manual reorder for 2C/2D/3B/3E (new milestones appended at end)"
-    - "2026-03-15: Restructured testing — Vitest stays in 1B, Playwright/agent-browser moved to 3F, TestSprite to 4C. New milestones 3F + 4C need creation in Linear."
-    - "Tasks 3F-1, 3F-2, 4C-1 need Linear issues created via /sync-status"

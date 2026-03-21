@@ -136,8 +136,10 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 
 **Rules:**
 - Install via CLI, never copy-paste. `components/ui/` is read-only — customize via props, `cn()`, CSS variables, or wrappers.
-- Semantic tokens only: `bg-background`, `text-foreground` — never hardcoded colors.
+- Semantic tokens only: `bg-background`, `text-foreground` — never hardcoded colors. Enforced by `~/.claude/rules/design-system-enforcement.md`.
+- Design-first workflow: `/find-ui-components` → mockup → approval → implementation. Enforced by `~/.claude/rules/design-first-workflow.md`.
 - Re-check platform registries before each feature — new components appear regularly.
+- Full reference: `~/.claude/docs/design-system-ecosystem.md` (domain snapshot doc).
 
 ## Key Conventions
 
@@ -228,7 +230,7 @@ Pipeline completo de idea → ejecución autónoma. Documentación detallada: `~
 - **Workspace:** PKO (personal workspace)
 - **Team:** PKO (issues prefixed `PKO-`)
 - **MCP to use:** `linear-personal` — ALWAYS use this MCP for Blueprint and all PKO projects. NEVER use `linear-iquilez` here.
-- **Sync:** `/sync-status` — bidirectional sync (auto-detecta Linear)
+- **Sync:** `/sync-project-status` — bidirectional sync (auto-detecta Linear)
 - **Tracking file:** `agent-os/specs/blueprint-master/plan-status.yml`
 
 ## Commit Convention
