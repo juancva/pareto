@@ -161,6 +161,21 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 - **Never trust frontend:** Toda lógica crítica de negocio en Edge Functions o RPC, nunca client-side
 - **Never commit secrets:** `.env` gitignored; nunca hardcodear keys (ni como placeholders)
 
+## Logging Strategy
+
+App type: saas
+Industry: general
+Compliance: none
+
+| Log type | Level | When required |
+|----------|-------|--------------|
+| system_logs (logError) | mandatory | All try/catch in server code |
+| audit_logs (logAudit) | recommended | User mutations, admin actions, state transitions |
+| analytics_events (logAnalytics) | recommended | Key business events (signup, purchase, subscription change) |
+| integration_logs (logIntegration) | recommended | All external API calls (Stripe, Resend, webhooks) |
+
+Library: `lib/logging/` (7 functions). Standards: `database/event-logging`, `supabase/audit-log-rpc`, `global/logging-observability`. Enforcement: `~/.claude/rules/logging-enforcement.md`.
+
 ## Imported Knowledge Validation
 
 **Conocimiento importado de medprosshare (marketplace Vite+React+Supabase en producción, ~2025-2026).** Durante la implementación de cada feature que toque estos patterns, verificar con documentación oficial actualizada (Supabase docs, PostgREST changelog, Context7) si las best practices siguen vigentes o si hay mejores alternativas.
