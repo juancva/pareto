@@ -125,6 +125,11 @@ files:
     priority: medium
     status: active
     tech: [domain]
+  - path: decisions/0020-db-first-logging-philosophy.md
+    context: "Load when implementing logging, configuring observability, choosing between PostHog and DB logging, or setting up a new project's logging strategy. ADR 0020: DB-First Logging Philosophy."
+    priority: medium
+    status: active
+    tech: [domain]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
