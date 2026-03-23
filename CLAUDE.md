@@ -174,6 +174,19 @@ Compliance: none
 | analytics_events (logAnalytics) | recommended | Key business events (signup, purchase, subscription change) |
 | integration_logs (logIntegration) | recommended | All external API calls (Stripe, Resend, webhooks) |
 
+### DB-first philosophy
+
+DB logging (`lib/logging/`) is the always-on baseline. Your data, your DB, no vendor dependency. PostHog (`lib/observability/`) is a valuable complement for session replay, funnels, and real-time alerts, but it is rented infrastructure.
+
+**Coordination rules:**
+- **Errors:** `logError()` always. Add `reportError()` too if PostHog is configured (gives session replay context). If `logError()` RPC fails, it auto-reports to PostHog as fallback (built into `lib/logging/`).
+- **User mutations (profile, settings, admin actions):** `logAudit()` always. `trackEvent()` only if product analytics needs it.
+- **Business events (signup, purchase):** `logAnalytics()` always (DB-queryable metrics). `trackEvent()` too for PostHog funnels/retention.
+- **External API calls:** `logIntegration()` always. No PostHog equivalent needed.
+- **Client-side clicks/navigation:** `trackEvent()` only (DB logging is server-only).
+
+**If PostHog is not configured:** DB logging covers errors, audit, analytics, and integrations. The only gap is client-side tracking and session replay (acceptable trade-off).
+
 Library: `lib/logging/` (7 functions). Standards: `database/event-logging`, `supabase/audit-log-rpc`, `global/logging-observability`. Enforcement: `~/.claude/rules/logging-enforcement.md`.
 
 ## Imported Knowledge Validation

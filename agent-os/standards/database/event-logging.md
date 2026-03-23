@@ -52,3 +52,11 @@ CREATE TABLE system_logs (
 - System logs: queryable via MCP or Supabase dashboard for debugging
 - Partition `events` and `audit_log` by month for performance
 - Set retention: events 1yr, audit 3yr, system_logs 90 days
+
+## Coordination with observability layer
+
+DB logging (these tables) and PostHog (`lib/observability/`) serve different purposes:
+- DB tables: owned data, SQL-queryable, compliance-grade, no vendor lock-in
+- PostHog: session replay, funnels, retention, real-time alerts, client-side tracking
+
+DB logging is the always-on baseline. PostHog is a complement. See `global/observability-developer-workflow` for the full coordination rules and CLAUDE.md `## Logging Strategy` for project-specific enforcement levels.
