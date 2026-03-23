@@ -93,6 +93,8 @@ frontend:
     description: "useEffect is for side effects only — not for derived state, not for data fetching"
 
 global:
+  api-null-response:
+    description: "Return 200 + null for optional lookups (not 404) -- prevents error toasts in mobile apps, reserves 404 for required resources"
   correlation-ids:
     description: "Every request gets a unique x-request-id — trace from frontend click to DB log"
   ai-assisted-testing:
