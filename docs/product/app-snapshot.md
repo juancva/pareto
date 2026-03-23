@@ -9,11 +9,11 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-21 (org auto-create on signup: auto_create_profile rewritten, is_name_custom flag, update_my_organization_name RPC, useUpdateOrganizationName hook; pagination standards added)
+> Last updated: 2026-03-23 (DB-first logging philosophy: ADR-0020, CLAUDE.md Logging Strategy section with industry-aware severity, enforcement rule, standards updated with DB logging subsections, roadmap features annotated with logging notes)
 
 ## What This App Does
 
-Next.js 16 + Supabase starter template with auth, multi-org database foundation, observability, and server-side logging. Email/password + Google OAuth authentication with account management (profile, avatar, email change, password change, sessions, danger zone). Session management via `proxy.ts` (Next.js 16 pattern), route protection, and Supabase auth config. Ships with 9 core tables, organization-scoped RLS, a 14-function RPC layer (including org auto-create and org name management), a 7-function server-side logging library (`lib/logging/`), PostHog observability, avatar storage (Supabase Storage `avatars` bucket, WebP compression), and shadcn/ui + Tailwind v4 CSS foundation. New users get a personal organization auto-created on signup with smart naming (updates with first_name until manually locked).
+Next.js 16 + Supabase starter template with auth, multi-org database foundation, observability, and server-side logging. Email/password + Google OAuth authentication with account management (profile, avatar, email change, password change, sessions, danger zone). Session management via `proxy.ts` (Next.js 16 pattern), route protection, and Supabase auth config. Ships with 9 core tables, organization-scoped RLS, a 14-function RPC layer (including org auto-create and org name management), a 7-function server-side logging library (`lib/logging/`), PostHog observability, avatar storage (Supabase Storage `avatars` bucket, WebP compression), and shadcn/ui + Tailwind v4 CSS foundation. New users get a personal organization auto-created on signup with smart naming (updates with first_name until manually locked). Logging follows a DB-first philosophy (ADR-0020): DB logging is the always-on baseline for all server-side operations; PostHog complements with session replay, funnels, and client-side tracking.
 
 ## Implemented Features
 
@@ -40,6 +40,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | System logging (system_logs table + log_event RPC) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Server-side logging library (`lib/logging/`) — 7 functions, 4 log tables | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md) |
 | Three extended logging tables (audit_logs, analytics_events, integration_logs) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| DB-first logging philosophy (ADR-0020): DB logging always-on baseline, PostHog as complement; enforcement via rule + code-reviewer + builder self-check + CLAUDE.md Logging Strategy section | Active | [`docs/decisions/0020-db-first-logging-philosophy.md`](../decisions/0020-db-first-logging-philosophy.md) |
 | Auth password requirements (min 8 chars, uppercase, lowercase, digit) — Supabase config + frontend validation | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Tailwind v4 CSS-based config (removed `tailwind.config.ts`, moved to `globals.css` `@theme`) | Active | `app/globals.css` |
 | React Query provider + profile/settings hooks | Active | [`docs/architecture/technical-inventory/hooks.md`](../architecture/technical-inventory/hooks.md) |

@@ -3,7 +3,7 @@ plan_file: agent-os/specs/blueprint-master/plan.md
 version: 2
 created_at: "2026-03-14"
 updated_at: "2026-03-17"
-last_synced: "2026-03-21T17:05:53Z"
+last_synced: "2026-03-23T19:01:07Z"
 
 phases:
   - id: phase-0
@@ -666,7 +666,7 @@ sync:
   workspace: pko
   project_id: "809f7861-883b-4058-80db-f85163c5c1bd"
   project_url: "https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7"
-  last_synced: "2026-03-21T17:05:53Z"
+  last_synced: "2026-03-23T19:01:07Z"
   needs_resync: false
 
   milestones:
@@ -769,6 +769,14 @@ sync:
     "1D-1": { linear_id: PKO-21, last_pushed_status: not-started }
     "1D-1.1": { linear_id: PKO-92, last_pushed_status: not-started }
     "1D-2": { linear_id: PKO-23, last_pushed_status: not-started }
+    "1D-2.1": { linear_id: PKO-129, last_pushed_status: not-started }
+    "1D-2.2": { linear_id: PKO-130, last_pushed_status: not-started }
+    "1D-2.3": { linear_id: PKO-131, last_pushed_status: not-started }
+    "1D-2.4": { linear_id: PKO-132, last_pushed_status: not-started }
+    "1D-2.5": { linear_id: PKO-133, last_pushed_status: not-started }
+    "1D-2.6": { linear_id: PKO-134, last_pushed_status: not-started }
+    "1D-2.7": { linear_id: PKO-135, last_pushed_status: not-started }
+    "1D-2.8": { linear_id: PKO-136, last_pushed_status: not-started }
     "1D-3": { linear_id: PKO-64, last_pushed_status: not-started }
     # Phase 2A
     "2A-1": { linear_id: PKO-20, last_pushed_status: not-started }
@@ -837,3 +845,4 @@ sync:
     - "2026-03-16: Full description refresh — all 91+ issues updated with rich descriptions from plan.md YAML task blocks"
     - "2026-03-16: Migrated issues: flat map → items: with last_pushed_status per issue"
     - "Milestone sort order in Linear needs manual reorder for 2C/2D/3B/3E (new milestones appended at end)"
+    - "2026-03-23: Created 8 sub-issues (PKO-129 to PKO-136) for task 1D-2 subtasks (1D-2.1 through 1D-2.8) under parent PKO-23"
