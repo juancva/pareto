@@ -310,6 +310,41 @@ tasks:
     status: not-started
     agent: builder
     layer: backend
+    description: "Wire logging calls to all existing server-side features. Tables and lib/logging/ already exist (Phase 1B), this task connects them to production code paths."
+    subtasks:
+      "1D-2.1":
+        title: "Add logError() to auth callback catch blocks"
+        description: "app/auth/callback/route.ts uses reportError() (PostHog) but not logError() for DB logging. Add logError('auth-callback', message, context) alongside reportError()."
+        status: not-started
+      "1D-2.2":
+        title: "Add logAudit() to profile update RPC"
+        description: "When update_my_profile succeeds, call logAudit() with before/after data for first_name, last_name changes."
+        status: not-started
+      "1D-2.3":
+        title: "Add logAudit() to password change"
+        description: "After successful password change, log audit event (no before/after data for security, just the action)."
+        status: not-started
+      "1D-2.4":
+        title: "Add logAudit() to email change"
+        description: "After email change request, log audit event with old email in beforeData."
+        status: not-started
+      "1D-2.5":
+        title: "Add logAudit() to session revocation"
+        description: "When user revokes other sessions, log audit event with session count revoked."
+        status: not-started
+      "1D-2.6":
+        title: "Add logAudit() to account deactivation"
+        description: "When deactivate_my_account() RPC is called (1D-1.1), include logAudit() in the same flow."
+        status: not-started
+      "1D-2.7":
+        title: "Add logAudit() to org name update"
+        description: "When update_my_organization_name succeeds, log audit with before/after org name and is_name_custom flag."
+        status: not-started
+      "1D-2.8":
+        title: "Add logAnalytics() to auth events"
+        description: "Log analytics events for all auth flows using domain.action naming: auth.signup, auth.login, auth.login_failed, auth.oauth_login, auth.logout, auth.password_reset_requested, auth.password_changed, auth.email_change_requested. These are DB-queryable analytics (complement to PostHog)."
+        status: not-started
+    verification: "All audit events appear in audit_logs table after performing each action. Analytics events appear in analytics_events after auth flows. system_logs shows errors from auth callback failures."
   "1D-3":
     title: "Tests for Phase 1D"
     phase: phase-1d
