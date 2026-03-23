@@ -11,10 +11,14 @@ const { mockRpc } = vi.hoisted(() => ({
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
 }));
 
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn().mockResolvedValue({
+vi.mock("@/lib/supabase/service", () => ({
+  createServiceClient: vi.fn(() => ({
     rpc: mockRpc,
-  }),
+  })),
+}));
+
+vi.mock("@/lib/observability", () => ({
+  reportError: vi.fn(),
 }));
 
 // Import after mock is registered

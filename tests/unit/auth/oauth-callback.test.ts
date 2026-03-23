@@ -21,8 +21,10 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 vi.mock("@/lib/observability", () => ({
-  identifyUser: vi.fn(),
+  reportError: vi.fn(),
   trackEvent: vi.fn(),
+  identifyUser: vi.fn(),
+  resetUser: vi.fn(),
 }));
 
 import { GET } from "@/app/auth/callback/route";
