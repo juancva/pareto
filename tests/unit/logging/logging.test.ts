@@ -7,8 +7,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // vi.hoisted ensures these are initialized before vi.mock hoisting runs
-const { mockRpc } = vi.hoisted(() => ({
+const { mockRpc, mockReportError } = vi.hoisted(() => ({
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+  mockReportError: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/service", () => ({
@@ -18,7 +19,7 @@ vi.mock("@/lib/supabase/service", () => ({
 }));
 
 vi.mock("@/lib/observability", () => ({
-  reportError: vi.fn(),
+  reportError: mockReportError,
 }));
 
 // Import after mock is registered
@@ -61,6 +62,8 @@ describe("logError", () => {
 
     // Must resolve, not reject
     await expect(logError("system", "Crash")).resolves.toBeUndefined();
+    // Verify observability was notified
+    expect(mockReportError).toHaveBeenCalledOnce();
   });
 });
 
@@ -155,6 +158,7 @@ describe("logAudit", () => {
     await expect(
       logAudit({ userId: "user-789", action: "data.delete" })
     ).resolves.toBeUndefined();
+    expect(mockReportError).toHaveBeenCalledOnce();
   });
 });
 
@@ -232,5 +236,6 @@ describe("logIntegration", () => {
     await expect(
       logIntegration({ service: "stripe", direction: "outbound" })
     ).resolves.toBeUndefined();
+    expect(mockReportError).toHaveBeenCalledOnce();
   });
 });

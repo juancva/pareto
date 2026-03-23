@@ -24,7 +24,7 @@ vi.mock("@/lib/observability", () => ({
   reportError: vi.fn(),
   trackEvent: vi.fn(),
   identifyUser: vi.fn(),
-  resetUser: vi.fn(),
+  resetUser: vi.fn(), // not used by this route but included for module completeness
 }));
 
 import { GET } from "@/app/auth/callback/route";
