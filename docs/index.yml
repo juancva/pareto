@@ -130,6 +130,11 @@ files:
     priority: medium
     status: active
     tech: [domain]
+  - path: decisions/0021-qa-tool-hierarchy.md
+    context: "Load when choosing browser automation tools for testing, QA, visual regression, or E2E workflows. ADR 0021: QA Tool Hierarchy with Agent-Browser as Primary."
+    priority: medium
+    status: active
+    tech: [domain]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."

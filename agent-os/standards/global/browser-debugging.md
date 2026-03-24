@@ -167,9 +167,38 @@ agent-browser set device "iPhone 14" && agent-browser screenshot iphone.png
 
 ### Pattern 4: agent-browser responsive QA
 
-1. For each viewport (1440, 768, 375): `agent-browser set viewport W H` → `screenshot`
+1. For each viewport (1440, 768, 375): `agent-browser set viewport W H` -> `screenshot`
 2. `agent-browser diff screenshot --baseline before.png` for visual regression
 3. `agent-browser console` to check for viewport-specific errors
+
+### Pattern 5: Visual Regression workflow
+
+1. Capture baseline: `agent-browser screenshot /tmp/baselines/page-desktop.png`
+2. Make the code change
+3. Capture current: `agent-browser screenshot /tmp/current/page-desktop.png`
+4. Compare: `agent-browser diff screenshot --baseline /tmp/baselines/page-desktop.png /tmp/current/page-desktop.png`
+5. Report mismatch % (>5% = significant visual change, investigate)
+6. For multi-viewport: repeat for each viewport (1440, 768, 375)
+
+### Pattern 6: Batch execution for multi-viewport screenshots
+
+For known sequences, use batch mode to avoid round-trip overhead:
+```bash
+echo '[["open","http://localhost:3000/page"],["wait","--load","networkidle"],["set","viewport","1440","900"],["screenshot","desktop.png"],["set","viewport","768","1024"],["screenshot","tablet.png"],["set","viewport","375","812"],["screenshot","mobile.png"]]' | agent-browser batch --json
+```
+
+### Advanced Wait Patterns
+
+```bash
+# Wait for specific text to appear (more reliable than networkidle for SPAs)
+agent-browser wait --text "Success"
+
+# Wait for a custom JS condition (dynamic content)
+agent-browser wait --fn "() => document.querySelector('.loaded')"
+
+# Wait for network idle (default after open, use after navigation)
+agent-browser wait --load networkidle
+```
 
 ## Rules
 
