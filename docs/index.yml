@@ -176,6 +176,21 @@ files:
     priority: critical
     status: active
     tech: [nextjs, supabase]
+  - path: architecture/patterns/observability-architecture.md
+    context: "Load when working on error tracking, analytics, feature flags, or PostHog integration."
+    priority: medium
+    status: active
+    tech: [posthog, nextjs]
+  - path: architecture/patterns/supabase-auth-errors.md
+    context: "Load when handling errors from Supabase auth operations."
+    priority: medium
+    status: active
+    tech: [supabase, nextjs]
+  - path: architecture/patterns/frontend-production-gotchas.md
+    context: "Load when debugging unexpected frontend behavior around caching, auth state, or image processing."
+    priority: medium
+    status: active
+    tech: [nextjs, react-query]
   - path: ../agent-os/standards/global/spec-driven-development.md
     context: "Load before implementing features -- defines the Spec -> Tests -> Implementation order, when specs are mandatory vs optional, and minimal spec template."
     priority: high
