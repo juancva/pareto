@@ -173,6 +173,12 @@ global:
     description: "Mock external boundaries (APIs, time, browser), not internal logic — Supabase, Stripe, React Query patterns"
   testing-file-organization:
     description: "Colocate unit tests, __tests__/ for integration, tests/e2e/ for Playwright, naming conventions"
+  pareto-testing:
+    description: "P0/P1/P2 test tiers: auth/payments (P0), business logic/state (P1), edge cases/perf (P2). Decision tree and AI heuristic"
+  smoke-test-post-deploy:
+    description: "3-5 critical path checks post-build/deploy: health, auth, core CRUD, stack-specific checks"
+  stress-testing-basics:
+    description: "k6 load testing: baseline (10 VUs), stress (50 VUs), spike (100 concurrent). Red flags and thresholds"
   testing-strategy:
     description: "TDD for critical logic, 80/20 for CRUD — Vitest setup, file org, mocking, RLS testing"
   this-project-structure:
@@ -245,6 +251,8 @@ supabase:
     description: "lib/supabase/service.ts is the SSoT for the service-role client — always import server-only, never expose to browser or client components"
   rpc-first:
     description: "Public data access through Postgres RPC functions, not direct table queries"
+  serverless-webhook-reliability:
+    description: "Response-first pattern, cold start mitigation, webhook queue, reconciliation cron for serverless webhook reliability"
   session-proxy-pattern:
     description: "proxy.ts vs middleware.ts, getClaims() vs getUser(), adding public routes"
   storage-and-images:
