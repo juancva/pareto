@@ -9,32 +9,47 @@ paths:
 
 Every edge function MUST have dual error coverage:
 
-1. **External service** — Sentry `captureException()` or equivalent (best-effort, never throws)
-2. **DB fallback** — `logError()` to `system_logs` table (reliable, queryable, 90-day retention)
+1. **Primary** — External error service (Sentry, PostHog, or equivalent) for alerting and triage
+2. **Fallback** — Database logging (`system_logs` table or equivalent) for reliable retention when external services fail
 
-### Required pattern per function
-
-```typescript
-import { captureException } from '../_shared/sentry.ts';
-import { logError } from '../_shared/logger.ts';
-
-// In every catch block — BOTH must fire:
-captureException(error, { source: 'function-name' });
-await logError('function-name', error.message, { status_code: 500 });
-```
-
-### Checklist for new or edited edge functions
-
-- [ ] External error tracking initialized (Sentry or equivalent)
-- [ ] Every `catch` block calls BOTH external tracker AND DB logger
-- [ ] Function registered in `docs/architecture/technical-inventory/edge-functions.md`
-- [ ] CORS handled via shared utility (`_shared/cors.ts`)
+Every `catch` block must fire BOTH. The external service is best-effort (never throws); the DB log is the reliable fallback.
 
 ## Shared Utilities
 
-All edge functions use utilities from `supabase/functions/_shared/`:
-- `cors.ts` — CORS headers
-- `logger.ts` — `logError()`, `logWarn()`, `logInfo()` to `system_logs` table
-- Error tracking SDK (Sentry or equivalent)
+Edge functions should share common utilities from `supabase/functions/_shared/`:
+- CORS headers handler
+- Error logging helpers
+- External service initialization (Sentry, etc.)
 
-Check shared utilities BEFORE creating new helpers — avoid duplication.
+Check `_shared/` BEFORE creating new helpers — avoid duplication.
+
+## Checklist for new or edited edge functions
+
+- [ ] Error service initialized at module level (idempotent)
+- [ ] Every `catch` block calls BOTH error tracking methods
+- [ ] Function registered in technical inventory (if project uses DAC)
+- [ ] CORS handled via shared utility
+
+## Serverless Webhook Reliability
+
+When building or reviewing edge functions that receive webhooks (Stripe, Resend, Clerk, etc.) or handle multi-step processing:
+
+### Response-First Pattern (default for webhooks)
+- Separate critical path (signature verify, DB write, status update) from non-critical (emails, analytics, cleanup)
+- Return 200 to the webhook provider BEFORE non-critical work
+- Invoke a separate async edge function for non-critical steps
+- Applies to ANY edge function taking > 500ms, not just payment flows
+
+### When to escalate
+- Flow handles money or access grants: add reconciliation cron
+- Flow is payment-critical: consider webhook queue pattern (signature + INSERT + 200, separate processor)
+
+### Proactive checks
+When creating or reviewing webhook handlers:
+1. Measure total handler time (signature to response). Flag if > 1s.
+2. Check if emails or external API calls happen before the response. Flag as should-fix.
+3. Verify idempotency (safe to replay). Required for reconciliation.
+4. Check for reconciliation mechanism on payment/access flows. Flag if missing.
+
+### Cross-reference
+Full standard: `agent-os/standards/supabase/serverless-webhook-reliability.md`
