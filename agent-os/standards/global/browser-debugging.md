@@ -24,8 +24,8 @@ Vitest always runs first (gate). Browser tools layer on top — never replace au
 | Tool | Purpose | Protocol | Your Chrome session | Headed |
 |------|---------|----------|-------------------|--------|
 | **`claude --chrome`** (native) | QA/testing: navigate, click, fill forms, screenshots, GIFs, console | Native Messaging | YES — real profile | YES |
-| **`agent-browser`** (Vercel) | Autonomous headless E2E, 93% fewer tokens than Playwright MCP | CDP (Chromium) | NO — headless instance | NO (default) |
-| **Chrome DevTools MCP** | Deep debugging: source-mapped traces, perf profiling, network, a11y | CDP | NO — debug instance | NO |
+| **`agent-browser`** (Vercel, v0.22.2) | Autonomous headless E2E, 93% fewer tokens, visual regression, batch, auth vault | CDP (Chromium) | NO — headless instance | NO (default) |
+| **Chrome DevTools MCP** | Deep debugging: source-mapped traces, perf profiling, network, a11y. Combo: `agent-browser get cdp-url` connects to same browser | CDP | NO — debug instance | NO |
 
 All work from Cursor terminal. They complement each other — never compete.
 
@@ -105,28 +105,35 @@ claude --chrome → navigate → screenshot (after)
 
 ## agent-browser Auth for Protected Routes
 
-Use `state save`/`state load` or `--session-name` to persist auth across runs:
+### Auth vault (recommended, v0.22.2+)
 
 ```bash
-# First run: login and save state
+# Save credentials securely (password never in command history)
+echo "$PASSWORD" | agent-browser auth save myapp --url http://localhost:3000/auth/login --username user --password-stdin
+
+# Login with saved credentials
+agent-browser auth login myapp
+```
+
+### Session persistence (alternative)
+
+```bash
+# Option 1: state save/load
 agent-browser open http://localhost:3000/auth/login
 agent-browser snapshot -i && agent-browser fill @e1 "user@test.com" && agent-browser fill @e2 "password"
 agent-browser click @e3 && agent-browser wait --url "**/protected"
 agent-browser state save ./test-auth.json  # Add to .gitignore
 
-# Future runs: load saved state
+# Future runs
 agent-browser state load ./test-auth.json
-agent-browser open http://localhost:3000/protected/dashboard
+
+# Option 2: --session-name (auto-persistence)
+agent-browser --session-name myapp open http://localhost:3000/auth/login
+# ... login flow ...
+agent-browser close  # State auto-saved; next time auto-restored
 ```
 
-Or use `--session-name` for auto-persistence:
-```bash
-agent-browser --session-name blueprint open http://localhost:3000/auth/login
-# ... login flow ...
-agent-browser close  # State auto-saved
-# Next time: state auto-restored
-agent-browser --session-name blueprint open http://localhost:3000/protected
-```
+Fallback for CAPTCHA/2FA/OAuth: use `claude --chrome`.
 
 ## agent-browser Viewport & Responsive Testing
 
