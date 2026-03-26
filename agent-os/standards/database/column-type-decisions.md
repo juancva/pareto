@@ -58,6 +58,7 @@ Why: FLOAT/DOUBLE are approximations — $10.00 + $0.10 might equal $10.09999999
 
 ## Rules
 
+- Primary keys: `uuid` by default, `bigint IDENTITY` only for internal append-only tables. See `database/primary-key-strategy` for criteria.
 - State columns: use `timestamptz` (nullable), not `boolean`
 - Enum-like columns: use `TEXT` + `CHECK` constraint
 - Exception: true/false flags with no temporal meaning (e.g., `is_test`) can be boolean

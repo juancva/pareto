@@ -20,6 +20,9 @@ CREATE TABLE public.system_logs (
 COMMENT ON TABLE public.system_logs IS
   'Structured server-side logs for debugging. Append-only, no audit fields. Recommended: purge rows older than 90 days via scheduled job.';
 
+COMMENT ON COLUMN public.system_logs.id IS
+  'bigint (not uuid): append-only internal log, never exposed via API or referenced by FK. Sequential ID is more efficient for high-volume inserts and time-range scans.';
+
 -- Indexes: filter by time range, filter by severity
 CREATE INDEX idx_system_logs_created_at ON public.system_logs (created_at);
 CREATE INDEX idx_system_logs_level      ON public.system_logs (level);

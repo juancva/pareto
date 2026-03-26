@@ -18,14 +18,14 @@ echo "========================================="
 echo ""
 
 # 1. Check Docker
-echo -n "1. Docker Desktop... "
+echo -n "  Docker Desktop ......... "
 if ! docker info > /dev/null 2>&1; then
-  echo -e "${RED}not running${NC}"
+  echo -e "${RED}FAIL${NC} - not running"
   if [[ "$OSTYPE" == darwin* ]]; then
-    echo "   Opening Docker Desktop..."
+    echo "    Opening Docker Desktop..."
     open -a Docker
   else
-    echo "   Start Docker manually, then re-run this script."
+    echo "    Start Docker manually, then re-run this script."
     exit 1
   fi
   WAIT=0
@@ -33,31 +33,45 @@ if ! docker info > /dev/null 2>&1; then
     sleep 2
     WAIT=$((WAIT + 2))
     if [ $WAIT -ge 120 ]; then
-      echo -e "   ${RED}Docker did not start after 120s. Open it manually and retry.${NC}"
+      echo -e "    ${RED}Docker did not start after 120s. Open it manually and retry.${NC}"
       exit 1
     fi
   done
-  echo -e "   ${GREEN}Docker is ready (${WAIT}s)${NC}"
+  echo -e "    ${GREEN}OK - ready (${WAIT}s)${NC}"
 else
-  echo -e "${GREEN}running${NC}"
+  echo -e "${GREEN}OK - running${NC}"
 fi
 
 # 2. Start Supabase
-echo -n "2. Supabase local... "
+echo -n "  Supabase local ......... "
 if supabase status > /dev/null 2>&1; then
-  echo -e "${GREEN}already running${NC}"
+  echo -e "${GREEN}OK - running${NC}"
 else
-  echo "starting..."
+  echo -e "${YELLOW}starting...${NC}"
   pnpm supabase:start
-  echo -e "   ${GREEN}Supabase is ready${NC}"
+  echo -e "    ${GREEN}OK - ready${NC}"
+fi
+
+# 2.5. Check .env.local
+echo -n "  Environment (.env.local)  "
+if [ ! -f .env.local ]; then
+  echo -e "${YELLOW}MISSING${NC}"
+  cp .env.local.example .env.local
+  echo "    Copied .env.local.example -> .env.local"
+  echo -e "    ${YELLOW}Run 'pnpm supabase:status' and update the keys in .env.local${NC}"
+elif grep -q "your_supabase_project_url\|<run 'pnpm supabase:status'" .env.local; then
+  echo -e "${YELLOW}has placeholder values${NC}"
+  echo -e "    ${YELLOW}Run 'pnpm supabase:status' and update the keys in .env.local${NC}"
+else
+  echo -e "${GREEN}OK${NC}"
 fi
 
 # 3. Free port 3000 if occupied
-echo -n "3. Port 3000... "
+echo -n "  Port 3000 .............. "
 PORT_PIDS=$(lsof -ti:3000 2>/dev/null || true)
 if [ -n "$PORT_PIDS" ]; then
   PID_COUNT=$(echo "$PORT_PIDS" | wc -l | tr -d ' ')
-  echo -e "${YELLOW}occupied (${PID_COUNT} process(es)), freeing...${NC}"
+  echo -e "${YELLOW}occupied (${PID_COUNT} process(es))${NC}"
   echo "$PORT_PIDS" | xargs kill 2>/dev/null || true
   sleep 1
   REMAINING=$(lsof -ti:3000 2>/dev/null || true)
@@ -65,9 +79,9 @@ if [ -n "$PORT_PIDS" ]; then
     echo "$REMAINING" | xargs kill -9 2>/dev/null || true
     sleep 1
   fi
-  echo -e "   ${GREEN}Port 3000 freed${NC}"
+  echo -e "    ${GREEN}OK - freed${NC}"
 else
-  echo -e "${GREEN}available${NC}"
+  echo -e "${GREEN}OK - available${NC}"
 fi
 
 # 4. Start Next.js

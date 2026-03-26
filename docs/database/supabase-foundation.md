@@ -278,6 +278,13 @@ Lessons from production and from this implementation:
 
 **DROP before CREATE OR REPLACE when return type changes** — `CREATE OR REPLACE FUNCTION` cannot change a function's return type. If a return type changes, drop the function first (and any dependent policies).
 
+**Primary key strategy** — Default: `uuid PRIMARY KEY DEFAULT gen_random_uuid()`. Exception: `bigint GENERATED ALWAYS AS IDENTITY` only for tables meeting ALL of:
+- Never exposed via API
+- No FK references to them
+- High-volume append-only writes
+
+Currently `system_logs` is the only bigint table. Pending P1 tables (`system_events`, `audit_log`) also use bigint. Shipped P1 logging tables use UUID (predate this convention, no migration needed). Full standard: `agent-os/standards/database/primary-key-strategy.md`.
+
 ---
 
 ## 8. Auth Configuration (Non-Default Settings)
