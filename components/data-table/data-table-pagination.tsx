@@ -86,7 +86,7 @@ export function DataTablePagination<TData>({
         </div>
 
         <div className="flex w-[100px] items-center justify-center text-sm font-medium">
-          Page {pageIndex + 1} of {currentPageCount}
+          Page {pageIndex + 1} of {Math.max(currentPageCount, 1)}
         </div>
 
         <div className="flex items-center gap-2">
