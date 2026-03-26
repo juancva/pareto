@@ -35,6 +35,17 @@ Installed via `npx shadcn@latest add <component>`. Do not hand-edit these files.
 | Textarea | `components/ui/textarea.tsx` | Multi-line text input |
 | Tooltip | `components/ui/tooltip.tsx` | Tooltip with provider, trigger, content |
 
+## Data Table Components
+
+Reusable DataTable built on `@tanstack/react-table`. All features opt-in via props. Server-side pagination, sorting, and filtering ready.
+
+| Component | File | Type | Description |
+|-----------|------|------|-------------|
+| DataTable | `components/data-table/data-table.tsx` | Client | Generic data table with sortable columns, row selection, column visibility, global filter, loading skeleton, and empty state. Accepts server-side callbacks for pagination, sorting, and filtering. |
+| DataTablePagination | `components/data-table/data-table-pagination.tsx` | Client | Pagination controls with Previous/Next buttons and rows-per-page select. Uses `<Button>` (not `<a>` tags). |
+| DataTableToolbar | `components/data-table/data-table-toolbar.tsx` | Client | Global filter input (debounced 300ms) and column visibility dropdown. Delegates to server when `onGlobalFilterChange` is provided. |
+| DataTableSkeleton | `components/data-table/data-table-skeleton.tsx` | Server | Loading skeleton matching table structure with configurable column and row count. |
+
 ## Composite UI Components (custom)
 
 | Component | File | Type | Description |

@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-23 (DB-first logging philosophy: ADR-0020, CLAUDE.md Logging Strategy section with industry-aware severity, enforcement rule, standards updated with DB logging subsections, roadmap features annotated with logging notes)
+> Last updated: 2026-03-25 (DataTable component: ADR-0023, generic server-side-ready data table with pagination, sorting, filtering, row selection, column visibility, skeleton, empty state)
 
 ## What This App Does
 
@@ -50,6 +50,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | `getInitials()` utility — 5-level fallback for display initials | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md) |
 | `UserAvatar` component — Radix Avatar with initials fallback, no flash bug | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md) |
 | Vitest unit test suite — 6 test files, 30+ tests covering auth guards, OAuth, logging, RPCs, storage, utils | Active | [`docs/architecture/technical-inventory/test-coverage-matrix.md`](../architecture/technical-inventory/test-coverage-matrix.md) |
+| DataTable component (generic, server-side ready) with pagination, sorting, filtering, row selection, column visibility, skeleton, empty state ([ADR-0023](../decisions/0023-datatable-in-boilerplate.md)) | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md) |
 
 ## Active Integrations
 
@@ -58,6 +59,14 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Supabase | Auth (email/password + Google OAuth), DB (9 tables, 13 RPCs, org-scoped RLS, 4 logging tables service_role-only), Storage (`avatars` bucket) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_AUTH_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_GOOGLE_SECRET` |
 | PostHog *(opt-in)* | Error tracking, analytics events, session replay, feature flags. Activates only when env vars are set; app works fully without it. | `.env.local` — `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` |
 | agent-browser (Vercel) | Autonomous headless E2E testing, QA automation, debugging reproduction | CLI global v0.21.1. Skill: `~/.agents/skills/agent-browser/SKILL.md` |
+
+## Design System
+
+**Foundation:** shadcn/ui (style: `new-york` / legacy format) + Tailwind CSS v4. Neutral base color, HSL tokens, 28 components, Geist Sans font. No brand colors (ready for customization in each fork).
+
+**Note:** shadcn/ui evolved significantly in Dec 2025 (CLI v4, 5 presets, OKLCH, shadcn/create). Our config uses the legacy format which still works but is no longer the current standard.
+
+**Full documentation:** [`docs/design-system/`](../design-system/README.md) (ecosystem, tokens, upstream comparison, migration notes, fork brand setup, third-party registries).
 
 ## Data Model
 
