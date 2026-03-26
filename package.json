@@ -2,6 +2,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:start": "./scripts/dev-start.sh",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",

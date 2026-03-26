@@ -15,7 +15,8 @@ Pareto boilerplate — a personal Next.js + Supabase starter template with the 2
 ## Commands
 
 ```bash
-pnpm dev          # Start dev server
+pnpm dev:start    # Full startup: Docker + Supabase + kill port 3000 + dev server
+pnpm dev          # Start dev server only (assumes Supabase already running)
 pnpm build        # Production build
 pnpm start        # Start production server
 pnpm lint         # ESLint
@@ -23,6 +24,8 @@ pnpm lint         # ESLint
 # Add shadcn/ui components (never copy-paste)
 pnpm dlx shadcn@latest add <component-name>
 ```
+
+**First time developing locally?** Run `pnpm dev:start`. It checks Docker, starts Supabase, frees port 3000, and launches the dev server. See `scripts/dev-start.sh`.
 
 Package manager is **pnpm** (lockfile enforced). No test runner configured yet.
 
