@@ -16,7 +16,7 @@ Email/password authentication using `@supabase/ssr` with cookie-based sessions. 
 | Component | SDK Method | Success Redirect |
 |-----------|-----------|-----------------|
 | LoginForm | `supabase.auth.signInWithPassword({ email, password })` | `/protected` |
-| SignUpForm | `supabase.auth.signUp({ email, password, options: { emailRedirectTo } })` | `/auth/sign-up-success` |
+| SignUpForm | `supabase.auth.signUp({ email, password, options: { emailRedirectTo } })` | `/account` |
 | ForgotPasswordForm | `supabase.auth.resetPasswordForEmail(email, { redirectTo })` | Shows success message (check email) |
 | UpdatePasswordForm | `supabase.auth.updateUser({ password })` | `/protected` |
 | LogoutButton | `supabase.auth.signOut()` | `/auth/login` |

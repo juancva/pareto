@@ -112,7 +112,7 @@ Never create additional Supabase client utilities. Always create a new client pe
 
 ### Auth Flow
 
-1. **Sign up** → `signUp()` → success page → email confirmation → `verifyOtp()` → `/protected`
+1. **Sign up** → `signUp()` → `/account` (email confirmation disabled; forks that enable it must redirect to `/auth/sign-up-success` instead)
 2. **Login** → `signInWithPassword()` → `/protected`
 3. **Forgot password** → `resetPasswordForEmail()` → email link → `/auth/update-password` → `updateUser({ password })`
 4. **Logout** → `signOut()` → `/auth/login`
