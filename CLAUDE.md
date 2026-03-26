@@ -151,7 +151,7 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 - **Dark mode:** CSS variables + `next-themes` with `defaultTheme="system"`. Use `dark:` variants, never conditional render by theme.
 - **Named exports** for all components (no `export default`)
 - **Env vars:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
-- **Observability:** All error reporting, event tracking, and user identification goes through `lib/observability/` — never import `posthog-js` or `posthog-node` directly outside that folder. Use `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`.
+- **Observability (opt-in):** PostHog activates only when env vars are set; the app works fully without it ([ADR-0022](docs/decisions/0022-posthog-optional-db-logging-default.md)). All calls go through `lib/observability/` (never import `posthog-js` or `posthog-node` directly). Functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`.
 - **Observability environment gating:** OFF by default in localhost (prevents false positives). Set `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for AI testing / QA sessions. All events tagged with `environment` property via `getEnvironment()`. Alert rules (email/Slack) only fire for preview + production — configure in dashboard. See `agent-os/standards/integrations/observability-environment.md`.
 - **PostHog MCP (user-level):** Configured in `~/.claude.json`. ALWAYS delegate to `debugger` or `error-fixer` agent.
 - **Sentry MCP (user-level):** Configured in `~/.claude.json`. ALWAYS delegate to `debugger` or `error-fixer` agent.
@@ -179,7 +179,7 @@ Compliance: none
 
 ### DB-first philosophy
 
-DB logging (`lib/logging/`) is the always-on baseline. Your data, your DB, no vendor dependency. PostHog (`lib/observability/`) is a valuable complement for session replay, funnels, and real-time alerts, but it is rented infrastructure.
+DB logging (`lib/logging/`) is the always-on baseline for all forks. Your data, your DB, no vendor dependency. PostHog (`lib/observability/`) is an opt-in complement for session replay, funnels, and real-time alerts ([ADR-0022](docs/decisions/0022-posthog-optional-db-logging-default.md)).
 
 **Coordination rules:**
 - **Errors:** `logError()` always. Add `reportError()` too if PostHog is configured (gives session replay context). If `logError()` RPC fails, it auto-reports to PostHog as fallback (built into `lib/logging/`).

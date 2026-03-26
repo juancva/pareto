@@ -8,9 +8,11 @@ TECH:
 STATUS: active
 ---
 
-# PostHog Provider — Primary Observability
+# PostHog Provider — Optional Observability Complement
 
-PostHog is the primary observability tool for all boilerplate forks. Provides error tracking, product analytics, session replay, feature flags, A/B testing, surveys, and LLM analytics in a single SDK.
+PostHog is an **optional** observability complement that activates when env vars are set. The boilerplate's DB logging system (system_logs, audit_logs, analytics_events, integration_logs) is the always-on default that works without any external service. PostHog adds error tracking with session replay, product analytics, feature flags, A/B testing, surveys, and LLM analytics on top of the DB baseline. See [ADR-0022](../../decisions/0022-posthog-optional-db-logging-default.md).
+
+> **No env vars = no PostHog.** All observability functions (`reportError`, `trackEvent`, etc.) degrade to no-ops when `NEXT_PUBLIC_POSTHOG_KEY` is not set. No crashes, no data sent.
 
 ## Architecture
 

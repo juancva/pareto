@@ -23,7 +23,7 @@ No code outside `lib/observability/` should import `posthog-js` or `posthog-node
 
 ## Internal implementation
 
-PostHog is the sole provider in Phase 1:
+PostHog is the opt-in provider that activates when env vars are set. DB logging (4 tables via `lib/logging/`) is the always-on baseline. See [ADR-0022](../../decisions/0022-posthog-optional-db-logging-default.md). When active, PostHog provides:
 
 | Environment | Package | Notes |
 |-------------|---------|-------|

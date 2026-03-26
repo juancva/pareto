@@ -387,7 +387,7 @@ Steps to get a project forked from this blueprint running end-to-end:
 6. Create test users via Supabase Studio (http://127.0.0.1:54323) or seed script
 7. Generate TypeScript types: `pnpm supabase gen types typescript --local > types/supabase.ts`
 8. Configure auth URLs in Supabase dashboard: Site URL + Redirect URLs for your env
-9. Configure PostHog: add `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` to `.env.local`
+9. *(Optional)* Configure PostHog: add `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` to `.env.local`. Not required to run the app; DB logging works without it. See [ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md).
 10. Start dev server: `pnpm dev`
 
 ---

@@ -2,6 +2,8 @@
 
 Observability is not a post-launch afterthought — it integrates into every phase of development.
 
+> **PostHog is opt-in.** All PostHog references in this standard apply only when `NEXT_PUBLIC_POSTHOG_KEY` is configured. Without it, DB logging (`lib/logging/`) is the self-contained baseline. See ADR-0022.
+
 > **Analogia:** Como los sensores en un auto moderno — no los instalas despues de chocar. Vienen de fabrica: sensor de temperatura (monitoring), camara de reversa (testing), alerta de punto ciego (security), diagnostico OBD (debugging). Cada sensor tiene un momento donde es util.
 
 ## The Development Cycle

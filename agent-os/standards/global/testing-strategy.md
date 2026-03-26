@@ -214,9 +214,9 @@ it('should not double-charge when cart has duplicates (fix: #123)', () => {
 
 ## Post-Deploy Verification
 
-After deploying to staging, verify observability works before merging to main.
+After deploying to staging, verify observability works before merging to main. Steps 1, 3, 4 apply only if PostHog is configured (see ADR-0022).
 
-1. **Check PostHog** — open dashboard, filter last 5 minutes: confirm no new errors
+1. **Check PostHog** (if configured) — open dashboard, filter last 5 minutes: confirm no new errors
 2. **Session replay** — if E2E fails and the cause isn't obvious, check session replay for the test user
 3. **Verify tracking** — trigger a key user action, confirm the event appears in PostHog Events
 4. **Error boundary** — trigger intentionally, verify it appears in PostHog Error Tracking

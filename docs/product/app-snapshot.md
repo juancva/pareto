@@ -22,7 +22,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Email/password auth (sign up, login, forgot password, update-password) | Active | [`docs/features/auth/`](../features/auth/) |
 | Session management via `proxy.ts` | Active | [`docs/context/domain-rules/auth-flow.md`](../context/domain-rules/auth-flow.md) |
 | Route protection (`/` + `/auth/*` public, else requires auth) | Active | [`docs/context/domain-rules/auth-flow.md`](../context/domain-rules/auth-flow.md) |
-| PostHog observability (`reportError`, `trackEvent`, `identifyUser`, `resetUser`) | Active | [`docs/infrastructure/posthog/`](../infrastructure/posthog/) |
+| PostHog observability (`reportError`, `trackEvent`, `identifyUser`, `resetUser`) — opt-in, activates via env vars ([ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md)) | Active | [`docs/infrastructure/posthog/`](../infrastructure/posthog/) |
 | Error boundary (`app/error.tsx` → `reportError()`) | Active | — |
 | shadcn/ui component library (New York style) | Active | — |
 | Dark mode via `next-themes` | Active | — |
@@ -56,7 +56,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Service | Purpose | Config |
 |---------|---------|--------|
 | Supabase | Auth (email/password + Google OAuth), DB (9 tables, 13 RPCs, org-scoped RLS, 4 logging tables service_role-only), Storage (`avatars` bucket) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_AUTH_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_GOOGLE_SECRET` |
-| PostHog | Error tracking, analytics events, session replay, feature flags | `.env.local` — `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` |
+| PostHog *(opt-in)* | Error tracking, analytics events, session replay, feature flags. Activates only when env vars are set; app works fully without it. | `.env.local` — `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` |
 | agent-browser (Vercel) | Autonomous headless E2E testing, QA automation, debugging reproduction | CLI global v0.21.1. Skill: `~/.agents/skills/agent-browser/SKILL.md` |
 
 ## Data Model
