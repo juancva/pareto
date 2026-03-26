@@ -10,8 +10,9 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
+# QA / testing ephemeral output
 /coverage
+/dogfood-output
 
 # next.js
 /.next/
@@ -52,5 +53,3 @@ supabase/.branches
 supabase/.temp
 .plan-lock
 
-# QA output (screenshots, videos, reports)
-dogfood-output/

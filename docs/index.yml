@@ -135,6 +135,11 @@ files:
     priority: medium
     status: active
     tech: [domain]
+  - path: decisions/0022-posthog-optional-db-logging-default.md
+    context: "Load when discussing observability strategy, fork setup, boilerplate defaults, or what ships by default vs opt-in. ADR 0022: PostHog Optional, DB Logging as Default."
+    priority: medium
+    status: active
+    tech: [domain]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
