@@ -24,6 +24,9 @@ phases:
   - id: phase-1d
     title: "Phase 1D — Admin + Audit"
     status: not-started
+  - id: phase-1e
+    title: "Phase 1E — Developer Setup Wizard"
+    status: not-started
   - id: phase-2a
     title: "Phase 2A — Email + Notifications"
     status: not-started
