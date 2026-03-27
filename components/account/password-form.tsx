@@ -92,7 +92,10 @@ export function PasswordForm() {
           onChange={(e) => setNewPassword(e.target.value)}
           autoComplete="new-password"
           aria-invalid={!!error}
-          aria-describedby={newPassword.length > 0 ? "password-strength" : undefined}
+          aria-describedby={[
+            newPassword.length > 0 ? "password-strength" : null,
+            error ? "password-error" : null,
+          ].filter(Boolean).join(" ") || undefined}
           required
         />
         {newPassword.length > 0 && (

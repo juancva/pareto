@@ -1,6 +1,5 @@
 import { AuthButton } from "@/components/auth-button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import Link from "next/link";
 import { Suspense } from "react";
 
 export default function Home() {
@@ -19,14 +18,6 @@ export default function Home() {
         </Suspense>
         <ThemeSwitcher />
       </div>
-      <nav className="flex gap-4 text-sm text-muted-foreground">
-        <Link href="/login" className="hover:underline">
-          Login
-        </Link>
-        <Link href="/sign-up" className="hover:underline">
-          Sign up
-        </Link>
-      </nav>
     </main>
   );
 }
