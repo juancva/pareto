@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { ProfileForm } from "@/components/account/profile-form";
 import { PasswordForm } from "@/components/account/password-form";
@@ -5,21 +6,13 @@ import { EmailChangeForm } from "@/components/account/email-change-form";
 import { SessionsList } from "@/components/account/sessions-list";
 import { DangerZone } from "@/components/account/danger-zone";
 import { Separator } from "@/components/ui/separator";
+import { AccountPageSkeleton } from "@/components/account/account-page-skeleton";
 
-export default async function AccountPage() {
+async function AccountContent() {
   const { profile } = await requireActiveUser();
 
   return (
-    <div className="flex-1 w-full max-w-2xl mx-auto flex flex-col gap-8 py-8 px-4">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Account</h1>
-        <p className="text-muted-foreground mt-1">
-          Manage your profile, security, and account settings.
-        </p>
-      </div>
-
-      <Separator />
-
+    <>
       <section aria-labelledby="profile-heading">
         <h2 id="profile-heading" className="text-xl font-semibold mb-4">
           Profile
@@ -68,6 +61,25 @@ export default async function AccountPage() {
         </h2>
         <DangerZone />
       </section>
+    </>
+  );
+}
+
+export default function AccountPage() {
+  return (
+    <div className="flex-1 w-full max-w-2xl mx-auto flex flex-col gap-8 py-8 px-4">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Account</h1>
+        <p className="text-muted-foreground mt-1">
+          Manage your profile, security, and account settings.
+        </p>
+      </div>
+
+      <Separator />
+
+      <Suspense fallback={<AccountPageSkeleton />}>
+        <AccountContent />
+      </Suspense>
     </div>
   );
 }

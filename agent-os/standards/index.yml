@@ -179,6 +179,8 @@ global:
     description: "P0/P1/P2 test tiers: auth/payments (P0), business logic/state (P1), edge cases/perf (P2). Decision tree and AI heuristic"
   smoke-test-post-deploy:
     description: "3-5 critical path checks post-build/deploy: health, auth, core CRUD, stack-specific checks"
+  tech-stack-upgrade-sync:
+    description: "After upgrading a core dependency, document gotchas and new features categorized by agent beneficiary in a memory file"
   stress-testing-basics:
     description: "k6 load testing: baseline (10 VUs), stress (50 VUs), spike (100 concurrent). Red flags and thresholds"
   testing-strategy:
