@@ -94,6 +94,8 @@ export function SignUpForm({
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "signup-error" : undefined}
                 />
               </div>
               <div className="grid gap-2">
@@ -106,6 +108,8 @@ export function SignUpForm({
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "signup-error" : undefined}
                 />
               </div>
               <div className="grid gap-2">
@@ -118,6 +122,8 @@ export function SignUpForm({
                   required
                   value={repeatPassword}
                   onChange={(e) => setRepeatPassword(e.target.value)}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "signup-error" : undefined}
                 />
               </div>
               {error && <p id="signup-error" role="alert" className="text-sm text-destructive">{error}</p>}

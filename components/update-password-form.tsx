@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
@@ -87,11 +88,11 @@ export function UpdatePasswordForm({
       <div className={cn("flex flex-col gap-6", className)} {...props}>
         <Card>
           <CardHeader>
-            <div className="h-7 w-48 animate-pulse rounded bg-muted" />
-            <div className="h-4 w-64 animate-pulse rounded bg-muted mt-1" />
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-4 w-64 mt-1" />
           </CardHeader>
           <CardContent>
-            <div className="h-10 w-full animate-pulse rounded bg-muted" />
+            <Skeleton className="h-10 w-full" />
           </CardContent>
         </Card>
       </div>
@@ -140,9 +141,11 @@ export function UpdatePasswordForm({
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "update-password-error" : undefined}
                 />
               </div>
-              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              {error && <p id="update-password-error" role="alert" className="text-sm text-destructive">{error}</p>}
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? "Saving..." : "Save new password"}
               </Button>

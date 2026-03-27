@@ -91,6 +91,7 @@ export function PasswordForm() {
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
           autoComplete="new-password"
+          aria-invalid={!!error}
           aria-describedby={newPassword.length > 0 ? "password-strength" : undefined}
           required
         />
@@ -135,12 +136,14 @@ export function PasswordForm() {
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           autoComplete="new-password"
+          aria-invalid={!!error}
+          aria-describedby={error ? "password-error" : undefined}
           required
         />
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p id="password-error" role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}

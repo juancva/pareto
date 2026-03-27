@@ -78,6 +78,8 @@ export function LoginForm({
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "login-error" : undefined}
                 />
               </div>
               <div className="grid gap-2">
@@ -96,6 +98,8 @@ export function LoginForm({
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "login-error" : undefined}
                 />
               </div>
               {error && <p id="login-error" role="alert" className="text-sm text-destructive">{error}</p>}

@@ -84,10 +84,12 @@ export function EmailChangeForm({ currentEmail }: EmailChangeFormProps) {
           onChange={(e) => setNewEmail(e.target.value)}
           placeholder="you@example.com"
           autoComplete="email"
+          aria-invalid={!!error}
+          aria-describedby={error ? "email-change-error" : undefined}
           required
         />
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p id="email-change-error" role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}

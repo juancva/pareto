@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { reportError } from "@/lib/observability";
+import { Button } from "@/components/ui/button";
 
 export default function Error({
   error,
@@ -20,12 +21,7 @@ export default function Error({
       <p className="text-muted-foreground text-sm">
         An unexpected error occurred. Please try again.
       </p>
-      <button
-        onClick={reset}
-        className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-4 py-2 text-sm"
-      >
-        Try again
-      </button>
+      <Button onClick={reset}>Try again</Button>
     </div>
   );
 }
