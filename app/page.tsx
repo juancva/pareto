@@ -13,7 +13,7 @@ export default function Home() {
         </p>
       </div>
       <div className="flex items-center gap-4">
-        <Suspense>
+        <Suspense fallback={<div className="h-9 w-20 rounded-md bg-muted animate-pulse" />}>
           <AuthButton />
         </Suspense>
         <ThemeSwitcher />

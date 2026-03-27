@@ -39,7 +39,7 @@ export default function RootLayout({
               disableTransitionOnChange
             >
               {children}
-              <Toaster richColors closeButton />
+              <Toaster richColors closeButton position="bottom-right" />
             </ThemeProvider>
           </QueryProvider>
         </PostHogProvider>
