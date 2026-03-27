@@ -44,7 +44,7 @@ export function DangerZone() {
 
       await supabase.auth.signOut();
       toast.success("Your account has been deactivated.");
-      router.push("/auth/login?reason=deactivated");
+      router.push("/login?reason=deactivated");
     } catch (err: unknown) {
       // 'code' in err distinguishes AppError (user-friendly) from raw SDK/network errors
       const message = err instanceof Error && "code" in err

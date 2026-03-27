@@ -9,7 +9,7 @@ import type { AppRole, AuthGuardResult, JwtClaims, RequireRoleOptions, UserProfi
 
 /**
  * Verifies the user is authenticated via JWT claims (no DB call).
- * Redirects to /auth/login if no valid session exists.
+ * Redirects to /login if no valid session exists.
  *
  * Use this when you only need to confirm a session exists — not profile data.
  * For deactivation or role checks, use requireActiveUser() or requireRole().
@@ -19,7 +19,7 @@ export async function requireAuth(): Promise<JwtClaims> {
   const { data } = await supabase.auth.getClaims();
 
   if (!data?.claims) {
-    redirect("/auth/login");
+    redirect("/login");
   }
 
   return data.claims;
@@ -27,8 +27,8 @@ export async function requireAuth(): Promise<JwtClaims> {
 
 /**
  * Verifies the user is authenticated AND has an active profile (DB round-trip).
- * Redirects to /auth/login?reason=deactivated if is_active === false.
- * Redirects to /auth/login if no profile found (deleted, or session invalid).
+ * Redirects to /login?reason=deactivated if is_active === false.
+ * Redirects to /login if no profile found (deleted, or session invalid).
  *
  * Use this on any protected page that requires deactivation awareness.
  */
@@ -55,11 +55,11 @@ export async function requireActiveUser(): Promise<AuthGuardResult> {
   }
 
   if (rpcFailed || !profile) {
-    redirect("/auth/login");
+    redirect("/login");
   }
 
   if (!profile.is_active) {
-    redirect("/auth/login?reason=deactivated");
+    redirect("/login?reason=deactivated");
   }
 
   return { profile };

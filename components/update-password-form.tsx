@@ -110,7 +110,7 @@ export function UpdatePasswordForm({
           </CardHeader>
           <CardContent>
             <Button asChild className="w-full">
-              <a href="/auth/forgot-password">Request a new reset link</a>
+              <a href="/forgot-password">Request a new reset link</a>
             </Button>
           </CardContent>
         </Card>

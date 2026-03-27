@@ -9,6 +9,7 @@
 | `/auth/forgot-password` | Request password reset |
 | `/auth/update-password` | Set new password after reset |
 | `/auth/sign-up-success` | Post-registration confirmation |
+| `/logout` | Signs out and redirects to `/login` |
 | `/protected/*` | All authenticated pages go here |
 
 ## How auth forms work

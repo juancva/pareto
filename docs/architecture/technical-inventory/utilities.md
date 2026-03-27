@@ -28,6 +28,7 @@ Four client variants for different execution contexts. See `agent-os/standards/s
 | `cn(...inputs)` | `lib/utils.ts` | Merges CSS class names via `clsx` + `tailwind-merge`. Use for conditional Tailwind classes. |
 | `hasEnvVars` | `lib/utils.ts` | Boolean check for `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Tutorial utility -- can be removed when env is always configured. |
 | `validatePassword(password)` | `lib/auth/validate-password.ts` | Returns a user-facing error string if the password fails policy (min 8 chars, uppercase, lowercase, digit), or `null` if valid. Used in sign-up and update-password forms. |
+| `performLogout()` | `lib/auth/logout.ts` | Signs out user via Supabase browser client. Used by `LogoutButton` and `/logout` page. |
 | `getInitials(firstName?, lastName?, email?)` | `lib/utils/initials.ts` | Derives 1-2 char display initials with a 5-level fallback cascade: first+last initials → first 2 chars of first → first char of first → first 2 of last → first of last → first of email → "U". Used by `UserAvatar`. |
 
 ## Auth Guards (Server-Side)

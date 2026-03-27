@@ -86,7 +86,7 @@ describe("requireAuth", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it("calls redirect('/auth/login') when no session exists", async () => {
+  it("calls redirect('/login') when no session exists", async () => {
     makeRedirectThrow();
     mockGetClaims.mockResolvedValueOnce({ data: { claims: null }, error: null });
 
@@ -96,7 +96,7 @@ describe("requireAuth", () => {
       // NEXT_REDIRECT throws — caught here
     }
 
-    expect(mockRedirect).toHaveBeenCalledWith("/auth/login");
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
   });
 });
 
@@ -114,7 +114,7 @@ describe("requireActiveUser", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it("calls redirect('/auth/login?reason=deactivated') when is_active is false", async () => {
+  it("calls redirect('/login?reason=deactivated') when is_active is false", async () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce({ data: DEACTIVATED_PROFILE, error: null });
 
@@ -124,10 +124,10 @@ describe("requireActiveUser", () => {
       // NEXT_REDIRECT
     }
 
-    expect(mockRedirect).toHaveBeenCalledWith("/auth/login?reason=deactivated");
+    expect(mockRedirect).toHaveBeenCalledWith("/login?reason=deactivated");
   });
 
-  it("calls redirect('/auth/login') when RPC returns an error", async () => {
+  it("calls redirect('/login') when RPC returns an error", async () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce({
       data: null,
@@ -140,10 +140,10 @@ describe("requireActiveUser", () => {
       // NEXT_REDIRECT
     }
 
-    expect(mockRedirect).toHaveBeenCalledWith("/auth/login");
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
   });
 
-  it("calls redirect('/auth/login') when RPC returns null data with no error", async () => {
+  it("calls redirect('/login') when RPC returns null data with no error", async () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce({ data: null, error: null });
 
@@ -153,10 +153,10 @@ describe("requireActiveUser", () => {
       // NEXT_REDIRECT
     }
 
-    expect(mockRedirect).toHaveBeenCalledWith("/auth/login");
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
   });
 
-  it("calls redirect('/auth/login') when RPC throws an exception", async () => {
+  it("calls redirect('/login') when RPC throws an exception", async () => {
     makeRedirectThrow();
     mockRpc.mockRejectedValueOnce(new Error("Network failure"));
 
@@ -166,7 +166,7 @@ describe("requireActiveUser", () => {
       // NEXT_REDIRECT
     }
 
-    expect(mockRedirect).toHaveBeenCalledWith("/auth/login");
+    expect(mockRedirect).toHaveBeenCalledWith("/login");
   });
 });
 
@@ -211,7 +211,7 @@ describe("requireRole", () => {
     expect(mockRedirect).toHaveBeenCalledWith("/dashboard");
   });
 
-  it("calls redirect('/auth/login?reason=deactivated') before role check when user is deactivated", async () => {
+  it("calls redirect('/login?reason=deactivated') before role check when user is deactivated", async () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce({ data: DEACTIVATED_PROFILE, error: null });
 
@@ -221,6 +221,6 @@ describe("requireRole", () => {
       // NEXT_REDIRECT from deactivation check inside requireActiveUser
     }
 
-    expect(mockRedirect).toHaveBeenCalledWith("/auth/login?reason=deactivated");
+    expect(mockRedirect).toHaveBeenCalledWith("/login?reason=deactivated");
   });
 });

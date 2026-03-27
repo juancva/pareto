@@ -88,8 +88,9 @@ See `scripts/squash-to-main.sh` for the automated version.
 ### Route Structure
 
 - `/` — Public landing page
-- `/auth/*` — Auth pages (login, sign-up, forgot-password, update-password, sign-up-success, confirm, error)
-- `/protected/*` — Authenticated pages (redirects to `/auth/login` if no session)
+- `(auth)` route group — Auth pages at clean URLs: `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`
+- `/protected/*` — Authenticated pages (redirects to `/login` if no session)
+- `/account` — Account settings (authenticated)
 
 ### Session Management (proxy.ts, NOT middleware.ts)
 
@@ -98,7 +99,7 @@ Next.js 16 uses `proxy.ts` at the root (exports `proxy` function) instead of `mi
 - Never put the Supabase client in a global variable (Fluid compute)
 - Never run code between `createServerClient()` and `supabase.auth.getClaims()`
 - Always return the `supabaseResponse` object with its cookies intact
-- Public routes: `/`, `/auth/*`. Everything else requires authentication.
+- Public routes defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`. Everything else requires authentication.
 
 ### Three Supabase Client Variants
 
@@ -112,10 +113,10 @@ Never create additional Supabase client utilities. Always create a new client pe
 
 ### Auth Flow
 
-1. **Sign up** → `signUp()` → `/account` (email confirmation disabled; forks that enable it must redirect to `/auth/sign-up-success` instead)
+1. **Sign up** → `signUp()` → `/account` (email confirmation disabled; forks that enable it must redirect to `/sign-up-success` instead)
 2. **Login** → `signInWithPassword()` → `/protected`
-3. **Forgot password** → `resetPasswordForEmail()` → email link → `/auth/update-password` → `updateUser({ password })`
-4. **Logout** → `signOut()` → `/auth/login`
+3. **Forgot password** → `resetPasswordForEmail()` → email link → `/update-password` → `updateUser({ password })`
+4. **Logout** → `signOut()` → `/login`
 
 Auth forms are client components calling Supabase SDK directly. The `AuthButton` is a server component using `getClaims()`.
 
@@ -160,7 +161,7 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 
 - **RLS INSERT/UPDATE parity:** Business logic en INSERT policy DEBE estar también en UPDATE policy — sin esto = privilege escalation (usuario crea record con valores restringidos, luego UPDATE para bypassear)
 - **Principle of least privilege:** RLS default restrictivo; ampliar solo con justificación explícita
-- **Public routes only:** `/` y `/auth/*` — todo lo demás requiere auth (enforced in `proxy.ts`)
+- **Public routes only:** Explicit `PUBLIC_ROUTES` array in `proxy.ts` (`/`, `/login`, `/sign-up`, etc.) — todo lo demás requiere auth
 - **Never trust frontend:** Toda lógica crítica de negocio en Edge Functions o RPC, nunca client-side
 - **Never commit secrets:** `.env` gitignored; nunca hardcodear keys (ni como placeholders)
 

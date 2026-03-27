@@ -100,6 +100,7 @@ Pending tables: `notifications`.
 | `/auth/confirm` | Public | Email verification OTP handler |
 | `/auth/sign-up-success` | Public | Post-signup confirmation page |
 | `/auth/error` | Public | Auth error handler |
+| `/logout` | Public | Signs out user and redirects to `/login` |
 | `/protected/*` | Auth required | Redirects to `/auth/login` if no session |
 | `/account` | Auth required | Account management (profile, avatar, email, password, sessions, danger zone) |
 | `/auth/callback` | Public | OAuth callback — exchanges code for session, redirects to `next` param |

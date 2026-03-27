@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const redirectPath = getSafeRedirect(searchParams.get("next"));
 
   if (!code) {
-    return NextResponse.redirect(`${origin}/auth/error?error=missing_code`);
+    return NextResponse.redirect(`${origin}/error?error=missing_code`);
   }
 
   const supabase = await createClient();
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     reportError(error, { context: "oauth_callback" });
-    return NextResponse.redirect(`${origin}/auth/error?error=auth_failed`);
+    return NextResponse.redirect(`${origin}/error?error=auth_failed`);
   }
 
   const user = data.user;

@@ -21,6 +21,7 @@ TECH:
 | `/auth/forgot-password` | `app/auth/forgot-password/page.tsx` | No | Renders `<ForgotPasswordForm />` |
 | `/auth/update-password` | `app/auth/update-password/page.tsx` | No | Renders `<UpdatePasswordForm />` (accessed via email link) |
 | `/auth/error` | `app/auth/error/page.tsx` | No | Auth error display page |
+| `/logout` | `app/(auth)/logout/page.tsx` | No | Signs out user via `performLogout()` and redirects to `/login` |
 | `/protected` | `app/protected/page.tsx` | Yes | Shows user claims via `getClaims()`, redirects to `/auth/login` if no session |
 | `/account` | `app/account/page.tsx` | Yes | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireActiveUser()` (DB round-trip for deactivation check). |
 

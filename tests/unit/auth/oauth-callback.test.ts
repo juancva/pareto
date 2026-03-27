@@ -1,5 +1,5 @@
 /**
- * Unit tests for the OAuth callback route handler (app/auth/callback/route.ts).
+ * Unit tests for the OAuth callback route handler (app/(auth)/callback/route.ts).
  * Mocks Supabase server client and observability at module boundary.
  */
 
@@ -27,28 +27,28 @@ vi.mock("@/lib/observability", () => ({
   resetUser: vi.fn(), // not used by this route but included for module completeness
 }));
 
-import { GET } from "@/app/auth/callback/route";
+import { GET } from "@/app/(auth)/callback/route";
 
 function makeRequest(params: Record<string, string> = {}): NextRequest {
-  const url = new URL("http://localhost/auth/callback");
+  const url = new URL("http://localhost/callback");
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
   }
   return new NextRequest(url.toString());
 }
 
-describe("GET /auth/callback", () => {
+describe("GET /callback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("should redirect to /auth/error when no code param is present", async () => {
+  it("should redirect to /error when no code param is present", async () => {
     const request = makeRequest();
 
     const response = await GET(request);
 
     expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toContain("/auth/error");
+    expect(response.headers.get("location")).toContain("/error");
     expect(response.headers.get("location")).toContain("missing_code");
   });
 
@@ -92,7 +92,7 @@ describe("GET /auth/callback", () => {
     expect(mockExchangeCodeForSession).toHaveBeenCalledWith("my-oauth-code");
   });
 
-  it("should redirect to /auth/error when exchangeCodeForSession returns an error", async () => {
+  it("should redirect to /error when exchangeCodeForSession returns an error", async () => {
     mockExchangeCodeForSession.mockResolvedValueOnce({
       data: { user: null, session: null },
       error: { message: "invalid grant" },
@@ -104,7 +104,7 @@ describe("GET /auth/callback", () => {
 
     expect(response.status).toBe(307);
     const location = response.headers.get("location") ?? "";
-    expect(location).toContain("/auth/error");
+    expect(location).toContain("/error");
     expect(location).toContain("auth_failed");
   });
 
