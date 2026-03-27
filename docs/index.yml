@@ -206,6 +206,42 @@ files:
     priority: high
     status: active
     tech: [domain]
+  # ── Design System ──────────────────────────────────────────────────────────
+  - path: design-system/README.md
+    context: "Load when working on UI, components, theming, or design system decisions. Entry point for all design system docs."
+    priority: high
+    status: active
+    tech: [frontend]
+  - path: design-system/shadcn-ecosystem.md
+    context: "Load when searching for components, evaluating registries, or understanding the shadcn/ui toolchain (presets, create, CLI, MCP, registry)."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: design-system/tokens-and-theming.md
+    context: "Load when customizing colors, tokens, or theming. Contains current HSL values and OKLCH migration reference."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: design-system/comparison-with-upstream.md
+    context: "Load when understanding what Blueprint changed from the original Supabase starter template."
+    priority: low
+    status: active
+    tech: [frontend, domain]
+  - path: design-system/migration-notes.md
+    context: "Load when planning design system upgrades (HSL to OKLCH, preset adoption, new components, downstream updates)."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: design-system/onboarding-brand-setup.md
+    context: "Load when forking Blueprint and customizing brand colors, fonts, and visual identity."
+    priority: medium
+    status: active
+    tech: [frontend, domain]
+  - path: design-system/third-party-registries.md
+    context: "Load when evaluating third-party component libraries (ReUI, Magic UI, shadcnblocks, Aceternity, Cult UI)."
+    priority: low
+    status: active
+    tech: [frontend]
   # ── Database Foundation ─────────────────────────────────────────────────────
   - path: database/supabase-foundation.md
     context: "Load when working on DB schema, migrations, RLS policies, trigger functions, or Supabase config. Complete reference for all P0 database infrastructure."

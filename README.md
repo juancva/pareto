@@ -60,9 +60,10 @@ Production apps need more than `console.log`. Blueprint ships with a logging sys
 
 A consistent, theme-aware design system out of the box.
 
-- **26+ shadcn/ui components** pre-installed (New York style): buttons, forms, dialogs, tables, cards, dropdowns, toasts, and more
+- **28 shadcn/ui components** pre-installed (New York style): buttons, forms, dialogs, tables, cards, dropdowns, toasts, and more. The upstream Supabase starter ships 7; Blueprint is a superset.
+- **Neutral palette by default.** All CSS tokens are standard shadcn/ui defaults (achromatic grayscale). No brand colors baked in. Fork it and replace the HSL values in `globals.css` to match your brand; every semantic token updates automatically.
 - **Semantic design tokens only.** No hardcoded colors anywhere. `bg-background`, `text-foreground`, `border-border`. Dark mode works automatically because every color is a CSS variable.
-- **Tailwind v4** with CSS-based configuration
+- **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; all theme customization lives in `globals.css` via `@theme {}`)
 - **System-aware dark mode** via next-themes
 - **Avatar component** with a 5-level initials fallback cascade (first+last, first two letters, email initial, generic fallback). No flash or loading glitches.
 - **Toast notifications** via Sonner

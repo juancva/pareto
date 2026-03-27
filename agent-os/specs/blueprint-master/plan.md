@@ -787,6 +787,10 @@ files:
 depends_on: ["1C-1"]
 boundary_tier: always
 verification: "Multi-step wizard shows on first login; progress persisted in profiles.onboarding_completed_at; skip option works"
+notes:
+  - "Include a Brand Setup step: primary color picker (updates --primary and related tokens in globals.css), font selection (default Geist Sans, options for Inter/System/custom), app name, logo upload"
+  - "Design system tokens to expose: --primary, --primary-foreground, --accent, --accent-foreground, --radius, font-family"
+  - "Generate a live preview of the selected palette during onboarding"
 standards:
   - frontend/component-composition
   - frontend/async-ui-states
