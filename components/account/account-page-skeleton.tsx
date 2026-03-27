@@ -16,7 +16,7 @@ function SectionSkeleton({ lines = 3 }: { lines?: number }) {
 
 function AccountPageSkeleton() {
   return (
-    <>
+    <div aria-busy="true" className="flex flex-col gap-8">
       <SectionSkeleton lines={3} />
       <Separator />
       <SectionSkeleton lines={1} />
@@ -26,7 +26,7 @@ function AccountPageSkeleton() {
       <SectionSkeleton lines={1} />
       <Separator />
       <SectionSkeleton lines={1} />
-    </>
+    </div>
   );
 }
 

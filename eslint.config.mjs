@@ -6,9 +6,9 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    // React Compiler lint rules: downgrade to warn until Compiler is enabled.
-    // setMounted(true) in useEffect is a standard SSR hydration pattern.
-    // useReactTable() incompatibility is informational (Compiler is opt-in).
+    // React Compiler lint: downgrade setState-in-effect to warn until Compiler
+    // is enabled. setMounted(true) in useEffect is a standard SSR hydration
+    // pattern (ADR-0024).
     rules: {
       "react-hooks/set-state-in-effect": "warn",
     },
