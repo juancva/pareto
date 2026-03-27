@@ -68,6 +68,7 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 
 | Component | File | Type | Description |
 |-----------|------|------|-------------|
+| AccountPageSkeleton | `components/account/account-page-skeleton.tsx` | Server | Loading skeleton for the account page Suspense fallback. Renders five `SectionSkeleton` blocks separated by `<Separator>` elements, matching the account page section layout. |
 | ProfileForm | `components/account/profile-form.tsx` | Client | Avatar upload/remove + first_name/last_name fields. Calls `uploadAvatar()` / `removeAvatar()` then `useUpdateProfile()` mutation. |
 | EmailChangeForm | `components/account/email-change-form.tsx` | Client | Email change with OTP confirmation state. Uses Supabase `updateUser({ email })`. |
 | PasswordForm | `components/account/password-form.tsx` | Client | Password change with 4-rule visual strength indicator. Uses `validatePassword()` + `updateUser({ password })`. |

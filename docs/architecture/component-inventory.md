@@ -68,6 +68,7 @@ All built from scratch after the template.
 
 | File | Purpose | shadcn components | Semantic tokens? | Status | Dependencies |
 |------|---------|------------------|-----------------|--------|-------------|
+| `components/account/account-page-skeleton.tsx` | Suspense fallback skeleton for the account page (5 section blocks + Separator) | Skeleton, Separator | Yes | Working | components/ui/skeleton, components/ui/separator |
 | `components/account/profile-form.tsx` | Edit name + upload/remove avatar | Button, Input, Label | Yes | Working | use-profile, avatars, observability, user-avatar |
 | `components/account/password-form.tsx` | Change password with strength meter | Button, Input, Label | Yes (bg-destructive, bg-primary for meter) | Working | supabase/client, errors, validate-password |
 | `components/account/email-change-form.tsx` | Change email with pending state | Button, Input, Label | Yes | Working | supabase/client, errors |
@@ -144,7 +145,7 @@ All built from scratch after the template.
 | select | (none) | Unused |
 | separator | account page | **Used** |
 | sheet | (none) | Unused |
-| skeleton | (none; update-password uses custom pulse) | Unused |
+| skeleton | account-page-skeleton | **Used** |
 | sonner | Exported but never mounted in layout | **Not wired** |
 | switch | (none) | Unused |
 | table | (none) | Unused |

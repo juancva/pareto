@@ -140,6 +140,11 @@ files:
     priority: medium
     status: active
     tech: [domain]
+  - path: decisions/0024-react-compiler-lint-rules-warn.md
+    context: "Load when enabling React Compiler, modifying ESLint config, or seeing react-hooks/set-state-in-effect warnings. ADR 0024: React Compiler lint rules downgraded to warn."
+    priority: medium
+    status: active
+    tech: [frontend]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
