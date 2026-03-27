@@ -14,7 +14,7 @@ TECH:
 
 | Route | File | Auth Required | Description |
 |-------|------|---------------|-------------|
-| `/` | `app/page.tsx` | No | Landing page with tutorial steps and conditional auth UI |
+| `/` | `app/page.tsx` | No | Minimal landing page placeholder (boilerplate starting point for fork customization) |
 | `/login` | `app/(auth)/login/page.tsx` | No | Renders `<LoginForm />` |
 | `/sign-up` | `app/(auth)/sign-up/page.tsx` | No | Renders `<SignUpForm />` |
 | `/sign-up-success` | `app/(auth)/sign-up-success/page.tsx` | No | Post-signup confirmation message (check email) |
@@ -22,7 +22,7 @@ TECH:
 | `/update-password` | `app/(auth)/update-password/page.tsx` | No | Renders `<UpdatePasswordForm />` (accessed via email link) |
 | `/error` | `app/(auth)/error/page.tsx` | No | Auth error display page (distinct from root `app/error.tsx` error boundary) |
 | `/logout` | `app/(auth)/logout/page.tsx` | No | Signs out user via `performLogout()` and redirects to `/login` |
-| `/protected` | `app/protected/page.tsx` | Yes | Shows user claims via `getClaims()`, redirects to `/login` if no session |
+| `/protected` | `app/protected/page.tsx` | Yes | Minimal authenticated dashboard placeholder. Shows welcome message. Metadata: "Dashboard". Starting point for fork customization. |
 | `/account` | `app/account/page.tsx` | Yes | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireActiveUser()` (DB round-trip for deactivation check). |
 
 ## API Routes

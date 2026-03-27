@@ -9,7 +9,7 @@ TECH: [nextjs, supabase, shadcn]
 
 # Component Inventory and Template Audit
 
-**Audit date:** 2026-03-25
+**Audit date:** 2026-03-27 (foundation cleanup: demo components removed, G1-G5 resolved)
 **Template base commit:** `7a6979e` (official Supabase Next.js starter)
 **Current branch:** `dev`
 
@@ -21,9 +21,9 @@ Pages that came with the Supabase starter template.
 
 | File | Purpose | Classification | Modified? | Uses shadcn? | Semantic tokens? | Verdict |
 |------|---------|---------------|-----------|-------------|-----------------|---------|
-| `app/page.tsx` | Landing with tutorial nav, hero, deploy button | Boilerplate demo | Minor (layout wrap) | No | Yes | **Remove** (demo branding) |
-| `app/protected/page.tsx` | Dumps raw JWT claims + tutorial steps | Boilerplate demo | getClaims() update | No | Yes (bg-accent, text-foreground) | **Remove** (no real app value) |
-| `app/layout.tsx` | Root layout: font, theme, providers | Layout | Yes (providers, Geist font) | No | Yes (bg-background via globals.css) | **Keep; fix metadata** |
+| `app/page.tsx` | Minimal landing page placeholder | Clean placeholder | Rewritten | No | Yes | Keep (minimal, fork-ready) |
+| `app/protected/page.tsx` | Minimal authenticated dashboard placeholder | Clean placeholder | Rewritten (metadata: "Dashboard") | No | Yes (bg-accent, text-foreground) | Keep (minimal, fork-ready) |
+| `app/layout.tsx` | Root layout: font, theme, providers | Layout | Yes (Toaster richColors closeButton position="bottom-right" added) | No | Yes (bg-background via globals.css) | Keep |
 | `app/(auth)/login/page.tsx` | Thin wrapper for LoginForm | Auth core | No | No | Yes | Keep as-is |
 | `app/(auth)/sign-up/page.tsx` | Thin wrapper for SignUpForm | Auth core | No | No | Yes | Keep as-is |
 | `app/(auth)/forgot-password/page.tsx` | Thin wrapper for ForgotPasswordForm | Auth core | No | No | Yes | Keep as-is |
@@ -50,13 +50,7 @@ Pages that came with the Supabase starter template.
 | `components/sign-up-form.tsx` | Email/password signup + validation + OAuth | Auth form | Card, Button, Input, Label | Yes | Yes (OAuth, redirect) | Keep; see section 6 |
 | `components/forgot-password-form.tsx` | Password reset request with success state | Auth form | Card, Button, Input, Label | Yes | Minimal | Keep |
 | `components/update-password-form.tsx` | New password with session detection | Auth form | Card, Button, Input, Label | Yes | Yes (rewritten with validation) | Keep; see section 6 |
-| `components/hero.tsx` | Supabase + Next.js logo hero | Demo | No | Yes | No | **Remove** |
-| `components/supabase-logo.tsx` | Supabase SVG (brand colors hardcoded, intentional) | Demo | No | N/A | No | **Remove** with hero |
-| `components/next-logo.tsx` | Next.js SVG (currentColor, OK) | Demo | No | Yes | No | **Remove** with hero |
-| `components/deploy-button.tsx` | "Deploy to Vercel" | Demo | Button | Yes | No | **Remove** |
-| `components/env-var-warning.tsx` | Missing env vars warning | Demo | Badge, Button | Yes | No | **Remove or convert** |
-| `components/theme-switcher.tsx` | Light/dark/system dropdown | Utility | Button, DropdownMenu | Yes | No | **Keep** |
-| `components/tutorial/*` (4 files) | Tutorial steps content | Demo | Checkbox, Button | Yes | No | **Remove** (all 4) |
+| `components/theme-switcher.tsx` | Light/dark/system dropdown | Utility | Button, DropdownMenu | Yes | No | Keep |
 
 ---
 
@@ -128,11 +122,11 @@ All built from scratch after the template.
 | alert-dialog | sessions-list | **Used** |
 | alert | (none) | Unused |
 | avatar | user-avatar | **Used** |
-| badge | env-var-warning, sessions-list | **Used** |
+| badge | sessions-list | **Used** |
 | button | Everywhere | **Used** |
 | calendar | (none) | Unused |
 | card | Auth forms, account, sign-up-success, error | **Used** |
-| checkbox | tutorial-step only | Unused after tutorial removal |
+| checkbox | (none) | Unused |
 | command | (none) | Unused |
 | dialog | danger-zone | **Used** |
 | dropdown-menu | theme-switcher | **Used** |
@@ -146,7 +140,7 @@ All built from scratch after the template.
 | separator | account page | **Used** |
 | sheet | (none) | Unused |
 | skeleton | account-page-skeleton | **Used** |
-| sonner | Exported but never mounted in layout | **Not wired** |
+| sonner | `<Toaster>` mounted in `app/layout.tsx` (richColors, closeButton, position="bottom-right") | **Used** |
 | switch | (none) | Unused |
 | table | (none) | Unused |
 | tabs | (none) | Unused |
@@ -164,13 +158,13 @@ Rule: `.claude/rules/protect-prebuilt-code.md`
 
 | File | What changed | Classification | Verdict |
 |------|-------------|---------------|---------|
-| `app/layout.tsx` | Added PostHogProvider, QueryProvider, Geist font, metadata still default | Extension (providers) + Config (font) | **Compliant** |
+| `app/layout.tsx` | Added PostHogProvider, QueryProvider, Geist font, Toaster (richColors, closeButton, position="bottom-right") | Extension (providers) + Config | **Compliant** |
 | `app/protected/page.tsx` | getClaims() replaces getUser() | Logic (auth call) | **Compliant** (follows Supabase guidance for Fluid compute) |
 | `lib/supabase/proxy.ts` | Added returnUrl preservation on redirect | Logic extension | **Compliant** (core pattern untouched) |
 | `components/auth-button.tsx` | Extracted signOut to LogoutButton client component | UI restructure | **Compliant** (auth logic unchanged) |
 | `components/login-form.tsx` | Added OAuth button row, redirect to /protected | UI extension + config | **Compliant** |
 | `components/sign-up-form.tsx` | Added OAuth, password confirm, redirect to /account | UI extension + validation | **Compliant** (password validation is extension, not core auth change) |
-| `components/update-password-form.tsx` | Rewritten: onAuthStateChange session detection, strength meter, expired link handling | **Gray area** | Logic was significantly extended. However, the original template form was minimal (just an input + submit). The rewrite improves UX substantially. Auth calls (`updateUser`) unchanged. |
+| `components/update-password-form.tsx` | Rewritten: onAuthStateChange session detection, strength meter, expired link handling. Skeleton component added, aria-invalid/aria-describedby added to inputs. | Compliant | Auth calls (`updateUser`) unchanged. |
 
 **Summary:** All modifications are compliant or justified. No violations found.
 
@@ -196,16 +190,23 @@ Rule: `.claude/rules/protect-prebuilt-code.md`
 
 ## 8. Known Gaps (actionable)
 
+G1-G5 resolved in foundation cleanup (2026-03-27).
+
 | # | Gap | Severity | File |
 |---|-----|----------|------|
-| G1 | `Toaster` from sonner never mounted in layout (all toast calls silently fail) | **Critical** | `app/layout.tsx` |
-| G2 | `app/error.tsx` uses raw `<button>` instead of shadcn Button | Should-fix | `app/error.tsx` |
-| G3 | `update-password-form.tsx` uses custom animate-pulse divs instead of Skeleton component | Nice-to-have | `components/update-password-form.tsx` |
-| G4 | Layout metadata still says "Next.js and Supabase Starter Kit" | Should-fix | `app/layout.tsx` |
-| G5 | 9 demo/tutorial components should be removed | Should-fix | See section 2 |
 | G6 | `danger-zone.tsx` calls non-existent `deactivate_my_account` RPC | Known stub | `components/account/danger-zone.tsx` |
 | G7 | 16 shadcn/ui components installed but unused | Nice-to-have | `components/ui/` |
 | G8 | `sign-up-success` page unused (email confirm disabled, redirect goes to /account) | Info | `app/(auth)/sign-up-success/page.tsx` |
+
+### Resolved Gaps
+
+| # | Gap | Resolution | Date |
+|---|-----|------------|------|
+| G1 | `Toaster` never mounted (toast calls silently failed) | `<Toaster richColors closeButton position="bottom-right">` added to `app/layout.tsx` | 2026-03-27 |
+| G2 | `app/error.tsx` used raw `<button>` instead of shadcn Button | Replaced with `<Button variant="outline">` | 2026-03-27 |
+| G3 | `update-password-form.tsx` used custom animate-pulse divs | Replaced with shadcn `<Skeleton>` component | 2026-03-27 |
+| G4 | Layout metadata said "Next.js and Supabase Starter Kit" | Updated to reflect Blueprint boilerplate | 2026-03-27 |
+| G5 | 9 demo/tutorial components present (hero, logos, deploy button, env warning, 5 tutorial components) | All deleted; pages replaced with minimal placeholders | 2026-03-27 |
 
 ---
 
@@ -234,23 +235,9 @@ Rule: `.claude/rules/protect-prebuilt-code.md`
 
 ## 10. Recommendations
 
-### Immediate (before continuing new features)
+### Open Items
 
-1. **Mount `<Toaster />`** in `app/layout.tsx` (G1, critical)
-2. **Replace demo cruft** with minimal placeholders (G5)
-3. **Fix layout metadata** to reflect Blueprint boilerplate (G4)
-4. **Replace raw button in error.tsx** with shadcn Button (G2)
-
-### Short-term (during design system alignment)
-
-5. **Replace custom skeletons** with `<Skeleton>` in update-password-form (G3)
-6. **Audit all forms** against `form-patterns.md` and `accessibility-baseline.md` standards
-7. **Audit all dialogs** against `modal-sheet-drawer-patterns.md` standards
-8. **Review touch targets** against `interactive-states.md` (44px minimum)
-9. **Review async states** against `async-ui-states.md` (loading/error/empty/success)
-
-### Deferred
-
-10. Remove unused shadcn components (G7) or keep as forward-looking installs
-11. Implement `deactivate_my_account` RPC (G6)
-12. Decide on shadcn preset migration (Vega/Nova/etc.) per `docs/design-system/migration-notes.md`
+1. **Implement `deactivate_my_account` RPC** — `danger-zone.tsx` calls it but the RPC is not yet in DB (G6, Phase 1D)
+2. **Audit forms** against `form-patterns.md` and `accessibility-baseline.md` — aria-invalid/aria-describedby added to all forms (2026-03-27); further audit for touch targets and async states still recommended
+3. **Remove or keep unused shadcn components** (G7) — 16 components unused; keep as forward-looking installs or remove to reduce bundle
+4. **Decide on shadcn preset migration** (Vega/Nova/etc.) per `docs/design-system/migration-notes.md`

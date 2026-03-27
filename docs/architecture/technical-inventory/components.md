@@ -91,24 +91,7 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 
 | Component | File | Type | Description |
 |-----------|------|------|-------------|
-| Hero | `components/hero.tsx` | Server | Landing page hero section |
 | ThemeSwitcher | `components/theme-switcher.tsx` | Client | Dark/light mode toggle using `next-themes` |
-| DeployButton | `components/deploy-button.tsx` | Server | Vercel deploy button link |
-| EnvVarWarning | `components/env-var-warning.tsx` | Server | Warning banner when Supabase env vars are missing |
-| NextLogo | `components/next-logo.tsx` | Server | Next.js SVG logo |
-| SupabaseLogo | `components/supabase-logo.tsx` | Server | Supabase SVG logo |
-
-## Tutorial Components
-
-Template components for the starter kit tutorial. Remove when building real features.
-
-| Component | File | Type | Description |
-|-----------|------|------|-------------|
-| ConnectSupabaseSteps | `components/tutorial/connect-supabase-steps.tsx` | Server | Tutorial step: connect Supabase project |
-| SignUpUserSteps | `components/tutorial/sign-up-user-steps.tsx` | Server | Tutorial step: create first user |
-| FetchDataSteps | `components/tutorial/fetch-data-steps.tsx` | Server | Tutorial step: query data with `.from().select()` |
-| TutorialStep | `components/tutorial/tutorial-step.tsx` | Server | Reusable tutorial step wrapper |
-| CodeBlock | `components/tutorial/code-block.tsx` | Server | Code snippet display |
 
 ## Related Standards
 

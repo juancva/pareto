@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-27 (Auth route group migration: ADR-0025, clean URLs /login /sign-up etc., shared auth layout, explicit PUBLIC_ROUTES in proxy.ts)
+> Last updated: 2026-03-27 (Foundation cleanup: demo components removed, G1-G5 resolved, aria attributes added to all auth/account forms, Toaster mounted)
 
 ## What This App Does
 
@@ -93,7 +93,7 @@ Pending tables: `notifications`.
 
 | Route | Access | Description |
 |-------|--------|-------------|
-| `/` | Public | Landing page |
+| `/` | Public | Minimal landing page placeholder (no demo content; fork-ready) |
 | `/login` | Public | Email/password login |
 | `/sign-up` | Public | New account registration |
 | `/forgot-password` | Public | Request password reset email |
@@ -102,7 +102,7 @@ Pending tables: `notifications`.
 | `/sign-up-success` | Public | Post-signup confirmation page |
 | `/error` | Public | Auth error handler (at `app/(auth)/error/page.tsx`, distinct from root `app/error.tsx` error boundary) |
 | `/logout` | Public | Signs out user and redirects to `/login` |
-| `/protected/*` | Auth required | Redirects to `/login` if no session |
+| `/protected` | Auth required | Minimal authenticated dashboard placeholder (no demo content; fork-ready) |
 | `/account` | Auth required | Account management (profile, avatar, email, password, sessions, danger zone) |
 | `/callback` | Public | OAuth callback — exchanges code for session, redirects to `next` param |
 
