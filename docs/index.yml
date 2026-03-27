@@ -145,6 +145,11 @@ files:
     priority: medium
     status: active
     tech: [frontend]
+  - path: decisions/0025-auth-route-group.md
+    context: "Load when modifying auth routes, adding new public pages, or changing proxy.ts route protection logic. ADR 0025: Auth pages migrated to route group."
+    priority: medium
+    status: active
+    tech: [frontend]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
