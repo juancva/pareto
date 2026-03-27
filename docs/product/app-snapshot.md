@@ -20,6 +20,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Feature | Status | Docs |
 |---------|--------|------|
 | Email/password auth (sign up, login, forgot password, update-password) | Active | [`docs/features/auth/`](../features/auth/) |
+| Logout page (`/logout`) with shared `performLogout()` helper | Active | [`docs/architecture/technical-inventory/routes.md`](../architecture/technical-inventory/routes.md) |
 | Session management via `proxy.ts` | Active | [`docs/context/domain-rules/auth-flow.md`](../context/domain-rules/auth-flow.md) |
 | Route protection (`/` + `(auth)` route group public, else requires auth) | Active | [`docs/context/domain-rules/auth-flow.md`](../context/domain-rules/auth-flow.md) |
 | PostHog observability (`reportError`, `trackEvent`, `identifyUser`, `resetUser`) — opt-in, activates via env vars ([ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md)) | Active | [`docs/infrastructure/posthog/`](../infrastructure/posthog/) |

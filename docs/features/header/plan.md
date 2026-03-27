@@ -113,7 +113,7 @@ Conocimiento extraido de marketplace Vite+React+Supabase en produccion (~2025-20
 - shadcn `DropdownMenu` como base
 - `UserAvatar` como trigger
 - Items: displayName + email (label), separator, "Sign out"
-- Sign out: `createClient()` browser + `signOut()` + `router.push("/auth/login")` + `router.refresh()`
+- Sign out: `createClient()` browser + `signOut()` + `router.push("/login")` + `router.refresh()`
 
 **`components/header/mobile-nav.tsx`** (Client Component):
 - shadcn `Sheet` como drawer mobile
@@ -154,8 +154,8 @@ Conocimiento extraido de marketplace Vite+React+Supabase en produccion (~2025-20
 2. Navegar `/` con sesion -> Avatar dropdown con email y sign out
 3. Navegar `/protected` -> Mismo header, consistente
 4. Viewport mobile -> Hamburger menu funciona, cierra al navegar
-5. Sign out desde dropdown -> Redirect a `/auth/login`
-6. Sign out desde mobile drawer -> Redirect a `/auth/login`
+5. Sign out desde dropdown -> Redirect a `/login`
+6. Sign out desde mobile drawer -> Redirect a `/login`
 7. Dark mode toggle en header funciona
 8. No queden navs duplicados en page.tsx ni protected/layout.tsx
 9. Keyboard navigation funciona en dropdown y sheet

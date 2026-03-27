@@ -75,7 +75,7 @@ curl https://example.com | grep -o 'id="submit"'
 ## GOOD: Snapshot + refs workflow (agent-browser)
 
 ```bash
-agent-browser open http://localhost:3000/auth/login
+agent-browser open http://localhost:3000/login
 agent-browser wait --load networkidle
 agent-browser snapshot -i
 # Output: @e1 [input] "Email", @e2 [input] "Password", @e3 [button] "Sign In"
@@ -109,7 +109,7 @@ claude --chrome → navigate → screenshot (after)
 
 ```bash
 # Save credentials securely (password never in command history)
-echo "$PASSWORD" | agent-browser auth save myapp --url http://localhost:3000/auth/login --username user --password-stdin
+echo "$PASSWORD" | agent-browser auth save myapp --url http://localhost:3000/login --username user --password-stdin
 
 # Login with saved credentials
 agent-browser auth login myapp
@@ -119,7 +119,7 @@ agent-browser auth login myapp
 
 ```bash
 # Option 1: state save/load
-agent-browser open http://localhost:3000/auth/login
+agent-browser open http://localhost:3000/login
 agent-browser snapshot -i && agent-browser fill @e1 "user@test.com" && agent-browser fill @e2 "password"
 agent-browser click @e3 && agent-browser wait --url "**/protected"
 agent-browser state save ./test-auth.json  # Add to .gitignore
@@ -128,7 +128,7 @@ agent-browser state save ./test-auth.json  # Add to .gitignore
 agent-browser state load ./test-auth.json
 
 # Option 2: --session-name (auto-persistence)
-agent-browser --session-name myapp open http://localhost:3000/auth/login
+agent-browser --session-name myapp open http://localhost:3000/login
 # ... login flow ...
 agent-browser close  # State auto-saved; next time auto-restored
 ```

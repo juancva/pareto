@@ -4,12 +4,12 @@
 
 | Route | Purpose |
 |---|---|
-| `/auth/login` | Login |
-| `/auth/sign-up` | Registration |
-| `/auth/forgot-password` | Request password reset |
-| `/auth/update-password` | Set new password after reset |
-| `/auth/sign-up-success` | Post-registration confirmation |
-| `/logout` | Signs out and redirects to `/login` |
+| `/login` | Login (file: `app/(auth)/login/page.tsx`) |
+| `/sign-up` | Registration (file: `app/(auth)/sign-up/page.tsx`) |
+| `/forgot-password` | Request password reset (file: `app/(auth)/forgot-password/page.tsx`) |
+| `/update-password` | Set new password after reset (file: `app/(auth)/update-password/page.tsx`) |
+| `/sign-up-success` | Post-registration confirmation (file: `app/(auth)/sign-up-success/page.tsx`) |
+| `/logout` | Signs out and redirects to `/login` (file: `app/(auth)/logout/page.tsx`) |
 | `/protected/*` | All authenticated pages go here |
 
 ## How auth forms work
@@ -41,7 +41,7 @@ emailRedirectTo: "https://myapp.com/protected"
 
 ## Protecting new pages
 
-Just create the page inside `/protected/`. The proxy automatically enforces auth for all routes not on the allow-list. No extra code needed.
+Just create the page inside `/protected/`. The proxy automatically enforces auth for all routes not in the `PUBLIC_ROUTES` array. No extra code needed.
 
 ## Error handling in auth forms
 

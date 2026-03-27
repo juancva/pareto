@@ -20,7 +20,7 @@ curl -s -o /dev/null -w "%{http_code}" $BASE_URL
 # Next.js/Vite + Supabase: POST to Supabase Auth API (supabase.auth.signInWithPassword)
 # Xano: POST to /auth/login endpoint
 # The /smoke-test skill auto-detects the correct auth endpoint
-curl -s -X POST "$BASE_URL/auth/login" \
+curl -s -X POST "$BASE_URL/login" \
   -H "Content-Type: application/json" \
   -d '{"email":"$SMOKE_TEST_EMAIL","password":"$SMOKE_TEST_PASSWORD"}' \
   -w "\n%{http_code}"

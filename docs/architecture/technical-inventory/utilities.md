@@ -37,8 +37,8 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 
 | Function | File | Description |
 |----------|------|-------------|
-| `requireAuth()` | `lib/auth/guards.ts` | Verifies session via JWT claims (no DB call). Redirects to `/auth/login` if no valid session. Returns `JwtClaims`. Use when only session presence is needed. |
-| `requireActiveUser()` | `lib/auth/guards.ts` | Verifies session AND active profile (DB round-trip via `get_my_profile`). Redirects to `/auth/login?reason=deactivated` if `is_active === false`. Returns `{ profile: UserProfile }`. Use on pages that need deactivation awareness. |
+| `requireAuth()` | `lib/auth/guards.ts` | Verifies session via JWT claims (no DB call). Redirects to `/login` if no valid session. Returns `JwtClaims`. Use when only session presence is needed. |
+| `requireActiveUser()` | `lib/auth/guards.ts` | Verifies session AND active profile (DB round-trip via `get_my_profile`). Redirects to `/login?reason=deactivated` if `is_active === false`. Returns `{ profile: UserProfile }`. Use on pages that need deactivation awareness. |
 | `requireRole(role, options?)` | `lib/auth/guards.ts` | Calls `requireActiveUser()` first, then checks `profile.role`. Redirects to `options.redirectTo` (default: `/`) if role does not match. Returns `{ profile: UserProfile }`. |
 
 ## Storage Utilities

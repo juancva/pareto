@@ -24,19 +24,19 @@ Pages that came with the Supabase starter template.
 | `app/page.tsx` | Landing with tutorial nav, hero, deploy button | Boilerplate demo | Minor (layout wrap) | No | Yes | **Remove** (demo branding) |
 | `app/protected/page.tsx` | Dumps raw JWT claims + tutorial steps | Boilerplate demo | getClaims() update | No | Yes (bg-accent, text-foreground) | **Remove** (no real app value) |
 | `app/layout.tsx` | Root layout: font, theme, providers | Layout | Yes (providers, Geist font) | No | Yes (bg-background via globals.css) | **Keep; fix metadata** |
-| `app/auth/login/page.tsx` | Thin wrapper for LoginForm | Auth core | No | No | Yes | Keep as-is |
-| `app/auth/sign-up/page.tsx` | Thin wrapper for SignUpForm | Auth core | No | No | Yes | Keep as-is |
-| `app/auth/forgot-password/page.tsx` | Thin wrapper for ForgotPasswordForm | Auth core | No | No | Yes | Keep as-is |
-| `app/auth/update-password/page.tsx` | Thin wrapper for UpdatePasswordForm | Auth core | No | No | Yes | Keep as-is |
-| `app/auth/sign-up-success/page.tsx` | Success screen (email confirmation flow) | Auth core | No | Card | Yes | Keep (unused now; needed when email confirm enabled) |
-| `app/auth/error/page.tsx` | Auth error display | Auth core | No | Card | Yes | Keep as-is |
+| `app/(auth)/login/page.tsx` | Thin wrapper for LoginForm | Auth core | No | No | Yes | Keep as-is |
+| `app/(auth)/sign-up/page.tsx` | Thin wrapper for SignUpForm | Auth core | No | No | Yes | Keep as-is |
+| `app/(auth)/forgot-password/page.tsx` | Thin wrapper for ForgotPasswordForm | Auth core | No | No | Yes | Keep as-is |
+| `app/(auth)/update-password/page.tsx` | Thin wrapper for UpdatePasswordForm | Auth core | No | No | Yes | Keep as-is |
+| `app/(auth)/sign-up-success/page.tsx` | Success screen (email confirmation flow) | Auth core | No | Card | Yes | Keep (unused now; needed when email confirm enabled) |
+| `app/(auth)/error/page.tsx` | Auth error display (distinct from root `app/error.tsx` error boundary) | Auth core | No | Card | Yes | Keep as-is |
 
 ### Template Route Handlers (not pages)
 
 | File | Purpose | Modified? | Verdict |
 |------|---------|-----------|---------|
-| `app/auth/callback/route.ts` | OAuth code-for-session exchange + safe redirect | Yes (added observability) | Keep; compliant extension |
-| `app/auth/confirm/route.ts` | Email OTP token verification | No | Keep as-is |
+| `app/(auth)/callback/route.ts` | OAuth code-for-session exchange + safe redirect | Yes (added observability) | Keep; compliant extension |
+| `app/(auth)/confirm/route.ts` | Email OTP token verification | No | Keep as-is |
 
 ---
 
@@ -205,7 +205,7 @@ Rule: `.claude/rules/protect-prebuilt-code.md`
 | G5 | 9 demo/tutorial components should be removed | Should-fix | See section 2 |
 | G6 | `danger-zone.tsx` calls non-existent `deactivate_my_account` RPC | Known stub | `components/account/danger-zone.tsx` |
 | G7 | 16 shadcn/ui components installed but unused | Nice-to-have | `components/ui/` |
-| G8 | `sign-up-success` page unused (email confirm disabled, redirect goes to /account) | Info | `app/auth/sign-up-success/page.tsx` |
+| G8 | `sign-up-success` page unused (email confirm disabled, redirect goes to /account) | Info | `app/(auth)/sign-up-success/page.tsx` |
 
 ---
 

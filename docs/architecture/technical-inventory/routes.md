@@ -53,7 +53,7 @@ This project uses `proxy.ts` at root (NOT `middleware.ts`). See `agent-os/standa
 - **File:** `proxy.ts` exports `proxy(request)` + `config.matcher`
 - **Delegates to:** `lib/supabase/proxy.ts` → `updateSession()`
 - **Auth gate:** Redirects unauthenticated users to `/login`
-- **Public routes:** Defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`. Matching: exact path or starts with `{route}/`.
+- **Public routes:** Defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`, `/logout`. Matching: exact path or starts with `{route}/`.
 - **Excluded paths:** `_next/static`, `_next/image`, `favicon.ico`, image files (svg/png/jpg/jpeg/gif/webp)
 
 ## Related Standards

@@ -302,7 +302,7 @@ Supabase requires email confirmation by default. Blueprint disables it so users 
 
 - `config.toml` already ships with these values — applies to local dev automatically.
 - **Production:** Set in Dashboard → Authentication → Settings → Email Auth, or via Management API: `PATCH /v1/projects/{id}/config/auth` with `mailer_autoconfirm: true, mailer_secure_email_change_enabled: false`.
-- **Signup flow:** Users are auto-logged in after signup and redirected to `/protected`. No `/auth/sign-up-success` email-check step.
+- **Signup flow:** Users are auto-logged in after signup and redirected to `/protected`. No `/sign-up-success` email-check step.
 
 ### Password Requirements
 
@@ -327,7 +327,7 @@ Configured in `supabase/config.toml` under `[auth.external.google]`.
 | `redirect_uri` | `{SUPABASE_URL}/auth/v1/callback` |
 
 - **Production:** Set credentials in Dashboard → Authentication → Providers → Google.
-- **Callback handler:** `app/auth/callback/route.ts` — exchanges `code` for session, calls `identifyUser` + `trackEvent("oauth_login_success")`, redirects to `next` param.
+- **Callback handler:** `app/(auth)/callback/route.ts` (URL: `/callback`) — exchanges `code` for session, calls `identifyUser` + `trackEvent("oauth_login_success")`, redirects to `next` param.
 - **UI:** `OAuthButton` component in `components/auth/oauth-button.tsx`. Placed in `login-form.tsx` and `sign-up-form.tsx` with a Separator.
 
 ### Leaked Password Protection (HaveIBeenPwned)

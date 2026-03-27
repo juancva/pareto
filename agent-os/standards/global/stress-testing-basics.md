@@ -67,7 +67,7 @@ const TEST_PREFIX = '[STRESS-TEST]';
 
 export default function () {
   // Auth
-  const loginRes = http.post(`${BASE_URL}/auth/login`, JSON.stringify({
+  const loginRes = http.post(`${BASE_URL}/login`, JSON.stringify({
     email: 'loadtest@example.com',
     password: 'testpassword',
   }), { headers: { 'Content-Type': 'application/json' } });
@@ -250,7 +250,7 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 export default function () {
-  const loginRes = http.post(`${BASE_URL}/auth/login`, JSON.stringify({
+  const loginRes = http.post(`${BASE_URL}/login`, JSON.stringify({
     email: 'loadtest@example.com',
     password: 'testpassword',
   }), { headers: { 'Content-Type': 'application/json' } });
