@@ -60,7 +60,7 @@ TECH: [supabase]
 
 1. **Proxy runs on every request** (except static assets). Calls `getClaims()` (JWT-only, no network call) to refresh the session. Never use `getUser()` in middleware -- it makes a network call on every request.
 
-2. **Public routes:** Defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`. Everything else redirects unauthenticated users to `/login`.
+2. **Public routes:** Defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`, `/logout`. Everything else redirects unauthenticated users to `/login`.
 
 3. **Email confirmation required** for sign-up. The `emailRedirectTo` in sign-up form points to the app origin, which then hits `/confirm`.
 

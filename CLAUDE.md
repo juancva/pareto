@@ -99,7 +99,7 @@ Next.js 16 uses `proxy.ts` at the root (exports `proxy` function) instead of `mi
 - Never put the Supabase client in a global variable (Fluid compute)
 - Never run code between `createServerClient()` and `supabase.auth.getClaims()`
 - Always return the `supabaseResponse` object with its cookies intact
-- Public routes defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`. Everything else requires authentication.
+- Public routes defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`, `/logout`. Everything else requires authentication.
 
 ### Three Supabase Client Variants
 
@@ -161,7 +161,7 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 
 - **RLS INSERT/UPDATE parity:** Business logic en INSERT policy DEBE estar también en UPDATE policy — sin esto = privilege escalation (usuario crea record con valores restringidos, luego UPDATE para bypassear)
 - **Principle of least privilege:** RLS default restrictivo; ampliar solo con justificación explícita
-- **Public routes only:** Explicit `PUBLIC_ROUTES` array in `proxy.ts` (`/`, `/login`, `/sign-up`, etc.) — todo lo demás requiere auth
+- **Public routes only:** Explicit `PUBLIC_ROUTES` array in `proxy.ts` (`/`, `/login`, `/sign-up`, `/logout`, etc.) — todo lo demás requiere auth
 - **Never trust frontend:** Toda lógica crítica de negocio en Edge Functions o RPC, nunca client-side
 - **Never commit secrets:** `.env` gitignored; nunca hardcodear keys (ni como placeholders)
 
