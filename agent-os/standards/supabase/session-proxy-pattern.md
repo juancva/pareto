@@ -6,7 +6,7 @@ This project uses `proxy.ts` (root level) instead of the standard `middleware.ts
 
 Supabase recommends this pattern for Vercel Fluid compute. The proxy:
 1. Refreshes auth tokens on every request (keeps users logged in)
-2. Redirects unauthenticated users to `/auth/login`
+2. Redirects unauthenticated users to `/login`
 
 ## Critical rules
 
@@ -24,25 +24,31 @@ Supabase recommends this pattern for Vercel Fluid compute. The proxy:
 
 ## Adding public routes (no auth required)
 
-Edit the condition in `lib/supabase/proxy.ts`:
+Add the route to the `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`:
 
 ```ts
-if (
-  request.nextUrl.pathname !== "/" &&
-  !user &&
-  !request.nextUrl.pathname.startsWith("/auth") &&
-  !request.nextUrl.pathname.startsWith("/pricing") // add your public routes here
-) {
-  // redirect to login
-}
+const PUBLIC_ROUTES = [
+  "/",
+  "/login",
+  "/sign-up",
+  "/forgot-password",
+  "/update-password",
+  "/sign-up-success",
+  "/error",
+  "/callback",
+  "/confirm",
+  "/pricing", // add your public routes here
+];
 ```
+
+> Auth pages live in an `(auth)` route group, so their URLs are at the root level (`/login` not `/auth/login`). The proxy uses an explicit `PUBLIC_ROUTES` array and redirects unauthenticated users to `/login`.
 
 ## If you need to add a custom redirect response
 
 ```ts
 // ✅ Correct — copy cookies before redirecting
 const url = request.nextUrl.clone();
-url.pathname = "/auth/login";
+url.pathname = "/login";
 const redirectResponse = NextResponse.redirect(url);
 supabaseResponse.cookies.getAll().forEach(cookie => {
   redirectResponse.cookies.set(cookie.name, cookie.value, cookie);

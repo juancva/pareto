@@ -20,8 +20,8 @@ TECH: [supabase]
                +-------------+-------------+
                v             v             v
       +--------+---+ +------+------+ +----+----------+
-      | /auth/login | | /auth/     | | /auth/forgot- |
-      |             | | sign-up    | | password      |
+      |   /login   | |  /sign-up  | | /forgot-      |
+      |             | |            | | password      |
       +------+------+ +------+-----+ +------+--------+
              |              |               |
     signInWithPassword   signUp    resetPasswordForEmail
@@ -36,10 +36,10 @@ TECH: [supabase]
              |         Email link      (type=recovery)
              |         (type=signup)        |
              |              |          +----v-----------+
-             |         +----v-----+    | /auth/update-  |
-             |         | /auth/   |    | password       |
-             |         | confirm  |    | (updateUser)   |
-             |         | (verifyOtp)   +----+-----------+
+             |         +----v-----+    | /update-       |
+             |         | /confirm |    | password       |
+             |         | (verifyOtp)   | (updateUser)   |
+             |         +----+-----+    +----+-----------+
              |         +----+-----+         |
              |              |               |
              v              v               v
@@ -52,7 +52,7 @@ TECH: [supabase]
                           |
                           v
                    +------+------+
-                   | /auth/login |
+                   |   /login    |
                    +-------------+
 ```
 
@@ -60,15 +60,15 @@ TECH: [supabase]
 
 1. **Proxy runs on every request** (except static assets). Calls `getClaims()` (JWT-only, no network call) to refresh the session. Never use `getUser()` in middleware -- it makes a network call on every request.
 
-2. **Public routes:** `/` and `/auth/*`. Everything else redirects unauthenticated users to `/auth/login`.
+2. **Public routes:** Defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`. Everything else redirects unauthenticated users to `/login`.
 
-3. **Email confirmation required** for sign-up. The `emailRedirectTo` in sign-up form points to the app origin, which then hits `/auth/confirm`.
+3. **Email confirmation required** for sign-up. The `emailRedirectTo` in sign-up form points to the app origin, which then hits `/confirm`.
 
-4. **OTP verification** at `/auth/confirm` handles both `signup` and `recovery` token types via `verifyOtp({ type, token_hash })`.
+4. **OTP verification** at `/confirm` (file: `app/(auth)/confirm/route.ts`) handles both `signup` and `recovery` token types via `verifyOtp({ type, token_hash })`.
 
-5. **Password reset** uses magic link with `type=recovery`, landing at `/auth/update-password` where `updateUser({ password })` is called.
+5. **Password reset** uses magic link with `type=recovery`, landing at `/update-password` where `updateUser({ password })` is called.
 
-6. **Auth error page** at `/auth/error` shows the error message from query params. Known improvement: should sanitize raw error messages.
+6. **Auth error page** at `/error` (file: `app/(auth)/error/page.tsx`, distinct from root `app/error.tsx` error boundary) shows the error message from query params. Known improvement: should sanitize raw error messages.
 
 7. **All auth forms** follow the same client-side pattern: `useState` for fields/error/loading, `createClient()` (browser), try/catch with `router.push()` on success.
 

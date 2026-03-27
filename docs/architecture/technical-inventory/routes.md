@@ -15,28 +15,29 @@ TECH:
 | Route | File | Auth Required | Description |
 |-------|------|---------------|-------------|
 | `/` | `app/page.tsx` | No | Landing page with tutorial steps and conditional auth UI |
-| `/auth/login` | `app/auth/login/page.tsx` | No | Renders `<LoginForm />` |
-| `/auth/sign-up` | `app/auth/sign-up/page.tsx` | No | Renders `<SignUpForm />` |
-| `/auth/sign-up-success` | `app/auth/sign-up-success/page.tsx` | No | Post-signup confirmation message (check email) |
-| `/auth/forgot-password` | `app/auth/forgot-password/page.tsx` | No | Renders `<ForgotPasswordForm />` |
-| `/auth/update-password` | `app/auth/update-password/page.tsx` | No | Renders `<UpdatePasswordForm />` (accessed via email link) |
-| `/auth/error` | `app/auth/error/page.tsx` | No | Auth error display page |
+| `/login` | `app/(auth)/login/page.tsx` | No | Renders `<LoginForm />` |
+| `/sign-up` | `app/(auth)/sign-up/page.tsx` | No | Renders `<SignUpForm />` |
+| `/sign-up-success` | `app/(auth)/sign-up-success/page.tsx` | No | Post-signup confirmation message (check email) |
+| `/forgot-password` | `app/(auth)/forgot-password/page.tsx` | No | Renders `<ForgotPasswordForm />` |
+| `/update-password` | `app/(auth)/update-password/page.tsx` | No | Renders `<UpdatePasswordForm />` (accessed via email link) |
+| `/error` | `app/(auth)/error/page.tsx` | No | Auth error display page (distinct from root `app/error.tsx` error boundary) |
 | `/logout` | `app/(auth)/logout/page.tsx` | No | Signs out user via `performLogout()` and redirects to `/login` |
-| `/protected` | `app/protected/page.tsx` | Yes | Shows user claims via `getClaims()`, redirects to `/auth/login` if no session |
+| `/protected` | `app/protected/page.tsx` | Yes | Shows user claims via `getClaims()`, redirects to `/login` if no session |
 | `/account` | `app/account/page.tsx` | Yes | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireActiveUser()` (DB round-trip for deactivation check). |
 
 ## API Routes
 
 | Route | File | Method | Auth | Description |
 |-------|------|--------|------|-------------|
-| `/auth/confirm` | `app/auth/confirm/route.ts` | GET | No | OTP token verification via `verifyOtp()`. Handles email confirmation and password recovery links. Redirects to `next` param on success, `/auth/error` on failure. |
-| `/auth/callback` | `app/auth/callback/route.ts` | GET | No | OAuth callback — exchanges `code` for session via `exchangeCodeForSession()`, calls `identifyUser` + `trackEvent("oauth_login_success")`, redirects to `next` param (validated via `getSafeRedirect()`). |
+| `/confirm` | `app/(auth)/confirm/route.ts` | GET | No | OTP token verification via `verifyOtp()`. Handles email confirmation and password recovery links. Redirects to `next` param on success, `/error` on failure. |
+| `/callback` | `app/(auth)/callback/route.ts` | GET | No | OAuth callback — exchanges `code` for session via `exchangeCodeForSession()`, calls `identifyUser` + `trackEvent("oauth_login_success")`, redirects to `next` param (validated via `getSafeRedirect()`). |
 
 ## Layouts
 
 | Layout | File | Description |
 |--------|------|-------------|
 | Root | `app/layout.tsx` | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles |
+| Auth | `app/(auth)/layout.tsx` | Centered card wrapper for all auth pages (login, sign-up, forgot-password, etc.) |
 | Protected | `app/protected/layout.tsx` | Shared nav/footer for authenticated routes |
 
 ## Special Next.js Files
@@ -51,8 +52,8 @@ This project uses `proxy.ts` at root (NOT `middleware.ts`). See `agent-os/standa
 
 - **File:** `proxy.ts` exports `proxy(request)` + `config.matcher`
 - **Delegates to:** `lib/supabase/proxy.ts` → `updateSession()`
-- **Auth gate:** Redirects unauthenticated users to `/auth/login`
-- **Public routes:** `/`, `/auth/*`
+- **Auth gate:** Redirects unauthenticated users to `/login`
+- **Public routes:** Defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`. Matching: exact path or starts with `{route}/`.
 - **Excluded paths:** `_next/static`, `_next/image`, `favicon.ico`, image files (svg/png/jpg/jpeg/gif/webp)
 
 ## Related Standards
