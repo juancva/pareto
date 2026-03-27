@@ -19,6 +19,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `agent-os/standards/global/spec-driven-development.md` — SDD standard: Spec → Tests → Implementation order, mandatory spec triggers, minimal spec template, SDD+TDD relationship.
 
 ### Changed
+- Auth pages migrated to `(auth)` route group: clean URLs (`/login`, `/sign-up`, `/forgot-password`), shared centered layout, explicit `PUBLIC_ROUTES` allowlist in `proxy.ts` ([ADR-0025](docs/decisions/0025-auth-route-group.md))
 - `update_my_profile()` RPC promoted from SECURITY INVOKER to SECURITY DEFINER — required to write `organizations.name` when `first_name` changes.
 - `get_my_profile()` now returns `organization_name` (LEFT JOIN organizations) in addition to existing fields.
 - `lib/auth/types.ts` — `UserProfile` interface gains `organization_name: string | null` field.

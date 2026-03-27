@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-25 (DataTable component: ADR-0023, generic server-side-ready data table with pagination, sorting, filtering, row selection, column visibility, skeleton, empty state)
+> Last updated: 2026-03-27 (Auth route group migration: ADR-0025, clean URLs /login /sign-up etc., shared auth layout, explicit PUBLIC_ROUTES in proxy.ts)
 
 ## What This App Does
 
@@ -21,7 +21,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 |---------|--------|------|
 | Email/password auth (sign up, login, forgot password, update-password) | Active | [`docs/features/auth/`](../features/auth/) |
 | Session management via `proxy.ts` | Active | [`docs/context/domain-rules/auth-flow.md`](../context/domain-rules/auth-flow.md) |
-| Route protection (`/` + `/auth/*` public, else requires auth) | Active | [`docs/context/domain-rules/auth-flow.md`](../context/domain-rules/auth-flow.md) |
+| Route protection (`/` + `(auth)` route group public, else requires auth) | Active | [`docs/context/domain-rules/auth-flow.md`](../context/domain-rules/auth-flow.md) |
 | PostHog observability (`reportError`, `trackEvent`, `identifyUser`, `resetUser`) — opt-in, activates via env vars ([ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md)) | Active | [`docs/infrastructure/posthog/`](../infrastructure/posthog/) |
 | Error boundary (`app/error.tsx` → `reportError()`) | Active | — |
 | shadcn/ui component library (New York style) | Active | — |
@@ -44,7 +44,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Auth password requirements (min 8 chars, uppercase, lowercase, digit) — Supabase config + frontend validation | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Tailwind v4 CSS-based config (removed `tailwind.config.ts`, moved to `globals.css` `@theme`) | Active | `app/globals.css` |
 | React Query provider + profile/settings hooks | Active | [`docs/architecture/technical-inventory/hooks.md`](../architecture/technical-inventory/hooks.md) |
-| Google OAuth (sign in with Google via `/auth/callback`) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
+| Google OAuth (sign in with Google via `/callback`) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Account management page (`/account`) — profile, avatar, email, password, sessions, danger zone | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md) |
 | Avatar upload + storage (`avatars` bucket, WebP, 5 MB limit, 4 RLS policies) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | `getInitials()` utility — 5-level fallback for display initials | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md) |
@@ -93,17 +93,17 @@ Pending tables: `notifications`.
 | Route | Access | Description |
 |-------|--------|-------------|
 | `/` | Public | Landing page |
-| `/auth/login` | Public | Email/password login |
-| `/auth/sign-up` | Public | New account registration |
-| `/auth/forgot-password` | Public | Request password reset email |
-| `/auth/update-password` | Public | Set new password (from email link) |
-| `/auth/confirm` | Public | Email verification OTP handler |
-| `/auth/sign-up-success` | Public | Post-signup confirmation page |
-| `/auth/error` | Public | Auth error handler |
+| `/login` | Public | Email/password login |
+| `/sign-up` | Public | New account registration |
+| `/forgot-password` | Public | Request password reset email |
+| `/update-password` | Public | Set new password (from email link) |
+| `/confirm` | Public | Email verification OTP handler |
+| `/sign-up-success` | Public | Post-signup confirmation page |
+| `/error` | Public | Auth error handler (at `app/(auth)/error/page.tsx`, distinct from root `app/error.tsx` error boundary) |
 | `/logout` | Public | Signs out user and redirects to `/login` |
-| `/protected/*` | Auth required | Redirects to `/auth/login` if no session |
+| `/protected/*` | Auth required | Redirects to `/login` if no session |
 | `/account` | Auth required | Account management (profile, avatar, email, password, sessions, danger zone) |
-| `/auth/callback` | Public | OAuth callback — exchanges code for session, redirects to `next` param |
+| `/callback` | Public | OAuth callback — exchanges code for session, redirects to `next` param |
 
 ## App Health
 
