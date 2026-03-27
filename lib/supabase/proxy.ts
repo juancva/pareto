@@ -12,6 +12,7 @@ const PUBLIC_ROUTES = [
   "/error",
   "/callback",
   "/confirm",
+  "/logout",
 ];
 
 function isPublicRoute(pathname: string): boolean {
