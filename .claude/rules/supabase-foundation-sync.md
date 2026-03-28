@@ -14,5 +14,6 @@ Update `docs/database/supabase-foundation.md` to reflect the change:
 - New RPC function → add to RPC Functions section
 - RLS policy changes → update RLS Architecture section
 - Config changes → update Environment Strategy section
+- New Storage bucket → add to "Future Buckets" table in Section 9 (update status from Planned to Shipped when migration lands)
 
 This doc is the single-page reference for all Supabase setup in the project. It must stay in sync with the actual migrations.

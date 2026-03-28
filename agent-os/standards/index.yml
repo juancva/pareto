@@ -262,7 +262,7 @@ supabase:
   session-proxy-pattern:
     description: "proxy.ts vs middleware.ts, getClaims() vs getUser(), adding public routes"
   storage-and-images:
-    description: "Minimum 2 buckets (public/private), image optimization, signed URLs for private files"
+    description: "Bucket strategy (public/private), two-layer image optimization, signed URLs for private files, resumable uploads (TUS) for large files, RLS patterns for storage.objects"
   type-generation:
     description: "supabase gen types workflow, Database types in clients, regenerate after schema changes"
   type-safe-rpc:

@@ -95,6 +95,8 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 - **95+ coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations). These are enforced during code review.
 - **Feature docs, domain rules, and operations SOPs** for onboarding and maintenance.
 
+> For the complete inventory of every capability, pattern, and tool included, see [Template Capabilities](docs/product/template-capabilities.md).
+
 ## Blueprint vs. Alternatives
 
 | What you need | From Scratch | Supabase Starter | Blueprint |
