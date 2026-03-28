@@ -99,7 +99,7 @@ Next.js 16 uses `proxy.ts` at the root (exports `proxy` function) instead of `mi
 - Never put the Supabase client in a global variable (Fluid compute)
 - Never run code between `createServerClient()` and `supabase.auth.getClaims()`
 - Always return the `supabaseResponse` object with its cookies intact
-- Public routes defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`, `/logout`. Everything else requires authentication.
+- Public routes defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/confirm`, `/logout`. Everything else requires authentication.
 
 ### Three Supabase Client Variants
 

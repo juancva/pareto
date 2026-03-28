@@ -59,7 +59,7 @@ Coverage = approximate % of target app types that need this feature.
 | Feature | Coverage | Status | Ticket | Details |
 |---------|----------|--------|--------|---------|
 | **Development infrastructure** | ~100% | `shipped` | — | Supabase Local (Docker), 3-level branch strategy (main/dev/feature/*), migration squash workflow, pnpm scripts. Prerequisite for all DB features. Extensions: moddatetime, pg_trgm, pg_stat_statements, index_advisor+hypopg (guarded — skipped on local Docker via `DO $$ BEGIN ... EXCEPTION WHEN OTHERS` pattern). |
-| **Auth (email/password, OAuth, MFA)** | ~100% | `shipped:partial` | — | Email/password + Google OAuth done. Missing: magic link login, MFA/2FA setup, GitHub OAuth, phone auth. Every app needs auth — it's the entry point for everything else. |
+| **Auth (email/password)** | ~100% | `shipped` | — | Email/password auth shipped in base template. Social OAuth (Google, GitHub), magic link login, MFA/2FA, and phone auth are planned as installable feature modules (ADR-0027). Every app needs auth; social providers are fork-specific. |
 | **Core tables + audit triggers** | ~95% | `shipped` | — | Tables: `tenants`, `profiles` (extends auth.users), `roles` (admin/member/viewer), `user_roles`, `app_settings` (global + per-tenant). RLS helpers: `get_my_tenant_id()` (STABLE SECURITY DEFINER), `is_admin()`. Trigger functions: `set_updated_at`, `set_audit_user`, `auto_create_profile` (SECURITY DEFINER — explicit `created_by` because `auth.uid()` unavailable during signup). Audit fields on all tables. Multi-tenant RLS with tenant isolation. See `docs/database/supabase-foundation.md`. |
 | **Error logging (dual fallback)** | ~100% | `shipped` | — | PostHog active (client + server via `lib/observability/`). `system_logs` table shipped: `bigint` identity PK, `level` CHECK (`error`/`warn`/`info`/`debug`), `source`, `message`, `context jsonb`, `created_at`. `log_event()` SECURITY DEFINER — bypasses RLS, granted to `authenticated`/`anon`/`service_role`. RLS: admin-only SELECT. Indexes on `created_at` and `level`. Retention: 90 days (purge via scheduled job, P1). Sentry as Phase 2 complement. See [ADR-0005](../decisions/0005-posthog-first-sentry-phase-two.md) and `docs/database/supabase-foundation.md`. **Logging enforcement:** `~/.claude/rules/logging-enforcement.md` + CLAUDE.md `## Logging Strategy` section ensure all future features include appropriate logging calls. |
 | **Route protection (advanced)** | ~100% | `shipped:partial` | — | Basic redirect done in `proxy.ts`. Missing: kick deactivated users in real-time (Supabase Realtime on `profiles.is_active`), role-based route guards, return URL after redirect, expired session handling. |
@@ -119,6 +119,12 @@ Coverage = approximate % of target app types that need this feature.
 | **Drag and drop patterns** | ~40% | `idea` | [PKO-126](https://linear.app/pko/issue/PKO-126) | `@dnd-kit/core` + `@dnd-kit/sortable`. Kanban boards, list reordering, admin sorting. Reusable `<SortableList>` wrapper. |
 | **Address autocomplete** | ~25% | `idea` | [PKO-127](https://linear.app/pko/issue/PKO-127) | Google Places (`use-places-autocomplete`) or Mapbox. Geolocation via browser API. PostGIS for server-side spatial queries. Real estate, logistics, e-commerce. |
 | **GitHub OAuth** | ~20% | `idea` | [PKO-128](https://linear.app/pko/issue/PKO-128) | Dev tools, open source platforms. Extends P1-11 OAuth pattern. |
+
+### Meta — Blueprint Infrastructure
+
+| Feature | Coverage | Status | Ticket | Details |
+|---------|----------|--------|--------|---------|
+| **Feature Registry (installable modules)** | ~100% | `idea` | — | shadcn/ui-style CLI for installing complete features into a fork. One command installs components + routes + migrations + hooks for a feature (e.g., `npx blueprint add social-auth`). Inspired by Canvas (Airdev), shadcn/ui registries, and Supabase UI blocks. First candidates: Social OAuth, Stripe payments, email templates, notifications. See ADR-0027. |
 
 ## Cross-Reference: Features by App Type
 

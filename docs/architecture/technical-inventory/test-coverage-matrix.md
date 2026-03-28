@@ -18,7 +18,6 @@ Run: `pnpm test` (watch mode) or `pnpm test --run` (CI/single pass).
 
 | Test File | What It Tests | Priority | Status | File |
 |-----------|--------------|----------|--------|------|
-| `oauth-callback.test.ts` | OAuth `/callback` route (file: `app/(auth)/callback/route.ts`) — successful code exchange, missing code, exchange failure, `identifyUser`/`trackEvent` observability calls, `getSafeRedirect` validation | P0 | pass | `tests/unit/auth/oauth-callback.test.ts` |
 | `route-guards.test.ts` | Server-side auth guards — `requireAuth()` redirect on no session, `requireActiveUser()` deactivation redirect, `requireRole()` role mismatch redirect, successful pass-through | P0 | pass | `tests/unit/auth/route-guards.test.ts` |
 
 ## Unit Tests (P1 — Business Logic)

@@ -56,13 +56,12 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 
 | Component | File | Type | Description |
 |-----------|------|------|-------------|
-| LoginForm | `components/login-form.tsx` | Client | Email/password login via `signInWithPassword()` + Google OAuth button. Redirects to `/protected` on success. |
-| SignUpForm | `components/sign-up-form.tsx` | Client | Registration via `signUp()` with password confirmation + Google OAuth button. Redirects to `/sign-up-success`. |
+| LoginForm | `components/login-form.tsx` | Client | Email/password login via `signInWithPassword()`. Redirects to `/protected` on success. |
+| SignUpForm | `components/sign-up-form.tsx` | Client | Registration via `signUp()` with password confirmation. Redirects to `/sign-up-success`. |
 | ForgotPasswordForm | `components/forgot-password-form.tsx` | Client | Password reset request via `resetPasswordForEmail()`. |
 | UpdatePasswordForm | `components/update-password-form.tsx` | Client | New password submission via `updateUser({ password })`. Redirects to `/protected`. |
 | AuthButton | `components/auth-button.tsx` | Server | Conditionally renders login link or user email + logout button based on session. |
 | LogoutButton | `components/logout-button.tsx` | Client | Calls `signOut()` and redirects to `/login`. |
-| OAuthButton | `components/auth/oauth-button.tsx` | Client | Reusable Google (and future GitHub) OAuth trigger. Calls `signInWithOAuth()` with `redirectTo: /callback`. Accepts `provider` prop. |
 
 ## Account Components
 

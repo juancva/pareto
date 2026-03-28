@@ -13,7 +13,7 @@ TECH: [domain]
 
 ## What This App Does
 
-Next.js 16 + Supabase starter template with auth, multi-org database foundation, observability, and server-side logging. Email/password + Google OAuth authentication with account management (profile, avatar, email change, password change, sessions, danger zone). Session management via `proxy.ts` (Next.js 16 pattern), route protection, and Supabase auth config. Ships with 9 core tables, organization-scoped RLS, a 14-function RPC layer (including org auto-create and org name management), a 7-function server-side logging library (`lib/logging/`), PostHog observability, avatar storage (Supabase Storage `avatars` bucket, WebP compression), and shadcn/ui + Tailwind v4 CSS foundation. New users get a personal organization auto-created on signup with smart naming (updates with first_name until manually locked). Logging follows a DB-first philosophy (ADR-0020): DB logging is the always-on baseline for all server-side operations; PostHog complements with session replay, funnels, and client-side tracking.
+Next.js 16 + Supabase starter template with auth, multi-org database foundation, observability, and server-side logging. Email/password authentication with account management (profile, avatar, email change, password change, sessions, danger zone). Session management via `proxy.ts` (Next.js 16 pattern), route protection, and Supabase auth config. Ships with 9 core tables, organization-scoped RLS, a 14-function RPC layer (including org auto-create and org name management), a 7-function server-side logging library (`lib/logging/`), PostHog observability, avatar storage (Supabase Storage `avatars` bucket, WebP compression), and shadcn/ui + Tailwind v4 CSS foundation. New users get a personal organization auto-created on signup with smart naming (updates with first_name until manually locked). Logging follows a DB-first philosophy (ADR-0020): DB logging is the always-on baseline for all server-side operations; PostHog complements with session replay, funnels, and client-side tracking.
 
 ## Implemented Features
 
@@ -45,19 +45,18 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Auth password requirements (min 8 chars, uppercase, lowercase, digit) — Supabase config + frontend validation | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Tailwind v4 CSS-based config (removed `tailwind.config.ts`, moved to `globals.css` `@theme`) | Active | `app/globals.css` |
 | React Query provider + profile/settings hooks | Active | [`docs/architecture/technical-inventory/hooks.md`](../architecture/technical-inventory/hooks.md) |
-| Google OAuth (sign in with Google via `/callback`) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Account management page (`/account`) — profile, avatar, email, password, sessions, danger zone | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md) |
 | Avatar upload + storage (`avatars` bucket, WebP, 5 MB limit, 4 RLS policies) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | `getInitials()` utility — 5-level fallback for display initials | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md) |
 | `UserAvatar` component — Radix Avatar with initials fallback, no flash bug | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md) |
-| Vitest unit test suite — 6 test files, 30+ tests covering auth guards, OAuth, logging, RPCs, storage, utils | Active | [`docs/architecture/technical-inventory/test-coverage-matrix.md`](../architecture/technical-inventory/test-coverage-matrix.md) |
+| Vitest unit test suite — 5 test files, 25+ tests covering auth guards, logging, RPCs, storage, utils | Active | [`docs/architecture/technical-inventory/test-coverage-matrix.md`](../architecture/technical-inventory/test-coverage-matrix.md) |
 | DataTable component (generic, server-side ready) with pagination, sorting, filtering, row selection, column visibility, skeleton, empty state ([ADR-0023](../decisions/0023-datatable-in-boilerplate.md)) | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md) |
 
 ## Active Integrations
 
 | Service | Purpose | Config |
 |---------|---------|--------|
-| Supabase | Auth (email/password + Google OAuth), DB (9 tables, 13 RPCs, org-scoped RLS, 4 logging tables service_role-only), Storage (`avatars` bucket) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_AUTH_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_GOOGLE_SECRET` |
+| Supabase | Auth (email/password), DB (9 tables, 13 RPCs, org-scoped RLS, 4 logging tables service_role-only), Storage (`avatars` bucket) | `.env.local` — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
 | PostHog *(opt-in)* | Error tracking, analytics events, session replay, feature flags. Activates only when env vars are set; app works fully without it. | `.env.local` — `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` |
 | agent-browser (Vercel) | Autonomous headless E2E testing, QA automation, debugging reproduction | CLI global v0.21.1. Skill: `~/.agents/skills/agent-browser/SKILL.md` |
 
@@ -104,7 +103,6 @@ Pending tables: `notifications`.
 | `/logout` | Public | Signs out user and redirects to `/login` |
 | `/protected` | Auth required | Minimal authenticated dashboard placeholder (no demo content; fork-ready) |
 | `/account` | Auth required | Account management (profile, avatar, email, password, sessions, danger zone) |
-| `/callback` | Public | OAuth callback — exchanges code for session, redirects to `next` param |
 
 ## App Health
 
