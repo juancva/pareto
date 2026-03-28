@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
+import { env } from "@/lib/env";
 
 /**
  * Service-role Supabase client — server-only, bypasses RLS.
@@ -8,8 +9,10 @@ import type { Database } from "@/types/database.types";
  * NEVER expose to browser or client components.
  */
 export function createServiceClient() {
-  return createClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  );
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for service client");
+  }
+
+  return createClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, serviceKey);
 }
