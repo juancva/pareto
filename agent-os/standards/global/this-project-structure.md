@@ -45,6 +45,19 @@ proxy.ts                    ← Session management entry point (NOT middleware.t
 | Utility function | `lib/utils.ts` (if small) or `lib/[name].ts` |
 | New Supabase client type | Don't create — use the 3 existing ones |
 
+## Component Placement
+
+Components live in different locations depending on their source and purpose. The `aliases.ui` in `components.json` is a single value, so both shadcn and Supabase UI blocks land in `components/ui/`.
+
+| Scenario | Where | Example |
+|---|---|---|
+| Pure shadcn primitive | `components/ui/` (CLI, read-only) | `button.tsx`, `input.tsx` |
+| Supabase UI block | `components/ui/` (same CLI path) | `password-based-auth.tsx` |
+| Vercel AI Elements | `components/ai-elements/` (auto-placed by CLI) | `message.tsx` |
+| Behavioral wrapper of shadcn | `components/[name].tsx` | `error-state.tsx` (wraps Alert) |
+| Feature composite (3+ components in one domain) | `components/[feature]/` | `account/profile-form.tsx` |
+| Forked shadcn (approved per protect-prebuilt-code) | `components/[name].tsx` + comment | Rare, needs approval |
+
 ## Adding shadcn components
 
 Always install via CLI — never copy-paste manually:

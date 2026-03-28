@@ -76,8 +76,11 @@ export function ThemeIcon() {
 |--------|--------|
 | Component > 150 lines | Split into smaller pieces |
 | > 3 responsibilities (fetch + transform + render + validate) | Extract hooks/sub-components |
-| Same UI pattern used 2+ places | Extract reusable component |
+| Same UI pattern used 3+ places | Extract reusable component |
+| Same UI pattern used 2 places | Flag and ask (extract if clearly universal) |
 | > 5 primitive props | Group into object prop or compose |
+
+**Template/boilerplate exception:** In boilerplate projects, extract at 2 occurrences when the pattern is clearly universal (error states, loading states, empty states). Templates serve as foundations; downstream forks multiply every pattern.
 
 ## Prop drilling
 

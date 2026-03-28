@@ -50,6 +50,7 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 
 | Component | File | Type | Description |
 |-----------|------|------|-------------|
+| ErrorState | `components/error-state.tsx` | Shared | Reusable error display with Alert (destructive), title, description, and optional retry button. Pure presentational; callers handle observability. |
 | UserAvatar | `components/user-avatar.tsx` | Client | Avatar with automatic initials fallback via `getInitials()`. Bypasses Radix when `src` is null to avoid flash timing bug. Supports `sm`/`md`/`lg` sizes. |
 
 ## Auth Components
@@ -84,7 +85,8 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 
 | File | Type | Description |
 |------|------|-------------|
-| `app/error.tsx` | Client | Root error boundary. Calls `reportError()` on unhandled React errors and renders a "Try again" recovery UI. |
+| `app/error.tsx` | Client | Root error boundary. Calls `reportError()` and renders `<ErrorState>` with retry. |
+| `app/account/error.tsx` | Client | Account route error boundary. Calls `reportError()` and renders `<ErrorState>` with account-specific copy. |
 
 ## Layout Components
 

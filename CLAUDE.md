@@ -126,6 +126,7 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 - Server components: `async` functions using `createClient()` from `lib/supabase/server`
 - shadcn/ui components live in `components/ui/` — auto-generated, customize via props/`cn()` not by editing source
 - Shared components in `components/` — named exports, `React.ComponentPropsWithoutRef<"element">`, `cn()` for className merging
+- **Template extraction rule:** Extract at 2 occurrences for foundational UI patterns (error states, loading states, empty states). This is a boilerplate template; every fork inherits these patterns. The general "3+ extract, 2 flag" rule applies to app-specific code.
 
 ## Design System
 
@@ -233,9 +234,10 @@ This project uses the Past/Present/Future documentation system:
 
 **Proactive rules:**
 - After code changes → run `/update-docs` (syncs Technical Inventory + state transitions before shipping)
-- When a feature completes → suggest `/ship-feature` (updates CHANGELOG + app-snapshot + roadmap status)
+- When a feature completes → suggest `/ship-feature` (updates CHANGELOG + app-snapshot + roadmap status + **template-capabilities.md**)
 - When an architectural decision is made → suggest `/record-decision` (creates ADR)
 - Never re-debate choices already recorded in `docs/decisions/`
+- **Template Capabilities** (`docs/product/template-capabilities.md`): comprehensive reference of everything Blueprint provides. Update alongside app-snapshot when shipping features. Uses `verification` paths in frontmatter for AI-automated count verification (glob the paths, compare to doc numbers).
 
 ## Planning Pipeline
 
