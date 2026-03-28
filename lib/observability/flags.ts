@@ -1,15 +1,17 @@
 /** Feature flags helper — wraps PostHog feature flags for client and server use. */
-import posthog from "posthog-js";
+
+import { isObservabilityEnabled } from "./environment";
 
 // ---------- Client-side ----------
 
-export function getFeatureFlag(flagKey: string): boolean | string | undefined {
-  if (typeof window === "undefined") return undefined;
-  return posthog.getFeatureFlag(flagKey);
+export async function getFeatureFlag(flagKey: string): Promise<boolean | string | undefined> {
+  if (typeof window === "undefined" || !isObservabilityEnabled()) return undefined;
+  const { getPostHogClient } = await import("./posthog-client");
+  return getPostHogClient().getFeatureFlag(flagKey);
 }
 
-export function isFeatureEnabled(flagKey: string): boolean {
-  const value = getFeatureFlag(flagKey);
+export async function isFeatureEnabled(flagKey: string): Promise<boolean> {
+  const value = await getFeatureFlag(flagKey);
   return value === true || typeof value === "string";
 }
 

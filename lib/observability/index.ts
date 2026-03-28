@@ -83,4 +83,9 @@ export function resetUser() {
 
 // ---------- Feature flags ----------
 
-export { getFeatureFlag, isFeatureEnabled } from "./flags";
+export {
+  getFeatureFlag,
+  isFeatureEnabled,
+  getFeatureFlagServer,
+  isFeatureEnabledServer,
+} from "./flags";

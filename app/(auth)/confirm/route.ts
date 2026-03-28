@@ -4,14 +4,18 @@ import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 
 function safeRedirectPath(next: string | null): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/";
-  return next;
+  if (!next) return "/";
+  const decoded = decodeURIComponent(next);
+  if (!decoded.startsWith("/") || decoded.startsWith("//") || decoded.includes("\\")) return "/";
+  return decoded;
 }
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const token_hash = searchParams.get("token_hash");
-  const type = searchParams.get("type") as EmailOtpType | null;
+  const rawType = searchParams.get("type");
+  const VALID_OTP_TYPES: EmailOtpType[] = ["signup", "recovery", "invite", "magiclink", "email_change", "email"];
+  const type = VALID_OTP_TYPES.includes(rawType as EmailOtpType) ? (rawType as EmailOtpType) : null;
   const next = safeRedirectPath(searchParams.get("next"));
 
   if (token_hash && type) {
