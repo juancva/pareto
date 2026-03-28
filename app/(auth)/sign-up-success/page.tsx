@@ -1,26 +1,23 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import Link from "next/link";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
 export default function Page() {
   return (
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-2xl">
-            Thank you for signing up!
-          </CardTitle>
+          <CardTitle className="text-2xl">Thank you for signing up!</CardTitle>
           <CardDescription>Check your email to confirm</CardDescription>
         </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            You&apos;ve successfully signed up. Please check your email to
-            confirm your account before signing in.
+        <CardContent className="flex flex-col gap-4">
+          <p className="text-muted-foreground text-sm">
+            You&apos;ve successfully signed up. Please check your email to confirm your account
+            before signing in.
           </p>
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/login">Back to login</Link>
+          </Button>
         </CardContent>
       </Card>
     </div>

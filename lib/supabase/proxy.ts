@@ -12,6 +12,8 @@ const PUBLIC_ROUTES = [
   "/error",
   "/confirm",
   "/logout",
+  "/legal/terms",
+  "/legal/privacy",
 ];
 
 function isPublicRoute(pathname: string): boolean {
