@@ -24,7 +24,7 @@ function PasswordRequirementsChecklist({
           <div key={rule.label} className="flex items-center gap-2">
             {met ? (
               <Check
-                className="animate-in zoom-in-50 h-3 w-3 shrink-0 text-emerald-600 duration-200"
+                className="animate-in zoom-in-50 text-success h-3 w-3 shrink-0 duration-200"
                 strokeWidth={3}
                 aria-hidden="true"
               />
@@ -34,12 +34,7 @@ function PasswordRequirementsChecklist({
               </div>
             )}
             <span
-              className={cn(
-                "text-xs",
-                met
-                  ? "font-medium text-emerald-700 dark:text-emerald-500"
-                  : "text-muted-foreground",
-              )}
+              className={cn("text-xs", met ? "text-success font-medium" : "text-muted-foreground")}
             >
               {rule.label}
               <span className="sr-only">{met ? " (met)" : " (not met)"}</span>
