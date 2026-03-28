@@ -164,7 +164,7 @@ shadcn/ui now provides an MCP server for AI-assisted development.
 
 Works with Claude Code, Cursor, VS Code, Codex. Supports private registries.
 
-**Blueprint consideration:** This could complement or replace our `/find-ui-components` skill for component discovery. Evaluate adding to `.mcp.json`.
+**Status:** Active in Blueprint (`.mcp.json`). Complements `/find-ui-components` for shadcn registry search. `/find-ui-components` still needed for Supabase UI, Vercel AI Elements, and mockup generation.
 
 ## Skills (shadcn-skills)
 

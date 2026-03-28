@@ -120,9 +120,7 @@ Components in the current shadcn/ui registry that Blueprint has not installed:
 }
 ```
 
-**Decision needed:** Add to Blueprint's `.mcp.json`? Would complement (or replace?) our `/find-ui-components` skill and `ui-component-researcher` agent.
-
-**Recommendation:** Add it. It provides real-time registry search that our skills cannot match (they rely on static knowledge). Keep `/find-ui-components` for the multi-registry orchestration (Supabase UI, Vercel AI Elements, third-party) that the shadcn MCP does not cover.
+**Decision: Adopted (2026-03-27).** Added to Blueprint's `.mcp.json`. Provides real-time registry search. `/find-ui-components` retained for multi-registry orchestration (Supabase UI, Vercel AI Elements, third-party) and mockup generation that the MCP does not cover.
 
 ## Downstream Updates Needed
 
