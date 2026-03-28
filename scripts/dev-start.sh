@@ -48,6 +48,8 @@ if supabase status > /dev/null 2>&1; then
   echo -e "${GREEN}OK - running${NC}"
 else
   echo -e "${YELLOW}starting...${NC}"
+  # Clean up zombie state from previous failed starts
+  supabase stop > /dev/null 2>&1 || true
   pnpm supabase:start
   echo -e "    ${GREEN}OK - ready${NC}"
 fi
