@@ -58,6 +58,7 @@ Key changes from v2: 1D split (UI removed, backend only), Email moved before QA,
 ---
 
 ## Phase 0 — Dev Infrastructure
+
 > Status: completed | Branch: feat/infra-setup
 
 ```yaml
@@ -142,6 +143,7 @@ standards:
 ---
 
 ## Phase 1A — Schema Foundation
+
 > Status: completed | Branch: feat/schema-foundation | Merge to: dev
 
 ```yaml
@@ -267,6 +269,7 @@ tdd: false
 ---
 
 ## Phase 1B — Vitest + Logging + Route Guards
+
 > Branch: feat/testing-logging | Merge to: dev
 
 ```yaml
@@ -365,6 +368,7 @@ tdd: true
 ---
 
 ## Phase 1C — Essential User Experience
+
 > Branch: feat/essential-ux | Merge to: dev
 
 ```yaml
@@ -483,11 +487,13 @@ tdd: true
 ### Context Notes for 1C-1 (Account Page)
 
 **medprosshare reference patterns (adapt, don't copy UI):**
+
 - `src/components/settings/profile-form.tsx` — avatar upload/remove, first/last name, Zod validation
 - `src/components/settings/security-form.tsx` — password change (re-verify current), email change (2-step confirmation)
 - `src/pages/portal/PortalAccount.tsx` — tab layout (Profile + Security)
 
 **Improvements over medprosshare:**
+
 - Use RPC for profile updates (`update_my_profile()` already exists) instead of direct table access
 - Avatar URL in `profiles.avatar_url` column (already exists), not `auth.users.user_metadata`
 - Add Zod validation via `react-hook-form` + shared schema
@@ -495,6 +501,7 @@ tdd: true
 - Use Next.js Server Components where possible, Client Components for forms
 
 **Avatar component pattern (from medprosshare — adapt for Next.js 16):**
+
 - Create `components/ui/user-avatar.tsx` — domain component (not a shadcn/ui primitive, lives in `components/ui/` as a project-level shared component)
 - Props: `avatarUrl: string | null`, `firstName?: string | null`, `lastName?: string | null`, `email?: string | null`, `size?: "sm" | "md" | "lg"`, `className?: string`
 - When `avatarUrl` is null/undefined: render a plain `<div>` with initials and bg color — bypass Radix `<Avatar>` entirely (Radix `AvatarFallback` has a timing issue when no image URL is provided)
@@ -510,6 +517,7 @@ tdd: true
 ---
 
 ## Phase 1D — Backend: Admin RPCs + Audit
+
 > Branch: feat/admin-audit | Merge to: dev
 > Scope: Backend only. No UI in this phase (admin UI moved to Phase 4B, ADR-0026).
 
@@ -588,6 +596,7 @@ tdd: true
 ---
 
 ## Phase 2 — Email + Notifications
+
 > Branch: feat/email-notifications | Merge to: dev
 > Why before QA: Password reset, welcome emails, and notification flows need email infrastructure to test properly.
 
@@ -693,6 +702,7 @@ tdd: true
 ---
 
 ## Phase 3 — Human QA (Phases 0-1D + Email)
+
 > Branch: N/A (QA session, no code changes expected) | Merge to: dev (if fixes needed)
 > Prerequisite: Phase 2 complete. First time testing the app as a real user.
 
@@ -747,6 +757,7 @@ verification: "Testing instructions document exists with checklist format."
 ---
 
 ## Phase 4A — Account/Header UI (Design-First Review)
+
 > Branch: feat/account-header-ui | Merge to: dev
 > Scope: Improve existing account, profile, auth, and header UI based on Phase 3 QA findings.
 > Design-first: Run /find-ui-components + mockup approval before implementation (ADR-0026).
@@ -812,9 +823,36 @@ standards:
   - frontend/responsive-design
 ```
 
+```yaml
+task_id: "4A-4"
+title: "Role-Based Redirect Post-Login"
+agent: builder
+layer: full-stack
+action: create
+files:
+  create:
+    - lib/auth/get-authenticated-route.ts
+  modify:
+    - components/login-form.tsx
+    - lib/supabase/proxy.ts
+depends_on: ["4A-3"]
+boundary_tier: always
+verification: "Standard user redirects to /account after login; admin redirects to /admin-portal; utility function getAuthenticatedUserRoute(role) tested"
+notes:
+  - "Reference: medprosshare auth-routing.ts"
+  - "Consumes user role from JWT claims (getClaims)"
+  - "Default route configurable per fork"
+standards:
+  - global/security-first
+  - global/code-quality
+  - supabase/auth-flow
+tdd: true
+```
+
 ---
 
 ## Phase 4B — Admin UI (Design-First, New)
+
 > Branch: feat/admin-ui | Merge to: dev
 > Scope: Build admin portal UI from scratch. Wired to RPCs from Phase 1D.
 > Design-first: Full workflow required (ADR-0026). No code before mockup approval.
@@ -907,6 +945,7 @@ tdd: true
 ---
 
 ## Phase 5A — Content Management
+
 > Branch: feat/content-management | Merge to: dev
 
 ```yaml
@@ -996,6 +1035,7 @@ tdd: true
 ---
 
 ## Phase 5B — UX Polish
+
 > Branch: feat/ux-polish | Merge to: dev
 
 ```yaml
@@ -1046,6 +1086,32 @@ tdd: false
 
 ```yaml
 task_id: "5B-3"
+title: "Two-Panel Auth Layout"
+agent: ui-builder
+layer: frontend
+action: create
+files:
+  create:
+    - app/(auth)/layout-split.tsx
+  modify:
+    - app/(auth)/layout.tsx
+depends_on: ["1C-2"]
+boundary_tier: always
+verification: "Split-screen layout: cover image/branding on left, form on right. Falls back to centered card on mobile (<md). Forks customize left panel."
+notes:
+  - "Reference: medprosshare login/signup layout"
+  - "Left panel: gradient bg with centered branding (logo, tagline, testimonial slot). Right panel: existing auth form."
+  - "Mobile: left panel hidden, right panel full-width (current behavior preserved)"
+standards:
+  - frontend/design-first-workflow
+  - frontend/responsive-design-patterns
+  - frontend/tailwind-design-tokens
+  - global/code-quality
+tdd: false
+```
+
+```yaml
+task_id: "5B-4"
 title: "Cookie Consent Banner"
 agent: builder
 layer: frontend
@@ -1109,6 +1175,7 @@ tdd: false
 ---
 
 ## Phase 5C — Data I/O
+
 > Branch: feat/data-io | Merge to: dev
 
 ```yaml
@@ -1194,6 +1261,7 @@ tdd: true
 ---
 
 ## Phase 6A — Platform Infrastructure
+
 > Branch: feat/platform-infra | Merge to: dev
 
 ```yaml
@@ -1300,6 +1368,7 @@ tdd: true
 ---
 
 ## Phase 6B — Auth Extensions
+
 > Branch: feat/auth-extensions | Merge to: dev
 
 ```yaml
@@ -1380,7 +1449,34 @@ tdd: true
 
 ```yaml
 task_id: "6B-5"
-title: "Tests for Phase 3B"
+title: "Session Deactivation (Real-time + Polling)"
+agent: builder
+layer: full-stack
+action: create
+files:
+  create:
+    - lib/auth/session-monitor.ts
+    - hooks/use-session-monitor.ts
+  modify:
+    - components/providers/query-provider.tsx
+depends_on: ["6B-1"]
+boundary_tier: always
+verification: "When admin deactivates user via RPC, user is kicked out within 10s. Supabase Realtime on profiles.is_active fires instantly. Polling fallback every 10s. visibilitychange re-check on tab focus."
+notes:
+  - "Reference: medprosshare AuthContext.tsx triple-layer pattern"
+  - "Layer 1: Supabase Realtime subscription on profiles.is_active"
+  - "Layer 2: Polling fallback every 10s (for when Realtime is unavailable)"
+  - "Layer 3: visibilitychange event re-checks on tab focus"
+standards:
+  - global/security-first
+  - supabase/realtime-cleanup
+  - global/code-quality
+tdd: true
+```
+
+```yaml
+task_id: "6B-6"
+title: "Tests for Phase 6B"
 agent: test-writer
 layer: infrastructure
 action: create
@@ -1406,6 +1502,7 @@ tdd: true
 ---
 
 ## Phase 6C — Communication Features
+
 > Branch: feat/communication | Merge to: dev
 
 ```yaml
@@ -1500,6 +1597,7 @@ tdd: true
 ---
 
 ## Phase 6D — UI Library + Widgets
+
 > Branch: feat/ui-library | Merge to: dev
 
 ```yaml
@@ -1656,6 +1754,7 @@ tdd: false
 ---
 
 ## Phase 6E — Integrations
+
 > Branch: feat/integrations | Merge to: dev
 
 ```yaml
@@ -1717,6 +1816,7 @@ tdd: false
 ---
 
 ## Phase 7A — Stripe + Payments
+
 > Branch: feat/stripe-payments | Merge to: dev
 
 ```yaml
@@ -1772,6 +1872,7 @@ tdd: true
 ---
 
 ## Phase 7B — AI Features
+
 > Branch: feat/ai-features | Merge to: dev
 
 ```yaml
@@ -1817,6 +1918,7 @@ tdd: true
 ---
 
 ## Phase 6F — E2E Testing
+
 > Branch: feat/e2e-testing | Merge to: dev
 
 ```yaml
@@ -1873,6 +1975,7 @@ tdd: false
 ---
 
 ## Phase 8C — AI-Assisted Testing
+
 > Branch: feat/ai-testing | Merge to: dev
 
 ```yaml
