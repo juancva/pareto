@@ -18,13 +18,13 @@ interface Profile {
   lastName: string | null;
   avatarUrl: string | null;
   timezone: string | null;
-  role: AppRole;
+  appRole: AppRole;
   isActive: boolean;
   onboardingCompletedAt: string | null;
   deactivatedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  orgRoles: string[];
+  orgRole: string;
 }
 
 function isProfileRaw(value: unknown): value is ProfileRaw {
@@ -33,8 +33,8 @@ function isProfileRaw(value: unknown): value is ProfileRaw {
   return (
     typeof v.id === "string" &&
     typeof v.email === "string" &&
-    (v.role === "admin" || v.role === "standard") &&
-    Array.isArray(v.org_roles)
+    (v.app_role === "admin" || v.app_role === "standard") &&
+    typeof v.org_role === "string"
   );
 }
 
@@ -48,13 +48,13 @@ function toProfile(raw: ProfileRaw): Profile {
     lastName: raw.last_name,
     avatarUrl: raw.avatar_url,
     timezone: raw.timezone,
-    role: raw.role,
+    appRole: raw.app_role,
     isActive: raw.is_active,
     onboardingCompletedAt: raw.onboarding_completed_at,
     deactivatedAt: raw.deactivated_at,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
-    orgRoles: raw.org_roles ?? [],
+    orgRole: raw.org_role,
   };
 }
 

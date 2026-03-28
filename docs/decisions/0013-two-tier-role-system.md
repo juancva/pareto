@@ -1,11 +1,13 @@
 ---
 ID: ADR-0013
 TITLE: Two-tier role system — app-level and org-level
-AI_CONTEXT: Load when discussing roles, permissions, admin checks, is_admin(), is_org_admin(), or authorization architecture
+AI_CONTEXT: SUPERSEDED by ADR-0028. Load ADR-0028 instead for current role architecture.
 DEPENDENCIES:
   - 0011-rls-strategy.md
   - 0012-rename-tenants-to-organizations.md
 ---
+
+> **Superseded by [ADR-0028](0028-simplify-role-system-inline-org-role.md).** The junction table approach described below was replaced with inline columns on profiles.
 
 # 0013. Two-tier role system — app-level and org-level
 

@@ -23,13 +23,13 @@ const MOCK_PROFILE = {
   last_name: "Garcia",
   avatar_url: null,
   timezone: "America/Bogota",
-  role: "standard",
+  app_role: "standard",
   is_active: true,
   onboarding_completed_at: null,
   deactivated_at: null,
   created_at: "2025-01-15T10:00:00Z",
   updated_at: "2025-01-15T10:00:00Z",
-  org_roles: [],
+  org_role: "member",
 };
 
 describe("get_my_profile RPC", () => {
@@ -46,9 +46,9 @@ describe("get_my_profile RPC", () => {
     expect(data).toMatchObject({
       id: expect.any(String),
       email: expect.any(String),
-      role: expect.stringMatching(/^(admin|standard)$/),
+      app_role: expect.stringMatching(/^(admin|standard)$/),
       is_active: expect.any(Boolean),
-      org_roles: expect.any(Array),
+      org_role: expect.any(String),
     });
   });
 
@@ -60,9 +60,9 @@ describe("get_my_profile RPC", () => {
     const profile = data as typeof MOCK_PROFILE;
     expect(profile.id).toBe("user-123");
     expect(profile.email).toBe("maria.garcia@example.com");
-    expect(profile.role).toBe("standard");
+    expect(profile.app_role).toBe("standard");
     expect(profile.is_active).toBe(true);
-    expect(profile.org_roles).toEqual([]);
+    expect(profile.org_role).toBe("member");
     expect(profile.created_at).toBeTruthy();
     expect(profile.updated_at).toBeTruthy();
   });

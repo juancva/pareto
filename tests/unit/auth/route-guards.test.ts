@@ -49,20 +49,20 @@ const ACTIVE_PROFILE = {
   last_name: "Mendez",
   avatar_url: null,
   timezone: "America/Bogota",
-  role: "standard" as const,
+  app_role: "standard" as const,
   is_active: true,
   onboarding_completed_at: null,
   deactivated_at: null,
   created_at: "2025-03-01T08:00:00Z",
   updated_at: "2025-03-01T08:00:00Z",
-  org_roles: [],
+  org_role: "member",
 };
 
 const ADMIN_PROFILE = {
   ...ACTIVE_PROFILE,
   id: "admin-456",
   email: "admin@example.com",
-  role: "admin" as const,
+  app_role: "admin" as const,
 };
 
 const DEACTIVATED_PROFILE = {
@@ -180,7 +180,7 @@ describe("requireRole", () => {
 
     const result = await requireRole("admin");
 
-    expect(result.profile.role).toBe("admin");
+    expect(result.profile.app_role).toBe("admin");
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 

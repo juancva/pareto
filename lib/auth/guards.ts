@@ -80,7 +80,7 @@ export async function requireRole(
 ): Promise<AuthGuardResult> {
   const result = await requireActiveUser();
 
-  if (result.profile.role !== role) {
+  if (result.profile.app_role !== role) {
     redirect(options.redirectTo ?? "/");
   }
 

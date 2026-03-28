@@ -20,16 +20,12 @@ Full rationale for trigger design (SECURITY DEFINER, COALESCE patterns): `docs/d
 |---------|-------|-------|----------|-------------|------|
 | `set_updated_at` | `organizations` | BEFORE UPDATE | `set_updated_at()` | Auto-sets `updated_at = now()` | `supabase/migrations/20260315032118_audit_triggers.sql` |
 | `set_updated_at_profiles` | `profiles` | BEFORE UPDATE | `set_updated_at()` | Auto-sets `updated_at = now()` | `supabase/migrations/20260315032118_audit_triggers.sql` |
-| `set_updated_at_roles` | `roles` | BEFORE UPDATE | `set_updated_at()` | Auto-sets `updated_at = now()` | `supabase/migrations/20260315032118_audit_triggers.sql` |
-| `set_updated_at_user_roles` | `user_roles` | BEFORE UPDATE | `set_updated_at()` | Auto-sets `updated_at = now()` | `supabase/migrations/20260315032118_audit_triggers.sql` |
 | `set_updated_at_app_settings` | `app_settings` | BEFORE UPDATE | `set_updated_at()` | Auto-sets `updated_at = now()` | `supabase/migrations/20260315032118_audit_triggers.sql` |
 | `set_audit_user` | `organizations` | BEFORE INSERT OR UPDATE | `set_audit_user()` | Populates `created_by`/`updated_by` from `auth.uid()`; COALESCE preserves pre-set values from SECURITY DEFINER callers | `supabase/migrations/20260315032118_audit_triggers.sql` |
 | `set_audit_user_profiles` | `profiles` | BEFORE INSERT OR UPDATE | `set_audit_user()` | Same as above | `supabase/migrations/20260315032118_audit_triggers.sql` |
-| `set_audit_user_roles` | `roles` | BEFORE INSERT OR UPDATE | `set_audit_user()` | Same as above | `supabase/migrations/20260315032118_audit_triggers.sql` |
-| `set_audit_user_user_roles` | `user_roles` | BEFORE INSERT OR UPDATE | `set_audit_user()` | Same as above | `supabase/migrations/20260315032118_audit_triggers.sql` |
 | `set_audit_user_app_settings` | `app_settings` | BEFORE INSERT OR UPDATE | `set_audit_user()` | Same as above | `supabase/migrations/20260315032118_audit_triggers.sql` |
-| `on_auth_user_created` | `auth.users` | AFTER INSERT | `auto_create_profile()` | Creates matching row in `profiles` on signup; inserts `email`, `first_name` (from `raw_user_meta_data`), `role = 'standard'`; SECURITY DEFINER — sets `created_by = NEW.id` directly because `auth.uid()` may be NULL during Supabase signup flow | `supabase/migrations/20260315032118_audit_triggers.sql` |
-| `protect_profile_fields` | `profiles` | BEFORE UPDATE | `protect_profile_fields()` | Prevents non-service-role callers from modifying `role`, `organization_id`, `is_active`, `onboarding_completed_at`, `deleted_at`, or `deleted_by`; service_role is exempt for admin operations | `supabase/migrations/20260315040000_review_fixes.sql` |
+| `on_auth_user_created` | `auth.users` | AFTER INSERT | `auto_create_profile()` | Creates org + profile on signup; inserts `email`, `first_name` (from `raw_user_meta_data`), sets `org_role = 'owner'` directly; SECURITY DEFINER — sets `created_by = NEW.id` directly because `auth.uid()` may be NULL during Supabase signup flow | `supabase/migrations/20260315032118_audit_triggers.sql` |
+| `protect_profile_fields` | `profiles` | BEFORE UPDATE | `protect_profile_fields()` | Prevents non-service-role callers from modifying `app_role`, `org_role`, `organization_id`, `is_active`, `onboarding_completed_at`, `deleted_at`, or `deleted_by`; service_role is exempt for admin operations | `supabase/migrations/20260315040000_review_fixes.sql` |
 
 ## Triggers (P1 — Pending)
 

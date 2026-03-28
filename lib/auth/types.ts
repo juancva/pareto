@@ -13,7 +13,7 @@ export type JwtClaims = NonNullable<
   NonNullable<Awaited<ReturnType<SupabaseClient["auth"]["getClaims"]>>["data"]>["claims"]
 >;
 
-/** Application-level roles stored in profiles.role column. */
+/** Application-level roles stored in profiles.app_role column. */
 export type AppRole = "admin" | "standard";
 
 /** Raw RPC response from get_my_profile() (snake_case). Transformed to Profile DTO in use-profile.ts. */
@@ -26,13 +26,13 @@ export interface UserProfile {
   last_name: string | null;
   avatar_url: string | null;
   timezone: string | null;
-  role: AppRole;
+  app_role: AppRole;
   is_active: boolean;
   onboarding_completed_at: string | null;
   deactivated_at: string | null;
   created_at: string;
   updated_at: string;
-  org_roles: string[];
+  org_role: string;
 }
 
 /** Result shape returned by auth guard functions (non-redirecting path). */

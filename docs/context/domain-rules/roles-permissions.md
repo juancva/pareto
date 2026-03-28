@@ -11,24 +11,24 @@ STATUS: active
 
 ## Two-Tier Role System
 
-### App-level roles (`profiles.role` column)
+### App-level roles (`profiles.app_role` column)
 
 | Role | Purpose |
 |------|---------|
-| `admin` | Platform administrator — manages global settings, roles table, views system_logs |
+| `admin` | Platform administrator — manages global settings, views system_logs |
 | `standard` | Normal user (default for new signups) |
 
 Checked via `is_admin()` RLS helper.
 
-### Org-level roles (`user_roles` table + `roles` table)
+### Org-level roles (`profiles.org_role` column)
 
-| Slug | Purpose |
-|------|---------|
+| Value | Purpose |
+|-------|---------|
 | `owner` | Organization owner — full org management |
 | `admin` | Organization administrator — member management, org settings |
 | `member` | Standard organization member |
 
-Checked via `is_org_admin(p_org_id)` RLS helper (returns true for `owner` or `admin` slugs).
+Checked via `is_org_admin(p_org_id)` RLS helper (returns true for `owner` or `admin` values).
 
 ## Permission Matrix
 
@@ -37,16 +37,14 @@ Checked via `is_org_admin(p_org_id)` RLS helper (returns true for `owner` or `ad
 | Own profile | Any authenticated | Any authenticated | — |
 | Same-org profiles | Any org member | — | — |
 | Organization details | Any org member | Org admin/owner | — |
-| Roles (global definitions) | Any authenticated | App admin | — |
-| User role assignments | Any org member | Org admin/owner | — |
 | App settings (global) | Any authenticated | App admin | — |
 | System logs | App admin | Via `log_event()` RPC | — |
 
 ## Key Design Decisions
 
 - A user can be a `standard` app user but still be an `owner`/`admin` within their organization
-- `profiles.role` is protected by `protect_profile_fields()` trigger — cannot be changed via direct PostgREST UPDATE
-- Role assignments use soft delete (`deleted_at`) — `assign_role()` reactivates soft-deleted assignments
+- `profiles.app_role` and `profiles.org_role` are both protected by `protect_profile_fields()` trigger — cannot be changed via direct PostgREST UPDATE
+- Org-level roles are stored directly on `profiles.org_role` (no junction table). Role changes go through `update_member_role()` RPC (org-admin-only).
 
 ## Related Standards
 

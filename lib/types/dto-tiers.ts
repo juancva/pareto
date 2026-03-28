@@ -31,7 +31,8 @@ export type ProfileSummary = Pick<
   | "last_name"
   | "avatar_url"
   | "email"
-  | "role"
+  | "app_role"
+  | "org_role"
   | "is_active"
   | "organization_id"
   | "created_at"
@@ -53,18 +54,8 @@ type OrganizationRow = Database["public"]["Tables"]["organizations"]["Row"];
 export type OrgRef = Pick<OrganizationRow, "id" | "name" | "slug">;
 
 // ---------------------------------------------------------------------------
-// roles (lookup table, 3 user-facing fields → Ref only)
-// Decision: lookup tables rarely need Summary/Detail
-// ---------------------------------------------------------------------------
-type RoleRow = Database["public"]["Tables"]["roles"]["Row"];
-
-/** Role reference for dropdowns, permission displays. */
-export type RoleRef = Pick<RoleRow, "id" | "slug" | "name">;
-
-// ---------------------------------------------------------------------------
 // Skipped entities (with rationale):
 //
-// user_roles — junction table, never returned directly to UI
 // app_settings — key-value store, few fields, no subsetting needed
 // system_logs — internal debugging table, never in API responses
 // ---------------------------------------------------------------------------
