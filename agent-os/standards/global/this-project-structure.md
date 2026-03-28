@@ -28,35 +28,35 @@ lib/
 │   ├── client.ts           ← Browser Supabase client
 │   ├── server.ts           ← Server Supabase client (RSC, API routes)
 │   └── proxy.ts            ← Session proxy (middleware equivalent)
-└── utils.ts                ← cn() utility + hasEnvVars
+└── utils.ts                ← cn() utility
 
 proxy.ts                    ← Session management entry point (NOT middleware.ts)
 ```
 
 ## Where to put new things
 
-| What | Where |
-|---|---|
-| New authenticated page | `app/protected/[name]/page.tsx` |
-| New auth page | `app/auth/[name]/page.tsx` |
-| New public page | `app/[name]/page.tsx` |
-| Shared component | `components/[name].tsx` |
-| shadcn component | `components/ui/[name].tsx` (via `pnpm dlx shadcn@latest add [name]`) |
-| Utility function | `lib/utils.ts` (if small) or `lib/[name].ts` |
-| New Supabase client type | Don't create — use the 3 existing ones |
+| What                     | Where                                                                |
+| ------------------------ | -------------------------------------------------------------------- |
+| New authenticated page   | `app/protected/[name]/page.tsx`                                      |
+| New auth page            | `app/auth/[name]/page.tsx`                                           |
+| New public page          | `app/[name]/page.tsx`                                                |
+| Shared component         | `components/[name].tsx`                                              |
+| shadcn component         | `components/ui/[name].tsx` (via `pnpm dlx shadcn@latest add [name]`) |
+| Utility function         | `lib/utils.ts` (if small) or `lib/[name].ts`                         |
+| New Supabase client type | Don't create — use the 3 existing ones                               |
 
 ## Component Placement
 
 Components live in different locations depending on their source and purpose. The `aliases.ui` in `components.json` is a single value, so both shadcn and Supabase UI blocks land in `components/ui/`.
 
-| Scenario | Where | Example |
-|---|---|---|
-| Pure shadcn primitive | `components/ui/` (CLI, read-only) | `button.tsx`, `input.tsx` |
-| Supabase UI block | `components/ui/` (same CLI path) | `password-based-auth.tsx` |
-| Vercel AI Elements | `components/ai-elements/` (auto-placed by CLI) | `message.tsx` |
-| Behavioral wrapper of shadcn | `components/[name].tsx` | `error-state.tsx` (wraps Alert) |
-| Feature composite (3+ components in one domain) | `components/[feature]/` | `account/profile-form.tsx` |
-| Forked shadcn (approved per protect-prebuilt-code) | `components/[name].tsx` + comment | Rare, needs approval |
+| Scenario                                           | Where                                          | Example                         |
+| -------------------------------------------------- | ---------------------------------------------- | ------------------------------- |
+| Pure shadcn primitive                              | `components/ui/` (CLI, read-only)              | `button.tsx`, `input.tsx`       |
+| Supabase UI block                                  | `components/ui/` (same CLI path)               | `password-based-auth.tsx`       |
+| Vercel AI Elements                                 | `components/ai-elements/` (auto-placed by CLI) | `message.tsx`                   |
+| Behavioral wrapper of shadcn                       | `components/[name].tsx`                        | `error-state.tsx` (wraps Alert) |
+| Feature composite (3+ components in one domain)    | `components/[feature]/`                        | `account/profile-form.tsx`      |
+| Forked shadcn (approved per protect-prebuilt-code) | `components/[name].tsx` + comment              | Rare, needs approval            |
 
 ## Adding shadcn components
 

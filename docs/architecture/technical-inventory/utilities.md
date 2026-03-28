@@ -14,75 +14,74 @@ TECH:
 
 Four client variants for different execution contexts. See `agent-os/standards/supabase/client-selection.md`.
 
-| Client | File | When to Use |
-|--------|------|-------------|
-| Browser | `lib/supabase/client.ts` | `"use client"` components. Uses `createBrowserClient()` from `@supabase/ssr`. |
-| Server | `lib/supabase/server.ts` | Server Components, Route Handlers, Server Actions. Uses `createServerClient()` with `cookies()`. Always create a new instance per function call (Fluid compute requirement). |
-| Proxy | `lib/supabase/proxy.ts` | Called by `proxy.ts` middleware only. Handles session refresh via `getClaims()`, auth gate redirect (preserves `returnUrl` query param), and cookie bridging. |
-| Service | `lib/supabase/service.ts` | Server-only. Uses `SUPABASE_SERVICE_ROLE_KEY` — bypasses RLS. Exclusively for logging RPCs and future admin tasks. Never expose to browser or client components. |
+| Client  | File                      | When to Use                                                                                                                                                                  |
+| ------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser | `lib/supabase/client.ts`  | `"use client"` components. Uses `createBrowserClient()` from `@supabase/ssr`.                                                                                                |
+| Server  | `lib/supabase/server.ts`  | Server Components, Route Handlers, Server Actions. Uses `createServerClient()` with `cookies()`. Always create a new instance per function call (Fluid compute requirement). |
+| Proxy   | `lib/supabase/proxy.ts`   | Called by `proxy.ts` middleware only. Handles session refresh via `getClaims()`, auth gate redirect (preserves `returnUrl` query param), and cookie bridging.                |
+| Service | `lib/supabase/service.ts` | Server-only. Uses `SUPABASE_SERVICE_ROLE_KEY` — bypasses RLS. Exclusively for logging RPCs and future admin tasks. Never expose to browser or client components.             |
 
 ## General Utilities
 
-| Function | File | Description |
-|----------|------|-------------|
-| `cn(...inputs)` | `lib/utils.ts` | Merges CSS class names via `clsx` + `tailwind-merge`. Use for conditional Tailwind classes. |
-| `hasEnvVars` | `lib/utils.ts` | Boolean check for `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Tutorial utility -- can be removed when env is always configured. |
-| `validatePassword(password)` | `lib/auth/validate-password.ts` | Returns a user-facing error string if the password fails policy (min 8 chars, uppercase, lowercase, digit), or `null` if valid. Used in sign-up and update-password forms. |
-| `performLogout()` | `lib/auth/logout.ts` | Signs out user via Supabase browser client. Used by `LogoutButton` and `/logout` page. |
-| `getInitials(firstName?, lastName?, email?)` | `lib/utils/initials.ts` | Derives 1-2 char display initials with a 5-level fallback cascade: first+last initials → first 2 chars of first → first char of first → first 2 of last → first of last → first of email → "U". Used by `UserAvatar`. |
+| Function                                     | File                            | Description                                                                                                                                                                                                           |
+| -------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cn(...inputs)`                              | `lib/utils.ts`                  | Merges CSS class names via `clsx` + `tailwind-merge`. Use for conditional Tailwind classes.                                                                                                                           |
+| `validatePassword(password)`                 | `lib/auth/validate-password.ts` | Returns a user-facing error string if the password fails policy (min 8 chars, uppercase, lowercase, digit), or `null` if valid. Used in sign-up and update-password forms.                                            |
+| `performLogout()`                            | `lib/auth/logout.ts`            | Signs out user via Supabase browser client. Used by `LogoutButton` and `/logout` page.                                                                                                                                |
+| `getInitials(firstName?, lastName?, email?)` | `lib/utils/initials.ts`         | Derives 1-2 char display initials with a 5-level fallback cascade: first+last initials → first 2 chars of first → first char of first → first 2 of last → first of last → first of email → "U". Used by `UserAvatar`. |
 
 ## Auth Guards (Server-Side)
 
 Server-side guards for protected pages and role-gated routes. Never call from `proxy.ts` (proxy stays JWT-only via `getClaims()`). Each guard beyond `requireAuth` makes a DB round-trip.
 
-| Function | File | Description |
-|----------|------|-------------|
-| `requireAuth()` | `lib/auth/guards.ts` | Verifies session via JWT claims (no DB call). Redirects to `/login` if no valid session. Returns `JwtClaims`. Use when only session presence is needed. |
-| `requireActiveUser()` | `lib/auth/guards.ts` | Verifies session AND active profile (DB round-trip via `get_my_profile`). Redirects to `/login?reason=deactivated` if `is_active === false`. Returns `{ profile: UserProfile }`. Use on pages that need deactivation awareness. |
-| `requireRole(role, options?)` | `lib/auth/guards.ts` | Calls `requireActiveUser()` first, then checks `profile.role`. Redirects to `options.redirectTo` (default: `/`) if role does not match. Returns `{ profile: UserProfile }`. |
+| Function                      | File                 | Description                                                                                                                                                                                                                     |
+| ----------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requireAuth()`               | `lib/auth/guards.ts` | Verifies session via JWT claims (no DB call). Redirects to `/login` if no valid session. Returns `JwtClaims`. Use when only session presence is needed.                                                                         |
+| `requireActiveUser()`         | `lib/auth/guards.ts` | Verifies session AND active profile (DB round-trip via `get_my_profile`). Redirects to `/login?reason=deactivated` if `is_active === false`. Returns `{ profile: UserProfile }`. Use on pages that need deactivation awareness. |
+| `requireRole(role, options?)` | `lib/auth/guards.ts` | Calls `requireActiveUser()` first, then checks `profile.role`. Redirects to `options.redirectTo` (default: `/`) if role does not match. Returns `{ profile: UserProfile }`.                                                     |
 
 ## Storage Utilities
 
-| Function | File | Description |
-|----------|------|-------------|
+| Function                     | File                     | Description                                                                                                                                                     |
+| ---------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `uploadAvatar(file, userId)` | `lib/storage/avatars.ts` | Compresses image via `browser-image-compression` (1 MB, 1200px, WebP), upserts to `avatars/{userId}/avatar.webp` bucket path, returns public URL. Browser-only. |
-| `removeAvatar(_userId)` | `lib/storage/avatars.ts` | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal. |
-| `getAvatarPublicUrl(userId)` | `lib/storage/avatars.ts` | Returns the public URL for a user's avatar from the `avatars` bucket (`{userId}/avatar.webp` path). Synchronous — no network call. |
+| `removeAvatar(_userId)`      | `lib/storage/avatars.ts` | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal.   |
+| `getAvatarPublicUrl(userId)` | `lib/storage/avatars.ts` | Returns the public URL for a user's avatar from the `avatars` bucket (`{userId}/avatar.webp` path). Synchronous — no network call.                              |
 
 ## Observability Utilities
 
 Centralized API — all code uses these functions, never PostHog/Sentry directly.
 
-| Function | File | Description |
-|----------|------|-------------|
-| `reportError(error, context?)` | `lib/observability/index.ts` | Reports errors to PostHog (client or server). Server-side requires `context.distinctId`; falls back to `"anonymous"`. |
-| `trackEvent(name, properties?)` | `lib/observability/index.ts` | Tracks custom events. Server-side requires `properties.distinctId` — silently no-ops if missing. |
-| `identifyUser(userId, traits?)` | `lib/observability/index.ts` | Associates the current user with a distinct ID and optional trait properties. |
-| `resetUser()` | `lib/observability/index.ts` | Resets PostHog user identity (client-side only). Call on logout. |
-| `getFeatureFlag(flagKey)` | `lib/observability/flags.ts` | Client-side feature flag check. Returns `boolean \| string \| undefined`. |
-| `isFeatureEnabled(flagKey)` | `lib/observability/flags.ts` | Client-side boolean check if flag is active. |
-| `getFeatureFlagServer(flagKey, distinctId)` | `lib/observability/flags.ts` | Server-side feature flag check (async). |
-| `isFeatureEnabledServer(flagKey, distinctId)` | `lib/observability/flags.ts` | Server-side boolean check if flag is active (async). |
+| Function                                      | File                         | Description                                                                                                           |
+| --------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `reportError(error, context?)`                | `lib/observability/index.ts` | Reports errors to PostHog (client or server). Server-side requires `context.distinctId`; falls back to `"anonymous"`. |
+| `trackEvent(name, properties?)`               | `lib/observability/index.ts` | Tracks custom events. Server-side requires `properties.distinctId` — silently no-ops if missing.                      |
+| `identifyUser(userId, traits?)`               | `lib/observability/index.ts` | Associates the current user with a distinct ID and optional trait properties.                                         |
+| `resetUser()`                                 | `lib/observability/index.ts` | Resets PostHog user identity (client-side only). Call on logout.                                                      |
+| `getFeatureFlag(flagKey)`                     | `lib/observability/flags.ts` | Client-side feature flag check. Returns `boolean \| string \| undefined`.                                             |
+| `isFeatureEnabled(flagKey)`                   | `lib/observability/flags.ts` | Client-side boolean check if flag is active.                                                                          |
+| `getFeatureFlagServer(flagKey, distinctId)`   | `lib/observability/flags.ts` | Server-side feature flag check (async).                                                                               |
+| `isFeatureEnabledServer(flagKey, distinctId)` | `lib/observability/flags.ts` | Server-side boolean check if flag is active (async).                                                                  |
 
 ### Internal Observability Files (do not import directly)
 
-| File | Description |
-|------|-------------|
-| `lib/observability/posthog-client.ts` | Returns the `posthog-js` singleton via `getPostHogClient()`. Initialization is handled by `PostHogProvider`. |
+| File                                  | Description                                                                                                                             |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/observability/posthog-client.ts` | Returns the `posthog-js` singleton via `getPostHogClient()`. Initialization is handled by `PostHogProvider`.                            |
 | `lib/observability/posthog-server.ts` | Returns a lazily-initialized `posthog-node` singleton via `getPostHogServer()`. Returns `null` when `NEXT_PUBLIC_POSTHOG_KEY` is unset. |
 
 ## Server-Side Logging Utilities
 
 Centralized logging API — all server code uses these functions to write to the four logging tables. Never call RPCs directly; always use these wrappers. Server-only: do not import from client components.
 
-| Function | File | Description |
-|----------|------|-------------|
-| `logError(source, message, context?)` | `lib/logging/index.ts` | Writes an `error`-level entry to `system_logs` via `log_event()` RPC. |
-| `logWarn(source, message, context?)` | `lib/logging/index.ts` | Writes a `warn`-level entry to `system_logs` via `log_event()` RPC. |
-| `logInfo(source, message, context?)` | `lib/logging/index.ts` | Writes an `info`-level entry to `system_logs` via `log_event()` RPC. |
-| `logDebug(source, message, context?)` | `lib/logging/index.ts` | Writes a `debug`-level entry to `system_logs` via `log_event()` RPC. |
-| `logAudit(payload: AuditEventPayload)` | `lib/logging/index.ts` | Records a user action + optional before/after snapshots into `audit_logs` via `log_audit_event()` RPC. |
-| `logAnalytics(payload: AnalyticsEventPayload)` | `lib/logging/index.ts` | Records a server-side product event into `analytics_events` via `log_analytics_event()` RPC. |
+| Function                                         | File                   | Description                                                                                                 |
+| ------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `logError(source, message, context?)`            | `lib/logging/index.ts` | Writes an `error`-level entry to `system_logs` via `log_event()` RPC.                                       |
+| `logWarn(source, message, context?)`             | `lib/logging/index.ts` | Writes a `warn`-level entry to `system_logs` via `log_event()` RPC.                                         |
+| `logInfo(source, message, context?)`             | `lib/logging/index.ts` | Writes an `info`-level entry to `system_logs` via `log_event()` RPC.                                        |
+| `logDebug(source, message, context?)`            | `lib/logging/index.ts` | Writes a `debug`-level entry to `system_logs` via `log_event()` RPC.                                        |
+| `logAudit(payload: AuditEventPayload)`           | `lib/logging/index.ts` | Records a user action + optional before/after snapshots into `audit_logs` via `log_audit_event()` RPC.      |
+| `logAnalytics(payload: AnalyticsEventPayload)`   | `lib/logging/index.ts` | Records a server-side product event into `analytics_events` via `log_analytics_event()` RPC.                |
 | `logIntegration(payload: IntegrationLogPayload)` | `lib/logging/index.ts` | Records an inbound/outbound third-party API call into `integration_logs` via `log_integration_event()` RPC. |
 
 All functions swallow errors silently — logging must never crash app flow. Types defined in `lib/logging/types.ts`.
