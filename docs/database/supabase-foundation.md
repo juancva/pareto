@@ -18,11 +18,11 @@ Reference for all database infrastructure shipped in P0. Covers extensions, tabl
 
 ## 1. Extensions
 
-| Extension | Purpose | Status | Notes |
-|-----------|---------|--------|-------|
-| `pg_trgm` | Trigram similarity for fast ILIKE and fuzzy search | Shipped | Schema: `extensions` |
-| `pg_stat_statements` | Query performance monitoring | Shipped | Default schema |
-| `index_advisor` + `hypopg` | Index recommendations | Shipped (hosted only) | Guarded: local Docker doesn't have these — wrapped in `DO $$ BEGIN ... EXCEPTION WHEN OTHERS THEN` to skip silently on local |
+| Extension                  | Purpose                                            | Status                | Notes                                                                                                                        |
+| -------------------------- | -------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `pg_trgm`                  | Trigram similarity for fast ILIKE and fuzzy search | Shipped               | Schema: `extensions`                                                                                                         |
+| `pg_stat_statements`       | Query performance monitoring                       | Shipped               | Default schema                                                                                                               |
+| `index_advisor` + `hypopg` | Index recommendations                              | Shipped (hosted only) | Guarded: local Docker doesn't have these — wrapped in `DO $$ BEGIN ... EXCEPTION WHEN OTHERS THEN` to skip silently on local |
 
 **`moddatetime` removed (round 6):** All `updated_at` handling uses the custom `set_updated_at()` trigger function. `moddatetime` was unused and removed via `DROP EXTENSION IF EXISTS moddatetime`.
 
@@ -41,27 +41,29 @@ END $$;
 
 ## 2. Core Tables
 
-| Table | Purpose | Phase | Status |
-|-------|---------|-------|--------|
-| `organizations` | Top-level organizational unit for multi-tenancy (name, slug, timezone, `is_name_custom`). `is_name_custom = false` means the name auto-updates with the owner's `first_name`; `true` means the user manually set it and it is locked. | P0 | Shipped |
-| `profiles` | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, app_role (platform-level: admin/standard), org_role (org-level: owner/admin/member), organization_id, is_active, onboarding_completed_at, deactivated_at, deactivated_by. Auto-created on signup via trigger. | P0 | Shipped |
-| `app_settings` | Global key-value config store (key, value, value_type, description, is_public). No per-org scoping. `value_type` CHECK constraint: 'string'\|'integer'\|'boolean'\|'json'. `is_public` controls anonymous access. | P0 | Shipped |
-| `system_logs` | Structured server-side debug/error logs. Append-only. `FORCE ROW LEVEL SECURITY` applied. | P0 | Shipped |
-| `audit_logs` | Immutable compliance audit trail. Records user actions on entities with optional before/after JSON snapshots. Admin-only read, SECURITY DEFINER insert via `log_audit_event()`. `FORCE ROW LEVEL SECURITY` applied. | P1 | Shipped |
-| `analytics_events` | Server-side product analytics events. Supplements PostHog for DB-queryable analytics. Admin-only read, SECURITY DEFINER insert via `log_analytics_event()`. `FORCE ROW LEVEL SECURITY` applied. | P1 | Shipped |
-| `integration_logs` | Tracks inbound/outbound third-party API calls (Stripe webhooks, email sends, etc.). Admin-only read, SECURITY DEFINER insert via `log_integration_event()`. `FORCE ROW LEVEL SECURITY` applied. | P1 | Shipped |
-| `notifications` | In-app notification records with read status | P1 | Pending |
+| Table              | Purpose                                                                                                                                                                                                                                                                                  | Phase | Status  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------- |
+| `organizations`    | Top-level organizational unit for multi-tenancy (name, slug, timezone, `is_name_custom`). `is_name_custom = false` means the name auto-updates with the owner's `first_name`; `true` means the user manually set it and it is locked.                                                    | P0    | Shipped |
+| `profiles`         | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, app_role (platform-level: admin/standard), org_role (org-level: owner/admin/member), organization_id, is_active, onboarding_completed_at, deactivated_at, deactivated_by. Auto-created on signup via trigger. | P0    | Shipped |
+| `app_settings`     | Global key-value config store (key, value, value_type, description, is_public). No per-org scoping. `value_type` CHECK constraint: 'string'\|'integer'\|'boolean'\|'json'. `is_public` controls anonymous access.                                                                        | P0    | Shipped |
+| `system_logs`      | Structured server-side debug/error logs. Append-only. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                                                                                                | P0    | Shipped |
+| `audit_logs`       | Immutable compliance audit trail. Records user actions on entities with optional before/after JSON snapshots. Admin-only read, SECURITY DEFINER insert via `log_audit_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                      | P1    | Shipped |
+| `analytics_events` | Server-side product analytics events. Supplements PostHog for DB-queryable analytics. Admin-only read, SECURITY DEFINER insert via `log_analytics_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                          | P1    | Shipped |
+| `integration_logs` | Tracks inbound/outbound third-party API calls (Stripe webhooks, email sends, etc.). Admin-only read, SECURITY DEFINER insert via `log_integration_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                          | P1    | Shipped |
+| `notifications`    | In-app notification records with read status                                                                                                                                                                                                                                             | P1    | Pending |
 
 ### Two-Tier Role System
 
 The schema implements two distinct authorization levels:
 
 **App-level roles** (`profiles.app_role` column):
+
 - `admin` — platform administrator (can manage global settings, view system_logs)
 - `standard` — normal user (default for new signups)
 - Checked via `is_admin()` helper function
 
 **Org-level roles** (`profiles.org_role` column):
+
 - `owner` — organization owner (full org management)
 - `admin` — organization administrator (member management, org settings)
 - `member` — standard organization member
@@ -90,12 +92,12 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 
 ### Shipped (P0)
 
-| Function | Event | Tables | Notes |
-|----------|-------|--------|-------|
-| `set_updated_at()` | BEFORE UPDATE | All 3 core tables | Sets `updated_at = now()`; explicit `SET search_path = pg_temp, pg_catalog, public` |
-| `set_audit_user()` | BEFORE INSERT OR UPDATE | All 3 core tables | Populates `created_by`/`updated_by` from `auth.uid()`; explicit `SET search_path = pg_temp, pg_catalog, public` |
-| `auto_create_profile()` | AFTER INSERT on `auth.users` | Creates org + profile in one transaction | SECURITY DEFINER. On new signup: (1) creates a personal `organizations` row (`is_name_custom = false`, name = `"{first_name}'s organization"`); (2) inserts `profiles` row linked to the new org with `org_role = 'owner'` set directly. `first_name` sourced from `raw_user_meta_data`, trimmed + capped at 85 chars (leaving room for the "'s organization" suffix). Migration: `20260318151511_org_auto_create.sql`. |
-| `protect_profile_fields()` | BEFORE UPDATE on `profiles` | `profiles` | Prevents users from modifying `email`, `app_role`, `org_role`, `organization_id`, `is_active`, `onboarding_completed_at`, `created_at`, `created_by`, `deactivated_at`, `deactivated_by`, `deleted_at`, or `deleted_by` via direct PostgREST UPDATE. `service_role` is exempt for admin operations. |
+| Function                   | Event                        | Tables                                   | Notes                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------------- | ---------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set_updated_at()`         | BEFORE UPDATE                | All 3 core tables                        | Sets `updated_at = now()`; explicit `SET search_path = pg_temp, pg_catalog, public`                                                                                                                                                                                                                                                                                                                                     |
+| `set_audit_user()`         | BEFORE INSERT OR UPDATE      | All 3 core tables                        | Populates `created_by`/`updated_by` from `auth.uid()`; explicit `SET search_path = pg_temp, pg_catalog, public`                                                                                                                                                                                                                                                                                                         |
+| `auto_create_profile()`    | AFTER INSERT on `auth.users` | Creates org + profile in one transaction | SECURITY DEFINER. On new signup: (1) creates a personal `organizations` row (`is_name_custom = false`, name = `"{first_name}'s organization"`); (2) inserts `profiles` row linked to the new org with `org_role = 'owner'` set directly. `first_name` sourced from `raw_user_meta_data`, trimmed + capped at 85 chars (leaving room for the "'s organization" suffix). Migration: `20260318151511_org_auto_create.sql`. |
+| `protect_profile_fields()` | BEFORE UPDATE on `profiles`  | `profiles`                               | Prevents users from modifying `email`, `app_role`, `org_role`, `organization_id`, `is_active`, `onboarding_completed_at`, `created_at`, `created_by`, `deactivated_at`, `deactivated_by`, `deleted_at`, or `deleted_by` via direct PostgREST UPDATE. `service_role` is exempt for admin operations.                                                                                                                     |
 
 **Why `auto_create_profile` is SECURITY DEFINER:** During the Supabase signup flow, `auth.uid()` may not be available in the trigger context. The function sets `created_by` and `updated_by` explicitly to `NEW.id` (the new user's ID) rather than relying on `auth.uid()`.
 
@@ -107,8 +109,8 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 
 ### Pending (P1)
 
-| Function | Event | Tables | Notes |
-|----------|-------|--------|-------|
+| Function         | Event                      | Tables                             | Notes                                  |
+| ---------------- | -------------------------- | ---------------------------------- | -------------------------------------- |
 | `audit_change()` | AFTER INSERT/UPDATE/DELETE | Any table needing compliance audit | Generic trigger capturing old/new JSON |
 
 ---
@@ -121,17 +123,17 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent sea
 
 ### Shipped (P0)
 
-| Function | Type | Auth | Purpose |
-|----------|------|------|---------|
-| `get_my_profile()` | STABLE | INVOKER | Returns current user profile + `organization_name` (LEFT JOIN organizations) + `app_role` and `org_role` directly from `profiles`; raises `28000` if unauthenticated |
-| `update_my_profile(...)` | VOLATILE | **DEFINER** | Updates own profile; SECURITY DEFINER to write `organizations`; auto-updates org name when `first_name` changes if `is_name_custom = false`; validates URL (https://) + name lengths (2-100 chars) |
-| `update_my_organization_name(p_name)` | VOLATILE | **DEFINER** | Sets org name and locks auto-naming (`is_name_custom = true`); validates name 2-100 chars |
-| `get_app_settings()` | STABLE | INVOKER | Returns global app settings as `TABLE(key text, value jsonb, description text)` — audit fields and `is_public`/`value_type` columns excluded; requires authenticated |
-| `get_public_app_settings()` | STABLE | INVOKER | Returns public settings (`is_public = true`) as `TABLE(key text, value jsonb, description text)`; granted to anon + authenticated |
-| `upsert_app_setting(key, value, description, value_type, is_public)` | VOLATILE | **DEFINER** | Inserts or updates a global setting; accepts `p_value_type` and `p_is_public` params; validates key format; ON CONFLICT clears `deleted_at`/`deleted_by` to resurrect soft-deleted settings; app-admin-only via explicit `is_admin()` check |
-| `get_organization_members(org_id, page, search)` | STABLE | **DEFINER** | Paginated org member list with `org_role` per member; SECURITY DEFINER required — cross-org guard: caller's `get_my_organization_id()` must equal `p_org_id` before `is_org_admin()` check; filters out deactivated profiles (`deactivated_at IS NULL`) and deleted profiles; `COUNT(*) OVER()` for single-query totals; reads `org_role` directly from `profiles`; escapes ILIKE wildcards |
-| `update_member_role(p_user_id, p_new_role, p_org_id)` | VOLATILE | **DEFINER** | Updates `profiles.org_role` for a member within an org; cross-org guard: caller's `get_my_organization_id()` must equal `p_org_id`; owner-only restriction for assigning/changing the `owner` role; last-owner guard prevents orphaning org; org-admin-only | `supabase/migrations/20260328174637_simplify_roles.sql` |
-| `log_event(level, source, message, context)` | VOLATILE | **DEFINER** | Inserts structured log entry bypassing RLS |
+| Function                                                             | Type     | Auth        | Purpose                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------------------------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `get_my_profile()`                                                   | STABLE   | INVOKER     | Returns current user profile + `organization_name` (LEFT JOIN organizations) + `app_role` and `org_role` directly from `profiles`; raises `28000` if unauthenticated                                                                                                                                                                                                                        |
+| `update_my_profile(...)`                                             | VOLATILE | **DEFINER** | Updates own profile; SECURITY DEFINER to write `organizations`; auto-updates org name when `first_name` changes if `is_name_custom = false`; validates URL (https://) + name lengths (2-100 chars)                                                                                                                                                                                          |
+| `update_my_organization_name(p_name)`                                | VOLATILE | **DEFINER** | Sets org name and locks auto-naming (`is_name_custom = true`); validates name 2-100 chars                                                                                                                                                                                                                                                                                                   |
+| `get_app_settings()`                                                 | STABLE   | INVOKER     | Returns global app settings as `TABLE(key text, value jsonb, description text)` — audit fields and `is_public`/`value_type` columns excluded; requires authenticated                                                                                                                                                                                                                        |
+| `get_public_app_settings()`                                          | STABLE   | INVOKER     | Returns public settings (`is_public = true`) as `TABLE(key text, value jsonb, description text)`; granted to anon + authenticated                                                                                                                                                                                                                                                           |
+| `upsert_app_setting(key, value, description, value_type, is_public)` | VOLATILE | **DEFINER** | Inserts or updates a global setting; accepts `p_value_type` and `p_is_public` params; validates key format; ON CONFLICT clears `deleted_at`/`deleted_by` to resurrect soft-deleted settings; app-admin-only via explicit `is_admin()` check                                                                                                                                                 |
+| `get_organization_members(org_id, page, search)`                     | STABLE   | **DEFINER** | Paginated org member list with `org_role` per member; SECURITY DEFINER required — cross-org guard: caller's `get_my_organization_id()` must equal `p_org_id` before `is_org_admin()` check; filters out deactivated profiles (`deactivated_at IS NULL`) and deleted profiles; `COUNT(*) OVER()` for single-query totals; reads `org_role` directly from `profiles`; escapes ILIKE wildcards |
+| `update_member_role(p_user_id, p_new_role, p_org_id)`                | VOLATILE | **DEFINER** | Updates `profiles.org_role` for a member within an org; cross-org guard: caller's `get_my_organization_id()` must equal `p_org_id`; owner-only restriction for assigning/changing the `owner` role; last-owner guard prevents orphaning org; org-admin-only                                                                                                                                 | `supabase/migrations/20260328174637_simplify_roles.sql` |
+| `log_event(level, source, message, context)`                         | VOLATILE | **DEFINER** | Inserts structured log entry bypassing RLS                                                                                                                                                                                                                                                                                                                                                  |
 
 `log_event` is SECURITY DEFINER because `system_logs` has no INSERT policy — all writes must go through this function. It is granted to `service_role` only — the `authenticated` grant was revoked to prevent arbitrary users from injecting log entries. Input validation: level must be one of `error`/`warn`/`info`/`debug`; source truncated to 255 chars, message to 4 096 chars, context rejected if >64 KB.
 
@@ -139,8 +141,8 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent sea
 
 ### Pending (P1)
 
-| Function | Purpose |
-|----------|---------|
+| Function                            | Purpose                                                       |
+| ----------------------------------- | ------------------------------------------------------------- |
 | `track_event(event_type, metadata)` | Inserts into `system_events`, capturing `auth.uid()` as actor |
 
 ---
@@ -151,11 +153,11 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent sea
 
 All three helpers are `STABLE SECURITY DEFINER` with restricted `search_path` for query-planner caching and injection prevention.
 
-| Function | Returns | Purpose |
-|----------|---------|---------|
-| `get_my_organization_id()` | `uuid` | Reads `profiles.organization_id` for the current user — used in RLS policies for org isolation |
-| `is_admin()` | `boolean` | Checks if current user has app-level admin role (`profiles.app_role = 'admin'`) — used for admin-only policies on global tables (app_settings, system_logs) |
-| `is_org_admin(p_org_id)` | `boolean` | Checks if current user has `admin` or `owner` org-level role in the given organization (reads `profiles.org_role` directly — no join required) — used for org-scoped admin policies |
+| Function                   | Returns   | Purpose                                                                                                                                                                             |
+| -------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_my_organization_id()` | `uuid`    | Reads `profiles.organization_id` for the current user — used in RLS policies for org isolation                                                                                      |
+| `is_admin()`               | `boolean` | Checks if current user has app-level admin role (`profiles.app_role = 'admin'`) — used for admin-only policies on global tables (app_settings, system_logs)                         |
+| `is_org_admin(p_org_id)`   | `boolean` | Checks if current user has `admin` or `owner` org-level role in the given organization (reads `profiles.org_role` directly — no join required) — used for org-scoped admin policies |
 
 ### FORCE ROW LEVEL SECURITY
 
@@ -183,12 +185,12 @@ Business logic in an INSERT policy must also appear in the corresponding UPDATE 
 
 ### RLS policy summary
 
-| Table | SELECT | INSERT | UPDATE | DELETE |
-|-------|--------|--------|--------|--------|
-| `profiles` | Own profile OR same-org members (org must be non-NULL) | None (trigger-created) | Own profile only (non-deleted) | None (soft delete) |
-| `organizations` | Own org only | None (future feature) | Org admins only | None (soft delete) |
-| `app_settings` | Two policies: `app_settings_select_public` (anon+authenticated, `is_public=true`) and `app_settings_select_admin` (authenticated, `is_admin()`) | App admin only | App admin only | None (soft delete) |
-| `system_logs` | App admin only | None (via `log_event()` RPC) | None | None |
+| Table           | SELECT                                                                                                                                          | INSERT                       | UPDATE                         | DELETE             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------ | ------------------ |
+| `profiles`      | Own profile OR same-org members (org must be non-NULL)                                                                                          | None (trigger-created)       | Own profile only (non-deleted) | None (soft delete) |
+| `organizations` | Own org only                                                                                                                                    | None (future feature)        | Org admins only                | None (soft delete) |
+| `app_settings`  | Two policies: `app_settings_select_public` (anon+authenticated, `is_public=true`) and `app_settings_select_admin` (authenticated, `is_admin()`) | App admin only               | App admin only                 | None (soft delete) |
+| `system_logs`   | App admin only                                                                                                                                  | None (via `log_event()` RPC) | None                           | None               |
 
 ### Soft delete in SELECT policies
 
@@ -204,11 +206,11 @@ The multi-tenant-in-P0 decision is documented in `docs/decisions/0003-multi-tena
 
 Three-table pattern for different logging concerns:
 
-| Table | Purpose | Retention | Status | Schema notes |
-|-------|---------|-----------|--------|--------------|
-| `system_logs` | Server-side debugging (errors, warnings, info) | 90 days | Shipped (P0) | `bigint` identity PK, `level` CHECK, `source`, `message`, `context jsonb`, `created_at` |
-| `system_events` | Analytics-grade immutable event log | 1 year | Pending (P1) | See schema below |
-| `audit_log` | Compliance-grade change log with old/new data | 3 years | Pending (P1) | See schema below |
+| Table           | Purpose                                        | Retention | Status       | Schema notes                                                                            |
+| --------------- | ---------------------------------------------- | --------- | ------------ | --------------------------------------------------------------------------------------- |
+| `system_logs`   | Server-side debugging (errors, warnings, info) | 90 days   | Shipped (P0) | `bigint` identity PK, `level` CHECK, `source`, `message`, `context jsonb`, `created_at` |
+| `system_events` | Analytics-grade immutable event log            | 1 year    | Pending (P1) | See schema below                                                                        |
+| `audit_log`     | Compliance-grade change log with old/new data  | 3 years   | Pending (P1) | See schema below                                                                        |
 
 ### P1 pending schemas
 
@@ -260,6 +262,7 @@ Lessons from production and from this implementation:
 **DROP policy before DROP function** — if a function is used inside a policy's USING/WITH CHECK clause, you must drop the policy first. Dropping the function while the policy references it will fail.
 
 **SECURITY DEFINER rules:**
+
 - Always set `search_path` explicitly — SECURITY DEFINER functions inherit the caller's schema, making them vulnerable to injection.
 - Add an explicit authorization check at the top of the function body (e.g., `IF NOT public.is_admin() THEN RAISE ...`). Don't rely on RLS to enforce auth inside SECURITY DEFINER — it's bypassed.
 
@@ -270,6 +273,7 @@ Lessons from production and from this implementation:
 **DROP before CREATE OR REPLACE when return type changes** — `CREATE OR REPLACE FUNCTION` cannot change a function's return type. If a return type changes, drop the function first (and any dependent policies).
 
 **Primary key strategy** — Default: `uuid PRIMARY KEY DEFAULT gen_random_uuid()`. Exception: `bigint GENERATED ALWAYS AS IDENTITY` only for tables meeting ALL of:
+
 - Never exposed via API
 - No FK references to them
 - High-volume append-only writes
@@ -286,10 +290,10 @@ These settings differ from Supabase defaults and must be applied to every new pr
 
 Supabase requires email confirmation by default. Blueprint disables it so users are logged in immediately after signup.
 
-| Setting | Supabase default | Blueprint |
-|---------|-----------------|-----------|
-| `enable_confirmations` | `true` | **`false`** |
-| `double_confirm_changes` | `true` | **`false`** |
+| Setting                  | Supabase default | Blueprint   |
+| ------------------------ | ---------------- | ----------- |
+| `enable_confirmations`   | `true`           | **`false`** |
+| `double_confirm_changes` | `true`           | **`false`** |
 
 - `config.toml` already ships with these values — applies to local dev automatically.
 - **Production:** Set in Dashboard → Authentication → Settings → Email Auth, or via Management API: `PATCH /v1/projects/{id}/config/auth` with `mailer_autoconfirm: true, mailer_secure_email_change_enabled: false`.
@@ -297,10 +301,10 @@ Supabase requires email confirmation by default. Blueprint disables it so users 
 
 ### Password Requirements
 
-| Setting | Supabase default | Blueprint |
-|---------|-----------------|-----------|
-| Minimum length | 6 chars | **8 chars** |
-| Complexity | None | **Lowercase + uppercase + digits** (`lower_upper_letters_digits`) |
+| Setting        | Supabase default | Blueprint                                                         |
+| -------------- | ---------------- | ----------------------------------------------------------------- |
+| Minimum length | 6 chars          | **8 chars**                                                       |
+| Complexity     | None             | **Lowercase + uppercase + digits** (`lower_upper_letters_digits`) |
 
 - `config.toml` ships with `minimum_password_length = 8` and `password_requirements = "lower_upper_letters_digits"`.
 - Frontend validation mirrors these rules in `components/sign-up-form.tsx` and `components/update-password-form.tsx`.
@@ -329,12 +333,12 @@ Supabase Storage provides S3-compatible file storage managed via `storage.bucket
 
 Migration: `supabase/migrations/20260316045508_avatar_storage.sql`
 
-| Setting | Value |
-|---------|-------|
-| Bucket name | `avatars` |
-| Access | Public (files served without auth token) |
-| Max file size | 5 MB |
-| Allowed MIME types | `image/*` |
+| Setting            | Value                                    |
+| ------------------ | ---------------------------------------- |
+| Bucket name        | `avatars`                                |
+| Access             | Public (files served without auth token) |
+| Max file size      | 5 MB                                     |
+| Allowed MIME types | `image/*`                                |
 
 #### File path pattern
 
@@ -342,12 +346,12 @@ Migration: `supabase/migrations/20260316045508_avatar_storage.sql`
 
 #### RLS Policies
 
-| Policy | Operation | Target | Rule |
-|--------|-----------|--------|------|
-| `avatars_select` | SELECT | `public` | All authenticated users can read (bucket is public) |
-| `avatars_insert` | INSERT | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
-| `avatars_update` | UPDATE | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
-| `avatars_delete` | DELETE | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
+| Policy           | Operation | Target          | Rule                                                       |
+| ---------------- | --------- | --------------- | ---------------------------------------------------------- |
+| `avatars_select` | SELECT    | `public`        | All authenticated users can read (bucket is public)        |
+| `avatars_insert` | INSERT    | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
+| `avatars_update` | UPDATE    | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
+| `avatars_delete` | DELETE    | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
 
 **`removeAvatar` is a no-op by design:** The file is never deleted from storage. Only `avatar_url` is cleared via `update_my_profile()` RPC. This prevents accidental data loss and avoids re-upload on accidental removal.
 
@@ -357,11 +361,11 @@ See `lib/storage/avatars.ts` — `uploadAvatar()`, `removeAvatar()`, `getAvatarP
 
 ### 9.2 Future Buckets
 
-| Bucket | Purpose | Access | Phase | Status |
-|--------|---------|--------|-------|--------|
-| `avatars` | User profile photos | Public | P0 | Shipped |
-| `user-documents` | Private user uploads (PDFs, images) | Private | TBD | Planned |
-| `exports` | Data export files (CSV, JSON) | Private | TBD | Planned |
+| Bucket           | Purpose                             | Access  | Phase | Status  |
+| ---------------- | ----------------------------------- | ------- | ----- | ------- |
+| `avatars`        | User profile photos                 | Public  | P0    | Shipped |
+| `user-documents` | Private user uploads (PDFs, images) | Private | TBD   | Planned |
+| `exports`        | Data export files (CSV, JSON)       | Private | TBD   | Planned |
 
 For implementation patterns (signed URLs, resumable uploads, image transforms), see `agent-os/standards/supabase/storage-and-images.md`.
 
@@ -378,21 +382,21 @@ Steps to get a project forked from this blueprint running end-to-end:
    - Hosted: `supabase link --project-ref <ref>`
 4. Copy `.env.example` to `.env.local` and fill in values from `supabase status`
 5. Reset DB with migrations + seed: `pnpm supabase:reset`
-6. Test users are auto-seeded (3 users): `admin@test.com` / `Password123!` (app_role: admin, org_role: owner, Org 1), `member@test.com` / `Password123!` (app_role: standard, org_role: owner, Org 2), `dev@test.com` / `Password123!` (app_role: standard, org_role: member, Org 1)
+6. Test users are auto-seeded (3 users): `admin@test.com` / `Password123!` (app_role: admin, org_role: owner, Northwind), `owner@test.com` / `Password123!` (app_role: standard, org_role: owner, Acme), `member@test.com` / `Password123!` (app_role: standard, org_role: member, Northwind)
 7. Generate TypeScript types: `pnpm supabase gen types typescript --local > types/supabase.ts`
 8. Configure auth URLs in Supabase dashboard: Site URL + Redirect URLs for your env
-9. *(Optional)* Configure PostHog: add `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` to `.env.local`. Not required to run the app; DB logging works without it. See [ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md).
+9. _(Optional)_ Configure PostHog: add `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` to `.env.local`. Not required to run the app; DB logging works without it. See [ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md).
 10. Start dev server: `pnpm dev`
 
 ---
 
 ## 11. Environment Strategy
 
-| Environment | Supabase | Purpose | Reset safe? |
-|-------------|----------|---------|-------------|
-| Local | Docker (`supabase start`) | Development, migration authoring, local testing | Yes — `supabase db reset` destroys and recreates |
-| Preview | Hosted (staging project) | Integration testing, client demos, CI branch deploys | Caution — real hosted instance, coordinate with team |
-| Production | Hosted (prod project) | Live traffic | Never reset — run additive migrations only |
+| Environment | Supabase                  | Purpose                                              | Reset safe?                                          |
+| ----------- | ------------------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| Local       | Docker (`supabase start`) | Development, migration authoring, local testing      | Yes — `supabase db reset` destroys and recreates     |
+| Preview     | Hosted (staging project)  | Integration testing, client demos, CI branch deploys | Caution — real hosted instance, coordinate with team |
+| Production  | Hosted (prod project)     | Live traffic                                         | Never reset — run additive migrations only           |
 
 **Local workflow:** Author migrations as `.sql` files in `supabase/migrations/`. Run `supabase db reset` to apply from scratch. Studio at http://127.0.0.1:54323, Inbucket (email) at http://127.0.0.1:54324.
 

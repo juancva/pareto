@@ -31,12 +31,12 @@ Note: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the new name for the legacy `NEX
 
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| `pnpm install` | Install dependencies |
-| `pnpm dev` | Start dev server (port 3000) |
-| `pnpm build` | Production build |
-| `pnpm lint` | Run ESLint |
+| Command        | Description                  |
+| -------------- | ---------------------------- |
+| `pnpm install` | Install dependencies         |
+| `pnpm dev`     | Start dev server (port 3000) |
+| `pnpm build`   | Production build             |
+| `pnpm lint`    | Run ESLint                   |
 
 ## shadcn/ui
 
@@ -68,6 +68,7 @@ pnpm dev
 ```
 
 Local services:
+
 - **API:** http://127.0.0.1:54321
 - **Studio:** http://127.0.0.1:54323
 - **Inbucket (email):** http://127.0.0.1:54324
@@ -101,6 +102,7 @@ pnpm supabase:gen:types
 ```
 
 **Migration rules:**
+
 - Every migration must include both UP (create) and DOWN (rollback) sections as SQL comments
 - Migrations are additive by default -- `DROP`, `DELETE`, `ALTER COLUMN TYPE` require explicit authorization
 - Always run `pnpm supabase:gen:types` after schema changes to keep `types/database.types.ts` in sync
@@ -108,12 +110,13 @@ pnpm supabase:gen:types
 
 ### Test Users (auto-seeded)
 
-`supabase db reset` automatically seeds 2 test users via `supabase/seed.sql`:
+`supabase db reset` automatically seeds 3 test users via `supabase/seed.sql`:
 
-| Email | Password | Global Role | Org Role | Organization |
-|-------|----------|-------------|----------|--------------|
-| admin@test.com | Password123! | admin | owner | Blueprint Dev |
-| member@test.com | Password123! | standard | member | Blueprint Dev |
+| Email           | Password     | app_role | org_role | Organization |
+| --------------- | ------------ | -------- | -------- | ------------ |
+| admin@test.com  | Password123! | admin    | owner    | Northwind    |
+| owner@test.com  | Password123! | standard | owner    | Acme         |
+| member@test.com | Password123! | standard | member   | Northwind    |
 
 No manual setup needed. Data persists across `supabase stop` / `supabase start` cycles (volumes are preserved). Only `supabase db reset` recreates from scratch.
 
@@ -125,13 +128,14 @@ Three-level hierarchy: `main` ← `dev` ← `feat/*`
 main (ultra-clean, forkable)  ←── squash ──  dev (functional features)  ←── merge ──  feat/*
 ```
 
-| Branch | Purpose | Rules |
-|--------|---------|-------|
-| `main` | Forkable boilerplate | Never commit directly. Only receives squash merges from `dev`. |
-| `dev` | Integration / staging | Receives functional features via merge from `feat/*` after quality gates pass. |
-| `feat/*` | Active development | One branch per plan task or feature. Free commits. |
+| Branch   | Purpose               | Rules                                                                          |
+| -------- | --------------------- | ------------------------------------------------------------------------------ |
+| `main`   | Forkable boilerplate  | Never commit directly. Only receives squash merges from `dev`.                 |
+| `dev`    | Integration / staging | Receives functional features via merge from `feat/*` after quality gates pass. |
+| `feat/*` | Active development    | One branch per plan task or feature. Free commits.                             |
 
 **Naming convention:**
+
 ```bash
 feat/schema-foundation
 feat/testing-logging-routes
@@ -140,6 +144,7 @@ chore/update-dependencies
 ```
 
 **Merge rules:**
+
 - `feat/*` → `dev`: `git merge` (preserves commit history in dev) — **only after quality gates:**
   1. `npx tsc --noEmit && pnpm lint` — 0 errores
   2. `/deslop` — remover slop de AI
@@ -150,6 +155,7 @@ chore/update-dependencies
 - See `scripts/squash-to-main.sh` for the automated workflow
 
 **Creating a new feature branch:**
+
 ```bash
 git checkout dev
 git checkout -b feat/my-feature

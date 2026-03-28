@@ -6,7 +6,7 @@ database:
   cursor-pagination:
     description: "Keyset (cursor) for feeds/APIs, offset for page-number UIs — decision table, compound sort OR pattern, opaque cursors, bidirectional navigation, performance benchmarks"
   column-ordering:
-    description: "Column group order: PK → FKs → required → optional → audit fields last. Column tetris for high-volume tables."
+    description: "Semantic column grouping: PK, identity, relationships+context, status, optional, lifecycle, audit last. FKs go with their context, not in a separate group."
   batch-operation-limits:
     description: "Cap DELETE/INSERT at 2000 rows per batch to avoid locks and timeouts"
   column-type-decisions:

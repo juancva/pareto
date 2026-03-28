@@ -8,8 +8,8 @@
 
 INSERT INTO organizations (id, name, slug, is_name_custom)
 VALUES
-  ('00000000-0000-0000-0000-000000000001', 'Blueprint Dev', 'blueprint-dev', true),
-  ('00000000-0000-0000-0000-000000000002', 'Member Org', 'member-org', true)
+  ('00000000-0000-0000-0000-000000000001', 'Northwind', 'northwind', true),
+  ('00000000-0000-0000-0000-000000000002', 'Acme', 'acme', true)
 ON CONFLICT (slug) DO NOTHING;
 
 -- ===== 2. DEFAULT APP SETTINGS (global) =====
@@ -24,10 +24,10 @@ ON CONFLICT (key) DO NOTHING;
 -- WARNING: Direct auth.users inserts depend on Supabase internal schema.
 -- Check compatibility after CLI version upgrades.
 --
--- Credentials:
---   admin@test.com  / Password123!  (app_role: admin,    org_role: owner  in Org 1)
---   member@test.com / Password123!  (app_role: standard, org_role: owner  in Org 2)
---   dev@test.com    / Password123!  (app_role: standard, org_role: member in Org 1)
+-- UUID mapping:
+--   ...0010 = admin@test.com  (app_role: admin,    org_role: owner  in Northwind)
+--   ...0011 = owner@test.com  (app_role: standard, org_role: owner  in Acme)
+--   ...0012 = member@test.com (app_role: standard, org_role: member in Northwind)
 
 -- Disable all triggers (auto_create_profile + audit triggers) during seed
 SET session_replication_role = 'replica';
@@ -53,7 +53,7 @@ VALUES
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Admin", "last_name": "Test"}'::jsonb,
+    '{"first_name": "App Admin", "last_name": "Test"}'::jsonb,
     'authenticated', 'authenticated',
     now(), now(),
     '', '',
@@ -66,11 +66,11 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000011',
     '00000000-0000-0000-0000-000000000000',
-    'member@test.com',
+    'owner@test.com',
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Member", "last_name": "Test"}'::jsonb,
+    '{"first_name": "Standard Org Owner", "last_name": "Test"}'::jsonb,
     'authenticated', 'authenticated',
     now(), now(),
     '', '',
@@ -83,11 +83,11 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000012',
     '00000000-0000-0000-0000-000000000000',
-    'dev@test.com',
+    'member@test.com',
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Dev", "last_name": "Test"}'::jsonb,
+    '{"first_name": "Standard Org Member", "last_name": "Test"}'::jsonb,
     'authenticated', 'authenticated',
     now(), now(),
     '', '',
@@ -115,36 +115,39 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000011',
     '00000000-0000-0000-0000-000000000011',
-    '{"sub": "00000000-0000-0000-0000-000000000011", "email": "member@test.com"}'::jsonb,
+    '{"sub": "00000000-0000-0000-0000-000000000011", "email": "owner@test.com"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000011',
     now(), now(), now()
   ),
   (
     '00000000-0000-0000-0000-000000000012',
     '00000000-0000-0000-0000-000000000012',
-    '{"sub": "00000000-0000-0000-0000-000000000012", "email": "dev@test.com"}'::jsonb,
+    '{"sub": "00000000-0000-0000-0000-000000000012", "email": "member@test.com"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000012',
     now(), now(), now()
   )
 ON CONFLICT (id) DO NOTHING;
 
--- 3c. Insert profiles
-INSERT INTO profiles (id, organization_id, email, first_name, last_name, app_role, org_role)
+-- 3c. Insert profiles (column order matches semantic grouping)
+INSERT INTO profiles (
+  id, email, first_name, last_name, app_role,
+  organization_id, org_role
+)
 VALUES
   (
     '00000000-0000-0000-0000-000000000010',
-    '00000000-0000-0000-0000-000000000001',
-    'admin@test.com', 'Admin', 'Test', 'admin', 'owner'
+    'admin@test.com', 'App Admin', 'Test', 'admin',
+    '00000000-0000-0000-0000-000000000001', 'owner'
   ),
   (
     '00000000-0000-0000-0000-000000000011',
-    '00000000-0000-0000-0000-000000000002',
-    'member@test.com', 'Member', 'Test', 'standard', 'owner'
+    'owner@test.com', 'Standard Org Owner', 'Test', 'standard',
+    '00000000-0000-0000-0000-000000000002', 'owner'
   ),
   (
     '00000000-0000-0000-0000-000000000012',
-    '00000000-0000-0000-0000-000000000001',
-    'dev@test.com', 'Dev', 'Test', 'standard', 'member'
+    'member@test.com', 'Standard Org Member', 'Test', 'standard',
+    '00000000-0000-0000-0000-000000000001', 'member'
   )
 ON CONFLICT (id) DO NOTHING;
 
