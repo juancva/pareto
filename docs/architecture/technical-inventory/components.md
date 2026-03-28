@@ -85,8 +85,9 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 
 | File | Type | Description |
 |------|------|-------------|
-| `app/error.tsx` | Client | Root error boundary. Calls `reportError()` and renders `<ErrorState>` with retry. |
-| `app/account/error.tsx` | Client | Account route error boundary. Calls `reportError()` and renders `<ErrorState>` with account-specific copy. |
+| `app/error.tsx` | Client | Root error boundary. Uses `useReportBoundaryError` hook and renders `<ErrorState>` with retry. |
+| `app/account/error.tsx` | Client | Account route error boundary. Uses `useReportBoundaryError` hook and renders `<ErrorState>` with account-specific copy. |
+| `app/(auth)/error/page.tsx` | Server | Auth error page. Maps raw error codes to user-friendly messages via `ERROR_MESSAGES` map. Renders `<ErrorState>` with "Back to login" link. |
 
 ## Layout Components
 

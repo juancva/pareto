@@ -25,6 +25,12 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 | `handleAuthError(err)` | utility | Handles `unknown` errors from auth catch blocks; delegates to `toAuthError` if the error is an `AuthError`, otherwise reports via `reportError()` and returns `FALLBACK_MESSAGE`; used in all four auth form components | `lib/supabase/errors.ts` |
 | `FALLBACK_MESSAGE` | constant | Exported fallback string `"Something went wrong. Please try again."` used by error helpers when no specific message applies | `lib/supabase/errors.ts` |
 
+## Error Boundary Hooks
+
+| Hook | Type | Description | File |
+|------|------|-------------|------|
+| `useReportBoundaryError(error)` | side-effect | Reports error boundary errors to observability via `reportError()`. Use in every `error.tsx` file. | `lib/hooks/use-report-boundary-error.ts` |
+
 ## Hooks (P0 — Shipped)
 
 | Hook | Type | Calls | Description | File |

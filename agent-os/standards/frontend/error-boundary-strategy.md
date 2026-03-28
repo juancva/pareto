@@ -33,11 +33,31 @@ Error boundaries prevent one broken component from crashing the entire page.
 </ErrorBoundary>
 ```
 
+## Blueprint Pattern
+
+In Next.js App Router, route-level boundaries use `error.tsx` files (default export, `"use client"`). Blueprint provides:
+
+- **`ErrorState`** (`components/error-state.tsx`): reusable Alert-based error display with title, description, and optional retry button. Pure presentational.
+- **`useReportBoundaryError(error)`** (`lib/hooks/use-report-boundary-error.ts`): reports errors to observability. Use in every `error.tsx` file to avoid duplicating the `useEffect` + `reportError` pattern.
+- **`PASSWORD_RULES`** pattern: shared validation rules consumed by both validator and UI (SSoT for error-related logic).
+
+```tsx
+// Every error.tsx follows this pattern:
+"use client";
+import { useReportBoundaryError } from "@/lib/hooks/use-report-boundary-error";
+import { ErrorState } from "@/components/error-state";
+
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useReportBoundaryError(error);
+  return <ErrorState onRetry={reset} />;
+}
+```
+
 ## Rules
 
 - Every app needs at least a route-level boundary (Level 1)
 - Sections that fetch their own data independently → wrap in Level 2
 - `React.lazy()` imports should always be wrapped in both `Suspense` + `ErrorBoundary`
-- Always log errors: `componentDidCatch` or `onError` prop → console + error service
-- Never show raw error messages to users — show friendly fallback UI
+- Always log errors via `useReportBoundaryError` hook (never `console.error` directly)
+- Never show raw error messages to users — show friendly fallback UI via `ErrorState`
 - Pair with `react-error-boundary` library (provides `useErrorBoundary` hook for imperative reset)
