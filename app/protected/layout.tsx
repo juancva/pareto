@@ -12,7 +12,7 @@ export default function ProtectedLayout({
   return (
     <div className="min-h-screen flex flex-col items-center">
       <header className="w-full flex justify-center border-b border-b-foreground/10 h-16">
-        <nav className="w-full max-w-5xl flex justify-between items-center p-3 px-5 text-sm">
+        <nav aria-label="Main" className="w-full max-w-5xl flex justify-between items-center p-3 px-5 text-sm">
           <div className="flex gap-5 items-center font-semibold">
             <Link href={"/"}>Blueprint</Link>
           </div>

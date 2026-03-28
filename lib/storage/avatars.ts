@@ -18,6 +18,10 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
     fileType: "image/webp",
   });
 
+  if (compressed.size === 0) {
+    throw new Error("Image compression produced an empty file");
+  }
+
   const { error } = await supabase.storage
     .from(BUCKET)
     .upload(`${userId}/avatar.webp`, compressed, {

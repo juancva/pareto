@@ -180,7 +180,9 @@ export function ProfileForm({
           ref={fileInputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif"
-          className="hidden"
+          aria-label="Upload profile photo"
+          className="sr-only"
+          tabIndex={-1}
           onChange={handleAvatarUpload}
         />
       </div>

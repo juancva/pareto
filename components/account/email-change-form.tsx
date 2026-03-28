@@ -33,6 +33,11 @@ export function EmailChangeForm({ currentEmail }: EmailChangeFormProps) {
       return;
     }
 
+    if (parsed.data === currentEmail) {
+      setError("New email must be different from your current address");
+      return;
+    }
+
     setIsLoading(true);
     try {
       const supabase = createClient();
@@ -61,7 +66,7 @@ export function EmailChangeForm({ currentEmail }: EmailChangeFormProps) {
         <Button
           variant="ghost"
           size="sm"
-          className="mt-3 px-0 text-muted-foreground"
+          className="mt-3 px-0"
           onClick={() => setConfirmedEmail(null)}
         >
           Change a different address

@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import { reportError } from "@/lib/observability";
+import { useReportBoundaryError } from "@/lib/hooks/use-report-boundary-error";
 import { ErrorState } from "@/components/error-state";
 
 export default function Error({
@@ -11,9 +10,7 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {
-    reportError(error, { source: "error-boundary", digest: error.digest });
-  }, [error]);
+  useReportBoundaryError(error);
 
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center">

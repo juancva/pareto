@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
-import { validatePassword } from "@/lib/auth/validate-password";
+import { validatePassword, PASSWORD_RULES } from "@/lib/auth/validate-password";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,12 +15,10 @@ export function PasswordForm() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const strengthRules = [
-    { label: "At least 8 characters", met: newPassword.length >= 8 },
-    { label: "Uppercase letter", met: /[A-Z]/.test(newPassword) },
-    { label: "Lowercase letter", met: /[a-z]/.test(newPassword) },
-    { label: "Number", met: /[0-9]/.test(newPassword) },
-  ];
+  const strengthRules = PASSWORD_RULES.map((rule) => ({
+    label: rule.label,
+    met: rule.regex.test(newPassword),
+  }));
   const strengthScore = strengthRules.filter((r) => r.met).length;
   const strengthLabel =
     strengthScore === 0
@@ -93,7 +91,7 @@ export function PasswordForm() {
           autoComplete="new-password"
           aria-invalid={!!error}
           aria-describedby={[
-            newPassword.length > 0 ? "password-strength" : null,
+            newPassword.length > 0 && strengthLabel ? "password-strength" : null,
             error ? "password-error" : null,
           ].filter(Boolean).join(" ") || undefined}
           required

@@ -4,7 +4,8 @@ import { ProfileForm } from "@/components/account/profile-form";
 import { PasswordForm } from "@/components/account/password-form";
 import { EmailChangeForm } from "@/components/account/email-change-form";
 import { SessionsList } from "@/components/account/sessions-list";
-import { DangerZone } from "@/components/account/danger-zone";
+// DangerZone hidden until deactivate_my_account RPC is implemented (Phase 1D)
+// import { DangerZone } from "@/components/account/danger-zone";
 import { Separator } from "@/components/ui/separator";
 import { AccountPageSkeleton } from "@/components/account/account-page-skeleton";
 
@@ -53,14 +54,7 @@ async function AccountContent() {
         <SessionsList />
       </section>
 
-      <Separator />
-
-      <section aria-labelledby="danger-heading">
-        <h2 id="danger-heading" className="text-xl font-semibold mb-4">
-          Danger zone
-        </h2>
-        <DangerZone />
-      </section>
+      {/* DangerZone hidden until deactivate_my_account RPC is implemented (Phase 1D) */}
     </>
   );
 }

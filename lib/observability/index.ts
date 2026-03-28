@@ -80,3 +80,7 @@ export function resetUser() {
     }).catch(console.error);
   }
 }
+
+// ---------- Feature flags ----------
+
+export { getFeatureFlag, isFeatureEnabled } from "./flags";

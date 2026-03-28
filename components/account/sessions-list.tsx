@@ -82,8 +82,8 @@ export function SessionsList() {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleSignOutOthers}>
-                Sign out
+              <AlertDialogAction onClick={handleSignOutOthers} disabled={isLoading}>
+                {isLoading ? "Signing out..." : "Sign out"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
