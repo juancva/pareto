@@ -106,17 +106,16 @@ pnpm supabase:gen:types
 - Always run `pnpm supabase:gen:types` after schema changes to keep `types/database.types.ts` in sync
 - Test migrations locally with `pnpm supabase:reset` before pushing to remote
 
-### Test Users (local dev)
+### Test Users (auto-seeded)
 
-Create via Supabase Studio (http://127.0.0.1:54323) > Authentication > Users:
+`supabase db reset` automatically seeds 2 test users via `supabase/seed.sql`:
 
-| Email | Password | Role |
-|-------|----------|------|
-| admin@test.com | Password123! | admin |
-| member@test.com | Password123! | member |
-| viewer@test.com | Password123! | viewer |
+| Email | Password | Global Role | Org Role | Organization |
+|-------|----------|-------------|----------|--------------|
+| admin@test.com | Password123! | admin | owner | Blueprint Dev |
+| member@test.com | Password123! | standard | member | Blueprint Dev |
 
-Roles are assigned after Phase 1 core tables migration creates the `roles` and `user_roles` tables.
+No manual setup needed. Data persists across `supabase stop` / `supabase start` cycles (volumes are preserved). Only `supabase db reset` recreates from scratch.
 
 ## Branch Strategy
 

@@ -11,6 +11,13 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [Unreleased]
 
 ### Added
+- Test user seeding in `supabase/seed.sql`: 2 users (admin@test.com, member@test.com) auto-seeded with profiles, identities, and org roles on `db reset`
+
+### Changed
+- `scripts/dev-start.sh`: removed `--no-backup` flag from `supabase stop` to preserve local data across restarts
+- `supabase/config.toml`: disabled Google OAuth in base template (no credentials; aligns with ADR-0027)
+
+### Added
 - `supabase/migrations/20260318151511_org_auto_create.sql` — org auto-create on signup: `auto_create_profile()` rewritten to create org → profile → owner role in one transaction; `is_name_custom` flag on `organizations` (false = auto-updates with first_name, true = locked).
 - `update_my_organization_name(p_name)` RPC — sets org name and locks auto-naming permanently (`is_name_custom = true`); SECURITY DEFINER; validates 2–100 chars.
 - `useUpdateOrganizationName()` hook (`lib/hooks/use-profile.ts`) — mutation wrapper for `update_my_organization_name`; invalidates profile cache on success.

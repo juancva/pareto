@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-27 (Foundation cleanup: demo components removed, G1-G5 resolved, aria attributes added to all auth/account forms, Toaster mounted)
+> Last updated: 2026-03-28 (Test user seeding, data-preserving dev-start, Google OAuth disabled in base)
 
 ## What This App Does
 
@@ -31,7 +31,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | agent-os standards (95+ cross-project conventions) | Active | [`agent-os/standards/`](../../agent-os/standards/) |
 | Browser tools (Chrome DevTools MCP for debugging) | Active | `.mcp.json` |
 | `.env.example` sync hook (auto-syncs with `.env.local`) | Active | `.claude/settings.json` |
-| Supabase local development (CLI, migrations, seed, type generation) | Active | [`docs/operations-sop/local-setup.md`](../operations-sop/local-setup.md) |
+| Supabase local development (CLI, migrations, seed with 2 test users, type generation, data-preserving restarts) | Active | [`docs/operations-sop/local-setup.md`](../operations-sop/local-setup.md) |
 | Blueprint master plan (51-task, 18-phase executable spec, Phase 0+1A complete) | Active | [`agent-os/specs/blueprint-master/plan.md`](../../agent-os/specs/blueprint-master/plan.md) |
 | Core DB tables (organizations, profiles, roles, user_roles, app_settings) | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
 | Organization-scoped RLS with two-tier role system | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md) |
