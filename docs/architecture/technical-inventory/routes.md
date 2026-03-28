@@ -12,38 +12,40 @@ TECH:
 
 ## Pages
 
-| Route | File | Auth Required | Description |
-|-------|------|---------------|-------------|
-| `/` | `app/page.tsx` | No | Minimal landing page placeholder (boilerplate starting point for fork customization) |
-| `/login` | `app/(auth)/login/page.tsx` | No | Renders `<LoginForm />` |
-| `/sign-up` | `app/(auth)/sign-up/page.tsx` | No | Renders `<SignUpForm />` |
-| `/sign-up-success` | `app/(auth)/sign-up-success/page.tsx` | No | Post-signup confirmation message (check email) |
-| `/forgot-password` | `app/(auth)/forgot-password/page.tsx` | No | Renders `<ForgotPasswordForm />` |
-| `/update-password` | `app/(auth)/update-password/page.tsx` | No | Renders `<UpdatePasswordForm />` (accessed via email link) |
-| `/error` | `app/(auth)/error/page.tsx` | No | Auth error display page (distinct from root `app/error.tsx` error boundary) |
-| `/logout` | `app/(auth)/logout/page.tsx` | No | Signs out user via `performLogout()` and redirects to `/login` |
-| `/protected` | `app/protected/page.tsx` | Yes | Minimal authenticated dashboard placeholder. Shows welcome message. Metadata: "Dashboard". Starting point for fork customization. |
-| `/account` | `app/account/page.tsx` | Yes | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireActiveUser()` (DB round-trip for deactivation check). |
+| Route              | File                                  | Auth Required | Description                                                                                                                                                                                |
+| ------------------ | ------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                | `app/page.tsx`                        | No            | Minimal landing page placeholder (boilerplate starting point for fork customization)                                                                                                       |
+| `/login`           | `app/(auth)/login/page.tsx`           | No            | Renders `<LoginForm />`                                                                                                                                                                    |
+| `/sign-up`         | `app/(auth)/sign-up/page.tsx`         | No            | Renders `<SignUpForm />`                                                                                                                                                                   |
+| `/sign-up-success` | `app/(auth)/sign-up-success/page.tsx` | No            | Post-signup confirmation message (check email)                                                                                                                                             |
+| `/forgot-password` | `app/(auth)/forgot-password/page.tsx` | No            | Renders `<ForgotPasswordForm />`                                                                                                                                                           |
+| `/update-password` | `app/(auth)/update-password/page.tsx` | No            | Renders `<UpdatePasswordForm />` (accessed via email link)                                                                                                                                 |
+| `/error`           | `app/(auth)/error/page.tsx`           | No            | Auth error display page (distinct from root `app/error.tsx` error boundary)                                                                                                                |
+| `/logout`          | `app/(auth)/logout/page.tsx`          | No            | Signs out user via `performLogout()` and redirects to `/login`                                                                                                                             |
+| `/protected`       | `app/protected/page.tsx`              | Yes           | Minimal authenticated dashboard placeholder. Shows welcome message. Metadata: "Dashboard". Starting point for fork customization.                                                          |
+| `/account`         | `app/account/page.tsx`                | Yes           | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireActiveUser()` (DB round-trip for deactivation check). |
 
 ## API Routes
 
-| Route | File | Method | Auth | Description |
-|-------|------|--------|------|-------------|
-| `/confirm` | `app/(auth)/confirm/route.ts` | GET | No | OTP token verification via `verifyOtp()`. Handles email confirmation and password recovery links. Redirects to `next` param on success, `/error` on failure. |
+| Route      | File                          | Method | Auth | Description                                                                                                                                                  |
+| ---------- | ----------------------------- | ------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/confirm` | `app/(auth)/confirm/route.ts` | GET    | No   | OTP token verification via `verifyOtp()`. Handles email confirmation and password recovery links. Redirects to `next` param on success, `/error` on failure. |
 
 ## Layouts
 
-| Layout | File | Description |
-|--------|------|-------------|
-| Root | `app/layout.tsx` | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles |
-| Auth | `app/(auth)/layout.tsx` | Centered card wrapper for all auth pages (login, sign-up, forgot-password, etc.) |
-| Protected | `app/protected/layout.tsx` | Shared nav/footer for authenticated routes |
+| Layout    | File                       | Description                                                                      |
+| --------- | -------------------------- | -------------------------------------------------------------------------------- |
+| Root      | `app/layout.tsx`           | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles         |
+| Auth      | `app/(auth)/layout.tsx`    | Centered card wrapper for all auth pages (login, sign-up, forgot-password, etc.) |
+| Protected | `app/protected/layout.tsx` | Shared nav/footer for authenticated routes                                       |
 
 ## Special Next.js Files
 
-| File | Description |
-|------|-------------|
-| `app/error.tsx` | Root error boundary. Catches unhandled React errors app-wide, calls `reportError()`, and renders a recovery UI with a "Try again" button. |
+| File             | Description                                                                                                                                                                |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/error.tsx`  | Root error boundary. Catches unhandled React errors app-wide, calls `reportError()`, and renders a recovery UI with a "Try again" button.                                  |
+| `app/robots.ts`  | Returns `MetadataRoute.Robots` allowing all user agents and pointing to `/sitemap.xml`. Base URL derived from `VERCEL_URL` in production or `localhost:3000` for local.    |
+| `app/sitemap.ts` | Returns `MetadataRoute.Sitemap` with the landing page (`/`), `/login`, and `/sign-up`. Base URL derived from `VERCEL_URL`. Extend in forks as new public routes are added. |
 
 ## Middleware (Proxy Pattern)
 

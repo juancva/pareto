@@ -21,11 +21,18 @@ Four client variants for different execution contexts. See `agent-os/standards/s
 | Proxy   | `lib/supabase/proxy.ts`   | Called by `proxy.ts` middleware only. Handles session refresh via `getClaims()`, auth gate redirect (preserves `returnUrl` query param), and cookie bridging.                |
 | Service | `lib/supabase/service.ts` | Server-only. Uses `SUPABASE_SERVICE_ROLE_KEY` — bypasses RLS. Exclusively for logging RPCs and future admin tasks. Never expose to browser or client components.             |
 
+## Environment & Config
+
+| Export                       | File         | Description                                                                                                                                                                                                                                                   |
+| ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env` (validated env object) | `lib/env.ts` | t3-env schema for all env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_OBSERVABILITY_ENABLED`, server keys). Throws at startup if required vars are missing. |
+
 ## General Utilities
 
 | Function                                     | File                            | Description                                                                                                                                                                                                           |
 | -------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cn(...inputs)`                              | `lib/utils.ts`                  | Merges CSS class names via `clsx` + `tailwind-merge`. Use for conditional Tailwind classes.                                                                                                                           |
+| `PASSWORD_RULES`                             | `lib/auth/validate-password.ts` | Exported `const` array of 4 password rules (min 8 chars, uppercase, lowercase, digit) with `label` + `regex`. SSoT for both validation logic and the visual strength indicator in `PasswordForm`.                     |
 | `validatePassword(password)`                 | `lib/auth/validate-password.ts` | Returns a user-facing error string if the password fails policy (min 8 chars, uppercase, lowercase, digit), or `null` if valid. Used in sign-up and update-password forms.                                            |
 | `performLogout()`                            | `lib/auth/logout.ts`            | Signs out user via Supabase browser client. Used by `LogoutButton` and `/logout` page.                                                                                                                                |
 | `getInitials(firstName?, lastName?, email?)` | `lib/utils/initials.ts`         | Derives 1-2 char display initials with a 5-level fallback cascade: first+last initials → first 2 chars of first → first char of first → first 2 of last → first of last → first of email → "U". Used by `UserAvatar`. |
@@ -52,23 +59,26 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 
 Centralized API — all code uses these functions, never PostHog/Sentry directly.
 
-| Function                                      | File                         | Description                                                                                                           |
-| --------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `reportError(error, context?)`                | `lib/observability/index.ts` | Reports errors to PostHog (client or server). Server-side requires `context.distinctId`; falls back to `"anonymous"`. |
-| `trackEvent(name, properties?)`               | `lib/observability/index.ts` | Tracks custom events. Server-side requires `properties.distinctId` — silently no-ops if missing.                      |
-| `identifyUser(userId, traits?)`               | `lib/observability/index.ts` | Associates the current user with a distinct ID and optional trait properties.                                         |
-| `resetUser()`                                 | `lib/observability/index.ts` | Resets PostHog user identity (client-side only). Call on logout.                                                      |
-| `getFeatureFlag(flagKey)`                     | `lib/observability/flags.ts` | Client-side feature flag check. Returns `boolean \| string \| undefined`.                                             |
-| `isFeatureEnabled(flagKey)`                   | `lib/observability/flags.ts` | Client-side boolean check if flag is active.                                                                          |
-| `getFeatureFlagServer(flagKey, distinctId)`   | `lib/observability/flags.ts` | Server-side feature flag check (async).                                                                               |
-| `isFeatureEnabledServer(flagKey, distinctId)` | `lib/observability/flags.ts` | Server-side boolean check if flag is active (async).                                                                  |
+| Function                                      | File                                | Description                                                                                                                                             |
+| --------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reportError(error, context?)`                | `lib/observability/index.ts`        | Reports errors to PostHog (client or server). Server-side requires `context.distinctId`; falls back to `"anonymous"`.                                   |
+| `trackEvent(name, properties?)`               | `lib/observability/index.ts`        | Tracks custom events. Server-side requires `properties.distinctId` — silently no-ops if missing.                                                        |
+| `identifyUser(userId, traits?)`               | `lib/observability/index.ts`        | Associates the current user with a distinct ID and optional trait properties.                                                                           |
+| `resetUser()`                                 | `lib/observability/index.ts`        | Resets PostHog user identity (client-side only). Call on logout.                                                                                        |
+| `getFeatureFlag(flagKey)`                     | `lib/observability/flags.ts`        | Client-only async feature flag check; guards on `isObservabilityEnabled()` + `window`; returns `boolean \| string \| undefined`.                        |
+| `isFeatureEnabled(flagKey)`                   | `lib/observability/flags.ts`        | Client-only async boolean check if flag is active; returns `false` when observability is off.                                                           |
+| `getEnvironment()`                            | `lib/observability/environment.ts`  | Returns current deployment tier (`development` \| `preview` \| `production`) using `VERCEL_ENV` or `NODE_ENV`.                                          |
+| `isObservabilityEnabled()`                    | `lib/observability/environment.ts`  | Returns `true` in preview/production or when `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true`; `false` in localhost by default. Used to gate all PostHog calls. |
+| `getFeatureFlagServer(flagKey, distinctId)`   | `lib/observability/flags-server.ts` | Server-side async feature flag check via `posthog-node`; returns `undefined` when PostHog key is absent.                                                |
+| `isFeatureEnabledServer(flagKey, distinctId)` | `lib/observability/flags-server.ts` | Server-side async boolean check if flag is active.                                                                                                      |
 
 ### Internal Observability Files (do not import directly)
 
-| File                                  | Description                                                                                                                             |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `lib/observability/posthog-client.ts` | Returns the `posthog-js` singleton via `getPostHogClient()`. Initialization is handled by `PostHogProvider`.                            |
-| `lib/observability/posthog-server.ts` | Returns a lazily-initialized `posthog-node` singleton via `getPostHogServer()`. Returns `null` when `NEXT_PUBLIC_POSTHOG_KEY` is unset. |
+| File                                  | Description                                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/observability/posthog-client.ts` | Returns the `posthog-js` singleton via `getPostHogClient()`. Initialization is handled by `PostHogProvider`.                                |
+| `lib/observability/posthog-server.ts` | Returns a lazily-initialized `posthog-node` singleton via `getPostHogServer()`. Returns `null` when `NEXT_PUBLIC_POSTHOG_KEY` is unset.     |
+| `lib/observability/environment.ts`    | Exports `getEnvironment()` and `isObservabilityEnabled()`. Client-safe — uses `window.location.hostname` on client, `VERCEL_ENV` on server. |
 
 ## Server-Side Logging Utilities
 
