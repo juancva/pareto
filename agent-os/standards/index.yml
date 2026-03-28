@@ -73,6 +73,8 @@ frontend:
     description: "useActionState, useFormStatus, useOptimistic — React 19 form hooks"
   react-anti-patterns:
     description: "7 common AI-generated React bugs: stale closures, missing keys, effect loops, etc."
+  design-first-workflow:
+    description: "4-step UI workflow: component research, mockup, human approval, implementation. CDD approach."
   responsive-design-patterns:
     description: "Mobile-first Tailwind breakpoints, test on real devices, responsive images"
   seo-basics:
