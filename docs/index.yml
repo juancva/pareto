@@ -10,6 +10,11 @@ files:
     priority: critical
     status: active
     tech: [domain]
+  - path: product/template-capabilities.md
+    context: "Load when documenting Blueprint's value, checking if a capability exists, or comparing to alternatives. Comprehensive reference of all template capabilities with AI-verifiable counts in frontmatter."
+    priority: high
+    status: active
+    tech: [domain]
   - path: product/mission.md
     context: "Load when understanding what the product is, who it's for, and why it exists. Also accessible at agent-os/product/mission.md (symlink used by /shape-spec)."
     priority: high
@@ -91,9 +96,9 @@ files:
     status: active
     tech: [supabase]
   - path: decisions/0013-two-tier-role-system.md
-    context: "Load when discussing roles, permissions, admin checks, is_admin(), is_org_admin(), or authorization architecture."
-    priority: medium
-    status: active
+    context: "SUPERSEDED by ADR-0028. Load ADR-0028 instead for current role architecture."
+    priority: low
+    status: superseded
     tech: [supabase]
   - path: decisions/0014-system-logging-service-role-only.md
     context: "Load when modifying log_event(), system_logs RLS, or adding new log producers. ADR 0014: log_event restricted to service_role."
@@ -150,6 +155,21 @@ files:
     priority: medium
     status: active
     tech: [frontend]
+  - path: decisions/0026-ui-first-before-business-logic.md
+    context: "Load when starting UI work or deciding build order for features with both UI and logic. ADR 0026: Design-first workflow."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0027-minimal-base-installable-features.md
+    context: "Load when deciding what belongs in base template vs installable features. ADR 0027: Minimal base, features as modules."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0028-simplify-role-system-inline-org-role.md
+    context: "Load when discussing roles, permissions, app_role, org_role, or authorization architecture. Supersedes ADR-0013."
+    priority: medium
+    status: active
+    tech: [supabase]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
