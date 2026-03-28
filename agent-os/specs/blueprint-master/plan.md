@@ -1,10 +1,10 @@
 ---
 TITLE: Blueprint Master Plan
-AI_CONTEXT: Plan ejecutable con todas las fases del boilerplate Blueprint (Phases 0-4C). 51 tasks totales, 18 fases, reordenado por "qué hace el boilerplate forkable más rápido". Testing progresivo (Vitest Tier 1, E2E Tier 3, AI Testing Tier 4). Stripe y AI al final.
+AI_CONTEXT: Plan ejecutable con todas las fases del boilerplate Blueprint (Phases 0-8C). UI-first workflow (ADR-0026): backend first, then email, human QA, UI phases with design-first gates, then remaining features. Testing progresivo (Vitest Tier 1, E2E Tier 5, AI Testing Tier 6).
 TECH: [nextjs, supabase, typescript]
 ---
 
-# Blueprint Master Plan — Phases 0-4C
+# Blueprint Master Plan — Phases 0-8C
 
 ## Dependency Graph
 
@@ -15,38 +15,45 @@ Phase 0 (Dev Infra) ── BLOCKS ──> Phase 1A (Schema Foundation)
                                        |        |
                                        |        +──> Phase 1C (Essential UX)
                                        |        |        |
-                                       |        |        +──> Phase 1D (Admin + Audit)
+                                       |        |        +──> Phase 1D (Backend: Admin RPCs + Audit)
                                        |        |                 |
-                                       |        |                 +──> Phase 2A (Email + Notifications)
-                                       |        |                 |
-                                       |        |                 +──> Phase 2B (Content Management)
-                                       |        |                 |
-                                       |        |                 +──> Phase 2C (UX Polish)
-                                       |        |                 |
-                                       |        |                 +──> Phase 2D (Data I/O)
+                                       |        |                 +──> Phase 2 (Email + Notifications)
+                                       |        |                 |        |
+                                       |        |                 |        +──> Phase 3 (Human QA: 0-1D + Email)
+                                       |        |                 |                 |
+                                       |        |                 |                 +──> Phase 4A (Account/Header UI)
+                                       |        |                 |                 |
+                                       |        |                 |                 +──> Phase 4B (Admin UI)
+                                       |        |                 |                          |
+                                       |        |                 +──> Phase 5A (Content Management)
+                                       |        |                 +──> Phase 5B (UX Polish)
+                                       |        |                 +──> Phase 5C (Data I/O)
                                        |        |                          |
-                                       |        |                          +──> Phase 3A (Platform Infra)
-                                       |        |                          +──> Phase 3B (Auth Extensions)
-                                       |        |                          +──> Phase 3C (Communication)
-                                       |        |                          +──> Phase 3D (UI Library)
-                                       |        |                          +──> Phase 3E (Integrations)
-                                       |        |                          +──> Phase 3F (E2E Testing)
+                                       |        |                          +──> Phase 6A (Platform Infra)
+                                       |        |                          +──> Phase 6B (Auth Extensions)
+                                       |        |                          +──> Phase 6C (Communication)
+                                       |        |                          +──> Phase 6D (UI Library)
+                                       |        |                          +──> Phase 6E (Integrations)
+                                       |        |                          +──> Phase 6F (E2E Testing)
                                        |        |                                    |
-                                       |        |                                    +──> Phase 4A (Stripe)
-                                       |        |                                    +──> Phase 4B (AI)
-                                       |        |                                    +──> Phase 4C (AI Testing)
+                                       |        |                                    +──> Phase 7A (Stripe)
+                                       |        |                                    +──> Phase 7B (AI)
+                                       |        |                                    +──> Phase 8C (AI Testing)
 ```
 
-## Reorder Rationale (v2, 2026-03-15)
+## Reorder Rationale (v3, 2026-03-28)
 
-Original plan had 10 phases mixing unrelated concerns (Stripe + File Uploads, Communication + UX). Restructured to 16 focused phases ordered by "what makes the boilerplate forkable fastest":
+v3 restructure driven by UI-first decision (ADR-0026): backend RPCs built first, email foundational for real QA, human QA before any UI work, then design-first UI phases with mockup approval gates.
 
-1. **Tier 1 (1B-1D):** Minimum for a functional fork — Vitest setup, logging, route guards, account page, admin, audit. Unit tests enabled from Phase 1B onward.
-2. **Tier 2 (2A-2D):** Features 70%+ apps need — email, notifications, files, search, data I/O
-3. **Tier 3 (3A-3F):** Mature platform features — invitations, background jobs, auth extensions, UI library, integrations, **E2E testing** (agent-browser + Playwright)
-4. **Tier 4 (4A-4C):** Stripe, AI features, **AI-assisted testing** (TestSprite)
+1. **Tier 1 (1B-1D):** Backend foundation: Vitest, logging, route guards, account UX, admin RPCs, audit helpers. No admin UI in 1D (backend only).
+2. **Phase 2:** Email + Notifications: foundational for QA (password reset emails, welcome emails needed for real testing).
+3. **Phase 3:** Human QA of everything built in 0-1D + email. First time testing as a real user.
+4. **Tier 4 (4A-4B):** UI phases with design-first workflow: 4A reviews/improves existing account/header UI post-QA, 4B builds new admin UI from scratch with mockup approval.
+5. **Tier 5 (5A-5C):** Features 70%+ apps need: files, search, data I/O, UX polish.
+6. **Tier 6 (6A-6F):** Mature platform: invitations, background jobs, auth extensions, UI library, integrations, E2E testing.
+7. **Tier 7-8 (7A-8C):** Stripe, AI features, AI-assisted testing.
 
-Key splits: old 1C → 1C + 1D, old 1D dissolved (Stripe → 4A, Files → 2B), old 3B → 3D + 3E.
+Key changes from v2: 1D split (UI removed, backend only), Email moved before QA, QA + UI phases (3, 4A, 4B) inserted, former 2A-4C renumbered as 5A-8C.
 
 ---
 
@@ -502,54 +509,29 @@ tdd: true
 
 ---
 
-## Phase 1D — Admin + Audit
+## Phase 1D — Backend: Admin RPCs + Audit
 > Branch: feat/admin-audit | Merge to: dev
-
-```yaml
-task_id: "1D-1"
-title: "Admin Portal"
-agent: builder
-layer: full-stack
-action: create
-files:
-  create:
-    - app/admin/layout.tsx
-    - app/admin/page.tsx
-    - app/admin/users/page.tsx
-    - app/admin/settings/page.tsx
-    - app/admin/logs/page.tsx
-    - supabase/migrations/YYYYMMDDHHMMSS_admin_rpcs.sql
-    - lib/hooks/use-admin-users.ts
-    - components/admin/user-table.tsx
-    - components/admin/settings-form.tsx
-    - components/admin/log-viewer.tsx
-depends_on: ["1B-3", "1B-2"]
-boundary_tier: always
-context_refs:
-  - "deactivate_my_account() RPC — MUST be created in this phase's migration. Called by components/account/danger-zone.tsx (Phase 1C). Sets profiles.deactivated_at = now(), profiles.is_active = false for auth.uid(). RLS: user can only deactivate their own account. Admin deactivation (deactivate_user(p_user_id)) is a separate RPC in the same migration."
-verification: "Admin sees portal; non-admin gets 403; CRUD users, edit settings, view logs; deactivate_my_account() RPC exists and sets deactivated_at + is_active=false"
-standards:
-  - supabase/rpc-first
-  - frontend/async-ui-states
-  - react-query/query-patterns
-  - global/security-first
-  - global/code-quality
-tdd: false
-```
+> Scope: Backend only. No UI in this phase (admin UI moved to Phase 4B, ADR-0026).
 
 ```yaml
 task_id: "1D-2"
-title: "Event Logging / Audit Trails (Application Layer)"
+title: "Audit Trail TypeScript Helpers"
 agent: builder
 layer: backend
 action: create
 files:
   create:
-    - lib/audit/index.ts
     - lib/audit/types.ts
+    - lib/audit/index.ts
+  reuse:
+    - lib/supabase/server.ts
+    - lib/observability/index.ts
+    - supabase/migrations/20260316032201_three_logging_tables.sql
 depends_on: ["1B-2"]
 boundary_tier: always
-verification: "User actions (profile update, password change, admin deactivate) appear in audit_logs table"
+context_refs:
+  - "log_audit_event() RPC already exists in migration 20260316032201. This task creates TS wrappers only, NO migration."
+verification: "npx tsc --noEmit passes. logAuditEvent exported from lib/audit/index.ts. Fire-and-forget (never throws)."
 standards:
   - global/code-quality
   - global/naming-conventions
@@ -558,19 +540,46 @@ tdd: false
 ```
 
 ```yaml
+task_id: "1D-1a"
+title: "Deactivation & Admin RPCs"
+agent: builder
+layer: backend
+action: create
+files:
+  create:
+    - supabase/migrations/YYYYMMDDHHMMSS_admin_rpcs.sql
+  reuse:
+    - supabase/migrations/20260315031949_core_tables.sql
+    - supabase/migrations/20260316011550_core_rls.sql
+depends_on: ["1B-3", "1B-2"]
+boundary_tier: always
+context_refs:
+  - "CRITICAL: Profiles UPDATE trigger blocks is_active/deactivated_at changes. ALL RPCs touching these columns MUST be SECURITY DEFINER."
+  - "is_admin() helper exists in core_rls.sql. Use it, don't re-implement."
+  - "danger-zone.tsx calls supabase.rpc('deactivate_my_account') with 0 args."
+verification: "supabase db reset exits 0. 4 RPCs callable (deactivate_my_account, deactivate_user, reactivate_user, get_admin_users). Non-admin deactivate_user raises exception."
+standards:
+  - supabase/rpc-first
+  - global/security-first
+  - global/code-quality
+tdd: false
+```
+
+```yaml
 task_id: "1D-3"
-title: "Tests for Phase 1D"
+title: "Unit Tests for Phase 1D"
 agent: test-writer
 layer: infrastructure
 action: create
 files:
   create:
+    - tests/unit/audit/audit-helpers.test.ts
     - tests/unit/admin/admin-rpcs.test.ts
-    - tests/unit/audit/audit-action.test.ts
-    - tests/e2e/admin/admin-portal.spec.ts
-depends_on: ["1D-1", "1D-2"]
+depends_on: ["1D-2", "1D-1a"]
 boundary_tier: always
-verification: "pnpm test:unit + pnpm test:e2e pass"
+context_refs:
+  - "No E2E (Playwright not installed). Unit tests only."
+verification: "pnpm test:unit passes. pnpm lint passes."
 standards:
   - global/code-quality
 tdd: true
@@ -578,11 +587,12 @@ tdd: true
 
 ---
 
-## Phase 2A — Email + Notifications
+## Phase 2 — Email + Notifications
 > Branch: feat/email-notifications | Merge to: dev
+> Why before QA: Password reset, welcome emails, and notification flows need email infrastructure to test properly.
 
 ```yaml
-task_id: "2A-1"
+task_id: "2-1"
 title: "Email Templates + Resend"
 agent: email-specialist
 layer: backend
@@ -609,7 +619,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2A-2"
+task_id: "2-2"
 title: "Notifications (in-app + Realtime)"
 agent: builder
 layer: full-stack
@@ -634,7 +644,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2A-4"
+task_id: "2-4"
 title: "Realtime App Settings"
 agent: supabase-specialist
 layer: full-stack
@@ -662,7 +672,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2A-3"
+task_id: "2-3"
 title: "Tests for Phase 2A"
 agent: test-writer
 layer: infrastructure
@@ -672,7 +682,7 @@ files:
     - tests/unit/email/send-email.test.ts
     - tests/unit/notifications/notifications.test.ts
     - tests/e2e/notifications/notification-bell.spec.ts
-depends_on: ["2A-1", "2A-2"]
+depends_on: ["2-1", "2-2"]
 boundary_tier: always
 verification: "pnpm test:unit + pnpm test:e2e pass"
 standards:
@@ -682,11 +692,225 @@ tdd: true
 
 ---
 
-## Phase 2B — Content Management
+## Phase 3 — Human QA (Phases 0-1D + Email)
+> Branch: N/A (QA session, no code changes expected) | Merge to: dev (if fixes needed)
+> Prerequisite: Phase 2 complete. First time testing the app as a real user.
+
+```yaml
+task_id: "3-1"
+title: "Human QA Session"
+agent: manual
+layer: qa
+action: test
+depends_on: ["1D-3", "2-3"]
+boundary_tier: always
+context_refs:
+  - "QA checklist in ~/.claude/plans/wondrous-chasing-clover.md (Phase 3 section)"
+  - "Use claude --chrome or manual browser. Set NEXT_PUBLIC_OBSERVABILITY_ENABLED=true during QA."
+verification: "All auth flows tested (login, signup, forgot password, OAuth, logout). Account page sections tested (profile, password, email, sessions, danger zone). Email flows tested (welcome, password reset). Dark mode verified. Mobile 375px verified. All findings documented."
+standards:
+  - global/code-quality
+```
+
+```yaml
+task_id: "3-2"
+title: "Fix QA Findings"
+agent: builder
+layer: full-stack
+action: modify
+depends_on: ["3-1"]
+boundary_tier: always
+context_refs:
+  - "Fix bugs and UX issues discovered in 3-1. Separate commits per area (auth, account, email)."
+verification: "All critical/should-fix findings from 3-1 resolved. Re-test affected flows."
+standards:
+  - global/code-quality
+  - frontend/async-ui-states
+```
+
+```yaml
+task_id: "3-3"
+title: "Client Testing Instructions"
+agent: manual
+layer: documentation
+action: create
+files:
+  create:
+    - docs/testing/client-testing-instructions-v1.md
+depends_on: ["3-2"]
+boundary_tier: always
+context_refs:
+  - "Use /client-testing-instructions skill to generate from QA findings."
+verification: "Testing instructions document exists with checklist format."
+```
+
+---
+
+## Phase 4A — Account/Header UI (Design-First Review)
+> Branch: feat/account-header-ui | Merge to: dev
+> Scope: Improve existing account, profile, auth, and header UI based on Phase 3 QA findings.
+> Design-first: Run /find-ui-components + mockup approval before implementation (ADR-0026).
+
+```yaml
+task_id: "4A-1"
+title: "Design Research: Account + Header Components"
+agent: ui-component-researcher
+layer: frontend
+action: research
+depends_on: ["3-2"]
+boundary_tier: always
+context_refs:
+  - "Review existing components in components/account/, components/auth/, components/auth-button.tsx"
+  - "Check shadcn/ui, Supabase UI for better alternatives to current implementations"
+  - "Standard: agent-os/standards/frontend/design-first-workflow.md"
+verification: "Component research report with recommendations for each area (header/nav, account layout, auth forms)."
+standards:
+  - frontend/design-first-workflow
+  - frontend/platform-first-ui
+```
+
+```yaml
+task_id: "4A-2"
+title: "Mockup + Approval: Account/Header Redesign"
+agent: ui-builder
+layer: frontend
+action: design
+depends_on: ["4A-1"]
+boundary_tier: always
+context_refs:
+  - "Present box-drawing mockups for: header/nav, account page layout, auth form improvements"
+  - "GATE: Wait for human approval before implementation"
+verification: "Human approved mockups for all areas."
+standards:
+  - frontend/design-first-workflow
+```
+
+```yaml
+task_id: "4A-3"
+title: "Implement Account/Header UI Improvements"
+agent: ui-builder
+layer: frontend
+action: modify
+files:
+  modify:
+    - components/auth-button.tsx
+    - app/account/page.tsx
+    - components/account/profile-form.tsx
+    - components/account/password-form.tsx
+    - components/account/email-change-form.tsx
+    - components/account/sessions-list.tsx
+    - components/account/danger-zone.tsx
+    - app/protected/layout.tsx
+depends_on: ["4A-2"]
+boundary_tier: always
+verification: "UI matches approved mockups. Semantic tokens only. A11y passes. Dark mode correct."
+standards:
+  - frontend/design-first-workflow
+  - frontend/platform-first-ui
+  - frontend/tailwind-design-tokens
+  - frontend/accessibility-baseline
+  - frontend/responsive-design
+```
+
+---
+
+## Phase 4B — Admin UI (Design-First, New)
+> Branch: feat/admin-ui | Merge to: dev
+> Scope: Build admin portal UI from scratch. Wired to RPCs from Phase 1D.
+> Design-first: Full workflow required (ADR-0026). No code before mockup approval.
+
+```yaml
+task_id: "4B-1"
+title: "Design Research: Admin Portal Components"
+agent: ui-component-researcher
+layer: frontend
+action: research
+depends_on: ["1D-1a", "3-2"]
+boundary_tier: always
+context_refs:
+  - "RPCs available: get_admin_users(), deactivate_user(), reactivate_user()"
+  - "Pages needed: admin layout, user management, settings, audit logs"
+  - "Check shadcn/ui data-table, Supabase UI blocks"
+verification: "Component research report for admin portal (data tables, forms, log viewers)."
+standards:
+  - frontend/design-first-workflow
+  - frontend/platform-first-ui
+```
+
+```yaml
+task_id: "4B-2"
+title: "Mockup + Approval: Admin Portal"
+agent: ui-builder
+layer: frontend
+action: design
+depends_on: ["7B-1"]
+boundary_tier: always
+context_refs:
+  - "Present box-drawing mockups for: admin layout, user table, settings form, log viewer"
+  - "GATE: Wait for human approval before implementation"
+verification: "Human approved mockups for all admin pages."
+standards:
+  - frontend/design-first-workflow
+```
+
+```yaml
+task_id: "4B-3"
+title: "Implement Admin Portal UI"
+agent: ui-builder
+layer: full-stack
+action: create
+files:
+  create:
+    - app/admin/layout.tsx
+    - app/admin/page.tsx
+    - app/admin/users/page.tsx
+    - app/admin/settings/page.tsx
+    - app/admin/logs/page.tsx
+    - components/admin/user-table.tsx
+    - components/admin/settings-form.tsx
+    - components/admin/log-viewer.tsx
+    - lib/hooks/use-admin-users.ts
+    - lib/hooks/use-audit-logs.ts
+    - lib/query-keys/admin.ts
+depends_on: ["4B-2"]
+boundary_tier: always
+context_refs:
+  - "Wire to RPCs from 1D-1a: get_admin_users, deactivate_user, reactivate_user"
+  - "Admin role guard: requireRole('admin') or is_admin() check"
+verification: "Admin sees portal; non-admin gets 403; CRUD users, view logs. UI matches approved mockups."
+standards:
+  - supabase/rpc-first
+  - frontend/async-ui-states
+  - frontend/design-first-workflow
+  - react-query/query-patterns
+  - global/security-first
+  - global/code-quality
+```
+
+```yaml
+task_id: "4B-4"
+title: "Tests for Admin UI"
+agent: test-writer
+layer: infrastructure
+action: create
+files:
+  create:
+    - tests/unit/admin/admin-hooks.test.ts
+depends_on: ["4B-3"]
+boundary_tier: always
+verification: "pnpm test:unit passes."
+standards:
+  - global/code-quality
+tdd: true
+```
+
+---
+
+## Phase 5A — Content Management
 > Branch: feat/content-management | Merge to: dev
 
 ```yaml
-task_id: "2B-1"
+task_id: "5A-1"
 title: "File Uploads (Supabase Storage)"
 agent: builder
 layer: full-stack
@@ -710,7 +934,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2B-2"
+task_id: "5A-2"
 title: "Image Optimization"
 agent: builder
 layer: full-stack
@@ -719,7 +943,7 @@ files:
   create:
     - lib/storage/image.ts
     - components/optimized-image.tsx
-depends_on: ["2B-1"]
+depends_on: ["5A-1"]
 boundary_tier: always
 verification: "getOptimizedUrl returns Supabase Transformation URL; OptimizedImage component with srcset renders"
 standards:
@@ -729,7 +953,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2B-3"
+task_id: "5A-3"
 title: "Search (Postgres FTS)"
 agent: supabase-specialist
 layer: full-stack
@@ -750,7 +974,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2B-4"
+task_id: "5A-4"
 title: "Tests for Phase 2B"
 agent: test-writer
 layer: infrastructure
@@ -761,7 +985,7 @@ files:
     - tests/unit/search/search.test.ts
     - tests/e2e/uploads/file-upload.spec.ts
     - tests/e2e/search/search.spec.ts
-depends_on: ["2B-1", "2B-2", "2B-3"]
+depends_on: ["5A-1", "5A-2", "5A-3"]
 boundary_tier: always
 verification: "pnpm test:unit + pnpm test:e2e pass"
 standards:
@@ -771,11 +995,11 @@ tdd: true
 
 ---
 
-## Phase 2C — UX Polish
+## Phase 5B — UX Polish
 > Branch: feat/ux-polish | Merge to: dev
 
 ```yaml
-task_id: "2C-1"
+task_id: "5B-1"
 title: "Onboarding Wizard"
 agent: ui-builder
 layer: frontend
@@ -799,7 +1023,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2C-2"
+task_id: "5B-2"
 title: "Auth UI Popup/Modal"
 agent: ui-builder
 layer: frontend
@@ -821,7 +1045,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2C-3"
+task_id: "5B-3"
 title: "Cookie Consent Banner"
 agent: builder
 layer: frontend
@@ -842,7 +1066,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2C-4"
+task_id: "5B-4"
 title: "Legal Pages (Privacy Policy + Terms of Service)"
 agent: builder
 layer: full-stack
@@ -884,11 +1108,11 @@ tdd: false
 
 ---
 
-## Phase 2D — Data I/O
+## Phase 5C — Data I/O
 > Branch: feat/data-io | Merge to: dev
 
 ```yaml
-task_id: "2D-1"
+task_id: "5C-1"
 title: "Data Export (CSV + PDF)"
 agent: builder
 layer: full-stack
@@ -908,7 +1132,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2D-2"
+task_id: "5C-2"
 title: "CSV Import"
 agent: builder
 layer: frontend
@@ -918,7 +1142,7 @@ files:
     - components/data-import/import-wizard.tsx
   modify:
     - package.json
-depends_on: ["2D-1"]
+depends_on: ["5C-1"]
 boundary_tier: always
 verification: "Upload CSV, preview columns, validate, import; error report shown for invalid rows"
 standards:
@@ -929,7 +1153,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2D-3"
+task_id: "5C-3"
 title: "Rich Text Editor (Tiptap)"
 agent: ui-builder
 layer: frontend
@@ -950,7 +1174,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "2D-4"
+task_id: "5C-4"
 title: "Tests for Phase 2D"
 agent: test-writer
 layer: infrastructure
@@ -959,7 +1183,7 @@ files:
   create:
     - tests/unit/export/export.test.ts
     - tests/unit/import/csv-import.test.ts
-depends_on: ["2D-1", "2D-2", "2D-3"]
+depends_on: ["5C-1", "5C-2", "5C-3"]
 boundary_tier: always
 verification: "pnpm test:unit pass"
 standards:
@@ -969,11 +1193,11 @@ tdd: true
 
 ---
 
-## Phase 3A — Platform Infrastructure
+## Phase 6A — Platform Infrastructure
 > Branch: feat/platform-infra | Merge to: dev
 
 ```yaml
-task_id: "3A-1"
+task_id: "6A-1"
 title: "Invitation System"
 agent: builder
 layer: full-stack
@@ -982,7 +1206,7 @@ files:
   create:
     - supabase/migrations/YYYYMMDDHHMMSS_invitations.sql
     - app/invite/[token]/page.tsx
-depends_on: ["2A-1", "1A-6"]
+depends_on: ["2-1", "1A-6"]
 boundary_tier: always
 verification: "Admin creates invitation; email sent; token page accepts invite; role auto-assigned; revoke/resend work"
 standards:
@@ -994,7 +1218,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3A-2"
+task_id: "6A-2"
 title: "Background Jobs (pg_cron + Queues)"
 agent: supabase-specialist
 layer: database
@@ -1013,7 +1237,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3A-3"
+task_id: "6A-3"
 title: "Webhooks Outgoing"
 agent: builder
 layer: full-stack
@@ -1022,7 +1246,7 @@ files:
   create:
     - supabase/migrations/YYYYMMDDHHMMSS_webhooks.sql
     - lib/webhooks/index.ts
-depends_on: ["3A-2"]
+depends_on: ["6A-2"]
 boundary_tier: always
 verification: "User-configurable endpoints; HMAC signature verified by recipient; retry with backoff; delivery logs populated"
 standards:
@@ -1033,7 +1257,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3A-4"
+task_id: "6A-4"
 title: "Dynamic Navigation from DB"
 agent: builder
 layer: full-stack
@@ -1054,7 +1278,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3A-5"
+task_id: "6A-5"
 title: "Tests for Phase 3A"
 agent: test-writer
 layer: infrastructure
@@ -1065,7 +1289,7 @@ files:
     - tests/unit/jobs/jobs.test.ts
     - tests/unit/webhooks/webhook-delivery.test.ts
     - tests/e2e/invitations/invitation-flow.spec.ts
-depends_on: ["3A-1", "3A-2", "3A-3", "3A-4"]
+depends_on: ["6A-1", "6A-2", "6A-3", "6A-4"]
 boundary_tier: always
 verification: "pnpm test:unit + pnpm test:e2e pass"
 standards:
@@ -1075,11 +1299,11 @@ tdd: true
 
 ---
 
-## Phase 3B — Auth Extensions
+## Phase 6B — Auth Extensions
 > Branch: feat/auth-extensions | Merge to: dev
 
 ```yaml
-task_id: "3B-1"
+task_id: "6B-1"
 title: "OAuth Apple"
 agent: supabase-specialist
 layer: full-stack
@@ -1098,7 +1322,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3B-2"
+task_id: "6B-2"
 title: "Auth Enhancements (Magic Link)"
 agent: supabase-specialist
 layer: full-stack
@@ -1116,7 +1340,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3B-3"
+task_id: "6B-3"
 title: "GitHub OAuth"
 agent: supabase-specialist
 layer: full-stack
@@ -1135,7 +1359,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3B-4"
+task_id: "6B-4"
 title: "Impersonation"
 agent: supabase-specialist
 layer: full-stack
@@ -1155,7 +1379,7 @@ tdd: true
 ```
 
 ```yaml
-task_id: "3B-5"
+task_id: "6B-5"
 title: "Tests for Phase 3B"
 agent: test-writer
 layer: infrastructure
@@ -1165,7 +1389,7 @@ files:
     - tests/unit/impersonation/impersonate.test.ts
     - tests/e2e/auth/oauth-apple.spec.ts
     - tests/e2e/auth/magic-link.spec.ts
-depends_on: ["3B-1", "3B-2", "3B-3", "3B-4"]
+depends_on: ["6B-1", "6B-2", "6B-3", "6B-4"]
 boundary_tier: always
 verification: "pnpm test:unit + pnpm test:e2e pass"
 standards:
@@ -1181,11 +1405,11 @@ tdd: true
 
 ---
 
-## Phase 3C — Communication Features
+## Phase 6C — Communication Features
 > Branch: feat/communication | Merge to: dev
 
 ```yaml
-task_id: "3C-1"
+task_id: "6C-1"
 title: "Chat (Supabase Realtime)"
 agent: builder
 layer: full-stack
@@ -1197,7 +1421,7 @@ files:
     - components/chat/message-thread.tsx
     - components/chat/message-input.tsx
     - lib/hooks/use-chat.ts
-depends_on: ["2A-2"]
+depends_on: ["2-2"]
 boundary_tier: always
 verification: "Real-time messages in conversation; typing indicators; Supabase UI Chat block used if available"
 standards:
@@ -1209,7 +1433,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3C-2"
+task_id: "6C-2"
 title: "Comments/Threads"
 agent: builder
 layer: full-stack
@@ -1220,7 +1444,7 @@ files:
     - components/comments/comment-thread.tsx
     - components/comments/comment-input.tsx
     - lib/hooks/use-comments.ts
-depends_on: ["3C-1"]
+depends_on: ["6C-1"]
 boundary_tier: always
 verification: "Nested comments with parent_id; Realtime updates; likes work"
 standards:
@@ -1232,7 +1456,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3C-3"
+task_id: "6C-3"
 title: "i18n (next-intl)"
 agent: nextjs-specialist
 layer: frontend
@@ -1256,7 +1480,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3C-4"
+task_id: "6C-4"
 title: "Tests for Phase 3C"
 agent: test-writer
 layer: infrastructure
@@ -1265,7 +1489,7 @@ files:
   create:
     - tests/unit/chat/chat.test.ts
     - tests/e2e/chat/chat.spec.ts
-depends_on: ["3C-1", "3C-2", "3C-3"]
+depends_on: ["6C-1", "6C-2", "6C-3"]
 boundary_tier: always
 verification: "pnpm test:unit + pnpm test:e2e pass"
 standards:
@@ -1275,11 +1499,11 @@ tdd: true
 
 ---
 
-## Phase 3D — UI Library + Widgets
+## Phase 6D — UI Library + Widgets
 > Branch: feat/ui-library | Merge to: dev
 
 ```yaml
-task_id: "3D-1"
+task_id: "6D-1"
 title: "Marketing Blocks Library"
 agent: ui-builder
 layer: frontend
@@ -1302,7 +1526,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3D-2"
+task_id: "6D-2"
 title: "Dashboard Widgets"
 agent: ui-builder
 layer: frontend
@@ -1326,7 +1550,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3D-3"
+task_id: "6D-3"
 title: "Calendar/Scheduling"
 agent: ui-builder
 layer: frontend
@@ -1347,7 +1571,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3D-4"
+task_id: "6D-4"
 title: "Form Builder"
 agent: builder
 layer: full-stack
@@ -1369,7 +1593,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3D-5"
+task_id: "6D-5"
 title: "Drag and Drop Patterns"
 agent: ui-builder
 layer: frontend
@@ -1390,7 +1614,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3D-6"
+task_id: "6D-6"
 title: "Reviews + Ratings"
 agent: builder
 layer: full-stack
@@ -1412,7 +1636,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3D-7"
+task_id: "6D-7"
 title: "Address Autocomplete"
 agent: builder
 layer: frontend
@@ -1431,11 +1655,11 @@ tdd: false
 
 ---
 
-## Phase 3E — Integrations
+## Phase 6E — Integrations
 > Branch: feat/integrations | Merge to: dev
 
 ```yaml
-task_id: "3E-1"
+task_id: "6E-1"
 title: "API Keys Management"
 agent: builder
 layer: full-stack
@@ -1457,7 +1681,7 @@ tdd: true
 ```
 
 ```yaml
-task_id: "3E-2"
+task_id: "6E-2"
 title: "SMS Add-on Guide (docs only)"
 agent: doc-manager
 layer: infrastructure
@@ -1474,7 +1698,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "3E-3"
+task_id: "6E-3"
 title: "User Location Add-on Guide (docs only)"
 agent: doc-manager
 layer: infrastructure
@@ -1492,11 +1716,11 @@ tdd: false
 
 ---
 
-## Phase 4A — Stripe + Payments
+## Phase 7A — Stripe + Payments
 > Branch: feat/stripe-payments | Merge to: dev
 
 ```yaml
-task_id: "4A-1"
+task_id: "7A-1"
 title: "Stripe Integration"
 agent: stripe-specialist
 layer: full-stack
@@ -1515,7 +1739,7 @@ files:
     - components/account/subscription-info.tsx
   modify:
     - package.json
-depends_on: ["2A-1", "1D-1"]
+depends_on: ["2-1", "1D-1a"]
 boundary_tier: ask_first
 verification: "Checkout in test mode; webhook processes events; subscription state syncs to DB; audit + integration logs populated"
 standards:
@@ -1527,7 +1751,7 @@ tdd: true
 ```
 
 ```yaml
-task_id: "4A-2"
+task_id: "7A-2"
 title: "Tests for Stripe"
 agent: test-writer
 layer: infrastructure
@@ -1537,7 +1761,7 @@ files:
     - tests/unit/stripe/webhooks.test.ts
     - tests/unit/stripe/checkout.test.ts
     - tests/e2e/stripe/checkout.spec.ts
-depends_on: ["4A-1"]
+depends_on: ["7A-1"]
 boundary_tier: always
 verification: "All tests pass; Stripe tests use mocked webhook events"
 standards:
@@ -1547,11 +1771,11 @@ tdd: true
 
 ---
 
-## Phase 4B — AI Features
+## Phase 7B — AI Features
 > Branch: feat/ai-features | Merge to: dev
 
 ```yaml
-task_id: "4B-1"
+task_id: "7B-1"
 title: "AI Features (Vercel AI SDK + OpenRouter)"
 agent: ai-specialist
 layer: full-stack
@@ -1574,7 +1798,7 @@ tdd: false
 ```
 
 ```yaml
-task_id: "4B-2"
+task_id: "7B-2"
 title: "Tests for AI Features"
 agent: test-writer
 layer: infrastructure
@@ -1582,7 +1806,7 @@ action: create
 files:
   create:
     - tests/unit/ai/ai-route.test.ts
-depends_on: ["4B-1"]
+depends_on: ["7B-1"]
 boundary_tier: always
 verification: "pnpm test:unit pass"
 standards:
@@ -1592,11 +1816,11 @@ tdd: true
 
 ---
 
-## Phase 3F — E2E Testing
+## Phase 6F — E2E Testing
 > Branch: feat/e2e-testing | Merge to: dev
 
 ```yaml
-task_id: "3F-1"
+task_id: "6F-1"
 title: "Vercel agent-browser Setup + Critical Flow E2E"
 agent: test-writer
 layer: infrastructure
@@ -1628,7 +1852,7 @@ tdd: false
 > 5. **Multi-file upload: file object survives form navigation** — if the account form has multi-step sections, select an avatar file, navigate to another section and back, submit; verify the original file is still attached (not lost due to re-render serialization).
 
 ```yaml
-task_id: "3F-2"
+task_id: "6F-2"
 title: "Playwright Setup + CI Integration"
 agent: test-writer
 layer: infrastructure
@@ -1638,7 +1862,7 @@ files:
     - playwright.config.ts
   modify:
     - package.json
-depends_on: ["3F-1"]
+depends_on: ["6F-1"]
 boundary_tier: always
 verification: "Playwright runs same E2E suite cross-browser; CI config includes e2e step"
 standards:
@@ -1648,16 +1872,16 @@ tdd: false
 
 ---
 
-## Phase 4C — AI-Assisted Testing
+## Phase 8C — AI-Assisted Testing
 > Branch: feat/ai-testing | Merge to: dev
 
 ```yaml
-task_id: "4C-1"
+task_id: "8C-1"
 title: "TestSprite Integration for Autonomous Regression"
 agent: test-writer
 layer: infrastructure
 action: create
-depends_on: ["3F-2"]
+depends_on: ["6F-2"]
 boundary_tier: ask_first
 verification: "TestSprite runs regression suite against deployed preview; reports regressions automatically"
 standards:
