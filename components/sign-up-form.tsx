@@ -124,6 +124,12 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                         <PasswordInput
                           autoComplete="new-password"
                           {...field}
+                          onChange={(e) => {
+                            field.onChange(e);
+                            // Re-validate confirmPassword when password changes (cross-field match)
+                            const confirm = form.getValues("confirmPassword");
+                            if (confirm) form.trigger("confirmPassword");
+                          }}
                           onFocus={() => setIsPasswordFocused(true)}
                           onBlur={() => {
                             field.onBlur();
