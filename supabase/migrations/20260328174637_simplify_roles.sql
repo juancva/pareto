@@ -252,8 +252,10 @@ BEGIN
     'app_role',                app_role,
     'is_active',               is_active,
     'onboarding_completed_at', onboarding_completed_at,
+    'deactivated_at',          deactivated_at,
     'created_at',              created_at,
-    'updated_at',              updated_at
+    'updated_at',              updated_at,
+    'org_role',                org_role
   ) INTO v_result;
 
   IF v_result IS NULL THEN
@@ -366,6 +368,8 @@ BEGIN
   );
 END;
 $$;
+
+GRANT EXECUTE ON FUNCTION public.get_organization_members(uuid, int, text) TO authenticated;
 
 -- 2g. protect_profile_fields(): guard app_role + org_role (was just role)
 CREATE OR REPLACE FUNCTION public.protect_profile_fields()
@@ -491,7 +495,9 @@ BEGIN
     SELECT org_role INTO v_caller_role
     FROM public.profiles
     WHERE id = (SELECT auth.uid())
-      AND deleted_at IS NULL;
+      AND deleted_at IS NULL
+      AND deactivated_at IS NULL
+    FOR UPDATE;
 
     IF v_caller_role != 'owner' THEN
       RAISE EXCEPTION 'Only owners can assign the owner role'
@@ -505,6 +511,7 @@ BEGIN
   WHERE id = p_user_id
     AND organization_id = p_org_id
     AND deleted_at IS NULL
+    AND deactivated_at IS NULL
   FOR UPDATE;
 
   IF v_target_current_role IS NULL THEN
@@ -528,6 +535,18 @@ BEGIN
     END IF;
   END IF;
 
+  -- No-op early return: skip UPDATE if role is already the requested value
+  IF v_target_current_role = p_new_role THEN
+    RETURN json_build_object(
+      'id',              p_user_id,
+      'org_role',        p_new_role,
+      'organization_id', p_org_id
+    );
+  END IF;
+
+  -- Temporarily bypass protect_profile_fields trigger (SECURITY DEFINER does not change the role GUC)
+  PERFORM set_config('role', 'service_role', true);
+
   -- Apply the role change
   UPDATE public.profiles
   SET org_role = p_new_role,
@@ -541,6 +560,9 @@ BEGIN
     'org_role',        org_role,
     'organization_id', organization_id
   ) INTO v_result;
+
+  -- Restore the original role GUC
+  PERFORM set_config('role', 'authenticated', true);
 
   IF v_result IS NULL THEN
     RAISE EXCEPTION 'Failed to update role'

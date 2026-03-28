@@ -18,6 +18,7 @@ vi.mock("@/lib/supabase/server", () => ({
 const MOCK_PROFILE = {
   id: "user-123",
   organization_id: "org-456",
+  organization_name: "Test Org",
   email: "maria.garcia@example.com",
   first_name: "Maria",
   last_name: "Garcia",

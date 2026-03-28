@@ -44,6 +44,7 @@ function makeRedirectThrow() {
 const ACTIVE_PROFILE = {
   id: "user-123",
   organization_id: null,
+  organization_name: null,
   email: "carlos.mendez@example.com",
   first_name: "Carlos",
   last_name: "Mendez",
@@ -55,7 +56,7 @@ const ACTIVE_PROFILE = {
   deactivated_at: null,
   created_at: "2025-03-01T08:00:00Z",
   updated_at: "2025-03-01T08:00:00Z",
-  org_role: "member",
+  org_role: "member" as const,
 };
 
 const ADMIN_PROFILE = {

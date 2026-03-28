@@ -6,7 +6,7 @@ import { toAppError, FALLBACK_MESSAGE } from "@/lib/supabase/errors";
 import { reportError } from "@/lib/observability";
 import { profileKeys } from "@/lib/query-keys/profile";
 import { CACHE_TIERS } from "@/lib/query-config";
-import type { AppRole, UserProfile as ProfileRaw } from "@/lib/auth/types";
+import type { AppRole, OrgRole, UserProfile as ProfileRaw } from "@/lib/auth/types";
 
 /** CamelCase DTO for UI consumption. Equivalent to ProfileDetail tier (see lib/types/dto-tiers.ts). */
 interface Profile {
@@ -24,7 +24,7 @@ interface Profile {
   deactivatedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  orgRole: string;
+  orgRole: OrgRole;
 }
 
 function isProfileRaw(value: unknown): value is ProfileRaw {
@@ -34,7 +34,7 @@ function isProfileRaw(value: unknown): value is ProfileRaw {
     typeof v.id === "string" &&
     typeof v.email === "string" &&
     (v.app_role === "admin" || v.app_role === "standard") &&
-    typeof v.org_role === "string"
+    (v.org_role === "owner" || v.org_role === "admin" || v.org_role === "member")
   );
 }
 
@@ -58,7 +58,7 @@ function toProfile(raw: ProfileRaw): Profile {
   };
 }
 
-/** Fetches the current user's profile with org-level roles. */
+/** Fetches the current user's profile with app and org-level role. */
 function useProfile() {
   return useQuery({
     queryKey: profileKeys.mine(),

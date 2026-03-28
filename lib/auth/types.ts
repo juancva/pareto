@@ -16,6 +16,9 @@ export type JwtClaims = NonNullable<
 /** Application-level roles stored in profiles.app_role column. */
 export type AppRole = "admin" | "standard";
 
+/** Organization-level roles stored in profiles.org_role column. */
+export type OrgRole = "owner" | "admin" | "member";
+
 /** Raw RPC response from get_my_profile() (snake_case). Transformed to Profile DTO in use-profile.ts. */
 export interface UserProfile {
   id: string;
@@ -32,7 +35,7 @@ export interface UserProfile {
   deactivated_at: string | null;
   created_at: string;
   updated_at: string;
-  org_role: string;
+  org_role: OrgRole;
 }
 
 /** Result shape returned by auth guard functions (non-redirecting path). */
