@@ -9,7 +9,7 @@
 -- ============================================================
 CREATE TABLE public.user_consents (
   id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id          uuid        NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id          uuid        REFERENCES auth.users(id) ON DELETE SET NULL,
   document_type    text        NOT NULL CHECK (document_type IN ('terms_of_service', 'privacy_policy')),
   document_version text        NOT NULL,
   accepted         boolean     NOT NULL DEFAULT true,
