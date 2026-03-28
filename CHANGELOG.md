@@ -10,15 +10,23 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added
+- Feature Registry scaffold: `features/registry.json` (module schema), `features/README.md` (philosophy + CLI roadmap), `features/social-auth/README.md` (manual install guide for Google OAuth). Registry designed for future `npx blueprint add <feature>` CLI automation. See ADR-0027.
+
 ### Changed
 - Simplified role system: collapsed `roles` + `user_roles` tables into `profiles.app_role` + `profiles.org_role` columns (ADR-0028). Consolidated `assign_role` + `revoke_role` into single `update_member_role` function.
 - Test user seeding: 3 users across 2 orgs (admin owner, member owner, dev member) for multi-member org testing
 - `scripts/dev-start.sh`: removed `--no-backup` flag from `supabase stop` to preserve local data across restarts
-- `supabase/config.toml`: disabled Google OAuth in base template (no credentials; aligns with ADR-0027)
+- `supabase/config.toml`: disabled Google OAuth provider (no credentials in base; aligns with ADR-0027). Section present for reference but `enabled = false`.
+- `components/login-form.tsx` and `components/sign-up-form.tsx`: removed `OAuthButton` + Separator (OAuth moved to `features/social-auth` feature module per ADR-0027).
 
 ### Removed
 - `roles` and `user_roles` tables (replaced by `profiles.org_role` column)
 - `assign_role()` and `revoke_role()` functions (replaced by `update_member_role()`)
+- `components/auth/oauth-button.tsx` — moved to feature module (install via `features/social-auth/README.md`)
+- `app/(auth)/callback/route.ts` — moved to feature module (install via `features/social-auth/README.md`)
+- `tests/unit/auth/oauth-callback.test.ts` — OAuth callback tests removed with the feature
+- `/callback` removed from `PUBLIC_ROUTES` in `lib/supabase/proxy.ts`
 
 ### Added
 - `supabase/migrations/20260318151511_org_auto_create.sql` — org auto-create on signup: `auto_create_profile()` rewritten to create org → profile → owner role in one transaction; `is_name_custom` flag on `organizations` (false = auto-updates with first_name, true = locked).

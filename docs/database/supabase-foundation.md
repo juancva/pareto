@@ -306,20 +306,11 @@ Supabase requires email confirmation by default. Blueprint disables it so users 
 - Frontend validation mirrors these rules in `components/sign-up-form.tsx` and `components/update-password-form.tsx`.
 - **Production:** Also set via Dashboard → Authentication → Settings → Password, or Management API.
 
-### Google OAuth
+### Social OAuth (Google, GitHub, etc.)
 
-Configured in `supabase/config.toml` under `[auth.external.google]`.
+Not enabled in the base template. Google OAuth was removed in ADR-0027 to keep the base minimal. Install as a feature module when your fork needs social login.
 
-| Setting | Value |
-|---------|-------|
-| `enabled` | `true` |
-| `client_id` | `env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)` |
-| `secret` | `env(SUPABASE_AUTH_GOOGLE_SECRET)` |
-| `redirect_uri` | `{SUPABASE_URL}/auth/v1/callback` |
-
-- **Production:** Set credentials in Dashboard → Authentication → Providers → Google.
-- **Callback handler:** `app/(auth)/callback/route.ts` (URL: `/callback`) — exchanges `code` for session, calls `identifyUser` + `trackEvent("oauth_login_success")`, redirects to `next` param.
-- **UI:** `OAuthButton` component in `components/auth/oauth-button.tsx`. Placed in `login-form.tsx` and `sign-up-form.tsx` with a Separator.
+See `features/social-auth/README.md` for the manual install guide (or `npx shadcn@latest add https://supabase.com/ui/r/social-auth.json` for the Supabase UI block).
 
 ### Leaked Password Protection (HaveIBeenPwned)
 

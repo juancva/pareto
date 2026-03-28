@@ -35,7 +35,7 @@ Pages that came with the Supabase starter template.
 
 | File | Purpose | Modified? | Verdict |
 |------|---------|-----------|---------|
-| `app/(auth)/callback/route.ts` | OAuth code-for-session exchange + safe redirect | Yes (added observability) | Keep; compliant extension |
+| `app/(auth)/callback/route.ts` | OAuth code-for-session exchange + safe redirect | Removed (ADR-0027) | Moved to `features/social-auth` feature module |
 | `app/(auth)/confirm/route.ts` | Email OTP token verification | No | Keep as-is |
 
 ---
@@ -46,8 +46,8 @@ Pages that came with the Supabase starter template.
 |------|---------|---------------|-------------|-----------------|-----------|---------|
 | `components/auth-button.tsx` | Server component: login/signup links or logout | Auth core | Button | Yes | Yes (extracted LogoutButton) | Keep; compliant UI change |
 | `components/logout-button.tsx` | Client component: signOut + redirect | Auth core | Button | Yes | New (not in template) | Keep |
-| `components/login-form.tsx` | Email/password login + OAuth row | Auth form | Card, Button, Input, Label | Yes | Yes (OAuth integration) | Keep; see section 6 |
-| `components/sign-up-form.tsx` | Email/password signup + validation + OAuth | Auth form | Card, Button, Input, Label | Yes | Yes (OAuth, redirect) | Keep; see section 6 |
+| `components/login-form.tsx` | Email/password login | Auth form | Card, Button, Input, Label | Yes | Yes (OAuth row removed per ADR-0027) | Keep |
+| `components/sign-up-form.tsx` | Email/password signup + validation | Auth form | Card, Button, Input, Label | Yes | Yes (OAuth row removed per ADR-0027) | Keep |
 | `components/forgot-password-form.tsx` | Password reset request with success state | Auth form | Card, Button, Input, Label | Yes | Minimal | Keep |
 | `components/update-password-form.tsx` | New password with session detection | Auth form | Card, Button, Input, Label | Yes | Yes (rewritten with validation) | Keep; see section 6 |
 | `components/theme-switcher.tsx` | Light/dark/system dropdown | Utility | Button, DropdownMenu | Yes | No | Keep |
@@ -73,7 +73,7 @@ All built from scratch after the template.
 
 | File | Purpose | shadcn | Status | Dependencies |
 |------|---------|--------|--------|-------------|
-| `components/auth/oauth-button.tsx` | Reusable OAuth button (Google/GitHub) | Button | Working | supabase/client |
+| `components/auth/oauth-button.tsx` | Reusable OAuth button (Google/GitHub) | Button | Removed (ADR-0027) | Moved to `features/social-auth` feature module |
 
 ### Providers
 
@@ -162,8 +162,8 @@ Rule: `.claude/rules/protect-prebuilt-code.md`
 | `app/protected/page.tsx` | getClaims() replaces getUser() | Logic (auth call) | **Compliant** (follows Supabase guidance for Fluid compute) |
 | `lib/supabase/proxy.ts` | Added returnUrl preservation on redirect | Logic extension | **Compliant** (core pattern untouched) |
 | `components/auth-button.tsx` | Extracted signOut to LogoutButton client component | UI restructure | **Compliant** (auth logic unchanged) |
-| `components/login-form.tsx` | Added OAuth button row, redirect to /protected | UI extension + config | **Compliant** |
-| `components/sign-up-form.tsx` | Added OAuth, password confirm, redirect to /account | UI extension + validation | **Compliant** (password validation is extension, not core auth change) |
+| `components/login-form.tsx` | Redirect to /protected; OAuth row removed (ADR-0027) | UI extension + config | **Compliant** |
+| `components/sign-up-form.tsx` | Password confirm + redirect to /account; OAuth row removed (ADR-0027) | UI extension + validation | **Compliant** (password validation is extension, not core auth change) |
 | `components/update-password-form.tsx` | Rewritten: onAuthStateChange session detection, strength meter, expired link handling. Skeleton component added, aria-invalid/aria-describedby added to inputs. | Compliant | Auth calls (`updateUser`) unchanged. |
 
 **Summary:** All modifications are compliant or justified. No violations found.
@@ -174,7 +174,7 @@ Rule: `.claude/rules/protect-prebuilt-code.md`
 
 ### Tokens
 - **Zero violations** in custom code. All components use semantic tokens (`bg-background`, `text-foreground`, `text-muted-foreground`, `bg-destructive`, etc.)
-- Hardcoded brand colors exist only in SVG logos (intentional) and Google OAuth icon (required by brand guidelines)
+- Hardcoded brand colors exist only in SVG logos (intentional)
 
 ### Font
 - Geist Sans via `next/font/google`. Correctly applied via className on `<body>`.
