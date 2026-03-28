@@ -11,16 +11,20 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [Unreleased]
 
 ### Added
+
 - Feature Registry scaffold: `features/registry.json` (module schema), `features/README.md` (philosophy + CLI roadmap), `features/social-auth/README.md` (manual install guide for Google OAuth). Registry designed for future `npx blueprint add <feature>` CLI automation. See ADR-0027.
 
 ### Changed
+
 - Simplified role system: collapsed `roles` + `user_roles` tables into `profiles.app_role` + `profiles.org_role` columns (ADR-0028). Consolidated `assign_role` + `revoke_role` into single `update_member_role` function.
-- Test user seeding: 3 users across 2 orgs (admin owner, member owner, dev member) for multi-member org testing
+- Reordered `profiles` columns using semantic grouping: PK, identity, tenancy, status, optional, lifecycle, audit (ADR-0029). Updated `column-ordering` standard from rigid FK-first to semantic grouping.
+- Renamed seed users and orgs: App Admin / Standard Org Owner / Standard Org Member in Northwind + Acme (names communicate roles at a glance)
 - `scripts/dev-start.sh`: removed `--no-backup` flag from `supabase stop` to preserve local data across restarts
 - `supabase/config.toml`: disabled Google OAuth provider (no credentials in base; aligns with ADR-0027). Section present for reference but `enabled = false`.
 - `components/login-form.tsx` and `components/sign-up-form.tsx`: removed `OAuthButton` + Separator (OAuth moved to `features/social-auth` feature module per ADR-0027).
 
 ### Removed
+
 - `roles` and `user_roles` tables (replaced by `profiles.org_role` column)
 - `assign_role()` and `revoke_role()` functions (replaced by `update_member_role()`)
 - `components/auth/oauth-button.tsx` — moved to feature module (install via `features/social-auth/README.md`)
@@ -29,6 +33,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `/callback` removed from `PUBLIC_ROUTES` in `lib/supabase/proxy.ts`
 
 ### Added
+
 - `supabase/migrations/20260318151511_org_auto_create.sql` — org auto-create on signup: `auto_create_profile()` rewritten to create org → profile → owner role in one transaction; `is_name_custom` flag on `organizations` (false = auto-updates with first_name, true = locked).
 - `update_my_organization_name(p_name)` RPC — sets org name and locks auto-naming permanently (`is_name_custom = true`); SECURITY DEFINER; validates 2–100 chars.
 - `useUpdateOrganizationName()` hook (`lib/hooks/use-profile.ts`) — mutation wrapper for `update_my_organization_name`; invalidates profile cache on success.
@@ -37,6 +42,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `agent-os/standards/global/spec-driven-development.md` — SDD standard: Spec → Tests → Implementation order, mandatory spec triggers, minimal spec template, SDD+TDD relationship.
 
 ### Changed
+
 - Foundation cleanup: removed 11 demo/tutorial components (hero, logos, deploy button, env warning, tutorial steps, data-table-demo), rewrote landing and protected pages as minimal fork-ready placeholders
 - Toaster configured with `richColors`, `closeButton`, `position="bottom-right"` in root layout
 - `error.tsx` raw button replaced with shadcn `Button`; custom skeleton divs replaced with `Skeleton` component in `update-password-form`
@@ -56,9 +62,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [2026-03-16-phase1c-account-oauth-avatars]
 
 ### Added
+
 - Account management page (`/account`) — profile form (avatar upload/remove, first/last name), email change with OTP confirmation, password change with 4-rule strength indicator, active sessions list with revoke-others, danger zone with typed-DELETE confirmation.
 - Google OAuth — `OAuthButton` component, `[auth.external.google]` config in `supabase/config.toml`, `/auth/callback` route handler (code exchange, `identifyUser`, `trackEvent`).
-- Avatar storage — `avatars` Supabase Storage bucket (public, 5 MB, image/* MIME), 4 RLS policies (owner upload/update/delete via `split_part` path ownership check, public read). Migration: `20260316045508_avatar_storage.sql`.
+- Avatar storage — `avatars` Supabase Storage bucket (public, 5 MB, image/\* MIME), 4 RLS policies (owner upload/update/delete via `split_part` path ownership check, public read). Migration: `20260316045508_avatar_storage.sql`.
 - `lib/storage/avatars.ts` — `uploadAvatar()` (WebP compression via `browser-image-compression`), `removeAvatar()` (no-op by design), `getAvatarPublicUrl()`.
 - `lib/utils/initials.ts` — `getInitials()` with 5-level fallback cascade (first+last → first 2 → first 1 → last 2 → last 1 → email[0] → "U").
 - `UserAvatar` component (`components/ui/user-avatar.tsx`) — Radix Avatar wrapper with initials fallback; bypasses Radix when `src` is null to avoid AvatarFallback flash timing bug.
@@ -66,6 +73,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - Tests: `tests/unit/auth/oauth-callback.test.ts` (5 tests), `tests/unit/storage/avatars.test.ts` (7 tests), `tests/unit/utils/initials.test.ts` (13 tests, 100% branch coverage).
 
 ### Changed
+
 - `components/login-form.tsx` and `components/sign-up-form.tsx` — added `OAuthButton` + Separator for Google OAuth.
 - `supabase/config.toml` — added `[auth.external.google]` section with env var refs.
 - `.env.local.example` — added `SUPABASE_AUTH_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_GOOGLE_SECRET`.
@@ -75,6 +83,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `lib/logging/index.ts` — uses `reportError()` from `lib/observability/` instead of `console.error` for server-side error surfacing.
 
 ### Fixed
+
 - `danger-zone.tsx` — calls `signOut()` and redirects to `/auth/login` after deactivation (previously did not sign out).
 - `oauth-button.tsx` — added error recovery state and `aria-hidden` on decorative SVGs for a11y compliance.
 - `profile-form.tsx` — added `role=alert` + `aria-describedby` on error messages; Save button disabled during avatar upload.
@@ -89,11 +98,13 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [2026-03-16-logging-security-fixes]
 
 ### Changed
+
 - Revoked `EXECUTE` on `log_audit_event()`, `log_analytics_event()`, `log_integration_event()` from the `authenticated` role — these RPCs are now `service_role` only, matching the `log_event()` pattern.
 - Added `FORCE ROW LEVEL SECURITY` to `audit_logs`, `analytics_events`, `integration_logs`.
 - Hardened SELECT policies on the three logging tables to explicitly target `TO authenticated` (defense-in-depth).
 
 ### Fixed
+
 - Route guard in `proxy.ts` now correctly preserves `returnUrl` for post-login redirect.
 - Auth forms now use `handleAuthError()` for safe `unknown` error handling in catch blocks.
 
@@ -102,17 +113,20 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [2026-03-15-phase1b-logging-auth-tailwind]
 
 ### Added
+
 - `lib/logging/` — 7-function server-side logging library (`logError`, `logWarn`, `logInfo`, `logDebug`, `logAudit`, `logAnalytics`, `logIntegration`) wrapping the four logging RPCs. Errors swallowed silently — logging never crashes app flow.
 - `lib/logging/types.ts` — TypeScript payload types for all four log categories (`LogLevel`, `SystemLogPayload`, `AuditEventPayload`, `AnalyticsEventPayload`, `IntegrationLogPayload`).
 - Three new DB tables + RPCs: `audit_logs` (`log_audit_event()`), `analytics_events` (`log_analytics_event()`), `integration_logs` (`log_integration_event()`) — all append-only, admin-only read, SECURITY DEFINER insert.
 - Frontend password validation in `sign-up-form.tsx` and `update-password-form.tsx` — min 8 chars, at least one uppercase, one lowercase, one digit.
 
 ### Changed
+
 - Supabase auth config (`supabase/config.toml`) — `minimum_password_length = 8`, `password_requirements = "lower_upper_letters_digits"`, `double_confirm_changes = false` (email confirmation disabled for faster dev onboarding).
 - Tailwind v4 CSS-based config: deleted `tailwind.config.ts`, moved all design tokens to `app/globals.css` `@theme` block. Updated `postcss.config.mjs`. Updated `agent-os/standards/frontend/tailwind-design-tokens.md` and `agent-os/standards/global/tailwind-conventions.md`.
 - `docs/database/supabase-foundation.md` — added Section 8 documenting auth configuration and password requirements.
 
 ### Fixed
+
 - Resolved tech debt: `reportError()` now has server-side logging path via `logError()` in `lib/logging/`.
 
 ---
@@ -120,12 +134,14 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [Unreleased — carried forward]
 
 ### Added
+
 - `get_public_app_settings()` RPC — SECURITY INVOKER, returns public settings (`is_public = true`), granted to anon + authenticated
 - `app_settings` columns: `value_type` (text, CHECK: string|integer|boolean|json) and `is_public` (boolean) for granular access control
 - `profiles` columns: `deactivated_at` (timestamptz) and `deactivated_by` (uuid FK) for soft-deactivation
 - `auto_create_profile()` trigger now also assigns default 'member' role in `user_roles`
 
 ### Changed
+
 - Master plan restructured: testing distributed progressively across tiers — Vitest in 1B, E2E in 3F, AI testing in 4C (ADR-0019). 18 phases, 51 tasks.
 - Phase 1B renamed to "Vitest + Logging + Route Guards" (was "Testing + Logging")
 - `app_settings` RLS: split single SELECT policy into `app_settings_select_public` (anon+authenticated, is_public=true) and `app_settings_select_admin` (authenticated, is_admin())
@@ -135,6 +151,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - Restructured master plan from 10 phases to 16 focused phases, reordered by "what makes the boilerplate forkable fastest". Key changes: split old 1C (Core Features) into 1C (Essential UX) + 1D (Admin + Audit), moved Stripe to Phase 4A (last), moved AI to Phase 4B, dissolved old 1D (Stripe + File Uploads — files moved to 2B, Stripe to 4A), split old 3B (13 tasks) into 3D (UI Library) + 3E (Integrations). Total: 48 tasks across 16 phases.
 
 ### Added
+
 - 5 new agent-os standards imported from medprosshare production learnings: `database/trigger-naming`, `database/function-security`, `frontend/form-submission-patterns`, `global/mocking-strategy`, `global/testing-file-organization`
 - Enhanced `supabase/edge-function-design` with Client-Side Auth Pattern (`invokeEdgeFunction` helper)
 - `docs/context/domain-rules/auth-flow.md` — edge function auth reference
@@ -142,6 +159,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `memory/frontend-production-gotchas.md` — 3 production gotchas (React Query cache collision, sessionStorage auth leak, SVG compression hang)
 
 ### Changed
+
 - Renamed `tenants` to `organizations` for industry-standard naming
 - Restructured profiles: `first_name`/`last_name` instead of `display_name`, added `email`/`timezone`/`role` columns
 - Simplified roles to global definitions with slug (`owner`/`admin`/`member`) — removed per-tenant scoping and `viewer` role
@@ -157,6 +175,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [2026-03-15-quality-gates-docs]
 
 ### Changed
+
 - `CLAUDE.md` — added explicit pre-merge quality gates checklist (lint, deslop, full-review, visual QA) before `feat/*` → `dev`; fixed `/sync-status` command reference
 - `agent-os/standards/global/ci-test-gates.md` — replaced "PR" gate with "Pre-merge" gate reflecting local branching model; moved E2E to staging gate
 - `docs/operations-sop/local-setup.md` — documented quality gates inline in merge rules section
@@ -167,6 +186,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [2026-03-14-blueprint-master-plan]
 
 ### Added
+
 - `agent-os/specs/blueprint-master/plan.md` — master executable plan: 43 YAML task blocks across 10 phases (Phase 0 → 1A → 1B → 1C → 1D → 2A/2B/2C → 3A/3B). Includes Airdev Canvas gap analysis and rejected features rationale.
 - `agent-os/specs/blueprint-master/plan-status.yml` — execution tracking file; Phase 0 completed, phases 1A–3B not-started. Connected to Linear (workspace: PKO, project: Blueprint Boilerplate).
 - `docs/index.yml` — registered planning spec artifacts for AI discovery (pointer to `agent-os/specs/blueprint-master/`)
@@ -176,6 +196,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [2026-03-14-phase0-supabase-local]
 
 ### Added
+
 - Supabase CLI local development setup: `supabase/config.toml` with local service ports
 - Idempotent `supabase/seed.sql` — pre-wired stubs for roles, app_settings, tenant, and test users (commented until Phase 1 tables exist)
 - `.env.local.example` — local env template with all required keys and inline comments
@@ -183,6 +204,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - 10 `pnpm supabase:*` scripts: `start`, `stop`, `status`, `reset`, `migration:new`, `migration:up`, `db:diff`, `db:push`, `db:lint`, `gen:types`
 
 ### Changed
+
 - `docs/operations-sop/local-setup.md` — added Supabase local dev section (first-time setup, full migration workflow, test users table, branch strategy)
 
 ---
@@ -190,6 +212,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [2026-03-08-browser-tools]
 
 ### Added
+
 - Browser tools integration: Chrome DevTools MCP configured for testing and debugging
 - `.env.example` with required environment variables for quick project setup
 - Hookify local rules and env-example sync hook
@@ -199,6 +222,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [2026-03-08-lifecycle-docs]
 
 ### Added
+
 - `docs/decisions/` folder — Architecture Decision Records (ADRs) using MADR 4.0 minimal format
 - `docs/decisions/README.md` — ADR conventions, template, and rules
 - ADR 0001: Four-table logging system
@@ -214,6 +238,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `/ship-feature` skill (user-level) — post-ship docs sync checklist for any project
 
 ### Changed
+
 - `agent-os/product/roadmap.md` — Decision Log table extracted to `docs/decisions/` ADRs
 
 ---
@@ -221,6 +246,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ## [2026-03-07-auth-foundation]
 
 ### Added
+
 - Email/password authentication: sign up, login, forgot password, update password flows
 - Session management via `proxy.ts` (Next.js 16 App Router pattern — replaces `middleware.ts`)
 - Route protection: `/` and `/auth/*` public; all other routes require authenticated session
