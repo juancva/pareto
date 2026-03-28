@@ -19,6 +19,12 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `agent-os/standards/global/spec-driven-development.md` — SDD standard: Spec → Tests → Implementation order, mandatory spec triggers, minimal spec template, SDD+TDD relationship.
 
 ### Changed
+- Foundation cleanup: removed 11 demo/tutorial components (hero, logos, deploy button, env warning, tutorial steps, data-table-demo), rewrote landing and protected pages as minimal fork-ready placeholders
+- Toaster configured with `richColors`, `closeButton`, `position="bottom-right"` in root layout
+- `error.tsx` raw button replaced with shadcn `Button`; custom skeleton divs replaced with `Skeleton` component in `update-password-form`
+- `aria-invalid` and `aria-describedby` added to all auth and account form inputs (login, sign-up, forgot-password, update-password, password, email-change)
+- Protected layout restructured: `<nav>` moved outside `<main>` into `<header>` for correct WCAG 1.3.6 landmark nesting
+- Suspense fallback skeletons added for AuthButton in landing and protected layout
 - Auth pages migrated to `(auth)` route group: clean URLs (`/login`, `/sign-up`, `/forgot-password`), shared centered layout, explicit `PUBLIC_ROUTES` allowlist in `proxy.ts` ([ADR-0025](docs/decisions/0025-auth-route-group.md))
 - `update_my_profile()` RPC promoted from SECURITY INVOKER to SECURITY DEFINER — required to write `organizations.name` when `first_name` changes.
 - `get_my_profile()` now returns `organization_name` (LEFT JOIN organizations) in addition to existing fields.
