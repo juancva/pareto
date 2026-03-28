@@ -31,7 +31,7 @@ Complete auth flows, not just a login form.
 
 - **Email/password flows:** sign up, login, forgot password, update password
 - **Session management** via `proxy.ts` (Next.js 16 pattern): refreshes JWT on every request with zero database calls using `getClaims()`
-- **Three Supabase client variants:** browser (client components), server (Server Components/Route Handlers), proxy (proxy.ts only)
+- **Four Supabase client variants:** browser (client components), server (Server Components/Route Handlers), proxy (proxy.ts only), service (for logging RPCs)
 - **Route protection:** `PUBLIC_ROUTES` array in proxy.ts; everything else requires authentication
 - **Account management page** (`/account`): profile editing, avatar upload with WebP compression, email change with OTP verification, password change with 4-rule strength validation, active sessions list with remote logout, account deactivation with typed confirmation
 - **User-friendly error messages:** maps Supabase auth error codes to clear, actionable text (login form, signup form, password reset)
@@ -58,7 +58,7 @@ Production-grade database setup.
 - **Extensions:** `pg_trgm` (fuzzy search), `pg_stat_statements` (query monitoring), `index_advisor` + `hypopg` (index recommendations, guarded for local dev)
 - **Audit fields on all tables:** `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` (exception: append-only logging tables)
 - **Trigger functions (4 shipped):** `set_updated_at()`, `set_audit_user()`, `auto_create_profile()`, `protect_profile_fields()`
-- **14 RPC functions:** profile CRUD, org management, role assignment/revocation, app settings CRUD, 4 logging RPCs (all with `SET search_path` injection prevention)
+- **12 RPC functions:** profile CRUD, org management, role update, app settings CRUD, 4 logging RPCs (all with `SET search_path` injection prevention)
 - **3 RLS helper functions:** `get_my_organization_id()`, `is_admin()`, `is_org_admin()`
 - **Primary key strategy:** UUID by default, bigint GENERATED ALWAYS AS IDENTITY only for internal append-only tables
 - **Soft deletes by default:** `deleted_at` timestamp, filtered in queries and RLS
@@ -104,7 +104,7 @@ Production-grade security applied from the start.
 - **Password validation (both sides):** same rules (8+ chars, uppercase, lowercase, digit) enforced in frontend forms and Supabase config
 - **Input validation on all DB functions:** length limits, URL format checks, type validation, ILIKE wildcard escaping
 - **`search_path` injection prevention:** all functions use `SET search_path = pg_temp, pg_catalog, public`
-- **`protect_profile_fields()` trigger:** prevents users from modifying `email`, `role`, `organization_id`, `is_active` via direct PostgREST UPDATE
+- **`protect_profile_fields()` trigger:** prevents users from modifying `email`, `app_role`, `org_role`, `organization_id`, `is_active` via direct PostgREST UPDATE
 - Files: `supabase/migrations/`, `docs/database/supabase-foundation.md` (Sections 4-5)
 
 ## 7. UI & Design System
@@ -118,7 +118,9 @@ Consistent, theme-aware design system.
 - **System-aware dark mode** via `next-themes` with `defaultTheme="system"`
 - **Blueprint-built components:**
   - `UserAvatar`: Radix Avatar with 5-level initials fallback cascade, no flash bug
-  - `DataTable`: generic server-side-ready table with pagination, sorting, filtering, row selection, column visibility, skeleton, and empty state (ADR-0023)
+  - `ErrorState`: reusable error display with icon, title, description, and retry action
+  - `DataTable`: generic server-side-ready table with sub-components (`DataTablePagination`, `DataTableToolbar`, `DataTableSkeleton`), sorting, filtering, row selection, column visibility, and empty state (ADR-0023)
+  - `AccountPageSkeleton`: loading skeleton for account settings page
   - Toast notifications via Sonner
 - Files: `components/ui/`, `components/`, `app/globals.css`
 
@@ -137,12 +139,12 @@ Tests that run, not just a framework installed.
 One command to start, many scripts to manage.
 
 - **`pnpm dev:start`:** one command that checks Docker, starts Supabase, frees port 3000, and launches the dev server
-- **10+ pnpm scripts:** `dev`, `build`, `lint`, `supabase:start`, `supabase:stop`, `supabase:reset`, `supabase:status`, `supabase:gen-types`, `test`, `test:watch`
+- **18 pnpm scripts:** `dev`, `dev:start`, `build`, `start`, `lint`, `supabase:start`, `supabase:stop`, `supabase:status`, `supabase:reset`, `supabase:migration:new`, `supabase:migration:up`, `supabase:db:diff`, `supabase:db:push`, `supabase:db:lint`, `supabase:gen:types`, `test:unit`, `test:unit:watch`, `test:unit:coverage`
 - **Test user seeding:** `admin@test.com` (admin/owner) and `member@test.com` (standard/member) auto-seeded on `supabase:reset`. Idempotent, data-preserving
 - **Data-preserving restarts:** `pnpm dev:start` preserves existing local data (no implicit reset)
 - **`.env.example` sync hook:** auto-syncs new env vars with `.env.local` via Claude Code hook
 - **`proxy.ts` session pattern:** Next.js 16 pattern (replaces `middleware.ts`), refreshes session via `getClaims()` (JWT-only, no network call)
-- **Type generation:** `pnpm supabase:gen-types` generates TypeScript types from local schema
+- **Type generation:** `pnpm supabase:gen:types` generates TypeScript types from local schema
 - **squash-to-main workflow:** `scripts/squash-to-main.sh` automates migration squash + merge
 - Files: `scripts/`, `package.json`, `proxy.ts`, `supabase/seed.sql`
 
@@ -152,7 +154,7 @@ Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
+- **28 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation
@@ -200,7 +202,7 @@ Modular feature system and established patterns.
 - **Error handling:** user-friendly messages for auth, loading/error/empty states for every async operation
 - **Auth guards:** composable guards for JWT check, active user, role-based access
 - **Feature flags:** client (`PostHogFeatureFlag`) + server (`isFeatureEnabled()`) via PostHog (opt-in)
-- **React Query hooks:** `useProfile`, `useUpdateProfile`, `useUpdateOrganization`, `useAppSettings` with proper cache invalidation
+- **6 React Query hooks:** `useProfile`, `useUpdateProfile`, `useUpdateOrganizationName`, `useAppSettings`, `usePublicAppSettings`, `useUpsertAppSetting` with proper cache invalidation, `CACHE_TIERS` stale-time presets (`lib/query-config.ts`), and query key factories (`lib/query-keys/`)
 - **Path aliases:** always `@/` (never relative `../`)
 - **Named exports:** all components use named exports (no `export default`)
 - Files: `features/`, `lib/hooks/`, `lib/auth/`

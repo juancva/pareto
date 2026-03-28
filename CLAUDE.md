@@ -37,19 +37,21 @@ Package manager is **pnpm** (lockfile enforced). No test runner configured yet.
 main (ultra-clean, forkable)  ←── squash ──  dev (functional features)  ←── merge ──  feat/*
 ```
 
-| Branch | What enters | How | When |
-|--------|------------|-----|------|
-| `feat/*` | Free development | Direct commits | Always |
-| `dev` | Complete, functional features | `git merge feat/x` | After quality gates pass |
-| `main` | Clean milestones | `git merge --squash dev` + `supabase migration squash` | When a group of features is ready |
+| Branch   | What enters                   | How                                                    | When                              |
+| -------- | ----------------------------- | ------------------------------------------------------ | --------------------------------- |
+| `feat/*` | Free development              | Direct commits                                         | Always                            |
+| `dev`    | Complete, functional features | `git merge feat/x`                                     | After quality gates pass          |
+| `main`   | Clean milestones              | `git merge --squash dev` + `supabase migration squash` | When a group of features is ready |
 
 **Rules:**
+
 - Never commit directly to `main`
 - `dev` receives functional features (not WIP) — only after quality gates pass
 - `feat/*` branches created from `dev`, merged back to `dev`
 - `main` = what gets forked for new projects
 
 **Quality gates before `feat/*` → `dev`:**
+
 1. `npx tsc --noEmit && pnpm lint` — 0 errores
 2. `/deslop` — remover slop de AI
 3. `/full-review` — debe pasar (critical/should-fix resueltos)
@@ -73,6 +75,7 @@ pnpm supabase:stop      # Stop containers
 ### Squash-to-Main Workflow
 
 Before merging `dev` → `main`:
+
 1. `supabase migration squash` (consolidate migrations)
 2. `supabase db reset` (verify clean schema)
 3. `git checkout main && git merge --squash dev`
@@ -101,13 +104,14 @@ Next.js 16 uses `proxy.ts` at the root (exports `proxy` function) instead of `mi
 - Always return the `supabaseResponse` object with its cookies intact
 - Public routes defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/confirm`, `/logout`. Everything else requires authentication.
 
-### Three Supabase Client Variants
+### Four Supabase Client Variants
 
-| Client | File | Used in |
-|--------|------|---------|
-| **Browser** | `lib/supabase/client.ts` | Client components (`"use client"`) — auth forms, logout |
-| **Server** | `lib/supabase/server.ts` | Server Components, Route Handlers — reads/sets cookies via `next/headers` |
-| **Proxy** | `lib/supabase/proxy.ts` | `proxy.ts` only — integrates cookies with request/response cycle |
+| Client      | File                      | Used in                                                                   |
+| ----------- | ------------------------- | ------------------------------------------------------------------------- |
+| **Browser** | `lib/supabase/client.ts`  | Client components (`"use client"`) — auth forms, logout                   |
+| **Server**  | `lib/supabase/server.ts`  | Server Components, Route Handlers — reads/sets cookies via `next/headers` |
+| **Proxy**   | `lib/supabase/proxy.ts`   | `proxy.ts` only — integrates cookies with request/response cycle          |
+| **Service** | `lib/supabase/service.ts` | Server-side logging RPCs — uses `SUPABASE_SERVICE_ROLE_KEY`, no cookies   |
 
 Never create additional Supabase client utilities. Always create a new client per request (never global).
 
@@ -131,6 +135,7 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 ## Design System
 
 **Component search order (check before building custom):**
+
 1. **shadcn/ui** (New York style) — foundational primitives (buttons, forms, dialogs, inputs, tables). Install: `pnpm dlx shadcn@latest add <component>`.
 2. **Supabase UI** (supabase.com/ui) — platform blocks (auth forms, realtime chat, file dropzone, avatar stack, infinite query hook). Install: `npx shadcn@latest add https://supabase.com/ui/r/{name}.json`.
 3. **Vercel AI Elements** (elements.ai-sdk.dev) — 29 AI-ready components (chat bubbles, markdown renderer, code blocks). Install: `pnpm dlx ai-elements@latest`. Use when adding AI features.
@@ -140,6 +145,7 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 **Pro component libraries** (Preline UI Pro, Tailwind UI, etc.) are NOT part of the boilerplate. Add to individual forks only when explicitly requested — evaluate per-project for complex UI needs (dashboards, landing pages, data tables).
 
 **Rules:**
+
 - Install via CLI, never copy-paste. `components/ui/` is read-only — customize via props, `cn()`, CSS variables, or wrappers.
 - Semantic tokens only: `bg-background`, `text-foreground` — never hardcoded colors. Enforced by `~/.claude/rules/design-system-enforcement.md`.
 - Design-first workflow: `/find-ui-components` → mockup → approval → implementation. Enforced by `~/.claude/rules/design-first-workflow.md`.
@@ -173,18 +179,19 @@ App type: saas
 Industry: general
 Compliance: none
 
-| Log type | Level | When required |
-|----------|-------|--------------|
-| system_logs (logError) | mandatory | All try/catch in server code |
-| audit_logs (logAudit) | recommended | User mutations, admin actions, state transitions |
-| analytics_events (logAnalytics) | recommended | Key business events (signup, purchase, subscription change) |
-| integration_logs (logIntegration) | recommended | All external API calls (Stripe, Resend, webhooks) |
+| Log type                          | Level       | When required                                               |
+| --------------------------------- | ----------- | ----------------------------------------------------------- |
+| system_logs (logError)            | mandatory   | All try/catch in server code                                |
+| audit_logs (logAudit)             | recommended | User mutations, admin actions, state transitions            |
+| analytics_events (logAnalytics)   | recommended | Key business events (signup, purchase, subscription change) |
+| integration_logs (logIntegration) | recommended | All external API calls (Stripe, Resend, webhooks)           |
 
 ### DB-first philosophy
 
 DB logging (`lib/logging/`) is the always-on baseline for all forks. Your data, your DB, no vendor dependency. PostHog (`lib/observability/`) is an opt-in complement for session replay, funnels, and real-time alerts ([ADR-0022](docs/decisions/0022-posthog-optional-db-logging-default.md)).
 
 **Coordination rules:**
+
 - **Errors:** `logError()` always. Add `reportError()` too if PostHog is configured (gives session replay context). If `logError()` RPC fails, it auto-reports to PostHog as fallback (built into `lib/logging/`).
 - **User mutations (profile, settings, admin actions):** `logAudit()` always. `trackEvent()` only if product analytics needs it.
 - **Business events (signup, purchase):** `logAnalytics()` always (DB-queryable metrics). `trackEvent()` too for PostHog funnels/retention.
@@ -208,6 +215,7 @@ Standards afectados: `supabase/rls-silent-failures`, `supabase/realtime-cleanup`
 - **Technical inventory** (`docs/architecture/technical-inventory/`): Components, routes, and utilities registries. Check before creating new ones to avoid duplication.
 
 ### DAC Sync Rules
+
 - Check `docs/index.yml` (Master Map) antes de buscar en `/docs`
 - Check `docs/architecture/technical-inventory/` antes de crear componentes, hooks, o funciones (DRY Guard)
 - Post-feature sync: 1–2 docs pequeñas → `/update-docs` en main thread; 3+ archivos o cambios arquitectónicos → delegar a `doc-manager` agent
@@ -218,6 +226,7 @@ Standards afectados: `supabase/rls-silent-failures`, `supabase/realtime-cleanup`
 `/agent-os:inject-standards` inyecta standards en el main thread — **no en sub-agentes** (que empiezan con contexto limpio).
 
 **Patrón correcto al despachar un sub-agente (ej. builder):**
+
 1. Corre `/agent-os:inject-standards` en el main thread para identificar los standards relevantes
 2. Incluye en el prompt del sub-agente la lista identificada: `"Aplica: database/audit-fields, supabase/rpc-first, frontend/async-ui-states"`
 3. El sub-agente leerá esos archivos desde `agent-os/standards/{domain}/{standard}.md` con Read tool
@@ -233,6 +242,7 @@ This project uses the Past/Present/Future documentation system:
 - **Timeline:** `CHANGELOG.md` (project root) — format `[YYYY-MM-DD-name]`. Manual only, meaningful milestones.
 
 **Proactive rules:**
+
 - After code changes → run `/update-docs` (syncs Technical Inventory + state transitions before shipping)
 - When a feature completes → suggest `/ship-feature` (updates CHANGELOG + app-snapshot + roadmap status + **template-capabilities.md**)
 - When an architectural decision is made → suggest `/record-decision` (creates ADR)
@@ -248,6 +258,7 @@ Pipeline completo de idea → ejecución autónoma. Documentación detallada: `~
 ```
 
 **Decision tree:**
+
 - No product defined → `/plan-product` first
 - Idea but no user stories → `/product-discovery` (skill) or `product-discoverer` (agent for complex products)
 - Raw docs from client (PRD, stories, scope) → `/intake-spec` → `/shape-spec`
@@ -271,6 +282,7 @@ Pipeline completo de idea → ejecución autónoma. Documentación detallada: `~
 ## Commit Convention
 
 **One commit per plan task** — not per file, not per feature.
+
 - Task = unit from `/shape-spec` plan (e.g., "Task 3: Add RLS policies")
 - Run `/senior-commit` after each task before starting the next
 - Exception: trivial tasks < 5 lines may be grouped if tightly coupled
