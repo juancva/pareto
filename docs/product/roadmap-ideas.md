@@ -125,6 +125,9 @@ Coverage = approximate % of target app types that need this feature.
 | Feature | Coverage | Status | Ticket | Details |
 |---------|----------|--------|--------|---------|
 | **Feature Registry (installable modules)** | ~100% | `idea` | — | shadcn/ui-style CLI for installing complete features into a fork. One command installs components + routes + migrations + hooks for a feature (e.g., `npx blueprint add social-auth`). Inspired by Canvas (Airdev), shadcn/ui registries, and Supabase UI blocks. First candidates: Social OAuth, Stripe payments, email templates, notifications. See ADR-0027. |
+| **CI/CD (GitHub Actions)** | ~100% | `backlog` | — | Workflow: lint + tsc + vitest on PR, deploy preview on push to dev. Industry standard tier (60-80% of boilerplates). Every fork inherits the pipeline. Include: Dependabot for dependency updates, branch protection rules for main. Detected as gap by `/template-readiness` audit (2026-03-28). |
+| **DX quality gates (pre-commit)** | ~100% | `backlog` | — | Husky + lint-staged: run ESLint + Prettier on staged files before commit. Prevents bad code from entering the repo. Pair with CI/CD for full quality pipeline. Detected as gap by `/template-readiness` audit (2026-03-28). |
+| **Template explainer page** | ~100% | `idea` | — | Public `/about-template` page (or section in Developer setup wizard PKO-137) showing what Blueprint includes: feature list, architecture diagram, tech stack, design system tokens, available scripts, branch strategy. Helps forkers understand what they get before diving into code. Inspired by MakerKit's "What's included" page and Supastarter's feature overview. Could be a static RSC page or part of the onboarding wizard. |
 
 ## Cross-Reference: Features by App Type
 
