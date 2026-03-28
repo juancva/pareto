@@ -7,7 +7,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserAvatar } from "@/components/ui/user-avatar";
+import { UserAvatar } from "@/components/user-avatar";
 import { useUpdateProfile } from "@/lib/hooks/use-profile";
 import { uploadAvatar } from "@/lib/storage/avatars";
 import { reportError } from "@/lib/observability";

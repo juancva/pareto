@@ -4,6 +4,8 @@ import { useState } from "react";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
+import { Mail } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,12 +51,13 @@ export function EmailChangeForm({ currentEmail }: EmailChangeFormProps) {
 
   if (confirmedEmail) {
     return (
-      <div className="rounded-md border border-border bg-muted/50 p-4 text-sm text-foreground">
-        <p>
+      <Alert>
+        <Mail className="size-4" />
+        <AlertDescription>
           Check your email at <strong>{confirmedEmail}</strong> to confirm the
           change. Your current address <strong>{currentEmail}</strong> will
           remain active until you confirm.
-        </p>
+        </AlertDescription>
         <Button
           variant="ghost"
           size="sm"
@@ -63,7 +66,7 @@ export function EmailChangeForm({ currentEmail }: EmailChangeFormProps) {
         >
           Change a different address
         </Button>
-      </div>
+      </Alert>
     );
   }
 

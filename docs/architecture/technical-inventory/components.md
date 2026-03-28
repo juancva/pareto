@@ -50,7 +50,7 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 
 | Component | File | Type | Description |
 |-----------|------|------|-------------|
-| UserAvatar | `components/ui/user-avatar.tsx` | Client | Avatar with automatic initials fallback via `getInitials()`. Bypasses Radix when `src` is null to avoid flash timing bug. Supports `sm`/`md`/`lg` sizes. |
+| UserAvatar | `components/user-avatar.tsx` | Client | Avatar with automatic initials fallback via `getInitials()`. Bypasses Radix when `src` is null to avoid flash timing bug. Supports `sm`/`md`/`lg` sizes. |
 
 ## Auth Components
 

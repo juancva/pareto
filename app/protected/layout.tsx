@@ -1,5 +1,6 @@
 import { AuthButton } from "@/components/auth-button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -16,7 +17,7 @@ export default function ProtectedLayout({
             <Link href={"/"}>Blueprint</Link>
           </div>
           <div className="flex items-center gap-4">
-            <Suspense fallback={<div className="h-9 w-20 rounded-md bg-muted animate-pulse" />}>
+            <Suspense fallback={<Skeleton className="h-9 w-20" />}>
               <AuthButton />
             </Suspense>
             <ThemeSwitcher />

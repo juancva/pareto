@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import { AlertCircle } from "lucide-react";
 import { reportError } from "@/lib/observability";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 export default function Error({
@@ -16,12 +18,17 @@ export default function Error({
   }, [error]);
 
   return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4">
-      <h2 className="text-xl font-semibold">Something went wrong</h2>
-      <p className="text-muted-foreground text-sm">
-        An unexpected error occurred. Please try again.
-      </p>
-      <Button onClick={reset}>Try again</Button>
+    <div className="flex min-h-[50vh] flex-col items-center justify-center">
+      <Alert variant="destructive" className="max-w-md">
+        <AlertCircle className="size-4" />
+        <AlertTitle>Something went wrong</AlertTitle>
+        <AlertDescription>
+          An unexpected error occurred. Please try again.
+        </AlertDescription>
+        <Button onClick={reset} size="sm" className="mt-3">
+          Try again
+        </Button>
+      </Alert>
     </div>
   );
 }
