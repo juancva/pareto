@@ -17,7 +17,7 @@ The `column-ordering` standard prescribed "PK, FKs, required, optional, audit" a
 Replace the rigid group order with semantic grouping:
 
 ```
-PK > Identity > Relationships + context > Status > Optional > Lifecycle > Audit (always last)
+PK, Identity, Relationships + context, Status, Optional, Lifecycle, Audit (always last)
 ```
 
 Key changes:
