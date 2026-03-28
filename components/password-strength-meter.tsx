@@ -16,7 +16,11 @@ function PasswordStrengthMeter({ password, className }: { password: string; clas
   const label = passed <= 2 ? "Weak" : passed === 3 ? "Medium" : "Strong";
 
   return (
-    <div className={cn("flex items-center gap-1.5", className)}>
+    <div
+      role="group"
+      aria-label="Password strength"
+      className={cn("flex items-center gap-1.5", className)}
+    >
       {Array.from({ length: total }, (_, i) => (
         <div
           key={i}
@@ -26,7 +30,9 @@ function PasswordStrengthMeter({ password, className }: { password: string; clas
           )}
         />
       ))}
-      <span className="text-muted-foreground hidden text-xs sm:inline-block">{label}</span>
+      <span className="text-muted-foreground text-xs" aria-live="polite" aria-atomic="true">
+        {label}
+      </span>
     </div>
   );
 }

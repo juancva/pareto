@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { logError } from "@/lib/logging";
 
 /**
  * Records user consent for a legal document (terms of service or privacy policy).
@@ -29,13 +30,16 @@ export async function recordConsent(
     });
 
     if (error) {
-      console.error("[recordConsent] RPC error:", error.message);
+      logError("recordConsent", error.message, { documentType, documentVersion });
       return { success: false, error: "Failed to record consent" };
     }
 
     return { success: true };
   } catch (err) {
-    console.error("[recordConsent] Unexpected error:", err);
+    logError("recordConsent", err instanceof Error ? err.message : String(err), {
+      documentType,
+      documentVersion,
+    });
     return { success: false, error: "An unexpected error occurred" };
   }
 }

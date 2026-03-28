@@ -49,6 +49,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const email = form.watch("email");
 
   const onSubmit = async (values: SignUpValues) => {
+    if (CONSENT_CONFIG.enabled && !termsAccepted) return;
     const supabase = createClient();
     try {
       const { error } = await supabase.auth.signUp({
@@ -60,10 +61,18 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       });
       if (error) throw error;
 
-      // Record consent if T&C is enabled (fire-and-forget, don't block signup)
+      // Record consent if T&C is enabled. Await to log failures (GDPR Article 7).
       if (CONSENT_CONFIG.enabled) {
-        recordConsent("terms_of_service", CONSENT_CONFIG.termsVersion);
-        recordConsent("privacy_policy", CONSENT_CONFIG.privacyVersion);
+        const results = await Promise.allSettled([
+          recordConsent("terms_of_service", CONSENT_CONFIG.termsVersion),
+          recordConsent("privacy_policy", CONSENT_CONFIG.privacyVersion),
+        ]);
+        const failed = results.filter(
+          (r) => r.status === "rejected" || (r.status === "fulfilled" && !r.value.success),
+        );
+        if (failed.length > 0) {
+          console.error("[signup] Failed to record consent", failed);
+        }
       }
 
       router.push("/account");

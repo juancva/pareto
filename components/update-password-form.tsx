@@ -24,13 +24,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PasswordInput } from "@/components/password-input";
 import { PasswordStrengthMeter } from "@/components/password-strength-meter";
 import { PasswordRequirementsChecklist } from "@/components/password-requirements-checklist";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
 export function UpdatePasswordForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
   const [hasSession, setHasSession] = useState<boolean | null>(null);
   const [success, setSuccess] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
 
   const form = useForm<UpdatePasswordValues>({
@@ -68,6 +69,12 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
+
   const onSubmit = async (values: UpdatePasswordValues) => {
     const supabase = createClient();
     try {
@@ -76,7 +83,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
       });
       if (error) throw error;
       setSuccess(true);
-      setTimeout(() => router.push("/login"), 3000);
+      redirectTimerRef.current = setTimeout(() => router.push("/login"), 3000);
     } catch (err: unknown) {
       form.setError("root", { message: handleAuthError(err) });
     }
