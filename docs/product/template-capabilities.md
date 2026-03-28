@@ -15,6 +15,10 @@ verification:
   routes: "docs/architecture/technical-inventory/routes.md"
   hooks: "docs/architecture/technical-inventory/hooks.md"
   feature_registry: "features/registry.json"
+  error_boundaries: "app/**/error.tsx"
+  skeleton_components: "components/**/*skeleton*"
+  guard_functions: "lib/auth/guards.ts"
+  query_key_factories: "lib/query-keys/*.ts"
 ---
 
 # Template Capabilities
@@ -221,3 +225,108 @@ Ready-to-use project configuration.
 - **`supabase/seed.sql`:** idempotent seed data with test users
 - **Package manager:** pnpm with lockfile enforced
 - Files: `supabase/config.toml`, `.env.example`, `next.config.ts`, `tsconfig.json`, `.eslintrc.json`, `.mcp.json`, `package.json`
+
+---
+
+## 15. Performance Patterns
+
+Optimization patterns baked into the template, not bolted on later.
+
+- **CACHE_TIERS stale-time presets** (`lib/query-config.ts`): frozen constant with `STATIC`, `SLOW`, `NORMAL`, `FAST`, `REALTIME` tiers for React Query `staleTime` configuration. Prevents ad-hoc cache durations.
+- **Font optimization:** `next/font` with `font-display: swap` for zero layout shift on custom fonts
+- **React Query devtools gating** (`lib/react-query/devtools.tsx`): lazy-loaded only in development, saving ~200KB from production bundle
+- **WebP image compression:** client-side compression via `browser-image-compression` before upload (avatar flow), reducing storage and bandwidth
+- **Skeleton loading states:** `AccountPageSkeleton`, `DataTableSkeleton` for perceived performance during data fetches
+- **JWT-only session refresh:** `proxy.ts` uses `getClaims()` (zero network calls) instead of `getUser()` (database round-trip) on every request
+- **React Query retry:1:** single retry on failed queries (default is 3), reducing unnecessary network calls on permanent failures
+- Files: `lib/query-config.ts`, `lib/react-query/`, `proxy.ts`, `components/account/`, `components/data-table/`
+
+## 16. Error Handling and Resilience
+
+Systematic error handling from day one, not added after the first production incident.
+
+- **ErrorState component** (`components/error-state.tsx`): reusable error display with icon, title, description, and optional retry action. Used across all error boundaries and inline error states.
+- **Error boundaries:** `app/error.tsx` (global) catches unhandled React errors, reports via `reportError()`, renders recovery UI
+- **Auth error mapping:** `toAuthError()` and `toAppError()` (`lib/auth/errors.ts`) map raw Supabase error codes to user-friendly, actionable messages
+- **`useReportBoundaryError` hook:** automatically reports error boundary catches to observability layer
+- **Loading/error/empty states:** every async operation has all three states handled (enforced by `agent-os/standards/frontend/async-ui-states.md`)
+- **Skeleton loading:** shimmer placeholders instead of spinners for perceived performance
+- **AlertDialog for destructive actions:** confirmation dialogs before account deactivation, session revocation, and other irreversible operations
+- **Toast notifications:** success/error feedback via Sonner for all user-initiated mutations
+- Files: `components/error-state.tsx`, `app/error.tsx`, `lib/auth/errors.ts`, `lib/hooks/`
+
+## 17. Code Quality Patterns
+
+Architectural patterns that keep the codebase maintainable as it grows.
+
+- **Auth guards** (`lib/auth/guards.ts`): `requireAuth()`, `requireActiveUser()`, `requireRole()` as composable guard clauses for server-side route protection
+- **DTO tiers:** max 3 response shapes (Ref, Summary, Detail) via `Pick`/`Omit` from `Database` types. No leaking full DB rows to UI.
+- **Dependency direction:** UI components -> hooks -> RPC/services -> database. Never the reverse.
+- **RPC-first:** no `supabase.from()` from frontend; all data access through RPC functions or Edge Functions
+- **Observability barrel module** (`lib/observability/`): never import `posthog-js` or `posthog-node` directly. All calls go through `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`.
+- **No business logic in UI:** logic lives in hooks, services, or RPC functions. Components handle rendering only.
+- **Named exports everywhere:** all components use named exports (no `export default`), enabling tree-shaking and grep-ability
+- **Path aliases:** always `@/` (never relative `../`), enforced project-wide
+- Files: `lib/auth/guards.ts`, `lib/observability/`, `lib/hooks/`, `lib/logging/`
+
+## 18. DRY and Single Source of Truth
+
+Constants, rules, and configuration defined once and referenced everywhere.
+
+- **PASSWORD_RULES SSoT** (`lib/auth/password-rules.ts`): password validation rules (8+ chars, uppercase, lowercase, digit) defined once, consumed by sign-up form, update-password form, and Supabase `config.toml`
+- **Query key factories** (`lib/query-keys/`): centralized query key definitions for React Query cache management. One factory per domain (profile, organization, settings).
+- **CACHE_TIERS frozen const** (`lib/query-config.ts`): stale-time presets defined once, used by all hooks. No magic numbers in `useQuery` calls.
+- **`cn()` utility** (`lib/utils.ts`): single className merging function (clsx + tailwind-merge) used across all components
+- **FALLBACK_MESSAGE** (`lib/auth/errors.ts`): single fallback error message for unmapped error codes
+- **Semantic design tokens:** colors defined once in `globals.css` via CSS variables, referenced via semantic names (`bg-background`, not `bg-white`)
+- Files: `lib/auth/password-rules.ts`, `lib/query-keys/`, `lib/query-config.ts`, `lib/utils.ts`, `app/globals.css`
+
+## 19. Type Safety
+
+TypeScript strict mode with runtime validation at system boundaries.
+
+- **Strict mode + `noUncheckedIndexedAccess`:** catches null/undefined access at compile time
+- **Environment validation** (`lib/env.ts`): `t3-env` + Zod schemas validate all env vars at build time. Missing or malformed vars fail the build, not production.
+- **`JwtClaims` derived type:** typed JWT payload extracted from Supabase session, used across proxy and guards
+- **DTO types via `Pick`/`Omit` from `Database`:** response types derived from the generated Supabase types, not manually redefined
+- **Zod schemas for form validation:** shared between client and server (password rules, profile updates)
+- **`database.types.ts` auto-generation:** `pnpm supabase:gen:types` generates types from local schema, ensuring DB and TypeScript stay in sync
+- Files: `lib/env.ts`, `lib/auth/`, `database.types.ts`, `tsconfig.json`
+
+## 20. Accessibility (a11y)
+
+WCAG 2.1 AA patterns built into the template's components and pages.
+
+- **`aria-labelledby`:** section headings linked to their content regions (account page sections)
+- **`aria-describedby`:** error messages linked to their form inputs for screen reader context
+- **`role="alert"`:** dynamic error messages announced immediately by screen readers
+- **`sr-only` patterns:** visually hidden text for icon-only buttons and status indicators
+- **`aria-invalid`:** form inputs marked invalid when validation fails
+- **`autoComplete` attributes:** `current-password`, `new-password`, `email` on all auth forms for password manager support
+- **`lang="en"`:** document language set on `<html>` element for screen reader pronunciation
+- **Semantic HTML:** headings hierarchy (h1-h3), `<main>`, `<section>`, `<form>`, `<label>` used correctly throughout
+- Files: `app/layout.tsx`, `components/auth/`, `components/account/`
+
+## 21. Data Privacy and Compliance
+
+Standards defined, implementation pending.
+
+- **Standards defined:** `agent-os/standards/global/data-privacy.md` (PII handling, data retention, right-to-erasure patterns), `agent-os/standards/global/error-sanitization.md` (never expose internal errors to users)
+- **Soft deletes by default:** `deleted_at` field on all tables supports future right-to-erasure compliance
+- **Audit logs:** append-only `audit_logs` table provides compliance trail for who changed what, when
+- **Implementation pending:** GDPR consent banners, cookie management, data export, privacy policy templates. Add when a fork targets EU users or regulated industries.
+
+## 22. Monitoring and Health Checks
+
+Standards defined, implementation pending.
+
+- **Standards defined:** `agent-os/standards/global/monitoring-health-checks.md` (health endpoints, uptime monitoring, alerting), `agent-os/standards/global/correlation-ids.md` (request tracing across services)
+- **Environment gating shipped:** observability layer tags all events with `environment` property; alert rules only fire for preview + production
+- **Implementation pending:** `/api/health` endpoint, uptime monitoring integration, correlation ID middleware, structured logging with request IDs. Add when deploying to production.
+
+---
+
+> **Open-ended:** This document grows with the template. When shipping a feature
+> that adds a new engineering dimension not covered above, add a new section.
+> AI tools: proactively suggest new sections when code patterns don't fit
+> existing categories.
