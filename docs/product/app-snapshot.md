@@ -9,11 +9,11 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-28 (ErrorState component, full-review fixes, env validation, WCAG contrast, a11y landmarks)
+> Last updated: 2026-03-28 (Auth UI/UX improvements: react-hook-form + Zod, password components, consent system, legal pages)
 
 ## What This App Does
 
-Next.js 16 + Supabase starter template with auth, multi-org database foundation, observability, and server-side logging. Email/password authentication with account management (profile, avatar, email change, password change, sessions, danger zone). Session management via `proxy.ts` (Next.js 16 pattern), route protection, and Supabase auth config. Ships with 7 core tables, organization-scoped RLS, a 12-function RPC layer (including org auto-create and org name management), a 7-function server-side logging library (`lib/logging/`), PostHog observability, avatar storage (Supabase Storage `avatars` bucket, WebP compression), and shadcn/ui + Tailwind v4 CSS foundation. New users get a personal organization auto-created on signup with smart naming (updates with first_name until manually locked). Logging follows a DB-first philosophy (ADR-0020): DB logging is the always-on baseline for all server-side operations; PostHog complements with session replay, funnels, and client-side tracking.
+Next.js 16 + Supabase starter template with auth, multi-org database foundation, observability, and server-side logging. Email/password authentication with account management (profile, avatar, email change, password change, sessions, danger zone). All auth forms use react-hook-form + Zod v4 with shared password components (PasswordInput, PasswordStrengthMeter, PasswordRequirementsChecklist) and Suspense skeletons. Session management via `proxy.ts` (Next.js 16 pattern), route protection, and Supabase auth config. Ships with 8 core tables (including append-only `user_consents` for GDPR), organization-scoped RLS, a 14-function RPC layer, a 7-function server-side logging library (`lib/logging/`), PostHog observability, avatar storage (Supabase Storage `avatars` bucket, WebP compression), and shadcn/ui + Tailwind v4 CSS foundation. Legal placeholder pages (`/legal/terms`, `/legal/privacy`) ready for fork customization. Feature-flagged T&C consent checkbox on sign-up (disabled by default, enable via `CONSENT_CONFIG`). New users get a personal organization auto-created on signup with smart naming (updates with first_name until manually locked). Logging follows a DB-first philosophy (ADR-0020): DB logging is the always-on baseline for all server-side operations; PostHog complements with session replay, funnels, and client-side tracking.
 
 ## Implemented Features
 
@@ -39,7 +39,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Core DB tables (organizations, profiles, app_settings)                                                                                                                                                    | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md)                                                   |
 | Organization-scoped RLS with two-tier role system                                                                                                                                                         | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md)                                                   |
 | Audit triggers (set_updated_at, set_audit_user, auto_create_profile, protect_profile_fields)                                                                                                              | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md)                                                   |
-| 12 RPC functions (profile, org name, settings, member role, logging) + 1 pending (deactivate_my_account, Phase 1D)                                                                                        | Active | [`docs/architecture/technical-inventory/db-functions.md`](../architecture/technical-inventory/db-functions.md)                 |
+| 14 RPC functions (profile, org name, settings, member role, logging, consent) + 1 pending (deactivate_my_account, Phase 1D)                                                                               | Active | [`docs/architecture/technical-inventory/db-functions.md`](../architecture/technical-inventory/db-functions.md)                 |
 | Org auto-create on signup (auto_create_profile creates org + profile with org_role = 'owner' directly; is_name_custom flag for smart naming)                                                              | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md)                                                   |
 | System logging (system_logs table + log_event RPC)                                                                                                                                                        | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md)                                                   |
 | Server-side logging library (`lib/logging/`) — 7 functions, 4 log tables                                                                                                                                  | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md)                       |
@@ -54,6 +54,12 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | `UserAvatar` component — Radix Avatar with initials fallback, no flash bug                                                                                                                                | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md)                     |
 | Vitest unit test suite — 5 test files, 25+ tests covering auth guards, logging, RPCs, storage, utils                                                                                                      | Active | [`docs/architecture/technical-inventory/test-coverage-matrix.md`](../architecture/technical-inventory/test-coverage-matrix.md) |
 | DataTable component (generic, server-side ready) with pagination, sorting, filtering, row selection, column visibility, skeleton, empty state ([ADR-0023](../decisions/0023-datatable-in-boilerplate.md)) | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md)                     |
+| Auth forms migrated to react-hook-form + Zod v4 (login, sign-up, forgot-password, update-password, account password)                                                                                      | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md)                       |
+| Password UI components: PasswordInput (eye toggle), PasswordStrengthMeter (4-segment bar), PasswordRequirementsChecklist (animated) — all consume PASSWORD_RULES as SSoT                                  | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md)                     |
+| Auth form Suspense skeletons (`AuthFormSkeleton`) on all 4 auth page.tsx files                                                                                                                            | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md)                     |
+| GDPR consent system: `user_consents` table (append-only) + `record_consent` + `check_user_consent` RPCs + feature-flagged T&C checkbox on sign-up                                                         | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md)                                                   |
+| Legal placeholder pages (`/legal/terms`, `/legal/privacy`) with `<main>` landmark layout                                                                                                                  | Active | [`docs/architecture/technical-inventory/routes.md`](../architecture/technical-inventory/routes.md)                             |
+| `returnUrl` support on login (whitelist-validated, prevents open redirect)                                                                                                                                | Active | [`docs/architecture/technical-inventory/routes.md`](../architecture/technical-inventory/routes.md)                             |
 
 ## Active Integrations
 
@@ -73,7 +79,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 
 ## Data Model
 
-7 tables shipped across P0/P1 (logging tables are append-only, no audit fields; org tables have full audit fields and org-scoped RLS):
+8 tables shipped across P0/P1 (logging tables are append-only, no audit fields; org tables have full audit fields and org-scoped RLS):
 
 | Table              | Purpose                                                                                                                                                                                                                                                                                                          |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,6 +90,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | `audit_logs`       | Immutable compliance audit trail. Records user actions on entities with optional before/after JSON snapshots. Admin-only read, SECURITY DEFINER insert via `log_audit_event()`.                                                                                                                                  |
 | `analytics_events` | Server-side product analytics events. Supplements PostHog for DB-queryable analytics. Admin-only read, SECURITY DEFINER insert via `log_analytics_event()`.                                                                                                                                                      |
 | `integration_logs` | Tracks inbound/outbound third-party API calls (Stripe webhooks, email sends, etc.). Admin-only read, SECURITY DEFINER insert via `log_integration_event()`.                                                                                                                                                      |
+| `user_consents`    | Append-only GDPR consent audit log. Records user acceptance per consent type and version with IP + user-agent. No UPDATE/DELETE. `record_consent()` RPC is the only write path.                                                                                                                                  |
 
 **Two-tier role system:** App-level (`profiles.app_role`: admin/standard) for platform-wide access + org-level (`profiles.org_role`: owner/admin/member) for organization-scoped permissions. Both stored directly on `profiles` — no junction table. See `docs/database/supabase-foundation.md` for details.
 
@@ -104,6 +111,8 @@ Pending tables: `notifications`.
 | `/logout`          | Public        | Signs out user and redirects to `/login`                                                               |
 | `/protected`       | Auth required | Minimal authenticated dashboard placeholder (no demo content; fork-ready)                              |
 | `/account`         | Auth required | Account management (profile, avatar, email, password, sessions, danger zone)                           |
+| `/legal/terms`     | Public        | Placeholder Terms of Service (customize before launch)                                                 |
+| `/legal/privacy`   | Public        | Placeholder Privacy Policy (customize before launch)                                                   |
 
 ## App Health
 
@@ -113,10 +122,9 @@ No known bugs.
 
 ### Tech Debt
 
-| Description                                                                                     | Severity     | Linear                                        | Planned                          |
-| ----------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------- | -------------------------------- |
-| Auth forms show raw SDK errors instead of user-friendly messages (account forms not yet mapped) | should-fix   | —                                             | Phase 1D                         |
-| No form validation library (Zod + react-hook-form)                                              | should-fix   | —                                             | Phase 1A                         |
-| No E2E test framework                                                                           | nice-to-have | [PKO-15](https://linear.app/pko/issue/PKO-15) | Phase 3F (Playwright)            |
-| No CI/CD pipeline                                                                               | nice-to-have | —                                             | Backlog                          |
-| No email templates (React Email + Resend)                                                       | should-fix   | [PKO-20](https://linear.app/pko/issue/PKO-20) | Phase 2A (Email + Notifications) |
+| Description                                                                                                   | Severity     | Linear                                        | Planned                          |
+| ------------------------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------- | -------------------------------- |
+| Account forms (EmailChangeForm, PasswordForm, ProfileForm) still show raw SDK errors — auth forms now use Zod | should-fix   | —                                             | Phase 1D                         |
+| No E2E test framework                                                                                         | nice-to-have | [PKO-15](https://linear.app/pko/issue/PKO-15) | Phase 3F (Playwright)            |
+| No CI/CD pipeline                                                                                             | nice-to-have | —                                             | Backlog                          |
+| No email templates (React Email + Resend)                                                                     | should-fix   | [PKO-20](https://linear.app/pko/issue/PKO-20) | Phase 2A (Email + Notifications) |

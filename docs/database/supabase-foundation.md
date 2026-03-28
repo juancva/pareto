@@ -50,6 +50,7 @@ END $$;
 | `audit_logs`       | Immutable compliance audit trail. Records user actions on entities with optional before/after JSON snapshots. Admin-only read, SECURITY DEFINER insert via `log_audit_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                      | P1    | Shipped |
 | `analytics_events` | Server-side product analytics events. Supplements PostHog for DB-queryable analytics. Admin-only read, SECURITY DEFINER insert via `log_analytics_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                          | P1    | Shipped |
 | `integration_logs` | Tracks inbound/outbound third-party API calls (Stripe webhooks, email sends, etc.). Admin-only read, SECURITY DEFINER insert via `log_integration_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                          | P1    | Shipped |
+| `user_consents`    | Append-only GDPR consent audit log. Records user acceptance of terms/privacy per consent type and version with IP + user-agent. No UPDATE/DELETE. `record_consent()` and `check_user_consent()` RPCs are the only write path.                                                            | P1    | Shipped |
 | `notifications`    | In-app notification records with read status                                                                                                                                                                                                                                             | P1    | Pending |
 
 ### Two-Tier Role System
@@ -138,6 +139,13 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent sea
 `log_event` is SECURITY DEFINER because `system_logs` has no INSERT policy — all writes must go through this function. It is granted to `service_role` only — the `authenticated` grant was revoked to prevent arbitrary users from injecting log entries. Input validation: level must be one of `error`/`warn`/`info`/`debug`; source truncated to 255 chars, message to 4 096 chars, context rejected if >64 KB.
 
 **`current_setting('role', true)` gotcha:** Direct psql connections (seeds, migrations) return `'none'` — not `NULL` and not `'postgres'`. The allow-list for `log_event` includes `'none'` so seeds work. When writing role-guard checks, always include `'none'` alongside `'postgres'`, `'service_role'`, and `'supabase_admin'`.
+
+### Consent RPCs (Shipped)
+
+| Function                                                        | Type     | Auth        | Purpose                                                                                                              |
+| --------------------------------------------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
+| `record_consent(consent_type, version, ip_address, user_agent)` | VOLATILE | **DEFINER** | Inserts append-only consent record into `user_consents`; validates non-empty `consent_type`; returns new record uuid |
+| `check_user_consent(consent_type, version?)`                    | STABLE   | INVOKER     | Returns boolean — whether current user has consented to the given type/version                                       |
 
 ### Pending (P1)
 

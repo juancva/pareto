@@ -24,6 +24,8 @@ TECH:
 | `/logout`          | `app/(auth)/logout/page.tsx`          | No            | Signs out user via `performLogout()` and redirects to `/login`                                                                                                                             |
 | `/protected`       | `app/protected/page.tsx`              | Yes           | Minimal authenticated dashboard placeholder. Shows welcome message. Metadata: "Dashboard". Starting point for fork customization.                                                          |
 | `/account`         | `app/account/page.tsx`                | Yes           | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireActiveUser()` (DB round-trip for deactivation check). |
+| `/legal/terms`     | `app/legal/terms/page.tsx`            | No            | Placeholder Terms of Service page. Customize in fork before launch.                                                                                                                        |
+| `/legal/privacy`   | `app/legal/privacy/page.tsx`          | No            | Placeholder Privacy Policy page. Customize in fork before launch.                                                                                                                          |
 
 ## API Routes
 
@@ -38,6 +40,7 @@ TECH:
 | Root      | `app/layout.tsx`           | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles         |
 | Auth      | `app/(auth)/layout.tsx`    | Centered card wrapper for all auth pages (login, sign-up, forgot-password, etc.) |
 | Protected | `app/protected/layout.tsx` | Shared nav/footer for authenticated routes                                       |
+| Legal     | `app/legal/layout.tsx`     | Wraps `/legal/terms` and `/legal/privacy` in a `<main>` landmark for a11y        |
 
 ## Special Next.js Files
 
@@ -54,7 +57,7 @@ This project uses `proxy.ts` at root (NOT `middleware.ts`). See `agent-os/standa
 - **File:** `proxy.ts` exports `proxy(request)` + `config.matcher`
 - **Delegates to:** `lib/supabase/proxy.ts` → `updateSession()`
 - **Auth gate:** Redirects unauthenticated users to `/login`
-- **Public routes:** Defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/confirm`, `/logout`. Matching: exact path or starts with `{route}/`.
+- **Public routes:** Defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/confirm`, `/logout`, `/legal`. Matching: exact path or starts with `{route}/`.
 - **Excluded paths:** `_next/static`, `_next/image`, `favicon.ico`, image files (svg/png/jpg/jpeg/gif/webp)
 
 ## Related Standards

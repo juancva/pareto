@@ -12,6 +12,16 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- Auth UI/UX improvements (Phase 1A): all 5 auth forms migrated to react-hook-form + Zod v4; shared `passwordSchema` + `signUpPasswordSchema` in `lib/auth/password-schemas.ts`.
+- `PasswordInput` component: reusable Input wrapper with eye toggle for show/hide password.
+- `PasswordStrengthMeter` component: 4-segment colored bar showing password strength, consuming `PASSWORD_RULES` as SSoT.
+- `PasswordRequirementsChecklist` component: animated checklist of password requirements per rule.
+- `AuthFormSkeleton` component: shared Suspense fallback for all 4 auth pages.
+- GDPR consent system: `user_consents` table (append-only), `record_consent` + `check_user_consent` RPCs, feature-flagged T&C checkbox on sign-up (disabled by default via `CONSENT_CONFIG`).
+- `recordConsentAction` Server Action in `app/(auth)/actions.ts`: captures real IP + user-agent for consent audit trail.
+- Legal placeholder pages: `/legal/terms` and `/legal/privacy` with `<main>` landmark layout. Ready for fork customization.
+- `returnUrl` support on login form with whitelist validation to prevent open redirect.
+- `lib/auth/consent-config.ts`: feature flag (`ENABLE_TOS_CONSENT`) + consent version SSoT.
 - Feature Registry scaffold: `features/registry.json` (module schema), `features/README.md` (philosophy + CLI roadmap), `features/social-auth/README.md` (manual install guide for Google OAuth). Registry designed for future `npx blueprint add <feature>` CLI automation. See ADR-0027.
 - `ErrorState` reusable component: Alert-based error display with title, description, and optional retry button. Used by all error boundaries.
 - `useReportBoundaryError` hook: DRY pattern for error boundary observability reporting. Replaces duplicated `useEffect` + `reportError` in error.tsx files.
@@ -34,6 +44,12 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Changed
 
+- All 4 auth page.tsx files wrapped in Suspense with `AuthFormSkeleton` fallback.
+- `UpdatePasswordForm`: now redirects to `/login` with 5-second countdown (was redirect to `/protected`).
+- `ForgotPasswordForm`: email persisted and shown in success state.
+- `components/account/password-form.tsx`: migrated to shared password components (PasswordInput, PasswordStrengthMeter, PasswordRequirementsChecklist) for consistency.
+- `app/(auth)/sign-up-success/page.tsx`: added "Back to login" CTA.
+- `lib/supabase/proxy.ts`: added `/legal` prefix to PUBLIC_ROUTES.
 - Env vars migrated from `process.env.X!` to t3-env validated `env.X` across all 4 Supabase clients + observability. Removed `hasEnvVars` tutorial leftover.
 - DangerZone section hidden on account page until `deactivate_my_account` RPC ships (Phase 1D).
 - Observability flags module: client-only with dynamic import (was static `posthog-js` import).

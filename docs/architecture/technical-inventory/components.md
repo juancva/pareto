@@ -14,85 +14,94 @@ TECH:
 
 Installed via `npx shadcn@latest add <component>`. Do not hand-edit these files.
 
-| Component | File | Description |
-|-----------|------|-------------|
-| Alert | `components/ui/alert.tsx` | Alert banner with variants (default, destructive) |
-| Avatar | `components/ui/avatar.tsx` | Radix Avatar primitive with AvatarImage + AvatarFallback |
-| Badge | `components/ui/badge.tsx` | Badge with variants (default, secondary, destructive, outline) |
-| Button | `components/ui/button.tsx` | Button with variants (default, destructive, outline, secondary, ghost, link) |
-| Calendar | `components/ui/calendar.tsx` | Date picker calendar |
-| Card | `components/ui/card.tsx` | Card container with Header, Title, Description, Content, Footer |
-| Checkbox | `components/ui/checkbox.tsx` | Checkbox input |
-| Command | `components/ui/command.tsx` | Command palette / combobox primitive |
-| Dialog | `components/ui/dialog.tsx` | Modal dialog with trigger, content, header, footer |
-| DropdownMenu | `components/ui/dropdown-menu.tsx` | Dropdown menu with trigger, content, items |
-| Input | `components/ui/input.tsx` | Text input field |
-| ScrollArea | `components/ui/scroll-area.tsx` | Scrollable container with custom scrollbar |
-| Select | `components/ui/select.tsx` | Select dropdown with trigger, content, items |
-| Switch | `components/ui/switch.tsx` | Toggle switch |
-| Table | `components/ui/table.tsx` | Table with header, body, row, cell |
-| Tabs | `components/ui/tabs.tsx` | Tabbed interface with list, trigger, content |
-| Textarea | `components/ui/textarea.tsx` | Multi-line text input |
-| Tooltip | `components/ui/tooltip.tsx` | Tooltip with provider, trigger, content |
+| Component    | File                              | Description                                                                  |
+| ------------ | --------------------------------- | ---------------------------------------------------------------------------- |
+| Alert        | `components/ui/alert.tsx`         | Alert banner with variants (default, destructive)                            |
+| Avatar       | `components/ui/avatar.tsx`        | Radix Avatar primitive with AvatarImage + AvatarFallback                     |
+| Badge        | `components/ui/badge.tsx`         | Badge with variants (default, secondary, destructive, outline)               |
+| Button       | `components/ui/button.tsx`        | Button with variants (default, destructive, outline, secondary, ghost, link) |
+| Calendar     | `components/ui/calendar.tsx`      | Date picker calendar                                                         |
+| Card         | `components/ui/card.tsx`          | Card container with Header, Title, Description, Content, Footer              |
+| Checkbox     | `components/ui/checkbox.tsx`      | Checkbox input                                                               |
+| Command      | `components/ui/command.tsx`       | Command palette / combobox primitive                                         |
+| Dialog       | `components/ui/dialog.tsx`        | Modal dialog with trigger, content, header, footer                           |
+| DropdownMenu | `components/ui/dropdown-menu.tsx` | Dropdown menu with trigger, content, items                                   |
+| Input        | `components/ui/input.tsx`         | Text input field                                                             |
+| ScrollArea   | `components/ui/scroll-area.tsx`   | Scrollable container with custom scrollbar                                   |
+| Select       | `components/ui/select.tsx`        | Select dropdown with trigger, content, items                                 |
+| Switch       | `components/ui/switch.tsx`        | Toggle switch                                                                |
+| Table        | `components/ui/table.tsx`         | Table with header, body, row, cell                                           |
+| Tabs         | `components/ui/tabs.tsx`          | Tabbed interface with list, trigger, content                                 |
+| Textarea     | `components/ui/textarea.tsx`      | Multi-line text input                                                        |
+| Tooltip      | `components/ui/tooltip.tsx`       | Tooltip with provider, trigger, content                                      |
 
 ## Data Table Components
 
 Reusable DataTable built on `@tanstack/react-table`. All features opt-in via props. Server-side pagination, sorting, and filtering ready.
 
-| Component | File | Type | Description |
-|-----------|------|------|-------------|
-| DataTable | `components/data-table/data-table.tsx` | Client | Generic data table with sortable columns, row selection, column visibility, global filter, loading skeleton, and empty state. Accepts server-side callbacks for pagination, sorting, and filtering. |
-| DataTablePagination | `components/data-table/data-table-pagination.tsx` | Client | Pagination controls with Previous/Next buttons and rows-per-page select. Uses `<Button>` (not `<a>` tags). |
-| DataTableToolbar | `components/data-table/data-table-toolbar.tsx` | Client | Global filter input (debounced 300ms) and column visibility dropdown. Delegates to server when `onGlobalFilterChange` is provided. |
-| DataTableSkeleton | `components/data-table/data-table-skeleton.tsx` | Server | Loading skeleton matching table structure with configurable column and row count. |
+| Component           | File                                              | Type   | Description                                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DataTable           | `components/data-table/data-table.tsx`            | Client | Generic data table with sortable columns, row selection, column visibility, global filter, loading skeleton, and empty state. Accepts server-side callbacks for pagination, sorting, and filtering. |
+| DataTablePagination | `components/data-table/data-table-pagination.tsx` | Client | Pagination controls with Previous/Next buttons and rows-per-page select. Uses `<Button>` (not `<a>` tags).                                                                                          |
+| DataTableToolbar    | `components/data-table/data-table-toolbar.tsx`    | Client | Global filter input (debounced 300ms) and column visibility dropdown. Delegates to server when `onGlobalFilterChange` is provided.                                                                  |
+| DataTableSkeleton   | `components/data-table/data-table-skeleton.tsx`   | Server | Loading skeleton matching table structure with configurable column and row count.                                                                                                                   |
 
 ## Composite UI Components (custom)
 
-| Component | File | Type | Description |
-|-----------|------|------|-------------|
-| ErrorState | `components/error-state.tsx` | Shared | Reusable error display with Alert (destructive), title, description, and optional retry button. Pure presentational; callers handle observability. |
+| Component  | File                         | Type   | Description                                                                                                                                              |
+| ---------- | ---------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ErrorState | `components/error-state.tsx` | Shared | Reusable error display with Alert (destructive), title, description, and optional retry button. Pure presentational; callers handle observability.       |
 | UserAvatar | `components/user-avatar.tsx` | Client | Avatar with automatic initials fallback via `getInitials()`. Bypasses Radix when `src` is null to avoid flash timing bug. Supports `sm`/`md`/`lg` sizes. |
 
 ## Auth Components
 
-| Component | File | Type | Description |
-|-----------|------|------|-------------|
-| LoginForm | `components/login-form.tsx` | Client | Email/password login via `signInWithPassword()`. Redirects to `/protected` on success. |
-| SignUpForm | `components/sign-up-form.tsx` | Client | Registration via `signUp()` with password confirmation. Redirects to `/sign-up-success`. |
-| ForgotPasswordForm | `components/forgot-password-form.tsx` | Client | Password reset request via `resetPasswordForEmail()`. |
-| UpdatePasswordForm | `components/update-password-form.tsx` | Client | New password submission via `updateUser({ password })`. Redirects to `/protected`. |
-| AuthButton | `components/auth-button.tsx` | Server | Conditionally renders login link or user email + logout button based on session. |
-| LogoutButton | `components/logout-button.tsx` | Client | Calls `signOut()` and redirects to `/login`. |
+| Component          | File                                  | Type   | Description                                                                                                                                                   |
+| ------------------ | ------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LoginForm          | `components/login-form.tsx`           | Client | Email/password login via react-hook-form + Zod. Supports `returnUrl` param with whitelist validation. Redirects to `/protected` (or returnUrl) on success.    |
+| SignUpForm         | `components/sign-up-form.tsx`         | Client | Registration with PasswordStrengthMeter + PasswordRequirementsChecklist. Feature-flagged T&C checkbox (disabled by default). Redirects to `/sign-up-success`. |
+| ForgotPasswordForm | `components/forgot-password-form.tsx` | Client | Password reset request with email persistence (email shown in success state).                                                                                 |
+| UpdatePasswordForm | `components/update-password-form.tsx` | Client | New password submission with strength meter. Redirects to `/login` with 5-second countdown on success.                                                        |
+| AuthButton         | `components/auth-button.tsx`          | Server | Conditionally renders login link or user email + logout button based on session.                                                                              |
+| LogoutButton       | `components/logout-button.tsx`        | Client | Calls `signOut()` and redirects to `/login`.                                                                                                                  |
+| AuthFormSkeleton   | `components/auth-form-skeleton.tsx`   | Server | Shared Suspense fallback skeleton for all auth pages. Renders a card-shaped placeholder matching auth form dimensions.                                        |
+
+## Password UI Components
+
+| Component                     | File                                             | Type   | Description                                                                                                                                |
+| ----------------------------- | ------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| PasswordInput                 | `components/password-input.tsx`                  | Client | Input wrapper with eye toggle for show/hide password. Extends `<Input>` with a ghost button toggling `type` between `text` and `password`. |
+| PasswordStrengthMeter         | `components/password-strength-meter.tsx`         | Client | 4-segment colored bar showing password strength (0-4 rules met). Consumes `PASSWORD_RULES` from `lib/auth/validate-password.ts` as SSoT.   |
+| PasswordRequirementsChecklist | `components/password-requirements-checklist.tsx` | Client | Animated checklist of password requirements. Each rule animates green check on pass. Consumes `PASSWORD_RULES` as SSoT.                    |
 
 ## Account Components
 
-| Component | File | Type | Description |
-|-----------|------|------|-------------|
+| Component           | File                                           | Type   | Description                                                                                                                                                                   |
+| ------------------- | ---------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AccountPageSkeleton | `components/account/account-page-skeleton.tsx` | Server | Loading skeleton for the account page Suspense fallback. Renders five `SectionSkeleton` blocks separated by `<Separator>` elements, matching the account page section layout. |
-| ProfileForm | `components/account/profile-form.tsx` | Client | Avatar upload/remove + first_name/last_name fields. Calls `uploadAvatar()` / `removeAvatar()` then `useUpdateProfile()` mutation. |
-| EmailChangeForm | `components/account/email-change-form.tsx` | Client | Email change with OTP confirmation state. Uses Supabase `updateUser({ email })`. |
-| PasswordForm | `components/account/password-form.tsx` | Client | Password change with 4-rule visual strength indicator. Uses `validatePassword()` + `updateUser({ password })`. |
-| SessionsList | `components/account/sessions-list.tsx` | Client | Lists active sessions and allows revoking all others via `signOut({ scope: 'others' })`. |
-| DangerZone | `components/account/danger-zone.tsx` | Client | Account deactivation with typed "DELETE" confirmation dialog. Calls `deactivate_my_account()` RPC (not yet implemented — Phase 1D). |
+| ProfileForm         | `components/account/profile-form.tsx`          | Client | Avatar upload/remove + first_name/last_name fields. Calls `uploadAvatar()` / `removeAvatar()` then `useUpdateProfile()` mutation.                                             |
+| EmailChangeForm     | `components/account/email-change-form.tsx`     | Client | Email change with OTP confirmation state. Uses Supabase `updateUser({ email })`.                                                                                              |
+| PasswordForm        | `components/account/password-form.tsx`         | Client | Password change using shared PasswordInput + PasswordStrengthMeter + PasswordRequirementsChecklist. Uses `validatePassword()` + `updateUser({ password })`.                   |
+| SessionsList        | `components/account/sessions-list.tsx`         | Client | Lists active sessions and allows revoking all others via `signOut({ scope: 'others' })`.                                                                                      |
+| DangerZone          | `components/account/danger-zone.tsx`           | Client | Account deactivation with typed "DELETE" confirmation dialog. Calls `deactivate_my_account()` RPC (not yet implemented — Phase 1D).                                           |
 
 ## Provider Components
 
-| Component | File | Type | Description |
-|-----------|------|------|-------------|
+| Component       | File                                        | Type   | Description                                                                                                                                                                      |
+| --------------- | ------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PostHogProvider | `components/providers/posthog-provider.tsx` | Client | Initializes PostHog client and wraps children with `PHProvider`. Skips initialization if `NEXT_PUBLIC_POSTHOG_KEY` is absent. Renders children undecorated until init completes. |
 
 ## Special Next.js Files
 
-| File | Type | Description |
-|------|------|-------------|
-| `app/error.tsx` | Client | Root error boundary. Uses `useReportBoundaryError` hook and renders `<ErrorState>` with retry. |
-| `app/account/error.tsx` | Client | Account route error boundary. Uses `useReportBoundaryError` hook and renders `<ErrorState>` with account-specific copy. |
+| File                        | Type   | Description                                                                                                                                 |
+| --------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/error.tsx`             | Client | Root error boundary. Uses `useReportBoundaryError` hook and renders `<ErrorState>` with retry.                                              |
+| `app/account/error.tsx`     | Client | Account route error boundary. Uses `useReportBoundaryError` hook and renders `<ErrorState>` with account-specific copy.                     |
 | `app/(auth)/error/page.tsx` | Server | Auth error page. Maps raw error codes to user-friendly messages via `ERROR_MESSAGES` map. Renders `<ErrorState>` with "Back to login" link. |
 
 ## Layout Components
 
-| Component | File | Type | Description |
-|-----------|------|------|-------------|
+| Component     | File                            | Type   | Description                                |
+| ------------- | ------------------------------- | ------ | ------------------------------------------ |
 | ThemeSwitcher | `components/theme-switcher.tsx` | Client | Dark/light mode toggle using `next-themes` |
 
 ## Related Standards

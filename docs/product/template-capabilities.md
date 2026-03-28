@@ -33,15 +33,20 @@ AI tools: use the `verification` paths in frontmatter to programmatically verify
 
 Complete auth flows, not just a login form.
 
-- **Email/password flows:** sign up, login, forgot password, update password
+- **Email/password flows:** sign up, login, forgot password, update password — all using react-hook-form + Zod v4
 - **Session management** via `proxy.ts` (Next.js 16 pattern): refreshes JWT on every request with zero database calls using `getClaims()`
 - **Four Supabase client variants:** browser (client components), server (Server Components/Route Handlers), proxy (proxy.ts only), service (for logging RPCs)
 - **Route protection:** `PUBLIC_ROUTES` array in proxy.ts; everything else requires authentication
 - **Account management page** (`/account`): profile editing, avatar upload with WebP compression, email change with OTP verification, password change with 4-rule strength validation, active sessions list with remote logout, account deactivation with typed confirmation
+- **Password UI components:** `PasswordInput` (eye toggle), `PasswordStrengthMeter` (4-segment bar), `PasswordRequirementsChecklist` (animated) — all consume `PASSWORD_RULES` as SSoT
+- **returnUrl support** on login: whitelist-validated to prevent open redirect
+- **GDPR consent system:** `user_consents` table (append-only), `record_consent` + `check_user_consent` RPCs, feature-flagged T&C checkbox on sign-up (disabled by default)
+- **Legal placeholder pages:** `/legal/terms` and `/legal/privacy` ready for fork customization
+- **Auth form skeletons:** Suspense fallback on all 4 auth pages via `AuthFormSkeleton`
 - **User-friendly error messages:** maps Supabase auth error codes to clear, actionable text (login form, signup form, password reset)
 - **Auth guards:** `requireAuth()` (JWT check), `requireActiveUser()` (deactivation check), `requireRole()` (role-based access)
 - **Logout page** (`/logout`) with shared `performLogout()` helper
-- Files: `lib/auth/`, `lib/supabase/`, `components/auth/`, `components/account/`, `app/(auth)/`
+- Files: `lib/auth/`, `lib/supabase/`, `components/auth/`, `components/account/`, `app/(auth)/`, `app/legal/`
 
 ## 2. Multi-Tenant Database Architecture
 
