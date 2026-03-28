@@ -1,4 +1,5 @@
 /** Environment detection for observability gating. */
+import { env as validatedEnv } from "@/lib/env";
 
 export type ObsEnvironment = "development" | "preview" | "production";
 
@@ -30,5 +31,5 @@ export function getEnvironment(): ObsEnvironment {
 export function isObservabilityEnabled(): boolean {
   const env = getEnvironment();
   if (env !== "development") return true;
-  return process.env.NEXT_PUBLIC_OBSERVABILITY_ENABLED === "true";
+  return validatedEnv.NEXT_PUBLIC_OBSERVABILITY_ENABLED === true;
 }
