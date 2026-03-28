@@ -13,9 +13,31 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ### Added
 
 - Feature Registry scaffold: `features/registry.json` (module schema), `features/README.md` (philosophy + CLI roadmap), `features/social-auth/README.md` (manual install guide for Google OAuth). Registry designed for future `npx blueprint add <feature>` CLI automation. See ADR-0027.
+- `ErrorState` reusable component: Alert-based error display with title, description, and optional retry button. Used by all error boundaries.
+- `useReportBoundaryError` hook: DRY pattern for error boundary observability reporting. Replaces duplicated `useEffect` + `reportError` in error.tsx files.
+- `PASSWORD_RULES` shared array in `lib/auth/validate-password.ts`: SSoT for password policy consumed by both validator and strength UI.
+- t3-env validation (`lib/env.ts`): all env vars validated at build time via Zod. Replaces `process.env.X!` non-null assertions across all Supabase clients and observability modules.
+- SEO baseline: `app/robots.ts` and `app/sitemap.ts` for search engine discoverability.
+- Husky + lint-staged: pre-commit hooks for eslint + prettier on staged files.
+
+### Fixed
+
+- WCAG AA contrast: `text-destructive` token adjusted for both light mode (45% L) and dark mode (65% L) to meet 4.5:1 minimum ratio.
+- Open redirect in `/confirm` route: `safeRedirectPath` validates relative paths, blocks backslash bypasses and encoded variants.
+- Auth error page: replaced raw error codes with user-friendly message map + "Back to login" link. Now uses `ErrorState` component.
+- Accessibility: added `<main>` landmark to auth layout, `aria-label` to nav and theme switcher, `sr-only` + `aria-label` on file input, fixed stale `aria-describedby` on password field.
+- Email change form: added same-email guard, fixed nearly invisible ghost button.
+- `performLogout` now best-effort (swallows errors, always redirects).
+- Sessions sign-out dialog: disabled button during loading.
+- Avatar upload: added `compressed.size === 0` guard for corrupt file detection.
+- Logout page: shows "Signing out..." instead of blank screen.
 
 ### Changed
 
+- Env vars migrated from `process.env.X!` to t3-env validated `env.X` across all 4 Supabase clients + observability. Removed `hasEnvVars` tutorial leftover.
+- DangerZone section hidden on account page until `deactivate_my_account` RPC ships (Phase 1D).
+- Observability flags module: client-only with dynamic import (was static `posthog-js` import).
+- OTP type validation: `/confirm` route now validates against known `EmailOtpType` values.
 - Simplified role system: collapsed `roles` + `user_roles` tables into `profiles.app_role` + `profiles.org_role` columns (ADR-0028). Consolidated `assign_role` + `revoke_role` into single `update_member_role` function.
 - Reordered `profiles` columns using semantic grouping: PK, identity, tenancy, status, optional, lifecycle, audit (ADR-0029). Updated `column-ordering` standard from rigid FK-first to semantic grouping.
 - Renamed seed users and orgs: App Admin / Standard Org Owner / Standard Org Member in Northwind + Acme (names communicate roles at a glance)
