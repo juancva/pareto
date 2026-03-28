@@ -43,12 +43,12 @@ Complete auth flows, not just a login form.
 
 Multi-tenancy built in from day one.
 
-- **9 core tables** with `organization_id` scoping: organizations, profiles, roles, user_roles, app_settings, system_logs, audit_logs, analytics_events, integration_logs
-- **Two-tier role system:** app-level (`profiles.role`: admin/standard) for platform-wide permissions + org-level (`user_roles` + `roles` table: owner/admin/member) for organization-scoped access
+- **7 core tables** with `organization_id` scoping: organizations, profiles, app_settings, system_logs, audit_logs, analytics_events, integration_logs
+- **Two-tier role system:** app-level (`profiles.app_role`: admin/standard) for platform-wide permissions + org-level (`profiles.org_role`: owner/admin/member) for organization-scoped access
 - **Automatic org creation on signup:** `auto_create_profile` trigger creates organization + profile + owner role in a single transaction
 - **Smart org naming:** `is_name_custom` flag; org name auto-updates with `first_name` until user manually sets one
 - **Organization-scoped RLS:** every SELECT policy filters by `get_my_organization_id()`; one org can never see another's data
-- **Role management RPCs:** `assign_role()` and `revoke_role()` with owner-only escalation prevention, self-revocation guard, and last-owner guard
+- **Role management RPC:** `update_member_role()` with owner-only escalation prevention, self-revocation guard, and last-owner guard
 - Files: `supabase/migrations/`, `docs/database/supabase-foundation.md`
 
 ## 3. Database Infrastructure
@@ -96,7 +96,7 @@ Production-grade security applied from the start.
 
 - **FORCE ROW LEVEL SECURITY** on every table (even `postgres` role obeys policies)
 - **INSERT/UPDATE policy parity:** every INSERT policy has a matching UPDATE policy to prevent privilege escalation
-- **Role escalation prevention:** only owners can assign/revoke the owner role (ADR-0015, ADR-0016)
+- **Role escalation prevention:** only owners can assign/revoke the owner role (ADR-0015, ADR-0016, superseded by ADR-0028)
 - **Self-revocation guard:** admins/owners cannot revoke their own admin or owner role
 - **Last-owner guard:** prevents orphaning an organization by removing its only owner
 - **Service-role-only logging:** users cannot write to log tables directly; all logging goes through SECURITY DEFINER RPCs

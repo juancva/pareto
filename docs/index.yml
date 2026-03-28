@@ -106,14 +106,14 @@ files:
     status: active
     tech: [supabase]
   - path: decisions/0015-role-hierarchy-owner-only-escalation.md
-    context: "Load when modifying assign_role(), revoke_role(), or owner-level permissions. ADR 0015: only owners can assign/revoke owner role."
+    context: "Superseded by ADR-0028. assign_role() and revoke_role() no longer exist; replaced by update_member_role(). ADR 0015: only owners can assign/revoke owner role (principle still applies)."
     priority: medium
-    status: active
+    status: superseded
     tech: [supabase]
   - path: decisions/0016-revoke-role-owner-only-parity.md
-    context: "Load when modifying assign_role, revoke_role, or role escalation logic in user_roles. ADR 0016: revoke_role owner-only parity with assign_role."
+    context: "Superseded by ADR-0028. assign_role/revoke_role and user_roles table no longer exist; org role is now stored in profiles.org_role and managed via update_member_role(). ADR 0016: revoke_role owner-only parity with assign_role (principle still applies)."
     priority: medium
-    status: active
+    status: superseded
     tech: [supabase]
   - path: decisions/0017-current-setting-role-none-gotcha.md
     context: "Load when writing role-guard checks in SECURITY DEFINER functions or any PL/pgSQL that reads current_setting('role'). ADR 0017: direct psql returns 'none', not NULL."

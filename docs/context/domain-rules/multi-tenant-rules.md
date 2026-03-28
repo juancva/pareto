@@ -18,9 +18,7 @@ Shared database with Row Level Security (RLS). All organization-scoped tables us
 | Table | Scoping | Notes |
 |-------|---------|-------|
 | `organizations` | Self (PK) | Users see only their own org |
-| `profiles` | `organization_id` FK | Users see own profile + same-org profiles |
-| `user_roles` | `organization_id` FK | Org admin manages assignments |
-| `roles` | Global (no org scope) | All authenticated users can read |
+| `profiles` | `organization_id` FK | Users see own profile + same-org profiles; `app_role` and `org_role` columns replace the dropped `roles`/`user_roles` tables |
 | `app_settings` | Global (no org scope) | All authenticated users can read |
 
 ## RLS Helper

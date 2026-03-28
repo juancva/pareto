@@ -4,8 +4,10 @@ AI_CONTEXT: Load when implementing Roles Table.
 DEPENDENCIES:
   - ../README.md
 TECH: [domain]
-STATUS: not-implemented
+STATUS: removed
 ---
+
+> **REMOVED:** The `roles` table was dropped in ADR-0028. Org-level roles are now stored as `profiles.org_role`.
 
 # Roles Table
 

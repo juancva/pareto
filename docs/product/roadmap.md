@@ -41,7 +41,7 @@ Everything needed to make the boilerplate usable as a real project base. Build i
 
 | Feature | Why Phase 1 |
 |---------|-------------|
-| **Core tables + audit triggers** | `profiles`, `app_settings`, `roles`. Audit triggers: `created_at/by`, `updated_at/by`, `deleted_at/by` on every table. Data foundation for everything else. |
+| **Core tables + audit triggers** | `profiles`, `app_settings`. Audit triggers: `created_at/by`, `updated_at/by`, `deleted_at/by` on every table. Data foundation for everything else. |
 | **4-table logging system** | `system_logs` (errors/debug), `audit_logs` (who changed what), `analytics_events` (product metrics), `integration_logs` (webhooks/external APIs). PostHog as primary error tracking + system_logs as DB-level fallback. Sentry as Phase 2 complement for production deep debugging. |
 | **Testing setup** | Vitest (unit + integration), Playwright (E2E), Vercel Agent Browser / TestSprite (AI-assisted E2E). Set up in Phase 1 so every feature is tested from the start. |
 | **Multi-tenant architecture** | `tenant_id` column + RLS + JWT claims. Architectural decision that affects every table — retrofitting later is extremely painful. Zero cost if a project doesn't need it. |

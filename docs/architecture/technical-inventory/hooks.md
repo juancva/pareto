@@ -29,7 +29,7 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 
 | Hook | Type | Calls | Description | File |
 |------|------|-------|-------------|------|
-| `useProfile()` | query | `get_my_profile` | Fetches current user profile + org name + org roles; explicit `staleTime: CACHE_TIERS.STABLE`; runtime shape guard (`isProfileRaw`) reports unexpected shapes via `reportError()` + throws `FALLBACK_MESSAGE`; transforms snake_case RPC response to camelCase `Profile` type (adds `organizationName` field) | `lib/hooks/use-profile.ts` |
+| `useProfile()` | query | `get_my_profile` | Fetches current user profile + org name + org role; explicit `staleTime: CACHE_TIERS.STABLE`; runtime shape guard (`isProfileRaw`) reports unexpected shapes via `reportError()` + throws `FALLBACK_MESSAGE`; transforms snake_case RPC response to camelCase `Profile` type (adds `organizationName` field) | `lib/hooks/use-profile.ts` |
 | `useUpdateProfile()` | mutation | `update_my_profile` | Updates `firstName`, `lastName`, `avatarUrl`, `timezone`; pass `null` to clear a field (maps to `p_clear_*` RPC params); invalidates profile cache on success | `lib/hooks/use-profile.ts` |
 | `useUpdateOrganizationName()` | mutation | `update_my_organization_name` | Sets organization name and locks auto-naming permanently (`is_name_custom = true`); invalidates profile cache on success; reports errors via `reportError()` | `lib/hooks/use-profile.ts` |
 | `useAppSettings()` | query | `get_app_settings` | Fetches global app settings as `AppSettingRow[]`; uses `CACHE_TIERS.STABLE` stale time | `lib/hooks/use-app-settings.ts` |
