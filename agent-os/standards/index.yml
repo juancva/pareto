@@ -257,6 +257,8 @@ supabase:
     description: "lib/supabase/service.ts is the SSoT for the service-role client — always import server-only, never expose to browser or client components"
   rpc-first:
     description: "Public data access through Postgres RPC functions, not direct table queries"
+  security-definer-trigger-bypass:
+    description: "SECURITY DEFINER does not change PostgREST role GUC. Triggers checking current_setting('role') still block. Use set_config bypass pattern."
   serverless-webhook-reliability:
     description: "Response-first pattern, cold start mitigation, webhook queue, reconciliation cron for serverless webhook reliability"
   session-proxy-pattern:
