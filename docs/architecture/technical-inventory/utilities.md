@@ -41,6 +41,18 @@ Four client variants for different execution contexts. See `agent-os/standards/s
 | `logAuthEvent(type: AuthEventType)`            | `lib/auth/server-actions.ts`    | Server Action that records an auth lifecycle event (login, signup, password_reset, etc.) to `audit_logs` via `logAudit()` and to `analytics_events` via `logAnalytics()` (login/signup only). Resolves userId server-side. Fire-and-forget: swallows errors. |
 | `getInitials(firstName?, lastName?, email?)`   | `lib/utils/initials.ts`         | Derives 1-2 char display initials with a 5-level fallback cascade: first+last initials → first 2 chars of first → first char of first → first 2 of last → first of last → first of email → "U". Used by `UserAvatar`.                                        |
 
+## Email Utilities
+
+| Function             | File                 | Description                                                                                                                                                                                                                                       |
+| -------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sendEmail(options)` | `lib/email/index.ts` | Sends an email via Resend SDK; logs every attempt to `integration_logs`; dev fallback logs to console when `RESEND_API_KEY` is not set. Server-only (`import "server-only"`). Accepts `{ to, subject, react, tags? }`. Returns `{ data, error }`. |
+
+## Notification Utilities
+
+| Function                     | File                         | Description                                                                                                                                                              |
+| ---------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `createNotification(params)` | `lib/notifications/index.ts` | Creates a notification for a user via `create_notification` RPC (service_role only); fire-and-forget (never throws); logs errors silently via `logError()`. Server-only. |
+
 ## Auth Guards (Server-Side)
 
 Server-side guards for protected pages and role-gated routes. Never call from `proxy.ts` (proxy stays JWT-only via `getClaims()`). Each guard beyond `requireAuth` makes a DB round-trip.

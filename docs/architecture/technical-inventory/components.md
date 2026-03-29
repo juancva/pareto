@@ -84,6 +84,13 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 | SessionsList        | `components/account/sessions-list.tsx`         | Client | Lists active sessions and allows revoking all others via `signOut({ scope: 'others' })`.                                                                                      |
 | DangerZone          | `components/account/danger-zone.tsx`           | Client | Account deactivation with typed "DELETE" confirmation dialog. Calls `deactivate_my_account()` RPC (not yet implemented — Phase 1D).                                           |
 
+## Notification Components
+
+| Component        | File                                             | Type   | Description                                                                                                                                                                                       |
+| ---------------- | ------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NotificationBell | `components/notifications/notification-bell.tsx` | Client | Bell icon button showing unread count badge; opens NotificationList in a dropdown Popover; calls `useUnreadCount()` and `useMarkAllRead()`; subscribes to Realtime via `useRealtimeNotifications` |
+| NotificationList | `components/notifications/notification-list.tsx` | Client | Scrollable list of notification items rendered inside NotificationBell dropdown; calls `useNotifications()` and `useMarkRead()`; shows skeleton while loading, empty state when no notifications  |
+
 ## Provider Components
 
 | Component       | File                                        | Type   | Description                                                                                                                                                                      |

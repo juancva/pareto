@@ -6,20 +6,16 @@ DEPENDENCIES:
 TECH:
   - supabase
   - nextjs
-STATUS: not-implemented
+STATUS: active
 ---
 
 # Edge Functions Inventory
 
-No Edge Functions exist yet.
+## Edge Functions (Shipped)
 
-## What to Document
-
-For each Edge Function, add a row to this table:
-
-| Function | Description | Trigger | Auth Type | File |
-|----------|-------------|---------|-----------|------|
-| _example_ | _One-line what it does_ | _HTTP/cron/webhook_ | _JWT/API key/signature/none_ | _supabase/functions/name/_ |
+| Function     | Description                                                                                                                                          | Trigger   | Auth Type                                  | File                             |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------ | -------------------------------- |
+| `send-email` | Sends transactional emails via Resend; accepts `{ to, subject, react_template, props }` JSON body; logs delivery to `email_logs` via `log_email` RPC | HTTP POST | Service role JWT (called server-side only) | `supabase/functions/send-email/` |
 
 ## Related Standards
 

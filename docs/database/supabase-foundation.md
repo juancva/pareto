@@ -12,7 +12,7 @@ TECH: [supabase, database]
 
 Reference for all database infrastructure shipped in P0. Covers extensions, tables, triggers, RPCs, RLS, logging, and environment setup.
 
-**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation)
+**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC)
 
 ---
 
@@ -41,17 +41,18 @@ END $$;
 
 ## 2. Core Tables
 
-| Table              | Purpose                                                                                                                                                                                                                                                                                                         | Phase | Status  |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------- |
-| `organizations`    | Top-level organizational unit for multi-tenancy (name, slug, timezone, `is_name_custom`). `is_name_custom = false` means the name auto-updates with the owner's `first_name`; `true` means the user manually set it and it is locked.                                                                           | P0    | Shipped |
-| `profiles`         | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, app_role (platform-level: admin/standard), org_role (org-level: owner/admin/member), organization_id, is_active, onboarding_completed_at, deactivated_at, deactivated_by. Auto-created on signup via trigger.                        | P0    | Shipped |
-| `app_settings`     | Global key-value config store (key, value, value_type, description, is_public). No per-org scoping. `value_type` CHECK constraint: 'string'\|'integer'\|'boolean'\|'json'. `is_public` controls anonymous access.                                                                                               | P0    | Shipped |
-| `system_logs`      | Structured server-side debug/error logs. Append-only. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                                                                                                                       | P0    | Shipped |
-| `audit_logs`       | Immutable compliance audit trail. Records user actions on entities with optional before/after JSON snapshots. Admin-only read, SECURITY DEFINER insert via `log_audit_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                             | P1    | Shipped |
-| `analytics_events` | Server-side product analytics events. Supplements PostHog for DB-queryable analytics. Admin-only read, SECURITY DEFINER insert via `log_analytics_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                 | P1    | Shipped |
-| `integration_logs` | Tracks inbound/outbound third-party API calls (Stripe webhooks, email sends, etc.). Admin-only read, SECURITY DEFINER insert via `log_integration_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                 | P1    | Shipped |
-| `user_consents`    | Append-only GDPR consent audit log. Records user acceptance of terms/privacy per consent type and version with IP + user-agent. No UPDATE/DELETE. `record_consent()` and `check_user_consent()` RPCs are the only write path. `document_version` capped at 50 chars (`document_version_max_length` constraint). | P1    | Shipped |
-| `notifications`    | In-app notification records with read status                                                                                                                                                                                                                                                                    | P1    | Pending |
+| Table              | Purpose                                                                                                                                                                                                                                                                                                          | Phase | Status  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------- |
+| `organizations`    | Top-level organizational unit for multi-tenancy (name, slug, timezone, `is_name_custom`). `is_name_custom = false` means the name auto-updates with the owner's `first_name`; `true` means the user manually set it and it is locked.                                                                            | P0    | Shipped |
+| `profiles`         | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, app_role (platform-level: admin/standard), org_role (org-level: owner/admin/member), organization_id, is_active, onboarding_completed_at, deactivated_at, deactivated_by. Auto-created on signup via trigger.                         | P0    | Shipped |
+| `app_settings`     | Global key-value config store (key, value, value_type, description, is_public). No per-org scoping. `value_type` CHECK constraint: 'string'\|'integer'\|'boolean'\|'json'. `is_public` controls anonymous access.                                                                                                | P0    | Shipped |
+| `system_logs`      | Structured server-side debug/error logs. Append-only. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                                                                                                                        | P0    | Shipped |
+| `audit_logs`       | Immutable compliance audit trail. Records user actions on entities with optional before/after JSON snapshots. Admin-only read, SECURITY DEFINER insert via `log_audit_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                              | P1    | Shipped |
+| `analytics_events` | Server-side product analytics events. Supplements PostHog for DB-queryable analytics. Admin-only read, SECURITY DEFINER insert via `log_analytics_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                  | P1    | Shipped |
+| `integration_logs` | Tracks inbound/outbound third-party API calls (Stripe webhooks, email sends, etc.). Admin-only read, SECURITY DEFINER insert via `log_integration_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                  | P1    | Shipped |
+| `user_consents`    | Append-only GDPR consent audit log. Records user acceptance of terms/privacy per consent type and version with IP + user-agent. No UPDATE/DELETE. `record_consent()` and `check_user_consent()` RPCs are the only write path. `document_version` capped at 50 chars (`document_version_max_length` constraint).  | P1    | Shipped |
+| `email_logs`       | Append-only log of all emails sent through the application. Tracks `to_email`, `subject`, `template`, `provider_id`, `status` (sent/delivered/opened/bounced/failed/complained), and optional `error_message`. Admin-only read. Writes via `log_email()` RPC (service_role only). Migration: `20260329033722`.   | P1    | Shipped |
+| `notifications`    | In-app notifications per user. `title`, `body`, `type` (info/success/warning/error/system), `is_read`, `read_at`, `metadata jsonb`. Realtime-enabled (`supabase_realtime` publication). Writes via `create_notification()` RPC (service_role) or direct insert from service client. Migration: `20260329034049`. | P1    | Shipped |
 
 ### Two-Tier Role System
 
@@ -108,6 +109,9 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 
 **Naming convention:** See `agent-os/standards/database/trigger-naming.md` for trigger naming patterns and taxonomy.
 
+| `broadcast_app_settings_change()` | AFTER UPDATE on `app_settings` | `app_settings` | SECURITY DEFINER. Broadcasts `settings_changed` Realtime event on channel `app-settings-updates` via `realtime.send()`. Consumer: `lib/hooks/use-realtime-app-settings.ts`. Migration: `20260329033458`. |
+| `set_notifications_updated_at` | BEFORE UPDATE on `notifications` | `notifications` | Reuses existing `set_updated_at()`. Migration: `20260329034049`. |
+
 ### Pending (P1)
 
 | Function         | Event                      | Tables                             | Notes                                  |
@@ -158,6 +162,22 @@ All use `app.bypass_trigger` custom GUC to bypass `protect_profile_fields()` for
 | `deactivate_user(p_user_id)`                             | VOLATILE | **DEFINER** | Admin deactivates another user; blocks self-deactivation via this route and last-admin removal; app-admin-only                     |
 | `reactivate_user(p_user_id)`                             | VOLATILE | **DEFINER** | Admin reactivates a deactivated user; clears `deactivated_at` and `deactivated_by`; app-admin-only                                 |
 | `get_admin_users(page, page_size, search, role, status)` | STABLE   | **DEFINER** | Paginated user listing for admins; supports search + role + status filters; `page_size` clamped to 100 max                         |
+
+### Notification RPCs (Shipped, Phase 2A)
+
+| Function                                       | Type     | Auth        | Purpose                                                                                                       |
+| ---------------------------------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `get_my_notifications(page, page_size)`        | STABLE   | INVOKER     | Paginated notifications for current user; page_size clamped 1-100; includes `total_count` via window function |
+| `mark_notification_read(p_notification_id)`    | VOLATILE | INVOKER     | Marks a single notification as read; owner-scoped                                                             |
+| `mark_all_notifications_read()`                | VOLATILE | INVOKER     | Marks all unread notifications read for current user                                                          |
+| `get_unread_notification_count()`              | STABLE   | INVOKER     | Returns unread count for current user                                                                         |
+| `create_notification(p_user_id, p_title, ...)` | VOLATILE | **DEFINER** | Creates a notification; service_role only (authenticated + anon grants revoked)                               |
+
+### Email Logging RPC (Shipped, Phase 2A)
+
+| Function                                            | Type     | Auth        | Purpose                                                                                                                           |
+| --------------------------------------------------- | -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `log_email(p_to_email, p_subject, p_template, ...)` | VOLATILE | **DEFINER** | Inserts append-only record into `email_logs`; service_role only (authenticated grant revoked); validates `status` via table CHECK |
 
 ### Pending (P1)
 
