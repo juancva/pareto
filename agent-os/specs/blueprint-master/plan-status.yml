@@ -4,7 +4,7 @@ plan_file: agent-os/specs/blueprint-master/plan.md
 version: 5
 created_at: "2026-03-14"
 updated_at: "2026-03-29"
-last_synced: "2026-03-29T18:36:00Z"
+last_synced: "2026-03-29T20:45:00Z"
 
 phases:
   # === COMPLETED ===
@@ -268,21 +268,37 @@ phases:
         status: decided
         decided_at: "2026-03-29"
       - area: "Admin Settings: Layout"
-        choice: "Recommended: Tabs (ADR-0038 pattern, same as Account Settings)"
+        choice: "Tabs (ADR-0038 pattern, same as Account Settings)"
         research_done: true
-        note: "No settings page blocks exist in any registry. Tabs is the established pattern."
-        status: pending-decision
+        mockup: |
+          Admin Settings page with Tabs component at top.
+          Each tab renders a Card with a Form inside.
+          Tabs: [General*] [Security] [Notifications] [Roles] [Danger Zone]
+          Content area: Card > Form > Label+Control rows > [Save changes]
+          Re-verify with /find-ui-components during implementation (registries may add settings blocks).
+        note: "No settings page blocks exist in any registry (2026-03-29). Tabs is the established pattern."
+        status: decided
+        decided_at: "2026-03-29"
       - area: "Admin Settings: Tab Structure"
-        choice: "Recommended: 5 tabs (General, Security, Notifications, Roles/Permissions, Danger Zone)"
+        choice: "5 tabs: General, Security, Notifications, Roles/Permissions, Danger Zone"
         research_done: true
-        tabs_proposed:
+        tabs:
           - "General: app name (Input), logo (Avatar), description (Textarea)"
           - "Security: password policy (ToggleGroup), session timeout (Slider), 2FA (Switch), max attempts (Select)"
           - "Notifications: sender email (Input), reply-to (Input), notification toggles (Switch per type)"
           - "Roles/Permissions: permission matrix (Table + Checkbox per cell + Tooltip + Badge)"
           - "Danger Zone: destructive Card + Alert + AlertDialog confirms + type-to-confirm pattern"
-        status: pending-decision
-        note: "User needs to review tab names and content per tab."
+        mockup: |
+          Tabs: [General*] [Security] [Notifications] [Roles/Perms] [Danger Zone]
+          Each tab: Card > Form > Label+Control rows > [Save]
+          General: Input(name) + Avatar(logo) + Textarea(description)
+          Security: ToggleGroup(pwd policy) + Slider(timeout) + Switch(2FA) + Select(max attempts)
+          Notifications: Input(sender) + Input(reply-to) + Separator + Switch per notification type
+          Roles: Table with Checkbox per cell (roles x permissions) + Tooltip headers + Badge role names
+          Danger Zone: Alert(destructive) + Separator + rows of [label + Button(destructive) + AlertDialog]
+          Re-verify with /find-ui-components during implementation.
+        status: decided
+        decided_at: "2026-03-29"
       - area: "Admin Settings: New Component Installs"
         choice: "Recommended: radio-group + slider (2 native shadcn components)"
         install: "pnpm dlx shadcn@latest add radio-group slider"
@@ -1862,13 +1878,48 @@ sync:
     "4A.6": { external_id: "PKO-134", last_pushed_status: "completed" }
     "4A.7": { external_id: "PKO-135", last_pushed_status: "completed" }
     "4A.8": { external_id: "PKO-136", last_pushed_status: "completed" }
-    # Band A: Core UI Completion (renamed task IDs)
-    "9A": { external_id: "PKO-143", last_pushed_status: "not-started" }
-    "10A": { external_id: "PKO-145", last_pushed_status: "not-started" }   # was 11A
-    "11A": { external_id: "PKO-155", last_pushed_status: "not-started" }   # was 12A
-    "12A": { external_id: "PKO-146", last_pushed_status: "not-started" }   # was 13A
-    "13A": { external_id: "PKO-147", last_pushed_status: "not-started" }   # was 14A
-    "14A": { external_id: "PKO-148", last_pushed_status: "not-started" }   # was 14B
+    # Band A: Core UI Completion (atomized phases 9-14)
+    # Phase 9: Design Research + Mockup
+    "9A": { external_id: "PKO-143", last_pushed_status: "completed" }
+    "9B": { external_id: "PKO-162", last_pushed_status: "completed" }
+    "9C": { external_id: "PKO-163", last_pushed_status: "completed" }
+    "9D": { external_id: "PKO-164", last_pushed_status: "completed" }
+    "9E": { external_id: "PKO-165", last_pushed_status: "completed" }
+    "9F": { external_id: "PKO-166", last_pushed_status: "completed" }
+    "9G": { external_id: "PKO-167", last_pushed_status: "completed" }
+    "9H": { external_id: "PKO-168", last_pushed_status: "pending-decision" }
+    "9I": { external_id: "PKO-169", last_pushed_status: "pending-decision" }
+    "9J": { external_id: "PKO-170", last_pushed_status: "pending-decision" }
+    "9K": { external_id: "PKO-171", last_pushed_status: "pending-decision" }
+    "9L": { external_id: "PKO-172", last_pushed_status: "pending-decision" }
+    "9M": { external_id: "PKO-173", last_pushed_status: "deferred" }
+    # Phase 10: Portal Shell + Auth Layout
+    "10A": { external_id: "PKO-145", last_pushed_status: "not-started" }
+    "10B": { external_id: "PKO-174", last_pushed_status: "not-started" }
+    "10C": { external_id: "PKO-175", last_pushed_status: "not-started" }
+    "10D": { external_id: "PKO-176", last_pushed_status: "not-started" }
+    "10E": { external_id: "PKO-177", last_pushed_status: "not-started" }
+    "10F": { external_id: "PKO-178", last_pushed_status: "not-started" }
+    "10G": { external_id: "PKO-179", last_pushed_status: "not-started" }
+    "10H": { external_id: "PKO-180", last_pushed_status: "not-started" }
+    "10I": { external_id: "PKO-181", last_pushed_status: "not-started" }
+    "10J": { external_id: "PKO-182", last_pushed_status: "not-started" }
+    "10K": { external_id: "PKO-183", last_pushed_status: "not-started" }
+    "10L": { external_id: "PKO-184", last_pushed_status: "not-started" }
+    # Phase 11: Account Settings Tabs UI
+    "11A": { external_id: "PKO-155", last_pushed_status: "not-started" }
+    "11B": { external_id: "PKO-185", last_pushed_status: "not-started" }
+    "11C": { external_id: "PKO-186", last_pushed_status: "not-started" }
+    "11D": { external_id: "PKO-187", last_pushed_status: "not-started" }
+    "11E": { external_id: "PKO-188", last_pushed_status: "not-started" }
+    "11F": { external_id: "PKO-189", last_pushed_status: "not-started" }
+    # Phase 12: Route Restructure + Redirect
+    "12A": { external_id: "PKO-146", last_pushed_status: "not-started" }
+    "12B": { external_id: "PKO-190", last_pushed_status: "not-started" }
+    "12C": { external_id: "PKO-191", last_pushed_status: "not-started" }
+    # Phase 13-14: QA + Fix
+    "13A": { external_id: "PKO-147", last_pushed_status: "not-started" }
+    "14A": { external_id: "PKO-148", last_pushed_status: "not-started" }
     # was 14C (PKO-149): DEFERRED - Client Testing Instructions
     # Band B: Developer Foundation (NEW)
     "15A": { external_id: "PKO-158", last_pushed_status: "not-started" }
