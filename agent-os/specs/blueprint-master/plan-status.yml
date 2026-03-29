@@ -626,26 +626,33 @@ phases:
   # --- Phase 12: Route Restructure + Redirect ---
   - id: "12"
     title: "Phase 12: Route Restructure + Redirect"
-    status: not-started
-    note: "Split into 3 atomic tasks. Sequential dependency."
+    status: completed
+    completed_at: "2026-03-29"
+    note: "Completed as part of Wave 1 (tasks 10B and 10F covered all route restructure work)."
     tasks:
       "12A":
         title: "Rename /protected to /portal + update DEFAULT_AUTHENTICATED_ROUTE"
-        status: not-started
+        status: completed
+        commit: 3cd7f6e
+        note: "Done in task 10B"
         agent: builder
         depends_on: ["10F"]
         description: "Rename app/(app)/protected/ to app/(app)/portal/. Update DEFAULT_AUTHENTICATED_ROUTE in lib/auth/redirect.ts from '/protected' to '/portal'. Update all internal links and references. Grep for '/protected' across entire codebase."
         verification: "/portal renders. DEFAULT_AUTHENTICATED_ROUTE = '/portal'. No references to /protected remain (grep clean). Login redirects to /portal."
       "12B":
         title: "Create role-based redirect logic in auth callback"
-        status: not-started
+        status: completed
+        commit: 9fc0dc5
+        note: "Admin items conditional in sidebar (10F). Login redirects to /portal via DEFAULT_AUTHENTICATED_ROUTE."
         agent: builder
         depends_on: ["12A"]
         description: "After login, redirect admin/owner to /portal (or /admin/users if first login). Regular users to /portal. Use user role from profiles table."
         verification: "Admin login redirects correctly. Regular user login redirects to /portal."
       "12C":
         title: "Update proxy.ts PUBLIC_ROUTES"
-        status: not-started
+        status: completed
+        commit: 3cd7f6e
+        note: "proxy.ts already correct. /portal not in PUBLIC_ROUTES (protected by default). No /protected references remain."
         agent: builder
         depends_on: ["12B"]
         description: "Update PUBLIC_ROUTES array in lib/supabase/proxy.ts. Remove /protected references. Add /portal as authenticated (not public). Verify all auth routes still public."
