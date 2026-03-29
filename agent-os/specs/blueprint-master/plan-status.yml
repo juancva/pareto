@@ -473,13 +473,14 @@ phases:
       "10B":
         title: "Create (app) route group with sidebar layout"
         status: completed
+        commit: 3cd7f6e
         agent: builder
         depends_on: ["10A"]
         description: "Create app/(app)/layout.tsx with SidebarProvider + SidebarInset from dashboard-01 patterns. Move /protected content under /portal."
         verification: "app/(app)/layout.tsx exists. /portal renders with sidebar shell."
       "10C":
         title: "Extract AppSidebar component"
-        status: not-started
+        status: completed
         agent: builder
         depends_on: ["10B"]
         description: "Create components/app-sidebar.tsx from dashboard-01 sidebar patterns. Include SidebarHeader, SidebarContent, SidebarFooter structure."
