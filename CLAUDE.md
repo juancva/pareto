@@ -92,8 +92,11 @@ See `scripts/squash-to-main.sh` for the automated version.
 
 - `/` — Public landing page
 - `(auth)` route group — Auth pages at clean URLs: `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`
-- `/protected/*` — Authenticated pages (redirects to `/login` if no session)
-- `/account` — Account settings (authenticated)
+- `(app)` route group — Authenticated pages with sidebar layout (SidebarProvider + AppSidebar + SiteHeader)
+  - `/portal` — Home page post-login
+  - `/account` — Account settings
+  - `/admin/users`, `/admin/audit-log`, `/admin/settings` — Admin pages (role=admin)
+  - `/admin` redirects to `/admin/users`
 
 ### Session Management (proxy.ts, NOT middleware.ts)
 

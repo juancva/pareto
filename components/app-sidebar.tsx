@@ -2,24 +2,51 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CommandIcon } from "lucide-react";
+import { usePathname } from "next/navigation";
+import {
+  CommandIcon,
+  HomeIcon,
+  UserIcon,
+  UsersIcon,
+  ScrollTextIcon,
+  SettingsIcon,
+} from "lucide-react";
 
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { NavUser, type NavUserProps } from "@/components/nav-user";
+import type { AppRole } from "@/lib/auth/types";
+
+const mainItems = [
+  { title: "Portal", url: "/portal", icon: HomeIcon },
+  { title: "Account", url: "/account", icon: UserIcon },
+];
+
+const adminItems = [
+  { title: "Users", url: "/admin/users", icon: UsersIcon },
+  { title: "Audit Log", url: "/admin/audit-log", icon: ScrollTextIcon },
+  { title: "App Settings", url: "/admin/settings", icon: SettingsIcon },
+];
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   user: NavUserProps["user"];
+  appRole: AppRole;
 }
 
-export function AppSidebar({ user, ...props }: AppSidebarProps) {
+export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
+  const pathname = usePathname();
+  const isAdmin = appRole === "admin";
+
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>
@@ -34,7 +61,48 @@ export function AppSidebar({ user, ...props }: AppSidebarProps) {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent>{/* Nav items added in 10F */}</SidebarContent>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Main</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {mainItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton asChild isActive={pathname === item.url} tooltip={item.title}>
+                    <Link href={item.url}>
+                      <item.icon />
+                      <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        {isAdmin && (
+          <SidebarGroup>
+            <SidebarGroupLabel>Admin</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {adminItems.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname.startsWith(item.url)}
+                      tooltip={item.title}
+                    >
+                      <Link href={item.url}>
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+      </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />
       </SidebarFooter>

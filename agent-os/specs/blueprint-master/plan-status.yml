@@ -501,7 +501,7 @@ phases:
         verification: "Header renders above page content. SidebarTrigger toggles sidebar."
       "10F":
         title: "Configure sidebar nav items"
-        status: not-started
+        status: completed
         agent: builder
         depends_on: ["10C", "10D", "10E"]
         description: "Add nav items: Portal (/portal), Account (/account). Admin section (Users, Audit Log, App Settings) conditional on role=admin/owner. Use SidebarGroup + SidebarMenuItem. Label admin settings as 'App Settings' (not 'Settings') to avoid confusion with Account. Add redirect from /admin to /admin/users."

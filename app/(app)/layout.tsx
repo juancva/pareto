@@ -15,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <SidebarProvider>
-      <AppSidebar user={navUser} />
+      <AppSidebar user={navUser} appRole={profile.app_role} />
       <SidebarInset>
         <SiteHeader />
         <main id="main-content" className="flex-1 p-4 lg:p-6">

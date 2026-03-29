@@ -9,15 +9,20 @@ app/                        ← Next.js App Router pages
 ├── layout.tsx              ← Root layout: ThemeProvider, fonts, metadata
 ├── page.tsx                ← Home page (public)
 ├── globals.css             ← Global styles, CSS variables for design tokens
-├── auth/                   ← All auth pages (unauthenticated)
+├── (auth)/                 ← Auth pages route group (no sidebar)
 │   ├── login/page.tsx
 │   ├── sign-up/page.tsx
 │   ├── sign-up-success/page.tsx
 │   ├── forgot-password/page.tsx
 │   └── update-password/page.tsx
-└── protected/              ← All authenticated pages
-    ├── layout.tsx          ← Layout with nav (wraps all /protected/* pages)
-    └── page.tsx            ← First authenticated page
+└── (app)/                  ← Authenticated pages route group (sidebar layout)
+    ├── layout.tsx          ← SidebarProvider + AppSidebar + SiteHeader
+    ├── portal/page.tsx     ← Home page post-login
+    ├── account/page.tsx    ← Account settings
+    └── admin/              ← Admin pages (role=admin only)
+        ├── users/page.tsx
+        ├── audit-log/page.tsx
+        └── settings/page.tsx
 
 components/
 ├── ui/                     ← shadcn/ui components — NEVER edit these directly
@@ -37,8 +42,9 @@ proxy.ts                    ← Session management entry point (NOT middleware.t
 
 | What                     | Where                                                                |
 | ------------------------ | -------------------------------------------------------------------- |
-| New authenticated page   | `app/protected/[name]/page.tsx`                                      |
-| New auth page            | `app/auth/[name]/page.tsx`                                           |
+| New authenticated page   | `app/(app)/[name]/page.tsx`                                          |
+| New admin page           | `app/(app)/admin/[name]/page.tsx`                                    |
+| New auth page            | `app/(auth)/[name]/page.tsx`                                         |
 | New public page          | `app/[name]/page.tsx`                                                |
 | Shared component         | `components/[name].tsx`                                              |
 | shadcn component         | `components/ui/[name].tsx` (via `pnpm dlx shadcn@latest add [name]`) |
