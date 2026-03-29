@@ -2,7 +2,7 @@ plan: blueprint-master
 plan_file: agent-os/specs/blueprint-master/plan.md
 version: 4
 created_at: "2026-03-14"
-updated_at: "2026-03-28"
+updated_at: "2026-03-29"
 last_synced: "2026-03-29T06:30:00Z"
 
 # Reorder v4 (2026-03-28): UI earlier, E2E before platform features.
@@ -40,6 +40,46 @@ phases:
     status: completed
     completed_at: "2026-03-29"
     note: "Resend templates, in-app notifications, realtime app settings."
+
+  # === shadcn/ui Migration (before UI phases) ===
+  - id: phase-3.5a
+    title: "Phase 3.5A — Research shadcn/ui Presets"
+    status: completed
+    completed_at: "2026-03-29"
+    note: "Research done. User confirmed presets b1Z5tkzpI (blue) and bIkeymG (neutral). ADR-0037 proposed."
+    tasks:
+      - id: "3.5A-1"
+        title: "Research shadcn/ui March 2026 state-of-the-art and decode presets"
+        status: completed
+        completed_at: "2026-03-29"
+  - id: phase-3.5b
+    title: "Phase 3.5B — Migration Execution"
+    status: not-started
+    note: "Run CLI migration, restore custom tokens, clean Radix packages, verify build."
+    tasks:
+      - id: "3.5B-1"
+        title: "Backup custom CSS tokens and verify current build"
+        status: not-started
+      - id: "3.5B-2"
+        title: "Run shadcn init with user-confirmed preset"
+        status: not-started
+      - id: "3.5B-3"
+        title: "Restore custom semantic tokens in OKLCH format"
+        status: not-started
+      - id: "3.5B-4"
+        title: "Clean up duplicate Radix packages"
+        status: not-started
+      - id: "3.5B-5"
+        title: "Full verification: build, render, dark mode, auth pages"
+        status: not-started
+  - id: phase-3.5c
+    title: "Phase 3.5C — Documentation and Knowledge Update"
+    status: not-started
+    note: "Update CLAUDE.md, docs, memory, record ADR-0037."
+    tasks:
+      - id: "3.5C-1"
+        title: "Update all documentation, memory, and record ADR"
+        status: not-started
 
   # === Account/Header UI + Redirect (atomic phases, parallel where possible) ===
   - id: phase-4a

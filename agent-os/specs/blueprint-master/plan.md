@@ -21,6 +21,8 @@ Phase 0 (Dev Infra) ── BLOCKS ──> Phase 1A (Schema Foundation)
                                        |        |                 |        |
                                        |        |                 |        +──> Phase 3 (Human QA: 0-1D + Email)
                                        |        |                 |                 |
+                                       |        |                 |                 +──> Phase 3.5 (shadcn/ui Create/Presets Migration)
+                                       |        |                 |                 |
                                        |        |                 |                 +──> Phase 4A (Account/Header UI)
                                        |        |                 |                 |
                                        |        |                 |                 +──> Phase 4B (Admin UI)
@@ -752,6 +754,148 @@ boundary_tier: always
 context_refs:
   - "Use /client-testing-instructions skill to generate from QA findings."
 verification: "Testing instructions document exists with checklist format."
+```
+
+---
+
+## Phase 3.5 — Modernize shadcn/ui Design System (Legacy to Create/Presets)
+
+> Branch: feat/shadcn-create-migration | From: dev
+> Scope: Migrate shadcn/ui from legacy "new-york" HSL format to create/presets OKLCH format.
+> Why now: 27 components = minimal migration cost. Phase 4A installs should use the new format.
+> Default preset: b1Z5tkzpI (blue accent). Alternative: bIkeymG (neutral gray/black).
+
+### Phase 3.5A: Deep Research (read-only)
+
+```yaml
+task_id: "3.5A-1"
+title: "Research shadcn/ui March 2026 state-of-the-art and decode presets"
+agent: researcher
+layer: research
+action: investigate
+depends_on: []
+verification: "Documented findings covering: both presets decoded, all 5 presets compared, font options, OKLCH migration path, init --preset on existing projects, March 2026 changelog, Tailwind v4 + OKLCH gotchas. Decision matrix with recommended values."
+notes:
+  - "Decode BOTH presets (b1Z5tkzpI and bIkeymG): exact config each encodes (style, base color, theme, fonts, icon library, radius)"
+  - "Compare all 5 presets: Vega vs Nova vs Maia vs Lyra vs Mira. Document component code differences."
+  - "Font options: what fonts in registry? Heading vs body? Best practice for boilerplate."
+  - "OKLCH migration: what changes in globals.css? Breaking changes? Custom tokens need manual conversion?"
+  - "init --preset on existing project: handles existing components? Overwrites or merges globals.css?"
+  - "Verify preset codes are permanent (not session-based). If ephemeral, extract raw config as fallback."
+  - "March 2026 changelog: new components, blocks, features since CLI v4?"
+  - "Present decision matrix to user. GATE: user must confirm preset before 3.5B."
+```
+
+### Phase 3.5B: Migration Execution
+
+```yaml
+task_id: "3.5B-1"
+title: "Backup custom CSS tokens and verify current build"
+agent: builder
+layer: infrastructure
+action: verify
+depends_on: ["3.5A-1"]
+files:
+  read:
+    - app/globals.css
+    - app/layout.tsx
+    - components.json
+verification: "Custom tokens documented (success, warning in both HSL values). pnpm build succeeds pre-migration."
+notes:
+  - "Save custom token values (HSL) for re-addition in OKLCH"
+  - "Run pnpm build to establish baseline"
+```
+
+```yaml
+task_id: "3.5B-2"
+title: "Run shadcn init with user-confirmed preset"
+agent: builder
+layer: infrastructure
+action: modify
+depends_on: ["3.5B-1"]
+files:
+  modify:
+    - components.json
+    - app/globals.css
+    - app/layout.tsx
+    - components/ui/*.tsx
+    - package.json
+    - pnpm-lock.yaml
+verification: "components.json shows new style format. globals.css uses OKLCH. All 27 components rewritten."
+notes:
+  - "Before running init: git stash or commit current state (rollback checkpoint)"
+  - "Command: pnpm dlx shadcn@latest init --preset [USER_CHOSEN_PRESET] --template next --force"
+  - "If init --preset doesn't support existing projects, fallback: (1) backup components.json + globals.css, (2) delete components.json, (3) run shadcn init --preset X, (4) re-add all 27 components with --overwrite"
+  - "After init, may need: pnpm dlx shadcn@latest add [all-27-names] --overwrite"
+```
+
+```yaml
+task_id: "3.5B-3"
+title: "Restore custom semantic tokens in OKLCH format"
+agent: builder
+layer: frontend
+action: modify
+depends_on: ["3.5B-2"]
+files:
+  modify:
+    - app/globals.css
+verification: "Custom tokens (success, warning, success-foreground, warning-foreground) present in both :root and .dark, converted to OKLCH. @theme {} block updated from hsl() to oklch() wrappers."
+notes:
+  - "Convert HSL values to OKLCH equivalents"
+  - "Preserve both light and dark theme variants"
+  - "Also update @theme {} block: change all hsl(var(--X)) to oklch(var(--X)) to match new format"
+  - "Restore any chart color overrides if they existed"
+  - "PARALLEL with 3.5B-4"
+```
+
+```yaml
+task_id: "3.5B-4"
+title: "Clean up duplicate Radix packages"
+agent: builder
+layer: infrastructure
+action: modify
+depends_on: ["3.5B-2"]
+files:
+  modify:
+    - package.json
+    - pnpm-lock.yaml
+verification: "No duplicate @radix-ui/* packages alongside radix-ui monorepo. pnpm install clean."
+notes:
+  - "Check if individual @radix-ui/* packages still needed or if radix-ui monorepo covers them"
+  - "Run: pnpm dlx shadcn@latest migrate radix (migrates to unified package if needed)"
+  - "PARALLEL with 3.5B-3"
+```
+
+```yaml
+task_id: "3.5B-5"
+title: "Full verification: build, render, dark mode, auth pages"
+agent: builder
+layer: frontend
+action: verify
+depends_on: ["3.5B-3", "3.5B-4"]
+verification: "pnpm build succeeds. npx tsc --noEmit clean. All auth pages render. Dark mode works. Custom tokens render correctly. components/ui/button.tsx uses new spacing/structure."
+```
+
+### Phase 3.5C: Documentation and Knowledge Update
+
+```yaml
+task_id: "3.5C-1"
+title: "Update all documentation, memory, and record ADR"
+agent: doc-manager
+layer: documentation
+action: modify
+depends_on: ["3.5B-5"]
+files:
+  modify:
+    - CLAUDE.md
+    - docs/design-system/shadcn-ecosystem.md
+    - docs/product/app-snapshot.md
+    - docs/product/template-capabilities.md
+    - memory/shadcn-ui-evolution.md
+    - memory/MEMORY.md
+  create:
+    - docs/decisions/0037-shadcn-create-preset-migration.md
+verification: "All docs reflect new design system state. No stale references to new-york style or HSL. ADR documents chosen preset, OKLCH migration, font decisions. Memory updated."
 ```
 
 ---
