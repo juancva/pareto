@@ -3,7 +3,7 @@ plan_file: agent-os/specs/blueprint-master/plan.md
 version: 4
 created_at: "2026-03-14"
 updated_at: "2026-03-28"
-last_synced: "2026-03-29T00:56:00Z"
+last_synced: "2026-03-29T03:08:00Z"
 
 # Reorder v4 (2026-03-28): UI earlier, E2E before platform features.
 # After 1D: Account/Header UI + Email in parallel, QA gate, Admin UI.
@@ -833,9 +833,9 @@ sync:
     "1C-2": { external_id: "PKO-22", last_pushed_status: "ready-for-qa" }
     "1C-4": { external_id: "PKO-68", last_pushed_status: "ready-for-qa" }
     "1C-3": { external_id: "PKO-24", last_pushed_status: "ready-for-qa" }
-    "1D-1": { external_id: "PKO-21", last_pushed_status: "not-started" }
-    "1D-2": { external_id: "PKO-23", last_pushed_status: "not-started" }
-    "1D-3": { external_id: "PKO-64", last_pushed_status: "not-started" }
+    "1D-1": { external_id: "PKO-21", last_pushed_status: "completed" }
+    "1D-2": { external_id: "PKO-23", last_pushed_status: "completed" }
+    "1D-3": { external_id: "PKO-64", last_pushed_status: "completed" }
     "2A-1": { external_id: "PKO-20", last_pushed_status: "not-started" }
     "2A-2": { external_id: "PKO-28", last_pushed_status: "not-started" }
     "2A-4": { external_id: "PKO-69", last_pushed_status: "not-started" }
@@ -884,12 +884,12 @@ sync:
     "7B-1": { external_id: "PKO-47", last_pushed_status: "not-started" }
     "7B-2": { external_id: "PKO-67", last_pushed_status: "not-started" }
     # Sub-issues
-    "1D-1.1": { external_id: "PKO-92", last_pushed_status: "not-started" }
-    "1D-2.1": { external_id: "PKO-129", last_pushed_status: "not-started" }
-    "1D-2.2": { external_id: "PKO-130", last_pushed_status: "not-started" }
-    "1D-2.3": { external_id: "PKO-131", last_pushed_status: "not-started" }
-    "1D-2.4": { external_id: "PKO-132", last_pushed_status: "not-started" }
-    "1D-2.5": { external_id: "PKO-133", last_pushed_status: "not-started" }
-    "1D-2.6": { external_id: "PKO-134", last_pushed_status: "not-started" }
-    "1D-2.7": { external_id: "PKO-135", last_pushed_status: "not-started" }
-    "1D-2.8": { external_id: "PKO-136", last_pushed_status: "not-started" }
+    "1D-1.1": { external_id: "PKO-92", last_pushed_status: "completed" }
+    "1D-2.1": { external_id: "PKO-129", last_pushed_status: "completed" }
+    "1D-2.2": { external_id: "PKO-130", last_pushed_status: "completed" }
+    "1D-2.3": { external_id: "PKO-131", last_pushed_status: "completed" }
+    "1D-2.4": { external_id: "PKO-132", last_pushed_status: "completed" }
+    "1D-2.5": { external_id: "PKO-133", last_pushed_status: "completed" }
+    "1D-2.6": { external_id: "PKO-134", last_pushed_status: "completed" }
+    "1D-2.7": { external_id: "PKO-135", last_pushed_status: "completed" }
+    "1D-2.8": { external_id: "PKO-136", last_pushed_status: "completed" }
