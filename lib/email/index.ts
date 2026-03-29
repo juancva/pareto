@@ -94,11 +94,11 @@ export async function sendEmail({
       direction: "outbound",
       statusCode: 200,
       requestSummary: `Send email to ${recipients.join(", ")}: ${subject}`,
-      responseSummary: `id=${data!.id}`,
+      responseSummary: `id=${data?.id ?? "unknown"}`,
       durationMs,
     });
 
-    return { data: { id: data!.id }, error: null };
+    return { data: { id: data?.id ?? "unknown" }, error: null };
   } catch (err) {
     const durationMs = Date.now() - startTime;
 

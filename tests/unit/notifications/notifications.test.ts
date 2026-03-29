@@ -190,7 +190,7 @@ describe("useMarkRead", () => {
     });
   });
 
-  it("passes p_notification_id as a string", async () => {
+  it("passes p_notification_id as a number", async () => {
     const { Wrapper } = makeWrapper();
     const { result } = renderHook(() => useMarkRead(), { wrapper: Wrapper });
 

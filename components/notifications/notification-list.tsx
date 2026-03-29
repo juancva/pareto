@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, CheckCircle2, AlertTriangle, XCircle, Settings } from "lucide-react";
+import { Info, CheckCircle2, AlertTriangle, XCircle, Settings, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,6 +31,7 @@ const TYPE_COLORS: Record<NotificationType, string> = {
 function formatRelativeTime(isoDate: string): string {
   const now = Date.now();
   const then = new Date(isoDate).getTime();
+  if (Number.isNaN(then)) return "Unknown";
   const diffSeconds = Math.floor((now - then) / 1000);
 
   if (diffSeconds < 60) return "just now";
@@ -61,6 +62,7 @@ function NotificationItem({
   return (
     <button
       type="button"
+      aria-label={`${notification.title}${!notification.isRead ? ", unread" : ""}`}
       className={cn(
         "border-border hover:bg-accent flex w-full gap-3 border-b px-4 py-3 text-left transition-colors",
         !notification.isRead && "bg-accent/50",
@@ -88,7 +90,9 @@ function NotificationItem({
           {formatRelativeTime(notification.createdAt)}
         </p>
       </div>
-      {!notification.isRead && <span className="bg-primary mt-1.5 h-2 w-2 shrink-0 rounded-full" />}
+      {!notification.isRead && (
+        <span aria-hidden="true" className="bg-primary mt-1.5 h-2 w-2 shrink-0 rounded-full" />
+      )}
     </button>
   );
 }
@@ -97,7 +101,7 @@ function LoadingSkeleton() {
   return (
     <div className="space-y-0">
       {Array.from({ length: 3 }).map((_, i) => (
-        <div key={i} className="border-border flex gap-3 border-b px-4 py-3">
+        <div key={`skeleton-${i}`} className="border-border flex gap-3 border-b px-4 py-3">
           <Skeleton className="h-4 w-4 shrink-0 rounded-full" />
           <div className="flex-1 space-y-2">
             <Skeleton className="h-4 w-3/4" />
@@ -147,7 +151,8 @@ function NotificationList() {
           </Button>
         </div>
       ) : !data || data.notifications.length === 0 ? (
-        <div className="px-4 py-8 text-center">
+        <div className="flex flex-col items-center gap-1 px-4 py-8 text-center">
+          <Bell className="text-muted-foreground mb-1 h-8 w-8 opacity-50" />
           <p className="text-muted-foreground text-sm">No notifications yet.</p>
         </div>
       ) : (

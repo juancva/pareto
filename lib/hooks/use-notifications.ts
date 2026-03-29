@@ -69,24 +69,24 @@ function useRealtimeNotifications(): void {
 
   useEffect(() => {
     const supabase = createClient();
-    let userId: string | null = null;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
 
     const setup = async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) return;
-      userId = user.id;
+      if (!user || cancelled) return;
 
-      const channel = supabase
-        .channel(`user-notifications:${userId}`)
+      channel = supabase
+        .channel(`user-notifications:${user.id}`)
         .on(
           "postgres_changes",
           {
             event: "*",
             schema: "public",
             table: "notifications",
-            filter: `user_id=eq.${userId}`,
+            filter: `user_id=eq.${user.id}`,
           },
           () => {
             queryClient.invalidateQueries({
@@ -95,20 +95,13 @@ function useRealtimeNotifications(): void {
           },
         )
         .subscribe();
-
-      // Store channel ref for cleanup
-      channelRef = channel;
     };
-
-    let channelRef: ReturnType<ReturnType<typeof createClient>["channel"]> | null = null;
 
     setup();
 
     return () => {
-      if (channelRef) {
-        const supabaseCleanup = createClient();
-        supabaseCleanup.removeChannel(channelRef);
-      }
+      cancelled = true;
+      if (channel) supabase.removeChannel(channel);
     };
   }, [queryClient]);
 }
@@ -197,17 +190,21 @@ function useMarkRead() {
       );
 
       // Optimistic: decrement unread count
+      const previousUnreadCount = queryClient.getQueryData<number>(notificationKeys.unreadCount);
       queryClient.setQueryData<number>(notificationKeys.unreadCount, (old) =>
         old && old > 0 ? old - 1 : 0,
       );
 
-      return { previousLists };
+      return { previousLists, previousUnreadCount };
     },
     onError: (_err, _id, context) => {
       if (context?.previousLists) {
         for (const [key, data] of context.previousLists) {
           queryClient.setQueryData(key, data);
         }
+      }
+      if (context?.previousUnreadCount !== undefined) {
+        queryClient.setQueryData(notificationKeys.unreadCount, context.previousUnreadCount);
       }
     },
     onSettled: () => {
@@ -247,15 +244,19 @@ function useMarkAllRead() {
         },
       );
 
+      const previousUnreadCount = queryClient.getQueryData<number>(notificationKeys.unreadCount);
       queryClient.setQueryData<number>(notificationKeys.unreadCount, 0);
 
-      return { previousLists };
+      return { previousLists, previousUnreadCount };
     },
     onError: (_err, _vars, context) => {
       if (context?.previousLists) {
         for (const [key, data] of context.previousLists) {
           queryClient.setQueryData(key, data);
         }
+      }
+      if (context?.previousUnreadCount !== undefined) {
+        queryClient.setQueryData(notificationKeys.unreadCount, context.previousUnreadCount);
       }
     },
     onSettled: () => {

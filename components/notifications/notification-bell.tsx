@@ -36,7 +36,18 @@ function NotificationBell() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-0" align="end">
+      <PopoverContent
+        className="w-80 p-0"
+        align="end"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          const target = e.currentTarget as HTMLElement | null;
+          const first = target?.querySelector<HTMLElement>(
+            'button, [href], [tabindex]:not([tabindex="-1"])',
+          );
+          first?.focus();
+        }}
+      >
         <NotificationList />
       </PopoverContent>
     </Popover>

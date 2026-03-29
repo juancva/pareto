@@ -85,6 +85,24 @@ Deno.serve(async (req) => {
     );
   }
 
+  // Validate email format
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.to)) {
+    return jsonResponse(
+      { data: null, error: { code: "VAL_004", message: "Invalid email address" } },
+      400,
+      req,
+    );
+  }
+
+  // Authorization: users can only send to their own email; admin-only templates require admin role
+  if (body.to !== user.email) {
+    return jsonResponse(
+      { data: null, error: { code: "AUTHZ_001", message: "Cannot send emails to other users" } },
+      403,
+      req,
+    );
+  }
+
   const templateFn = TEMPLATES[body.template];
   if (!templateFn) {
     return jsonResponse(
@@ -123,6 +141,24 @@ Deno.serve(async (req) => {
     }
   }
 
+  // Log failed sends to email_logs for visibility
+  if (result.error) {
+    try {
+      const serviceClient = createServiceClient();
+      await serviceClient.rpc("log_email", {
+        p_to_email: body.to,
+        p_subject: subject,
+        p_template: body.template,
+        p_provider_id: null,
+        p_status: "failed",
+        p_error_message: result.error.message,
+        p_metadata: { user_id: user.id },
+      });
+    } catch (logErr) {
+      console.error("[send-email] Failed to log email error:", logErr);
+    }
+  }
+
   const status = result.error ? 500 : 200;
   return jsonResponse(result, status, req);
 });
@@ -144,6 +180,25 @@ function jsonResponse(body: unknown, status: number, req: Request): Response {
 // These mirror the React Email templates in lib/email/templates/ for the Next.js side.
 // Each fork can replace these with more sophisticated templates.
 
+// Sanitization helpers to prevent XSS in email HTML templates
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function safeUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") return url;
+  } catch {
+    // invalid URL
+  }
+  return "#";
+}
+
 function baseLayout(content: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -157,13 +212,13 @@ ${content}
 }
 
 function buttonHtml(href: string, label: string): string {
-  return `<a href="${href}" style="background-color:#171717;border-radius:6px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none;text-align:center;display:block;padding:12px 24px;box-sizing:border-box;">${label}</a>`;
+  return `<a href="${safeUrl(href)}" style="background-color:#171717;border-radius:6px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none;text-align:center;display:block;padding:12px 24px;box-sizing:border-box;">${escapeHtml(label)}</a>`;
 }
 
 function welcomeHtml(props: Record<string, unknown>): string {
-  const appName = String(props.appName ?? "Our App");
-  const userName = props.userName ? String(props.userName) : null;
-  const dashboardUrl = String(props.dashboardUrl ?? "#");
+  const appName = escapeHtml(String(props.appName ?? "Our App"));
+  const userName = props.userName ? escapeHtml(String(props.userName)) : null;
+  const dashboardUrl = safeUrl(String(props.dashboardUrl ?? "#"));
   const greeting = userName ? `Hi ${userName},` : "Hi there,";
   return baseLayout(`
 <h1 style="font-size:24px;font-weight:bold;color:#1a1a1a;margin:0 0 16px;">Welcome to ${appName}</h1>
@@ -176,8 +231,8 @@ ${buttonHtml(dashboardUrl, "Go to Dashboard")}
 }
 
 function passwordResetHtml(props: Record<string, unknown>): string {
-  const appName = String(props.appName ?? "Our App");
-  const resetUrl = String(props.resetUrl ?? "#");
+  const appName = escapeHtml(String(props.appName ?? "Our App"));
+  const resetUrl = safeUrl(String(props.resetUrl ?? "#"));
   const minutes = Number(props.expiresInMinutes ?? 60);
   return baseLayout(`
 <h1 style="font-size:24px;font-weight:bold;color:#1a1a1a;margin:0 0 16px;">Reset Your Password</h1>
@@ -190,9 +245,9 @@ ${buttonHtml(resetUrl, "Reset Password")}
 }
 
 function emailChangeHtml(props: Record<string, unknown>): string {
-  const appName = String(props.appName ?? "Our App");
-  const confirmUrl = String(props.confirmUrl ?? "#");
-  const newEmail = String(props.newEmail ?? "");
+  const appName = escapeHtml(String(props.appName ?? "Our App"));
+  const confirmUrl = safeUrl(String(props.confirmUrl ?? "#"));
+  const newEmail = escapeHtml(String(props.newEmail ?? ""));
   return baseLayout(`
 <h1 style="font-size:24px;font-weight:bold;color:#1a1a1a;margin:0 0 16px;">Confirm Email Change</h1>
 <p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">You requested to change your ${appName} email address to <code style="background-color:#f4f4f4;border-radius:4px;padding:2px 6px;font-family:monospace;font-size:14px;">${newEmail}</code>. Click the button below to confirm.</p>

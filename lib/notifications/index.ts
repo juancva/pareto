@@ -13,7 +13,7 @@ interface CreateNotificationParams {
 }
 
 /**
- * Creates a notification for a user via service_role (bypasses RLS).
+ * Creates a notification for a user via create_notification RPC (service_role only).
  * Fire-and-forget: never throws. Logs errors silently.
  */
 async function createNotification({
@@ -26,22 +26,23 @@ async function createNotification({
 }: CreateNotificationParams): Promise<void> {
   try {
     const supabase = createServiceClient();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase as any).from("notifications").insert({
-      user_id: userId,
-      title,
-      body: body ?? null,
-      type,
-      metadata,
-      created_by: createdBy ?? null,
-    });
+    const { error } = await supabase.rpc(
+      "create_notification" as never,
+      {
+        p_user_id: userId,
+        p_title: title,
+        p_body: body ?? null,
+        p_type: type,
+        p_metadata: metadata,
+        p_created_by: createdBy ?? null,
+      } as never,
+    );
 
     if (error) {
-      await logError("notifications.create", error.message, {
+      await logError("notifications.create", (error as { message: string }).message, {
         userId,
         title,
         type,
-        code: error.code,
       });
     }
   } catch (err) {
