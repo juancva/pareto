@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Sign Up" };
 
 export default function Page() {
   return (
-    <Suspense fallback={<AuthFormSkeleton />}>
+    <Suspense fallback={<AuthFormSkeleton variant="signup" />}>
       <SignUpForm />
     </Suspense>
   );

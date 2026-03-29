@@ -1,10 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
-import { toAppError } from "@/lib/supabase/errors";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,7 +17,6 @@ import { Label } from "@/components/ui/label";
 const CONFIRMATION_WORD = "DELETE";
 
 export function DangerZone() {
-  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -35,22 +30,10 @@ export function DangerZone() {
     setIsLoading(true);
 
     try {
-      const supabase = createClient();
-      // TODO: Replace with supabase.rpc('deactivate_my_account') once that RPC
-      // exists (task 1C-2). The current update_my_profile RPC does not expose
-      // is_active — the profiles trigger blocks it for non-service-role callers.
-      const { error: rpcError } = await supabase.rpc("deactivate_my_account" as never);
-      if (rpcError) throw toAppError(rpcError);
-
-      await supabase.auth.signOut();
-      toast.success("Your account has been deactivated.");
-      router.push("/login?reason=deactivated");
-    } catch (err: unknown) {
-      // 'code' in err distinguishes AppError (user-friendly) from raw SDK/network errors
-      const message = err instanceof Error && "code" in err
-        ? err.message
-        : "Something went wrong. Please try again.";
-      setError(message);
+      // TODO: Implement supabase.rpc('deactivate_my_account') (task 1C-2).
+      // The profiles trigger blocks is_active changes for non-service-role callers.
+      setError("Account deactivation is not yet available.");
+      return;
     } finally {
       setIsLoading(false);
     }
@@ -66,9 +49,9 @@ export function DangerZone() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        Deactivating your account will prevent you from signing in. Your data
-        will be retained and can be restored by contacting support.
+      <p className="text-muted-foreground text-sm">
+        Deactivating your account will prevent you from signing in. Your data will be retained and
+        can be restored by contacting support.
       </p>
 
       <div className="flex justify-end">
@@ -80,16 +63,13 @@ export function DangerZone() {
             <DialogHeader>
               <DialogTitle>Deactivate account</DialogTitle>
               <DialogDescription>
-                This action will prevent you from signing in. Your data will be
-                retained. To confirm, type{" "}
-                <strong>{CONFIRMATION_WORD}</strong> below.
+                This action will prevent you from signing in. Your data will be retained. To
+                confirm, type <strong>{CONFIRMATION_WORD}</strong> below.
               </DialogDescription>
             </DialogHeader>
 
             <div className="grid gap-2 py-2">
-              <Label htmlFor="confirm-deactivate">
-                Type {CONFIRMATION_WORD} to confirm
-              </Label>
+              <Label htmlFor="confirm-deactivate">Type {CONFIRMATION_WORD} to confirm</Label>
               <Input
                 id="confirm-deactivate"
                 value={confirmText}
@@ -100,7 +80,7 @@ export function DangerZone() {
             </div>
 
             {error && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-destructive text-sm">
                 {error}
               </p>
             )}

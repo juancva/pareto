@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { logError, logAudit, logAnalytics } from "@/lib/logging";
+import type { ConsentDocumentType } from "@/lib/auth/types";
 
 /** Auth events that produce audit trail entries */
 type AuthEventType =
@@ -39,7 +40,7 @@ export async function logAuthEvent(type: AuthEventType): Promise<void> {
  * Uses server-side headers for real IP and user-agent (not spoofable from client).
  */
 export async function recordConsent(
-  documentType: "terms_of_service" | "privacy_policy",
+  documentType: ConsentDocumentType,
   documentVersion: string,
 ): Promise<{ success: boolean; error?: string }> {
   try {
@@ -50,7 +51,7 @@ export async function recordConsent(
       headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() ??
       headerStore.get("x-real-ip") ??
       null;
-    const userAgent = headerStore.get("user-agent") ?? null;
+    const userAgent = (headerStore.get("user-agent") ?? "").slice(0, 512) || null;
 
     const { error } = await supabase.rpc("record_consent", {
       p_document_type: documentType,

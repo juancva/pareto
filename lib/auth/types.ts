@@ -13,6 +13,9 @@ export type JwtClaims = NonNullable<
   NonNullable<Awaited<ReturnType<SupabaseClient["auth"]["getClaims"]>>["data"]>["claims"]
 >;
 
+/** Legal document types for consent recording. SSoT: DB CHECK constraint in user_consents table. */
+export type ConsentDocumentType = "terms_of_service" | "privacy_policy";
+
 /** Application-level roles stored in profiles.app_role column. */
 export type AppRole = "admin" | "standard";
 

@@ -8,7 +8,7 @@ import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
-import { logAuthEvent } from "@/app/(auth)/actions";
+import { logAuthEvent } from "@/lib/auth/server-actions";
 import { loginSchema, type LoginValues } from "@/lib/auth/password-schemas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

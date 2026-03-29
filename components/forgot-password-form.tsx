@@ -6,9 +6,10 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { env } from "@/lib/env";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
-import { logAuthEvent } from "@/app/(auth)/actions";
+import { logAuthEvent } from "@/lib/auth/server-actions";
 import { forgotPasswordSchema, type ForgotPasswordValues } from "@/lib/auth/password-schemas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,7 +43,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
     const supabase = createClient();
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
-        redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/update-password`,
+        redirectTo: `${env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/update-password`,
       });
       if (error) throw error;
       logAuthEvent("password_reset_requested").catch(() => {});
@@ -55,6 +56,9 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {success ? "Password reset email sent." : ""}
+      </div>
       {success ? (
         <Card>
           <CardHeader>

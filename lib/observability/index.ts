@@ -20,14 +20,18 @@ export function reportError(error: unknown, context?: Record<string, unknown>) {
         const distinctId = (context?.distinctId as string) ?? "anonymous";
         posthog?.captureException(error, distinctId, context);
       })
-      .catch(console.error);
+      .catch((e: unknown) => {
+        if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
+      });
   } else {
     import("./posthog-client")
       .then(({ getPostHogClient }) => {
         // posthog-js signature: captureException(error, additionalProperties?)
         getPostHogClient().captureException(error, context);
       })
-      .catch(console.error);
+      .catch((e: unknown) => {
+        if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
+      });
   }
 }
 
@@ -46,13 +50,17 @@ export function trackEvent(name: string, properties?: Record<string, unknown>) {
           properties,
         });
       })
-      .catch(console.error);
+      .catch((e: unknown) => {
+        if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
+      });
   } else {
     import("./posthog-client")
       .then(({ getPostHogClient }) => {
         getPostHogClient().capture(name, properties);
       })
-      .catch(console.error);
+      .catch((e: unknown) => {
+        if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
+      });
   }
 }
 
@@ -65,13 +73,17 @@ export function identifyUser(userId: string, traits?: Record<string, unknown>) {
       .then(({ getPostHogServer }) => {
         getPostHogServer()?.identify({ distinctId: userId, properties: traits });
       })
-      .catch(console.error);
+      .catch((e: unknown) => {
+        if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
+      });
   } else {
     import("./posthog-client")
       .then(({ getPostHogClient }) => {
         getPostHogClient().identify(userId, traits);
       })
-      .catch(console.error);
+      .catch((e: unknown) => {
+        if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
+      });
   }
 }
 
@@ -82,7 +94,9 @@ export function resetUser() {
       .then(({ getPostHogClient }) => {
         getPostHogClient().reset();
       })
-      .catch(console.error);
+      .catch((e: unknown) => {
+        if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
+      });
   }
 }
 

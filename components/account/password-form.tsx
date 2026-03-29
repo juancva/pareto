@@ -6,8 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
-import { logAuthEvent } from "@/app/(auth)/actions";
+import { logAuthEvent } from "@/lib/auth/server-actions";
 import { updatePasswordSchema, type UpdatePasswordValues } from "@/lib/auth/password-schemas";
+import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -17,6 +18,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PasswordInput } from "@/components/password-input";
 import { PasswordStrengthMeter } from "@/components/password-strength-meter";
 import { PasswordRequirementsChecklist } from "@/components/password-requirements-checklist";
@@ -76,9 +78,10 @@ export function PasswordForm() {
           )}
         />
         {form.formState.errors.root && (
-          <p role="alert" className="text-destructive text-sm">
-            {form.formState.errors.root.message}
-          </p>
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
+          </Alert>
         )}
         <div className="flex justify-end">
           <Button type="submit" disabled={form.formState.isSubmitting || !form.formState.isValid}>

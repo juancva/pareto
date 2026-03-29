@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
-import { logAuthEvent } from "@/app/(auth)/actions";
+import { logAuthEvent } from "@/lib/auth/server-actions";
 import { emailSchema } from "@/lib/auth/password-schemas";
 import { Mail } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
