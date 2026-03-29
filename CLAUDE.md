@@ -154,6 +154,7 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 - Design-first workflow: `/find-ui-components` → mockup → approval → implementation. Enforced by `~/.claude/rules/design-first-workflow.md`.
 - Re-check platform registries before each feature — new components appear regularly.
 - Full reference: `~/.claude/docs/design-system-ecosystem.md` (domain snapshot doc).
+- **Navigation patterns:** Sidebar items for global nav, Tabs for section-level nav within a page (settings), sidebar sub-items only for data-driven lists. Standard: `agent-os/standards/frontend/navigation-patterns.md`.
 
 ## Key Conventions
 

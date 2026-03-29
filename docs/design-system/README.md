@@ -25,7 +25,7 @@ Blueprint uses **shadcn/ui** as its design system foundation with the following 
 | Base color   | `stone`                                    | Warm neutral, replaces `neutral`. Ready for fork customization              |
 | Color format | OKLCH                                      | Current standard. See [tokens](./tokens-and-theming.md)                     |
 | Tailwind     | v4 (CSS-based config)                      | No `tailwind.config.ts`; everything in `globals.css` via `@theme inline {}` |
-| Components   | 28 installed                               | Superset of the 7 in the upstream Supabase starter                          |
+| Components   | 33 installed                               | Superset of the 7 in the upstream Supabase starter                          |
 | Font         | `--font-sans`                              | Single font variable for heading + body                                     |
 | Dark mode    | `next-themes` with `defaultTheme="system"` | CSS class strategy via `@custom-variant dark`                               |
 | Icon library | Lucide                                     |                                                                             |
