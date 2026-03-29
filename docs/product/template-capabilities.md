@@ -67,7 +67,7 @@ Production-grade database setup.
 - **Extensions:** `pg_trgm` (fuzzy search), `pg_stat_statements` (query monitoring), `index_advisor` + `hypopg` (index recommendations, guarded for local dev)
 - **Audit fields on all tables:** `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` (exception: append-only logging tables)
 - **Trigger functions (4 shipped):** `set_updated_at()`, `set_audit_user()`, `auto_create_profile()`, `protect_profile_fields()`
-- **12 RPC functions:** profile CRUD, org management, role update, app settings CRUD, 4 logging RPCs (all with `SET search_path` injection prevention)
+- **19 RPC functions:** profile CRUD, org management, role update, app settings CRUD, 4 logging RPCs, 2 consent RPCs, 5 admin RPCs (deactivation, reactivation, user listing) — all with `SET search_path` injection prevention
 - **3 RLS helper functions:** `get_my_organization_id()`, `is_admin()`, `is_org_admin()`
 - **Primary key strategy:** UUID by default, bigint GENERATED ALWAYS AS IDENTITY only for internal append-only tables
 - **Soft deletes by default:** `deleted_at` timestamp, filtered in queries and RLS
@@ -98,7 +98,8 @@ DB-first logging (always-on baseline) + PostHog (opt-in complement).
 - **Environment gating:** observability OFF by default in localhost; toggle via `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true`. All events tagged with `environment` property
 - **Error boundary** (`app/error.tsx`): catches unhandled React errors, reports via `reportError()`
 - **DB-first philosophy (ADR-0020):** DB logging is the always-on baseline for all server-side operations. PostHog complements with session replay, funnels, and client-side tracking
-- Files: `lib/logging/`, `lib/observability/`, `app/error.tsx`
+- **Audit action constants** (`lib/audit/types.ts`): `AUDIT_ACTIONS` and `ENTITY_TYPES` enums for consistent `logAudit()` call signatures; safe for client and server imports
+- Files: `lib/logging/`, `lib/observability/`, `lib/audit/`, `app/error.tsx`
 
 ## 6. Security Hardening
 

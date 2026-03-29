@@ -10,6 +10,16 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added
+
+- Admin RPCs (Phase 1D): `is_last_active_admin`, `deactivate_my_account`, `deactivate_user`, `reactivate_user`, `get_admin_users` — full account deactivation layer with last-admin guard and TOCTOU-safe locking.
+- `lib/audit/types.ts`: `AUDIT_ACTIONS` and `ENTITY_TYPES` constants for consistent `logAudit()` call signatures across the codebase.
+- `danger-zone.tsx` now wired to `deactivate_my_account()` RPC — account deactivation fully functional.
+
+### Fixed
+
+- PG17 compatibility: replaced `set_config('role', 'service_role', true)` trigger bypass pattern with custom GUC `app.bypass_trigger` in all SECURITY DEFINER functions that modify protected profile fields (`deactivate_my_account`, `deactivate_user`, `reactivate_user`, `update_member_role`). See ADR-0034.
+
 ### Security
 
 - CSP headers in `next.config.ts`: `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, `Strict-Transport-Security (HSTS)`.

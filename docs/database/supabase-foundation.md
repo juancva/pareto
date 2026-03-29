@@ -12,7 +12,7 @@ TECH: [supabase, database]
 
 Reference for all database infrastructure shipped in P0. Covers extensions, tables, triggers, RPCs, RLS, logging, and environment setup.
 
-**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329*` (review iteration fixes)
+**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation)
 
 ---
 
@@ -146,6 +146,18 @@ All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent sea
 | --------------------------------------------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
 | `record_consent(consent_type, version, ip_address, user_agent)` | VOLATILE | **DEFINER** | Inserts append-only consent record into `user_consents`; validates non-empty `consent_type`; returns new record uuid |
 | `check_user_consent(consent_type, version?)`                    | STABLE   | INVOKER     | Returns boolean — whether current user has consented to the given type/version                                       |
+
+### Admin RPCs (Shipped, Phase 1D)
+
+All use `app.bypass_trigger` custom GUC to bypass `protect_profile_fields()` for `is_active` changes (PG17-compatible pattern, ADR-0034). See `supabase/migrations/20260329014925_admin_rpcs.sql` and `20260329021412_pg17_bypass_trigger_fix.sql`.
+
+| Function                                                 | Type     | Auth        | Purpose                                                                                                                            |
+| -------------------------------------------------------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `is_last_active_admin(p_user_id)`                        | VOLATILE | **DEFINER** | Returns true if user is the only active platform admin; uses `FOR UPDATE` lock to prevent TOCTOU race; shared by deactivation RPCs |
+| `deactivate_my_account()`                                | VOLATILE | **DEFINER** | Self-deactivates caller; sets `is_active = false`, `deactivated_at`, `deactivated_by`; blocks last-admin self-deactivation         |
+| `deactivate_user(p_user_id)`                             | VOLATILE | **DEFINER** | Admin deactivates another user; blocks self-deactivation via this route and last-admin removal; app-admin-only                     |
+| `reactivate_user(p_user_id)`                             | VOLATILE | **DEFINER** | Admin reactivates a deactivated user; clears `deactivated_at` and `deactivated_by`; app-admin-only                                 |
+| `get_admin_users(page, page_size, search, role, status)` | STABLE   | **DEFINER** | Paginated user listing for admins; supports search + role + status filters; `page_size` clamped to 100 max                         |
 
 ### Pending (P1)
 

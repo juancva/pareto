@@ -328,66 +328,72 @@ tasks:
         verification: "pnpm test:unit passes. Three cases pass."
         status: completed
 
-  # === Phase 1D — Admin + Audit ===
-  "1D-1":
-    title: "Admin Portal"
-    phase: phase-1d
-    status: not-started
-    agent: builder
-    layer: full-stack
-    subtasks:
-      "1D-1.1":
-        title: "Create deactivate_my_account() RPC"
-        description: "Add to admin_rpcs migration: deactivate_my_account() sets profiles.deactivated_at=now(), is_active=false for auth.uid(). RLS: user can only deactivate own account. Also add admin-side deactivate_user(p_user_id uuid) for admin portal. Called by components/account/danger-zone.tsx (Phase 1C stub)."
-        verification: "RPC exists in DB. danger-zone.tsx calls it successfully. Deactivated user gets redirected by proxy.ts."
-        status: not-started
+  # === Phase 1D — Admin RPCs + Audit Constants ===
   "1D-2":
-    title: "Event Logging / Audit Trails (Application Layer)"
+    title: "Audit Action Constants"
     phase: phase-1d
-    status: not-started
+    status: completed
     agent: builder
     layer: backend
-    description: "Wire logging calls to all existing server-side features. Tables and lib/logging/ already exist (Phase 1B), this task connects them to production code paths."
+    description: "Create lib/audit/types.ts with standardized audit action constants and entity type constants. No wrapper functions (YAGNI). RPCs call logAudit() directly with these constants."
     subtasks:
       "1D-2.1":
-        title: "Add logError() to auth callback catch blocks"
-        description: "app/auth/callback/route.ts uses reportError() (PostHog) but not logError() for DB logging. Add logError('auth-callback', message, context) alongside reportError()."
-        status: not-started
-      "1D-2.2":
-        title: "Add logAudit() to profile update RPC"
-        description: "When update_my_profile succeeds, call logAudit() with before/after data for first_name, last_name changes."
-        status: not-started
-      "1D-2.3":
-        title: "Add logAudit() to password change"
-        description: "After successful password change, log audit event (no before/after data for security, just the action)."
-        status: not-started
-      "1D-2.4":
-        title: "Add logAudit() to email change"
-        description: "After email change request, log audit event with old email in beforeData."
-        status: not-started
-      "1D-2.5":
-        title: "Add logAudit() to session revocation"
-        description: "When user revokes other sessions, log audit event with session count revoked."
-        status: not-started
-      "1D-2.6":
-        title: "Add logAudit() to account deactivation"
-        description: "When deactivate_my_account() RPC is called (1D-1.1), include logAudit() in the same flow."
-        status: not-started
-      "1D-2.7":
-        title: "Add logAudit() to org name update"
-        description: "When update_my_organization_name succeeds, log audit with before/after org name and is_name_custom flag."
-        status: not-started
-      "1D-2.8":
-        title: "Add logAnalytics() to auth events"
-        description: "Log analytics events for all auth flows using domain.action naming: auth.signup, auth.login, auth.login_failed, auth.oauth_login, auth.logout, auth.password_reset_requested, auth.password_changed, auth.email_change_requested. These are DB-queryable analytics (complement to PostHog)."
-        status: not-started
-    verification: "All audit events appear in audit_logs table after performing each action. Analytics events appear in analytics_events after auth flows. system_logs shows errors from auth callback failures."
+        title: "Create audit action constants and entity types"
+        description: "Create lib/audit/types.ts with AUDIT_ACTIONS object (USER_DEACTIVATED, USER_REACTIVATED, ADMIN_ACTION, SETTING_UPDATED, USER_DELETED) and ENTITY_TYPES object (USER, SETTING, ORGANIZATION). Use as const for type safety."
+        verification: "npx tsc --noEmit passes. Types importable from @/lib/audit/types."
+        status: completed
+  "1D-1a":
+    title: "Deactivation and Admin RPCs"
+    phase: phase-1d
+    status: completed
+    agent: builder
+    layer: backend
+    description: "SQL migration with 4 RPCs: deactivate_my_account, deactivate_user, reactivate_user, get_admin_users. All admin RPCs SECURITY DEFINER with is_admin() + set_config bypass for protect_profile_fields trigger. Column is app_role (not role)."
+    subtasks:
+      "1D-1a.1":
+        title: "Create deactivate_my_account() RPC"
+        description: "SECURITY DEFINER. Guard: auth.uid() not null. Last-admin check: if caller is admin and only active admin, block. set_config bypass for is_active. Sets is_active=false, deactivated_at=now(), deactivated_by=auth.uid(), updated_by=auth.uid(). Idempotent."
+        verification: "supabase db reset exits 0. RPC callable by authenticated user."
+        status: completed
+      "1D-1a.2":
+        title: "Create deactivate_user(p_user_id) RPC"
+        description: "SECURITY DEFINER. Guards: is_admin(), self-deactivation blocked, last-admin protection. set_config bypass. Sets is_active=false, deactivated_at, deactivated_by, updated_by."
+        verification: "Non-admin raises exception. Self-deactivation blocked. Last-admin protected."
+        status: completed
+      "1D-1a.3":
+        title: "Create reactivate_user(p_user_id) RPC"
+        description: "SECURITY DEFINER. Guard: is_admin(). set_config bypass. Sets is_active=true, deactivated_at=NULL, deactivated_by=NULL, updated_by=auth.uid(). Idempotent."
+        verification: "Admin can reactivate. Non-admin raises exception."
+        status: completed
+      "1D-1a.4":
+        title: "Create get_admin_users() RPC"
+        description: "SECURITY DEFINER. Guard: is_admin(). Paginated user list (p_page, p_page_size, p_search, p_role, p_status). Returns id, email, display_name, app_role, is_active, created_at. ILIKE search with wildcard escaping. COUNT OVER() pattern."
+        verification: "Admin gets paginated results. Filters work. Non-admin raises exception."
+        status: completed
+      "1D-1a.5":
+        title: "REVOKE + GRANT permissions"
+        description: "REVOKE ALL FROM PUBLIC on all SECURITY DEFINER functions. GRANT EXECUTE to authenticated. deactivate_my_account to authenticated (self-service)."
+        verification: "supabase db reset exits 0. All RPCs exist."
+        status: completed
   "1D-3":
     title: "Tests for Phase 1D"
     phase: phase-1d
-    status: not-started
+    status: completed
     agent: test-writer
     layer: infrastructure
+    depends_on: ["1D-2", "1D-1a"]
+    description: "Unit tests for audit constants (type safety) and admin RPC contract tests (mock supabase.rpc calls)."
+    subtasks:
+      "1D-3.1":
+        title: "Audit constants type tests"
+        description: "Verify AUDIT_ACTIONS and ENTITY_TYPES are properly typed, importable, and have expected keys."
+        verification: "pnpm test:unit tests/unit/audit passes."
+        status: completed
+      "1D-3.2":
+        title: "Admin RPC contract tests"
+        description: "Mock supabase.rpc(). Verify correct RPC name and parameter shape for deactivate_user, reactivate_user, get_admin_users. Follow vi.hoisted pattern from logging.test.ts."
+        verification: "pnpm test:unit tests/unit/admin passes."
+        status: completed
 
   # === Phase 4A — Account/Header UI (Design-First) ===
   "4A-UI-1":
