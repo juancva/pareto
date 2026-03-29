@@ -96,13 +96,14 @@ phases:
     note: "Search components across tiers, compare options, present mockup. Output: approved component selection + mockup."
     decisions:
       - area: "App Shell / Sidebar"
-        choice: "sidebar-07 block (shadcn/ui T1)"
-        install: "pnpm dlx shadcn@latest add sidebar-07"
-        rationale: "Verified available. Installs 7 reference files + sidebar primitive + breadcrumb + collapsible + use-mobile hook. Extract patterns, do not ship demo page directly."
+        choice: "dashboard-01 block (includes sidebar-07 + SiteHeader + DataTable + Charts)"
+        install: "pnpm dlx shadcn@latest add dashboard-01"
+        rationale: "Upgraded from sidebar-07 standalone to dashboard-01 which is the complete app shell: sidebar-07 + header + data table patterns + metrics cards. One install for the full authenticated layout. Extract patterns, do not ship demo page directly."
+        supersedes: "Previous choice was sidebar-07 standalone. dashboard-01 includes it."
         status: decided
       - area: "User Avatar / Nav User"
-        choice: "nav-user from sidebar-07 (included in block)"
-        install: "Comes with sidebar-07, no separate install"
+        choice: "nav-user from sidebar-07 (included in dashboard-01)"
+        install: "Comes with dashboard-01, no separate install"
         rationale: "nav-user.tsx included in sidebar-07 block: Avatar + name + email + DropdownMenu, integrated with SidebarMenuButton. Wire props from Supabase Auth. Supabase UI current-user-avatar rejected (bundles conflicting Supabase client files)."
         alternatives_evaluated:
           - "Supabase UI current-user-avatar: rejected, bundles own Supabase clients conflicting with lib/supabase/ 4 variants"
@@ -178,6 +179,42 @@ phases:
             block: "pending deeper search with /find-ui-components + MCP"
             status: deferred
             note: "Search for error page blocks."
+        status: decided
+      - area: "Admin Layout"
+        choice: "Option A: Same sidebar (dashboard-01), admin items conditional by role"
+        install: "No separate install. dashboard-01 provides the shell. Admin items added to sidebar config with role check."
+        rationale: "One layout to maintain, one sidebar config for forks. Scales naturally (new admin page = new sidebar item + route). Follows ADR-0038 (sidebar = global nav). Separate admin layout (Option B) rejected: two layouts to maintain, confusing mobile UX. Tabs page (Option C) rejected: limited to ~5 tabs, no deep linking."
+        alternatives_evaluated:
+          - "Option B (separate admin layout): rejected. Two sidebars, double maintenance, confusing mobile."
+          - "Option C (admin as Tabs page): rejected. Max ~5 tabs, no deep linking, heavy content for single page."
+        status: decided
+      - area: "Route Restructure"
+        choice: "Rename /protected to /dashboard. All authenticated pages inside sidebar layout."
+        rationale: "/protected is a placeholder name. /dashboard is meaningful for SaaS. Account settings moves inside sidebar layout as /account. Admin pages at /admin/*. Auth pages stay in (auth) route group without sidebar."
+        route_structure:
+          - group: "(app) — sidebar layout (dashboard-01)"
+            routes:
+              - "/dashboard — home page post-login (renamed from /protected)"
+              - "/account — account settings (Tabs: Profile, Security, Sessions, Danger Zone)"
+              - "/admin/users — user management (role=admin/owner only)"
+              - "/admin/audit-log — audit log viewer (role=admin/owner only)"
+              - "/admin/settings — admin settings (role=admin/owner only)"
+          - group: "(auth) — no sidebar, centered/split layout"
+            routes:
+              - "/login, /sign-up, /forgot-password, /update-password, /sign-up-success, /error"
+          - group: "/ — public"
+            routes:
+              - "/ — landing page"
+        sidebar_structure: |
+          MAIN (all authenticated users):
+            Dashboard → /dashboard
+            Account → /account
+          ADMIN (conditional: role=admin/owner):
+            Users → /admin/users
+            Audit Log → /admin/audit-log
+            Settings → /admin/settings
+          FOOTER:
+            nav-user (avatar + dropdown + logout)
         status: decided
     parallel_groups:
       - group_id: "A-build"
@@ -1528,9 +1565,9 @@ sync:
     "13A": { external_id: "PKO-147", last_pushed_status: "not-started" }   # was 14A
     "14A": { external_id: "PKO-148", last_pushed_status: "not-started" }   # was 14B
     # was 14C (PKO-149): DEFERRED - Client Testing Instructions
-    # Band B: Developer Foundation (NEW - need Linear issues)
-    # "15A": needs new Linear issue (Developer Setup Wizard)
-    # "16A": needs new Linear issue (CI/CD Pipeline)
+    # Band B: Developer Foundation (NEW)
+    "15A": { external_id: "PKO-158", last_pushed_status: "not-started" }
+    "16A": { external_id: "PKO-159", last_pushed_status: "not-started" }
     # Band C: Admin UI (renamed)
     "17A": { external_id: "PKO-150", last_pushed_status: "not-started" }   # was 15A
     "18A": { external_id: "PKO-152", last_pushed_status: "not-started" }   # was 17A
@@ -1552,7 +1589,7 @@ sync:
     "29A": { external_id: "PKO-29", last_pushed_status: "not-started" }    # was 22B
     "30A": { external_id: "PKO-31", last_pushed_status: "not-started" }    # was 22C
     "31A": { external_id: "PKO-70", last_pushed_status: "not-started" }    # was 22D
-    # "32A": needs new Linear issue (Two-Panel Auth Layout)
+    "32A": { external_id: "PKO-160", last_pushed_status: "not-started" }
     # Band G: Data I/O (renamed)
     "33A": { external_id: "PKO-34", last_pushed_status: "not-started" }    # was 23A
     "34A": { external_id: "PKO-35", last_pushed_status: "not-started" }    # was 23B
@@ -1562,7 +1599,7 @@ sync:
     "37A": { external_id: "PKO-40", last_pushed_status: "not-started" }    # was 26B
     "38A": { external_id: "PKO-41", last_pushed_status: "not-started" }    # was 26C
     "39A": { external_id: "PKO-62", last_pushed_status: "not-started" }    # was 26D
-    # "40A": needs new Linear issue (Session Deactivation)
+    "40A": { external_id: "PKO-161", last_pushed_status: "not-started" }
     # Band I: Auth Extensions (renamed)
     "41A": { external_id: "PKO-44", last_pushed_status: "not-started" }    # was 27B
     "42A": { external_id: "PKO-42", last_pushed_status: "not-started" }    # was 27D
