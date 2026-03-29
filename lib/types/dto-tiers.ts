@@ -18,10 +18,7 @@ import type { Database } from "@/types/database.types";
 type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 
 /** Minimal reference for avatars, mentions, FK displays. */
-export type ProfileRef = Pick<
-  ProfileRow,
-  "id" | "first_name" | "last_name" | "avatar_url"
->;
+export type ProfileRef = Pick<ProfileRow, "id" | "first_name" | "last_name" | "avatar_url">;
 
 /** List/card view: identity + status + membership info. */
 export type ProfileSummary = Pick<
@@ -38,11 +35,13 @@ export type ProfileSummary = Pick<
   | "created_at"
 >;
 
-/** Full profile for detail/settings views. Omit infrastructure fields. */
+/** Full profile for detail/settings views. Omit infrastructure fields, add RPC join fields. */
 export type ProfileDetail = Omit<
   ProfileRow,
   "created_by" | "updated_by" | "deleted_at" | "deleted_by"
->;
+> & {
+  organization_name: string | null;
+};
 
 // ---------------------------------------------------------------------------
 // organizations (4 user-facing fields, appears as FK in profiles → Ref only)
