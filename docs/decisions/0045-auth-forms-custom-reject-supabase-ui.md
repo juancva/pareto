@@ -1,12 +1,12 @@
 ---
-ID: ADR-0040
+ID: ADR-0045
 TITLE: Auth Forms Stay Custom, Reject Supabase UI Auth Components
 AI_CONTEXT: Load when modifying auth forms, considering Supabase UI auth blocks, or upgrading the login/signup UI
 DEPENDENCIES:
   - decisions/0026-ui-first-before-business-logic.md
 ---
 
-# 0040. Auth Forms Stay Custom, Reject Supabase UI Auth Components
+# 0045. Auth Forms Stay Custom, Reject Supabase UI Auth Components
 
 **Date:** 2026-03-29
 **Status:** accepted

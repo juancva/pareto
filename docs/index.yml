@@ -205,13 +205,13 @@ files:
     priority: medium
     status: active
     tech: [frontend]
-  - path: decisions/0039-app-shell-dashboard-01-portal-routing.md
-    context: "Load when modifying app shell, sidebar navigation, route structure, or adding authenticated pages. ADR 0039: dashboard-01 + /portal routing."
+  - path: decisions/0044-app-shell-dashboard-01-portal-routing.md
+    context: "Load when modifying app shell, sidebar navigation, route structure, or adding authenticated pages. ADR 0044: dashboard-01 + /portal routing."
     priority: medium
     status: active
     tech: [frontend]
-  - path: decisions/0040-auth-forms-custom-reject-supabase-ui.md
-    context: "Load when modifying auth forms, considering Supabase UI auth blocks, or upgrading login/signup UI. ADR 0040: Custom auth forms."
+  - path: decisions/0045-auth-forms-custom-reject-supabase-ui.md
+    context: "Load when modifying auth forms, considering Supabase UI auth blocks, or upgrading login/signup UI. ADR 0045: Custom auth forms."
     priority: medium
     status: active
     tech: [frontend]

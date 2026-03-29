@@ -1,5 +1,5 @@
 ---
-ID: ADR-0039
+ID: ADR-0044
 TITLE: App Shell Architecture with dashboard-01 and Portal Routing
 AI_CONTEXT: Load when modifying the app shell, sidebar navigation, route structure, or adding new authenticated pages
 DEPENDENCIES:
@@ -7,7 +7,7 @@ DEPENDENCIES:
   - decisions/0038-navigation-pattern-tabs-for-settings.md
 ---
 
-# 0039. App Shell Architecture with dashboard-01 and Portal Routing
+# 0044. App Shell Architecture with dashboard-01 and Portal Routing
 
 **Date:** 2026-03-29
 **Status:** accepted
