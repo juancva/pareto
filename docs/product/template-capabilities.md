@@ -66,8 +66,8 @@ Production-grade database setup.
 
 - **Extensions:** `pg_trgm` (fuzzy search), `pg_stat_statements` (query monitoring), `index_advisor` + `hypopg` (index recommendations, guarded for local dev)
 - **Audit fields on all tables:** `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` (exception: append-only logging tables)
-- **Trigger functions (4 shipped):** `set_updated_at()`, `set_audit_user()`, `auto_create_profile()`, `protect_profile_fields()`
-- **19 RPC functions:** profile CRUD, org management, role update, app settings CRUD, 4 logging RPCs, 2 consent RPCs, 5 admin RPCs (deactivation, reactivation, user listing) — all with `SET search_path` injection prevention
+- **Trigger functions (6 shipped):** `set_updated_at()`, `set_audit_user()`, `auto_create_profile()`, `protect_profile_fields()`, `broadcast_app_settings_change()`, `set_notifications_updated_at()`
+- **26 RPC functions:** profile CRUD, org management, role update, app settings CRUD, 4 logging RPCs, 2 consent RPCs, 5 admin RPCs, 5 notification RPCs (`get_my_notifications`, `mark_notification_read`, `mark_all_notifications_read`, `get_unread_notification_count`, `create_notification`), `log_email` — all with `SET search_path` injection prevention
 - **3 RLS helper functions:** `get_my_organization_id()`, `is_admin()`, `is_org_admin()`
 - **Primary key strategy:** UUID by default, bigint GENERATED ALWAYS AS IDENTITY only for internal append-only tables
 - **Soft deletes by default:** `deleted_at` timestamp, filtered in queries and RLS
@@ -87,7 +87,34 @@ Avatar storage shipped; private bucket patterns documented.
 - **Storage standard:** bucket strategy (public/private), signed URLs for private files, resumable uploads (TUS) for large files, RLS patterns for `storage.objects` (see `agent-os/standards/supabase/storage-and-images.md`)
 - Files: `supabase/migrations/20260316045508_avatar_storage.sql`, `lib/storage/avatars.ts`
 
-## 5. Observability & Logging
+## 5. Email Infrastructure
+
+Transactional email ready to use, with dev fallback for local development.
+
+- **Resend SDK wrapper** (`lib/email/`): `sendEmail({ to, subject, react })` with `logIntegration()` on every call, `logError()` + `reportError()` on failure
+- **Dev fallback:** when `RESEND_API_KEY` is not set, logs email content to console and returns success (no crash, no external dependency for local dev)
+- **3 React Email templates:** welcome, password-reset, email-change (generic branding via props, easy to customize per fork)
+- **Edge Function `send-email`:** POST endpoint that renders templates as HTML, sends via Resend, logs to `email_logs`. Auth-restricted (users can only send to their own email). XSS prevention via `escapeHtml()` + URL validation
+- **`email_logs` table:** append-only log of all email attempts (sent, failed, delivered, bounced). Admin-only SELECT. `log_email` SECURITY DEFINER RPC (service_role only)
+- **Edge Function shared modules:** `_shared/cors.ts` (origin whitelisting), `_shared/supabase-client.ts` (service + auth client factories), `_shared/email.ts` (Resend wrapper for Deno)
+- **Dual-runtime architecture:** React Email components for Next.js (Server Actions), inline HTML generators for Deno Edge Functions (runtime limitation)
+- Files: `lib/email/`, `supabase/functions/send-email/`, `supabase/functions/_shared/`, `supabase/migrations/*_email_logs.sql`
+
+## 6. In-App Notifications
+
+Bell icon, unread count, Realtime updates, mark-as-read.
+
+- **`notifications` table:** user_id-scoped, 5 types (info, success, warning, error, system), CHECK constraint, audit fields
+- **5 RPCs:** `get_my_notifications` (paginated with window function), `mark_notification_read`, `mark_all_notifications_read`, `get_unread_notification_count`, `create_notification` (service_role only)
+- **RLS:** users see own notifications, admins see all. No INSERT/UPDATE/DELETE policies (writes via RPCs or service_role)
+- **4 React Query hooks:** `useNotifications(page)` (paginated), `useUnreadCount()` (staleTime 0 for Realtime), `useMarkRead()` (optimistic update with rollback), `useMarkAllRead()` (optimistic)
+- **Realtime subscription:** `postgres_changes` on notifications table filtered by user_id, channel cleanup on unmount, cancelled flag for race condition prevention
+- **UI components:** `NotificationBell` (bell icon + unread badge, popover trigger, a11y labels), `NotificationList` (scrollable list, mark-as-read, 4 async states, relative time display)
+- **Server utility:** `createNotification()` in `lib/notifications/` (server-only, fire-and-forget, uses service_role)
+- **App settings Realtime broadcast:** DB trigger on `app_settings` UPDATE broadcasts via `realtime.send()`, `useRealtimeAppSettings` hook invalidates React Query cache
+- Files: `lib/hooks/use-notifications.ts`, `lib/notifications/`, `components/notifications/`, `lib/hooks/use-realtime-app-settings.ts`
+
+## 7. Observability & Logging
 
 DB-first logging (always-on baseline) + PostHog (opt-in complement).
 
@@ -101,7 +128,7 @@ DB-first logging (always-on baseline) + PostHog (opt-in complement).
 - **Audit action constants** (`lib/audit/types.ts`): `AUDIT_ACTIONS` and `ENTITY_TYPES` enums for consistent `logAudit()` call signatures; safe for client and server imports
 - Files: `lib/logging/`, `lib/observability/`, `lib/audit/`, `app/error.tsx`
 
-## 6. Security Hardening
+## 8. Security Hardening
 
 Production-grade security applied from the start.
 
@@ -120,7 +147,7 @@ Production-grade security applied from the start.
 - **Avatar MIME magic bytes validation:** client-side file header check (JPEG, PNG, WebP, GIF) before upload
 - Files: `supabase/migrations/`, `next.config.ts`, `docs/database/supabase-foundation.md` (Sections 4-5)
 
-## 7. UI & Design System
+## 9. UI & Design System
 
 Consistent, theme-aware design system.
 
@@ -137,17 +164,17 @@ Consistent, theme-aware design system.
   - Toast notifications via Sonner
 - Files: `components/ui/`, `components/`, `app/globals.css`
 
-## 8. Testing Foundation
+## 10. Testing Foundation
 
 Tests that run, not just a framework installed.
 
 - **Vitest + React Testing Library** configured and passing
-- **5 test files** covering: auth guards (JWT validation, deactivation checks), logging functions, RPC calls, avatar storage operations, utility functions. Verify: `tests/**/*.test.{ts,tsx}`
+- **7 test files, 87+ tests** covering: auth guards, logging functions, RPC calls, avatar storage, utility functions, email utility (dev fallback, error handling), notification hooks (query keys, RPC contracts, optimistic mutations). Verify: `tests/**/*.test.{ts,tsx}`
 - **Test patterns** ready to extend: factory helpers, mocking strategy (mock external boundaries, not internal logic), colocated tests
 - **Progressive testing strategy (ADR-0019):** P0 (unit, auth/payments) in Phase 1, P1 (integration) in Phase 2, P2 (E2E with Playwright) in Phase 3
 - Files: `tests/unit/`, `vitest.config.ts`
 
-## 9. Developer Experience
+## 11. Developer Experience
 
 One command to start, many scripts to manage.
 
@@ -161,7 +188,7 @@ One command to start, many scripts to manage.
 - **squash-to-main workflow:** `scripts/squash-to-main.sh` automates migration squash + merge
 - Files: `scripts/`, `package.json`, `proxy.ts`, `supabase/seed.sql`
 
-## 10. Documentation System (DAC)
+## 12. Documentation System (DAC)
 
 Documentation-as-Context designed for AI consumption.
 
@@ -175,7 +202,7 @@ Documentation-as-Context designed for AI consumption.
 - **Design system docs** (`docs/design-system/`): 6 files covering ecosystem, tokens, upstream comparison, migration notes, brand setup, third-party registries
 - Files: `docs/`, `docs/index.yml`
 
-## 11. Coding Standards (agent-os)
+## 13. Coding Standards (agent-os)
 
 Cross-project conventions that enforce consistency.
 
@@ -189,7 +216,7 @@ Cross-project conventions that enforce consistency.
 - **Declarative format:** rule first, BAD/GOOD examples, Rules section with cross-references
 - Files: `agent-os/standards/`, `agent-os/standards/index.yml`
 
-## 12. AI Developer Ecosystem
+## 14. AI Developer Ecosystem
 
 Comprehensive AI tooling for development, review, and operations.
 
@@ -203,7 +230,7 @@ Comprehensive AI tooling for development, review, and operations.
 - **PM integration:** Linear (PKO workspace), bidirectional sync via `/sync-project-status`, retroactive ticket tracking
 - Files: `~/.claude/agents/`, `~/.claude/skills/`, `~/.claude/rules/`, `.claude/rules/`
 
-## 13. Feature Registry & Code Patterns
+## 15. Feature Registry & Code Patterns
 
 Modular feature system and established patterns.
 
@@ -215,12 +242,12 @@ Modular feature system and established patterns.
 - **Error handling:** user-friendly messages for auth, loading/error/empty states for every async operation
 - **Auth guards:** composable guards for JWT check, active user, role-based access
 - **Feature flags:** client (`PostHogFeatureFlag`) + server (`isFeatureEnabled()`) via PostHog (opt-in)
-- **6 React Query hooks:** `useProfile`, `useUpdateProfile`, `useUpdateOrganizationName`, `useAppSettings`, `usePublicAppSettings`, `useUpsertAppSetting` with proper cache invalidation, `CACHE_TIERS` stale-time presets (`lib/query-config.ts`), and query key factories (`lib/query-keys/`)
+- **12 React Query hooks:** `useProfile`, `useUpdateProfile`, `useUpdateOrganizationName`, `useAppSettings`, `usePublicAppSettings`, `useUpsertAppSetting`, `useNotifications`, `useUnreadCount`, `useMarkRead`, `useMarkAllRead` + 2 Realtime hooks (`useRealtimeAppSettings`, `useRealtimeNotifications`) with optimistic updates, cache invalidation, `CACHE_TIERS` stale-time presets, and query key factories
 - **Path aliases:** always `@/` (never relative `../`)
 - **Named exports:** all components use named exports (no `export default`)
 - Files: `features/`, `lib/hooks/`, `lib/auth/`
 
-## 14. Configuration & Infrastructure
+## 16. Configuration & Infrastructure
 
 Ready-to-use project configuration.
 
@@ -237,7 +264,7 @@ Ready-to-use project configuration.
 
 ---
 
-## 15. Performance Patterns
+## 17. Performance Patterns
 
 Optimization patterns baked into the template, not bolted on later.
 
@@ -250,7 +277,7 @@ Optimization patterns baked into the template, not bolted on later.
 - **React Query retry:1:** single retry on failed queries (default is 3), reducing unnecessary network calls on permanent failures
 - Files: `lib/query-config.ts`, `lib/react-query/`, `proxy.ts`, `components/account/`, `components/data-table/`
 
-## 16. Error Handling and Resilience
+## 18. Error Handling and Resilience
 
 Systematic error handling from day one, not added after the first production incident.
 
@@ -264,7 +291,7 @@ Systematic error handling from day one, not added after the first production inc
 - **Toast notifications:** success/error feedback via Sonner for all user-initiated mutations
 - Files: `components/error-state.tsx`, `app/error.tsx`, `lib/auth/errors.ts`, `lib/hooks/`
 
-## 17. Code Quality Patterns
+## 19. Code Quality Patterns
 
 Architectural patterns that keep the codebase maintainable as it grows.
 
@@ -278,7 +305,7 @@ Architectural patterns that keep the codebase maintainable as it grows.
 - **Path aliases:** always `@/` (never relative `../`), enforced project-wide
 - Files: `lib/auth/guards.ts`, `lib/observability/`, `lib/hooks/`, `lib/logging/`
 
-## 18. DRY and Single Source of Truth
+## 20. DRY and Single Source of Truth
 
 Constants, rules, and configuration defined once and referenced everywhere.
 
@@ -290,7 +317,7 @@ Constants, rules, and configuration defined once and referenced everywhere.
 - **Semantic design tokens:** colors defined once in `globals.css` via CSS variables, referenced via semantic names (`bg-background`, not `bg-white`)
 - Files: `lib/auth/password-rules.ts`, `lib/query-keys/`, `lib/query-config.ts`, `lib/utils.ts`, `app/globals.css`
 
-## 19. Type Safety
+## 21. Type Safety
 
 TypeScript strict mode with runtime validation at system boundaries.
 
@@ -302,7 +329,7 @@ TypeScript strict mode with runtime validation at system boundaries.
 - **`database.types.ts` auto-generation:** `pnpm supabase:gen:types` generates types from local schema, ensuring DB and TypeScript stay in sync
 - Files: `lib/env.ts`, `lib/auth/`, `database.types.ts`, `tsconfig.json`
 
-## 20. Accessibility (a11y)
+## 22. Accessibility (a11y)
 
 WCAG 2.1 AA patterns built into the template's components and pages.
 
@@ -316,7 +343,7 @@ WCAG 2.1 AA patterns built into the template's components and pages.
 - **Semantic HTML:** headings hierarchy (h1-h3), `<main>`, `<section>`, `<form>`, `<label>` used correctly throughout
 - Files: `app/layout.tsx`, `components/auth/`, `components/account/`
 
-## 21. Data Privacy and Compliance
+## 23. Data Privacy and Compliance
 
 Standards defined, implementation pending.
 
@@ -325,7 +352,7 @@ Standards defined, implementation pending.
 - **Audit logs:** append-only `audit_logs` table provides compliance trail for who changed what, when
 - **Implementation pending:** GDPR consent banners, cookie management, data export, privacy policy templates. Add when a fork targets EU users or regulated industries.
 
-## 22. Monitoring and Health Checks
+## 24. Monitoring and Health Checks
 
 Standards defined, implementation pending.
 
