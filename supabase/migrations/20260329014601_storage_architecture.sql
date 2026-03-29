@@ -74,6 +74,7 @@ USING (
 -- =============================================================================
 -- Public bucket for branding, logos, OG images, favicons.
 -- Anyone can read (served via CDN). Only admins can manage content.
+-- Dependency: profiles.app_role column must exist (shipped in core tables migration).
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('app-assets', 'app-assets', true, 5242880, '{image/jpeg,image/png,image/webp,image/svg+xml,image/x-icon}')
