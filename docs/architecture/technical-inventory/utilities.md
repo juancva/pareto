@@ -53,11 +53,14 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 
 ## Storage Utilities
 
-| Function                     | File                     | Description                                                                                                                                                                                                          |
-| ---------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `uploadAvatar(file, userId)` | `lib/storage/avatars.ts` | Validates MIME type via magic bytes (JPEG, PNG, WebP, GIF), compresses via `browser-image-compression` (1 MB, 400px, WebP), upserts to `avatars/{userId}/avatar.webp` bucket path, returns public URL. Browser-only. |
-| `removeAvatar(_userId)`      | `lib/storage/avatars.ts` | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal.                                                        |
-| `getAvatarPublicUrl(userId)` | `lib/storage/avatars.ts` | Returns the public URL for a user's avatar from the `avatars` bucket (`{userId}/avatar.webp` path). Synchronous — no network call.                                                                                   |
+| Function                     | File                            | Description                                                                                                                                                                                      |
+| ---------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AVATARS_BUCKET`             | `lib/storage/constants.ts`      | Shared constant: bucket name `"avatars"`. Import from here — never hardcode the bucket name.                                                                                                     |
+| `SIGNED_URL_EXPIRY_SECONDS`  | `lib/storage/constants.ts`      | Shared constant: signed URL TTL in seconds (300). SSoT for both client and server URL generation.                                                                                                |
+| `uploadAvatar(file, userId)` | `lib/storage/avatars.ts`        | Validates MIME type via magic bytes (JPEG, PNG, WebP, GIF), compresses via `browser-image-compression` (1 MB, 400px, WebP), upserts to `avatars/{userId}/avatar.webp` bucket path. Browser-only. |
+| `removeAvatar(_userId)`      | `lib/storage/avatars.ts`        | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal.                                    |
+| `getClientSignedUrl(userId)` | `lib/storage/avatars.ts`        | Generates a signed URL for the caller's avatar via the Supabase browser client. Uses `SIGNED_URL_EXPIRY_SECONDS`. Returns `string \| null`. Browser-only.                                        |
+| `getAvatarSignedUrl(userId)` | `lib/storage/avatars-server.ts` | Generates a signed URL for any user's avatar via the Supabase server client. Uses `SIGNED_URL_EXPIRY_SECONDS`. Returns `string \| null`. Server-only (Server Components, Route Handlers).        |
 
 ## Observability Utilities
 
