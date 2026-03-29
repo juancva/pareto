@@ -205,6 +205,16 @@ files:
     priority: medium
     status: active
     tech: [frontend]
+  - path: decisions/0039-app-shell-dashboard-01-portal-routing.md
+    context: "Load when modifying app shell, sidebar navigation, route structure, or adding authenticated pages. ADR 0039: dashboard-01 + /portal routing."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0040-auth-forms-custom-reject-supabase-ui.md
+    context: "Load when modifying auth forms, considering Supabase UI auth blocks, or upgrading login/signup UI. ADR 0040: Custom auth forms."
+    priority: medium
+    status: active
+    tech: [frontend]
   - path: decisions/0040-shadcn-skills-user-level.md
     context: "Load when evaluating shadcn skill setup, component code generation quality, or design system tooling decisions. ADR 0040: shadcn Skills user-level."
     priority: medium
