@@ -775,6 +775,12 @@ context_refs:
   - "Check shadcn/ui, Supabase UI for better alternatives to current implementations"
   - "Standard: agent-os/standards/frontend/design-first-workflow.md"
 verification: "Component research report with recommendations for each area (header/nav, account layout, auth forms)."
+notes:
+  - "VERIFIED (2026-03-29): sidebar-07 block confirmed available via `pnpm dlx shadcn@latest add sidebar-07`. Installs 7 reference files + sidebar primitive + breadcrumb + collapsible + use-mobile hook."
+  - "VERIFIED (2026-03-29): current-user-avatar from Supabase UI does NOT exist in registry (URL 404). Fallback: use shadcn/ui Avatar (already installed) + manual Supabase session wiring."
+  - "VERIFIED (2026-03-29): Account Settings page needs 0 new installs (Tabs + Card + Separator already installed)."
+  - "VERIFIED (2026-03-29): All 27 shadcn/ui primitives confirmed installed. Additional ones available: select, switch, table, textarea, popover, sonner, pagination, alert-dialog, alert, calendar, checkbox, command."
+  - "sidebar-07 is a reference block with hardcoded demo data. Extract patterns into custom app shell during implementation. Do NOT ship demo page directly."
 standards:
   - frontend/design-first-workflow
   - frontend/platform-first-ui
@@ -815,6 +821,10 @@ files:
 depends_on: ["4A-2"]
 boundary_tier: always
 verification: "UI matches approved mockups. Semantic tokens only. A11y passes. Dark mode correct."
+notes:
+  - "Install order matters: sidebar primitive MUST precede sidebar-07 block (dependency). breadcrumb is independent."
+  - "Supabase UI current-user-avatar unavailable. Build auth-aware avatar wrapper using shadcn/ui Avatar + getClaims() session data."
+  - "Verify Avatar fallback behavior with email-only accounts (no display_name, no avatar_url) during implementation."
 standards:
   - frontend/design-first-workflow
   - frontend/platform-first-ui

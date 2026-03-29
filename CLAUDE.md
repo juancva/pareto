@@ -145,7 +145,7 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 
 **Per-fork evaluation (not in boilerplate):** shadcnblocks (marketing pages, free tier + Pro $79-149, requires API key), Tailwind UI (paid), Aceternity UI (animations). Add to individual forks only when explicitly requested.
 
-**COSS UI** (ex-Origin UI) is NOT compatible with this stack. It uses Base UI instead of Radix, creating an architectural conflict with shadcn/ui.
+**COSS UI** (ex-Origin UI) is NOT compatible with Radix-based projects (like Blueprint). It uses Base UI primitives. See [ADR-0036](docs/decisions/0036-stay-radix-defer-base-ui.md) and `docs/design-system/shadcn-ecosystem.md` "Primitive Libraries" section for the full evaluation (2026-03-29). Re-evaluate when Supabase UI and Vercel AI Elements add Base UI support.
 
 **Rules:**
 
