@@ -466,48 +466,56 @@ phases:
         title: "Install dashboard-01 block"
         status: not-started
         agent: builder
+        depends_on: []
         description: "Run pnpm dlx shadcn@latest add dashboard-01. Verify files created. Do NOT ship demo page; extract patterns only."
         verification: "dashboard-01 files exist in components/. Build passes."
       "10B":
         title: "Create (app) route group with sidebar layout"
         status: not-started
         agent: builder
+        depends_on: ["10A"]
         description: "Create app/(app)/layout.tsx with SidebarProvider + SidebarInset from dashboard-01 patterns. Move /protected content under /portal."
         verification: "app/(app)/layout.tsx exists. /portal renders with sidebar shell."
       "10C":
         title: "Extract AppSidebar component"
         status: not-started
         agent: builder
+        depends_on: ["10B"]
         description: "Create components/app-sidebar.tsx from dashboard-01 sidebar patterns. Include SidebarHeader, SidebarContent, SidebarFooter structure."
         verification: "AppSidebar renders in (app) layout. Sidebar opens/closes."
       "10D":
         title: "Wire nav-user with Supabase auth"
         status: not-started
         agent: builder
+        depends_on: ["10C"]
         description: "Adapt nav-user.tsx to read user from Supabase auth (avatar, display_name, email). Wire logout action. Use existing UserAvatar component."
         verification: "Nav-user shows real user data. Logout works."
       "10E":
         title: "Create SiteHeader component"
         status: not-started
         agent: builder
+        depends_on: ["10B"]
         description: "Extract SiteHeader from dashboard-01 patterns. Include SidebarTrigger + Separator + Breadcrumb."
         verification: "Header renders above page content. SidebarTrigger toggles sidebar."
       "10F":
         title: "Configure sidebar nav items"
         status: not-started
         agent: builder
+        depends_on: ["10C", "10D", "10E"]
         description: "Add nav items: Portal (/portal), Account (/account). Admin section (Users, Audit Log, App Settings) conditional on role=admin/owner. Use SidebarGroup + SidebarMenuItem. Label admin settings as 'App Settings' (not 'Settings') to avoid confusion with Account. Add redirect from /admin to /admin/users."
         verification: "Regular user sees Portal + Account. Admin sees admin section with 'App Settings' label. /admin redirects to /admin/users."
       "10G":
         title: "Login page - apply login-02 split layout"
         status: not-started
         agent: ui-builder
+        depends_on: []
         description: "Install login-02 as reference. Apply split layout (image + form) to /login. IMPORTANT: strip the existing Card wrapper from LoginForm since split layout provides its own container. Keep ALL existing auth logic untouched. Layout only."
         verification: "Login page has split layout. No double Card wrapping. signInWithPassword still works. Error states work."
       "10H":
         title: "Sign-up page - apply signup-02 split layout"
         status: not-started
         agent: ui-builder
+        depends_on: []
         description: "Install signup-02 as reference. Apply split layout to /sign-up. IMPORTANT: strip the existing Card wrapper from SignUpForm since split layout provides its own container. Keep ALL existing auth logic untouched. Layout only."
         verification: "Sign-up page has split layout. No double Card wrapping. signUp still works. Error states work."
       "10I":
@@ -553,6 +561,7 @@ phases:
         title: "Restructure /account with Tabs + nuqs"
         status: not-started
         agent: ui-builder
+        depends_on: ["10F"]
         description: |
           Replace current stacked sections with Tabs component (Profile, Security, Notifications).
           Use nuqs for ?tab= URL state from day one (ADR-0042). Default to Profile tab.
@@ -563,6 +572,7 @@ phases:
         title: "Migrate profile-form + Danger Zone into Profile tab"
         status: not-started
         agent: builder
+        depends_on: ["11A"]
         description: |
           Move profile-form.tsx content into Profile tab panel. Preserve all form logic and UserAvatar integration.
           Add Danger Zone section at the bottom of Profile tab: red-bordered Card with Separator.
@@ -573,6 +583,7 @@ phases:
         title: "Migrate password + email + sessions into Security tab"
         status: not-started
         agent: builder
+        depends_on: ["11A"]
         description: |
           Move password-form.tsx and email-change-form.tsx into Security tab panel.
           Add Session Management section below forms (with Separator): move sessions-list.tsx content here.
@@ -583,6 +594,7 @@ phases:
         title: "Create Notifications tab (placeholder or full)"
         status: not-started
         agent: builder
+        depends_on: ["11A"]
         description: |
           Create Notifications tab content. If notification preferences backend exists: build Switch toggles per notification type
           (email, in-app) + frequency Select. If backend not ready: use Empty component with 'Coming soon' message and CTA.
@@ -592,6 +604,7 @@ phases:
         title: "Clean up old account page structure"
         status: not-started
         agent: builder
+        depends_on: ["11B", "11C", "11D"]
         description: |
           Remove old stacked sections layout (Separator-based). Delete any orphaned components that were fully migrated into tabs.
           Verify no broken imports. Update docs/architecture/technical-inventory/ if components moved.
@@ -600,6 +613,7 @@ phases:
         title: "Add async states to all Account tabs"
         status: not-started
         agent: builder
+        depends_on: ["11E"]
         description: |
           Ensure every tab has 4 async states (per async-ui-states standard):
           Loading: Skeleton matching form layout. Error: inline Alert with retry action.
@@ -617,18 +631,21 @@ phases:
         title: "Rename /protected to /portal + update DEFAULT_AUTHENTICATED_ROUTE"
         status: not-started
         agent: builder
+        depends_on: ["10F"]
         description: "Rename app/(app)/protected/ to app/(app)/portal/. Update DEFAULT_AUTHENTICATED_ROUTE in lib/auth/redirect.ts from '/protected' to '/portal'. Update all internal links and references. Grep for '/protected' across entire codebase."
         verification: "/portal renders. DEFAULT_AUTHENTICATED_ROUTE = '/portal'. No references to /protected remain (grep clean). Login redirects to /portal."
       "12B":
         title: "Create role-based redirect logic in auth callback"
         status: not-started
         agent: builder
+        depends_on: ["12A"]
         description: "After login, redirect admin/owner to /portal (or /admin/users if first login). Regular users to /portal. Use user role from profiles table."
         verification: "Admin login redirects correctly. Regular user login redirects to /portal."
       "12C":
         title: "Update proxy.ts PUBLIC_ROUTES"
         status: not-started
         agent: builder
+        depends_on: ["12B"]
         description: "Update PUBLIC_ROUTES array in lib/supabase/proxy.ts. Remove /protected references. Add /portal as authenticated (not public). Verify all auth routes still public."
         verification: "Unauthenticated access to /portal redirects to /login. Public routes still accessible."
 
@@ -641,7 +658,10 @@ phases:
       "13A":
         title: "Manual QA session"
         status: not-started
-        description: "Test all UI changes: portal shell, auth pages, account tabs, route redirects. Both light and dark mode. Mobile and desktop."
+        agent: none
+        boundary_tier: never
+        depends_on: ["10L", "11F", "12C"]
+        description: "Test all UI changes: portal shell, auth pages, account tabs, route redirects. Both light and dark mode. Mobile and desktop. Generate test plan with /generate-qa-tests and /visual-qa."
 
   # --- Phase 14: Fix QA Findings ---
   - id: "14"
@@ -651,6 +671,8 @@ phases:
       "14A":
         title: "Fix QA findings"
         status: not-started
+        agent: builder
+        depends_on: ["13A"]
         note: "Tasks defined dynamically after QA gate."
 
   # === Band B: Developer Foundation (phases 15-16, NEW) ===
