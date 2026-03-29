@@ -26,13 +26,18 @@ Installed via `npx shadcn@latest add <component>`. Do not hand-edit these files.
 | Command      | `components/ui/command.tsx`       | Command palette / combobox primitive                                         |
 | Dialog       | `components/ui/dialog.tsx`        | Modal dialog with trigger, content, header, footer                           |
 | DropdownMenu | `components/ui/dropdown-menu.tsx` | Dropdown menu with trigger, content, items                                   |
+| Empty        | `components/ui/empty.tsx`         | Empty state placeholder with icon, title, description, and action slot       |
+| Field        | `components/ui/field.tsx`         | Form field wrapper with label, description, and error message slots          |
 | Input        | `components/ui/input.tsx`         | Text input field                                                             |
 | ScrollArea   | `components/ui/scroll-area.tsx`   | Scrollable container with custom scrollbar                                   |
 | Select       | `components/ui/select.tsx`        | Select dropdown with trigger, content, items                                 |
+| Spinner      | `components/ui/spinner.tsx`       | Loading spinner with size variants                                           |
 | Switch       | `components/ui/switch.tsx`        | Toggle switch                                                                |
 | Table        | `components/ui/table.tsx`         | Table with header, body, row, cell                                           |
 | Tabs         | `components/ui/tabs.tsx`          | Tabbed interface with list, trigger, content                                 |
 | Textarea     | `components/ui/textarea.tsx`      | Multi-line text input                                                        |
+| Toggle       | `components/ui/toggle.tsx`        | Toggle button with pressed/unpressed states and variants                     |
+| ToggleGroup  | `components/ui/toggle-group.tsx`  | Group of toggle buttons with single or multiple selection                    |
 | Tooltip      | `components/ui/tooltip.tsx`       | Tooltip with provider, trigger, content                                      |
 
 ## Data Table Components

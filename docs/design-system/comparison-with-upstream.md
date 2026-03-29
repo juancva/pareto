@@ -27,7 +27,7 @@ TECH: [frontend, domain]
 | **Color format**                  | HSL                                                            | **OKLCH** (Blueprint is ahead of upstream on this)                               |
 | **`components.json` style field** | `"new-york"` (legacy)                                          | **`"radix-vega"`** (current format)                                              |
 
-## What Blueprint Added (28 components vs 7)
+## What Blueprint Added (33 components vs 7)
 
 Components present in Blueprint but not in the upstream starter:
 
