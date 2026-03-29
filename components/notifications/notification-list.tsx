@@ -62,7 +62,6 @@ function NotificationItem({
   return (
     <button
       type="button"
-      aria-label={`${notification.title}${!notification.isRead ? ", unread" : ""}`}
       className={cn(
         "border-border hover:bg-accent flex w-full gap-3 border-b px-4 py-3 text-left transition-colors",
         !notification.isRead && "bg-accent/50",
@@ -117,7 +116,7 @@ function LoadingSkeleton() {
 // Main component
 // ---------------------------------------------------------------------------
 
-function NotificationList() {
+export function NotificationList() {
   const { data, isLoading, isError, refetch } = useNotifications();
   const markRead = useMarkRead();
   const markAllRead = useMarkAllRead();
@@ -169,5 +168,3 @@ function NotificationList() {
     </div>
   );
 }
-
-export { NotificationList };

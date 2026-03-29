@@ -76,11 +76,14 @@ export function DangerZone() {
                 onChange={(e) => setConfirmText(e.target.value)}
                 placeholder={CONFIRMATION_WORD}
                 autoComplete="off"
+                autoFocus
+                aria-invalid={!!error}
+                aria-describedby={error ? "deactivate-error" : undefined}
               />
             </div>
 
             {error && (
-              <p role="alert" className="text-destructive text-sm">
+              <p id="deactivate-error" role="alert" className="text-destructive text-sm">
                 {error}
               </p>
             )}

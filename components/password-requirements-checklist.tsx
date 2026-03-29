@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { PASSWORD_RULES } from "@/lib/auth/validate-password";
 import { cn } from "@/lib/utils";
 
-function PasswordRequirementsChecklist({
+export function PasswordRequirementsChecklist({
   password,
   className,
 }: {
@@ -53,5 +53,3 @@ function PasswordRequirementsChecklist({
     </div>
   );
 }
-
-export { PasswordRequirementsChecklist };

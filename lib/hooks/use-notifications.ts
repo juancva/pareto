@@ -47,12 +47,18 @@ interface NotificationRow {
 // Mapper
 // ---------------------------------------------------------------------------
 
+const VALID_NOTIFICATION_TYPES = new Set<string>(["info", "success", "warning", "error", "system"]);
+
+function isValidNotificationType(type: string): type is NotificationType {
+  return VALID_NOTIFICATION_TYPES.has(type);
+}
+
 function toNotification(row: NotificationRow): Notification {
   return {
     id: row.id,
     title: row.title,
     body: row.body,
-    type: row.type as NotificationType,
+    type: isValidNotificationType(row.type) ? row.type : "info",
     isRead: row.is_read,
     readAt: row.read_at,
     metadata: row.metadata,
@@ -74,9 +80,10 @@ function useRealtimeNotifications(): void {
 
     const setup = async () => {
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user || cancelled) return;
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.user?.id || cancelled) return;
+      const user = session.user;
 
       channel = supabase
         .channel(`user-notifications:${user.id}`)
@@ -141,7 +148,7 @@ function useNotifications(page = 1) {
 function useUnreadCount() {
   return useQuery<number>({
     queryKey: notificationKeys.unreadCount,
-    staleTime: CACHE_TIERS.REALTIME,
+    staleTime: CACHE_TIERS.FRESH,
     queryFn: async () => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("get_unread_notification_count");
@@ -167,10 +174,10 @@ function useMarkRead() {
       if (error) throw toAppError(error);
     },
     onMutate: async (notificationId: number) => {
-      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
+      await queryClient.cancelQueries({ queryKey: [...notificationKeys.all, "list"] });
 
       const previousLists = queryClient.getQueriesData<NotificationsResult>({
-        queryKey: notificationKeys.all,
+        queryKey: [...notificationKeys.all, "list"],
       });
 
       // Optimistic: mark as read in cache

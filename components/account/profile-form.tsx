@@ -56,7 +56,7 @@ export function ProfileForm({
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || isUploading) return;
 
     // Reset file input so same file can be re-selected
     e.target.value = "";

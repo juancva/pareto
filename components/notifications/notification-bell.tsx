@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useUnreadCount } from "@/lib/hooks/use-notifications";
 import { NotificationList } from "@/components/notifications/notification-list";
 
-function NotificationBell() {
+export function NotificationBell() {
   const { data: unreadCount, isLoading, isError } = useUnreadCount();
 
   const hasUnread = typeof unreadCount === "number" && unreadCount > 0;
@@ -53,5 +53,3 @@ function NotificationBell() {
     </Popover>
   );
 }
-
-export { NotificationBell };

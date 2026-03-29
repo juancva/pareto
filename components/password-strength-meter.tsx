@@ -1,7 +1,13 @@
 import { PASSWORD_RULES } from "@/lib/auth/validate-password";
 import { cn } from "@/lib/utils";
 
-function PasswordStrengthMeter({ password, className }: { password: string; className?: string }) {
+export function PasswordStrengthMeter({
+  password,
+  className,
+}: {
+  password: string;
+  className?: string;
+}) {
   if (!password) {
     return (
       <div className={cn("invisible flex items-center gap-1.5", className)} aria-hidden="true">
@@ -35,11 +41,9 @@ function PasswordStrengthMeter({ password, className }: { password: string; clas
           )}
         />
       ))}
-      <span className="text-muted-foreground text-xs" aria-live="polite" aria-atomic="true">
+      <span className="text-foreground text-xs" aria-live="polite" aria-atomic="true">
         {label}
       </span>
     </div>
   );
 }
-
-export { PasswordStrengthMeter };

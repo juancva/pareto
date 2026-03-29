@@ -105,12 +105,13 @@ Deno.serve(async (req) => {
 
   const templateFn = TEMPLATES[body.template];
   if (!templateFn) {
+    console.error(`[send-email] Unknown template requested: ${body.template}`);
     return jsonResponse(
       {
         data: null,
         error: {
           code: "VAL_003",
-          message: `Unknown template: ${body.template}. Available: ${Object.keys(TEMPLATES).join(", ")}`,
+          message: "Unknown email template.",
         },
       },
       400,

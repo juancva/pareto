@@ -25,7 +25,10 @@ export default async function ProtectedLayout({ children }: { children: React.Re
           </div>
         </nav>
       </header>
-      <main className="flex w-full max-w-5xl flex-1 flex-col items-center gap-8 p-5">
+      <main
+        id="main-content"
+        className="flex w-full max-w-5xl flex-1 flex-col items-center gap-8 p-5"
+      >
         {children}
       </main>
     </div>
