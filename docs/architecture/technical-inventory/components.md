@@ -14,31 +14,35 @@ TECH:
 
 Installed via `npx shadcn@latest add <component>`. Do not hand-edit these files.
 
-| Component    | File                              | Description                                                                  |
-| ------------ | --------------------------------- | ---------------------------------------------------------------------------- |
-| Alert        | `components/ui/alert.tsx`         | Alert banner with variants (default, destructive)                            |
-| Avatar       | `components/ui/avatar.tsx`        | Radix Avatar primitive with AvatarImage + AvatarFallback                     |
-| Badge        | `components/ui/badge.tsx`         | Badge with variants (default, secondary, destructive, outline)               |
-| Button       | `components/ui/button.tsx`        | Button with variants (default, destructive, outline, secondary, ghost, link) |
-| Calendar     | `components/ui/calendar.tsx`      | Date picker calendar                                                         |
-| Card         | `components/ui/card.tsx`          | Card container with Header, Title, Description, Content, Footer              |
-| Checkbox     | `components/ui/checkbox.tsx`      | Checkbox input                                                               |
-| Command      | `components/ui/command.tsx`       | Command palette / combobox primitive                                         |
-| Dialog       | `components/ui/dialog.tsx`        | Modal dialog with trigger, content, header, footer                           |
-| DropdownMenu | `components/ui/dropdown-menu.tsx` | Dropdown menu with trigger, content, items                                   |
-| Empty        | `components/ui/empty.tsx`         | Empty state placeholder with icon, title, description, and action slot       |
-| Field        | `components/ui/field.tsx`         | Form field wrapper with label, description, and error message slots          |
-| Input        | `components/ui/input.tsx`         | Text input field                                                             |
-| ScrollArea   | `components/ui/scroll-area.tsx`   | Scrollable container with custom scrollbar                                   |
-| Select       | `components/ui/select.tsx`        | Select dropdown with trigger, content, items                                 |
-| Spinner      | `components/ui/spinner.tsx`       | Loading spinner with size variants                                           |
-| Switch       | `components/ui/switch.tsx`        | Toggle switch                                                                |
-| Table        | `components/ui/table.tsx`         | Table with header, body, row, cell                                           |
-| Tabs         | `components/ui/tabs.tsx`          | Tabbed interface with list, trigger, content                                 |
-| Textarea     | `components/ui/textarea.tsx`      | Multi-line text input                                                        |
-| Toggle       | `components/ui/toggle.tsx`        | Toggle button with pressed/unpressed states and variants                     |
-| ToggleGroup  | `components/ui/toggle-group.tsx`  | Group of toggle buttons with single or multiple selection                    |
-| Tooltip      | `components/ui/tooltip.tsx`       | Tooltip with provider, trigger, content                                      |
+| Component    | File                              | Description                                                                                                                                                                      |
+| ------------ | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Alert        | `components/ui/alert.tsx`         | Alert banner with variants (default, destructive)                                                                                                                                |
+| Avatar       | `components/ui/avatar.tsx`        | Radix Avatar primitive with AvatarImage + AvatarFallback                                                                                                                         |
+| Badge        | `components/ui/badge.tsx`         | Badge with variants (default, secondary, destructive, outline)                                                                                                                   |
+| Button       | `components/ui/button.tsx`        | Button with variants (default, destructive, outline, secondary, ghost, link)                                                                                                     |
+| Calendar     | `components/ui/calendar.tsx`      | Date picker calendar                                                                                                                                                             |
+| Card         | `components/ui/card.tsx`          | Card container with Header, Title, Description, Content, Footer                                                                                                                  |
+| Checkbox     | `components/ui/checkbox.tsx`      | Checkbox input                                                                                                                                                                   |
+| Command      | `components/ui/command.tsx`       | Command palette / combobox primitive                                                                                                                                             |
+| Dialog       | `components/ui/dialog.tsx`        | Modal dialog with trigger, content, header, footer                                                                                                                               |
+| DropdownMenu | `components/ui/dropdown-menu.tsx` | Dropdown menu with trigger, content, items                                                                                                                                       |
+| Empty        | `components/ui/empty.tsx`         | Empty state placeholder with icon, title, description, and action slot                                                                                                           |
+| Field        | `components/ui/field.tsx`         | Form field wrapper with label, description, and error message slots                                                                                                              |
+| Input        | `components/ui/input.tsx`         | Text input field                                                                                                                                                                 |
+| ScrollArea   | `components/ui/scroll-area.tsx`   | Scrollable container with custom scrollbar                                                                                                                                       |
+| Select       | `components/ui/select.tsx`        | Select dropdown with trigger, content, items                                                                                                                                     |
+| Spinner      | `components/ui/spinner.tsx`       | Loading spinner with size variants                                                                                                                                               |
+| Switch       | `components/ui/switch.tsx`        | Toggle switch                                                                                                                                                                    |
+| Table        | `components/ui/table.tsx`         | Table with header, body, row, cell                                                                                                                                               |
+| Tabs         | `components/ui/tabs.tsx`          | Tabbed interface with list, trigger, content                                                                                                                                     |
+| Textarea     | `components/ui/textarea.tsx`      | Multi-line text input                                                                                                                                                            |
+| Toggle       | `components/ui/toggle.tsx`        | Toggle button with pressed/unpressed states and variants                                                                                                                         |
+| ToggleGroup  | `components/ui/toggle-group.tsx`  | Group of toggle buttons with single or multiple selection                                                                                                                        |
+| Tooltip      | `components/ui/tooltip.tsx`       | Tooltip with provider, trigger, content                                                                                                                                          |
+| Sidebar      | `components/ui/sidebar.tsx`       | Full sidebar primitive system: SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarFooter, SidebarMenu, SidebarMenuItem, SidebarMenuButton, and collapsible variants |
+| Breadcrumb   | `components/ui/breadcrumb.tsx`    | Breadcrumb navigation with Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink, BreadcrumbPage, BreadcrumbSeparator                                                       |
+| Chart        | `components/ui/chart.tsx`         | Recharts wrapper with ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend. Supports theme-aware color tokens via CSS variables.                                       |
+| Drawer       | `components/ui/drawer.tsx`        | Bottom-sheet drawer using Vaul. DrawerTrigger, DrawerContent, DrawerHeader, DrawerFooter, DrawerTitle, DrawerDescription. Mobile-friendly alternative to Dialog.                 |
 
 ## Data Table Components
 
@@ -60,15 +64,15 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 
 ## Auth Components
 
-| Component          | File                                  | Type   | Description                                                                                                                                                   |
-| ------------------ | ------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LoginForm          | `components/login-form.tsx`           | Client | Email/password login via react-hook-form + Zod. Supports `returnUrl` param with whitelist validation. Redirects to `/protected` (or returnUrl) on success.    |
-| SignUpForm         | `components/sign-up-form.tsx`         | Client | Registration with PasswordStrengthMeter + PasswordRequirementsChecklist. Feature-flagged T&C checkbox (disabled by default). Redirects to `/sign-up-success`. |
-| ForgotPasswordForm | `components/forgot-password-form.tsx` | Client | Password reset request with email persistence (email shown in success state).                                                                                 |
-| UpdatePasswordForm | `components/update-password-form.tsx` | Client | New password submission with strength meter. Redirects to `/login` with 5-second countdown on success.                                                        |
-| AuthButton         | `components/auth-button.tsx`          | Server | Conditionally renders login link or user email + logout button based on session.                                                                              |
-| LogoutButton       | `components/logout-button.tsx`        | Client | Calls `signOut()` and redirects to `/login`.                                                                                                                  |
-| AuthFormSkeleton   | `components/auth-form-skeleton.tsx`   | Server | Shared Suspense fallback skeleton for all auth pages. Accepts `variant` prop for form-specific sizing. Sets `aria-busy="true"` for correct loading semantics. |
+| Component          | File                                  | Type   | Description                                                                                                                                                                                     |
+| ------------------ | ------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LoginForm          | `components/login-form.tsx`           | Client | Email/password login via react-hook-form + Zod. Supports `return-url` param with allowlist validation via `validateRedirectUrl()`. Redirects to `/portal` (or validated return-url) on success. |
+| SignUpForm         | `components/sign-up-form.tsx`         | Client | Registration with PasswordStrengthMeter + PasswordRequirementsChecklist. Feature-flagged T&C checkbox (disabled by default). Redirects to `/sign-up-success`.                                   |
+| ForgotPasswordForm | `components/forgot-password-form.tsx` | Client | Password reset request with email persistence (email shown in success state).                                                                                                                   |
+| UpdatePasswordForm | `components/update-password-form.tsx` | Client | New password submission with strength meter. Redirects to `/login` with 5-second countdown on success.                                                                                          |
+| AuthButton         | `components/auth-button.tsx`          | Server | Conditionally renders login link or user email + logout button based on session.                                                                                                                |
+| LogoutButton       | `components/logout-button.tsx`        | Client | Calls `signOut()` and redirects to `/login`.                                                                                                                                                    |
+| AuthFormSkeleton   | `components/auth-form-skeleton.tsx`   | Server | Shared Suspense fallback skeleton for all auth pages. Accepts `variant` prop for form-specific sizing. Sets `aria-busy="true"` for correct loading semantics.                                   |
 
 ## Password UI Components
 
@@ -104,11 +108,22 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 
 ## Special Next.js Files
 
-| File                        | Type   | Description                                                                                                                                 |
-| --------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/error.tsx`             | Client | Root error boundary. Uses `useReportBoundaryError` hook and renders `<ErrorState>` with retry.                                              |
-| `app/account/error.tsx`     | Client | Account route error boundary. Uses `useReportBoundaryError` hook and renders `<ErrorState>` with account-specific copy.                     |
-| `app/(auth)/error/page.tsx` | Server | Auth error page. Maps raw error codes to user-friendly messages via `ERROR_MESSAGES` map. Renders `<ErrorState>` with "Back to login" link. |
+| File                          | Type   | Description                                                                                                                                 |
+| ----------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/error.tsx`               | Client | Root error boundary. Uses `useReportBoundaryError` hook and renders `<ErrorState>` with retry.                                              |
+| `app/(app)/account/error.tsx` | Client | Account route error boundary. Uses `useReportBoundaryError` hook and renders `<ErrorState>` with account-specific copy.                     |
+| `app/(auth)/error/page.tsx`   | Server | Auth error page. Maps raw error codes to user-friendly messages via `ERROR_MESSAGES` map. Renders `<ErrorState>` with "Back to login" link. |
+
+## App Shell Components
+
+Components that make up the authenticated app shell (sidebar layout). Live in `components/`.
+
+| Component  | File                         | Type   | Description                                                                                                                                                         |
+| ---------- | ---------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AppSidebar | `components/app-sidebar.tsx` | Client | Primary navigation sidebar. Wraps `NavMain` (nav items) + `NavUser` (user menu at bottom). Composed via shadcn Sidebar primitives with `SidebarProvider` in layout. |
+| NavMain    | `components/nav-main.tsx`    | Client | Renders the main nav item list inside `AppSidebar`. Accepts an array of `{ title, url, icon }` items and highlights the active route.                               |
+| NavUser    | `components/nav-user.tsx`    | Client | User identity menu in sidebar footer. Shows avatar + name + email with a dropdown for account, settings, and logout. Auth-wired via Supabase browser client.        |
+| SiteHeader | `components/site-header.tsx` | Client | Top header bar rendered inside the (app) layout. Contains a breadcrumb built from the current pathname segments and a `ThemeSwitcher`.                              |
 
 ## Layout Components
 

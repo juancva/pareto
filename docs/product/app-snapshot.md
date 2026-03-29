@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-29 (Phase 2A: email infrastructure, in-app notifications, app_settings Realtime broadcast)
+> Last updated: 2026-03-29 (Wave 1 Portal Shell: (app) route group, sidebar layout, /portal home, /account moved)
 
 ## What This App Does
 
@@ -24,7 +24,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Session management via `proxy.ts`                                                                                                                                                                           | Active | [`docs/context/domain-rules/auth-flow.md`](../context/domain-rules/auth-flow.md)                                               |
 | Route protection (`/` + `(auth)` route group public, else requires auth)                                                                                                                                    | Active | [`docs/context/domain-rules/auth-flow.md`](../context/domain-rules/auth-flow.md)                                               |
 | PostHog observability (`reportError`, `trackEvent`, `identifyUser`, `resetUser`) — opt-in, activates via env vars ([ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md))                    | Active | [`docs/infrastructure/posthog/`](../infrastructure/posthog/)                                                                   |
-| Error boundaries (`app/error.tsx`, `app/account/error.tsx`) with `ErrorState` + `useReportBoundaryError`                                                                                                    | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md)                     |
+| Error boundaries (`app/error.tsx`, `app/(app)/account/error.tsx`) with `ErrorState` + `useReportBoundaryError`                                                                                              | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md)                     |
 | t3-env validation (Zod build-time env var checking)                                                                                                                                                         | Active | `lib/env.ts`                                                                                                                   |
 | SEO baseline (`robots.ts`, `sitemap.ts`, per-page metadata)                                                                                                                                                 | Active | —                                                                                                                              |
 | Pre-commit hooks (Husky + lint-staged: eslint + prettier)                                                                                                                                                   | Active | `.husky/`                                                                                                                      |
@@ -67,6 +67,9 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Email infrastructure: `lib/email/` (`sendEmail()` via Resend), 3 React Email templates (welcome, password-reset, email-change), Edge Function `send-email`, `email_logs` table + `log_email` RPC            | Active | [`docs/architecture/technical-inventory/edge-functions.md`](../architecture/technical-inventory/edge-functions.md)             |
 | In-app notifications: `notifications` table (Realtime-enabled), 5 RPCs, 4 hooks (`useNotifications`, `useUnreadCount`, `useMarkRead`, `useMarkAllRead`), `NotificationBell` + `NotificationList` components | Active | [`docs/architecture/technical-inventory/hooks.md`](../architecture/technical-inventory/hooks.md)                               |
 | App settings Realtime broadcast: `broadcast_app_settings_update` trigger + `useRealtimeAppSettings` hook invalidates React Query cache on settings change                                                   | Active | [`docs/architecture/technical-inventory/hooks.md`](../architecture/technical-inventory/hooks.md)                               |
+| Authenticated app shell: `(app)` route group with `SidebarProvider` + `AppSidebar` (NavMain + NavUser) + `SiteHeader` (breadcrumb). Replaces `/protected`. Home at `/portal`, account at `/account`.        | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md)                     |
+| New shadcn/ui primitives: Sidebar, Breadcrumb, Chart (Recharts wrapper), Drawer (Vaul bottom-sheet)                                                                                                         | Active | [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md)                     |
+| `validateRedirectUrl()` + `DEFAULT_AUTHENTICATED_ROUTE` (`/portal`) in `lib/auth/redirect.ts`. Open-redirect prevention with URL-parser allowlist.                                                          | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md)                       |
 
 ## Active Integrations
 
@@ -106,21 +109,21 @@ Pending tables: `notifications`.
 
 ## Route Map
 
-| Route              | Access        | Description                                                                                            |
-| ------------------ | ------------- | ------------------------------------------------------------------------------------------------------ |
-| `/`                | Public        | Minimal landing page placeholder (no demo content; fork-ready)                                         |
-| `/login`           | Public        | Email/password login                                                                                   |
-| `/sign-up`         | Public        | New account registration                                                                               |
-| `/forgot-password` | Public        | Request password reset email                                                                           |
-| `/update-password` | Public        | Set new password (from email link)                                                                     |
-| `/confirm`         | Public        | Email verification OTP handler                                                                         |
-| `/sign-up-success` | Public        | Post-signup confirmation page                                                                          |
-| `/error`           | Public        | Auth error handler (at `app/(auth)/error/page.tsx`, distinct from root `app/error.tsx` error boundary) |
-| `/logout`          | Public        | Signs out user and redirects to `/login`                                                               |
-| `/protected`       | Auth required | Minimal authenticated dashboard placeholder (no demo content; fork-ready)                              |
-| `/account`         | Auth required | Account management (profile, avatar, email, password, sessions, danger zone)                           |
-| `/legal/terms`     | Public        | Placeholder Terms of Service (customize before launch)                                                 |
-| `/legal/privacy`   | Public        | Placeholder Privacy Policy (customize before launch)                                                   |
+| Route              | Access        | Description                                                                                               |
+| ------------------ | ------------- | --------------------------------------------------------------------------------------------------------- |
+| `/`                | Public        | Minimal landing page placeholder (no demo content; fork-ready)                                            |
+| `/login`           | Public        | Email/password login                                                                                      |
+| `/sign-up`         | Public        | New account registration                                                                                  |
+| `/forgot-password` | Public        | Request password reset email                                                                              |
+| `/update-password` | Public        | Set new password (from email link)                                                                        |
+| `/confirm`         | Public        | Email verification OTP handler                                                                            |
+| `/sign-up-success` | Public        | Post-signup confirmation page                                                                             |
+| `/error`           | Public        | Auth error handler (at `app/(auth)/error/page.tsx`, distinct from root `app/error.tsx` error boundary)    |
+| `/logout`          | Public        | Signs out user and redirects to `/login`                                                                  |
+| `/portal`          | Auth required | Authenticated home / dashboard placeholder (no demo content; fork-ready). Default post-login destination. |
+| `/account`         | Auth required | Account management (profile, avatar, email, password, sessions, danger zone)                              |
+| `/legal/terms`     | Public        | Placeholder Terms of Service (customize before launch)                                                    |
+| `/legal/privacy`   | Public        | Placeholder Privacy Policy (customize before launch)                                                      |
 
 ## App Health
 

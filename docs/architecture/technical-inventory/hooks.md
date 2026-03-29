@@ -47,6 +47,12 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 | `useMarkAllRead()`                   | mutation | `mark_all_notifications_read`   | Marks all unread notifications as read; invalidates notifications and unread-count caches on success                                                                                                                                                                                                         | `lib/hooks/use-notifications.ts`         |
 | `useRealtimeAppSettings()`           | realtime | Supabase Realtime broadcast     | Subscribes to `app-settings-updates` broadcast channel and invalidates `useAppSettings` / `usePublicAppSettings` cache on `settings_changed` event; returns void                                                                                                                                             | `lib/hooks/use-realtime-app-settings.ts` |
 
+## UI / Layout Hooks
+
+| Hook            | Type    | Description                                                                                                                                                                                                | File                  |
+| --------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `useIsMobile()` | utility | Returns `true` when the viewport width is below the mobile breakpoint (768px). Uses `window.matchMedia` with a `resize` event listener. Used by the Sidebar primitive to collapse automatically on mobile. | `hooks/use-mobile.ts` |
+
 ## Related Standards
 
 - See `agent-os/standards/react-query/query-key-factory.md`

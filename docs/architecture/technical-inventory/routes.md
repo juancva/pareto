@@ -22,8 +22,8 @@ TECH:
 | `/update-password` | `app/(auth)/update-password/page.tsx` | No            | Renders `<UpdatePasswordForm />` (accessed via email link)                                                                                                                                 |
 | `/error`           | `app/(auth)/error/page.tsx`           | No            | Auth error display page (distinct from root `app/error.tsx` error boundary)                                                                                                                |
 | `/logout`          | `app/(auth)/logout/page.tsx`          | No            | Signs out user via `performLogout()` and redirects to `/login`                                                                                                                             |
-| `/protected`       | `app/protected/page.tsx`              | Yes           | Minimal authenticated dashboard placeholder. Shows welcome message. Metadata: "Dashboard". Starting point for fork customization.                                                          |
-| `/account`         | `app/account/page.tsx`                | Yes           | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireActiveUser()` (DB round-trip for deactivation check). |
+| `/portal`          | `app/(app)/portal/page.tsx`           | Yes           | Authenticated home / dashboard placeholder. Starting point for fork customization. Default authenticated redirect target (`DEFAULT_AUTHENTICATED_ROUTE = "/portal"`).                      |
+| `/account`         | `app/(app)/account/page.tsx`          | Yes           | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireActiveUser()` (DB round-trip for deactivation check). |
 | `/legal/terms`     | `app/legal/terms/page.tsx`            | No            | Placeholder Terms of Service page. Customize in fork before launch.                                                                                                                        |
 | `/legal/privacy`   | `app/legal/privacy/page.tsx`          | No            | Placeholder Privacy Policy page. Customize in fork before launch.                                                                                                                          |
 
@@ -33,14 +33,20 @@ TECH:
 | ---------- | ----------------------------- | ------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/confirm` | `app/(auth)/confirm/route.ts` | GET    | No   | OTP token verification via `verifyOtp()`. Handles email confirmation and password recovery links. Redirects to `next` param on success, `/error` on failure. |
 
+## Next.js Redirects (next.config.ts)
+
+| Source   | Destination    | Permanent | Notes                                             |
+| -------- | -------------- | --------- | ------------------------------------------------- |
+| `/admin` | `/admin/users` | Yes (308) | Admin root redirects to user management sub-route |
+
 ## Layouts
 
-| Layout    | File                       | Description                                                                      |
-| --------- | -------------------------- | -------------------------------------------------------------------------------- |
-| Root      | `app/layout.tsx`           | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles         |
-| Auth      | `app/(auth)/layout.tsx`    | Centered card wrapper for all auth pages (login, sign-up, forgot-password, etc.) |
-| Protected | `app/protected/layout.tsx` | Shared nav/footer for authenticated routes                                       |
-| Legal     | `app/legal/layout.tsx`     | Wraps `/legal/terms` and `/legal/privacy` in a `<main>` landmark for a11y        |
+| Layout    | File                    | Description                                                                                                                     |
+| --------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Root      | `app/layout.tsx`        | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles                                                        |
+| Auth      | `app/(auth)/layout.tsx` | Centered card wrapper for all auth pages (login, sign-up, forgot-password, etc.)                                                |
+| App Shell | `app/(app)/layout.tsx`  | Authenticated shell with `SidebarProvider` + `AppSidebar` + `SiteHeader` + `main` content area. Wraps `/portal` and `/account`. |
+| Legal     | `app/legal/layout.tsx`  | Wraps `/legal/terms` and `/legal/privacy` in a `<main>` landmark for a11y                                                       |
 
 ## Special Next.js Files
 
@@ -57,6 +63,7 @@ This project uses `proxy.ts` at root (NOT `middleware.ts`). See `agent-os/standa
 - **File:** `proxy.ts` exports `proxy(request)` + `config.matcher`
 - **Delegates to:** `lib/supabase/proxy.ts` → `updateSession()`
 - **Auth gate:** Redirects unauthenticated users to `/login`
+- **Default authenticated route:** `DEFAULT_AUTHENTICATED_ROUTE = "/portal"` (defined in `lib/auth/redirect.ts`). All post-login redirects land here unless `return-url` param is provided.
 - **Public routes:** Defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/confirm`, `/logout`, `/legal`. Matching: exact path or starts with `{route}/`.
 - **Excluded paths:** `_next/static`, `_next/image`, `favicon.ico`, image files (svg/png/jpg/jpeg/gif/webp)
 
