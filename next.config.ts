@@ -24,7 +24,11 @@ const securityHeaders = [
     value: (() => {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
       const connectSrc = ["'self'", "https://*.supabase.co", "wss://*.supabase.co"];
-      const scriptSrc = ["'self'", "'unsafe-inline'"];
+      const scriptSrc = [
+        "'self'",
+        "'unsafe-inline'",
+        ...(process.env.NODE_ENV === "development" ? ["'unsafe-eval'"] : []),
+      ];
       const imgSrc = ["'self'", "data:", "blob:", "https://*.supabase.co"];
 
       // Local dev Supabase (http://127.0.0.1:54321) is not covered by *.supabase.co
