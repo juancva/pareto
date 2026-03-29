@@ -44,7 +44,7 @@ export function EmailChangeForm({ currentEmail }: EmailChangeFormProps) {
         email: parsed.data,
       });
       if (authError) throw authError;
-      void logAuthEvent("email_change_requested");
+      logAuthEvent("email_change_requested").catch(() => {});
       setConfirmedEmail(parsed.data);
       setNewEmail("");
     } catch (err: unknown) {

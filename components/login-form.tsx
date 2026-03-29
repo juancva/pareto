@@ -47,7 +47,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
         password: values.password,
       });
       if (error) throw error;
-      void logAuthEvent("login");
+      logAuthEvent("login").catch(() => {});
       const rawReturn = searchParams.get("returnUrl") ?? "/protected";
       const returnUrl =
         rawReturn.startsWith("/") && !rawReturn.startsWith("//") ? rawReturn : "/protected";

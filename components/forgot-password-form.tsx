@@ -45,7 +45,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
         redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/update-password`,
       });
       if (error) throw error;
-      void logAuthEvent("password_reset_requested");
+      logAuthEvent("password_reset_requested").catch(() => {});
       setSubmittedEmail(values.email);
       setSuccess(true);
     } catch (err: unknown) {
