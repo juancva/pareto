@@ -34,7 +34,7 @@ The user requested evaluation of migrating Blueprint from Radix to Base UI.
 
 ## Consequences
 
-- All shadcn/ui components continue using Radix primitives (`new-york` style)
+- All shadcn/ui components continue using Radix primitives (`radix-vega` preset)
 - COSS UI remains excluded (Base UI-based, incompatible with Radix project)
 - Supabase UI and Vercel AI Elements remain fully available
 - No mixed-dependency risk in forks

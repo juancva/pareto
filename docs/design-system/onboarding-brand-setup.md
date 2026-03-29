@@ -28,19 +28,19 @@ Edit `app/globals.css`. Replace the token values in `:root` (light mode) and `.d
 
 **Minimum tokens to change for brand identity:**
 
-| Token | What it affects |
-|-------|----------------|
-| `--primary` | Primary buttons, badges, selected states, CTAs |
-| `--primary-foreground` | Text on primary surfaces |
-| `--accent` | Hover states, interactive highlights |
-| `--accent-foreground` | Text on accent surfaces |
+| Token                  | What it affects                                |
+| ---------------------- | ---------------------------------------------- |
+| `--primary`            | Primary buttons, badges, selected states, CTAs |
+| `--primary-foreground` | Text on primary surfaces                       |
+| `--accent`             | Hover states, interactive highlights           |
+| `--accent-foreground`  | Text on accent surfaces                        |
 
 **Optional but recommended:**
 
-| Token | What it affects |
-|-------|----------------|
-| `--radius` | Global corner roundness (0 = sharp, 1rem = very rounded) |
-| `--chart-1` through `--chart-5` | Data visualization colors |
+| Token                           | What it affects                                          |
+| ------------------------------- | -------------------------------------------------------- |
+| `--radius`                      | Global corner roundness (0 = sharp, 1rem = very rounded) |
+| `--chart-1` through `--chart-5` | Data visualization colors                                |
 
 **Leave unchanged (unless specific brand requirements):**
 
@@ -61,6 +61,7 @@ const defaultFont = Inter({ subsets: ["latin"] });
 ```
 
 **Popular font choices:**
+
 - **Geist Sans** (default): modern, clean, slightly geometric
 - **Inter**: the "safe" professional choice, excellent readability
 - **Plus Jakarta Sans**: friendly, slightly rounded
@@ -77,17 +78,13 @@ The new shadcn/ui system supports separate heading and body fonts. To use this, 
 
 ## Token Format Note
 
-Blueprint currently uses **HSL** format for token values:
+Blueprint uses **OKLCH** format for token values with `@theme inline {}`:
+
 ```css
---primary: 0 0% 9%;  /* hue saturation% lightness% */
+--primary: oklch(0.205 0 0); /* lightness chroma hue */
 ```
 
-New shadcn/ui installations use **OKLCH**:
-```css
---primary: oklch(0.205 0 0);  /* lightness chroma hue */
-```
-
-Both formats work. If you want to align with the latest standard, use OKLCH values. The `@theme {}` block needs to match: `hsl(var(--primary))` for HSL, or `var(--primary)` directly for OKLCH (since OKLCH stores the full color string).
+OKLCH values store the full color string, so Tailwind references them directly as `var(--primary)` (no wrapper function needed). Older projects may use HSL format (`0 0% 9%`) with `hsl(var(--primary))` wrapping. Both formats work, but OKLCH is the current shadcn/ui standard and what Blueprint ships with.
 
 ## Preset Consideration
 
@@ -105,6 +102,7 @@ This is more work than just changing token values, but gives you the full modern
 ## Phase 2C: Automated Brand Setup
 
 The onboarding wizard (Phase 2C, task 2C-1) will automate this process:
+
 - Primary color picker with live preview
 - Font selection (heading + body, separate)
 - Radius adjustment

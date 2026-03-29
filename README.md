@@ -60,10 +60,10 @@ Production apps need more than `console.log`. Blueprint ships with a logging sys
 
 A consistent, theme-aware design system out of the box.
 
-- **28 shadcn/ui components** pre-installed (New York style): buttons, forms, dialogs, tables, cards, dropdowns, toasts, and more. The upstream Supabase starter ships 7; Blueprint is a superset.
-- **Neutral palette by default.** All CSS tokens are standard shadcn/ui defaults (achromatic grayscale). No brand colors baked in. Fork it and replace the HSL values in `globals.css` to match your brand; every semantic token updates automatically.
+- **28 shadcn/ui components** pre-installed (radix-vega preset, OKLCH): buttons, forms, dialogs, tables, cards, dropdowns, toasts, and more. The upstream Supabase starter ships 7; Blueprint is a superset.
+- **Stone palette by default.** All CSS tokens are standard shadcn/ui defaults (neutral grayscale). No brand colors baked in. Fork it and replace the OKLCH values in `globals.css` to match your brand; every semantic token updates automatically.
 - **Semantic design tokens only.** No hardcoded colors anywhere. `bg-background`, `text-foreground`, `border-border`. Dark mode works automatically because every color is a CSS variable.
-- **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; all theme customization lives in `globals.css` via `@theme {}`)
+- **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; all theme customization lives in `globals.css` via `@theme inline {}`)
 - **System-aware dark mode** via next-themes
 - **Avatar component** with a 5-level initials fallback cascade (first+last, first two letters, email initial, generic fallback). No flash or loading glitches.
 - **Toast notifications** via Sonner
@@ -99,57 +99,61 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 
 ## Blueprint vs. Alternatives
 
-| What you need | From Scratch | Supabase Starter | Blueprint |
-|---|---|---|---|
-| Auth (email + OAuth) | Build it | Login form | Full auth + account management page |
-| Multi-tenant | Retrofit later | Not included | Ready from day one (9 tables, RLS) |
-| Role system | Build it | Not included | Two-tier (app + org level) |
-| Observability | Set up yourself | Not included | Centralized layer + 4-table logging |
-| Security hardening | Hope you catch everything | Basic | 20+ fixes applied, documented in ADRs |
-| Design system | Install + configure | Minimal | 26+ components, dark mode, semantic tokens |
-| Testing | Set up yourself | Not included | 30+ tests running, patterns ready |
-| Documentation | Write from scratch | README only | DAC system + 95+ standards |
-| Error handling | Build it | Raw SDK errors | User-friendly messages + reporting |
-| Database triggers | Write yourself | Not included | Audit, auto-create profile/org, field protection |
-| Avatar upload | Build the flow | Not included | Storage + WebP compression + RLS |
-| Time to first feature | Weeks | Days | Hours |
+| What you need         | From Scratch              | Supabase Starter | Blueprint                                        |
+| --------------------- | ------------------------- | ---------------- | ------------------------------------------------ |
+| Auth (email + OAuth)  | Build it                  | Login form       | Full auth + account management page              |
+| Multi-tenant          | Retrofit later            | Not included     | Ready from day one (9 tables, RLS)               |
+| Role system           | Build it                  | Not included     | Two-tier (app + org level)                       |
+| Observability         | Set up yourself           | Not included     | Centralized layer + 4-table logging              |
+| Security hardening    | Hope you catch everything | Basic            | 20+ fixes applied, documented in ADRs            |
+| Design system         | Install + configure       | Minimal          | 28 components, dark mode, semantic tokens        |
+| Testing               | Set up yourself           | Not included     | 30+ tests running, patterns ready                |
+| Documentation         | Write from scratch        | README only      | DAC system + 95+ standards                       |
+| Error handling        | Build it                  | Raw SDK errors   | User-friendly messages + reporting               |
+| Database triggers     | Write yourself            | Not included     | Audit, auto-create profile/org, field protection |
+| Avatar upload         | Build the flow            | Not included     | Storage + WebP compression + RLS                 |
+| Time to first feature | Weeks                     | Days             | Hours                                            |
 
 ## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| Framework | Next.js 16 (App Router) |
-| Database & Auth | Supabase (PostgreSQL, Auth, Storage, Realtime) |
-| UI | React 19 + Tailwind v4 + shadcn/ui (New York) |
-| Data Fetching | TanStack React Query v5 |
-| Forms | react-hook-form + Zod |
-| Observability | PostHog (client + server) |
-| Testing | Vitest + React Testing Library |
-| Language | TypeScript (strict mode) |
-| Package Manager | pnpm |
+| Layer           | Technology                                             |
+| --------------- | ------------------------------------------------------ |
+| Framework       | Next.js 16 (App Router)                                |
+| Database & Auth | Supabase (PostgreSQL, Auth, Storage, Realtime)         |
+| UI              | React 19 + Tailwind v4 + shadcn/ui (radix-vega, OKLCH) |
+| Data Fetching   | TanStack React Query v5                                |
+| Forms           | react-hook-form + Zod                                  |
+| Observability   | PostHog (client + server)                              |
+| Testing         | Vitest + React Testing Library                         |
+| Language        | TypeScript (strict mode)                               |
+| Package Manager | pnpm                                                   |
 
 ## Quick Start
 
 1. **Fork this repository** (or clone it)
 
 2. **Install dependencies**
+
    ```bash
    pnpm install
    ```
 
 3. **Set up environment variables**
+
    ```bash
    cp .env.local.example .env.local
    # Fill in your Supabase project URL, publishable key, and service role key
    ```
 
 4. **Start Supabase locally** (requires Docker)
+
    ```bash
    pnpm supabase:start    # Start local containers
    pnpm supabase:reset    # Apply migrations + seed data
    ```
 
 5. **Start the dev server**
+
    ```bash
    pnpm dev
    ```

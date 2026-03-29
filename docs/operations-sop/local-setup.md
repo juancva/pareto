@@ -40,7 +40,7 @@ Note: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the new name for the legacy `NEX
 
 ## shadcn/ui
 
-Configured via `components.json` (New York style, RSC enabled). Install new components:
+Configured via `components.json` (radix-vega preset, OKLCH, RSC enabled). Install new components:
 
 ```bash
 npx shadcn@latest add <component-name>

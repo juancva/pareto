@@ -25,15 +25,15 @@ Flag any of these in new code:
 
 **Allowed:** Semantic tokens only: `bg-background`, `text-foreground`, `text-muted-foreground`, `bg-primary`, `bg-destructive`, `bg-success`, `bg-warning`, `border-border`, `bg-accent`, `text-primary-foreground`, etc.
 
-**If you need a color with no existing token (e.g., success green, warning amber):** STOP. Do NOT hardcode and add a comment. Instead: (1) create the CSS variable in `globals.css` for both `:root` and `.dark`, (2) register it in the `@theme` block, (3) then use the new token. The token creation is part of the implementation, not a follow-up. No exceptions.
+**If you need a color with no existing token (e.g., success green, warning amber):** STOP. Do NOT hardcode and add a comment. Instead: (1) create the CSS variable in `globals.css` for both `:root` and `.dark`, (2) register it in the `@theme inline` block, (3) then use the new token. The token creation is part of the implementation, not a follow-up. No exceptions.
 
 ### Sub-agent instruction (MANDATORY)
 
-When dispatching builder or ui-builder agents that create UI components, include this in the prompt: "All colors must use semantic tokens from globals.css. If you need a color that has no token, create the CSS variable in globals.css first (both :root and .dark themes, plus @theme registration), then use it. Never hardcode Tailwind palette colors like bg-amber-500 or text-emerald-600."
+When dispatching builder or ui-builder agents that create UI components, include this in the prompt: "All colors must use semantic tokens from globals.css. If you need a color that has no token, create the CSS variable in globals.css first (both :root and .dark themes, plus @theme inline registration), then use it. Never hardcode Tailwind palette colors like bg-amber-500 or text-emerald-600."
 
 ### Available semantic tokens
 
-Check `app/globals.css` @theme block for the current list. As of 2026-03-28:
+Check `app/globals.css` @theme inline block for the current list. As of 2026-03-28:
 
 - `background`, `foreground`, `card`, `card-foreground`
 - `primary`, `primary-foreground`, `secondary`, `secondary-foreground`
