@@ -92,7 +92,7 @@ phases:
   # === Band A: Core UI Completion (phases 9-14) ===
   - id: "9"
     title: "Phase 9: Design Research + Mockup (Account/Header)"
-    status: in-progress
+    status: completed
     note: "Search components across tiers, compare options, present mockup. Output: approved component selection + mockup."
     design_system_verification: |
       BEFORE implementing any UI (Phase 4C onwards), verify all 32 installed components comply with the current design system:
@@ -184,21 +184,21 @@ phases:
             block: "signup-02"
             status: decided
           - page: "/forgot-password"
-            block: "pending deeper search with /find-ui-components + MCP"
-            status: deferred
-            note: "Search thoroughly before building custom. May exist in registries."
+            block: "login-01 centered card as layout base (no dedicated block exists)"
+            status: decided
+            note: "Searched all registries. No forgot-password block. Use Card + Input + Button."
           - page: "/update-password"
-            block: "pending deeper search with /find-ui-components + MCP"
-            status: deferred
-            note: "Search thoroughly before building custom. May exist in registries."
+            block: "login-01 centered card as layout base (no dedicated block exists)"
+            status: decided
+            note: "Searched all registries. No update-password block. Use Card + Input + Button."
           - page: "/sign-up-success"
-            block: "pending deeper search with /find-ui-components + MCP"
-            status: deferred
-            note: "Search for success/confirmation page blocks."
+            block: "login-01 centered card as layout base (no dedicated block exists)"
+            status: decided
+            note: "Searched all registries. No success page block. Use Card + success icon + CTA button."
           - page: "/error"
-            block: "pending deeper search with /find-ui-components + MCP"
-            status: deferred
-            note: "Search for error page blocks."
+            block: "login-01 centered card as layout base (no dedicated block exists)"
+            status: decided
+            note: "Searched all registries. No error page block. Use Card + Alert (destructive) + recovery links."
         status: decided
       - area: "Admin Layout"
         choice: "Option A: Same sidebar (dashboard-01), admin items conditional by role"
@@ -303,16 +303,22 @@ phases:
         choice: "Recommended: radio-group + slider (2 native shadcn components)"
         install: "pnpm dlx shadcn@latest add radio-group slider"
         rationale: "32 of 34 needed components already installed. radio-group for single-select (timeout, default role). slider for numeric ranges (max attempts, timeout minutes)."
-        status: pending-decision
-        note: "User needs to confirm these 2 installs."
+        status: decided
+        decided_at: "2026-03-29"
       - area: "Admin Settings: Composition Patterns"
-        choice: "Recommended: 3 reusable patterns from existing primitives"
+        choice: "3 reusable patterns from existing primitives, all using semantic tokens and design system"
         composition_patterns:
-          - "PermissionMatrix: Table + Checkbox (per cell) + Tooltip (column headers) + Badge (role names)"
-          - "DangerZoneAction: Card (border-destructive) + Alert + Button (destructive) + AlertDialog. Share with Account Danger Zone."
-          - "ConfirmDestructiveDialog: AlertDialog + Input (type entity name to confirm) + Button disabled until match"
-        status: pending-decision
-        note: "User needs to confirm composition patterns."
+          - "PermissionMatrix: Table + Checkbox (per cell) + Tooltip (column headers) + Badge (role names). Tokens: bg-muted for headers, default for cells."
+          - "DangerZoneAction: Card (border-destructive) + Alert (bg-destructive) + Button (variant=destructive) + AlertDialog. Share with Account Danger Zone."
+          - "ConfirmDestructiveDialog: AlertDialog + Input + Button(variant=destructive, disabled until text match). GitHub/Vercel pattern."
+        design_system_compliance: |
+          All patterns use semantic tokens only (bg-destructive, text-destructive-foreground, bg-muted, bg-success, bg-warning).
+          All primitives already migrated to radix-vega/OKLCH. Dark mode automatic via @theme inline {}.
+          Custom tokens from ADR-0030 (success, warning) used for Badge variants.
+          Enforced by design-system-enforcement rule + tailwind-design-tokens standard.
+          Verified with /frontend-review during implementation.
+        status: decided
+        decided_at: "2026-03-29"
     tasks:
       "9A":
         title: "App Shell + Sidebar decision"
@@ -344,28 +350,28 @@ phases:
         note: "Existing DataTable + column definitions"
       "9H":
         title: "Audit Log Viewer decision"
-        status: pending-decision
-        note: "Research complete. User needs to review Pattern A (DataTable + expandable rows)."
+        status: decided
+        note: "Pattern A: DataTable + expandable rows for JSON diff + filter bar. Zero installs."
       "9I":
         title: "Admin Settings Layout decision"
-        status: pending-decision
-        note: "Recommended: Tabs (same pattern as Account Settings)"
+        status: decided
+        note: "Tabs (same pattern as Account Settings, ADR-0038)"
       "9J":
         title: "Admin Settings Tab Structure decision"
-        status: pending-decision
-        note: "Recommended: 5 tabs (General, Security, Notifications, Roles/Permissions, Danger Zone)"
+        status: decided
+        note: "5 tabs: General, Security, Notifications, Roles/Permissions, Danger Zone"
       "9K":
         title: "Admin Settings New Installs decision"
-        status: pending-decision
-        note: "Recommended: radio-group + slider (2 components)"
+        status: decided
+        note: "Install radio-group + slider (2 components). pnpm dlx shadcn@latest add radio-group slider"
       "9L":
         title: "Admin Settings Composition Patterns decision"
-        status: pending-decision
-        note: "Recommended: PermissionMatrix, DangerZoneAction, ConfirmDestructiveDialog"
+        status: decided
+        note: "3 patterns: PermissionMatrix, DangerZoneAction, ConfirmDestructiveDialog"
       "9M":
         title: "Auth Forms deferred pages research"
-        status: deferred
-        note: "Research blocks for forgot-password, update-password, sign-up-success, error pages"
+        status: decided
+        note: "No dedicated blocks exist. Use login-01 (centered card) as layout base for all 4 pages. Components: Card, Input, Label, Button, Alert."
     parallel_groups:
       - group_id: "A-shell"
         tasks: ["10A", "10B", "10C", "10D", "10E", "10F"]
