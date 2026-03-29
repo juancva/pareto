@@ -464,7 +464,7 @@ phases:
     tasks:
       "10A":
         title: "Install dashboard-01 block"
-        status: not-started
+        status: completed
         agent: builder
         depends_on: []
         description: "Run pnpm dlx shadcn@latest add dashboard-01. Verify files created. Do NOT ship demo page; extract patterns only."
