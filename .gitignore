@@ -35,6 +35,9 @@ yarn-error.log*
 .env*.local
 .env
 
+# skills.sh (agent skill installs)
+.agents/
+
 # vercel
 .vercel
 

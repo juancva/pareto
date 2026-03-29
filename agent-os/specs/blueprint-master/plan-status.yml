@@ -119,6 +119,66 @@ phases:
           - "Stacked sections (Option B, current): rejected. No section navigation, user must scroll to find sections."
         standard: "agent-os/standards/frontend/navigation-patterns.md"
         status: decided
+      - area: "Auth Forms"
+        choice: "Keep custom forms (logic), use login-02 + signup-02 blocks as layout reference (split layout with image)"
+        install: "pnpm dlx shadcn@latest add login-02 signup-02 (layout reference only, logic stays custom)"
+        rationale: "Current auth forms have correct Supabase client wiring (lib/supabase/client.ts). Supabase UI auth components rejected (bundle own client, conflict with 4-variant architecture). shadcn blocks are markup-only (no logic). Use login-02/signup-02 split layout as visual reference, keep existing auth logic."
+        alternatives_evaluated:
+          - "Supabase UI password-based-auth: rejected. Bundles own createBrowserClient, conflicts with lib/supabase/ 4 client variants."
+          - "login-01/signup-01 (centered card): viable but user preferred split layout."
+          - "login-03 (social-first): assumes OAuth, not appropriate for email/password default boilerplate."
+          - "Keep current forms unchanged: viable but split layout is more polished for a boilerplate."
+        preview_urls:
+          - "https://ui.shadcn.com/view/new-york-v4/login-02"
+          - "https://ui.shadcn.com/view/new-york-v4/signup-02"
+        implementation_caution: |
+          CRITICAL: Auth forms contain delicate Supabase logic. Approach with extreme care.
+          Strategy: layout-first, logic-untouched.
+          Step 1: Install login-02/signup-02 blocks as SEPARATE reference files (do NOT overwrite existing auth pages).
+          Step 2: Extract ONLY the layout/JSX structure from the blocks (split layout, image panel, card positioning).
+          Step 3: Wrap the EXISTING auth form logic (useState, createClient, signInWithPassword, error handling)
+                  inside the new layout structure. Copy the logic line-by-line, do not rewrite it.
+          Step 4: Delete the block reference files (they served their purpose).
+          Step 5: Test EVERY auth flow end-to-end (login, signup, forgot-password, update-password, error states,
+                  loading states) before committing. Any regression = revert immediately.
+          What MUST NOT change:
+            - createClient() import from lib/supabase/client.ts (never use block's client)
+            - signInWithPassword / signUp / resetPasswordForEmail / updateUser calls
+            - Error handling (Alert component, error messages)
+            - Loading state management (useState for isLoading)
+            - Redirect logic after successful auth
+            - Cookie handling (managed by proxy.ts, never touch)
+          What CAN change:
+            - Page layout (centered card -> split layout with image)
+            - Spacing, typography, card structure
+            - Link positioning (forgot password, sign up toggle)
+            - Image panel (placeholder image for boilerplate, forks customize)
+          Applies to all 6 auth pages: /login, /sign-up, /forgot-password, /update-password, /sign-up-success, /error
+          The protect-prebuilt-code rule applies: auth flow logic = Level 3 (requires explicit approval to modify).
+        auth_pages_coverage:
+          - page: "/login"
+            block: "login-02"
+            status: decided
+          - page: "/sign-up"
+            block: "signup-02"
+            status: decided
+          - page: "/forgot-password"
+            block: "pending deeper search with /find-ui-components + MCP"
+            status: deferred
+            note: "Search thoroughly before building custom. May exist in registries."
+          - page: "/update-password"
+            block: "pending deeper search with /find-ui-components + MCP"
+            status: deferred
+            note: "Search thoroughly before building custom. May exist in registries."
+          - page: "/sign-up-success"
+            block: "pending deeper search with /find-ui-components + MCP"
+            status: deferred
+            note: "Search for success/confirmation page blocks."
+          - page: "/error"
+            block: "pending deeper search with /find-ui-components + MCP"
+            status: deferred
+            note: "Search for error page blocks."
+        status: decided
     parallel_groups:
       - group_id: "A-build"
         tasks: ["10A", "11A", "12A"]
