@@ -133,7 +133,7 @@ function useNotifications(page = 1) {
       });
       if (error) throw toAppError(error);
 
-      const rows = (data ?? []) as unknown as NotificationRow[];
+      const rows = (data ?? []) as NotificationRow[];
       const totalCount = rows.length > 0 ? Number(rows[0].total_count) : 0;
 
       return {
