@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { toAppError } from "@/lib/supabase/errors";
 import { appSettingsKeys } from "@/lib/query-keys/app-settings";
 import { CACHE_TIERS } from "@/lib/query-config";
+import { useRealtimeAppSettings } from "@/lib/hooks/use-realtime-app-settings";
 import type { Database } from "@/types/database.types";
 
 /** Narrow type matching actual RPC return (audit fields excluded). */
@@ -15,6 +16,8 @@ interface AppSetting {
 }
 
 function useAppSettings() {
+  useRealtimeAppSettings();
+
   return useQuery({
     queryKey: appSettingsKeys.all,
     staleTime: CACHE_TIERS.STABLE,
@@ -40,7 +43,13 @@ function useUpsertAppSetting() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ key, value, description, valueType, isPublic }: UpsertAppSettingParams) => {
+    mutationFn: async ({
+      key,
+      value,
+      description,
+      valueType,
+      isPublic,
+    }: UpsertAppSettingParams) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("upsert_app_setting", {
         p_key: key,
