@@ -12,12 +12,17 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- Storage architecture: avatars bucket changed to private (signed URLs, 300s expiry), new `app-assets` public bucket for admin-managed branding. Entity-based bucket naming convention. ADR-0033.
+- `lib/storage/avatars-server.ts`: server-side signed URL generation for avatar display.
+- `lib/storage/constants.ts`: shared storage constants (AVATARS_BUCKET, SIGNED_URL_EXPIRY_SECONDS).
 - Admin RPCs (Phase 1D): `is_last_active_admin`, `deactivate_my_account`, `deactivate_user`, `reactivate_user`, `get_admin_users` — full account deactivation layer with last-admin guard and TOCTOU-safe locking.
 - `lib/audit/types.ts`: `AUDIT_ACTIONS` and `ENTITY_TYPES` constants for consistent `logAudit()` call signatures across the codebase.
 - `danger-zone.tsx` now wired to `deactivate_my_account()` RPC — account deactivation fully functional.
 
 ### Fixed
 
+- CSP: added local Supabase URL to `connect-src` and `worker-src blob:` for image compression workers. Login and avatar upload were silently blocked in local dev.
+- `update_my_profile` RPC: updated avatar_url validation from `https://` prefix to storage path format (required after private bucket migration).
 - PG17 compatibility: replaced `set_config('role', 'service_role', true)` trigger bypass pattern with custom GUC `app.bypass_trigger` in all SECURITY DEFINER functions that modify protected profile fields (`deactivate_my_account`, `deactivate_user`, `reactivate_user`, `update_member_role`). See ADR-0034.
 
 ### Security
