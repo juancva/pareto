@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
 import { reportError } from "@/lib/observability";
 import { signUpSchema, type SignUpValues } from "@/lib/auth/password-schemas";
-import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { logAuthEvent, recordConsent } from "@/lib/auth/server-actions";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  // Legacy fallback: remove after all callers migrate to "return-url"
   const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
   const returnUrl = validateRedirectUrl(rawReturn, "/account");
 
@@ -58,7 +59,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const loginHref = (() => {
     const params = new URLSearchParams();
     if (email) params.set("email", email);
-    if (rawReturn) params.set("return-url", rawReturn);
+    if (returnUrl !== "/account") params.set("return-url", returnUrl);
     const q = params.toString();
     return `/login${q ? `?${q}` : ""}`;
   })();
@@ -113,7 +114,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         email: values.email,
         password: values.password,
         options: {
-          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}${DEFAULT_AUTHENTICATED_ROUTE}`,
+          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}${returnUrl}`,
         },
       });
       if (error) {

@@ -25,19 +25,21 @@ import {
 import { PasswordInput } from "@/components/password-input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
+const REASON_MESSAGES: Record<string, string> = {
+  deactivated: "Your account has been deactivated. Contact support.",
+};
+
 export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const reason = searchParams.get("reason");
-  const hasReturnUrl =
-    searchParams.get("return-url") !== null || searchParams.get("returnUrl") !== null;
+  // Legacy fallback: remove after all callers migrate to "return-url"
+  const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
+  const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
 
-  // Reason messages (only shown when redirected by auth guard, not on direct navigation)
-  const reasonMessages: Record<string, string> = {
-    deactivated: "Your account has been deactivated. Contact support.",
-  };
-  const reasonMessage = reason && hasReturnUrl ? reasonMessages[reason] : null;
+  const reason = searchParams.get("reason");
+  const hasReturnUrl = rawReturn !== null;
+  const reasonMessage = reason && hasReturnUrl ? REASON_MESSAGES[reason] : null;
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -50,6 +52,14 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
 
   const email = form.watch("email");
 
+  const signUpHref = (() => {
+    const params = new URLSearchParams();
+    if (email) params.set("email", email);
+    if (rawReturn) params.set("return-url", rawReturn);
+    const q = params.toString();
+    return `/sign-up${q ? `?${q}` : ""}`;
+  })();
+
   const onSubmit = async (values: LoginValues) => {
     const supabase = createClient();
     try {
@@ -59,8 +69,6 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
       });
       if (error) throw error;
       logAuthEvent("login").catch(() => {});
-      const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
-      const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
       router.push(returnUrl);
     } catch (err: unknown) {
       form.setError("root", { message: handleAuthError(err) });
@@ -140,10 +148,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
               </div>
               <div className="mt-4 text-center text-sm">
                 Don&apos;t have an account?{" "}
-                <Link
-                  href={`/sign-up${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-                  className="underline underline-offset-4"
-                >
+                <Link href={signUpHref} className="underline underline-offset-4">
                   Sign up
                 </Link>
               </div>
