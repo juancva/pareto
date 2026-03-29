@@ -2,13 +2,15 @@
 -- Admin RPCs: self-deactivation, admin user management, admin user listing
 -- All mutation RPCs are SECURITY DEFINER with set_config bypass
 -- to modify is_active through the protect_profile_fields() trigger.
+-- set_config bypass is wrapped in BEGIN...EXCEPTION to ensure role
+-- restoration even if the UPDATE fails.
 -- Risk: SAFE (additive, functions only)
 -- Depends on: 20260328174637_simplify_roles.sql (is_admin, protect_profile_fields)
 -- ============================================================
 
 -- ============================================================
--- 1. deactivate_my_account() — self-deactivation
--- Consumer: account settings page
+-- 1. deactivate_my_account() : self-deactivation
+-- Consumer: account settings page (danger-zone.tsx)
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.deactivate_my_account()
 RETURNS void
@@ -27,7 +29,7 @@ BEGIN
       USING ERRCODE = '28000';
   END IF;
 
-  -- Last-admin guard: if caller is admin, ensure they are not the only one
+  -- Last-admin guard with FOR UPDATE to prevent TOCTOU race
   IF EXISTS (
     SELECT 1 FROM public.profiles
     WHERE id = v_uid AND app_role = 'admin' AND deleted_at IS NULL
@@ -38,6 +40,7 @@ BEGIN
       WHERE app_role = 'admin'
         AND is_active = true
         AND deleted_at IS NULL
+      FOR UPDATE
     ) <= 1 THEN
       RAISE EXCEPTION 'Cannot deactivate: you are the last active admin'
         USING ERRCODE = '42501';
@@ -45,18 +48,23 @@ BEGIN
   END IF;
 
   -- Bypass protect_profile_fields() trigger for is_active change
-  PERFORM set_config('role', 'service_role', true);
+  BEGIN
+    PERFORM set_config('role', 'service_role', true);
 
-  UPDATE public.profiles
-  SET is_active       = false,
-      deactivated_at  = now(),
-      deactivated_by  = v_uid,
-      updated_by      = v_uid
-  WHERE id = v_uid
-    AND deleted_at IS NULL;
+    UPDATE public.profiles
+    SET is_active       = false,
+        deactivated_at  = now(),
+        deactivated_by  = v_uid,
+        updated_by      = v_uid
+    WHERE id = v_uid
+      AND is_active = true
+      AND deleted_at IS NULL;
 
-  -- Restore role GUC
-  PERFORM set_config('role', 'authenticated', true);
+    PERFORM set_config('role', 'authenticated', true);
+  EXCEPTION WHEN OTHERS THEN
+    PERFORM set_config('role', 'authenticated', true);
+    RAISE;
+  END;
 END;
 $$;
 
@@ -67,7 +75,7 @@ REVOKE ALL ON FUNCTION public.deactivate_my_account() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.deactivate_my_account() TO authenticated;
 
 -- ============================================================
--- 2. deactivate_user(p_user_id) — admin deactivates another user
+-- 2. deactivate_user(p_user_id) : admin deactivates another user
 -- Consumer: admin user management page
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.deactivate_user(p_user_id uuid)
@@ -90,7 +98,7 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  -- Last-admin guard: if target is admin, ensure they are not the only one
+  -- Last-admin guard with FOR UPDATE to prevent TOCTOU race
   IF EXISTS (
     SELECT 1 FROM public.profiles
     WHERE id = p_user_id AND app_role = 'admin' AND deleted_at IS NULL
@@ -101,6 +109,7 @@ BEGIN
       WHERE app_role = 'admin'
         AND is_active = true
         AND deleted_at IS NULL
+      FOR UPDATE
     ) <= 1 THEN
       RAISE EXCEPTION 'Cannot deactivate the last active admin'
         USING ERRCODE = '42501';
@@ -108,18 +117,29 @@ BEGIN
   END IF;
 
   -- Bypass protect_profile_fields() trigger for is_active change
-  PERFORM set_config('role', 'service_role', true);
+  BEGIN
+    PERFORM set_config('role', 'service_role', true);
 
-  UPDATE public.profiles
-  SET is_active       = false,
-      deactivated_at  = now(),
-      deactivated_by  = (SELECT auth.uid()),
-      updated_by      = (SELECT auth.uid())
-  WHERE id = p_user_id
-    AND deleted_at IS NULL;
+    UPDATE public.profiles
+    SET is_active       = false,
+        deactivated_at  = now(),
+        deactivated_by  = (SELECT auth.uid()),
+        updated_by      = (SELECT auth.uid())
+    WHERE id = p_user_id
+      AND is_active = true
+      AND deleted_at IS NULL;
 
-  -- Restore role GUC
-  PERFORM set_config('role', 'authenticated', true);
+    IF NOT FOUND THEN
+      PERFORM set_config('role', 'authenticated', true);
+      RAISE EXCEPTION 'User not found or already deactivated'
+        USING ERRCODE = 'P0002';
+    END IF;
+
+    PERFORM set_config('role', 'authenticated', true);
+  EXCEPTION WHEN OTHERS THEN
+    PERFORM set_config('role', 'authenticated', true);
+    RAISE;
+  END;
 END;
 $$;
 
@@ -130,7 +150,7 @@ REVOKE ALL ON FUNCTION public.deactivate_user(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.deactivate_user(uuid) TO authenticated;
 
 -- ============================================================
--- 3. reactivate_user(p_user_id) — admin reactivates a deactivated user
+-- 3. reactivate_user(p_user_id) : admin reactivates a deactivated user
 -- Consumer: admin user management page
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.reactivate_user(p_user_id uuid)
@@ -148,18 +168,29 @@ BEGIN
   END IF;
 
   -- Bypass protect_profile_fields() trigger for is_active change
-  PERFORM set_config('role', 'service_role', true);
+  BEGIN
+    PERFORM set_config('role', 'service_role', true);
 
-  UPDATE public.profiles
-  SET is_active       = true,
-      deactivated_at  = NULL,
-      deactivated_by  = NULL,
-      updated_by      = (SELECT auth.uid())
-  WHERE id = p_user_id
-    AND deleted_at IS NULL;
+    UPDATE public.profiles
+    SET is_active       = true,
+        deactivated_at  = NULL,
+        deactivated_by  = NULL,
+        updated_by      = (SELECT auth.uid())
+    WHERE id = p_user_id
+      AND is_active = false
+      AND deleted_at IS NULL;
 
-  -- Restore role GUC
-  PERFORM set_config('role', 'authenticated', true);
+    IF NOT FOUND THEN
+      PERFORM set_config('role', 'authenticated', true);
+      RAISE EXCEPTION 'User not found or already active'
+        USING ERRCODE = 'P0002';
+    END IF;
+
+    PERFORM set_config('role', 'authenticated', true);
+  EXCEPTION WHEN OTHERS THEN
+    PERFORM set_config('role', 'authenticated', true);
+    RAISE;
+  END;
 END;
 $$;
 
@@ -170,7 +201,7 @@ REVOKE ALL ON FUNCTION public.reactivate_user(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.reactivate_user(uuid) TO authenticated;
 
 -- ============================================================
--- 4. get_admin_users() — paginated user listing for admins
+-- 4. get_admin_users() : paginated user listing for admins
 -- Consumer: admin user management page
 -- ============================================================
 CREATE OR REPLACE FUNCTION public.get_admin_users(
@@ -196,6 +227,17 @@ BEGIN
   IF NOT public.is_admin() THEN
     RAISE EXCEPTION 'Access denied'
       USING ERRCODE = '42501';
+  END IF;
+
+  -- Validate filter values
+  IF p_role IS NOT NULL AND p_role NOT IN ('admin', 'standard') THEN
+    RAISE EXCEPTION 'Invalid role filter: %. Allowed: admin, standard', p_role
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_status IS NOT NULL AND p_status NOT IN ('active', 'deactivated') THEN
+    RAISE EXCEPTION 'Invalid status filter: %. Allowed: active, deactivated', p_status
+      USING ERRCODE = '22023';
   END IF;
 
   -- Clamp pagination params

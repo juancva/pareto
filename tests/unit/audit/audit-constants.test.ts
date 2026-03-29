@@ -6,41 +6,27 @@
 import { describe, it, expect } from "vitest";
 import { AUDIT_ACTIONS, ENTITY_TYPES, type AuditAction, type EntityType } from "@/lib/audit/types";
 
+const EXPECTED_ACTION_KEYS = [
+  "USER_DEACTIVATED",
+  "USER_REACTIVATED",
+  "USER_DELETED",
+  "ROLE_CHANGED",
+  "SETTING_UPDATED",
+  "PROFILE_UPDATED",
+  "PASSWORD_CHANGED",
+  "EMAIL_CHANGE_REQUESTED",
+  "SESSION_REVOKED",
+];
+
 describe("AUDIT_ACTIONS", () => {
   it("exports all expected action keys", () => {
-    const expectedKeys = [
-      "USER_DEACTIVATED",
-      "USER_REACTIVATED",
-      "USER_DELETED",
-      "ROLE_CHANGED",
-      "SETTING_UPDATED",
-      "PROFILE_UPDATED",
-      "PASSWORD_CHANGED",
-      "EMAIL_CHANGE_REQUESTED",
-      "SESSION_REVOKED",
-      "ACCOUNT_DEACTIVATED",
-    ];
-
-    for (const key of expectedKeys) {
+    for (const key of EXPECTED_ACTION_KEYS) {
       expect(AUDIT_ACTIONS).toHaveProperty(key);
     }
   });
 
   it("has no unexpected extra keys beyond the declared set", () => {
-    const declaredKeys = [
-      "USER_DEACTIVATED",
-      "USER_REACTIVATED",
-      "USER_DELETED",
-      "ROLE_CHANGED",
-      "SETTING_UPDATED",
-      "PROFILE_UPDATED",
-      "PASSWORD_CHANGED",
-      "EMAIL_CHANGE_REQUESTED",
-      "SESSION_REVOKED",
-      "ACCOUNT_DEACTIVATED",
-    ];
-
-    expect(Object.keys(AUDIT_ACTIONS)).toHaveLength(declaredKeys.length);
+    expect(Object.keys(AUDIT_ACTIONS)).toHaveLength(EXPECTED_ACTION_KEYS.length);
   });
 
   it("all values follow the domain.action format (contain a dot)", () => {
@@ -68,12 +54,7 @@ describe("AUDIT_ACTIONS", () => {
     expect(AUDIT_ACTIONS.ROLE_CHANGED).toBe("user.role_changed");
   });
 
-  it("ACCOUNT_DEACTIVATED value is user.account_deactivated", () => {
-    expect(AUDIT_ACTIONS.ACCOUNT_DEACTIVATED).toBe("user.account_deactivated");
-  });
-
   it("AuditAction type accepts any AUDIT_ACTIONS value", () => {
-    // Compile-time check: every value must be assignable to AuditAction
     const action: AuditAction = AUDIT_ACTIONS.USER_DEACTIVATED;
     expect(action).toBe("user.deactivated");
   });
@@ -113,7 +94,6 @@ describe("ENTITY_TYPES", () => {
   });
 
   it("EntityType type accepts any ENTITY_TYPES value", () => {
-    // Compile-time check: every value must be assignable to EntityType
     const entityType: EntityType = ENTITY_TYPES.USER;
     expect(entityType).toBe("user");
   });

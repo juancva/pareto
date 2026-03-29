@@ -1,8 +1,7 @@
-"server-only";
-
 /**
  * Standardized audit action and entity type constants.
  * Import these when calling logAudit() from lib/logging for consistent action names.
+ * No server-only directive: pure constants safe for client and server imports.
  */
 
 export const AUDIT_ACTIONS = {
@@ -15,7 +14,6 @@ export const AUDIT_ACTIONS = {
   PASSWORD_CHANGED: "user.password_changed",
   EMAIL_CHANGE_REQUESTED: "user.email_change_requested",
   SESSION_REVOKED: "user.session_revoked",
-  ACCOUNT_DEACTIVATED: "user.account_deactivated",
 } as const;
 
 export const ENTITY_TYPES = {

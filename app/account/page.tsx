@@ -6,7 +6,7 @@ import { getAvatarSignedUrl } from "@/lib/storage/avatars-server";
 import { PasswordForm } from "@/components/account/password-form";
 import { EmailChangeForm } from "@/components/account/email-change-form";
 import { SessionsList } from "@/components/account/sessions-list";
-// DangerZone hidden until deactivate_my_account RPC is implemented (Phase 1D)
+// DangerZone: RPC ready (deactivate_my_account), UI wiring pending (Phase 4B)
 // import { DangerZone } from "@/components/account/danger-zone";
 import { Separator } from "@/components/ui/separator";
 import { AccountPageSkeleton } from "@/components/account/account-page-skeleton";
@@ -60,7 +60,7 @@ async function AccountContent() {
         <SessionsList />
       </section>
 
-      {/* DangerZone hidden until deactivate_my_account RPC is implemented (Phase 1D) */}
+      {/* DangerZone: RPC ready, UI wiring pending (Phase 4B) */}
     </>
   );
 }
