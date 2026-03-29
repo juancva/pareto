@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { toAppError } from "@/lib/supabase/errors";
 import { notificationKeys } from "@/lib/query-keys/notifications";
 import { CACHE_TIERS } from "@/lib/query-config";
+import type { Json } from "@/types/database.types";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -20,7 +21,7 @@ interface Notification {
   type: NotificationType;
   isRead: boolean;
   readAt: string | null;
-  metadata: Record<string, unknown>;
+  metadata: Json;
   createdAt: string;
 }
 
@@ -30,7 +31,7 @@ interface NotificationsResult {
   totalPages: number;
 }
 
-/** Raw shape returned by get_my_notifications RPC. */
+/** Raw shape returned by get_my_notifications RPC. Matches generated type from database.types.ts. */
 interface NotificationRow {
   id: number;
   title: string;
@@ -38,7 +39,7 @@ interface NotificationRow {
   type: string;
   is_read: boolean;
   read_at: string | null;
-  metadata: Record<string, unknown>;
+  metadata: Json;
   created_at: string;
   total_count: number;
 }
@@ -133,7 +134,7 @@ function useNotifications(page = 1) {
       });
       if (error) throw toAppError(error);
 
-      const rows = (data ?? []) as NotificationRow[];
+      const rows = data ?? [];
       const totalCount = rows.length > 0 ? Number(rows[0].total_count) : 0;
 
       return {
