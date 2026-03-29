@@ -5,23 +5,24 @@ Make your app usable by everyone. For MVPs, implement the basics (keyboard nav, 
 ## Forms (Most Common Failure)
 
 ```tsx
-<div className="space-y-2">
-  <Label htmlFor="email">Email</Label>
+<Field data-invalid={!!errors.email}>
+  <FieldLabel htmlFor="email">Email</FieldLabel>
   <Input
     id="email"
     type="email"
     aria-invalid={!!errors.email}
-    aria-describedby={errors.email ? 'email-error' : undefined}
+    aria-describedby={errors.email ? "email-error" : undefined}
   />
   {errors.email && (
-    <p id="email-error" className="text-sm text-destructive" role="alert">
+    <FieldDescription id="email-error" role="alert">
       {errors.email.message}
-    </p>
+    </FieldDescription>
   )}
-</div>
+</Field>
 ```
 
-- Every `<Input>` has a `<Label>` (visible or `sr-only`)
+- Use `Field` + `FieldLabel` (not raw `div` + `Label`). `data-invalid` on `Field`, `aria-invalid` on control.
+- Every input has a `FieldLabel` (visible or `sr-only`)
 - Error messages linked with `aria-describedby`
 - `aria-invalid` on fields with errors
 - `role="alert"` on error messages

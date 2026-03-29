@@ -1,0 +1,189 @@
+# Navigation Patterns
+
+When to use sidebar sub-items vs Tabs vs secondary sidebar vs dialog for section navigation. Covers decision criteria, mobile UX, URL routing, and reference implementations.
+
+## Core Principle
+
+Choose navigation pattern based on four factors: hierarchy depth (flat vs nested), section count, mobile tap cost, and content type (static sections vs data-driven lists). No single pattern fits all cases.
+
+## Decision Matrix
+
+| Situation                                                      | Pattern                               | Why                                                                                 |
+| -------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------- |
+| Global app sections (5-10 top-level pages)                     | Sidebar item (flat, no sub-items)     | One tap to reach any page. Sidebar stays clean.                                     |
+| Section-level navigation within one page (2-8 static sections) | Tabs inside the page                  | 1-tap switching. Keeps parent as single sidebar item. Scales to ~8 before overflow. |
+| Data-driven hierarchical lists (Projects > A, B, C)            | Sidebar sub-items (collapsible)       | Items are dynamic records with their own URLs. List grows as users create content.  |
+| Deep settings with 10+ categories                              | Secondary sidebar inside content area | Persistent nav for many categories. Avoids polluting global sidebar.                |
+| Infrequent one-off configuration, preferences overlay          | Dialog with internal sidebar          | Does not need a URL. Opens and closes without page transition.                      |
+
+## Pattern 1: Sidebar + Tabs (Settings Pages)
+
+Sidebar provides global context ("you are in Account"). Tabs provide section-level navigation within that page (Profile, Security, Sessions).
+
+```
+Sidebar:        [ Dashboard | Account* | Admin ]
+Content area:   [ Profile* | Security | Sessions | Danger Zone ]
+                  <form fields for active tab>
+```
+
+### When to use
+
+- Page has 2-8 named sections that are static (not user-generated)
+- Sections share a common context (all part of "Account" or "Project Settings")
+- Mobile users need fast switching (1 tap to change section)
+- Each section has moderate content (a form, a table, a list)
+
+### When NOT to use
+
+- Sections are data-driven records (use sidebar sub-items instead)
+- Only 1 section exists (no navigation needed)
+- 10+ sections (tabs overflow; consider secondary sidebar)
+- Sections need independent URL sharing (tabs default to client state; add `?tab=` if needed)
+
+### URL routing
+
+| Approach               | When                                                         | Example                                     |
+| ---------------------- | ------------------------------------------------------------ | ------------------------------------------- |
+| Client state (default) | Tabs are a view switch, deep-linking not required            | `useState` controls active tab              |
+| Query parameter        | Deep-linking needed but sections share data context          | `/account?tab=security`                     |
+| Route segments         | Sections have independent data requirements or heavy content | `/account/security` (Next.js nested layout) |
+
+Prefer client state by default. Upgrade to query params or route segments only when product requirements demand deep-linking.
+
+### Mobile behavior
+
+- Tabs render as horizontal scrollable strip (1 tap to switch)
+- Global sidebar collapses to hamburger/sheet
+- Total taps to reach any section: 2 (hamburger + tab)
+
+## Pattern 2: Sidebar Sub-Items (Data-Driven Hierarchy)
+
+Collapsible groups in the global sidebar where child items are dynamic records.
+
+```
+Sidebar:
+  Dashboard
+  v Projects
+    Project Alpha
+    Project Beta
+    Project Gamma
+  Admin
+```
+
+### When to use
+
+- Items are dynamic (users create, rename, delete them)
+- Each item is a navigable entity with its own URL (`/projects/alpha`)
+- The list grows over time
+- Parent-child relationship is meaningful (Projects contains specific projects)
+
+### When NOT to use
+
+- Items are static configuration sections (Profile, Security). Use Tabs instead.
+- Fewer than 3 child items (flat sidebar items are simpler)
+- The list can grow beyond 20 items (sidebar becomes scrollable; consider a dedicated list page)
+
+### Mobile behavior
+
+- Sub-items hidden behind collapsible group
+- Total taps to reach a sub-item: 3 (hamburger + expand group + select item)
+- Significantly worse than Tabs for frequent access
+
+## Pattern 3: Secondary Sidebar
+
+A dedicated sidebar inside the content area, independent from the global app sidebar. The global sidebar navigates to the settings page; the secondary sidebar navigates within it.
+
+```
+[Global Sidebar] [Secondary Sidebar] [Content Area]
+  Dashboard        General              <active section>
+  Settings*        Profile
+  Admin            Security
+                   Notifications
+                   Billing
+                   API Keys
+                   Integrations
+                   Appearance
+                   Accessibility
+```
+
+### When to use
+
+- 10+ categories that need persistent visible navigation
+- Categories are grouped (General, Security, Billing, Developer)
+- Desktop-primary audience (secondary sidebar consumes horizontal space)
+- Deep-linking to every category is required
+
+### When NOT to use
+
+- Fewer than 8 categories (Tabs are simpler and mobile-friendlier)
+- Mobile-first product (secondary sidebar requires Sheet/bottom-nav fallback)
+- The page is not settings-like (secondary sidebar feels heavy for content pages)
+
+### Mobile behavior
+
+- Secondary sidebar collapses to horizontal tabs, breadcrumb nav, or Sheet
+- Total taps: 3 (hamburger + navigate to settings + open sheet/select category)
+- Requires explicit mobile fallback design
+
+### Reference implementations
+
+- GitHub repository settings, user settings
+- Stripe dashboard settings
+- AWS Console service pages
+
+## Pattern 4: Dialog with Internal Navigation
+
+Settings or configuration opens as a modal overlay with its own sidebar navigation inside.
+
+### When to use
+
+- Settings are infrequent (not a daily destination)
+- No need for URL routing (dialog state is ephemeral)
+- The overlay pattern fits the app's interaction model (Slack, Discord, Notion)
+
+### When NOT to use
+
+- Users access settings frequently (dialog open/close friction adds up)
+- Deep-linking is required (dialogs are not URL-addressable by default)
+- Content is heavy (long forms, data tables do not fit well in dialogs)
+
+### Reference implementations
+
+- Slack: Preferences dialog
+- Discord: User Settings dialog
+- Notion: Settings and Members dialog
+- shadcn/ui: sidebar-13 block (SettingsDialog)
+
+## Reference Apps
+
+| App      | Settings pattern  | Section count  | Why that choice                                |
+| -------- | ----------------- | -------------- | ---------------------------------------------- |
+| Vercel   | Tabs              | ~6             | Few sections, same URL context, clean mobile   |
+| GitHub   | Secondary sidebar | 15+            | Many categories, desktop-primary audience      |
+| Linear   | Sidebar sub-items | ~8             | Settings as sub-tree, power-user audience      |
+| Stripe   | Secondary sidebar | 12+            | Deep settings, grouped categories              |
+| Notion   | Dialog            | ~6             | Infrequent access, overlay interaction model   |
+| Supabase | Sidebar + Tabs    | ~8 per project | Sidebar for projects, Tabs within each section |
+| Figma    | Dialog            | ~5             | Quick preferences, overlay model               |
+
+## Mobile UX Comparison
+
+| Pattern           | Taps to reach section            | Reachability | Best for                      |
+| ----------------- | -------------------------------- | ------------ | ----------------------------- |
+| Tabs              | 2 (hamburger + tab)              | Excellent    | Frequent access, 2-8 sections |
+| Sub-items         | 3 (hamburger + expand + item)    | Good         | Data-driven lists             |
+| Secondary sidebar | 3 (hamburger + navigate + sheet) | Moderate     | 10+ categories, desktop-first |
+| Dialog            | 2 (trigger + section)            | Good         | Infrequent access             |
+
+## Rules
+
+- Sidebar sub-items are for data-driven lists only, never for static settings sections
+- Settings pages with 2-8 sections use Tabs (not sub-items, not secondary sidebar)
+- Default Tab URL behavior: client state. Add `?tab=` only if deep-linking is a stated product requirement
+- Mobile priority: prefer Tabs (2-tap) over sub-items (3-tap) for settings navigation
+- Secondary sidebar only when section count exceeds 8-10 categories
+- Dialog navigation only when the content is infrequent and does not need URL routing
+- When in doubt between Tabs and sub-items, ask: "Are these items data records or configuration sections?" Records = sub-items. Sections = Tabs.
+- See also: `modal-sheet-drawer-patterns` for overlay navigation decisions
+- See also: `responsive-design-patterns` for mobile sidebar collapse behavior
+- See also: `state-management` for URL-as-state patterns with `useSearchParams`

@@ -63,6 +63,8 @@ frontend:
     description: "Hover, focus, active, disabled states for all interactive elements"
   modal-sheet-drawer-patterns:
     description: "When to use which overlay, portal handling, avoiding removeChild crash"
+  navigation-patterns:
+    description: "Sidebar sub-items for data-driven lists, Tabs for settings sections, secondary sidebar for 10+ categories, dialog for infrequent config. Decision matrix, mobile UX, URL routing"
   pagination:
     description: "Server-side pagination by default, cursor-based for large datasets"
   performance-basics:
