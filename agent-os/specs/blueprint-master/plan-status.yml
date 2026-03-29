@@ -54,24 +54,33 @@ phases:
         completed_at: "2026-03-29"
   - id: phase-3.5b
     title: "Phase 3.5B — Migration Execution"
-    status: not-started
-    note: "Run CLI migration, restore custom tokens, clean Radix packages, verify build."
+    status: completed
+    completed_at: "2026-03-29"
+    note: "Preset b1Z5tkzpI applied. radix-vega/stone/OKLCH. Custom tokens preserved. Build clean."
     tasks:
       - id: "3.5B-1"
         title: "Backup custom CSS tokens and verify current build"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-29"
       - id: "3.5B-2"
         title: "Run shadcn init with user-confirmed preset"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-29"
+        commit: "3f43190"
       - id: "3.5B-3"
         title: "Restore custom semantic tokens in OKLCH format"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-29"
+        commit: "3f43190"
       - id: "3.5B-4"
         title: "Clean up duplicate Radix packages"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-29"
+        commit: "3f43190"
       - id: "3.5B-5"
         title: "Full verification: build, render, dark mode, auth pages"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-29"
   - id: phase-3.5c
     title: "Phase 3.5C — Documentation and Knowledge Update"
     status: not-started
@@ -84,8 +93,25 @@ phases:
   # === Account/Header UI + Redirect (atomic phases, parallel where possible) ===
   - id: phase-4a
     title: "Phase 4A — Design Research (Account/Header)"
-    status: not-started
+    status: in-progress
     note: "Search components across tiers, compare options. Output: component selection table."
+    decisions:
+      - area: "App Shell / Sidebar"
+        choice: "sidebar-07 block (shadcn/ui T1)"
+        install: "pnpm dlx shadcn@latest add sidebar-07"
+        rationale: "Verified available. Installs 7 reference files + sidebar primitive + breadcrumb + collapsible + use-mobile hook. Extract patterns, do not ship demo page directly."
+        status: decided
+      - area: "User Avatar / Nav User"
+        choice: "nav-user from sidebar-07 (included in block)"
+        install: "Comes with sidebar-07, no separate install"
+        rationale: "nav-user.tsx included in sidebar-07 block: Avatar + name + email + DropdownMenu, integrated with SidebarMenuButton. Wire props from Supabase Auth. Supabase UI current-user-avatar rejected (bundles conflicting Supabase client files)."
+        alternatives_evaluated:
+          - "Supabase UI current-user-avatar: rejected, bundles own Supabase clients conflicting with lib/supabase/ 4 variants"
+          - "Custom Avatar + DropdownMenu: viable but unnecessary since sidebar-07 includes nav-user"
+        status: decided
+      - area: "Account Settings Layout"
+        choice: pending
+        status: researching
   - id: phase-4b
     title: "Phase 4B — Mockup + Approval (Account/Header)"
     status: not-started

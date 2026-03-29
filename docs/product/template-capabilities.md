@@ -151,10 +151,10 @@ Production-grade security applied from the start.
 
 Consistent, theme-aware design system.
 
-- **shadcn/ui component library** (New York style, legacy format): 27 primitives pre-installed (buttons, forms, dialogs, tables, cards, dropdowns, toasts, selects, and more). Verify: `components/ui/*.tsx`
-- **Neutral palette by default:** achromatic grayscale HSL tokens, no brand colors baked in. Fork and replace values in `globals.css`
+- **shadcn/ui component library** (`radix-vega` preset, OKLCH format): 28 primitives pre-installed (buttons, forms, dialogs, tables, cards, dropdowns, toasts, selects, input-group, and more). Verify: `components/ui/*.tsx`
+- **Neutral palette by default:** achromatic grayscale OKLCH tokens (stone base color), no brand colors baked in. Fork and replace values in `globals.css`. Preset code for forks: `b1Z5tkzpI` (blue accent default), `bIkeymG` (neutral gray alternative).
 - **Semantic design tokens only:** `bg-background`, `text-foreground`, `border-border`. No hardcoded colors anywhere
-- **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; customization lives in `globals.css` via `@theme {}`)
+- **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; customization lives in `globals.css` via `@theme inline {}`)
 - **System-aware dark mode** via `next-themes` with `defaultTheme="system"`
 - **Blueprint-built components:**
   - `UserAvatar`: Radix Avatar with 5-level initials fallback cascade, no flash bug
@@ -194,7 +194,7 @@ Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **28 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
+- **37 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation

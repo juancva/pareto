@@ -1,6 +1,6 @@
 ---
 TITLE: "ADR-0037: Migrate shadcn/ui to Create/Presets System (OKLCH)"
-STATUS: proposed
+STATUS: accepted
 DATE: 2026-03-29
 AI_CONTEXT: "Design system migration from legacy new-york/HSL to create/presets/OKLCH format"
 TECH: [nextjs, frontend]
@@ -11,7 +11,7 @@ DECISION_MAKERS: ["Juan Camilo"]
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 

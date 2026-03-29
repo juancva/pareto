@@ -86,7 +86,7 @@ See `scripts/squash-to-main.sh` for the automated version.
 
 ## Architecture
 
-**Stack:** Next.js 16 (App Router) · Supabase (auth, DB) · React 19 · Tailwind + shadcn/ui (New York style) · TypeScript strict
+**Stack:** Next.js 16 (App Router) · Supabase (auth, DB) · React 19 · Tailwind + shadcn/ui (radix-vega, OKLCH) · TypeScript strict
 
 ### Route Structure
 
@@ -136,7 +136,7 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 
 **Component search order (check before building custom):**
 
-1. **shadcn/ui** (New York style) — foundational primitives (buttons, forms, dialogs, inputs, tables). Install: `pnpm dlx shadcn@latest add <component>`.
+1. **shadcn/ui** (`radix-vega` preset, OKLCH) — foundational primitives (buttons, forms, dialogs, inputs, tables). Install: `pnpm dlx shadcn@latest add <component>`. For forks: `pnpm dlx shadcn@latest init --preset b1Z5tkzpI` (blue accent default) or `bIkeymG` (neutral gray).
 2. **Supabase UI** (supabase.com/ui) — platform blocks (auth forms, realtime chat, file dropzone, avatar stack, infinite query hook). Install: `npx shadcn@latest add https://supabase.com/ui/r/{name}.json`.
 3. **Vercel AI Elements** (elements.ai-sdk.dev) — 29 AI-ready components (chat bubbles, markdown renderer, code blocks). Install: `pnpm dlx ai-elements@latest`. Use when adding AI features.
 4. **Vercel AI SDK hooks** (`@ai-sdk/react`) — useChat, useCompletion, useObject. Pair with AI Elements for AI-powered UIs.
