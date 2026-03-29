@@ -82,6 +82,7 @@ Avatar storage shipped; private bucket patterns documented.
 - **`avatars` bucket:** public, 5MB limit, `image/*` MIME types, 4 RLS policies (SELECT/INSERT/UPDATE/DELETE with path-based ownership)
 - **File path pattern:** `{user_id}/avatar.webp` (one file per user, upserted on upload)
 - **Client utilities:** `uploadAvatar()`, `removeAvatar()`, `getAvatarPublicUrl()` in `lib/storage/avatars.ts`
+- **Magic bytes MIME validation:** client-side file header verification (JPEG, PNG, WebP RIFF+WEBP, GIF) before compression; rejects non-image files regardless of extension
 - **Two-layer image optimization:** client-side WebP compression via `browser-image-compression` + server-side transforms via Supabase (Pro Plan+)
 - **Storage standard:** bucket strategy (public/private), signed URLs for private files, resumable uploads (TUS) for large files, RLS patterns for `storage.objects` (see `agent-os/standards/supabase/storage-and-images.md`)
 - Files: `supabase/migrations/20260316045508_avatar_storage.sql`, `lib/storage/avatars.ts`
@@ -114,7 +115,9 @@ Production-grade security applied from the start.
 - **Input validation on all DB functions:** length limits, URL format checks, type validation, ILIKE wildcard escaping
 - **`search_path` injection prevention:** all functions use `SET search_path = pg_temp, pg_catalog, public`
 - **`protect_profile_fields()` trigger:** prevents users from modifying `email`, `app_role`, `org_role`, `organization_id`, `is_active` via direct PostgREST UPDATE
-- Files: `supabase/migrations/`, `docs/database/supabase-foundation.md` (Sections 4-5)
+- **HTTP security headers:** CSP (dynamic PostHog domains, object-src 'none', frame-ancestors 'none'), HSTS (2-year preload), X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-XSS-Protection: 0. Forks extend CSP for social auth avatars and web fonts.
+- **Avatar MIME magic bytes validation:** client-side file header check (JPEG, PNG, WebP, GIF) before upload
+- Files: `supabase/migrations/`, `next.config.ts`, `docs/database/supabase-foundation.md` (Sections 4-5)
 
 ## 7. UI & Design System
 
