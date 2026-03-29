@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireActiveUser } from "@/lib/auth/guards";
+
+export const metadata: Metadata = { title: "Account" };
 import { ProfileForm } from "@/components/account/profile-form";
 import { PasswordForm } from "@/components/account/password-form";
 import { EmailChangeForm } from "@/components/account/email-change-form";
@@ -15,7 +18,7 @@ async function AccountContent() {
   return (
     <>
       <section aria-labelledby="profile-heading">
-        <h2 id="profile-heading" className="text-xl font-semibold mb-4">
+        <h2 id="profile-heading" className="mb-4 text-xl font-semibold">
           Profile
         </h2>
         <ProfileForm
@@ -30,7 +33,7 @@ async function AccountContent() {
       <Separator />
 
       <section aria-labelledby="password-heading">
-        <h2 id="password-heading" className="text-xl font-semibold mb-4">
+        <h2 id="password-heading" className="mb-4 text-xl font-semibold">
           Password
         </h2>
         <PasswordForm />
@@ -39,7 +42,7 @@ async function AccountContent() {
       <Separator />
 
       <section aria-labelledby="email-heading">
-        <h2 id="email-heading" className="text-xl font-semibold mb-4">
+        <h2 id="email-heading" className="mb-4 text-xl font-semibold">
           Email address
         </h2>
         <EmailChangeForm currentEmail={profile.email} />
@@ -48,7 +51,7 @@ async function AccountContent() {
       <Separator />
 
       <section aria-labelledby="sessions-heading">
-        <h2 id="sessions-heading" className="text-xl font-semibold mb-4">
+        <h2 id="sessions-heading" className="mb-4 text-xl font-semibold">
           Active sessions
         </h2>
         <SessionsList />
@@ -61,7 +64,7 @@ async function AccountContent() {
 
 export default function AccountPage() {
   return (
-    <div className="flex-1 w-full max-w-2xl mx-auto flex flex-col gap-8 py-8 px-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-8">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Account</h1>
         <p className="text-muted-foreground mt-1">

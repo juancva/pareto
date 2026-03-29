@@ -12,7 +12,7 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: "Blueprint",
+  title: { template: "%s | Blueprint", default: "Blueprint" },
   description: "Pareto boilerplate for Next.js + Supabase apps",
 };
 

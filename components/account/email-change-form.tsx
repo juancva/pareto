@@ -1,16 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
+import { emailSchema } from "@/lib/auth/password-schemas";
 import { Mail } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-const emailSchema = z.string().email("Please enter a valid email address");
 
 interface EmailChangeFormProps {
   currentEmail?: string;
@@ -33,7 +31,7 @@ export function EmailChangeForm({ currentEmail }: EmailChangeFormProps) {
       return;
     }
 
-    if (parsed.data === currentEmail) {
+    if (parsed.data.toLowerCase() === currentEmail?.toLowerCase()) {
       setError("New email must be different from your current address");
       return;
     }
@@ -59,14 +57,13 @@ export function EmailChangeForm({ currentEmail }: EmailChangeFormProps) {
       <Alert>
         <Mail className="size-4" />
         <AlertDescription>
-          Check your email at <strong>{confirmedEmail}</strong> to confirm the
-          change. Your current address <strong>{currentEmail}</strong> will
-          remain active until you confirm.
+          Check your email at <strong>{confirmedEmail}</strong> to confirm the change. Your current
+          address <strong>{currentEmail}</strong> will remain active until you confirm.
         </AlertDescription>
         <Button
-          variant="ghost"
+          variant="link"
           size="sm"
-          className="mt-3 px-0"
+          className="mt-3 h-auto p-0"
           onClick={() => setConfirmedEmail(null)}
         >
           Change a different address
@@ -78,7 +75,7 @@ export function EmailChangeForm({ currentEmail }: EmailChangeFormProps) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       {currentEmail && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           Current address: <span className="text-foreground">{currentEmail}</span>
         </p>
       )}
@@ -97,7 +94,7 @@ export function EmailChangeForm({ currentEmail }: EmailChangeFormProps) {
           required
         />
         {error && (
-          <p id="email-change-error" role="alert" className="text-sm text-destructive">
+          <p id="email-change-error" role="alert" className="text-destructive text-sm">
             {error}
           </p>
         )}

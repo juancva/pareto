@@ -1,19 +1,20 @@
 import { AuthButton } from "@/components/auth-button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Skeleton } from "@/components/ui/skeleton";
+import { requireAuth } from "@/lib/auth/guards";
 import Link from "next/link";
 import { Suspense } from "react";
 
-export default function ProtectedLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
+  await requireAuth();
   return (
-    <div className="min-h-screen flex flex-col items-center">
-      <header className="w-full flex justify-center border-b border-b-foreground/10 h-16">
-        <nav aria-label="Main" className="w-full max-w-5xl flex justify-between items-center p-3 px-5 text-sm">
-          <div className="flex gap-5 items-center font-semibold">
+    <div className="flex min-h-screen flex-col items-center">
+      <header className="border-b-foreground/10 flex h-16 w-full justify-center border-b">
+        <nav
+          aria-label="Main"
+          className="flex w-full max-w-5xl items-center justify-between p-3 px-5 text-sm"
+        >
+          <div className="flex items-center gap-5 font-semibold">
             <Link href={"/"}>Blueprint</Link>
           </div>
           <div className="flex items-center gap-4">
@@ -24,7 +25,7 @@ export default function ProtectedLayout({
           </div>
         </nav>
       </header>
-      <main className="flex-1 w-full flex flex-col gap-20 items-center max-w-5xl p-5">
+      <main className="flex w-full max-w-5xl flex-1 flex-col items-center gap-8 p-5">
         {children}
       </main>
     </div>

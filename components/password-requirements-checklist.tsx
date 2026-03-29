@@ -9,7 +9,7 @@ function PasswordRequirementsChecklist({
   password: string;
   className?: string;
 }) {
-  if (!password) return null;
+  if (!password) return <div aria-live="polite" aria-label="Password requirements" />;
 
   return (
     <div

@@ -1,16 +1,16 @@
 "use client";
 
-import imageCompression from "browser-image-compression";
 import { createClient } from "@/lib/supabase/client";
 
 const BUCKET = "avatars";
 const MAX_SIZE_MB = 1;
-const MAX_DIMENSION = 1200;
+const MAX_DIMENSION = 400;
 
 /** Compresses and uploads the user's avatar, returning the public URL. */
 export async function uploadAvatar(file: File, userId: string): Promise<string> {
   const supabase = createClient();
 
+  const { default: imageCompression } = await import("browser-image-compression");
   const compressed = await imageCompression(file, {
     maxSizeMB: MAX_SIZE_MB,
     maxWidthOrHeight: MAX_DIMENSION,
@@ -41,8 +41,6 @@ export async function removeAvatar(_userId: string): Promise<void> {}
 /** Returns the public URL for a user's avatar. */
 export function getAvatarPublicUrl(userId: string): string {
   const supabase = createClient();
-  const { data } = supabase.storage
-    .from(BUCKET)
-    .getPublicUrl(`${userId}/avatar.webp`);
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(`${userId}/avatar.webp`);
   return data.publicUrl;
 }

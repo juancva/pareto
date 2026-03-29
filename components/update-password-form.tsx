@@ -59,11 +59,8 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
     // Only sets false; the positive case (true) requires the PASSWORD_RECOVERY
     // event, since getSession() could return any existing session, not just
     // one from a reset flow.
-    supabase.auth.getSession().then(({ data }) => {
-      setHasSession((current) => {
-        if (current !== null) return current; // event already fired
-        return data.session ? null : false; // session exists but no event yet: keep loading; no session: expired
-      });
+    supabase.auth.getSession().then(() => {
+      setHasSession((current) => current ?? false);
     });
 
     return () => subscription.unsubscribe();

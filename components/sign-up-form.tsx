@@ -7,8 +7,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { env } from "@/lib/env";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
+import { reportError } from "@/lib/observability";
 import { signUpSchema, type SignUpValues } from "@/lib/auth/password-schemas";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { recordConsent } from "@/app/(auth)/actions";
@@ -56,7 +58,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         email: values.email,
         password: values.password,
         options: {
-          emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/protected`,
+          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/protected`,
         },
       });
       if (error) throw error;
@@ -71,7 +73,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
           (r) => r.status === "rejected" || (r.status === "fulfilled" && !r.value.success),
         );
         if (failed.length > 0) {
-          console.error("[signup] Failed to record consent", failed);
+          reportError(new Error("Failed to record consent during signup"), { failed });
         }
       }
 
@@ -163,6 +165,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                       id="terms"
                       checked={termsAccepted}
                       onCheckedChange={(checked) => setTermsAccepted(checked === true)}
+                      aria-required="true"
                     />
                     <label
                       htmlFor="terms"

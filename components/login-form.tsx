@@ -33,6 +33,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
       email: searchParams.get("email") ?? "",
       password: "",
     },
+    mode: "onChange",
   });
 
   const email = form.watch("email");
@@ -93,7 +94,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
                         <FormLabel>Password</FormLabel>
                         <Link
                           href={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-                          className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
+                          className="text-muted-foreground hover:text-foreground ml-auto inline-block text-sm underline-offset-4 hover:underline"
                         >
                           Forgot your password?
                         </Link>
@@ -111,7 +112,11 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
                     <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
                   </Alert>
                 )}
-                <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={form.formState.isSubmitting || !form.formState.isValid}
+                >
                   {form.formState.isSubmitting ? "Logging in..." : "Login"}
                 </Button>
               </div>
