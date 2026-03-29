@@ -37,6 +37,12 @@ Sidebar sub-items are reserved for data-driven hierarchies where items are dynam
 
 - Settings sections are accessible in 2 taps on mobile (vs 3 for sub-items)
 - Global sidebar stays clean regardless of how many settings sections a fork adds
-- Deep-linking to a specific tab requires explicit `?tab=` query param (not default)
+- Deep-linking to a specific tab requires explicit `?tab=` query param (not default). Use nuqs (ADR-0042) from day one in boilerplate.
 - Forks with 10+ settings categories should upgrade to secondary sidebar pattern
 - Standard documented at `agent-os/standards/frontend/navigation-patterns.md` with decision matrix for all 4 patterns
+
+### Danger Zone Placement (amendment, 2026-03-29)
+
+Danger Zone (destructive actions like account deletion, data reset) is NOT a tab. Placing destructive actions as a tab peer of Profile/Security gives them equal visual weight, encouraging accidental navigation. GitHub, Vercel, and AWS place Danger Zone at the bottom of a relevant tab (typically the primary tab).
+
+**Rule:** Danger Zone is a red-bordered Card section at the bottom of the primary tab (Profile for Account, General for Admin). It is never a tab in the tab row. All Danger Zone actions require re-authentication (password re-entry) before the destructive AlertDialog confirms.

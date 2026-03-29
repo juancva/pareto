@@ -130,15 +130,25 @@ phases:
           - "Custom Avatar + DropdownMenu: viable but unnecessary since sidebar-07 includes nav-user"
         status: decided
       - area: "Account Settings Layout"
-        choice: "Sidebar flat item + Tabs inside /account page (Profile, Security, Sessions, Danger Zone)"
+        choice: "Sidebar flat item + Tabs inside /account page (Profile, Security, Notifications). Danger Zone at bottom of Profile tab. Sessions merged into Security tab."
         install: "Tabs already installed. No new deps."
-        rationale: "4 static sections do not warrant sidebar sub-items (3 taps on mobile vs 2 for tabs). Account = 1 sidebar item, sections via Tabs. Matches Vercel/Supabase Dashboard pattern. Scales to ~8 sections before needing secondary sidebar."
+        rationale: |
+          3 tabs + Danger Zone as bottom section (not a tab). Matches Vercel/Supabase Dashboard pattern. Scales to ~8 sections.
+          REVISED (2026-03-29 review):
+          - Sessions merged into Security tab (GitHub/Google/Apple pattern: sessions = security concern)
+          - Danger Zone moved from tab to bottom of Profile (anti-pattern: destructive actions as peer tab, ADR-0038 amendment)
+          - Notifications tab added (notification preferences; existing NotificationBell/List infrastructure)
+          - Tab state via nuqs ?tab= from day one (deep-linkable, zero cost, prevents fork tech debt)
+          - Re-auth (password re-entry) required before all Danger Zone actions
         alternatives_evaluated:
           - "Sidebar sub-items (Option C): rejected. Sub-items are for data-driven hierarchies (Projects > A, B), not static settings. 3-tap mobile path."
-          - "Secondary sidebar (GitHub pattern): rejected. Appropriate at 10+ categories. 4 sections = overkill."
+          - "Secondary sidebar (GitHub pattern): rejected. Appropriate at 10+ categories. 3 sections = overkill."
           - "Dialog overlay (sidebar-13/Slack): rejected. Not deep-linkeable, not a real page."
           - "Stacked sections (Option B, current): rejected. No section navigation, user must scroll to find sections."
+          - "Sessions as separate tab: rejected. Sessions/devices is a security concern, not a peer of Profile."
+          - "Danger Zone as tab: rejected. Anti-pattern (ADR-0038 amendment). Placed at bottom of Profile tab."
         standard: "agent-os/standards/frontend/navigation-patterns.md"
+        url_state: "nuqs ?tab= (ADR-0042)"
         status: decided
       - area: "Auth Forms"
         choice: "Keep custom forms (logic), use login-02 + signup-02 blocks as layout reference (split layout with image)"
@@ -242,7 +252,7 @@ phases:
           - group: "(app) — sidebar layout (dashboard-01)"
             routes:
               - "/portal — home page post-login (renamed from /protected)"
-              - "/account — account settings (Tabs: Profile, Security, Sessions, Danger Zone)"
+              - "/account — account settings (Tabs: Profile, Security, Notifications. Danger Zone at bottom of Profile. nuqs ?tab=)"
               - "/admin/users — user management (role=admin/owner only)"
               - "/admin/audit-log — audit log viewer (role=admin/owner only)"
               - "/admin/settings — admin settings (role=admin/owner only)"
@@ -259,9 +269,10 @@ phases:
           ADMIN (conditional: role=admin/owner):
             Users → /admin/users
             Audit Log → /admin/audit-log
-            Settings → /admin/settings
+            App Settings → /admin/settings
           FOOTER:
             nav-user (avatar + dropdown + logout)
+          NOTE: /admin redirects to /admin/users (no bare /admin 404)
         status: decided
       - area: "User Management Table"
         choice: "Existing DataTable (components/data-table/) + column definitions for users"
@@ -276,7 +287,7 @@ phases:
           - "Supabase UI (1/10): no table components in registry"
         status: decided
       - area: "Audit Log Viewer"
-        choice: "DataTable with audit-specific columns, expandable rows for JSON diff, filter bar (user, action, entity, date range). Zero installs."
+        choice: "DataTable with audit-specific columns, Sheet side panel for detail view, cursor-based pagination, filter bar with nuqs URL state. Zero installs."
         research_done: true
         alternatives_evaluated:
           - "DataTable existente (10/10): server-side pagination, sorting, filtering. Solo column defs por escribir."
@@ -285,59 +296,73 @@ phases:
           - "Supabase InfiniteQuery (6/10): feed-style, DataTable pagination is better for admin."
           - "Tremor Tracker (3/10): heatmap summary only, not event viewer."
           - "Supabase UI (1/10): zero table/timeline components."
+          - "Expandable rows for JSON diff: rejected (2026-03-29 review). Large diffs destroy table layout. No height constraint. Mobile row click conflicts with actions column."
+          - "Offset pagination: rejected (2026-03-29 review). Append-only data + offset = shifted records, duplicates across pages."
         mockup: |
           Filters: [User Select] [Action Select] [Entity Select] [Date Range Popover+Calendar]
-          Table columns: Time | User | Action (Badge) | Entity | Detail (expand toggle)
-          Expanded row: JSON diff (Before muted-bg vs After success-bg)
+          All filter state via nuqs URL params (deep-linkable for incident investigations)
+          Table columns: Time | User | Action (Badge) | Entity | Detail arrow
+          Detail click opens Sheet (side panel): summary fields + scrollable JSON diff (Before bg-muted vs After bg-success/10)
           Badge variants: CREATE=success, UPDATE=warning, DELETE=destructive
-          Pagination: server-side offset, rows per page [20], page nav
-          Components: DataTable (project), Badge, Select, Popover, Calendar (all installed)
+          Pagination: cursor-based (keyset on created_at DESC + id). Load More or useInfiniteQuery.
+          Components: DataTable (project), Badge, Select, Popover, Calendar, Sheet (all installed)
         status: decided
         decided_at: "2026-03-29"
+        revised_at: "2026-03-29"
+        revision_note: "Changed from expandable rows to Sheet, offset to cursor pagination, added nuqs for filters (ADR-0046, review findings)"
       - area: "Admin Settings: Layout"
-        choice: "Tabs (ADR-0038 pattern, same as Account Settings)"
+        choice: "Tabs (ADR-0038 pattern, same as Account Settings). 4 tabs + Danger Zone at bottom of General."
         research_done: true
         mockup: |
-          Admin Settings page with Tabs component at top.
+          Admin Settings page with Tabs component at top. Tab state via nuqs ?tab=.
           Each tab renders a Card with a Form inside.
-          Tabs: [General*] [Security] [Notifications] [Roles] [Danger Zone]
-          Content area: Card > Form > Label+Control rows > [Save changes]
+          Tabs: [General*] [Auth & Security] [System Notifications] [Roles & Permissions]
+          Content area: Card > Form > FieldGroup+Field rows > [Save changes]
+          General tab includes Danger Zone section at bottom (red border Card, re-auth required).
           Re-verify with /find-ui-components during implementation (registries may add settings blocks).
         note: "No settings page blocks exist in any registry (2026-03-29). Tabs is the established pattern."
         status: decided
         decided_at: "2026-03-29"
+        revised_at: "2026-03-29"
+        revision_note: "Reduced from 5 to 4 tabs. Danger Zone moved to bottom of General (ADR-0038 amendment). Labels disambiguated to avoid overlap with Account settings."
       - area: "Admin Settings: Tab Structure"
-        choice: "5 tabs: General, Security, Notifications, Roles/Permissions, Danger Zone"
+        choice: "4 tabs: General (+Danger Zone), Auth & Security, System Notifications, Roles & Permissions (read-only, ADR-0046)"
         research_done: true
         tabs:
-          - "General: app name (Input), logo (Avatar), description (Textarea)"
-          - "Security: password policy (ToggleGroup), session timeout (Slider), 2FA (Switch), max attempts (Select)"
-          - "Notifications: sender email (Input), reply-to (Input), notification toggles (Switch per type)"
-          - "Roles/Permissions: permission matrix (Table + Checkbox per cell + Tooltip + Badge)"
-          - "Danger Zone: destructive Card + Alert + AlertDialog confirms + type-to-confirm pattern"
+          - "General: app name (Input), logo (Avatar), description (Textarea). Danger Zone at bottom: re-auth + AlertDialog + type-to-confirm for destructive actions."
+          - "Auth & Security: password policy (ToggleGroup), session timeout (Slider), 2FA enforcement (Switch), max login attempts (Select)"
+          - "System Notifications: sender email (Input), reply-to (Input), notification toggles (Switch per type)"
+          - "Roles & Permissions: READ-ONLY permission matrix (Table + Badge role names + Tooltip headers). Shows what each role can do based on RLS policies. Not editable (ADR-0046)."
         mockup: |
-          Tabs: [General*] [Security] [Notifications] [Roles/Perms] [Danger Zone]
-          Each tab: Card > Form > Label+Control rows > [Save]
-          General: Input(name) + Avatar(logo) + Textarea(description)
-          Security: ToggleGroup(pwd policy) + Slider(timeout) + Switch(2FA) + Select(max attempts)
-          Notifications: Input(sender) + Input(reply-to) + Separator + Switch per notification type
-          Roles: Table with Checkbox per cell (roles x permissions) + Tooltip headers + Badge role names
-          Danger Zone: Alert(destructive) + Separator + rows of [label + Button(destructive) + AlertDialog]
+          Tabs: [General*] [Auth & Security] [System Notifications] [Roles & Permissions]
+          Each tab: Card > Form > FieldGroup+Field rows > [Save]
+          General: Input(name) + Avatar(logo) + Textarea(description) + Separator + DangerZone(re-auth + AlertDialog)
+          Auth & Security: ToggleGroup(pwd policy) + Slider(timeout) + Switch(2FA) + Select(max attempts)
+          System Notifications: Input(sender) + Input(reply-to) + Separator + Switch per notification type
+          Roles & Permissions: Read-only Table (roles as columns, permissions as rows) + Badge(role) + Tooltip(permission description)
           Re-verify with /find-ui-components during implementation.
         status: decided
         decided_at: "2026-03-29"
+        revised_at: "2026-03-29"
+        revision_note: "Labels disambiguated (Auth & Security, System Notifications). Permission Matrix is read-only (ADR-0046). Danger Zone moved to General tab bottom."
       - area: "Admin Settings: New Component Installs"
-        choice: "Recommended: radio-group + slider (2 native shadcn components)"
-        install: "pnpm dlx shadcn@latest add radio-group slider"
-        rationale: "32 of 34 needed components already installed. radio-group for single-select (timeout, default role). slider for numeric ranges (max attempts, timeout minutes)."
+        choice: "5 components: radio-group, slider, field, empty, item"
+        install: "pnpm dlx shadcn@latest add radio-group slider field empty item"
+        rationale: |
+          radio-group for single-select (timeout, default role). slider for numeric ranges (max attempts, timeout minutes).
+          field (new 2026-03-29): form field wrapper (label + input + description + error). Replaces manual wrappers in all settings forms.
+          empty (new 2026-03-29): standardized empty state with icon, text, CTA. Use in tables and lists.
+          item (new 2026-03-29): list item with slots. Use in audit log Sheet detail view and future notification list.
         status: decided
         decided_at: "2026-03-29"
+        revised_at: "2026-03-29"
+        revision_note: "Added field, empty, item (3 new primitives discovered in registry re-check)"
       - area: "Admin Settings: Composition Patterns"
         choice: "3 reusable patterns from existing primitives, all using semantic tokens and design system"
         composition_patterns:
-          - "PermissionMatrix: Table + Checkbox (per cell) + Tooltip (column headers) + Badge (role names). Tokens: bg-muted for headers, default for cells."
-          - "DangerZoneAction: Card (border-destructive) + Alert (bg-destructive) + Button (variant=destructive) + AlertDialog. Share with Account Danger Zone."
-          - "ConfirmDestructiveDialog: AlertDialog + Input + Button(variant=destructive, disabled until text match). GitHub/Vercel pattern."
+          - "PermissionMatrix: READ-ONLY Table + Tooltip (column headers) + Badge (role names). Tokens: bg-muted for headers. No Checkbox (ADR-0046: read-only)."
+          - "DangerZoneCard: Card (border-destructive) + Alert (bg-destructive) + Button (variant=destructive) + re-auth Input + AlertDialog. SEPARATE components for Account and Admin (different actions, auth requirements). Share only the visual wrapper pattern."
+          - "ConfirmDestructiveDialog: AlertDialog + re-auth password Input + type-to-confirm Input + Button(variant=destructive, disabled until match). GitHub/Vercel pattern."
         design_system_compliance: |
           All patterns use semantic tokens only (bg-destructive, text-destructive-foreground, bg-muted, bg-success, bg-warning).
           All primitives already migrated to radix-vega/OKLCH. Dark mode automatic via @theme inline {}.
@@ -358,7 +383,7 @@ phases:
       "9C":
         title: "Account Settings Layout decision"
         status: completed
-        note: "Sidebar flat item + Tabs inside /account page"
+        note: "3 tabs (Profile+DZ, Security+Sessions, Notifications) + nuqs ?tab=. Revised 2026-03-29."
       "9D":
         title: "Auth Forms decision (login/signup)"
         status: completed
@@ -378,7 +403,7 @@ phases:
       "9H":
         title: "Audit Log Viewer decision"
         status: decided
-        note: "Pattern A: DataTable + expandable rows for JSON diff + filter bar. Zero installs."
+        note: "DataTable + Sheet detail (not expandable rows) + cursor pagination (not offset) + nuqs filters. Revised 2026-03-29."
       "9I":
         title: "Admin Settings Layout decision"
         status: decided
@@ -386,15 +411,15 @@ phases:
       "9J":
         title: "Admin Settings Tab Structure decision"
         status: decided
-        note: "5 tabs: General, Security, Notifications, Roles/Permissions, Danger Zone"
+        note: "4 tabs: General+DZ, Auth & Security, System Notifications, Roles & Permissions (read-only ADR-0046). Revised 2026-03-29."
       "9K":
         title: "Admin Settings New Installs decision"
         status: decided
-        note: "Install radio-group + slider (2 components). pnpm dlx shadcn@latest add radio-group slider"
+        note: "Install 5 components: radio-group, slider, field, empty, item. Revised 2026-03-29."
       "9L":
         title: "Admin Settings Composition Patterns decision"
         status: decided
-        note: "3 patterns: PermissionMatrix, DangerZoneAction, ConfirmDestructiveDialog"
+        note: "3 patterns: PermissionMatrix (read-only), DangerZoneCard (separate per area, re-auth), ConfirmDestructiveDialog. Revised 2026-03-29."
       "9M":
         title: "Auth Forms deferred pages research"
         status: decided
