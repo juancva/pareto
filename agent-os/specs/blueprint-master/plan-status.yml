@@ -487,7 +487,7 @@ phases:
         verification: "AppSidebar renders in (app) layout. Sidebar opens/closes."
       "10D":
         title: "Wire nav-user with Supabase auth"
-        status: not-started
+        status: completed
         agent: builder
         depends_on: ["10C"]
         description: "Adapt nav-user.tsx to read user from Supabase auth (avatar, display_name, email). Wire logout action. Use existing UserAvatar component."
