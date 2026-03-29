@@ -365,7 +365,9 @@ Migrations: `supabase/migrations/20260316045508_avatar_storage.sql`, `supabase/m
 
 #### Client utilities
 
-See `lib/storage/avatars-server.ts` — `uploadAvatar()`, `removeAvatar()`, `getAvatarSignedUrl()`. Note: `getAvatarPublicUrl()` was removed when the bucket was changed to private.
+- `lib/storage/avatars.ts` (client): `uploadAvatar()`, `removeAvatar()`, `getClientSignedUrl()`
+- `lib/storage/avatars-server.ts` (server): `getAvatarSignedUrl()`
+- `lib/storage/constants.ts`: shared `AVATARS_BUCKET`, `SIGNED_URL_EXPIRY_SECONDS`
 
 ### 9.2 App Assets Bucket
 

@@ -9,8 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/user-avatar";
 import { useUpdateProfile } from "@/lib/hooks/use-profile";
-import { createClient } from "@/lib/supabase/client";
-import { uploadAvatar } from "@/lib/storage/avatars";
+import { uploadAvatar, getClientSignedUrl } from "@/lib/storage/avatars";
 import { reportError } from "@/lib/observability";
 
 const profileSchema = z.object({
@@ -74,12 +73,10 @@ export function ProfileForm({
       const avatarPath = await uploadAvatar(file, userId);
       await updateProfile.mutateAsync({ avatarUrl: avatarPath });
 
-      // Create a client-side signed URL for immediate display
-      const supabase = createClient();
-      const { data: signedData } = await supabase.storage
-        .from("avatars")
-        .createSignedUrl(avatarPath, 300);
-      setCurrentAvatarUrl(signedData?.signedUrl ?? null);
+      const signedUrl = await getClientSignedUrl(avatarPath);
+      if (signedUrl) {
+        setCurrentAvatarUrl(signedUrl);
+      }
       toast.success("Avatar updated.");
     } catch (err: unknown) {
       setAvatarError("Failed to upload avatar. Please try again.");

@@ -1,8 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
-
-const BUCKET = "avatars";
+import { AVATARS_BUCKET, SIGNED_URL_EXPIRY_SECONDS } from "@/lib/storage/constants";
 const MAX_SIZE_MB = 1;
 const MAX_DIMENSION = 400;
 
@@ -51,7 +50,7 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
 
   const path = `${userId}/avatar.webp`;
 
-  const { error } = await supabase.storage.from(BUCKET).upload(path, compressed, {
+  const { error } = await supabase.storage.from(AVATARS_BUCKET).upload(path, compressed, {
     upsert: true,
     contentType: "image/webp",
   });
@@ -59,6 +58,16 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   if (error) throw error;
 
   return path;
+}
+
+/** Creates a client-side signed URL for immediate display after upload. Returns null on failure. */
+export async function getClientSignedUrl(path: string): Promise<string | null> {
+  const supabase = createClient();
+  const { data, error } = await supabase.storage
+    .from(AVATARS_BUCKET)
+    .createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
+  if (error) return null;
+  return data.signedUrl;
 }
 
 /** No-op on storage — file is preserved. Caller sets avatar_url to null via RPC. */
