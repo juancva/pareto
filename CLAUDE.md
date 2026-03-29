@@ -140,9 +140,12 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 2. **Supabase UI** (supabase.com/ui) — platform blocks (auth forms, realtime chat, file dropzone, avatar stack, infinite query hook). Install: `npx shadcn@latest add https://supabase.com/ui/r/{name}.json`.
 3. **Vercel AI Elements** (elements.ai-sdk.dev) — 29 AI-ready components (chat bubbles, markdown renderer, code blocks). Install: `pnpm dlx ai-elements@latest`. Use when adding AI features.
 4. **Vercel AI SDK hooks** (`@ai-sdk/react`) — useChat, useCompletion, useObject. Pair with AI Elements for AI-powered UIs.
-5. **Custom** — last resort. Ask before building.
+5. **Magic UI** (magicui.design) — animations, hero sections, interactive effects. Install: `npx shadcn@latest add "https://magicui.design/r/{name}"`. Free, CLI-compatible.
+6. **Custom** — last resort. Ask before building.
 
-**Pro component libraries** (Preline UI Pro, Tailwind UI, etc.) are NOT part of the boilerplate. Add to individual forks only when explicitly requested — evaluate per-project for complex UI needs (dashboards, landing pages, data tables).
+**Per-fork evaluation (not in boilerplate):** shadcnblocks (marketing pages, free tier + Pro $79-149, requires API key), Tailwind UI (paid), Aceternity UI (animations). Add to individual forks only when explicitly requested.
+
+**COSS UI** (ex-Origin UI) is NOT compatible with this stack. It uses Base UI instead of Radix, creating an architectural conflict with shadcn/ui.
 
 **Rules:**
 
