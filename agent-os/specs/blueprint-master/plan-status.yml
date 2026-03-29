@@ -83,12 +83,15 @@ phases:
         completed_at: "2026-03-29"
   - id: phase-3.5c
     title: "Phase 3.5C — Documentation and Knowledge Update"
-    status: not-started
-    note: "Update CLAUDE.md, docs, memory, record ADR-0037."
+    status: completed
+    completed_at: "2026-03-29"
+    note: "All docs updated. ADR-0037 accepted. Memory captured."
     tasks:
       - id: "3.5C-1"
         title: "Update all documentation, memory, and record ADR"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-29"
+        commit: "b23fd15"
 
   # === Account/Header UI + Redirect (atomic phases, parallel where possible) ===
   - id: phase-4a
