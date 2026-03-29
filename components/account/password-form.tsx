@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
@@ -70,9 +71,10 @@ export function PasswordForm() {
                   }}
                 />
               </FormControl>
-              {(isPasswordFocused || field.value) && (
-                <PasswordRequirementsChecklist password={field.value} />
-              )}
+              <PasswordRequirementsChecklist
+                password={field.value}
+                className={cn(!(isPasswordFocused || field.value) && "sr-only")}
+              />
               <FormMessage />
             </FormItem>
           )}

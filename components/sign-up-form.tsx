@@ -179,9 +179,10 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                           }}
                         />
                       </FormControl>
-                      {(isPasswordFocused || field.value) && (
-                        <PasswordRequirementsChecklist password={field.value} />
-                      )}
+                      <PasswordRequirementsChecklist
+                        password={field.value}
+                        className={cn(!(isPasswordFocused || field.value) && "sr-only")}
+                      />
                       <FormMessage />
                     </FormItem>
                   )}

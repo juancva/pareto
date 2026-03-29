@@ -86,9 +86,15 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
     }
   };
 
+  // Persistent live region for screen reader announcements across all states
+  const srAnnouncement = success ? "Password updated. Redirecting to login in a few seconds." : "";
+
   if (hasSession === null) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
+        <div aria-live="polite" aria-atomic="true" className="sr-only">
+          {srAnnouncement}
+        </div>
         <Card>
           <CardHeader>
             <Skeleton className="h-7 w-48" />
@@ -105,6 +111,9 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
   if (hasSession === false) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
+        <div aria-live="polite" aria-atomic="true" className="sr-only">
+          {srAnnouncement}
+        </div>
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Link Expired</CardTitle>
@@ -123,6 +132,9 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
   if (success) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
+        <div aria-live="polite" aria-atomic="true" className="sr-only">
+          {srAnnouncement}
+        </div>
         <Card>
           <CardHeader>
             <CardTitle className="text-2xl">Password Updated</CardTitle>
@@ -143,6 +155,9 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {srAnnouncement}
+      </div>
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl">Reset Your Password</CardTitle>
@@ -172,9 +187,10 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
                           }}
                         />
                       </FormControl>
-                      {(isPasswordFocused || field.value) && (
-                        <PasswordRequirementsChecklist password={field.value} />
-                      )}
+                      <PasswordRequirementsChecklist
+                        password={field.value}
+                        className={cn(!(isPasswordFocused || field.value) && "sr-only")}
+                      />
                       <FormMessage />
                     </FormItem>
                   )}

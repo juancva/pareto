@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function AuthFormSkeleton({ variant = "default" }: { variant?: "default" | "signup" }) {
   const fieldCount = variant === "signup" ? 5 : 3;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading form">
       <Card>
         <CardHeader>
           <Skeleton className="h-7 w-48" />

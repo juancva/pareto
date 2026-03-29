@@ -23,15 +23,19 @@ const ANALYTICS_EVENTS: ReadonlySet<AuthEventType> = new Set(["login", "signup"]
  * Pre-auth events (password_reset_requested) log with null userId, which is expected.
  */
 export async function logAuthEvent(type: AuthEventType): Promise<void> {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  const userId = data.user?.id ?? null;
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    const userId = data.user?.id ?? null;
 
-  if (userId) {
-    void logAudit({ userId, action: type, entityType: "auth" });
-  }
-  if (ANALYTICS_EVENTS.has(type)) {
-    void logAnalytics({ eventName: type, userId: userId ?? undefined });
+    if (userId) {
+      void logAudit({ userId, action: type, entityType: "auth" });
+    }
+    if (ANALYTICS_EVENTS.has(type)) {
+      void logAnalytics({ eventName: type, userId: userId ?? undefined });
+    }
+  } catch (err) {
+    logError("logAuthEvent", err instanceof Error ? err.message : String(err), { type });
   }
 }
 

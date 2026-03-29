@@ -13,7 +13,7 @@ function PasswordRequirementsChecklist({
     <div
       aria-label="Password requirements"
       aria-live="polite"
-      aria-atomic="false"
+      aria-atomic="true"
       className={cn("grid grid-cols-1 gap-x-4 gap-y-2", className)}
     >
       {password.length > 0 ? (

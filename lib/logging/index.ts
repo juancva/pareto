@@ -14,17 +14,17 @@ import type {
   LogLevel,
 } from "./types";
 
-async function callRpc(
-  fnName: string,
-  params: Record<string, unknown>,
-): Promise<void> {
+async function callRpc(fnName: string, params: Record<string, unknown>): Promise<void> {
   try {
     const supabase = createServiceClient();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await supabase.rpc(fnName as any, params as any);
   } catch (err) {
-    // Safe to call reportError here — observability (PostHog) is a separate system from DB logging, no recursion risk.
+    // PostHog fallback (separate system from DB logging, no recursion risk)
     reportError(err instanceof Error ? err : new Error(`RPC ${fnName} failed`), { fnName });
+    if (process.env.NODE_ENV !== "production") {
+      console.error(`[logging] ${fnName} failed:`, err);
+    }
   }
 }
 

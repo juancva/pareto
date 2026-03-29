@@ -18,8 +18,8 @@ const securityHeaders = [
   {
     // TODO: Upgrade to nonce-based CSP when Next.js supports it natively.
     // 'unsafe-inline' is required for Next.js hydration scripts and Tailwind styles.
-    // Forks adding social auth must extend img-src with avatar domains
-    // (e.g., lh3.googleusercontent.com, avatars.githubusercontent.com).
+    // Forks must extend CSP when adding: social auth (img-src avatar domains),
+    // web fonts (font-src CDN), or external media (media-src).
     key: "Content-Security-Policy",
     value: (() => {
       const connectSrc = ["'self'", "https://*.supabase.co", "wss://*.supabase.co"];
@@ -46,6 +46,7 @@ const securityHeaders = [
         "style-src 'self' 'unsafe-inline'",
         `connect-src ${connectSrc.join(" ")}`,
         `img-src ${imgSrc.join(" ")}`,
+        "font-src 'self'",
         "object-src 'none'",
         "frame-ancestors 'none'",
       ].join("; ");
