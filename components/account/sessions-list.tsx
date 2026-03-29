@@ -34,7 +34,7 @@ export function SessionsList() {
         scope: "others",
       });
       if (authError) throw authError;
-      void logAuthEvent("sessions_revoked", null);
+      void logAuthEvent("sessions_revoked");
       toast.success("All other sessions have been signed out.");
     } catch (err: unknown) {
       setError(handleAuthError(err));

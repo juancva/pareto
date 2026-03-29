@@ -78,7 +78,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
         password: values.password,
       });
       if (error) throw error;
-      void logAuthEvent("password_reset_completed", null);
+      void logAuthEvent("password_reset_completed");
       setSuccess(true);
       redirectTimerRef.current = setTimeout(() => router.push("/login"), 3000);
     } catch (err: unknown) {

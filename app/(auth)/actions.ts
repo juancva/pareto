@@ -17,10 +17,15 @@ type AuthEventType =
 const ANALYTICS_EVENTS: ReadonlySet<AuthEventType> = new Set(["login", "signup"]);
 
 /**
- * Records an auth event in audit_logs (always) and analytics_events (login/signup only).
- * Fire-and-forget from the caller's perspective; errors are swallowed by lib/logging.
+ * Records an auth event in audit_logs and analytics_events (login/signup only).
+ * Resolves userId server-side from the session cookie (no client-controlled input).
+ * Pre-auth events (password_reset_requested) log with null userId, which is expected.
  */
-export async function logAuthEvent(type: AuthEventType, userId: string | null): Promise<void> {
+export async function logAuthEvent(type: AuthEventType): Promise<void> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  const userId = data.user?.id ?? null;
+
   if (userId) {
     void logAudit({ userId, action: type, entityType: "auth" });
   }

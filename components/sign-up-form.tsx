@@ -77,7 +77,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         }
       }
 
-      void logAuthEvent("signup", null);
+      void logAuthEvent("signup");
       router.push("/account");
     } catch (err: unknown) {
       form.setError("root", { message: handleAuthError(err) });

@@ -37,7 +37,7 @@ export function PasswordForm() {
         password: values.password,
       });
       if (error) throw error;
-      void logAuthEvent("password_changed", null);
+      void logAuthEvent("password_changed");
       toast.success("Password updated.");
       form.reset();
     } catch (err: unknown) {

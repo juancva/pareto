@@ -41,9 +41,9 @@ export async function GET(request: NextRequest) {
     if (!error) {
       redirect(next);
     }
-    await logError("auth/confirm", error.message, { type });
+    void logError("auth/confirm", error.message, { type });
   } else {
-    await logError("auth/confirm", "Missing or invalid OTP params", {
+    void logError("auth/confirm", "Missing or invalid OTP params", {
       rawType,
       hasTokenHash: !!token_hash,
     });
