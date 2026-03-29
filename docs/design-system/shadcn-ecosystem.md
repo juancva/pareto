@@ -38,7 +38,7 @@ TECH: [frontend]
 ├─────────────────────────────────────────────────┤
 │           THEME / TOKENS                         │
 │  CSS variables in globals.css                    │
-│  OKLCH format (new) or HSL (legacy)              │
+│  OKLCH format (current)                           │
 │  Tailwind v4 @theme inline {} integration          │
 └─────────────────────────────────────────────────┘
 ```

@@ -304,7 +304,7 @@ files:
     status: active
     tech: [frontend, domain]
   - path: design-system/migration-notes.md
-    context: "Load when planning design system upgrades (HSL to OKLCH, preset adoption, new components, downstream updates)."
+    context: "Load when planning design system changes. Documents OKLCH migration history and downstream updates."
     priority: medium
     status: active
     tech: [frontend]
