@@ -63,7 +63,7 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 | UpdatePasswordForm | `components/update-password-form.tsx` | Client | New password submission with strength meter. Redirects to `/login` with 5-second countdown on success.                                                        |
 | AuthButton         | `components/auth-button.tsx`          | Server | Conditionally renders login link or user email + logout button based on session.                                                                              |
 | LogoutButton       | `components/logout-button.tsx`        | Client | Calls `signOut()` and redirects to `/login`.                                                                                                                  |
-| AuthFormSkeleton   | `components/auth-form-skeleton.tsx`   | Server | Shared Suspense fallback skeleton for all auth pages. Renders a card-shaped placeholder matching auth form dimensions.                                        |
+| AuthFormSkeleton   | `components/auth-form-skeleton.tsx`   | Server | Shared Suspense fallback skeleton for all auth pages. Accepts `variant` prop for form-specific sizing. Sets `aria-busy="true"` for correct loading semantics. |
 
 ## Password UI Components
 

@@ -10,6 +10,23 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security
+
+- CSP headers in `next.config.ts`: `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, `Strict-Transport-Security (HSTS)`.
+- Avatar upload: magic bytes MIME validation in `lib/storage/avatars.ts` (JPEG, PNG, WebP, GIF). Rejects spoofed content-type files before compression.
+- `user_consents.document_version` capped at 50 chars via DB constraint (`document_version_max_length`) to prevent abuse.
+
+### Fixed
+
+- Server Actions moved from `app/(auth)/actions.ts` to `lib/auth/server-actions.ts` — proper Server Action layer separation; no business logic in the `app/` directory.
+- `logAuthEvent` try/catch added — fire-and-forget auth event logging no longer propagates errors to callers.
+- `lib/logging/index.ts`: dev `console.error` fallback on RPC failure for local visibility.
+- `lib/observability/index.ts`: dev `console.warn` fallback when PostHog is not configured.
+- Auth forms: persistent `aria-live` regions (not conditional) for correct screen reader announcements.
+- CSP `font-src` directive added for Google Fonts support when used in forks.
+- `AuthFormSkeleton`: `variant` prop + `aria-busy` attribute for correct loading semantics.
+- Consent timing: consent recorded after successful sign-up (not before) to avoid orphan records.
+
 ### Added
 
 - Auth UI/UX improvements (Phase 1A): all 5 auth forms migrated to react-hook-form + Zod v4; shared `passwordSchema` + `signUpPasswordSchema` in `lib/auth/password-schemas.ts`.

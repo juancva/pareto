@@ -13,7 +13,7 @@ The boilerplate needs Terms of Service and Privacy Policy consent tracking that 
 
 - **Append-only table** (`user_consents`): no UPDATE/DELETE RLS policies. Consent records are immutable. `ON DELETE SET NULL` on user_id (retain anonymized records after user deletion for compliance audits).
 - **SECURITY DEFINER RPCs**: `record_consent` (inserts with server-provided IP/user-agent) and `check_user_consent` (boolean check).
-- **Server Action**: `recordConsent` in `app/(auth)/actions.ts` reads real IP from `x-forwarded-for` and user-agent from headers. Not spoofable from client.
+- **Server Action**: `recordConsent` in `lib/auth/server-actions.ts` reads real IP from `x-forwarded-for` and user-agent from headers. Not spoofable from client.
 - **Feature flag**: `CONSENT_CONFIG.enabled` gated by `NEXT_PUBLIC_TERMS_VERSION` env var. When unset, T&C checkbox is hidden and no consent is recorded.
 - **Error handling**: `Promise.allSettled` with `logError()` on failure. Consent recording does not block signup, but failures are logged to `system_logs` for audit trail.
 - **DB SSoT**: Valid `document_type` values defined by CHECK constraint in migration. TypeScript types and RPC validation reference the DB as source of truth.

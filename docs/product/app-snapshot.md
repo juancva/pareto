@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-03-28 (Auth UI/UX improvements: react-hook-form + Zod, password components, consent system, legal pages)
+> Last updated: 2026-03-29 (Review fixes: CSP security headers, magic bytes MIME validation, Server Actions to lib/auth/, a11y live regions, dev logging fallbacks)
 
 ## What This App Does
 
@@ -60,6 +60,8 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | GDPR consent system: `user_consents` table (append-only) + `record_consent` + `check_user_consent` RPCs + feature-flagged T&C checkbox on sign-up                                                         | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md)                                                   |
 | Legal placeholder pages (`/legal/terms`, `/legal/privacy`) with `<main>` landmark layout                                                                                                                  | Active | [`docs/architecture/technical-inventory/routes.md`](../architecture/technical-inventory/routes.md)                             |
 | `returnUrl` support on login (whitelist-validated, prevents open redirect)                                                                                                                                | Active | [`docs/architecture/technical-inventory/routes.md`](../architecture/technical-inventory/routes.md)                             |
+| Security headers: CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy in `next.config.ts`                                                                             | Active | `next.config.ts`                                                                                                               |
+| Avatar magic bytes MIME validation (JPEG, PNG, WebP, GIF) in `lib/storage/avatars.ts`                                                                                                                     | Active | [`docs/architecture/technical-inventory/utilities.md`](../architecture/technical-inventory/utilities.md)                       |
 
 ## Active Integrations
 
@@ -90,7 +92,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | `audit_logs`       | Immutable compliance audit trail. Records user actions on entities with optional before/after JSON snapshots. Admin-only read, SECURITY DEFINER insert via `log_audit_event()`.                                                                                                                                  |
 | `analytics_events` | Server-side product analytics events. Supplements PostHog for DB-queryable analytics. Admin-only read, SECURITY DEFINER insert via `log_analytics_event()`.                                                                                                                                                      |
 | `integration_logs` | Tracks inbound/outbound third-party API calls (Stripe webhooks, email sends, etc.). Admin-only read, SECURITY DEFINER insert via `log_integration_event()`.                                                                                                                                                      |
-| `user_consents`    | Append-only GDPR consent audit log. Records user acceptance per consent type and version with IP + user-agent. No UPDATE/DELETE. `record_consent()` RPC is the only write path.                                                                                                                                  |
+| `user_consents`    | Append-only GDPR consent audit log. Records user acceptance per consent type and version with IP + user-agent. No UPDATE/DELETE. `record_consent()` RPC is the only write path. `document_version` max 50 chars (DB constraint).                                                                                 |
 
 **Two-tier role system:** App-level (`profiles.app_role`: admin/standard) for platform-wide access + org-level (`profiles.org_role`: owner/admin/member) for organization-scoped permissions. Both stored directly on `profiles` — no junction table. See `docs/database/supabase-foundation.md` for details.
 
