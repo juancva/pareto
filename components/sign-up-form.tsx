@@ -26,8 +26,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { PasswordInput } from "@/components/password-input";
-import { PasswordStrengthMeter } from "@/components/password-strength-meter";
-import { PasswordRequirementsChecklist } from "@/components/password-requirements-checklist";
+import { PasswordFieldGroup } from "@/components/password-field-group";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -45,7 +44,6 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
     mode: "onChange",
   });
 
-  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(!CONSENT_CONFIG.enabled);
   const [termsError, setTermsError] = useState(false);
   const pendingConsentRef = useRef(false);
@@ -153,39 +151,16 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                     </FormItem>
                   )}
                 />
-                <FormField
+                <PasswordFieldGroup
                   control={form.control}
                   name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <div className="flex items-center justify-between">
-                        <FormLabel>Password</FormLabel>
-                        <PasswordStrengthMeter password={field.value} />
-                      </div>
-                      <FormControl>
-                        <PasswordInput
-                          autoComplete="new-password"
-                          {...field}
-                          onChange={(e) => {
-                            field.onChange(e);
-                            // Re-validate confirmPassword when password changes (cross-field match)
-                            const confirm = form.getValues("confirmPassword");
-                            if (confirm) form.trigger("confirmPassword");
-                          }}
-                          onFocus={() => setIsPasswordFocused(true)}
-                          onBlur={() => {
-                            field.onBlur();
-                            setIsPasswordFocused(false);
-                          }}
-                        />
-                      </FormControl>
-                      <PasswordRequirementsChecklist
-                        password={field.value}
-                        className={cn(!(isPasswordFocused || field.value) && "sr-only")}
-                      />
-                      <FormMessage />
-                    </FormItem>
-                  )}
+                  label="Password"
+                  onChange={(e, field) => {
+                    field.onChange(e);
+                    // Re-validate confirmPassword when password changes (cross-field match)
+                    const confirm = form.getValues("confirmPassword");
+                    if (confirm) form.trigger("confirmPassword");
+                  }}
                 />
                 <FormField
                   control={form.control}
