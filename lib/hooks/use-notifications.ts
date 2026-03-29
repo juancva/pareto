@@ -1,0 +1,268 @@
+"use client";
+
+import { useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { createClient } from "@/lib/supabase/client";
+import { toAppError } from "@/lib/supabase/errors";
+import { notificationKeys } from "@/lib/query-keys/notifications";
+import { CACHE_TIERS } from "@/lib/query-config";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+type NotificationType = "info" | "success" | "warning" | "error" | "system";
+
+interface Notification {
+  id: number;
+  title: string;
+  body: string | null;
+  type: NotificationType;
+  isRead: boolean;
+  readAt: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+interface NotificationsResult {
+  notifications: Notification[];
+  totalCount: number;
+  totalPages: number;
+}
+
+/** Raw shape returned by get_my_notifications RPC. */
+interface NotificationRow {
+  id: number;
+  title: string;
+  body: string | null;
+  type: string;
+  is_read: boolean;
+  read_at: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  total_count: number;
+}
+
+// ---------------------------------------------------------------------------
+// Mapper
+// ---------------------------------------------------------------------------
+
+function toNotification(row: NotificationRow): Notification {
+  return {
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    type: row.type as NotificationType,
+    isRead: row.is_read,
+    readAt: row.read_at,
+    metadata: row.metadata,
+    createdAt: row.created_at,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Realtime (side-effect hook, composed inside useNotifications)
+// ---------------------------------------------------------------------------
+
+function useRealtimeNotifications(): void {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const supabase = createClient();
+    let userId: string | null = null;
+
+    const setup = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      userId = user.id;
+
+      const channel = supabase
+        .channel(`user-notifications:${userId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "notifications",
+            filter: `user_id=eq.${userId}`,
+          },
+          () => {
+            queryClient.invalidateQueries({
+              queryKey: notificationKeys.all,
+            });
+          },
+        )
+        .subscribe();
+
+      // Store channel ref for cleanup
+      channelRef = channel;
+    };
+
+    let channelRef: ReturnType<ReturnType<typeof createClient>["channel"]> | null = null;
+
+    setup();
+
+    return () => {
+      if (channelRef) {
+        const supabaseCleanup = createClient();
+        supabaseCleanup.removeChannel(channelRef);
+      }
+    };
+  }, [queryClient]);
+}
+
+// ---------------------------------------------------------------------------
+// Query hooks
+// ---------------------------------------------------------------------------
+
+const PAGE_SIZE = 20;
+
+function useNotifications(page = 1) {
+  useRealtimeNotifications();
+
+  return useQuery<NotificationsResult>({
+    queryKey: notificationKeys.list(page),
+    staleTime: CACHE_TIERS.FRESH,
+    queryFn: async () => {
+      const supabase = createClient();
+      const { data, error } = await supabase.rpc("get_my_notifications", {
+        p_page: page,
+        p_page_size: PAGE_SIZE,
+      });
+      if (error) throw toAppError(error);
+
+      const rows = (data ?? []) as unknown as NotificationRow[];
+      const totalCount = rows.length > 0 ? Number(rows[0].total_count) : 0;
+
+      return {
+        notifications: rows.map(toNotification),
+        totalCount,
+        totalPages: Math.ceil(totalCount / PAGE_SIZE),
+      };
+    },
+  });
+}
+
+function useUnreadCount() {
+  return useQuery<number>({
+    queryKey: notificationKeys.unreadCount,
+    staleTime: CACHE_TIERS.REALTIME,
+    queryFn: async () => {
+      const supabase = createClient();
+      const { data, error } = await supabase.rpc("get_unread_notification_count");
+      if (error) throw toAppError(error);
+      return Number(data ?? 0);
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Mutation hooks
+// ---------------------------------------------------------------------------
+
+function useMarkRead() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (notificationId: number) => {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("mark_notification_read", {
+        p_notification_id: notificationId,
+      });
+      if (error) throw toAppError(error);
+    },
+    onMutate: async (notificationId: number) => {
+      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
+
+      const previousLists = queryClient.getQueriesData<NotificationsResult>({
+        queryKey: notificationKeys.all,
+      });
+
+      // Optimistic: mark as read in cache
+      queryClient.setQueriesData<NotificationsResult>(
+        { queryKey: [...notificationKeys.all, "list"] },
+        (old) => {
+          if (!old) return old;
+          return {
+            ...old,
+            notifications: old.notifications.map((n) =>
+              n.id === notificationId
+                ? { ...n, isRead: true, readAt: new Date().toISOString() }
+                : n,
+            ),
+          };
+        },
+      );
+
+      // Optimistic: decrement unread count
+      queryClient.setQueryData<number>(notificationKeys.unreadCount, (old) =>
+        old && old > 0 ? old - 1 : 0,
+      );
+
+      return { previousLists };
+    },
+    onError: (_err, _id, context) => {
+      if (context?.previousLists) {
+        for (const [key, data] of context.previousLists) {
+          queryClient.setQueryData(key, data);
+        }
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+    },
+  });
+}
+
+function useMarkAllRead() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("mark_all_notifications_read");
+      if (error) throw toAppError(error);
+    },
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
+
+      const previousLists = queryClient.getQueriesData<NotificationsResult>({
+        queryKey: notificationKeys.all,
+      });
+
+      // Optimistic: mark all as read
+      queryClient.setQueriesData<NotificationsResult>(
+        { queryKey: [...notificationKeys.all, "list"] },
+        (old) => {
+          if (!old) return old;
+          const now = new Date().toISOString();
+          return {
+            ...old,
+            notifications: old.notifications.map((n) =>
+              n.isRead ? n : { ...n, isRead: true, readAt: now },
+            ),
+          };
+        },
+      );
+
+      queryClient.setQueryData<number>(notificationKeys.unreadCount, 0);
+
+      return { previousLists };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousLists) {
+        for (const [key, data] of context.previousLists) {
+          queryClient.setQueryData(key, data);
+        }
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+    },
+  });
+}
+
+export { useNotifications, useUnreadCount, useMarkRead, useMarkAllRead };
+export type { Notification, NotificationType, NotificationsResult };
