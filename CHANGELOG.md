@@ -12,6 +12,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- Email infrastructure (Phase 2): `lib/email/` with Resend SDK wrapper (`sendEmail`), dev fallback (logs to console when no API key), 3 React Email templates (welcome, password-reset, email-change), `send-email` Edge Function with HTML escaping + URL validation + auth restriction, `email_logs` table with `log_email` SECURITY DEFINER RPC
+- In-app notifications (Phase 2): `notifications` table with RLS (users see own, admins see all), 5 RPCs (`get_my_notifications`, `mark_notification_read`, `mark_all_notifications_read`, `get_unread_notification_count`, `create_notification`), React Query hooks with optimistic updates, `NotificationBell` + `NotificationList` UI components, Realtime subscription via `postgres_changes`
+- App settings Realtime broadcast (Phase 2): `broadcast_app_settings_change` trigger + `useRealtimeAppSettings` hook for instant cache invalidation
+- Edge Function shared modules: `_shared/cors.ts` (origin whitelisting), `_shared/supabase-client.ts` (service + auth client factories), `_shared/email.ts` (Resend wrapper for Deno)
 - Storage architecture: avatars bucket changed to private (signed URLs, 300s expiry), new `app-assets` public bucket for admin-managed branding. Entity-based bucket naming convention. ADR-0033.
 - `lib/storage/avatars-server.ts`: server-side signed URL generation for avatar display.
 - `lib/storage/constants.ts`: shared storage constants (AVATARS_BUCKET, SIGNED_URL_EXPIRY_SECONDS).
