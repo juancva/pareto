@@ -5,10 +5,11 @@ After completing implementation or deployment, proactively suggest the appropria
 ## Suggest `/smoke-test --local` after
 
 - Builder agent finishes (step 2 complete, code committed)
-- `/full-review` passes (all reviewers approve)
+- `/full-review-loop` passes (all reviewers approve)
 - User says "ready to test", "listo para deploy", "done building", "feature complete"
 
 Format:
+
 ```
 Quick sanity check? Run `/smoke-test` to verify critical paths still work (health, auth, core CRUD).
 ```
@@ -20,6 +21,7 @@ Quick sanity check? Run `/smoke-test` to verify critical paths still work (healt
 - `/gcp-verify-deploy` completes
 
 Format:
+
 ```
 Post-deploy validation? Run `/smoke-test --remote` to verify the deploy works in production/staging.
 ```
