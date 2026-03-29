@@ -28,10 +28,11 @@ phases:
     status: completed
     completed_at: "2026-03-16"
 
-  # === NEXT: Backend foundation ===
+  # === COMPLETED ===
   - id: phase-1d
     title: "Phase 1D — Admin + Audit"
-    status: not-started
+    status: completed
+    completed_at: "2026-03-28"
 
   # === UI + Email (parallel after 1D) ===
   - id: phase-4a-ui
@@ -40,7 +41,8 @@ phases:
     note: "Can run in parallel with Phase 2. Design research starts immediately after 1D."
   - id: phase-2a
     title: "Phase 2 — Email + Notifications"
-    status: not-started
+    status: completed
+    completed_at: "2026-03-29"
     note: "Parallel with 4A-UI. Resend templates, in-app notifications, realtime app settings."
 
   # === QA gate (after UI + Email) ===
@@ -432,27 +434,33 @@ tasks:
   "2A-1":
     title: "Email Templates + Resend"
     phase: phase-2a
-    status: not-started
+    status: completed
+    completed_at: "2026-03-29"
     agent: email-specialist
     layer: backend
+    note: "Core infra done. admin-invite + payment-receipt templates deferred (need Phase 4B/7A). /dev/email-preview route deferred."
   "2A-2":
     title: "Notifications (in-app + Realtime)"
     phase: phase-2a
-    status: not-started
+    status: completed
+    completed_at: "2026-03-29"
     agent: builder
     layer: full-stack
   "2A-4":
     title: "Realtime App Settings"
     phase: phase-2a
-    status: not-started
+    status: completed
+    completed_at: "2026-03-29"
     agent: supabase-specialist
     layer: full-stack
   "2A-3":
     title: "Tests for Phase 2A"
     phase: phase-2a
-    status: not-started
+    status: completed
+    completed_at: "2026-03-29"
     agent: test-writer
     layer: infrastructure
+    note: "Unit tests done. E2E deferred to Phase 6F."
 
   # === Phase 3 — Human QA ===
   "3-QA-1":
@@ -836,10 +844,10 @@ sync:
     "1D-1": { external_id: "PKO-21", last_pushed_status: "completed" }
     "1D-2": { external_id: "PKO-23", last_pushed_status: "completed" }
     "1D-3": { external_id: "PKO-64", last_pushed_status: "completed" }
-    "2A-1": { external_id: "PKO-20", last_pushed_status: "not-started" }
-    "2A-2": { external_id: "PKO-28", last_pushed_status: "not-started" }
-    "2A-4": { external_id: "PKO-69", last_pushed_status: "not-started" }
-    "2A-3": { external_id: "PKO-32", last_pushed_status: "not-started" }
+    "2A-1": { external_id: "PKO-20", last_pushed_status: "completed" }
+    "2A-2": { external_id: "PKO-28", last_pushed_status: "completed" }
+    "2A-4": { external_id: "PKO-69", last_pushed_status: "completed" }
+    "2A-3": { external_id: "PKO-32", last_pushed_status: "completed" }
     "5A-1": { external_id: "PKO-26", last_pushed_status: "not-started" }
     "5A-2": { external_id: "PKO-36", last_pushed_status: "not-started" }
     "5A-3": { external_id: "PKO-33", last_pushed_status: "not-started" }
