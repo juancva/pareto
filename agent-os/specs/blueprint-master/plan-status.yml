@@ -106,6 +106,14 @@ phases:
       8. Run /frontend-review on any component modifications to catch token violations
       Phase 3.5B ran the migration and basic verification (7E: build, render, dark mode, auth pages).
       This deeper check ensures no component still references HSL values or hardcoded colors.
+    implementation_re_verification: |
+      IMPORTANT: All decisions below were researched on 2026-03-29. Before implementing each one:
+      1. Re-run /find-ui-components or MCP search for the specific component area (registries add new blocks regularly)
+      2. Verify install commands still work (block names and registry URLs can change)
+      3. Confirm the chosen block/component still exists and matches the mockup approved here
+      4. If a better option appeared since this research, present it to the user before proceeding
+      5. Each sub-phase is atomic (1 task = 1 commit). Do not batch multiple decisions into one implementation.
+      This ensures decisions stay current even if weeks pass between research and implementation.
     decisions:
       - area: "App Shell / Sidebar"
         choice: "dashboard-01 block (includes sidebar-07 + SiteHeader + DataTable + Charts)"
@@ -241,62 +249,310 @@ phases:
           - "Supabase UI (1/10): no table components in registry"
         status: decided
       - area: "Audit Log Viewer"
-        choice: "Pattern A: DataTable with audit-specific columns, expandable rows for JSON diff, filter bar (user, action, entity, date range)"
-        install: "None. DataTable, Badge, Select, Popover, Calendar all already installed."
-        rationale: "DataTable (10/10) is the clear winner for admin audit investigation. Admins need filtering, sorting, data density. Timeline/feed pattern (Pattern B) rejected as primary viewer (no filtering, low data density). Magic UI Animated List (7/10) considered as dashboard widget but deferred (no install). Supabase UI and Tremor have zero relevant components."
+        choice: "DataTable with audit-specific columns, expandable rows for JSON diff, filter bar (user, action, entity, date range). Zero installs."
+        research_done: true
         alternatives_evaluated:
-          - "Magic UI Animated List (7/10): good for dashboard widget, but optional. No install for now."
+          - "DataTable existente (10/10): server-side pagination, sorting, filtering. Solo column defs por escribir."
+          - "Magic UI Animated List (7/10): good for dashboard widget, not primary viewer."
           - "Aceternity Timeline (6/10): designed for landing pages, not data-dense audit logs."
           - "Supabase InfiniteQuery (6/10): feed-style, DataTable pagination is better for admin."
           - "Tremor Tracker (3/10): heatmap summary only, not event viewer."
+          - "Supabase UI (1/10): zero table/timeline components."
+        mockup: |
+          Filters: [User Select] [Action Select] [Entity Select] [Date Range Popover+Calendar]
+          Table columns: Time | User | Action (Badge) | Entity | Detail (expand toggle)
+          Expanded row: JSON diff (Before muted-bg vs After success-bg)
+          Badge variants: CREATE=success, UPDATE=warning, DELETE=destructive
+          Pagination: server-side offset, rows per page [20], page nav
+          Components: DataTable (project), Badge, Select, Popover, Calendar (all installed)
         status: decided
-      - area: "Admin Settings Page"
-        choice: "Tabs layout (ADR-0038) with 5 sections: General, Security, Notifications, Roles/Permissions, Danger Zone. 2 new installs (radio-group, slider). Compose permission matrix and danger zone from primitives."
-        install: "pnpm dlx shadcn@latest add radio-group slider"
-        rationale: "32 of 34 needed components already installed. No settings page blocks exist in any registry (shadcn, Supabase UI, T2). radio-group for single-select options (timeout, default role). slider for numeric ranges (max attempts, timeout minutes). Permission matrix composed from Table+Checkbox+Tooltip. Danger zone same pattern as Account page."
-        tabs:
+        decided_at: "2026-03-29"
+      - area: "Admin Settings: Layout"
+        choice: "Recommended: Tabs (ADR-0038 pattern, same as Account Settings)"
+        research_done: true
+        note: "No settings page blocks exist in any registry. Tabs is the established pattern."
+        status: pending-decision
+      - area: "Admin Settings: Tab Structure"
+        choice: "Recommended: 5 tabs (General, Security, Notifications, Roles/Permissions, Danger Zone)"
+        research_done: true
+        tabs_proposed:
           - "General: app name (Input), logo (Avatar), description (Textarea)"
           - "Security: password policy (ToggleGroup), session timeout (Slider), 2FA (Switch), max attempts (Select)"
           - "Notifications: sender email (Input), reply-to (Input), notification toggles (Switch per type)"
           - "Roles/Permissions: permission matrix (Table + Checkbox per cell + Tooltip + Badge)"
           - "Danger Zone: destructive Card + Alert + AlertDialog confirms + type-to-confirm pattern"
+        status: pending-decision
+        note: "User needs to review tab names and content per tab."
+      - area: "Admin Settings: New Component Installs"
+        choice: "Recommended: radio-group + slider (2 native shadcn components)"
+        install: "pnpm dlx shadcn@latest add radio-group slider"
+        rationale: "32 of 34 needed components already installed. radio-group for single-select (timeout, default role). slider for numeric ranges (max attempts, timeout minutes)."
+        status: pending-decision
+        note: "User needs to confirm these 2 installs."
+      - area: "Admin Settings: Composition Patterns"
+        choice: "Recommended: 3 reusable patterns from existing primitives"
         composition_patterns:
-          - "PermissionMatrix: Table + Checkbox (per cell) + Tooltip (column headers) + Badge (role names). Build as reusable component."
+          - "PermissionMatrix: Table + Checkbox (per cell) + Tooltip (column headers) + Badge (role names)"
           - "DangerZoneAction: Card (border-destructive) + Alert + Button (destructive) + AlertDialog. Share with Account Danger Zone."
-          - "ConfirmDestructiveDialog: AlertDialog + Input (type entity name to confirm) + Button disabled until match."
-        status: decided
+          - "ConfirmDestructiveDialog: AlertDialog + Input (type entity name to confirm) + Button disabled until match"
+        status: pending-decision
+        note: "User needs to confirm composition patterns."
+    tasks:
+      "9A":
+        title: "App Shell + Sidebar decision"
+        status: completed
+        note: "dashboard-01 block chosen"
+      "9B":
+        title: "User Avatar / Nav User decision"
+        status: completed
+        note: "nav-user from sidebar-07 (included in dashboard-01)"
+      "9C":
+        title: "Account Settings Layout decision"
+        status: completed
+        note: "Sidebar flat item + Tabs inside /account page"
+      "9D":
+        title: "Auth Forms decision (login/signup)"
+        status: completed
+        note: "Keep custom logic, login-02 + signup-02 as layout reference"
+      "9E":
+        title: "Admin Layout decision"
+        status: completed
+        note: "Same sidebar, admin items conditional by role"
+      "9F":
+        title: "Route Restructure decision"
+        status: completed
+        note: "Rename /protected to /portal"
+      "9G":
+        title: "User Management Table decision"
+        status: completed
+        note: "Existing DataTable + column definitions"
+      "9H":
+        title: "Audit Log Viewer decision"
+        status: pending-decision
+        note: "Research complete. User needs to review Pattern A (DataTable + expandable rows)."
+      "9I":
+        title: "Admin Settings Layout decision"
+        status: pending-decision
+        note: "Recommended: Tabs (same pattern as Account Settings)"
+      "9J":
+        title: "Admin Settings Tab Structure decision"
+        status: pending-decision
+        note: "Recommended: 5 tabs (General, Security, Notifications, Roles/Permissions, Danger Zone)"
+      "9K":
+        title: "Admin Settings New Installs decision"
+        status: pending-decision
+        note: "Recommended: radio-group + slider (2 components)"
+      "9L":
+        title: "Admin Settings Composition Patterns decision"
+        status: pending-decision
+        note: "Recommended: PermissionMatrix, DangerZoneAction, ConfirmDestructiveDialog"
+      "9M":
+        title: "Auth Forms deferred pages research"
+        status: deferred
+        note: "Research blocks for forgot-password, update-password, sign-up-success, error pages"
     parallel_groups:
-      - group_id: "A-build"
-        tasks: ["10A", "11A", "12A"]
+      - group_id: "A-shell"
+        tasks: ["10A", "10B", "10C", "10D", "10E", "10F"]
+        execution: sequential
+        rationale: "Portal shell components depend on each other in sequence (install > layout > sidebar > nav-user > header > nav items)"
+      - group_id: "A-auth-forms"
+        tasks: ["10G", "10H", "10I", "10J", "10K", "10L"]
         execution: parallel
         isolation: worktree
-        rationale: "Header, Account UI, and Redirect have disjoint files and all depend only on 9A approval"
+        depends_on_group: null
+        rationale: "Each auth page is independent. Can run all 6 in parallel. No dependency on portal shell."
+      - group_id: "A-account"
+        tasks: ["11A", "11B", "11C", "11D", "11E", "11F"]
+        execution: sequential
+        depends_on_group: "A-shell"
+        rationale: "Account settings needs sidebar layout from A-shell. Tabs restructure is sequential (layout first, then migrate each section)."
+      - group_id: "A-routes"
+        tasks: ["12A", "12B", "12C"]
+        execution: sequential
+        depends_on_group: "A-shell"
+        rationale: "Route rename needs portal shell in place. Steps are sequential (rename > redirect logic > proxy update)."
       - group_id: "A-gate"
         tasks: ["13A"]
         execution: sequential
-        depends_on_group: "A-build"
+        depends_on_group: ["A-auth-forms", "A-account", "A-routes"]
         rationale: "QA gate requires all UI built"
       - group_id: "A-fix"
         tasks: ["14A"]
         execution: sequential
         depends_on_group: "A-gate"
         rationale: "Fix findings from QA"
+
+  # --- Phase 10: Portal Shell + Auth Layout ---
   - id: "10"
-    title: "Phase 10: Header + User Menu UI"
+    title: "Phase 10: Portal Shell + Auth Layout"
     status: not-started
+    note: "Split into 12 atomic tasks: 6 for portal shell (sequential), 6 for auth page layouts (parallel)."
+    tasks:
+      "10A":
+        title: "Install dashboard-01 block"
+        status: not-started
+        agent: builder
+        description: "Run pnpm dlx shadcn@latest add dashboard-01. Verify files created. Do NOT ship demo page; extract patterns only."
+        verification: "dashboard-01 files exist in components/. Build passes."
+      "10B":
+        title: "Create (app) route group with sidebar layout"
+        status: not-started
+        agent: builder
+        description: "Create app/(app)/layout.tsx with SidebarProvider + SidebarInset from dashboard-01 patterns. Move /protected content under /portal."
+        verification: "app/(app)/layout.tsx exists. /portal renders with sidebar shell."
+      "10C":
+        title: "Extract AppSidebar component"
+        status: not-started
+        agent: builder
+        description: "Create components/app-sidebar.tsx from dashboard-01 sidebar patterns. Include SidebarHeader, SidebarContent, SidebarFooter structure."
+        verification: "AppSidebar renders in (app) layout. Sidebar opens/closes."
+      "10D":
+        title: "Wire nav-user with Supabase auth"
+        status: not-started
+        agent: builder
+        description: "Adapt nav-user.tsx to read user from Supabase auth (avatar, display_name, email). Wire logout action. Use existing UserAvatar component."
+        verification: "Nav-user shows real user data. Logout works."
+      "10E":
+        title: "Create SiteHeader component"
+        status: not-started
+        agent: builder
+        description: "Extract SiteHeader from dashboard-01 patterns. Include SidebarTrigger + Separator + Breadcrumb."
+        verification: "Header renders above page content. SidebarTrigger toggles sidebar."
+      "10F":
+        title: "Configure sidebar nav items"
+        status: not-started
+        agent: builder
+        description: "Add nav items: Portal (/portal), Account (/account). Admin section (Users, Audit Log, Settings) conditional on role=admin/owner. Use SidebarGroup + SidebarMenuItem."
+        verification: "Regular user sees Portal + Account. Admin sees admin section too."
+      "10G":
+        title: "Login page - apply login-02 split layout"
+        status: not-started
+        agent: ui-builder
+        description: "Install login-02 as reference. Apply split layout (image + form) to /login. Keep ALL existing auth logic untouched. Layout only."
+        verification: "Login page has split layout. signInWithPassword still works. Error states work."
+      "10H":
+        title: "Sign-up page - apply signup-02 split layout"
+        status: not-started
+        agent: ui-builder
+        description: "Install signup-02 as reference. Apply split layout to /sign-up. Keep ALL existing auth logic untouched. Layout only."
+        verification: "Sign-up page has split layout. signUp still works. Error states work."
+      "10I":
+        title: "Forgot-password page layout"
+        status: not-started
+        agent: ui-builder
+        depends_on: "9M"
+        description: "Apply split layout to /forgot-password. Research block first (9M). Keep resetPasswordForEmail logic untouched."
+        verification: "Forgot-password has consistent layout. resetPasswordForEmail works."
+      "10J":
+        title: "Update-password page layout"
+        status: not-started
+        agent: ui-builder
+        depends_on: "9M"
+        description: "Apply split layout to /update-password. Research block first (9M). Keep updateUser({password}) logic untouched."
+        verification: "Update-password has consistent layout. Password update works."
+      "10K":
+        title: "Sign-up-success page layout"
+        status: not-started
+        agent: ui-builder
+        depends_on: "9M"
+        description: "Apply split layout to /sign-up-success. Research confirmation/success page blocks first (9M)."
+        verification: "Sign-up-success page has polished layout."
+      "10L":
+        title: "Error page layout"
+        status: not-started
+        agent: ui-builder
+        depends_on: "9M"
+        description: "Apply split layout to /error. Research error page blocks first (9M)."
+        verification: "Error page has polished layout with recovery guidance."
+
+  # --- Phase 11: Account Settings Tabs UI ---
   - id: "11"
-    title: "Phase 11: Account Settings Page UI"
+    title: "Phase 11: Account Settings Tabs UI"
     status: not-started
+    note: "Split into 6 atomic tasks. Sequential: layout first, then migrate each section into its tab."
+    tasks:
+      "11A":
+        title: "Restructure /account with Tabs layout"
+        status: not-started
+        agent: ui-builder
+        description: "Replace current stacked sections with Tabs component (Profile, Security, Sessions, Danger Zone). Create tab container and routing structure."
+        verification: "Account page shows 4 tabs. Clicking each shows correct content area."
+      "11B":
+        title: "Migrate profile-form into Profile tab"
+        status: not-started
+        agent: builder
+        description: "Move profile-form.tsx content into Profile tab panel. Preserve all form logic and UserAvatar integration."
+        verification: "Profile tab shows avatar + name + email form. Form submission works."
+      "11C":
+        title: "Migrate password + email forms into Security tab"
+        status: not-started
+        agent: builder
+        description: "Move password-form.tsx and email-change-form.tsx into Security tab panel. Preserve all auth logic."
+        verification: "Security tab shows both forms. Password change and email change work."
+      "11D":
+        title: "Migrate sessions-list into Sessions tab"
+        status: not-started
+        agent: builder
+        description: "Move sessions-list.tsx into Sessions tab panel. Preserve session display and revocation logic."
+        verification: "Sessions tab shows active sessions. Session revocation works."
+      "11E":
+        title: "Migrate danger-zone into Danger Zone tab"
+        status: not-started
+        agent: builder
+        description: "Move danger-zone.tsx into Danger Zone tab panel. Preserve deactivation logic and confirmation dialog."
+        verification: "Danger Zone tab shows deactivation options with confirmation."
+      "11F":
+        title: "Wire tab deep-linking via URL search params"
+        status: not-started
+        agent: builder
+        description: "Sync active tab with ?tab= search param. Direct links like /account?tab=security work. Default to Profile tab."
+        verification: "/account?tab=security opens Security tab directly. Tab changes update URL."
+
+  # --- Phase 12: Route Restructure + Redirect ---
   - id: "12"
-    title: "Phase 12: Role-Based Redirect Post-Login"
+    title: "Phase 12: Route Restructure + Redirect"
     status: not-started
+    note: "Split into 3 atomic tasks. Sequential dependency."
+    tasks:
+      "12A":
+        title: "Rename /protected to /portal"
+        status: not-started
+        agent: builder
+        description: "Rename app/(app)/protected/ to app/(app)/portal/. Update all internal links and references. Grep for '/protected' across codebase."
+        verification: "/portal renders. No references to /protected remain (grep clean)."
+      "12B":
+        title: "Create role-based redirect logic in auth callback"
+        status: not-started
+        agent: builder
+        description: "After login, redirect admin/owner to /portal (or /admin/users if first login). Regular users to /portal. Use user role from profiles table."
+        verification: "Admin login redirects correctly. Regular user login redirects to /portal."
+      "12C":
+        title: "Update proxy.ts PUBLIC_ROUTES"
+        status: not-started
+        agent: builder
+        description: "Update PUBLIC_ROUTES array in lib/supabase/proxy.ts. Remove /protected references. Add /portal as authenticated (not public). Verify all auth routes still public."
+        verification: "Unauthenticated access to /portal redirects to /login. Public routes still accessible."
+
+  # --- Phase 13: Human QA Gate 1 ---
   - id: "13"
     title: "Phase 13: Human QA Gate 1"
     status: not-started
     note: "Manual QA session. No commit produced."
+    tasks:
+      "13A":
+        title: "Manual QA session"
+        status: not-started
+        description: "Test all UI changes: portal shell, auth pages, account tabs, route redirects. Both light and dark mode. Mobile and desktop."
+
+  # --- Phase 14: Fix QA Findings ---
   - id: "14"
     title: "Phase 14: Fix QA Findings"
     status: not-started
+    tasks:
+      "14A":
+        title: "Fix QA findings"
+        status: not-started
+        note: "Tasks defined dynamically after QA gate."
 
   # === Band B: Developer Foundation (phases 15-16, NEW) ===
   - id: "15"
