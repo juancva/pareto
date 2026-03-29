@@ -1,11 +1,17 @@
 plan: blueprint-master
 plan_file: agent-os/specs/blueprint-master/plan.md
-version: 2
+version: 4
 created_at: "2026-03-14"
-updated_at: "2026-03-17"
-last_synced: "2026-03-23T19:01:07Z"
+updated_at: "2026-03-28"
+last_synced: "2026-03-29T00:56:00Z"
+
+# Reorder v4 (2026-03-28): UI earlier, E2E before platform features.
+# After 1D: Account/Header UI + Email in parallel, QA gate, Admin UI.
+# 6F (E2E) + 8C (AI Testing) moved before platform phases (6A-6E).
+# Task IDs renamed to match new phase numbering.
 
 phases:
+  # === COMPLETED ===
   - id: phase-0
     title: "Phase 0 — Dev Infrastructure"
     status: completed
@@ -21,50 +27,78 @@ phases:
     title: "Phase 1C — Essential User Experience"
     status: completed
     completed_at: "2026-03-16"
+
+  # === NEXT: Backend foundation ===
   - id: phase-1d
     title: "Phase 1D — Admin + Audit"
     status: not-started
-  - id: phase-1e
-    title: "Phase 1E — Developer Setup Wizard"
+
+  # === UI + Email (parallel after 1D) ===
+  - id: phase-4a-ui
+    title: "Phase 4A — Account/Header UI (Design-First)"
     status: not-started
+    note: "Can run in parallel with Phase 2. Design research starts immediately after 1D."
   - id: phase-2a
-    title: "Phase 2A — Email + Notifications"
+    title: "Phase 2 — Email + Notifications"
     status: not-started
-  - id: phase-2b
-    title: "Phase 2B — Content Management"
+    note: "Parallel with 4A-UI. Resend templates, in-app notifications, realtime app settings."
+
+  # === QA gate (after UI + Email) ===
+  - id: phase-3-qa
+    title: "Phase 3 — Human QA (Phases 0-2 + UI)"
     status: not-started
-  - id: phase-2c
-    title: "Phase 2C — UX Polish"
+    note: "First full QA session. Tests all flows built so far."
+
+  # === Admin UI (after QA findings) ===
+  - id: phase-4b-admin-ui
+    title: "Phase 4B — Admin UI (Design-First)"
     status: not-started
-  - id: phase-2d
-    title: "Phase 2D — Data I/O"
+    note: "Admin portal: user management, settings, audit logs. Wired to 1D RPCs."
+
+  # === Content + Polish + Data ===
+  - id: phase-5a
+    title: "Phase 5A — Content Management"
     status: not-started
-  - id: phase-3a
-    title: "Phase 3A — Platform Infrastructure"
+  - id: phase-5b
+    title: "Phase 5B — UX Polish"
     status: not-started
-  - id: phase-3b
-    title: "Phase 3B — Auth Extensions"
+  - id: phase-5c
+    title: "Phase 5C — Data I/O"
     status: not-started
-  - id: phase-3c
-    title: "Phase 3C — Communication Features"
+
+  # === Testing (before platform features) ===
+  - id: phase-6f
+    title: "Phase 6F — E2E Testing (Playwright)"
     status: not-started
-  - id: phase-3d
-    title: "Phase 3D — UI Library + Widgets"
+    note: "Standalone. Depends on 1B-1 (Vitest setup)."
+  - id: phase-8c
+    title: "Phase 8C — AI-Assisted Testing"
     status: not-started
-  - id: phase-3e
-    title: "Phase 3E — Integrations"
+    note: "Builds on Playwright (6F). Sequential after 6F."
+
+  # === Platform + Auth + Communication ===
+  - id: phase-6a
+    title: "Phase 6A — Platform Infrastructure"
     status: not-started
-  - id: phase-4a
-    title: "Phase 4A — Stripe + Payments"
+  - id: phase-6b
+    title: "Phase 6B — Auth Extensions"
     status: not-started
-  - id: phase-4b
-    title: "Phase 4B — AI Features"
+  - id: phase-6c
+    title: "Phase 6C — Communication Features"
     status: not-started
-  - id: phase-3f
-    title: "Phase 3F — E2E Testing"
+  - id: phase-6d
+    title: "Phase 6D — UI Library + Widgets"
     status: not-started
-  - id: phase-4c
-    title: "Phase 4C — AI-Assisted Testing"
+  - id: phase-6e
+    title: "Phase 6E — Integrations"
+    status: not-started
+
+  # === Payments + AI ===
+  - id: phase-7a
+    title: "Phase 7A — Stripe + Payments"
+    status: not-started
+  - id: phase-7b
+    title: "Phase 7B — AI Features"
     status: not-started
 
 tasks:
@@ -142,7 +176,7 @@ tasks:
     layer: full-stack
     completed_at: "2026-03-15"
 
-  # === Phase 1B — Vitest + Logging + Route Guards ===
+  # === Phase 1B — Vitest + Logging + Route Guards (completed) ===
   "1B-1":
     title: "Vitest Setup + Test Utilities"
     phase: phase-1b
@@ -172,7 +206,7 @@ tasks:
     layer: infrastructure
     completed_at: "2026-03-15"
 
-  # === Phase 1C — Essential User Experience ===
+  # === Phase 1C — Essential User Experience (completed) ===
   "1C-1":
     title: "Account Page"
     phase: phase-1c
@@ -355,7 +389,40 @@ tasks:
     agent: test-writer
     layer: infrastructure
 
-  # === Phase 2A — Email + Notifications ===
+  # === Phase 4A — Account/Header UI (Design-First) ===
+  "4A-UI-1":
+    title: "Design Research (Account/Header UI)"
+    phase: phase-4a-ui
+    status: not-started
+    agent: ui-component-researcher
+    layer: frontend
+    description: "Search shadcn/ui, Supabase UI, and registries for account settings and header/navigation components."
+  "4A-UI-2":
+    title: "Mockup + Approval (Account/Header UI)"
+    phase: phase-4a-ui
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+    description: "Present box-drawing mockup for account page redesign and header with user menu. Wait for approval."
+    depends_on: ["4A-UI-1"]
+  "4A-UI-3":
+    title: "Implement Account/Header UI"
+    phase: phase-4a-ui
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+    description: "Build approved UI using design system components. Account settings layout, header with avatar/menu, navigation."
+    depends_on: ["4A-UI-2"]
+  "4A-UI-4":
+    title: "Role-Based Redirect Post-Login"
+    phase: phase-4a-ui
+    status: not-started
+    agent: builder
+    layer: backend
+    description: "Redirect users to role-appropriate page after login (admin to admin portal, regular user to dashboard)."
+    depends_on: ["4A-UI-3"]
+
+  # === Phase 2 — Email + Notifications ===
   "2A-1":
     title: "Email Templates + Resend"
     phase: phase-2a
@@ -381,284 +448,342 @@ tasks:
     agent: test-writer
     layer: infrastructure
 
-  # === Phase 2B — Content Management ===
-  "2B-1":
+  # === Phase 3 — Human QA ===
+  "3-QA-1":
+    title: "Human QA Session (Phases 0 to 4A + Email)"
+    phase: phase-3-qa
+    status: not-started
+    agent: manual
+    layer: infrastructure
+    description: "Full QA session testing all flows built so far. Use /generate-qa-tests + /visual-qa."
+  "3-QA-2":
+    title: "Fix QA Findings"
+    phase: phase-3-qa
+    status: not-started
+    agent: builder
+    layer: full-stack
+    description: "Fix bugs and issues found during QA session."
+    depends_on: ["3-QA-1"]
+  "3-QA-3":
+    title: "Client Testing Instructions"
+    phase: phase-3-qa
+    status: not-started
+    agent: manual
+    layer: infrastructure
+    description: "Generate client-facing testing instructions using /client-testing-instructions."
+    depends_on: ["3-QA-2"]
+
+  # === Phase 4B — Admin UI (Design-First) ===
+  "4B-UI-1":
+    title: "Design Research (Admin Portal UI)"
+    phase: phase-4b-admin-ui
+    status: not-started
+    agent: ui-component-researcher
+    layer: frontend
+    description: "Search for admin dashboard, data table, and user management components."
+    depends_on: ["1D-1"]
+  "4B-UI-2":
+    title: "Mockup + Approval (Admin Portal UI)"
+    phase: phase-4b-admin-ui
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+    description: "Present box-drawing mockup for admin portal: user list, audit log viewer, settings. Wait for approval."
+    depends_on: ["4B-UI-1"]
+  "4B-UI-3":
+    title: "Implement Admin Portal UI"
+    phase: phase-4b-admin-ui
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+    description: "Build admin portal wired to 1D RPCs: user management, audit logs, org settings."
+    depends_on: ["4B-UI-2", "3-QA-2"]
+  "4B-UI-4":
+    title: "Tests for Admin UI"
+    phase: phase-4b-admin-ui
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+    depends_on: ["4B-UI-3"]
+
+  # === Phase 5A — Content Management ===
+  "5A-1":
     title: "File Uploads (Supabase Storage)"
-    phase: phase-2b
+    phase: phase-5a
     status: not-started
     agent: builder
     layer: full-stack
-  "2B-2":
+  "5A-2":
     title: "Image Optimization"
-    phase: phase-2b
+    phase: phase-5a
     status: not-started
     agent: builder
     layer: full-stack
-  "2B-3":
+  "5A-3":
     title: "Search (Postgres FTS)"
-    phase: phase-2b
+    phase: phase-5a
     status: not-started
     agent: supabase-specialist
     layer: full-stack
-  "2B-4":
-    title: "Tests for Phase 2B"
-    phase: phase-2b
+  "5A-4":
+    title: "Tests for Phase 5A"
+    phase: phase-5a
     status: not-started
     agent: test-writer
     layer: infrastructure
 
-  # === Phase 2C — UX Polish ===
-  "2C-1":
+  # === Phase 5B — UX Polish ===
+  "5B-1":
     title: "Onboarding Wizard"
-    phase: phase-2c
+    phase: phase-5b
     status: not-started
     agent: ui-builder
     layer: frontend
-  "2C-2":
+  "5B-2":
     title: "Auth UI Popup/Modal"
-    phase: phase-2c
+    phase: phase-5b
     status: not-started
     agent: ui-builder
     layer: frontend
-  "2C-3":
+  "5B-3":
     title: "Cookie Consent Banner"
-    phase: phase-2c
+    phase: phase-5b
     status: not-started
     agent: builder
     layer: frontend
-  "2C-4":
+  "5B-4":
     title: "Legal Pages (Privacy Policy + Terms of Service)"
-    phase: phase-2c
+    phase: phase-5b
     status: not-started
     agent: builder
     layer: full-stack
 
-  # === Phase 2D — Data I/O ===
-  "2D-1":
+  # === Phase 5C — Data I/O ===
+  "5C-1":
     title: "Data Export (CSV + PDF)"
-    phase: phase-2d
+    phase: phase-5c
     status: not-started
     agent: builder
     layer: full-stack
-  "2D-2":
+  "5C-2":
     title: "CSV Import"
-    phase: phase-2d
+    phase: phase-5c
     status: not-started
     agent: builder
     layer: frontend
-  "2D-3":
+  "5C-3":
     title: "Rich Text Editor (Tiptap)"
-    phase: phase-2d
+    phase: phase-5c
     status: not-started
     agent: ui-builder
     layer: frontend
-  "2D-4":
-    title: "Tests for Phase 2D"
-    phase: phase-2d
+  "5C-4":
+    title: "Tests for Phase 5C"
+    phase: phase-5c
     status: not-started
     agent: test-writer
     layer: infrastructure
 
-  # === Phase 3A — Platform Infrastructure ===
-  "3A-1":
+  # === Phase 6F — E2E Testing (Playwright) ===
+  "6F-1":
+    title: "Vercel agent-browser Setup + Critical Flow E2E"
+    phase: phase-6f
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+  "6F-2":
+    title: "Playwright Setup + CI Integration"
+    phase: phase-6f
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+
+  # === Phase 8C — AI-Assisted Testing ===
+  "8C-1":
+    title: "TestSprite Integration for Autonomous Regression"
+    phase: phase-8c
+    status: not-started
+    agent: test-writer
+    layer: infrastructure
+
+  # === Phase 6A — Platform Infrastructure ===
+  "6A-1":
     title: "Invitation System"
-    phase: phase-3a
+    phase: phase-6a
     status: not-started
     agent: builder
     layer: full-stack
-  "3A-2":
+  "6A-2":
     title: "Background Jobs (pg_cron + Queues)"
-    phase: phase-3a
+    phase: phase-6a
     status: not-started
     agent: supabase-specialist
     layer: database
-  "3A-3":
+  "6A-3":
     title: "Webhooks Outgoing"
-    phase: phase-3a
+    phase: phase-6a
     status: not-started
     agent: builder
     layer: full-stack
-  "3A-4":
+  "6A-4":
     title: "Dynamic Navigation from DB"
-    phase: phase-3a
+    phase: phase-6a
     status: not-started
     agent: builder
     layer: full-stack
-  "3A-5":
-    title: "Tests for Phase 3A"
-    phase: phase-3a
+  "6A-5":
+    title: "Tests for Phase 6A"
+    phase: phase-6a
     status: not-started
     agent: test-writer
     layer: infrastructure
 
-  # === Phase 3B — Auth Extensions ===
-  "3B-1":
+  # === Phase 6B — Auth Extensions ===
+  "6B-1":
     title: "OAuth Apple"
-    phase: phase-3b
+    phase: phase-6b
     status: not-started
     agent: supabase-specialist
     layer: full-stack
-  "3B-2":
+  "6B-2":
     title: "Auth Enhancements (Magic Link)"
-    phase: phase-3b
+    phase: phase-6b
     status: not-started
     agent: supabase-specialist
     layer: full-stack
-  "3B-3":
+  "6B-3":
     title: "GitHub OAuth"
-    phase: phase-3b
+    phase: phase-6b
     status: not-started
     agent: supabase-specialist
     layer: full-stack
-  "3B-4":
+  "6B-4":
     title: "Impersonation"
-    phase: phase-3b
+    phase: phase-6b
     status: not-started
     agent: supabase-specialist
     layer: full-stack
-  "3B-5":
-    title: "Tests for Phase 3B"
-    phase: phase-3b
+  "6B-5":
+    title: "Tests for Phase 6B"
+    phase: phase-6b
     status: not-started
     agent: test-writer
     layer: infrastructure
 
-  # === Phase 3C — Communication Features ===
-  "3C-1":
+  # === Phase 6C — Communication Features ===
+  "6C-1":
     title: "Chat (Supabase Realtime)"
-    phase: phase-3c
+    phase: phase-6c
     status: not-started
     agent: builder
     layer: full-stack
-  "3C-2":
+  "6C-2":
     title: "Comments/Threads"
-    phase: phase-3c
+    phase: phase-6c
     status: not-started
     agent: builder
     layer: full-stack
-  "3C-3":
+  "6C-3":
     title: "i18n (next-intl)"
-    phase: phase-3c
+    phase: phase-6c
     status: not-started
     agent: nextjs-specialist
     layer: frontend
-  "3C-4":
-    title: "Tests for Phase 3C"
-    phase: phase-3c
+  "6C-4":
+    title: "Tests for Phase 6C"
+    phase: phase-6c
     status: not-started
     agent: test-writer
     layer: infrastructure
 
-  # === Phase 3D — UI Library + Widgets ===
-  "3D-1":
+  # === Phase 6D — UI Library + Widgets ===
+  "6D-1":
     title: "Marketing Blocks Library"
-    phase: phase-3d
+    phase: phase-6d
     status: not-started
     agent: ui-builder
     layer: frontend
-  "3D-2":
+  "6D-2":
     title: "Dashboard Widgets"
-    phase: phase-3d
+    phase: phase-6d
     status: not-started
     agent: ui-builder
     layer: frontend
-  "3D-3":
+  "6D-3":
     title: "Calendar/Scheduling"
-    phase: phase-3d
+    phase: phase-6d
     status: not-started
     agent: ui-builder
     layer: frontend
-  "3D-4":
+  "6D-4":
     title: "Form Builder"
-    phase: phase-3d
+    phase: phase-6d
     status: not-started
     agent: builder
     layer: full-stack
-  "3D-5":
+  "6D-5":
     title: "Drag and Drop Patterns"
-    phase: phase-3d
+    phase: phase-6d
     status: not-started
     agent: ui-builder
     layer: frontend
-  "3D-6":
+  "6D-6":
     title: "Reviews + Ratings"
-    phase: phase-3d
+    phase: phase-6d
     status: not-started
     agent: builder
     layer: full-stack
-  "3D-7":
+  "6D-7":
     title: "Address Autocomplete"
-    phase: phase-3d
+    phase: phase-6d
     status: not-started
     agent: builder
     layer: frontend
 
-  # === Phase 3E — Integrations ===
-  "3E-1":
+  # === Phase 6E — Integrations ===
+  "6E-1":
     title: "API Keys Management"
-    phase: phase-3e
+    phase: phase-6e
     status: not-started
     agent: builder
     layer: full-stack
-  "3E-2":
+  "6E-2":
     title: "SMS Add-on Guide"
-    phase: phase-3e
+    phase: phase-6e
     status: not-started
     agent: doc-manager
     layer: infrastructure
-  "3E-3":
+  "6E-3":
     title: "User Location Add-on Guide"
-    phase: phase-3e
+    phase: phase-6e
     status: not-started
     agent: doc-manager
     layer: infrastructure
 
-  # === Phase 4A — Stripe + Payments ===
-  "4A-1":
+  # === Phase 7A — Stripe + Payments ===
+  "7A-1":
     title: "Stripe Integration"
-    phase: phase-4a
+    phase: phase-7a
     status: not-started
     agent: stripe-specialist
     layer: full-stack
-  "4A-2":
+  "7A-2":
     title: "Tests for Stripe"
-    phase: phase-4a
+    phase: phase-7a
     status: not-started
     agent: test-writer
     layer: infrastructure
 
-  # === Phase 4B — AI Features ===
-  "4B-1":
+  # === Phase 7B — AI Features ===
+  "7B-1":
     title: "AI Features (Vercel AI SDK + OpenRouter)"
-    phase: phase-4b
+    phase: phase-7b
     status: not-started
     agent: ai-specialist
     layer: full-stack
-  "4B-2":
+  "7B-2":
     title: "Tests for AI Features"
-    phase: phase-4b
-    status: not-started
-    agent: test-writer
-    layer: infrastructure
-
-  # === Phase 3F — E2E Testing ===
-  "3F-1":
-    title: "Vercel agent-browser Setup + Critical Flow E2E"
-    phase: phase-3f
-    status: not-started
-    agent: test-writer
-    layer: infrastructure
-  "3F-2":
-    title: "Playwright Setup + CI Integration"
-    phase: phase-3f
-    status: not-started
-    agent: test-writer
-    layer: infrastructure
-
-  # === Phase 4C — AI-Assisted Testing ===
-  "4C-1":
-    title: "TestSprite Integration for Autonomous Regression"
-    phase: phase-4c
+    phase: phase-7b
     status: not-started
     agent: test-writer
     layer: infrastructure
@@ -668,184 +793,97 @@ sync:
   mcp: linear-personal
   workspace: pko
   project_id: "809f7861-883b-4058-80db-f85163c5c1bd"
-  project_url: "https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7"
-  last_synced: "2026-03-23T19:01:07Z"
-  needs_resync: false
-
-  milestones:
-    phase-0:
-      id: "a56c0725-6d72-4ec6-b85f-5f1d9f8e705a"
-      name: "Phase 0 — Dev Infrastructure"
-    phase-1a:
-      id: "fe7b5fa4-11b7-49d2-8f25-15a908b2bf9e"
-      name: "Phase 1A — Schema Foundation"
-    phase-1b:
-      id: "75b05628-27b7-49b7-8a38-7fcc8dc0abd2"
-      name: "Phase 1B — Vitest + Logging + Route Guards"
-    phase-1c:
-      id: "67b75b91-4c9c-4dbe-80a9-9abf4be33a52"
-      name: "Phase 1C — Essential User Experience"
-    phase-1d:
-      id: "501ff5c5-97e3-45ad-a4fe-b949c112208b"
-      name: "Phase 1D — Admin + Audit"
-    phase-2a:
-      id: "bdacad9f-901b-423e-b470-cf2161d15e0a"
-      name: "Phase 2A — Email + Notifications"
-    phase-2b:
-      id: "79349256-3cb3-4f75-84b7-9ff498baf157"
-      name: "Phase 2B — Content Management"
-    phase-2c:
-      id: "99720a8b-d1a3-4bdf-bf8d-0955155a644c"
-      name: "Phase 2C — UX Polish"
-    phase-2d:
-      id: "09a7a308-a75a-488a-b321-943ebed4dc16"
-      name: "Phase 2D — Data I/O"
-    phase-3a:
-      id: "b697e102-e87c-4446-b58b-687281dafb58"
-      name: "Phase 3A — Platform Infrastructure"
-    phase-3b:
-      id: "4ae8b2d9-0c35-43fb-84f1-ded40831c616"
-      name: "Phase 3B — Auth Extensions"
-    phase-3c:
-      id: "1706e8a0-f392-4200-8150-8aac93a0d772"
-      name: "Phase 3C — Communication Features"
-    phase-3d:
-      id: "4353261f-8e66-4d01-bae9-bd0d80d9da7d"
-      name: "Phase 3D — UI Library + Widgets"
-    phase-3e:
-      id: "05eaeb40-bcfd-4470-8b62-3d46243de35c"
-      name: "Phase 3E — Integrations"
-    phase-4a:
-      id: "552ce4b4-d0ed-435e-bc2e-55e7f180ba5b"
-      name: "Phase 4A — Stripe + Payments"
-    phase-4b:
-      id: "9a2b1724-a6f7-4552-b43c-2238ff9550b1"
-      name: "Phase 4B — AI Features"
-    phase-3f:
-      id: "094dfbc9-4f8b-48d2-82ef-351a63d026d6"
-      name: "Phase 3F — E2E Testing"
-    phase-4c:
-      id: "15bd4ffa-c349-47ea-913f-5639bbbd29b8"
-      name: "Phase 4C — AI-Assisted Testing"
-
   items:
-    # Phase 0
-    "0-1": { linear_id: PKO-5, last_pushed_status: completed }
-    "0-2": { linear_id: PKO-6, last_pushed_status: completed }
-    "0-3": { linear_id: PKO-7, last_pushed_status: completed }
-    "0-4": { linear_id: PKO-8, last_pushed_status: completed }
-    # Phase 1A
-    "1A-1": { linear_id: PKO-9, last_pushed_status: completed }
-    "1A-2": { linear_id: PKO-10, last_pushed_status: completed }
-    "1A-3": { linear_id: PKO-11, last_pushed_status: completed }
-    "1A-4": { linear_id: PKO-12, last_pushed_status: completed }
-    "1A-5": { linear_id: PKO-13, last_pushed_status: completed }
-    "1A-6": { linear_id: PKO-14, last_pushed_status: completed }
-    # Phase 1B
-    "1B-1": { linear_id: PKO-15, last_pushed_status: completed }
-    "1B-2": { linear_id: PKO-16, last_pushed_status: completed }
-    "1B-3": { linear_id: PKO-17, last_pushed_status: completed }
-    "1B-4": { linear_id: PKO-18, last_pushed_status: completed }
-    # Phase 1C
-    "1C-1": { linear_id: PKO-19, last_pushed_status: ready-for-qa }
-    "1C-1.1": { linear_id: PKO-75, last_pushed_status: completed }
-    "1C-1.2": { linear_id: PKO-76, last_pushed_status: completed }
-    "1C-1.3": { linear_id: PKO-79, last_pushed_status: completed }
-    "1C-1.4": { linear_id: PKO-80, last_pushed_status: completed }
-    "1C-1.5": { linear_id: PKO-81, last_pushed_status: completed }
-    "1C-1.6": { linear_id: PKO-82, last_pushed_status: completed }
-    "1C-1.7": { linear_id: PKO-83, last_pushed_status: completed }
-    "1C-2": { linear_id: PKO-22, last_pushed_status: ready-for-qa }
-    "1C-2.1": { linear_id: PKO-77, last_pushed_status: completed }
-    "1C-2.2": { linear_id: PKO-78, last_pushed_status: completed }
-    "1C-2.3": { linear_id: PKO-84, last_pushed_status: completed }
-    "1C-2.4": { linear_id: PKO-85, last_pushed_status: completed }
-    "1C-4": { linear_id: PKO-68, last_pushed_status: ready-for-qa }
-    "1C-4.1": { linear_id: PKO-86, last_pushed_status: completed }
-    "1C-4.2": { linear_id: PKO-87, last_pushed_status: completed }
-    "1C-4.3": { linear_id: PKO-88, last_pushed_status: completed }
-    "1C-3": { linear_id: PKO-24, last_pushed_status: ready-for-qa }
-    "1C-3.1": { linear_id: PKO-89, last_pushed_status: completed }
-    "1C-3.2": { linear_id: PKO-90, last_pushed_status: completed }
-    "1C-3.3": { linear_id: PKO-91, last_pushed_status: completed }
-    # Phase 1D
-    "1D-1": { linear_id: PKO-21, last_pushed_status: not-started }
-    "1D-1.1": { linear_id: PKO-92, last_pushed_status: not-started }
-    "1D-2": { linear_id: PKO-23, last_pushed_status: not-started }
-    "1D-2.1": { linear_id: PKO-129, last_pushed_status: not-started }
-    "1D-2.2": { linear_id: PKO-130, last_pushed_status: not-started }
-    "1D-2.3": { linear_id: PKO-131, last_pushed_status: not-started }
-    "1D-2.4": { linear_id: PKO-132, last_pushed_status: not-started }
-    "1D-2.5": { linear_id: PKO-133, last_pushed_status: not-started }
-    "1D-2.6": { linear_id: PKO-134, last_pushed_status: not-started }
-    "1D-2.7": { linear_id: PKO-135, last_pushed_status: not-started }
-    "1D-2.8": { linear_id: PKO-136, last_pushed_status: not-started }
-    "1D-3": { linear_id: PKO-64, last_pushed_status: not-started }
-    # Phase 2A
-    "2A-1": { linear_id: PKO-20, last_pushed_status: not-started }
-    "2A-2": { linear_id: PKO-28, last_pushed_status: not-started }
-    "2A-4": { linear_id: PKO-69, last_pushed_status: not-started }
-    "2A-3": { linear_id: PKO-32, last_pushed_status: not-started }
-    # Phase 2B
-    "2B-1": { linear_id: PKO-26, last_pushed_status: not-started }
-    "2B-2": { linear_id: PKO-36, last_pushed_status: not-started }
-    "2B-3": { linear_id: PKO-33, last_pushed_status: not-started }
-    "2B-4": { linear_id: PKO-27, last_pushed_status: not-started }
-    # Phase 2C
-    "2C-1": { linear_id: PKO-30, last_pushed_status: not-started }
-    "2C-2": { linear_id: PKO-29, last_pushed_status: not-started }
-    "2C-3": { linear_id: PKO-31, last_pushed_status: not-started }
-    "2C-4": { linear_id: PKO-70, last_pushed_status: not-started }
-    # Phase 2D
-    "2D-1": { linear_id: PKO-34, last_pushed_status: not-started }
-    "2D-2": { linear_id: PKO-35, last_pushed_status: not-started }
-    "2D-3": { linear_id: PKO-37, last_pushed_status: not-started }
-    "2D-4": { linear_id: PKO-38, last_pushed_status: not-started }
-    # Phase 3A
-    "3A-1": { linear_id: PKO-39, last_pushed_status: not-started }
-    "3A-2": { linear_id: PKO-40, last_pushed_status: not-started }
-    "3A-3": { linear_id: PKO-41, last_pushed_status: not-started }
-    "3A-4": { linear_id: PKO-62, last_pushed_status: not-started }
-    "3A-5": { linear_id: PKO-45, last_pushed_status: not-started }
-    # Phase 3B
-    "3B-1": { linear_id: PKO-43, last_pushed_status: not-started }
-    "3B-2": { linear_id: PKO-44, last_pushed_status: not-started }
-    "3B-3": { linear_id: PKO-60, last_pushed_status: not-started }
-    "3B-4": { linear_id: PKO-42, last_pushed_status: not-started }
-    "3B-5": { linear_id: PKO-65, last_pushed_status: not-started }
-    # Phase 3C
-    "3C-1": { linear_id: PKO-46, last_pushed_status: not-started }
-    "3C-2": { linear_id: PKO-49, last_pushed_status: not-started }
-    "3C-3": { linear_id: PKO-48, last_pushed_status: not-started }
-    "3C-4": { linear_id: PKO-50, last_pushed_status: not-started }
-    # Phase 3D
-    "3D-1": { linear_id: PKO-53, last_pushed_status: not-started }
-    "3D-2": { linear_id: PKO-54, last_pushed_status: not-started }
-    "3D-3": { linear_id: PKO-56, last_pushed_status: not-started }
-    "3D-4": { linear_id: PKO-57, last_pushed_status: not-started }
-    "3D-5": { linear_id: PKO-58, last_pushed_status: not-started }
-    "3D-6": { linear_id: PKO-55, last_pushed_status: not-started }
-    "3D-7": { linear_id: PKO-59, last_pushed_status: not-started }
-    "3D-8": { linear_id: PKO-63, last_pushed_status: not-started }
-    # Phase 3E
-    "3E-1": { linear_id: PKO-51, last_pushed_status: not-started }
-    "3E-2": { linear_id: PKO-52, last_pushed_status: not-started }
-    "3E-3": { linear_id: PKO-61, last_pushed_status: not-started }
-    # Phase 4A
-    "4A-1": { linear_id: PKO-25, last_pushed_status: not-started }
-    "4A-2": { linear_id: PKO-66, last_pushed_status: not-started }
-    # Phase 4B
-    "4B-1": { linear_id: PKO-47, last_pushed_status: not-started }
-    "4B-2": { linear_id: PKO-67, last_pushed_status: not-started }
-    # Phase 3F
-    "3F-1": { linear_id: PKO-72, last_pushed_status: not-started }
-    "3F-2": { linear_id: PKO-73, last_pushed_status: not-started }
-    # Phase 4C
-    "4C-1": { linear_id: PKO-74, last_pushed_status: not-started }
-
-  notes:
-    - "PKO-63 repurposed as 'Tests for Phase 3D' (task 3D-8 — not in original plan.md, added as 3D-8)"
-    - "2026-03-16: Full description refresh — all 91+ issues updated with rich descriptions from plan.md YAML task blocks"
-    - "2026-03-16: Migrated issues: flat map → items: with last_pushed_status per issue"
-    - "Milestone sort order in Linear needs manual reorder for 2C/2D/3B/3E (new milestones appended at end)"
-    - "2026-03-23: Created 8 sub-issues (PKO-129 to PKO-136) for task 1D-2 subtasks (1D-2.1 through 1D-2.8) under parent PKO-23"
+    # Phase 4A-UI (new)
+    "4A-UI-1": { external_id: "PKO-143", last_pushed_status: "not-started" }
+    "4A-UI-2": { external_id: "PKO-144", last_pushed_status: "not-started" }
+    "4A-UI-3": { external_id: "PKO-145", last_pushed_status: "not-started" }
+    "4A-UI-4": { external_id: "PKO-146", last_pushed_status: "not-started" }
+    # Phase 3-QA (new)
+    "3-QA-1": { external_id: "PKO-147", last_pushed_status: "not-started" }
+    "3-QA-2": { external_id: "PKO-148", last_pushed_status: "not-started" }
+    "3-QA-3": { external_id: "PKO-149", last_pushed_status: "not-started" }
+    # Phase 4B-Admin-UI (new)
+    "4B-UI-1": { external_id: "PKO-150", last_pushed_status: "not-started" }
+    "4B-UI-2": { external_id: "PKO-151", last_pushed_status: "not-started" }
+    "4B-UI-3": { external_id: "PKO-152", last_pushed_status: "not-started" }
+    "4B-UI-4": { external_id: "PKO-153", last_pushed_status: "not-started" }
+    # Existing tasks (mapped by title match from prior sync)
+    "0-1": { external_id: "PKO-5", last_pushed_status: "completed" }
+    "0-2": { external_id: "PKO-6", last_pushed_status: "completed" }
+    "0-3": { external_id: "PKO-7", last_pushed_status: "completed" }
+    "0-4": { external_id: "PKO-8", last_pushed_status: "completed" }
+    "1A-1": { external_id: "PKO-9", last_pushed_status: "completed" }
+    "1A-2": { external_id: "PKO-10", last_pushed_status: "completed" }
+    "1A-3": { external_id: "PKO-11", last_pushed_status: "completed" }
+    "1A-4": { external_id: "PKO-12", last_pushed_status: "completed" }
+    "1A-5": { external_id: "PKO-13", last_pushed_status: "completed" }
+    "1A-6": { external_id: "PKO-14", last_pushed_status: "completed" }
+    "1B-1": { external_id: "PKO-15", last_pushed_status: "completed" }
+    "1B-2": { external_id: "PKO-16", last_pushed_status: "completed" }
+    "1B-3": { external_id: "PKO-17", last_pushed_status: "completed" }
+    "1B-4": { external_id: "PKO-18", last_pushed_status: "completed" }
+    "1C-1": { external_id: "PKO-19", last_pushed_status: "ready-for-qa" }
+    "1C-2": { external_id: "PKO-22", last_pushed_status: "ready-for-qa" }
+    "1C-4": { external_id: "PKO-68", last_pushed_status: "ready-for-qa" }
+    "1C-3": { external_id: "PKO-24", last_pushed_status: "ready-for-qa" }
+    "1D-1": { external_id: "PKO-21", last_pushed_status: "not-started" }
+    "1D-2": { external_id: "PKO-23", last_pushed_status: "not-started" }
+    "1D-3": { external_id: "PKO-64", last_pushed_status: "not-started" }
+    "2A-1": { external_id: "PKO-20", last_pushed_status: "not-started" }
+    "2A-2": { external_id: "PKO-28", last_pushed_status: "not-started" }
+    "2A-4": { external_id: "PKO-69", last_pushed_status: "not-started" }
+    "2A-3": { external_id: "PKO-32", last_pushed_status: "not-started" }
+    "5A-1": { external_id: "PKO-26", last_pushed_status: "not-started" }
+    "5A-2": { external_id: "PKO-36", last_pushed_status: "not-started" }
+    "5A-3": { external_id: "PKO-33", last_pushed_status: "not-started" }
+    "5A-4": { external_id: "PKO-27", last_pushed_status: "not-started" }
+    "5B-1": { external_id: "PKO-30", last_pushed_status: "not-started" }
+    "5B-2": { external_id: "PKO-29", last_pushed_status: "not-started" }
+    "5B-3": { external_id: "PKO-31", last_pushed_status: "not-started" }
+    "5B-4": { external_id: "PKO-70", last_pushed_status: "not-started" }
+    "5C-1": { external_id: "PKO-34", last_pushed_status: "not-started" }
+    "5C-2": { external_id: "PKO-35", last_pushed_status: "not-started" }
+    "5C-3": { external_id: "PKO-37", last_pushed_status: "not-started" }
+    "5C-4": { external_id: "PKO-38", last_pushed_status: "not-started" }
+    "6F-1": { external_id: "PKO-72", last_pushed_status: "not-started" }
+    "6F-2": { external_id: "PKO-73", last_pushed_status: "not-started" }
+    "8C-1": { external_id: "PKO-74", last_pushed_status: "not-started" }
+    "6A-1": { external_id: "PKO-39", last_pushed_status: "not-started" }
+    "6A-2": { external_id: "PKO-40", last_pushed_status: "not-started" }
+    "6A-3": { external_id: "PKO-41", last_pushed_status: "not-started" }
+    "6A-4": { external_id: "PKO-62", last_pushed_status: "not-started" }
+    "6A-5": { external_id: "PKO-45", last_pushed_status: "not-started" }
+    "6B-1": { external_id: "PKO-43", last_pushed_status: "not-started" }
+    "6B-2": { external_id: "PKO-44", last_pushed_status: "not-started" }
+    "6B-3": { external_id: "PKO-60", last_pushed_status: "not-started" }
+    "6B-4": { external_id: "PKO-42", last_pushed_status: "not-started" }
+    "6B-5": { external_id: "PKO-65", last_pushed_status: "not-started" }
+    "6C-1": { external_id: "PKO-46", last_pushed_status: "not-started" }
+    "6C-2": { external_id: "PKO-49", last_pushed_status: "not-started" }
+    "6C-3": { external_id: "PKO-48", last_pushed_status: "not-started" }
+    "6C-4": { external_id: "PKO-50", last_pushed_status: "not-started" }
+    "6D-1": { external_id: "PKO-53", last_pushed_status: "not-started" }
+    "6D-2": { external_id: "PKO-54", last_pushed_status: "not-started" }
+    "6D-3": { external_id: "PKO-56", last_pushed_status: "not-started" }
+    "6D-4": { external_id: "PKO-57", last_pushed_status: "not-started" }
+    "6D-5": { external_id: "PKO-58", last_pushed_status: "not-started" }
+    "6D-6": { external_id: "PKO-55", last_pushed_status: "not-started" }
+    "6D-7": { external_id: "PKO-59", last_pushed_status: "not-started" }
+    "6E-1": { external_id: "PKO-51", last_pushed_status: "not-started" }
+    "6E-2": { external_id: "PKO-52", last_pushed_status: "not-started" }
+    "6E-3": { external_id: "PKO-61", last_pushed_status: "not-started" }
+    "7A-1": { external_id: "PKO-25", last_pushed_status: "not-started" }
+    "7A-2": { external_id: "PKO-66", last_pushed_status: "not-started" }
+    "7B-1": { external_id: "PKO-47", last_pushed_status: "not-started" }
+    "7B-2": { external_id: "PKO-67", last_pushed_status: "not-started" }
+    # Sub-issues
+    "1D-1.1": { external_id: "PKO-92", last_pushed_status: "not-started" }
+    "1D-2.1": { external_id: "PKO-129", last_pushed_status: "not-started" }
+    "1D-2.2": { external_id: "PKO-130", last_pushed_status: "not-started" }
+    "1D-2.3": { external_id: "PKO-131", last_pushed_status: "not-started" }
+    "1D-2.4": { external_id: "PKO-132", last_pushed_status: "not-started" }
+    "1D-2.5": { external_id: "PKO-133", last_pushed_status: "not-started" }
+    "1D-2.6": { external_id: "PKO-134", last_pushed_status: "not-started" }
+    "1D-2.7": { external_id: "PKO-135", last_pushed_status: "not-started" }
+    "1D-2.8": { external_id: "PKO-136", last_pushed_status: "not-started" }
