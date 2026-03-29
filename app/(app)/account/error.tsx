@@ -13,7 +13,7 @@ export default function AccountError({
   useReportBoundaryError(error);
 
   return (
-    <div className="flex-1 w-full max-w-2xl mx-auto flex flex-col items-center justify-center py-16 px-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-4 py-16">
       <ErrorState
         description="We couldn't load your account settings. This is usually temporary."
         onRetry={reset}

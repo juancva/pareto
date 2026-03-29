@@ -465,13 +465,14 @@ phases:
       "10A":
         title: "Install dashboard-01 block"
         status: completed
+        commit: 85a3f7a
         agent: builder
         depends_on: []
         description: "Run pnpm dlx shadcn@latest add dashboard-01. Verify files created. Do NOT ship demo page; extract patterns only."
         verification: "dashboard-01 files exist in components/. Build passes."
       "10B":
         title: "Create (app) route group with sidebar layout"
-        status: not-started
+        status: completed
         agent: builder
         depends_on: ["10A"]
         description: "Create app/(app)/layout.tsx with SidebarProvider + SidebarInset from dashboard-01 patterns. Move /protected content under /portal."

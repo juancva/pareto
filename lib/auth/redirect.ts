@@ -1,5 +1,4 @@
-// Change to "/portal" when ADR-0039 ships
-export const DEFAULT_AUTHENTICATED_ROUTE = "/protected";
+export const DEFAULT_AUTHENTICATED_ROUTE = "/portal";
 
 /** Validates a redirect URL is a safe relative path (no open redirect). */
 export function validateRedirectUrl(url: string | null, fallback?: string): string {
