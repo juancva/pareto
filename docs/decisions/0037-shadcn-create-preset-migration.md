@@ -29,15 +29,15 @@ Blueprint has 27 components. Migration cost is minimal now but grows with every 
 
 Migrate to the create/presets system with these parameters:
 
-| Parameter    | Value              | Reasoning                                          |
-| ------------ | ------------------ | -------------------------------------------------- |
-| Style        | `radix-vega`       | Direct equivalent of `new-york`, most fork-neutral |
-| Base color   | `neutral`          | Most truly neutral, no tint                        |
-| Font         | `geist`            | Already installed, Vercel ecosystem default        |
-| Icon library | `lucide`           | Standard, no reason to change                      |
-| Radius       | medium (0.5rem)    | Vega default, most versatile                       |
-| Color format | OKLCH              | Current standard, better perceptual uniformity     |
-| @theme       | `@theme inline {}` | Required for correct dark mode variable tracking   |
+| Parameter    | Value              | Reasoning                                                                            |
+| ------------ | ------------------ | ------------------------------------------------------------------------------------ |
+| Style        | `radix-vega`       | Direct equivalent of `new-york`, most fork-neutral                                   |
+| Base color   | `stone`            | Preset b1Z5tkzpI resolves to stone (warm neutral). User confirmed visual preference. |
+| Font         | `geist`            | Already installed, Vercel ecosystem default                                          |
+| Icon library | `lucide`           | Standard, no reason to change                                                        |
+| Radius       | medium (0.5rem)    | Vega default, most versatile                                                         |
+| Color format | OKLCH              | Current standard, better perceptual uniformity                                       |
+| @theme       | `@theme inline {}` | Required for correct dark mode variable tracking                                     |
 
 **Two preset codes stored for documentation:**
 
@@ -70,4 +70,3 @@ Migrate to the create/presets system with these parameters:
 - ADR-0036: Stay Radix, Defer Base UI (Radix confirmed)
 - [shadcn CLI v4 changelog](https://ui.shadcn.com/docs/changelog)
 - [Preset encoding system](https://shadcnstudio.com/blog/how-shadcn-ui-presets-work)
-- Research findings: `/tmp/shadcn-research-findings.md`

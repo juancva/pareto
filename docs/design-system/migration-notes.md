@@ -112,15 +112,13 @@ Files, skills, agents, and rules that reference shadcn/ui. Project-level updates
 
 ### Project-level (Blueprint)
 
-| File                              | Status                                      |
-| --------------------------------- | ------------------------------------------- |
-| `components.json`                 | Done (style: radix-vega, baseColor: stone)  |
-| `app/globals.css`                 | Done (OKLCH, @theme inline {})              |
-| `CLAUDE.md` Design System section | Done                                        |
-| `docs/product/app-snapshot.md`    | Done                                        |
-| `CLAUDE.md` Design System section | Style naming, mention presets, OKLCH        |
-| `docs/product/app-snapshot.md`    | Design System section (link to this folder) |
-| `.mcp.json`                       | Add shadcn MCP server                       |
+| File                              | Status                                     |
+| --------------------------------- | ------------------------------------------ |
+| `components.json`                 | Done (style: radix-vega, baseColor: stone) |
+| `app/globals.css`                 | Done (OKLCH, @theme inline {})             |
+| `CLAUDE.md` Design System section | Done                                       |
+| `docs/product/app-snapshot.md`    | Done                                       |
+| `.mcp.json`                       | Done (shadcn MCP server added)             |
 
 ### User-level (cross-project)
 
