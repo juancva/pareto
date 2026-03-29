@@ -176,6 +176,7 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 - **Public routes only:** Explicit `PUBLIC_ROUTES` array in `proxy.ts` (`/`, `/login`, `/sign-up`, `/logout`, etc.) — todo lo demás requiere auth
 - **Never trust frontend:** Toda lógica crítica de negocio en Edge Functions o RPC, nunca client-side
 - **Never commit secrets:** `.env` gitignored; nunca hardcodear keys (ni como placeholders)
+- **Redirect validation:** All redirects from user input must use `validateRedirectUrl()` from `lib/auth/redirect.ts` (URL-parser allowlist, not string checks). Canonical param: `return-url` (kebab-case). Standard: `agent-os/standards/global/redirect-security.md`. ADRs: 0041, 0043.
 
 ## Logging Strategy
 
