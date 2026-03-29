@@ -2,7 +2,32 @@
 
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { logError } from "@/lib/logging";
+import { logError, logAudit, logAnalytics } from "@/lib/logging";
+
+/** Auth events that produce audit trail entries */
+type AuthEventType =
+  | "login"
+  | "signup"
+  | "password_reset_requested"
+  | "password_reset_completed"
+  | "password_changed"
+  | "email_change_requested"
+  | "sessions_revoked";
+
+const ANALYTICS_EVENTS: ReadonlySet<AuthEventType> = new Set(["login", "signup"]);
+
+/**
+ * Records an auth event in audit_logs (always) and analytics_events (login/signup only).
+ * Fire-and-forget from the caller's perspective; errors are swallowed by lib/logging.
+ */
+export async function logAuthEvent(type: AuthEventType, userId: string | null): Promise<void> {
+  if (userId) {
+    void logAudit({ userId, action: type, entityType: "auth" });
+  }
+  if (ANALYTICS_EVENTS.has(type)) {
+    void logAnalytics({ eventName: type, userId: userId ?? undefined });
+  }
+}
 
 /**
  * Records user consent for a legal document (terms of service or privacy policy).

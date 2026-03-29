@@ -8,6 +8,7 @@ import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
+import { logAuthEvent } from "@/app/(auth)/actions";
 import { forgotPasswordSchema, type ForgotPasswordValues } from "@/lib/auth/password-schemas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,6 +45,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
         redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/update-password`,
       });
       if (error) throw error;
+      void logAuthEvent("password_reset_requested", null);
       setSubmittedEmail(values.email);
       setSuccess(true);
     } catch (err: unknown) {

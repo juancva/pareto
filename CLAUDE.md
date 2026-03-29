@@ -257,6 +257,8 @@ Pipeline completo de idea → ejecución autónoma. Documentación detallada: `~
 /plan-product → /product-discovery → /intake-spec → /shape-spec → /audit-plan → /refine-phase → /execute-plan → agents
 ```
 
+**Post-review path:** `/full-review` findings (3+) → `/review-to-plan` → `/execute-plan` → agents
+
 **Decision tree:**
 
 - No product defined → `/plan-product` first

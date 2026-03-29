@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
+import { logAuthEvent } from "@/app/(auth)/actions";
 import { updatePasswordSchema, type UpdatePasswordValues } from "@/lib/auth/password-schemas";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +37,7 @@ export function PasswordForm() {
         password: values.password,
       });
       if (error) throw error;
+      void logAuthEvent("password_changed", null);
       toast.success("Password updated.");
       form.reset();
     } catch (err: unknown) {

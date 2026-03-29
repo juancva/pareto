@@ -13,7 +13,7 @@ import { handleAuthError } from "@/lib/supabase/errors";
 import { reportError } from "@/lib/observability";
 import { signUpSchema, type SignUpValues } from "@/lib/auth/password-schemas";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
-import { recordConsent } from "@/app/(auth)/actions";
+import { logAuthEvent, recordConsent } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -77,6 +77,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         }
       }
 
+      void logAuthEvent("signup", null);
       router.push("/account");
     } catch (err: unknown) {
       form.setError("root", { message: handleAuthError(err) });

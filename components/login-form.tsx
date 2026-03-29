@@ -8,6 +8,7 @@ import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
+import { logAuthEvent } from "@/app/(auth)/actions";
 import { loginSchema, type LoginValues } from "@/lib/auth/password-schemas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,6 +47,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
         password: values.password,
       });
       if (error) throw error;
+      void logAuthEvent("login", null);
       const rawReturn = searchParams.get("returnUrl") ?? "/protected";
       const returnUrl =
         rawReturn.startsWith("/") && !rawReturn.startsWith("//") ? rawReturn : "/protected";

@@ -8,6 +8,7 @@ import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
+import { logAuthEvent } from "@/app/(auth)/actions";
 import { updatePasswordSchema, type UpdatePasswordValues } from "@/lib/auth/password-schemas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,10 +56,8 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
       }
     });
 
-    // Fallback: if no PASSWORD_RECOVERY event fires, mark the link as expired.
-    // Only sets false; the positive case (true) requires the PASSWORD_RECOVERY
-    // event, since getSession() could return any existing session, not just
-    // one from a reset flow.
+    // Fallback: if PASSWORD_RECOVERY hasn't fired by the time getSession resolves,
+    // the link is expired or the user navigated here directly.
     supabase.auth.getSession().then(() => {
       setHasSession((current) => current ?? false);
     });
@@ -79,6 +78,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
         password: values.password,
       });
       if (error) throw error;
+      void logAuthEvent("password_reset_completed", null);
       setSuccess(true);
       redirectTimerRef.current = setTimeout(() => router.push("/login"), 3000);
     } catch (err: unknown) {

@@ -4,13 +4,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
+import { logAuthEvent } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
@@ -38,6 +34,7 @@ export function SessionsList() {
         scope: "others",
       });
       if (authError) throw authError;
+      void logAuthEvent("sessions_revoked", null);
       toast.success("All other sessions have been signed out.");
     } catch (err: unknown) {
       setError(handleAuthError(err));
@@ -61,7 +58,7 @@ export function SessionsList() {
       </Card>
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
       )}
@@ -77,7 +74,8 @@ export function SessionsList() {
             <AlertDialogHeader>
               <AlertDialogTitle>Sign out other devices?</AlertDialogTitle>
               <AlertDialogDescription>
-                This will immediately end all other active sessions. Your current session will not be affected.
+                This will immediately end all other active sessions. Your current session will not
+                be affected.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

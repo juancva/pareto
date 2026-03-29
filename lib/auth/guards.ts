@@ -5,6 +5,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { logError } from "@/lib/logging";
 import type { AppRole, AuthGuardResult, JwtClaims, RequireRoleOptions, UserProfile } from "./types";
 
 /**
@@ -45,12 +46,16 @@ export async function requireActiveUser(): Promise<AuthGuardResult> {
     const { data, error } = await supabase.rpc("get_my_profile");
     // Supabase client errors (network, etc.) — treat as unauthenticated
     if (error || !data) {
+      void logError("auth/guards", error?.message ?? "get_my_profile returned no data", {
+        code: error?.code,
+      });
       rpcFailed = true;
     } else {
       profile = data as UserProfile;
     }
-  } catch {
+  } catch (err) {
     // RPC raises ERRCODE 28000 for missing/deleted profiles — treat as unauthenticated.
+    void logError("auth/guards", err instanceof Error ? err.message : String(err));
     rpcFailed = true;
   }
 
