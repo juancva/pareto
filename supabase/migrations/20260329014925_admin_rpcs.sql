@@ -16,10 +16,12 @@
 CREATE OR REPLACE FUNCTION public.is_last_active_admin(p_user_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = pg_temp, pg_catalog, public
 AS $$
+DECLARE
+  v_admin_count int;
 BEGIN
   -- Only relevant if the target user is an admin
   IF NOT EXISTS (
@@ -29,15 +31,20 @@ BEGIN
     RETURN false;
   END IF;
 
-  -- FOR UPDATE locks rows to prevent TOCTOU race between check and update
-  RETURN (
-    SELECT count(*)
-    FROM public.profiles
-    WHERE app_role = 'admin'
-      AND is_active = true
-      AND deleted_at IS NULL
-    FOR UPDATE
-  ) <= 1;
+  -- Lock active admin rows to prevent TOCTOU race, then count
+  PERFORM id FROM public.profiles
+  WHERE app_role = 'admin'
+    AND is_active = true
+    AND deleted_at IS NULL
+  FOR UPDATE;
+
+  SELECT count(*) INTO v_admin_count
+  FROM public.profiles
+  WHERE app_role = 'admin'
+    AND is_active = true
+    AND deleted_at IS NULL;
+
+  RETURN v_admin_count <= 1;
 END;
 $$;
 
@@ -75,23 +82,19 @@ BEGIN
   END IF;
 
   -- Bypass protect_profile_fields() trigger for is_active change
-  BEGIN
-    PERFORM set_config('role', 'service_role', true);
+  -- set_config(..., true) is transaction-local: rolls back on exception
+  PERFORM set_config('role', 'service_role', true);
 
-    UPDATE public.profiles
-    SET is_active       = false,
-        deactivated_at  = now(),
-        deactivated_by  = v_uid,
-        updated_by      = v_uid
-    WHERE id = v_uid
-      AND is_active = true
-      AND deleted_at IS NULL;
+  UPDATE public.profiles
+  SET is_active       = false,
+      deactivated_at  = now(),
+      deactivated_by  = v_uid,
+      updated_by      = v_uid
+  WHERE id = v_uid
+    AND is_active = true
+    AND deleted_at IS NULL;
 
-    PERFORM set_config('role', 'authenticated', true);
-  EXCEPTION WHEN OTHERS THEN
-    PERFORM set_config('role', 'authenticated', true);
-    RAISE;
-  END;
+  PERFORM set_config('role', 'authenticated', true);
 END;
 $$;
 
@@ -132,29 +135,25 @@ BEGIN
   END IF;
 
   -- Bypass protect_profile_fields() trigger for is_active change
-  BEGIN
-    PERFORM set_config('role', 'service_role', true);
+  -- set_config(..., true) is transaction-local: rolls back on exception
+  PERFORM set_config('role', 'service_role', true);
 
-    UPDATE public.profiles
-    SET is_active       = false,
-        deactivated_at  = now(),
-        deactivated_by  = (SELECT auth.uid()),
-        updated_by      = (SELECT auth.uid())
-    WHERE id = p_user_id
-      AND is_active = true
-      AND deleted_at IS NULL;
+  UPDATE public.profiles
+  SET is_active       = false,
+      deactivated_at  = now(),
+      deactivated_by  = (SELECT auth.uid()),
+      updated_by      = (SELECT auth.uid())
+  WHERE id = p_user_id
+    AND is_active = true
+    AND deleted_at IS NULL;
 
-    IF NOT FOUND THEN
-      PERFORM set_config('role', 'authenticated', true);
-      RAISE EXCEPTION 'User not found or already deactivated'
-        USING ERRCODE = 'P0002';
-    END IF;
-
+  IF NOT FOUND THEN
     PERFORM set_config('role', 'authenticated', true);
-  EXCEPTION WHEN OTHERS THEN
-    PERFORM set_config('role', 'authenticated', true);
-    RAISE;
-  END;
+    RAISE EXCEPTION 'User not found or already deactivated'
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  PERFORM set_config('role', 'authenticated', true);
 END;
 $$;
 
@@ -183,29 +182,25 @@ BEGIN
   END IF;
 
   -- Bypass protect_profile_fields() trigger for is_active change
-  BEGIN
-    PERFORM set_config('role', 'service_role', true);
+  -- set_config(..., true) is transaction-local: rolls back on exception
+  PERFORM set_config('role', 'service_role', true);
 
-    UPDATE public.profiles
-    SET is_active       = true,
-        deactivated_at  = NULL,
-        deactivated_by  = NULL,
-        updated_by      = (SELECT auth.uid())
-    WHERE id = p_user_id
-      AND is_active = false
-      AND deleted_at IS NULL;
+  UPDATE public.profiles
+  SET is_active       = true,
+      deactivated_at  = NULL,
+      deactivated_by  = NULL,
+      updated_by      = (SELECT auth.uid())
+  WHERE id = p_user_id
+    AND is_active = false
+    AND deleted_at IS NULL;
 
-    IF NOT FOUND THEN
-      PERFORM set_config('role', 'authenticated', true);
-      RAISE EXCEPTION 'User not found or already active'
-        USING ERRCODE = 'P0002';
-    END IF;
-
+  IF NOT FOUND THEN
     PERFORM set_config('role', 'authenticated', true);
-  EXCEPTION WHEN OTHERS THEN
-    PERFORM set_config('role', 'authenticated', true);
-    RAISE;
-  END;
+    RAISE EXCEPTION 'User not found or already active'
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  PERFORM set_config('role', 'authenticated', true);
 END;
 $$;
 
