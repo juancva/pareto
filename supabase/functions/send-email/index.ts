@@ -186,7 +186,8 @@ function escapeHtml(str: string): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function safeUrl(url: string): string {
@@ -233,7 +234,8 @@ ${buttonHtml(dashboardUrl, "Go to Dashboard")}
 function passwordResetHtml(props: Record<string, unknown>): string {
   const appName = escapeHtml(String(props.appName ?? "Our App"));
   const resetUrl = safeUrl(String(props.resetUrl ?? "#"));
-  const minutes = Number(props.expiresInMinutes ?? 60);
+  const rawMinutes = Number(props.expiresInMinutes ?? 60);
+  const minutes = Number.isFinite(rawMinutes) ? rawMinutes : 60;
   return baseLayout(`
 <h1 style="font-size:24px;font-weight:bold;color:#1a1a1a;margin:0 0 16px;">Reset Your Password</h1>
 <p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">We received a request to reset your ${appName} password. Click the button below to choose a new one.</p>

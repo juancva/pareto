@@ -39,10 +39,12 @@ async function createNotification({
     );
 
     if (error) {
-      await logError("notifications.create", (error as { message: string }).message, {
+      const err = error as { message: string; code?: string };
+      await logError("notifications.create", err.message, {
         userId,
         title,
         type,
+        code: err.code,
       });
     }
   } catch (err) {
