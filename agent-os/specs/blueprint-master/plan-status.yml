@@ -494,7 +494,7 @@ phases:
         verification: "Nav-user shows real user data. Logout works."
       "10E":
         title: "Create SiteHeader component"
-        status: not-started
+        status: completed
         agent: builder
         depends_on: ["10B"]
         description: "Extract SiteHeader from dashboard-01 patterns. Include SidebarTrigger + Separator + Breadcrumb."
