@@ -496,91 +496,116 @@ phases:
         title: "Configure sidebar nav items"
         status: not-started
         agent: builder
-        description: "Add nav items: Portal (/portal), Account (/account). Admin section (Users, Audit Log, Settings) conditional on role=admin/owner. Use SidebarGroup + SidebarMenuItem."
-        verification: "Regular user sees Portal + Account. Admin sees admin section too."
+        description: "Add nav items: Portal (/portal), Account (/account). Admin section (Users, Audit Log, App Settings) conditional on role=admin/owner. Use SidebarGroup + SidebarMenuItem. Label admin settings as 'App Settings' (not 'Settings') to avoid confusion with Account. Add redirect from /admin to /admin/users."
+        verification: "Regular user sees Portal + Account. Admin sees admin section with 'App Settings' label. /admin redirects to /admin/users."
       "10G":
         title: "Login page - apply login-02 split layout"
         status: not-started
         agent: ui-builder
-        description: "Install login-02 as reference. Apply split layout (image + form) to /login. Keep ALL existing auth logic untouched. Layout only."
-        verification: "Login page has split layout. signInWithPassword still works. Error states work."
+        description: "Install login-02 as reference. Apply split layout (image + form) to /login. IMPORTANT: strip the existing Card wrapper from LoginForm since split layout provides its own container. Keep ALL existing auth logic untouched. Layout only."
+        verification: "Login page has split layout. No double Card wrapping. signInWithPassword still works. Error states work."
       "10H":
         title: "Sign-up page - apply signup-02 split layout"
         status: not-started
         agent: ui-builder
-        description: "Install signup-02 as reference. Apply split layout to /sign-up. Keep ALL existing auth logic untouched. Layout only."
-        verification: "Sign-up page has split layout. signUp still works. Error states work."
+        description: "Install signup-02 as reference. Apply split layout to /sign-up. IMPORTANT: strip the existing Card wrapper from SignUpForm since split layout provides its own container. Keep ALL existing auth logic untouched. Layout only."
+        verification: "Sign-up page has split layout. No double Card wrapping. signUp still works. Error states work."
       "10I":
-        title: "Forgot-password page layout"
+        title: "Forgot-password page - centered card layout"
         status: not-started
         agent: ui-builder
         depends_on: "9M"
-        description: "Apply split layout to /forgot-password. Research block first (9M). Keep resetPasswordForEmail logic untouched."
-        verification: "Forgot-password has consistent layout. resetPasswordForEmail works."
+        description: "Apply centered card layout to /forgot-password (NOT split layout; recovery pages use centered card per Phase 9 decision). Use login-05 as styling reference. Add 'Back to login' link in success state. Add inline spinner to submit button. Keep resetPasswordForEmail logic untouched."
+        verification: "Forgot-password has centered card layout. resetPasswordForEmail works. Back-to-login link visible."
       "10J":
-        title: "Update-password page layout"
+        title: "Update-password page - centered card layout"
         status: not-started
         agent: ui-builder
         depends_on: "9M"
-        description: "Apply split layout to /update-password. Research block first (9M). Keep updateUser({password}) logic untouched."
-        verification: "Update-password has consistent layout. Password update works."
+        description: "Apply centered card layout to /update-password (NOT split layout). Add confirm password field with Zod .refine() match. Add 'Back to login' link. Add autoFocus on first password field. Strength meter on new password only. Keep updateUser({password}) logic untouched."
+        verification: "Update-password has centered card layout. Confirm field validates match. Password update works."
       "10K":
         title: "Sign-up-success page layout"
         status: not-started
         agent: ui-builder
         depends_on: "9M"
-        description: "Apply split layout to /sign-up-success. Research confirmation/success page blocks first (9M)."
-        verification: "Sign-up-success page has polished layout."
+        description: "Apply centered card layout to /sign-up-success. Page is placeholder (email confirmation OFF). Keep minimal."
+        verification: "Sign-up-success page has polished centered card layout."
       "10L":
-        title: "Error page layout"
+        title: "Error page - Card + ErrorState component"
         status: not-started
         agent: ui-builder
         depends_on: "9M"
-        description: "Apply split layout to /error. Research error page blocks first (9M)."
-        verification: "Error page has polished layout with recovery guidance."
+        description: "Refactor /error page to use Card + CircleAlert icon (destructive) + dynamic error message from URL params (?error=, ?error_code=). Use existing ErrorState component for consistency. Add Button variant=outline asChild Link back to login. Add metadata export."
+        verification: "Error page shows Card with icon. URL params render contextual error messages. Back-to-login button works."
 
   # --- Phase 11: Account Settings Tabs UI ---
   - id: "11"
     title: "Phase 11: Account Settings Tabs UI"
     status: not-started
-    note: "Split into 6 atomic tasks. Sequential: layout first, then migrate each section into its tab."
+    note: |
+      REVISED 2026-03-29: 3 tabs (Profile, Security, Notifications), not 4.
+      Sessions merged into Security tab. Danger Zone moved to bottom of Profile tab (not a tab).
+      Notifications tab added. nuqs ?tab= from day one. Re-auth for Danger Zone actions.
+      Sequential: layout first, then migrate each section.
     tasks:
       "11A":
-        title: "Restructure /account with Tabs layout"
+        title: "Restructure /account with Tabs + nuqs"
         status: not-started
         agent: ui-builder
-        description: "Replace current stacked sections with Tabs component (Profile, Security, Sessions, Danger Zone). Create tab container and routing structure."
-        verification: "Account page shows 4 tabs. Clicking each shows correct content area."
+        description: |
+          Replace current stacked sections with Tabs component (Profile, Security, Notifications).
+          Use nuqs for ?tab= URL state from day one (ADR-0042). Default to Profile tab.
+          Danger Zone is NOT a tab; it goes at the bottom of Profile tab (ADR-0038 amendment).
+          Install nuqs if not already installed. Use shadcn Tabs component.
+        verification: "Account page shows 3 tabs. ?tab=security works. Danger Zone visible at bottom of Profile. No 'Sessions' or 'Danger Zone' tabs."
       "11B":
-        title: "Migrate profile-form into Profile tab"
+        title: "Migrate profile-form + Danger Zone into Profile tab"
         status: not-started
         agent: builder
-        description: "Move profile-form.tsx content into Profile tab panel. Preserve all form logic and UserAvatar integration."
-        verification: "Profile tab shows avatar + name + email form. Form submission works."
+        description: |
+          Move profile-form.tsx content into Profile tab panel. Preserve all form logic and UserAvatar integration.
+          Add Danger Zone section at the bottom of Profile tab: red-bordered Card with Separator.
+          Move danger-zone.tsx content below the profile form. Add re-auth (password input) before destructive AlertDialog confirms.
+          Preserve deactivation/deletion logic.
+        verification: "Profile tab shows avatar + name + email form. Below Separator: Danger Zone with re-auth. Form submission works. Destructive actions require password."
       "11C":
-        title: "Migrate password + email forms into Security tab"
+        title: "Migrate password + email + sessions into Security tab"
         status: not-started
         agent: builder
-        description: "Move password-form.tsx and email-change-form.tsx into Security tab panel. Preserve all auth logic."
-        verification: "Security tab shows both forms. Password change and email change work."
+        description: |
+          Move password-form.tsx and email-change-form.tsx into Security tab panel.
+          Add Session Management section below forms (with Separator): move sessions-list.tsx content here.
+          Sessions are a security concern (GitHub/Google/Apple pattern). Include 'Revoke All Other Sessions' Button(destructive).
+          Preserve all auth and session logic.
+        verification: "Security tab shows password form, email form, and Session Management section. All 3 functions work. Session revocation works."
       "11D":
-        title: "Migrate sessions-list into Sessions tab"
+        title: "Create Notifications tab (placeholder or full)"
         status: not-started
         agent: builder
-        description: "Move sessions-list.tsx into Sessions tab panel. Preserve session display and revocation logic."
-        verification: "Sessions tab shows active sessions. Session revocation works."
+        description: |
+          Create Notifications tab content. If notification preferences backend exists: build Switch toggles per notification type
+          (email, in-app) + frequency Select. If backend not ready: use Empty component with 'Coming soon' message and CTA.
+          NotificationBell/NotificationList already exist as display components; this tab is for user preferences.
+        verification: "Notifications tab renders. Either shows preference toggles (if backend ready) or Empty state with guidance."
       "11E":
-        title: "Migrate danger-zone into Danger Zone tab"
+        title: "Clean up old account page structure"
         status: not-started
         agent: builder
-        description: "Move danger-zone.tsx into Danger Zone tab panel. Preserve deactivation logic and confirmation dialog."
-        verification: "Danger Zone tab shows deactivation options with confirmation."
+        description: |
+          Remove old stacked sections layout (Separator-based). Delete any orphaned components that were fully migrated into tabs.
+          Verify no broken imports. Update docs/architecture/technical-inventory/ if components moved.
+        verification: "No old stacked layout code remains. No broken imports. Build passes. Lint passes."
       "11F":
-        title: "Wire tab deep-linking via URL search params"
+        title: "Add async states to all Account tabs"
         status: not-started
         agent: builder
-        description: "Sync active tab with ?tab= search param. Direct links like /account?tab=security work. Default to Profile tab."
-        verification: "/account?tab=security opens Security tab directly. Tab changes update URL."
+        description: |
+          Ensure every tab has 4 async states (per async-ui-states standard):
+          Loading: Skeleton matching form layout. Error: inline Alert with retry action.
+          Empty: Empty component with guidance CTA. Success: toast on save.
+          Use form-handler-guard (if isLoading return) on all form handlers.
+        verification: "Each tab shows Skeleton while loading, Alert on error, Empty on no data, toast on save. No double-submit possible."
 
   # --- Phase 12: Route Restructure + Redirect ---
   - id: "12"
@@ -589,11 +614,11 @@ phases:
     note: "Split into 3 atomic tasks. Sequential dependency."
     tasks:
       "12A":
-        title: "Rename /protected to /portal"
+        title: "Rename /protected to /portal + update DEFAULT_AUTHENTICATED_ROUTE"
         status: not-started
         agent: builder
-        description: "Rename app/(app)/protected/ to app/(app)/portal/. Update all internal links and references. Grep for '/protected' across codebase."
-        verification: "/portal renders. No references to /protected remain (grep clean)."
+        description: "Rename app/(app)/protected/ to app/(app)/portal/. Update DEFAULT_AUTHENTICATED_ROUTE in lib/auth/redirect.ts from '/protected' to '/portal'. Update all internal links and references. Grep for '/protected' across entire codebase."
+        verification: "/portal renders. DEFAULT_AUTHENTICATED_ROUTE = '/portal'. No references to /protected remain (grep clean). Login redirects to /portal."
       "12B":
         title: "Create role-based redirect logic in auth callback"
         status: not-started
