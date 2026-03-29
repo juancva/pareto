@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireActiveUser } from "@/lib/auth/guards";
-
-export const metadata: Metadata = { title: "Account" };
 import { ProfileForm } from "@/components/account/profile-form";
 import { PasswordForm } from "@/components/account/password-form";
 import { EmailChangeForm } from "@/components/account/email-change-form";
@@ -11,6 +9,8 @@ import { SessionsList } from "@/components/account/sessions-list";
 // import { DangerZone } from "@/components/account/danger-zone";
 import { Separator } from "@/components/ui/separator";
 import { AccountPageSkeleton } from "@/components/account/account-page-skeleton";
+
+export const metadata: Metadata = { title: "Account" };
 
 async function AccountContent() {
   const { profile } = await requireActiveUser();
