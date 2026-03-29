@@ -9,6 +9,45 @@
 -- ============================================================
 
 -- ============================================================
+-- 0. is_last_active_admin(p_user_id) : helper for last-admin guard
+-- Used by deactivate_my_account() and deactivate_user() to DRY
+-- the admin counting logic. Uses FOR UPDATE to prevent TOCTOU race.
+-- ============================================================
+CREATE OR REPLACE FUNCTION public.is_last_active_admin(p_user_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_temp, pg_catalog, public
+AS $$
+BEGIN
+  -- Only relevant if the target user is an admin
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = p_user_id AND app_role = 'admin' AND deleted_at IS NULL
+  ) THEN
+    RETURN false;
+  END IF;
+
+  -- FOR UPDATE locks rows to prevent TOCTOU race between check and update
+  RETURN (
+    SELECT count(*)
+    FROM public.profiles
+    WHERE app_role = 'admin'
+      AND is_active = true
+      AND deleted_at IS NULL
+    FOR UPDATE
+  ) <= 1;
+END;
+$$;
+
+COMMENT ON FUNCTION public.is_last_active_admin(uuid) IS
+  'Returns true if the given user is an admin and is the last active admin. Uses FOR UPDATE to prevent TOCTOU race.';
+
+REVOKE ALL ON FUNCTION public.is_last_active_admin(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_last_active_admin(uuid) TO authenticated;
+
+-- ============================================================
 -- 1. deactivate_my_account() : self-deactivation
 -- Consumer: account settings page (danger-zone.tsx)
 -- ============================================================
@@ -29,22 +68,10 @@ BEGIN
       USING ERRCODE = '28000';
   END IF;
 
-  -- Last-admin guard with FOR UPDATE to prevent TOCTOU race
-  IF EXISTS (
-    SELECT 1 FROM public.profiles
-    WHERE id = v_uid AND app_role = 'admin' AND deleted_at IS NULL
-  ) THEN
-    IF (
-      SELECT count(*)
-      FROM public.profiles
-      WHERE app_role = 'admin'
-        AND is_active = true
-        AND deleted_at IS NULL
-      FOR UPDATE
-    ) <= 1 THEN
-      RAISE EXCEPTION 'Cannot deactivate: you are the last active admin'
-        USING ERRCODE = '42501';
-    END IF;
+  -- Last-admin guard
+  IF public.is_last_active_admin(v_uid) THEN
+    RAISE EXCEPTION 'Cannot deactivate: you are the last active admin'
+      USING ERRCODE = '42501';
   END IF;
 
   -- Bypass protect_profile_fields() trigger for is_active change
@@ -98,22 +125,10 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  -- Last-admin guard with FOR UPDATE to prevent TOCTOU race
-  IF EXISTS (
-    SELECT 1 FROM public.profiles
-    WHERE id = p_user_id AND app_role = 'admin' AND deleted_at IS NULL
-  ) THEN
-    IF (
-      SELECT count(*)
-      FROM public.profiles
-      WHERE app_role = 'admin'
-        AND is_active = true
-        AND deleted_at IS NULL
-      FOR UPDATE
-    ) <= 1 THEN
-      RAISE EXCEPTION 'Cannot deactivate the last active admin'
-        USING ERRCODE = '42501';
-    END IF;
+  -- Last-admin guard
+  IF public.is_last_active_admin(p_user_id) THEN
+    RAISE EXCEPTION 'Cannot deactivate the last active admin'
+      USING ERRCODE = '42501';
   END IF;
 
   -- Bypass protect_profile_fields() trigger for is_active change
