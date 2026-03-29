@@ -32,7 +32,7 @@ async function validateImageMagicBytes(file: File): Promise<void> {
   }
 }
 
-/** Compresses and uploads the user's avatar, returning the public URL. */
+/** Compresses and uploads the user's avatar, returning the storage path. */
 export async function uploadAvatar(file: File, userId: string): Promise<string> {
   await validateImageMagicBytes(file);
   const supabase = createClient();
@@ -49,25 +49,18 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
     throw new Error("Image compression produced an empty file");
   }
 
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(`${userId}/avatar.webp`, compressed, {
-      upsert: true,
-      contentType: "image/webp",
-    });
+  const path = `${userId}/avatar.webp`;
+
+  const { error } = await supabase.storage.from(BUCKET).upload(path, compressed, {
+    upsert: true,
+    contentType: "image/webp",
+  });
 
   if (error) throw error;
 
-  return getAvatarPublicUrl(userId);
+  return path;
 }
 
 /** No-op on storage — file is preserved. Caller sets avatar_url to null via RPC. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function removeAvatar(_userId: string): Promise<void> {}
-
-/** Returns the public URL for a user's avatar. */
-export function getAvatarPublicUrl(userId: string): string {
-  const supabase = createClient();
-  const { data } = supabase.storage.from(BUCKET).getPublicUrl(`${userId}/avatar.webp`);
-  return data.publicUrl;
-}

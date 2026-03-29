@@ -335,18 +335,18 @@ See `features/social-auth/README.md` for the manual install guide (or `npx shadc
 
 ## 9. Storage Architecture
 
-Supabase Storage provides S3-compatible file storage managed via `storage.buckets` and `storage.objects` system tables. Blueprint ships with the `avatars` bucket (public). Private buckets are planned for future phases. All storage patterns (bucket strategy, signed URLs, resumable uploads, RLS) are documented in `agent-os/standards/supabase/storage-and-images.md`. Storage RLS follows the same INSERT/UPDATE parity rule as core tables (Section 5).
+Supabase Storage provides S3-compatible file storage managed via `storage.buckets` and `storage.objects` system tables. Blueprint ships with two buckets: `avatars` (private, authenticated read) and `app-assets` (public, admin-write). All storage patterns (bucket strategy, signed URLs, resumable uploads, RLS) are documented in `agent-os/standards/supabase/storage-and-images.md`. Storage RLS follows the same INSERT/UPDATE parity rule as core tables (Section 5).
 
 ### 9.1 Avatars Bucket
 
-Migration: `supabase/migrations/20260316045508_avatar_storage.sql`
+Migrations: `supabase/migrations/20260316045508_avatar_storage.sql`, `supabase/migrations/20260329014601_storage_architecture.sql`
 
-| Setting            | Value                                    |
-| ------------------ | ---------------------------------------- |
-| Bucket name        | `avatars`                                |
-| Access             | Public (files served without auth token) |
-| Max file size      | 5 MB                                     |
-| Allowed MIME types | `image/*`                                |
+| Setting            | Value                                         |
+| ------------------ | --------------------------------------------- |
+| Bucket name        | `avatars`                                     |
+| Access             | Private (signed URLs for authenticated users) |
+| Max file size      | 5 MB                                          |
+| Allowed MIME types | `image/*`                                     |
 
 #### File path pattern
 
@@ -354,26 +354,54 @@ Migration: `supabase/migrations/20260316045508_avatar_storage.sql`
 
 #### RLS Policies
 
-| Policy           | Operation | Target          | Rule                                                       |
-| ---------------- | --------- | --------------- | ---------------------------------------------------------- |
-| `avatars_select` | SELECT    | `public`        | All authenticated users can read (bucket is public)        |
-| `avatars_insert` | INSERT    | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
-| `avatars_update` | UPDATE    | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
-| `avatars_delete` | DELETE    | `authenticated` | `split_part(name, '/', 1) = auth.uid()::text` — owner only |
+| Policy           | Operation | Target          | Rule                                                          |
+| ---------------- | --------- | --------------- | ------------------------------------------------------------- |
+| `avatars_select` | SELECT    | `authenticated` | All authenticated users can read                              |
+| `avatars_insert` | INSERT    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text` — owner only |
+| `avatars_update` | UPDATE    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text` — owner only |
+| `avatars_delete` | DELETE    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text` — owner only |
 
 **`removeAvatar` is a no-op by design:** The file is never deleted from storage. Only `avatar_url` is cleared via `update_my_profile()` RPC. This prevents accidental data loss and avoids re-upload on accidental removal.
 
 #### Client utilities
 
-See `lib/storage/avatars.ts` — `uploadAvatar()`, `removeAvatar()`, `getAvatarPublicUrl()`.
+See `lib/storage/avatars-server.ts` — `uploadAvatar()`, `removeAvatar()`, `getAvatarSignedUrl()`. Note: `getAvatarPublicUrl()` was removed when the bucket was changed to private.
 
-### 9.2 Future Buckets
+### 9.2 App Assets Bucket
 
-| Bucket           | Purpose                             | Access  | Phase | Status  |
-| ---------------- | ----------------------------------- | ------- | ----- | ------- |
-| `avatars`        | User profile photos                 | Public  | P0    | Shipped |
-| `user-documents` | Private user uploads (PDFs, images) | Private | TBD   | Planned |
-| `exports`        | Data export files (CSV, JSON)       | Private | TBD   | Planned |
+Migration: `supabase/migrations/20260329014601_storage_architecture.sql`
+
+| Setting            | Value                                                                    |
+| ------------------ | ------------------------------------------------------------------------ |
+| Bucket name        | `app-assets`                                                             |
+| Access             | Public (CDN-served, no auth needed)                                      |
+| Max file size      | 5 MB                                                                     |
+| Allowed MIME types | `image/jpeg`, `image/png`, `image/webp`, `image/svg+xml`, `image/x-icon` |
+
+#### RLS Policies
+
+| Policy              | Operation | Target          | Rule                           |
+| ------------------- | --------- | --------------- | ------------------------------ |
+| `app_assets_select` | SELECT    | anyone          | Public bucket — no restriction |
+| `app_assets_insert` | INSERT    | `authenticated` | `app_role = 'admin'`           |
+| `app_assets_update` | UPDATE    | `authenticated` | `app_role = 'admin'`           |
+| `app_assets_delete` | DELETE    | `authenticated` | `app_role = 'admin'`           |
+
+**Purpose:** Branding assets (logos, OG images, favicons) that can be managed from the admin portal without a redeploy.
+
+### 9.3 Future Buckets
+
+Bucket naming follows entity-based convention (name describes content, not access level). Access is configured via `public` flag and RLS policies.
+
+| Bucket             | Purpose                                    | Access  | Trigger Feature           | Phase | Status  |
+| ------------------ | ------------------------------------------ | ------- | ------------------------- | ----- | ------- |
+| `avatars`          | User profile photos                        | Private | Account page              | P0    | Shipped |
+| `app-assets`       | App branding (logos, favicons, OG)         | Public  | Admin portal              | P0    | Shipped |
+| `org-assets`       | Organization branding (logos, email logos) | Public  | Multi-tenant + Onboarding | P2    | Planned |
+| `documents`        | User file uploads (PDFs, images)           | Private | File uploads (PKO-99)     | P1    | Planned |
+| `temp`             | Temporary upload staging (auto-cleaned)    | Private | File uploads (PKO-99)     | P1    | Planned |
+| `exports`          | Data export files (CSV, PDF)               | Private | Data export (PKO-102)     | P2    | Planned |
+| `chat-attachments` | Chat message files                         | Private | Chat (PKO-116)            | P3    | Planned |
 
 For implementation patterns (signed URLs, resumable uploads, image transforms), see `agent-os/standards/supabase/storage-and-images.md`.
 

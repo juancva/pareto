@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/user-avatar";
 import { useUpdateProfile } from "@/lib/hooks/use-profile";
+import { createClient } from "@/lib/supabase/client";
 import { uploadAvatar } from "@/lib/storage/avatars";
 import { reportError } from "@/lib/observability";
 
@@ -70,17 +71,22 @@ export function ProfileForm({
     setIsUploading(true);
 
     try {
-      const publicUrl = await uploadAvatar(file, userId);
-      await updateProfile.mutateAsync({ avatarUrl: publicUrl });
-      // Append cache-buster so the browser fetches the new image
-      setCurrentAvatarUrl(`${publicUrl}?t=${Date.now()}`);
+      const avatarPath = await uploadAvatar(file, userId);
+      await updateProfile.mutateAsync({ avatarUrl: avatarPath });
+
+      // Create a client-side signed URL for immediate display
+      const supabase = createClient();
+      const { data: signedData } = await supabase.storage
+        .from("avatars")
+        .createSignedUrl(avatarPath, 300);
+      setCurrentAvatarUrl(signedData?.signedUrl ?? null);
       toast.success("Avatar updated.");
     } catch (err: unknown) {
       setAvatarError("Failed to upload avatar. Please try again.");
-      reportError(
-        err instanceof Error ? err : new Error("Avatar upload failed"),
-        { userId, fileName: file.name },
-      );
+      reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {
+        userId,
+        fileName: file.name,
+      });
     } finally {
       setIsUploading(false);
     }
@@ -97,10 +103,7 @@ export function ProfileForm({
       toast.success("Avatar removed.");
     } catch (err: unknown) {
       setAvatarError("Failed to remove avatar. Please try again.");
-      reportError(
-        err instanceof Error ? err : new Error("Avatar remove failed"),
-        { userId },
-      );
+      reportError(err instanceof Error ? err : new Error("Avatar remove failed"), { userId });
     } finally {
       setIsUploading(false);
     }
@@ -131,7 +134,9 @@ export function ProfileForm({
       });
       toast.success("Profile updated.");
     } catch (err: unknown) {
-      reportError(err instanceof Error ? err : new Error("Profile update failed"), { source: "profile-form" });
+      reportError(err instanceof Error ? err : new Error("Profile update failed"), {
+        source: "profile-form",
+      });
       setSubmitError("Failed to update profile. Please try again.");
     }
   };
@@ -187,7 +192,9 @@ export function ProfileForm({
         />
       </div>
       {avatarError && (
-        <p role="alert" className="text-sm text-destructive">{avatarError}</p>
+        <p role="alert" className="text-destructive text-sm">
+          {avatarError}
+        </p>
       )}
 
       <div className="grid gap-2">
@@ -201,7 +208,9 @@ export function ProfileForm({
           aria-describedby={fieldErrors.firstName ? "first-name-error" : undefined}
         />
         {fieldErrors.firstName && (
-          <p id="first-name-error" role="alert" className="text-sm text-destructive">{fieldErrors.firstName}</p>
+          <p id="first-name-error" role="alert" className="text-destructive text-sm">
+            {fieldErrors.firstName}
+          </p>
         )}
       </div>
 
@@ -216,12 +225,14 @@ export function ProfileForm({
           aria-describedby={fieldErrors.lastName ? "last-name-error" : undefined}
         />
         {fieldErrors.lastName && (
-          <p id="last-name-error" role="alert" className="text-sm text-destructive">{fieldErrors.lastName}</p>
+          <p id="last-name-error" role="alert" className="text-destructive text-sm">
+            {fieldErrors.lastName}
+          </p>
         )}
       </div>
 
       {submitError && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive text-sm">
           {submitError}
         </p>
       )}

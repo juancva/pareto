@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { ProfileForm } from "@/components/account/profile-form";
+import { getAvatarSignedUrl } from "@/lib/storage/avatars-server";
 import { PasswordForm } from "@/components/account/password-form";
 import { EmailChangeForm } from "@/components/account/email-change-form";
 import { SessionsList } from "@/components/account/sessions-list";
@@ -15,6 +16,8 @@ export const metadata: Metadata = { title: "Account" };
 async function AccountContent() {
   const { profile } = await requireActiveUser();
 
+  const avatarSignedUrl = profile.avatar_url ? await getAvatarSignedUrl(profile.avatar_url) : null;
+
   return (
     <>
       <section aria-labelledby="profile-heading">
@@ -24,7 +27,7 @@ async function AccountContent() {
         <ProfileForm
           initialFirstName={profile.first_name ?? ""}
           initialLastName={profile.last_name ?? ""}
-          avatarUrl={profile.avatar_url ?? null}
+          avatarUrl={avatarSignedUrl}
           email={profile.email}
           userId={profile.id}
         />
