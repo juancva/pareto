@@ -22,9 +22,16 @@ const securityHeaders = [
     // web fonts (font-src CDN), or external media (media-src).
     key: "Content-Security-Policy",
     value: (() => {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
       const connectSrc = ["'self'", "https://*.supabase.co", "wss://*.supabase.co"];
       const scriptSrc = ["'self'", "'unsafe-inline'"];
       const imgSrc = ["'self'", "data:", "blob:", "https://*.supabase.co"];
+
+      // Local dev Supabase (http://127.0.0.1:54321) is not covered by *.supabase.co
+      if (supabaseUrl && !supabaseUrl.includes(".supabase.co")) {
+        connectSrc.push(supabaseUrl);
+        imgSrc.push(supabaseUrl);
+      }
 
       // PostHog domains (only when observability is configured)
       if (process.env.NEXT_PUBLIC_POSTHOG_HOST) {
@@ -47,6 +54,7 @@ const securityHeaders = [
         `connect-src ${connectSrc.join(" ")}`,
         `img-src ${imgSrc.join(" ")}`,
         "font-src 'self'",
+        "worker-src 'self' blob:",
         "object-src 'none'",
         "frame-ancestors 'none'",
       ].join("; ");
