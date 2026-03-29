@@ -34,28 +34,58 @@ phases:
     status: completed
     completed_at: "2026-03-28"
 
-  # === UI + Email (parallel after 1D) ===
-  - id: phase-4a-ui
-    title: "Phase 4A — Account/Header UI (Design-First)"
-    status: not-started
-    note: "Can run in parallel with Phase 2. Design research starts immediately after 1D."
+  # === Email (completed) ===
   - id: phase-2a
     title: "Phase 2 — Email + Notifications"
     status: completed
     completed_at: "2026-03-29"
-    note: "Parallel with 4A-UI. Resend templates, in-app notifications, realtime app settings."
+    note: "Resend templates, in-app notifications, realtime app settings."
 
-  # === QA gate (after UI + Email) ===
+  # === Account/Header UI + Redirect (atomic phases, parallel where possible) ===
+  - id: phase-4ab
+    title: "Phase 4AB — Design Research + Mockup (Account/Header)"
+    status: not-started
+    note: "Parallel with 4E. Interactive session: research then mockup approval."
+  - id: phase-4c
+    title: "Phase 4C — Header + User Menu UI"
+    status: not-started
+    note: "Parallel with 4D and 4E. Requires 4AB approval."
+  - id: phase-4d
+    title: "Phase 4D — Account Settings Page UI"
+    status: not-started
+    note: "Parallel with 4C and 4E. Requires 4AB approval."
+  - id: phase-4e
+    title: "Phase 4E — Role-Based Redirect Post-Login"
+    status: not-started
+    note: "No UI deps. Parallel with 4AB, 4C, 4D."
+
+  # === QA gate (after Account/Header UI + Redirect) ===
   - id: phase-3-qa
     title: "Phase 3 — Human QA (Phases 0-2 + UI)"
     status: not-started
     note: "First full QA session. Tests all flows built so far."
 
-  # === Admin UI (after QA findings) ===
-  - id: phase-4b-admin-ui
-    title: "Phase 4B — Admin UI (Design-First)"
+  # === Admin UI (atomic phases, parallel where possible) ===
+  - id: phase-4fg
+    title: "Phase 4FG — Design Research + Mockup (Admin Portal)"
     status: not-started
-    note: "Admin portal: user management, settings, audit logs. Wired to 1D RPCs."
+    note: "Can start before QA gate. Requires 1D-1a."
+  - id: phase-4h
+    title: "Phase 4H — User Management Table"
+    status: not-started
+    note: "Parallel with 4I, 4J. Requires 4FG approval + QA fixes."
+  - id: phase-4i
+    title: "Phase 4I — Audit Log Viewer"
+    status: not-started
+    note: "Parallel with 4H, 4J. Requires 4FG approval + QA fixes."
+  - id: phase-4j
+    title: "Phase 4J — Admin Settings Page"
+    status: not-started
+    note: "Parallel with 4H, 4I. Requires 4FG approval + QA fixes."
+  - id: phase-4k
+    title: "Phase 4K — Tests for Admin UI"
+    status: not-started
+    note: "After 4H, 4I, 4J complete."
 
   # === Content + Polish + Data ===
   - id: phase-5a
@@ -397,38 +427,43 @@ tasks:
         verification: "pnpm test:unit tests/unit/admin passes."
         status: completed
 
-  # === Phase 4A — Account/Header UI (Design-First) ===
-  "4A-UI-1":
-    title: "Design Research (Account/Header UI)"
-    phase: phase-4a-ui
-    status: not-started
-    agent: ui-component-researcher
-    layer: frontend
-    description: "Search shadcn/ui, Supabase UI, and registries for account settings and header/navigation components."
-  "4A-UI-2":
-    title: "Mockup + Approval (Account/Header UI)"
-    phase: phase-4a-ui
+  # === Phase 4AB — Design Research + Mockup (Account/Header) ===
+  "4AB-1":
+    title: "Design Research + Mockup (Account/Header)"
+    phase: phase-4ab
     status: not-started
     agent: ui-builder
     layer: frontend
-    description: "Present box-drawing mockup for account page redesign and header with user menu. Wait for approval."
-    depends_on: ["4A-UI-1"]
-  "4A-UI-3":
-    title: "Implement Account/Header UI"
-    phase: phase-4a-ui
+    description: "Search shadcn/ui, Supabase UI, and registries for account settings and header/navigation components. Present box-drawing mockup for account page redesign and header with user menu. Wait for approval."
+
+  # === Phase 4C — Header + User Menu UI ===
+  "4C-1":
+    title: "Header + User Menu UI"
+    phase: phase-4c
     status: not-started
     agent: ui-builder
     layer: frontend
-    description: "Build approved UI using design system components. Account settings layout, header with avatar/menu, navigation."
-    depends_on: ["4A-UI-2"]
-  "4A-UI-4":
+    description: "Build approved header with avatar, user menu dropdown, navigation. Uses design system components from 4AB approval."
+    depends_on: ["4AB-1"]
+
+  # === Phase 4D — Account Settings Page UI ===
+  "4D-1":
+    title: "Account Settings Page UI"
+    phase: phase-4d
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+    description: "Redesign account settings page layout using approved mockup from 4AB. Profile form, password form, email change, danger zone."
+    depends_on: ["4AB-1"]
+
+  # === Phase 4E — Role-Based Redirect Post-Login ===
+  "4E-1":
     title: "Role-Based Redirect Post-Login"
-    phase: phase-4a-ui
+    phase: phase-4e
     status: not-started
     agent: builder
     layer: backend
-    description: "Redirect users to role-appropriate page after login (admin to admin portal, regular user to dashboard)."
-    depends_on: ["4A-UI-3"]
+    description: "Redirect users to role-appropriate page after login (admin to admin portal, regular user to dashboard). Backend logic, no UI dependency."
 
   # === Phase 2 — Email + Notifications ===
   "2A-1":
@@ -491,38 +526,55 @@ tasks:
     description: "Generate client-facing testing instructions using /client-testing-instructions."
     depends_on: ["3-QA-2"]
 
-  # === Phase 4B — Admin UI (Design-First) ===
-  "4B-UI-1":
-    title: "Design Research (Admin Portal UI)"
-    phase: phase-4b-admin-ui
-    status: not-started
-    agent: ui-component-researcher
-    layer: frontend
-    description: "Search for admin dashboard, data table, and user management components."
-    depends_on: ["1D-1"]
-  "4B-UI-2":
-    title: "Mockup + Approval (Admin Portal UI)"
-    phase: phase-4b-admin-ui
+  # === Phase 4FG — Design Research + Mockup (Admin Portal) ===
+  "4FG-1":
+    title: "Design Research + Mockup (Admin Portal)"
+    phase: phase-4fg
     status: not-started
     agent: ui-builder
     layer: frontend
-    description: "Present box-drawing mockup for admin portal: user list, audit log viewer, settings. Wait for approval."
-    depends_on: ["4B-UI-1"]
-  "4B-UI-3":
-    title: "Implement Admin Portal UI"
-    phase: phase-4b-admin-ui
+    description: "Search for admin dashboard, data table, and user management components. Present box-drawing mockup for admin portal: user list, audit log viewer, settings. Wait for approval."
+    depends_on: ["1D-1a"]
+
+  # === Phase 4H — User Management Table ===
+  "4H-1":
+    title: "User Management Table"
+    phase: phase-4h
     status: not-started
     agent: ui-builder
     layer: frontend
-    description: "Build admin portal wired to 1D RPCs: user management, audit logs, org settings."
-    depends_on: ["4B-UI-2", "3-QA-2"]
-  "4B-UI-4":
+    description: "Build user management table wired to get_admin_users RPC. Includes search, filters, deactivate/reactivate actions."
+    depends_on: ["4FG-1", "3-QA-2"]
+
+  # === Phase 4I — Audit Log Viewer ===
+  "4I-1":
+    title: "Audit Log Viewer"
+    phase: phase-4i
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+    description: "Build audit log viewer with filterable table, timeline view. Wired to audit_logs query."
+    depends_on: ["4FG-1", "3-QA-2"]
+
+  # === Phase 4J — Admin Settings Page ===
+  "4J-1":
+    title: "Admin Settings Page"
+    phase: phase-4j
+    status: not-started
+    agent: ui-builder
+    layer: frontend
+    description: "Build admin settings page for organization-level configuration. Wired to app_settings RPCs."
+    depends_on: ["4FG-1", "3-QA-2"]
+
+  # === Phase 4K — Tests for Admin UI ===
+  "4K-1":
     title: "Tests for Admin UI"
-    phase: phase-4b-admin-ui
+    phase: phase-4k
     status: not-started
     agent: test-writer
     layer: infrastructure
-    depends_on: ["4B-UI-3"]
+    description: "Unit and component tests for admin portal: user management table, audit log viewer, admin settings."
+    depends_on: ["4H-1", "4I-1", "4J-1"]
 
   # === Phase 5A — Content Management ===
   "5A-1":
@@ -812,20 +864,21 @@ sync:
   workspace: pko
   project_id: "809f7861-883b-4058-80db-f85163c5c1bd"
   items:
-    # Phase 4A-UI (new)
-    "4A-UI-1": { external_id: "PKO-143", last_pushed_status: "not-started" }
-    "4A-UI-2": { external_id: "PKO-144", last_pushed_status: "not-started" }
-    "4A-UI-3": { external_id: "PKO-145", last_pushed_status: "not-started" }
-    "4A-UI-4": { external_id: "PKO-146", last_pushed_status: "not-started" }
-    # Phase 3-QA (new)
+    # Phase 4AB-4E: Account/Header UI + Redirect (atomic)
+    "4AB-1": { external_id: "PKO-143", last_pushed_status: "not-started" }  # was 4A-UI-1+2
+    "4C-1": { external_id: "PKO-145", last_pushed_status: "not-started" }   # was 4A-UI-3
+    "4D-1": { external_id: null, last_pushed_status: "not-started" }        # NEW (split from 4A-UI-3)
+    "4E-1": { external_id: "PKO-146", last_pushed_status: "not-started" }   # was 4A-UI-4
+    # Phase 3-QA
     "3-QA-1": { external_id: "PKO-147", last_pushed_status: "not-started" }
     "3-QA-2": { external_id: "PKO-148", last_pushed_status: "not-started" }
     "3-QA-3": { external_id: "PKO-149", last_pushed_status: "not-started" }
-    # Phase 4B-Admin-UI (new)
-    "4B-UI-1": { external_id: "PKO-150", last_pushed_status: "not-started" }
-    "4B-UI-2": { external_id: "PKO-151", last_pushed_status: "not-started" }
-    "4B-UI-3": { external_id: "PKO-152", last_pushed_status: "not-started" }
-    "4B-UI-4": { external_id: "PKO-153", last_pushed_status: "not-started" }
+    # Phase 4FG-4K: Admin UI (atomic)
+    "4FG-1": { external_id: "PKO-150", last_pushed_status: "not-started" }  # was 4B-UI-1+2
+    "4H-1": { external_id: "PKO-152", last_pushed_status: "not-started" }   # was 4B-UI-3
+    "4I-1": { external_id: null, last_pushed_status: "not-started" }        # NEW (split from 4B-UI-3)
+    "4J-1": { external_id: null, last_pushed_status: "not-started" }        # NEW (split from 4B-UI-3)
+    "4K-1": { external_id: "PKO-153", last_pushed_status: "not-started" }   # was 4B-UI-4
     # Existing tasks (mapped by title match from prior sync)
     "0-1": { external_id: "PKO-5", last_pushed_status: "completed" }
     "0-2": { external_id: "PKO-6", last_pushed_status: "completed" }
