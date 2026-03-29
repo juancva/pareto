@@ -94,6 +94,18 @@ phases:
     title: "Phase 9: Design Research + Mockup (Account/Header)"
     status: in-progress
     note: "Search components across tiers, compare options, present mockup. Output: approved component selection + mockup."
+    design_system_verification: |
+      BEFORE implementing any UI (Phase 4C onwards), verify all 32 installed components comply with the current design system:
+      1. All components use radix-vega preset format (not legacy new-york)
+      2. All color values in globals.css are OKLCH (not HSL)
+      3. Custom tokens present: --success, --success-foreground, --warning, --warning-foreground (ADR-0030)
+      4. @theme inline {} wrapper in globals.css (required for dark mode variable tracking)
+      5. Semantic tokens only in component usage: bg-background, text-foreground, text-muted-foreground (never hardcoded colors)
+      6. Dark mode works: all components render correctly in both light and dark themes
+      7. New installs (radio-group, slider, dashboard-01, login-02, signup-02) must be installed AFTER migration is verified, so they pick up the correct preset format automatically
+      8. Run /frontend-review on any component modifications to catch token violations
+      Phase 3.5B ran the migration and basic verification (7E: build, render, dark mode, auth pages).
+      This deeper check ensures no component still references HSL values or hardcoded colors.
     decisions:
       - area: "App Shell / Sidebar"
         choice: "dashboard-01 block (includes sidebar-07 + SiteHeader + DataTable + Charts)"
@@ -189,12 +201,12 @@ phases:
           - "Option C (admin as Tabs page): rejected. Max ~5 tabs, no deep linking, heavy content for single page."
         status: decided
       - area: "Route Restructure"
-        choice: "Rename /protected to /dashboard. All authenticated pages inside sidebar layout."
-        rationale: "/protected is a placeholder name. /dashboard is meaningful for SaaS. Account settings moves inside sidebar layout as /account. Admin pages at /admin/*. Auth pages stay in (auth) route group without sidebar."
+        choice: "Rename /protected to /portal. All authenticated pages inside sidebar layout."
+        rationale: "/protected is a placeholder name. /portal chosen over /dashboard (dashboard implies metrics, too specific for a boilerplate targeting 23+ app types). /portal is clear (authenticated area) and generic (forks rename to /dashboard, /feed, /overview as needed). Research: production SaaS apps use Home (Stripe, ClickUp, Asana) not Dashboard as nav item."
         route_structure:
           - group: "(app) — sidebar layout (dashboard-01)"
             routes:
-              - "/dashboard — home page post-login (renamed from /protected)"
+              - "/portal — home page post-login (renamed from /protected)"
               - "/account — account settings (Tabs: Profile, Security, Sessions, Danger Zone)"
               - "/admin/users — user management (role=admin/owner only)"
               - "/admin/audit-log — audit log viewer (role=admin/owner only)"
@@ -207,7 +219,7 @@ phases:
               - "/ — landing page"
         sidebar_structure: |
           MAIN (all authenticated users):
-            Dashboard → /dashboard
+            Portal → /portal
             Account → /account
           ADMIN (conditional: role=admin/owner):
             Users → /admin/users
@@ -215,6 +227,43 @@ phases:
             Settings → /admin/settings
           FOOTER:
             nav-user (avatar + dropdown + logout)
+        status: decided
+      - area: "User Management Table"
+        choice: "Existing DataTable (components/data-table/) + column definitions for users"
+        install: "None. DataTable, Badge, DropdownMenu, AlertDialog, Select all already installed."
+        rationale: "Project DataTable scores 10/10 for this use case. Built on TanStack Table with server-side pagination, sorting, filtering, skeleton, empty state. Only column definitions and row action handlers needed. shadcn Data Table recipe (8/10) is what DataTable was built from. tablecn (7/10) requires Drizzle ORM. shadcnblocks (5/10) partly paid. Supabase UI has zero table components."
+        alternatives_evaluated:
+          - "shadcn Data Table recipe (8/10): already implemented as components/data-table/"
+          - "tablecn (7/10): not CLI installable, tied to Drizzle ORM"
+          - "dashboard-01 DataTable (6/10): simpler than existing, better as layout ref"
+          - "shadcnblocks Data Table (5/10): 32+ variants but many Pro (paid)"
+          - "Tremor Table (3/10): no built-in sorting/filtering, different design system"
+          - "Supabase UI (1/10): no table components in registry"
+        status: decided
+      - area: "Audit Log Viewer"
+        choice: "Pattern A: DataTable with audit-specific columns, expandable rows for JSON diff, filter bar (user, action, entity, date range)"
+        install: "None. DataTable, Badge, Select, Popover, Calendar all already installed."
+        rationale: "DataTable (10/10) is the clear winner for admin audit investigation. Admins need filtering, sorting, data density. Timeline/feed pattern (Pattern B) rejected as primary viewer (no filtering, low data density). Magic UI Animated List (7/10) considered as dashboard widget but deferred (no install). Supabase UI and Tremor have zero relevant components."
+        alternatives_evaluated:
+          - "Magic UI Animated List (7/10): good for dashboard widget, but optional. No install for now."
+          - "Aceternity Timeline (6/10): designed for landing pages, not data-dense audit logs."
+          - "Supabase InfiniteQuery (6/10): feed-style, DataTable pagination is better for admin."
+          - "Tremor Tracker (3/10): heatmap summary only, not event viewer."
+        status: decided
+      - area: "Admin Settings Page"
+        choice: "Tabs layout (ADR-0038) with 5 sections: General, Security, Notifications, Roles/Permissions, Danger Zone. 2 new installs (radio-group, slider). Compose permission matrix and danger zone from primitives."
+        install: "pnpm dlx shadcn@latest add radio-group slider"
+        rationale: "32 of 34 needed components already installed. No settings page blocks exist in any registry (shadcn, Supabase UI, T2). radio-group for single-select options (timeout, default role). slider for numeric ranges (max attempts, timeout minutes). Permission matrix composed from Table+Checkbox+Tooltip. Danger zone same pattern as Account page."
+        tabs:
+          - "General: app name (Input), logo (Avatar), description (Textarea)"
+          - "Security: password policy (ToggleGroup), session timeout (Slider), 2FA (Switch), max attempts (Select)"
+          - "Notifications: sender email (Input), reply-to (Input), notification toggles (Switch per type)"
+          - "Roles/Permissions: permission matrix (Table + Checkbox per cell + Tooltip + Badge)"
+          - "Danger Zone: destructive Card + Alert + AlertDialog confirms + type-to-confirm pattern"
+        composition_patterns:
+          - "PermissionMatrix: Table + Checkbox (per cell) + Tooltip (column headers) + Badge (role names). Build as reusable component."
+          - "DangerZoneAction: Card (border-destructive) + Alert + Button (destructive) + AlertDialog. Share with Account Danger Zone."
+          - "ConfirmDestructiveDialog: AlertDialog + Input (type entity name to confirm) + Button disabled until match."
         status: decided
     parallel_groups:
       - group_id: "A-build"
