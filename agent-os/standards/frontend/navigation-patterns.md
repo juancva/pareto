@@ -50,6 +50,8 @@ Content area:   [ Profile* | Security | Sessions | Danger Zone ]
 
 Prefer client state by default. Upgrade to query params or route segments only when product requirements demand deep-linking.
 
+For URL search param state management (nuqs, filters, pagination), see `url-state-management` standard.
+
 ### Mobile behavior
 
 - Tabs render as horizontal scrollable strip (1 tap to switch)

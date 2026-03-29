@@ -91,6 +91,8 @@ frontend:
     description: "One toast system, global provider, consistent patterns for success/error/info"
   typography-spacing-system:
     description: "Consistent font sizes, weights, and spacing scale across the app"
+  url-state-management:
+    description: "URL search params for shareable state: nuqs library, pagination, filters, search debounce, tab deep-linking, kebab-case param keys, security (no PII in URLs)"
   component-composition:
     description: "When to split components: >150 lines, >3 responsibilities, >5 primitive props, prop drilling 3+ levels"
   memory-leak-prevention:
@@ -161,6 +163,8 @@ global:
     description: "Complete checklist before every production deploy: infra, DB, security, Stripe, email, frontend"
   project-structure:
     description: "Feature-first organization, path aliases, import order, barrel export rules"
+  redirect-security:
+    description: "Open redirect prevention: relative URLs only, URL parser validation, never blocklist, OWASP-aligned fallback defaults"
   safe-refactoring:
     description: "Working code > perfect code — priority matrix, strangler fig, one concern per PR"
   security-first:

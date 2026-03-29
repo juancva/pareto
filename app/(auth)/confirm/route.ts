@@ -1,20 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
+import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { type EmailOtpType } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
-
-function safeRedirectPath(next: string | null): string {
-  if (!next) return "/";
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(next);
-  } catch {
-    return "/";
-  }
-  if (!decoded.startsWith("/") || decoded.startsWith("//") || decoded.includes("\\")) return "/";
-  return decoded;
-}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -29,7 +18,7 @@ export async function GET(request: NextRequest) {
     "email",
   ];
   const type = VALID_OTP_TYPES.includes(rawType as EmailOtpType) ? (rawType as EmailOtpType) : null;
-  const next = safeRedirectPath(searchParams.get("next"));
+  const next = validateRedirectUrl(searchParams.get("next"), "/");
 
   if (token_hash && type) {
     const supabase = await createClient();

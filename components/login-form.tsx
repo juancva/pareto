@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { loginSchema, type LoginValues } from "@/lib/auth/password-schemas";
+import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,16 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  const reason = searchParams.get("reason");
+  const hasReturnUrl =
+    searchParams.get("return-url") !== null || searchParams.get("returnUrl") !== null;
+
+  // Reason messages (only shown when redirected by auth guard, not on direct navigation)
+  const reasonMessages: Record<string, string> = {
+    deactivated: "Your account has been deactivated. Contact support.",
+  };
+  const reasonMessage = reason && hasReturnUrl ? reasonMessages[reason] : null;
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -48,9 +59,8 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
       });
       if (error) throw error;
       logAuthEvent("login").catch(() => {});
-      const rawReturn = searchParams.get("returnUrl") ?? "/protected";
-      const returnUrl =
-        rawReturn.startsWith("/") && !rawReturn.startsWith("//") ? rawReturn : "/protected";
+      const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
+      const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
       router.push(returnUrl);
     } catch (err: unknown) {
       form.setError("root", { message: handleAuthError(err) });
@@ -59,6 +69,12 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
+      {reasonMessage && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{reasonMessage}</AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl">Login</CardTitle>

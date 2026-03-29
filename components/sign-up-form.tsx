@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
 import { reportError } from "@/lib/observability";
 import { signUpSchema, type SignUpValues } from "@/lib/auth/password-schemas";
+import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { logAuthEvent, recordConsent } from "@/lib/auth/server-actions";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,9 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
+  const returnUrl = validateRedirectUrl(rawReturn, "/account");
+
   const form = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
     defaultValues: {
@@ -50,6 +54,14 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const consentRecordedRef = useRef(false);
 
   const email = form.watch("email");
+
+  const loginHref = (() => {
+    const params = new URLSearchParams();
+    if (email) params.set("email", email);
+    if (rawReturn) params.set("return-url", rawReturn);
+    const q = params.toString();
+    return `/login${q ? `?${q}` : ""}`;
+  })();
 
   // Record consent and audit event after session cookie is available.
   // signUp() creates the session client-side, but the cookie hasn't round-tripped
@@ -101,7 +113,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         email: values.email,
         password: values.password,
         options: {
-          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/protected`,
+          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}${DEFAULT_AUTHENTICATED_ROUTE}`,
         },
       });
       if (error) {
@@ -115,7 +127,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       // consent is still recorded.
       handlePostSignUp();
       pendingConsentRef.current = false;
-      router.push("/account");
+      router.push(returnUrl);
     } catch (err: unknown) {
       form.setError("root", { message: handleAuthError(err) });
     }
@@ -244,10 +256,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
               </div>
               <div className="mt-4 text-center text-sm">
                 Already have an account?{" "}
-                <Link
-                  href={`/login${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-                  className="underline underline-offset-4"
-                >
+                <Link href={loginHref} className="underline underline-offset-4">
                   Login
                 </Link>
               </div>

@@ -4,6 +4,7 @@ import { ThemeProvider } from "next-themes";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
@@ -44,7 +45,7 @@ export default function RootLayout({
               enableSystem
               disableTransitionOnChange
             >
-              {children}
+              <NuqsAdapter>{children}</NuqsAdapter>
               <Toaster richColors closeButton position="bottom-right" />
             </ThemeProvider>
           </QueryProvider>

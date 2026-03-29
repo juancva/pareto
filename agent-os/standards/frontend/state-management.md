@@ -6,14 +6,14 @@ Each type of data has its ideal "home". Using the wrong one creates bugs and com
 
 ## Decision Table
 
-| State type | Tool | Example |
-|-----------|------|---------|
-| Server data (fetch/cache) | React Query (TanStack Query) | Products list, user profile, order history |
-| Form inputs | React Hook Form + Zod | Login form, checkout form, settings |
-| URL-shareable state | URL searchParams | Filters, pagination, search query, active tab |
-| Local UI state | useState | Modal open/close, hover, accordion |
-| Global client state (complex) | Zustand | Shopping cart, multi-step wizard, file uploads |
-| Theme / Auth / Config | React Context | Current user, theme, locale |
+| State type                    | Tool                         | Example                                        |
+| ----------------------------- | ---------------------------- | ---------------------------------------------- |
+| Server data (fetch/cache)     | React Query (TanStack Query) | Products list, user profile, order history     |
+| Form inputs                   | React Hook Form + Zod        | Login form, checkout form, settings            |
+| URL-shareable state           | URL searchParams             | Filters, pagination, search query, active tab  |
+| Local UI state                | useState                     | Modal open/close, hover, accordion             |
+| Global client state (complex) | Zustand                      | Shopping cart, multi-step wizard, file uploads |
+| Theme / Auth / Config         | React Context                | Current user, theme, locale                    |
 
 ## Flow Chart
 
@@ -35,6 +35,9 @@ useState (local UI)
 
 ## URL State Patterns (Pagination, Filters, Search)
 
+> For the full URL state management guide (nuqs, pagination, filters, security), see `url-state-management`.
+> This section provides the high-level decision tree; the dedicated standard has implementation details.
+
 > **Para novatos:** Si pones el número de página en useState, el usuario pierde su posición al refrescar. Si lo pones en la URL (`?page=2&search=shoes`), puede compartir el link y el botón "atrás" del browser funciona.
 
 ```ts
@@ -45,15 +48,15 @@ export default function ProductsPage({
   searchParams: { page?: string; search?: string; sort?: string };
 }) {
   const page = Number(searchParams.page) || 1;
-  const search = searchParams.search ?? '';
-  const sort = searchParams.sort ?? 'newest';
+  const search = searchParams.search ?? "";
+  const sort = searchParams.sort ?? "newest";
   // Pass to React Query as queryKey
 }
 ```
 
 ```ts
 // Update URL without full page reload
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from "next/navigation";
 
 function useUrlState() {
   const router = useRouter();
@@ -72,13 +75,13 @@ function useUrlState() {
 
 ### What Goes in URL vs What Doesn't
 
-| In URL (shareable) | NOT in URL (ephemeral) |
-|--------------------|-----------------------|
-| Page number | Loading spinner state |
-| Search query | Error messages |
-| Active filters | Modal open/close |
-| Sort order | Hover state |
-| Active tab | Form draft (use sessionStorage) |
+| In URL (shareable) | NOT in URL (ephemeral)          |
+| ------------------ | ------------------------------- |
+| Page number        | Loading spinner state           |
+| Search query       | Error messages                  |
+| Active filters     | Modal open/close                |
+| Sort order         | Hover state                     |
+| Active tab         | Form draft (use sessionStorage) |
 
 ## Rules
 
