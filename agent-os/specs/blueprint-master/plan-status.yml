@@ -3,7 +3,7 @@ plan_file: agent-os/specs/blueprint-master/plan.md
 version: 4
 created_at: "2026-03-14"
 updated_at: "2026-03-28"
-last_synced: "2026-03-29T03:08:00Z"
+last_synced: "2026-03-29T06:30:00Z"
 
 # Reorder v4 (2026-03-28): UI earlier, E2E before platform features.
 # After 1D: Account/Header UI + Email in parallel, QA gate, Admin UI.
@@ -42,18 +42,22 @@ phases:
     note: "Resend templates, in-app notifications, realtime app settings."
 
   # === Account/Header UI + Redirect (atomic phases, parallel where possible) ===
-  - id: phase-4ab
-    title: "Phase 4AB — Design Research + Mockup (Account/Header)"
+  - id: phase-4a
+    title: "Phase 4A — Design Research (Account/Header)"
     status: not-started
-    note: "Parallel with 4E. Interactive session: research then mockup approval."
+    note: "Search components across tiers, compare options. Output: component selection table."
+  - id: phase-4b
+    title: "Phase 4B — Mockup + Approval (Account/Header)"
+    status: not-started
+    note: "Box-drawing mockups for app shell, header, account page. Requires 4A. Output: approved mockup."
   - id: phase-4c
     title: "Phase 4C — Header + User Menu UI"
     status: not-started
-    note: "Parallel with 4D and 4E. Requires 4AB approval."
+    note: "Parallel with 4D and 4E. Requires 4B approval."
   - id: phase-4d
     title: "Phase 4D — Account Settings Page UI"
     status: not-started
-    note: "Parallel with 4C and 4E. Requires 4AB approval."
+    note: "Parallel with 4C and 4E. Requires 4B approval."
   - id: phase-4e
     title: "Phase 4E — Role-Based Redirect Post-Login"
     status: not-started
@@ -66,10 +70,14 @@ phases:
     note: "First full QA session. Tests all flows built so far."
 
   # === Admin UI (atomic phases, parallel where possible) ===
-  - id: phase-4fg
-    title: "Phase 4FG — Design Research + Mockup (Admin Portal)"
+  - id: phase-4f
+    title: "Phase 4F — Design Research (Admin Portal)"
     status: not-started
     note: "Can start before QA gate. Requires 1D-1a."
+  - id: phase-4g
+    title: "Phase 4G — Mockup + Approval (Admin Portal)"
+    status: not-started
+    note: "Requires 4F. Output: approved admin mockup."
   - id: phase-4h
     title: "Phase 4H — User Management Table"
     status: not-started
@@ -867,7 +875,7 @@ sync:
     # Phase 4AB-4E: Account/Header UI + Redirect (atomic)
     "4AB-1": { external_id: "PKO-143", last_pushed_status: "not-started" }  # was 4A-UI-1+2
     "4C-1": { external_id: "PKO-145", last_pushed_status: "not-started" }   # was 4A-UI-3
-    "4D-1": { external_id: null, last_pushed_status: "not-started" }        # NEW (split from 4A-UI-3)
+    "4D-1": { external_id: "PKO-155", last_pushed_status: "not-started" }    # split from 4A-UI-3
     "4E-1": { external_id: "PKO-146", last_pushed_status: "not-started" }   # was 4A-UI-4
     # Phase 3-QA
     "3-QA-1": { external_id: "PKO-147", last_pushed_status: "not-started" }
@@ -876,8 +884,8 @@ sync:
     # Phase 4FG-4K: Admin UI (atomic)
     "4FG-1": { external_id: "PKO-150", last_pushed_status: "not-started" }  # was 4B-UI-1+2
     "4H-1": { external_id: "PKO-152", last_pushed_status: "not-started" }   # was 4B-UI-3
-    "4I-1": { external_id: null, last_pushed_status: "not-started" }        # NEW (split from 4B-UI-3)
-    "4J-1": { external_id: null, last_pushed_status: "not-started" }        # NEW (split from 4B-UI-3)
+    "4I-1": { external_id: "PKO-156", last_pushed_status: "not-started" }    # split from 4B-UI-3
+    "4J-1": { external_id: "PKO-157", last_pushed_status: "not-started" }    # split from 4B-UI-3
     "4K-1": { external_id: "PKO-153", last_pushed_status: "not-started" }   # was 4B-UI-4
     # Existing tasks (mapped by title match from prior sync)
     "0-1": { external_id: "PKO-5", last_pushed_status: "completed" }
