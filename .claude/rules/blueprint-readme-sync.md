@@ -1,6 +1,6 @@
 ---
 paths:
-  - /Users/juancamilovasquezardila/code/blueprint/**
+  - "**"
 ---
 
 # Blueprint README Sync
@@ -10,6 +10,7 @@ When working in the Blueprint project and a capability changes, remind to update
 ## Trigger
 
 You just completed one of:
+
 - A new feature via `/ship-feature`
 - A new migration (`supabase/migrations/*.sql`)
 - A new standard added to `agent-os/standards/`
