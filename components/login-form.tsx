@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/form";
 import { PasswordInput } from "@/components/password-input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { OAuthButtons } from "@/components/oauth-buttons";
 
 const REASON_MESSAGES: Record<string, string> = {
   deactivated: "Your account has been deactivated. Contact support.",
@@ -150,6 +151,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
               Sign up
             </Link>
           </div>
+          <OAuthButtons returnUrl={returnUrl} className="mt-4" />
         </form>
       </Form>
     </div>

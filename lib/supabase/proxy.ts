@@ -11,6 +11,7 @@ const PUBLIC_ROUTES = [
   "/sign-up-success",
   "/error",
   "/confirm",
+  "/callback",
   "/logout",
   "/legal",
 ];

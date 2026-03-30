@@ -29,6 +29,7 @@ import { PasswordInput } from "@/components/password-input";
 import { PasswordFieldGroup } from "@/components/password-field-group";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
+import { OAuthButtons } from "@/components/oauth-buttons";
 
 export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
   const router = useRouter();
@@ -261,6 +262,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
               Login
             </Link>
           </div>
+          <OAuthButtons returnUrl={returnUrl} className="mt-4" />
         </form>
       </Form>
     </div>

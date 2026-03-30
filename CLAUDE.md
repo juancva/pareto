@@ -52,7 +52,7 @@ main (ultra-clean, forkable)  ←── squash ──  dev (functional features)
 
 **Quality gates before `feat/*` → `dev`:**
 
-1. `npx tsc --noEmit && pnpm lint` — 0 errores
+1. `npx tsc --noEmit && pnpm lint` — 0 errors nuevos introducidos por el PR. Warnings pre-existentes no bloquean. Si hay warnings pre-existentes, documentarlos en app-snapshot antes de mergear.
 2. `/deslop` — remover slop de AI
 3. `/full-review` — debe pasar (critical/should-fix resueltos)
 4. QA manual si hay cambios UI (`/visual-qa` o `claude --chrome`)

@@ -13,7 +13,8 @@ type AuthEventType =
   | "password_reset_completed"
   | "password_changed"
   | "email_change_requested"
-  | "sessions_revoked";
+  | "sessions_revoked"
+  | "magic_link_request";
 
 const ANALYTICS_EVENTS: ReadonlySet<AuthEventType> = new Set(["login", "signup"]);
 
