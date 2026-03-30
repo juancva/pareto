@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SearchX } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 
 export default function AppNotFound() {
   return (
@@ -12,9 +12,9 @@ export default function AppNotFound() {
           Sorry, the page you&apos;re looking for doesn&apos;t exist or has been moved.
         </p>
       </div>
-      <Button asChild variant="outline" size="lg" className="px-6">
-        <Link href="/portal">Back to portal</Link>
-      </Button>
+      <Link href="/portal" className={buttonVariants({ variant: "outline" })}>
+        Back to portal
+      </Link>
     </div>
   );
 }
