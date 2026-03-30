@@ -3,8 +3,8 @@ schema_version: 2
 plan_file: agent-os/specs/blueprint-master/plan.md
 version: 6
 created_at: "2026-03-14"
-updated_at: "2026-03-29"
-last_synced: "2026-03-30T04:00:00Z"
+updated_at: "2026-03-30"
+last_synced: "2026-03-30T05:30:00Z"
 
 phases:
   # === COMPLETED ===
@@ -673,8 +673,9 @@ phases:
   # === Phase 13: Auth Enhancements ===
   - id: "13"
     title: "Phase 13: Auth Enhancements"
-    status: completed
+    status: shipped
     completed_at: "2026-03-29"
+    shipped_at: "2026-03-30"
     note: "Improve auth UX: two-panel layout, popup/modal, magic link, OAuth providers."
     tasks:
       "13A":
@@ -1456,10 +1457,10 @@ sync:
     "12B": { external_id: "PKO-190", last_pushed_status: "completed" }
     "12C": { external_id: "PKO-191", last_pushed_status: "completed" }
     # Phase 13-14: QA + Fix (old IDs kept for Linear mapping)
-    "13A": { external_id: "PKO-147", last_pushed_status: "in-review" }
-    "13B": { external_id: "PKO-193", last_pushed_status: "in-review" }
-    "13C": { external_id: "PKO-194", last_pushed_status: "in-review" }
-    "13D": { external_id: "PKO-195", last_pushed_status: "in-review" }
-    "13E": { external_id: "PKO-196", last_pushed_status: "in-review" }
+    "13A": { external_id: "PKO-147", last_pushed_status: "shipped" }
+    "13B": { external_id: "PKO-193", last_pushed_status: "shipped" }
+    "13C": { external_id: "PKO-194", last_pushed_status: "shipped" }
+    "13D": { external_id: "PKO-195", last_pushed_status: "shipped" }
+    "13E": { external_id: "PKO-196", last_pushed_status: "shipped" }
     "14A": { external_id: "PKO-148", last_pushed_status: "not-started" }
 
