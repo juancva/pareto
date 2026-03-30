@@ -98,7 +98,7 @@ export function AdminAuditLogTable() {
   const [selectedEntry, setSelectedEntry] = useState<AuditLogEntry | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const { data, isLoading } = useAdminAuditLogs({
+  const { data, isLoading, isError, refetch } = useAdminAuditLogs({
     cursor: currentCursor,
     pageSize: 20,
     userId: filters["user-id"],
@@ -198,6 +198,19 @@ export function AdminAuditLogTable() {
       setSheetOpen(false);
     };
   }, []);
+
+  if (isError) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 py-12">
+        <p className="text-muted-foreground text-sm">
+          Failed to load audit logs. Please try again.
+        </p>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
 
   if (isLoading && !data) {
     return <DataTableSkeleton columnCount={4} />;
@@ -373,14 +386,7 @@ export function AdminAuditLogTable() {
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground w-20 text-sm">Action</span>
-                  <Badge
-                    variant={getActionVariant(selectedEntry.action)}
-                    className={
-                      getActionVariant(selectedEntry.action) === "outline"
-                        ? "text-warning"
-                        : undefined
-                    }
-                  >
+                  <Badge variant={getActionVariant(selectedEntry.action)}>
                     {selectedEntry.action}
                   </Badge>
                 </div>

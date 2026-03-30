@@ -67,7 +67,7 @@ export function AdminUsersTable() {
   );
   const [dialog, setDialog] = useState<DialogAction | null>(null);
 
-  const { data, isLoading } = useAdminUsers({
+  const { data, isLoading, isError, refetch } = useAdminUsers({
     page: filters.page,
     pageSize: 20,
     search: filters.search,
@@ -192,6 +192,17 @@ export function AdminUsersTable() {
         ? `Deactivate ${dialog.user.email}? They will lose access immediately.`
         : `Reactivate ${dialog.user.email}? They will regain access.`
     : "";
+
+  if (isError) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 py-12">
+        <p className="text-muted-foreground text-sm">Failed to load users. Please try again.</p>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <>
