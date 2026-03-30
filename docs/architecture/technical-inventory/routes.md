@@ -41,12 +41,12 @@ TECH:
 
 ## Layouts
 
-| Layout    | File                    | Description                                                                                                                     |
-| --------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Root      | `app/layout.tsx`        | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles                                                        |
-| Auth      | `app/(auth)/layout.tsx` | Centered card wrapper for all auth pages (login, sign-up, forgot-password, etc.)                                                |
-| App Shell | `app/(app)/layout.tsx`  | Authenticated shell with `SidebarProvider` + `AppSidebar` + `SiteHeader` + `main` content area. Wraps `/portal` and `/account`. |
-| Legal     | `app/legal/layout.tsx`  | Wraps `/legal/terms` and `/legal/privacy` in a `<main>` landmark for a11y                                                       |
+| Layout    | File                    | Description                                                                                                                                                 |
+| --------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root      | `app/layout.tsx`        | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles                                                                                    |
+| Auth      | `app/(auth)/layout.tsx` | Minimal wrapper (`min-h-svh` only). Each auth page owns its layout: split (login, sign-up via `AuthSplitLayout`) or centered card (forgot/update-password). |
+| App Shell | `app/(app)/layout.tsx`  | Authenticated shell with `SidebarProvider` + `AppSidebar` + `SiteHeader` + `main` content area. Wraps `/portal` and `/account`.                             |
+| Legal     | `app/legal/layout.tsx`  | Wraps `/legal/terms` and `/legal/privacy` in a `<main>` landmark for a11y                                                                                   |
 
 ## Special Next.js Files
 
