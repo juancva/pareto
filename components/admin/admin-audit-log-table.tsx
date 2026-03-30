@@ -41,26 +41,27 @@ import { useAdminAuditLogs, type AuditLogEntry } from "@/lib/hooks/use-admin-aud
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { getActionVariant } from "@/lib/admin/utils";
 import { getInitials } from "@/lib/utils/initials";
+import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ */
-/*  Known filter options (extend as the app grows)                     */
+/*  Known filter options — derived from AUDIT_ACTIONS / ENTITY_TYPES   */
 /* ------------------------------------------------------------------ */
 
 const ACTION_OPTIONS = [
-  { value: "user.profile_updated", label: "Profile Updated" },
-  { value: "profile.created", label: "Profile Created" },
-  { value: "user.signup", label: "User Signup" },
-  { value: "user.deactivated", label: "User Deactivated" },
-  { value: "user.reactivated", label: "User Reactivated" },
-  { value: "user.role_changed", label: "Role Changed" },
-  { value: "setting.updated", label: "Setting Updated" },
+  { value: AUDIT_ACTIONS.PROFILE_UPDATED, label: "Profile Updated" },
+  { value: AUDIT_ACTIONS.PROFILE_CREATED, label: "Profile Created" },
+  { value: AUDIT_ACTIONS.USER_SIGNUP, label: "User Signup" },
+  { value: AUDIT_ACTIONS.USER_DEACTIVATED, label: "User Deactivated" },
+  { value: AUDIT_ACTIONS.USER_REACTIVATED, label: "User Reactivated" },
+  { value: AUDIT_ACTIONS.ROLE_CHANGED, label: "Role Changed" },
+  { value: AUDIT_ACTIONS.SETTING_UPDATED, label: "Setting Updated" },
 ];
 
 const ENTITY_TYPE_OPTIONS = [
-  { value: "user", label: "User" },
-  { value: "setting", label: "Setting" },
-  { value: "organization", label: "Organization" },
+  { value: ENTITY_TYPES.USER, label: "User" },
+  { value: ENTITY_TYPES.SETTING, label: "Setting" },
+  { value: ENTITY_TYPES.ORGANIZATION, label: "Organization" },
 ];
 
 /* ------------------------------------------------------------------ */
