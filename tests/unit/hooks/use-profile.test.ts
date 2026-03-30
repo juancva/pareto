@@ -1,0 +1,272 @@
+/**
+ * Unit tests for lib/hooks/use-profile.ts
+ * P1 — profile hooks are on the critical path for every authenticated page.
+ *
+ * useProfile: calls get_my_profile RPC, shape-guards the response, transforms snake_case to camelCase.
+ * useUpdateProfile: calls update_my_profile with p_clear_* params for null fields.
+ * useUpdateOrganizationName: calls update_my_organization_name RPC.
+ */
+
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import React from "react";
+
+const { mockRpc, mockReportError, mockToAppError } = vi.hoisted(() => ({
+  mockRpc: vi.fn(),
+  mockReportError: vi.fn(),
+  mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
+}));
+
+vi.mock("@/lib/supabase/client", () => ({
+  createClient: vi.fn(() => ({
+    rpc: mockRpc,
+  })),
+}));
+
+vi.mock("@/lib/supabase/errors", () => ({
+  toAppError: mockToAppError,
+  FALLBACK_MESSAGE: "Something went wrong. Please try again.",
+}));
+
+vi.mock("@/lib/observability", () => ({
+  reportError: mockReportError,
+}));
+
+import { useProfile, useUpdateProfile, useUpdateOrganizationName } from "@/lib/hooks/use-profile";
+import { profileKeys } from "@/lib/query-keys/profile";
+
+function makeWrapper() {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+  const Wrapper = ({ children }: { children: React.ReactNode }) =>
+    React.createElement(QueryClientProvider, { client: queryClient }, children);
+  return { Wrapper, queryClient };
+}
+
+const VALID_PROFILE_RAW = {
+  id: "user-abc",
+  organization_id: "org-xyz",
+  organization_name: "Acme Corp",
+  email: "maria.garcia@example.com",
+  first_name: "Maria",
+  last_name: "Garcia",
+  avatar_url: "https://cdn.example.com/avatars/maria.webp",
+  timezone: "America/Bogota",
+  app_role: "standard" as const,
+  is_active: true,
+  onboarding_completed_at: null,
+  deactivated_at: null,
+  created_at: "2025-01-15T10:00:00Z",
+  updated_at: "2025-03-01T12:00:00Z",
+  org_role: "member" as const,
+};
+
+// ─── useProfile ──────────────────────────────────────────────────────────────
+
+describe("useProfile", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("calls get_my_profile RPC on mount", async () => {
+    mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
+    const { Wrapper } = makeWrapper();
+
+    renderHook(() => useProfile(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
+    expect(mockRpc).toHaveBeenCalledWith("get_my_profile");
+  });
+
+  it("transforms snake_case response to camelCase Profile DTO", async () => {
+    mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
+
+    await waitFor(() => {
+      const d = result.current.data;
+      if (!result.current.isSuccess || d == null) return false;
+      // Assert inside waitFor so we read data atomically in the same render snapshot
+      expect(d.id).toBe("user-abc");
+      expect(d.organizationId).toBe("org-xyz");
+      expect(d.organizationName).toBe("Acme Corp");
+      expect(d.firstName).toBe("Maria");
+      expect(d.lastName).toBe("Garcia");
+      expect(d.appRole).toBe("standard");
+      expect(d.isActive).toBe(true);
+      expect(d.orgRole).toBe("member");
+      return true;
+    });
+  });
+
+  it("returns null when RPC returns null data with no error", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
+
+    await waitFor(() => result.current.isSuccess || result.current.isError);
+    // null is a valid success return (unauthenticated or no profile yet)
+    expect(result.current.data ?? null).toBeNull();
+  });
+
+  it("throws toAppError when RPC returns an error", async () => {
+    const dbErr = { code: "42501", message: "permission denied", details: "", hint: "" };
+    mockRpc.mockResolvedValue({ data: null, error: dbErr });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
+
+    await waitFor(() => result.current.isError);
+    expect(mockToAppError).toHaveBeenCalledWith(dbErr);
+  });
+
+  it("calls reportError and throws FALLBACK when response fails shape guard", async () => {
+    // Return data missing required fields (no email, app_role invalid)
+    const malformed = { id: "user-abc", email: 123, app_role: "unknown" };
+    mockRpc.mockResolvedValue({ data: malformed, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
+
+    await waitFor(() => result.current.isError);
+    expect(mockReportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ data: malformed }),
+    );
+  });
+
+  it("caches data under profileKeys.mine() query key", async () => {
+    mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
+    const { Wrapper, queryClient } = makeWrapper();
+
+    renderHook(() => useProfile(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
+    const cached = queryClient.getQueryData(profileKeys.mine());
+    expect(cached).toBeDefined();
+  });
+});
+
+// ─── useUpdateProfile ────────────────────────────────────────────────────────
+
+describe("useUpdateProfile", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("calls update_my_profile RPC with correct params on success path", async () => {
+    mockRpc.mockResolvedValue({ data: { ok: true }, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
+    result.current.mutate({ firstName: "Ana", lastName: "Lopez" });
+
+    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
+    expect(mockRpc).toHaveBeenCalledWith(
+      "update_my_profile",
+      expect.objectContaining({
+        p_first_name: "Ana",
+        p_last_name: "Lopez",
+        p_clear_first_name: false,
+        p_clear_last_name: false,
+      }),
+    );
+  });
+
+  it("sets p_clear_first_name=true and p_first_name=null when firstName=null", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
+    result.current.mutate({ firstName: null });
+
+    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
+    expect(mockRpc).toHaveBeenCalledWith(
+      "update_my_profile",
+      expect.objectContaining({
+        p_first_name: null,
+        p_clear_first_name: true,
+      }),
+    );
+  });
+
+  it("sends null + p_clear_*=false for undefined fields (keep-existing semantics)", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
+    // Only pass timezone, leave first/last/avatar undefined
+    result.current.mutate({ timezone: "UTC" });
+
+    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
+    expect(mockRpc).toHaveBeenCalledWith(
+      "update_my_profile",
+      expect.objectContaining({
+        p_first_name: null,
+        p_clear_first_name: false,
+        p_timezone: "UTC",
+        p_clear_timezone: false,
+      }),
+    );
+  });
+
+  it("throws toAppError when RPC returns an error", async () => {
+    const dbErr = { code: "22023", message: "invalid input", details: "", hint: "" };
+    mockRpc.mockResolvedValue({ data: null, error: dbErr });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
+    result.current.mutate({ firstName: "Bad" });
+
+    await waitFor(() => result.current.isError);
+    expect(mockToAppError).toHaveBeenCalledWith(dbErr);
+  });
+});
+
+// ─── useUpdateOrganizationName ────────────────────────────────────────────────
+
+describe("useUpdateOrganizationName", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("calls update_my_organization_name RPC with p_name param", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useUpdateOrganizationName(), { wrapper: Wrapper });
+    result.current.mutate("New Corp Name");
+
+    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
+    expect(mockRpc).toHaveBeenCalledWith("update_my_organization_name", {
+      p_name: "New Corp Name",
+    });
+  });
+
+  it("throws toAppError when RPC returns an error", async () => {
+    const dbErr = { code: "42501", message: "permission denied", details: "", hint: "" };
+    mockRpc.mockResolvedValue({ data: null, error: dbErr });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useUpdateOrganizationName(), { wrapper: Wrapper });
+    result.current.mutate("Blocked Corp");
+
+    await waitFor(() => result.current.isError);
+    expect(mockToAppError).toHaveBeenCalledWith(dbErr);
+  });
+
+  it("calls reportError on mutation error", async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: "42501", message: "denied", details: "", hint: "" },
+    });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useUpdateOrganizationName(), { wrapper: Wrapper });
+    result.current.mutate("Error Corp");
+
+    await waitFor(() => result.current.isError);
+    expect(mockReportError).toHaveBeenCalled();
+  });
+});
