@@ -1,7 +1,7 @@
 plan: blueprint-master
 schema_version: 2
 plan_file: agent-os/specs/blueprint-master/plan.md
-version: 5
+version: 6
 created_at: "2026-03-14"
 updated_at: "2026-03-29"
 last_synced: "2026-03-30T01:57:00Z"
@@ -446,12 +446,12 @@ phases:
         depends_on_group: "A-shell"
         rationale: "Route rename needs portal shell in place. Steps are sequential (rename > redirect logic > proxy update)."
       - group_id: "A-gate"
-        tasks: ["13A"]
+        tasks: ["15A"]
         execution: sequential
         depends_on_group: ["A-auth-forms", "A-account", "A-routes"]
         rationale: "QA gate requires all UI built"
       - group_id: "A-fix"
-        tasks: ["14A"]
+        tasks: ["15B"]
         execution: sequential
         depends_on_group: "A-gate"
         rationale: "Fix findings from QA"
@@ -459,7 +459,7 @@ phases:
   # --- Phase 10: Portal Shell + Auth Layout ---
   - id: "10"
     title: "Phase 10: Portal Shell + Auth Layout"
-    status: not-started
+    status: completed
     note: "Split into 12 atomic tasks: 6 for portal shell (sequential), 6 for auth page layouts (parallel)."
     tasks:
       "10A":
@@ -558,7 +558,7 @@ phases:
   # --- Phase 11: Account Settings Tabs UI ---
   - id: "11"
     title: "Phase 11: Account Settings Tabs UI"
-    status: not-started
+    status: completed
     note: |
       REVISED 2026-03-29: 3 tabs (Profile, Security, Notifications), not 4.
       Sessions merged into Security tab. Danger Zone moved to bottom of Profile tab (not a tab).
@@ -670,276 +670,370 @@ phases:
         description: "Update PUBLIC_ROUTES array in lib/supabase/proxy.ts. Remove /protected references. Add /portal as authenticated (not public). Verify all auth routes still public."
         verification: "Unauthenticated access to /portal redirects to /login. Public routes still accessible."
 
-  # --- Phase 13: Human QA Gate 1 ---
+  # === Phase 13: Auth Enhancements ===
   - id: "13"
-    title: "Phase 13: Human QA Gate 1"
+    title: "Phase 13: Auth Enhancements"
     status: not-started
-    note: "Manual QA session. No commit produced."
+    note: "Improve auth UX: two-panel layout, popup/modal, magic link, OAuth providers."
     tasks:
       "13A":
+        title: "Two-Panel Auth Layout"
+        status: not-started
+        agent: ui-builder
+        description: "Apply split layout (image + form) pattern to auth pages using login-02/signup-02 blocks as reference."
+      "13B":
+        title: "Auth UI Popup/Modal"
+        status: not-started
+        agent: builder
+        description: "Auth forms as modal/popup overlay for inline authentication without page navigation."
+      "13C":
+        title: "Magic Link Auth"
+        status: not-started
+        agent: builder
+        description: "Passwordless login via email magic link using Supabase Auth."
+      "13D":
+        title: "Apple OAuth"
+        status: not-started
+        agent: builder
+        description: "Sign in with Apple OAuth provider integration."
+      "13E":
+        title: "GitHub OAuth"
+        status: not-started
+        agent: builder
+        description: "Sign in with GitHub OAuth provider integration."
+
+  # === Phase 14: File Management ===
+  - id: "14"
+    title: "Phase 14: File Management"
+    status: not-started
+    note: "Supabase Storage integration + image optimization pipeline."
+    tasks:
+      "14A":
+        title: "File Uploads (Supabase Storage)"
+        status: not-started
+        agent: builder
+        description: "File upload infrastructure using Supabase Storage. Buckets, RLS, upload components."
+      "14B":
+        title: "Image Optimization"
+        status: not-started
+        agent: builder
+        description: "Image optimization pipeline (resize, compress, format conversion) for uploaded files."
+
+  # === Phase 15: QA Gate + Fixes ===
+  - id: "15"
+    title: "Phase 15: QA Gate + Fixes"
+    status: not-started
+    note: "Manual QA session + fix findings."
+    tasks:
+      "15A":
         title: "Manual QA session"
         status: not-started
         agent: none
-        boundary_tier: never
-        depends_on: ["10L", "11F", "12C"]
-        description: "Test all UI changes: portal shell, auth pages, account tabs, route redirects. Both light and dark mode. Mobile and desktop. Generate test plan with /generate-qa-tests and /visual-qa."
-
-  # --- Phase 14: Fix QA Findings ---
-  - id: "14"
-    title: "Phase 14: Fix QA Findings"
-    status: not-started
-    tasks:
-      "14A":
+        description: "Test all UI changes. Both light and dark mode. Mobile and desktop. Use /generate-qa-tests and /visual-qa."
+      "15B":
         title: "Fix QA findings"
         status: not-started
         agent: builder
-        depends_on: ["13A"]
-        note: "Tasks defined dynamically after QA gate."
+        description: "Fix issues discovered during QA. Tasks defined dynamically after QA."
 
-  # === Band B: Developer Foundation (phases 15-16, NEW) ===
-  - id: "15"
-    title: "Phase 15: Developer Setup Wizard"
-    status: not-started
-    note: "P0 from roadmap. Guided setup for forking developers."
-    parallel_groups:
-      - group_id: "B-foundation"
-        tasks: ["15A", "16A"]
-        execution: parallel
-        isolation: worktree
-        rationale: "Setup wizard and CI/CD are independent infrastructure"
+  # === Phase 16: Admin Portal ===
   - id: "16"
-    title: "Phase 16: CI/CD Pipeline + DX Quality Gates"
+    title: "Phase 16: Admin Portal"
     status: not-started
-    note: "Meta from roadmap. GitHub Actions + Husky + lint-staged."
+    note: "All admin pages: user management, audit log, settings, tests."
+    tasks:
+      "16A":
+        title: "Design Research + Mockup (Admin)"
+        status: not-started
+        agent: ui-builder
+        description: "Component research and mockup for admin pages. Re-verify Phase 9 decisions with /find-ui-components."
+      "16B":
+        title: "User Management Table"
+        status: not-started
+        agent: builder
+        description: "Admin user table with column definitions, row actions, role management. Uses existing DataTable."
+      "16C":
+        title: "Audit Log Viewer"
+        status: not-started
+        agent: builder
+        description: "Audit log table with Sheet detail view, cursor pagination, nuqs filter bar."
+      "16D":
+        title: "Admin Settings Page"
+        status: not-started
+        agent: builder
+        description: "Admin settings with Tabs (General+DZ, Auth & Security, System Notifications, Roles & Permissions)."
+      "16E":
+        title: "Admin UI Tests"
+        status: not-started
+        agent: test-writer
+        description: "Unit and integration tests for admin pages."
 
-  # === Band C: Admin UI (phases 17-21) ===
+  # === Phase 17: Legal + Compliance ===
   - id: "17"
-    title: "Phase 17: Design Research + Mockup (Admin Portal)"
+    title: "Phase 17: Legal + Compliance"
     status: not-started
-    parallel_groups:
-      - group_id: "C-build"
-        tasks: ["18A", "19A", "20A"]
-        execution: parallel
-        isolation: worktree
-        depends_on_group: null
-        rationale: "User table, audit viewer, and settings are disjoint pages; all depend on 17A approval + 14A fixes"
-      - group_id: "C-test"
-        tasks: ["21A"]
-        execution: sequential
-        depends_on_group: "C-build"
-        rationale: "Tests cover all 3 admin pages"
+    note: "Cookie consent and legal pages for compliance."
+    tasks:
+      "17A":
+        title: "Cookie Consent Banner"
+        status: not-started
+        agent: builder
+        description: "GDPR/CCPA cookie consent banner with preference management."
+      "17B":
+        title: "Legal Pages (Privacy + ToS)"
+        status: not-started
+        agent: builder
+        description: "Privacy Policy and Terms of Service pages with markdown content."
+
+  # === Phase 18: Content + Forms ===
   - id: "18"
-    title: "Phase 18: User Management Table"
+    title: "Phase 18: Content + Forms"
     status: not-started
+    note: "Rich text editing and dynamic form building."
+    tasks:
+      "18A":
+        title: "Rich Text Editor (Tiptap)"
+        status: not-started
+        agent: builder
+        description: "Tiptap-based rich text editor component for content creation."
+      "18B":
+        title: "Form Builder"
+        status: not-started
+        agent: builder
+        description: "Dynamic form builder for creating custom forms without code."
+
+  # === Phase 19: Advanced Auth ===
   - id: "19"
-    title: "Phase 19: Audit Log Viewer"
+    title: "Phase 19: Advanced Auth"
     status: not-started
+    note: "Admin impersonation feature."
+    tasks:
+      "19A":
+        title: "Impersonation"
+        status: not-started
+        agent: builder
+        description: "Admin login-as-user with audit trail and visual indicator."
+
+  # === Phase 20: Developer Foundation ===
   - id: "20"
-    title: "Phase 20: Admin Settings Page"
+    title: "Phase 20: Developer Foundation"
     status: not-started
+    note: "DX for developers forking the boilerplate."
+    tasks:
+      "20A":
+        title: "Developer Setup Wizard"
+        status: not-started
+        agent: builder
+        description: "Guided setup for forking developers: env vars, DB, branding, first deploy."
+      "20B":
+        title: "CI/CD Pipeline + Quality Gates"
+        status: not-started
+        agent: builder
+        description: "GitHub Actions pipeline with lint, test, build, deploy stages."
+
+  # === Phase 21: Search ===
   - id: "21"
-    title: "Phase 21: Tests for Admin UI"
+    title: "Phase 21: Search"
     status: not-started
+    note: "Native Postgres full-text search."
+    tasks:
+      "21A":
+        title: "Postgres Full-Text Search"
+        status: not-started
+        agent: builder
+        description: "Search infrastructure using Postgres tsvector/tsquery with ranking."
 
-  # === Band D: P1 High-Value + Testing Infrastructure (phases 22-26) ===
+  # === Phase 22: Testing Infrastructure ===
   - id: "22"
-    title: "Phase 22: File Uploads (Supabase Storage)"
+    title: "Phase 22: Testing Infrastructure"
     status: not-started
-    note: "P1 from roadmap."
-    parallel_groups:
-      - group_id: "D-p1"
-        tasks: ["22A", "24A"]
-        execution: parallel
-        isolation: worktree
-        rationale: "File Uploads and Search are independent P1 features with disjoint files"
-      - group_id: "D-dependent"
-        tasks: ["23A"]
-        execution: sequential
-        depends_on_group: "D-p1"
-        rationale: "Image optimization depends on storage pipeline from 22A"
-      - group_id: "D-testing"
-        tasks: ["25A"]
-        execution: parallel
-        isolation: worktree
-        rationale: "E2E Playwright setup runs parallel with P1 features; independent infrastructure"
-      - group_id: "D-testing-ai"
-        tasks: ["26A"]
-        execution: sequential
-        depends_on_group: "D-testing"
-        rationale: "TestSprite builds on Playwright foundation"
+    note: "E2E and AI-assisted testing."
+    tasks:
+      "22A":
+        title: "E2E Testing (Playwright)"
+        status: not-started
+        agent: test-writer
+        description: "Playwright E2E test suite for critical paths."
+      "22B":
+        title: "AI-Assisted Testing (TestSprite)"
+        status: not-started
+        agent: test-writer
+        description: "TestSprite integration for autonomous testing."
+
+  # === Phase 23: Marketing + Dashboard ===
   - id: "23"
-    title: "Phase 23: Image Optimization"
+    title: "Phase 23: Marketing + Dashboard"
     status: not-started
+    note: "Landing page blocks and dashboard metrics widgets."
+    tasks:
+      "23A":
+        title: "Marketing Blocks Library"
+        status: not-started
+        agent: ui-builder
+        description: "Pre-built marketing page sections (hero, features, pricing, testimonials)."
+      "23B":
+        title: "Dashboard Widgets"
+        status: not-started
+        agent: builder
+        description: "Metrics cards, charts, and summary widgets for /portal."
+
+  # === Phase 24: Specialized UI ===
   - id: "24"
-    title: "Phase 24: Search (Postgres FTS)"
+    title: "Phase 24: Specialized UI"
     status: not-started
-    note: "P1 from roadmap."
+    note: "Domain-specific UI patterns."
+    tasks:
+      "24A":
+        title: "Drag and Drop Patterns"
+        status: not-started
+        agent: builder
+        description: "Reusable drag-and-drop patterns for lists, kanban, and sortable items."
+      "24B":
+        title: "Reviews + Ratings"
+        status: not-started
+        agent: builder
+        description: "Star rating component and review submission/display system."
+      "24C":
+        title: "Address Autocomplete"
+        status: not-started
+        agent: builder
+        description: "Address input with autocomplete using Google Places or similar."
+
+  # === Phase 25: Payments + Onboarding ===
   - id: "25"
-    title: "Phase 25: E2E Testing (Playwright)"
+    title: "Phase 25: Payments + Onboarding"
     status: not-started
+    note: "Stripe integration and user onboarding flow."
+    tasks:
+      "25A":
+        title: "Stripe Integration"
+        status: not-started
+        agent: stripe-specialist
+        description: "Stripe Checkout, subscriptions, webhooks, customer portal."
+      "25B":
+        title: "Onboarding Wizard"
+        status: not-started
+        agent: builder
+        description: "Multi-step onboarding wizard for new users after signup."
+
+  # === Phase 26: Data Import/Export ===
   - id: "26"
-    title: "Phase 26: AI-Assisted Testing (TestSprite)"
+    title: "Phase 26: Data Import/Export"
     status: not-started
+    note: "Move data in and out of the app."
+    tasks:
+      "26A":
+        title: "Data Export (CSV + PDF)"
+        status: not-started
+        agent: builder
+        description: "Export tables and reports as CSV and PDF."
+      "26B":
+        title: "CSV Import"
+        status: not-started
+        agent: builder
+        description: "CSV import with validation, preview, and error handling."
 
-  # === Band E: Stripe (phase 27) ===
+  # === Phase 27: Collaboration ===
   - id: "27"
-    title: "Phase 27: Stripe + Payments"
+    title: "Phase 27: Collaboration"
     status: not-started
-    note: "P2 from roadmap. Pulled forward from old phase 31."
+    note: "Social features: invitations, chat, comments."
+    tasks:
+      "27A":
+        title: "Invitation System"
+        status: not-started
+        agent: builder
+        description: "Invite users via email with role assignment and expiration."
+      "27B":
+        title: "Chat (Supabase Realtime)"
+        status: not-started
+        agent: builder
+        description: "Real-time chat using Supabase Realtime channels."
+      "27C":
+        title: "Comments/Threads"
+        status: not-started
+        agent: builder
+        description: "Threaded comments on any entity (polymorphic)."
 
-  # === Band F: UX Polish (phases 28-32) ===
+  # === Phase 28: i18n ===
   - id: "28"
-    title: "Phase 28: Onboarding Wizard"
+    title: "Phase 28: i18n"
     status: not-started
-    parallel_groups:
-      - group_id: "F-polish"
-        tasks: ["28A", "29A", "30A", "31A", "32A"]
-        execution: parallel
-        isolation: worktree
-        rationale: "All UX polish features are independent with disjoint files"
+    note: "Multi-language support."
+    tasks:
+      "28A":
+        title: "next-intl Integration"
+        status: not-started
+        agent: builder
+        description: "Internationalization with next-intl: locale detection, translation files, language switcher."
+
+  # === Phase 29: Add-on Guides ===
   - id: "29"
-    title: "Phase 29: Auth UI Popup/Modal"
+    title: "Phase 29: Add-on Guides"
     status: not-started
+    note: "Documentation guides for optional integrations."
+    tasks:
+      "29A":
+        title: "SMS Guide"
+        status: not-started
+        agent: builder
+        description: "Documentation guide for adding SMS (Twilio/etc) to a fork."
+      "29B":
+        title: "User Location Guide"
+        status: not-started
+        agent: builder
+        description: "Documentation guide for adding geolocation features to a fork."
+
+  # === Phase 30: Background Infrastructure ===
   - id: "30"
-    title: "Phase 30: Cookie Consent Banner"
+    title: "Phase 30: Background Infrastructure"
     status: not-started
+    note: "Backend infrastructure for async processing."
+    tasks:
+      "30A":
+        title: "Background Jobs (pg_cron + Queues)"
+        status: not-started
+        agent: supabase-specialist
+        description: "pg_cron scheduled jobs and queue-based async processing."
+      "30B":
+        title: "Webhooks Outgoing"
+        status: not-started
+        agent: builder
+        description: "Outgoing webhook system for event notifications to external services."
+      "30C":
+        title: "Dynamic Navigation from DB"
+        status: not-started
+        agent: builder
+        description: "Database-driven sidebar navigation items (forks can add nav items without code)."
+      "30D":
+        title: "Session Deactivation (Realtime)"
+        status: not-started
+        agent: builder
+        description: "Real-time session deactivation across devices using Supabase Realtime."
+
+  # === Phase 31: Developer Tools ===
   - id: "31"
-    title: "Phase 31: Legal Pages (Privacy + ToS)"
+    title: "Phase 31: Developer Tools"
     status: not-started
+    note: "Tools for app developers/users."
+    tasks:
+      "31A":
+        title: "API Keys Management"
+        status: not-started
+        agent: builder
+        description: "User-facing API key generation, rotation, and management page."
+
+  # === Phase 32: AI Features ===
   - id: "32"
-    title: "Phase 32: Two-Panel Auth Layout"
+    title: "Phase 32: AI Features"
     status: not-started
-    note: "NEW. P2 committed in roadmap."
-
-  # === Band G: Data I/O (phases 33-35) ===
-  - id: "33"
-    title: "Phase 33: Data Export (CSV + PDF)"
-    status: not-started
-    parallel_groups:
-      - group_id: "G-data"
-        tasks: ["33A", "34A", "35A"]
-        execution: parallel
-        isolation: worktree
-        rationale: "Export, import, and rich text editor are independent features"
-  - id: "34"
-    title: "Phase 34: CSV Import"
-    status: not-started
-  - id: "35"
-    title: "Phase 35: Rich Text Editor (Tiptap)"
-    status: not-started
-
-  # === Band H: Platform Infrastructure (phases 36-40) ===
-  - id: "36"
-    title: "Phase 36: Invitation System"
-    status: not-started
-    parallel_groups:
-      - group_id: "H-platform"
-        tasks: ["36A", "37A", "38A", "39A", "40A"]
-        execution: parallel
-        isolation: worktree
-        rationale: "All platform features are independent with disjoint files"
-  - id: "37"
-    title: "Phase 37: Background Jobs (pg_cron + Queues)"
-    status: not-started
-  - id: "38"
-    title: "Phase 38: Webhooks Outgoing"
-    status: not-started
-  - id: "39"
-    title: "Phase 39: Dynamic Navigation from DB"
-    status: not-started
-  - id: "40"
-    title: "Phase 40: Session Deactivation (Realtime)"
-    status: not-started
-    note: "NEW. P2 committed in roadmap. Auth-adjacent but standalone feature."
-
-  # === Band I: Auth Extensions (phases 41-44) ===
-  - id: "41"
-    title: "Phase 41: Magic Link Auth"
-    status: not-started
-    parallel_groups:
-      - group_id: "I-auth"
-        tasks: ["41A", "42A", "43A", "44A"]
-        execution: parallel
-        isolation: worktree
-        rationale: "All auth extensions are independent OAuth/auth features"
-  - id: "42"
-    title: "Phase 42: Impersonation"
-    status: not-started
-  - id: "43"
-    title: "Phase 43: Apple OAuth"
-    status: not-started
-  - id: "44"
-    title: "Phase 44: GitHub OAuth"
-    status: not-started
-
-  # === Band J: Communication (phases 45-46) ===
-  - id: "45"
-    title: "Phase 45: Chat (Supabase Realtime)"
-    status: not-started
-    parallel_groups:
-      - group_id: "J-comm"
-        tasks: ["45A", "46A"]
-        execution: parallel
-        isolation: worktree
-        rationale: "Chat and comments are independent communication features"
-  - id: "46"
-    title: "Phase 46: Comments/Threads"
-    status: not-started
-
-  # === Band K: i18n (phase 47) ===
-  - id: "47"
-    title: "Phase 47: i18n (next-intl)"
-    status: not-started
-    note: "Cross-cutting. Forks needing i18n can move this earlier."
-
-  # === Band L: UI Library + Widgets (phases 48-54) ===
-  - id: "48"
-    title: "Phase 48: Marketing Blocks Library"
-    status: not-started
-    parallel_groups:
-      - group_id: "L-widgets"
-        tasks: ["48A", "49A", "50A", "51A", "52A", "53A", "54A"]
-        execution: parallel
-        isolation: worktree
-        rationale: "All UI library items are independent components"
-  - id: "49"
-    title: "Phase 49: Dashboard Widgets"
-    status: not-started
-  - id: "50"
-    title: "Phase 50: Calendar/Scheduling"
-    status: not-started
-  - id: "51"
-    title: "Phase 51: Form Builder"
-    status: not-started
-  - id: "52"
-    title: "Phase 52: Drag and Drop Patterns"
-    status: not-started
-  - id: "53"
-    title: "Phase 53: Reviews + Ratings"
-    status: not-started
-  - id: "54"
-    title: "Phase 54: Address Autocomplete"
-    status: not-started
-
-  # === Band M: Integrations + AI (phases 55-58) ===
-  - id: "55"
-    title: "Phase 55: API Keys Management"
-    status: not-started
-    parallel_groups:
-      - group_id: "M-integrations"
-        tasks: ["55A", "56A", "57A", "58A"]
-        execution: parallel
-        isolation: worktree
-        rationale: "All integration features are independent"
-  - id: "56"
-    title: "Phase 56: SMS Add-on Guide"
-    status: not-started
-  - id: "57"
-    title: "Phase 57: User Location Add-on Guide"
-    status: not-started
-  - id: "58"
-    title: "Phase 58: AI Features"
-    status: not-started
+    note: "AI integration via OpenRouter + Vercel AI SDK."
+    tasks:
+      "32A":
+        title: "AI Features"
+        status: not-started
+        agent: ai-specialist
+        description: "AI chat, completions, and tool use via OpenRouter gateway + Vercel AI SDK + AI Elements."
 
 tasks:
   # === Phase 0: Dev Infrastructure (completed) ===
@@ -1271,697 +1365,6 @@ tasks:
     layer: infrastructure
     note: "Unit tests done. E2E deferred to Phase 25."
 
-  # === Band A: Core UI Completion ===
-  "9A":
-    title: "Design Research + Mockup (Account/Header)"
-    phase: "9"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Search shadcn/ui, Supabase UI, and registries for account settings and header/navigation components. Present box-drawing mockup for account page redesign and header with user menu. Wait for approval."
-    verification:
-      - "Component selection table with source tier for each component"
-      - "Box-drawing mockup approved by user"
-  "10A":
-    title: "Header + User Menu UI"
-    phase: "10"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Build approved header with avatar, user menu dropdown, navigation. Uses sidebar-07 patterns from 9A approval."
-    depends_on:
-      - id: "9A"
-        concept: "design-approval"
-        why: "Header layout and components must be approved before building"
-    verification:
-      - "Header renders with avatar, name, and dropdown menu"
-      - "Mobile responsive with Sheet drawer"
-      - "Dark mode works correctly"
-  "11A":
-    title: "Account Settings Page UI"
-    phase: "11"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Redesign account settings page with Tabs layout (Profile, Security, Sessions, Danger Zone) using approved mockup."
-    depends_on:
-      - id: "9A"
-        concept: "design-approval"
-        why: "Account page layout must be approved before building"
-    verification:
-      - "Tabs render with 4 sections: Profile, Security, Sessions, Danger Zone"
-      - "Deep-linkable tab URLs"
-      - "Mobile responsive"
-  "12A":
-    title: "Role-Based Redirect Post-Login"
-    phase: "12"
-    status: not-started
-    agent: builder
-    layer: backend
-    description: "Redirect users to role-appropriate page after login (admin to /admin, regular user to /protected). Utility function getAuthenticatedUserRoute(role)."
-    depends_on:
-      - id: "9A"
-        concept: "design-approval"
-        why: "Need to know final route structure before implementing redirect logic"
-    verification:
-      - "Admin user redirects to /admin after login"
-      - "Regular user redirects to /protected after login"
-      - "getAuthenticatedUserRoute() is unit tested"
-  "13A":
-    title: "Human QA Session (Phases 0-12)"
-    phase: "13"
-    status: not-started
-    agent: manual
-    layer: infrastructure
-    description: "Full QA session testing all flows built so far. Use /generate-qa-tests + /visual-qa."
-    depends_on:
-      - id: "10A"
-        concept: "header-ui"
-      - id: "11A"
-        concept: "account-ui"
-      - id: "12A"
-        concept: "role-redirect"
-    verification:
-      - "QA report generated with pass/fail per flow"
-  "14A":
-    title: "Fix QA Findings"
-    phase: "14"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "Fix bugs and issues found during QA session."
-    depends_on:
-      - id: "13A"
-        concept: "qa-gate"
-        why: "Must have QA findings to fix"
-    verification:
-      - "All critical and should-fix findings resolved"
-      - "Re-run /visual-qa passes"
-
-  # === Band B: Developer Foundation (NEW) ===
-  "15A":
-    title: "Developer Setup Wizard"
-    phase: "15"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "Guided setup flow for developers forking the template. Interactive CLI or /setup page: Supabase project, auth providers, email provider, Stripe keys, foundation verification."
-    verification:
-      - "Setup wizard runs end-to-end on fresh fork"
-      - "Validates each integration works before marking complete"
-      - "Includes 'What's in this boilerplate' explainer"
-  "16A":
-    title: "CI/CD Pipeline + DX Quality Gates"
-    phase: "16"
-    status: not-started
-    agent: builder
-    layer: infrastructure
-    description: "GitHub Actions: lint + tsc + vitest on PR, deploy preview on push to dev. Husky + lint-staged for pre-commit. Dependabot for dependency updates."
-    depends_on:
-      - id: "2A"
-        concept: "vitest-setup"
-        why: "CI pipeline runs vitest, needs it configured"
-    verification:
-      - "PR triggers lint + typecheck + test workflow"
-      - "Pre-commit hook runs lint-staged"
-      - "Dependabot config exists"
-
-  # === Band C: Admin UI ===
-  "17A":
-    title: "Design Research + Mockup (Admin Portal)"
-    phase: "17"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Search for admin dashboard, data table, and user management components. Present box-drawing mockup for admin portal: user list, audit log viewer, settings. Wait for approval."
-    depends_on:
-      - id: "4B"
-        concept: "admin-rpcs"
-        why: "Admin RPCs must exist to know what data the UI will display"
-    verification:
-      - "Component selection table for admin UI"
-      - "Box-drawing mockup approved by user"
-  "18A":
-    title: "User Management Table"
-    phase: "18"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Build user management table wired to get_admin_users RPC. Includes search, filters, deactivate/reactivate actions."
-    depends_on:
-      - id: "17A"
-        concept: "admin-design-approval"
-        why: "Admin UI layout must be approved before building"
-      - id: "14A"
-        concept: "qa-fixes"
-        why: "QA fixes must be applied before building new features on top"
-    verification:
-      - "Table renders with search, role filter, status filter"
-      - "Deactivate/reactivate actions work"
-      - "Pagination works"
-      - "Loading, error, and empty states handled"
-  "19A":
-    title: "Audit Log Viewer"
-    phase: "19"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Build audit log viewer with filterable table, timeline view. Wired to audit_logs query."
-    depends_on:
-      - id: "17A"
-        concept: "admin-design-approval"
-      - id: "14A"
-        concept: "qa-fixes"
-    verification:
-      - "Audit log table renders with filters (action, entity, date range)"
-      - "Timeline view shows chronological events"
-      - "Loading, error, and empty states handled"
-  "20A":
-    title: "Admin Settings Page"
-    phase: "20"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Build admin settings page for organization-level configuration. Wired to app_settings RPCs."
-    depends_on:
-      - id: "17A"
-        concept: "admin-design-approval"
-      - id: "14A"
-        concept: "qa-fixes"
-    verification:
-      - "Settings form renders with current values"
-      - "Save updates app_settings via RPC"
-      - "Success/error feedback"
-  "21A":
-    title: "Tests for Admin UI"
-    phase: "21"
-    status: not-started
-    agent: test-writer
-    layer: infrastructure
-    description: "Unit and component tests for admin portal: user management table, audit log viewer, admin settings."
-    depends_on:
-      - id: "18A"
-        concept: "user-management-table"
-      - id: "19A"
-        concept: "audit-log-viewer"
-      - id: "20A"
-        concept: "admin-settings"
-    verification:
-      - "pnpm test:unit passes for admin components"
-      - "Covers: table rendering, filter behavior, action handlers"
-
-  # === Band D: P1 High-Value + Testing Infrastructure ===
-  "22A":
-    title: "File Uploads (Supabase Storage)"
-    phase: "22"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "Multi-file uploader + Supabase Storage. Drag-and-drop, auto-clean orphaned files. Buckets: avatars (private, signed URLs), documents (private), temp (auto-cleaned)."
-    verification:
-      - "Drag-and-drop upload works"
-      - "File size validation enforced"
-      - "Signed URLs work for private buckets"
-      - "Tests pass"
-  "23A":
-    title: "Image Optimization"
-    phase: "23"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "Supabase Image Transformations. getOptimizedUrl(path, opts) helper. WebP/AVIF, srcset, CDN edge caching."
-    depends_on:
-      - id: "22A"
-        concept: "file-uploads"
-        why: "Image optimization builds on the storage pipeline from file uploads"
-    verification:
-      - "getOptimizedUrl() returns transformed URL"
-      - "srcset generates multiple sizes"
-      - "Tests pass"
-  "24A":
-    title: "Search (Postgres FTS)"
-    phase: "24"
-    status: not-started
-    agent: supabase-specialist
-    layer: full-stack
-    description: "Postgres FTS (tsvector/tsquery). RPC search_records(). Upgrade path to Supabase Vector or Algolia."
-    verification:
-      - "search_records() RPC returns ranked results"
-      - "tsvector index exists"
-      - "Empty query returns empty results (not error)"
-      - "Tests pass"
-  "25A":
-    title: "Playwright Setup + Critical Flow E2E"
-    phase: "25"
-    status: not-started
-    agent: test-writer
-    layer: infrastructure
-    description: "Playwright config, CI integration, and critical flow E2E tests (login, sign-up, account page, admin portal)."
-    depends_on:
-      - id: "2A"
-        concept: "vitest-setup"
-        why: "E2E testing builds on existing test infrastructure patterns"
-    verification:
-      - "npx playwright test passes locally"
-      - "CI workflow runs Playwright"
-      - "Critical flows: login, sign-up, account, admin"
-  "25B":
-    title: "agent-browser Setup for Autonomous E2E"
-    phase: "25"
-    status: not-started
-    agent: test-writer
-    layer: infrastructure
-    description: "Configure Vercel agent-browser for headless autonomous E2E testing."
-    depends_on:
-      - id: "25A"
-        concept: "playwright-setup"
-        why: "agent-browser complements Playwright, needs same test infrastructure"
-    verification:
-      - "agent-browser runs headless E2E flow"
-  "26A":
-    title: "TestSprite Integration for Autonomous Regression"
-    phase: "26"
-    status: not-started
-    agent: test-writer
-    layer: infrastructure
-    description: "Integrate TestSprite for autonomous regression testing. Generate PRD from DAC docs."
-    depends_on:
-      - id: "25A"
-        concept: "playwright-setup"
-        why: "TestSprite builds on Playwright foundation"
-    verification:
-      - "TestSprite PRD generated from app docs"
-      - "Autonomous regression suite runs"
-
-  # === Band E: Stripe ===
-  "27A":
-    title: "Stripe Integration"
-    phase: "27"
-    status: not-started
-    agent: stripe-specialist
-    layer: full-stack
-    description: "Based on Vercel Stripe Subscription Starter. Checkout, subscriptions, webhooks (signature verification, idempotency), Connect for marketplaces. Amounts in cents."
-    depends_on:
-      - id: "21A"
-        concept: "admin-ui-tests"
-        why: "Stripe admin panel needs admin UI foundation"
-    verification:
-      - "Checkout flow completes in test mode"
-      - "Webhook handler verifies signatures"
-      - "Idempotency keys on all financial operations"
-      - "logIntegration() on all Stripe API calls"
-      - "logAudit() on payment state changes"
-  "27B":
-    title: "Tests for Stripe"
-    phase: "27"
-    status: not-started
-    agent: test-writer
-    layer: infrastructure
-    description: "Unit tests for Stripe webhook handler, checkout flow, subscription management."
-    depends_on:
-      - id: "27A"
-        concept: "stripe-integration"
-    verification:
-      - "Webhook signature verification tested"
-      - "Idempotency key handling tested"
-      - "pnpm test:unit passes"
-
-  # === Band F: UX Polish ===
-  "28A":
-    title: "Onboarding Wizard"
-    phase: "28"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Multi-step onboarding after first login. Reusable StepWizard component. Stores progress in profiles.onboarding_completed_at. Brand Setup step with color picker, font selection, app name, logo."
-    verification:
-      - "StepWizard renders with multiple steps"
-      - "Progress persisted and resumable"
-      - "Brand setup updates CSS tokens"
-  "29A":
-    title: "Auth UI Popup/Modal"
-    phase: "29"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Login/signup as dialog component (not full-page redirect). Tabs: login/sign up. Redirect back to current page after auth."
-    verification:
-      - "Dialog opens from any page"
-      - "Tabs switch between login and sign-up"
-      - "Successful auth redirects back to triggering page"
-  "30A":
-    title: "Cookie Consent Banner"
-    phase: "30"
-    status: not-started
-    agent: builder
-    layer: frontend
-    description: "EU/GDPR compliance. CookieBanner component + localStorage state + conditional PostHog init."
-    verification:
-      - "Banner appears on first visit"
-      - "Accepting dismisses and stores consent"
-      - "PostHog only initializes after consent"
-  "31A":
-    title: "Legal Pages (Privacy Policy + Terms of Service)"
-    phase: "31"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "Admin-editable legal content stored in app_settings. Public RSC pages at /legal/privacy and /legal/terms. Server-side DOMPurify sanitization."
-    verification:
-      - "Legal pages render at correct URLs"
-      - "Admin can edit content"
-      - "HTML sanitized server-side"
-  "32A":
-    title: "Two-Panel Auth Layout"
-    phase: "32"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Split-screen auth: cover image/branding on left, form on right. Forks customize the left panel."
-    verification:
-      - "Login and sign-up pages use two-panel layout"
-      - "Left panel configurable via props/config"
-      - "Mobile collapses to single column"
-
-  # === Band G: Data I/O ===
-  "33A":
-    title: "Data Export (CSV + PDF)"
-    phase: "33"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "Export any data table. Edge Function for large datasets. Required for GDPR, compliance, admin reporting."
-    verification:
-      - "CSV export downloads correct data"
-      - "PDF export generates readable document"
-      - "Large datasets handled via Edge Function"
-  "34A":
-    title: "CSV Import"
-    phase: "34"
-    status: not-started
-    agent: builder
-    layer: frontend
-    description: "Inverse of data export. papaparse + upload form. Validation, preview, and confirmation steps."
-    verification:
-      - "File upload accepts CSV"
-      - "Preview shows parsed data before import"
-      - "Validation errors shown per row"
-  "35A":
-    title: "Rich Text Editor (Tiptap)"
-    phase: "35"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Tiptap (@tiptap/react) rich text editor. Reusable RichTextEditor wrapper. Toolbar with common formatting."
-    verification:
-      - "Editor renders with toolbar"
-      - "Bold, italic, headings, lists work"
-      - "HTML output stored correctly"
-
-  # === Band H: Platform Infrastructure ===
-  "36A":
-    title: "Invitation System"
-    phase: "36"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "Invite by email with magic link. invitations table. Auto-assign role/team on accept. Resend/revoke."
-    depends_on:
-      - id: "5A"
-        concept: "email-templates"
-        why: "Invitation emails use the email infrastructure"
-    verification:
-      - "Admin can send invitation email"
-      - "Invitation link creates account with correct role"
-      - "Resend and revoke work"
-      - "logAudit() on invite send/accept/revoke"
-  "37A":
-    title: "Background Jobs (pg_cron + Queues)"
-    phase: "37"
-    status: not-started
-    agent: supabase-specialist
-    layer: database
-    description: "Supabase Edge Functions + pg_cron + Supabase Queues (pgmq). job_runs table for status/retries. Includes system_log purge job (90-day)."
-    verification:
-      - "pg_cron job runs on schedule"
-      - "job_runs table tracks status and retries"
-      - "system_log purge deletes records older than 90 days"
-  "38A":
-    title: "Webhooks Outgoing"
-    phase: "38"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "Let users receive events. webhook_endpoints + webhook_deliveries tables. HMAC, retry with backoff."
-    verification:
-      - "Webhook endpoint registration works"
-      - "HMAC signature included in delivery"
-      - "Failed deliveries retry with backoff"
-      - "logIntegration() on every delivery attempt"
-  "39A":
-    title: "Dynamic Navigation from DB"
-    phase: "39"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "nav_items table with label, href, role_required, order. Admin-configurable menus."
-    verification:
-      - "Navigation renders from DB items"
-      - "Role-based filtering works"
-      - "Admin can reorder items"
-  "40A":
-    title: "Session Deactivation (Realtime)"
-    phase: "40"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "Supabase Realtime subscription on profiles.is_active for instant kick + polling fallback (every 10s) + visibilitychange re-check."
-    verification:
-      - "Deactivated user kicked in real-time"
-      - "Polling fallback works when Realtime disconnected"
-      - "visibilitychange triggers re-check"
-
-  # === Band I: Auth Extensions ===
-  "41A":
-    title: "Magic Link Auth"
-    phase: "41"
-    status: not-started
-    agent: supabase-specialist
-    layer: full-stack
-    description: "Passwordless login via magic link email. Uses existing email infrastructure."
-    depends_on:
-      - id: "5A"
-        concept: "email-templates"
-        why: "Magic link emails use the email infrastructure"
-    verification:
-      - "Magic link email sent on request"
-      - "Clicking link authenticates user"
-      - "Expired links show error"
-  "42A":
-    title: "Impersonation"
-    phase: "42"
-    status: not-started
-    agent: supabase-specialist
-    layer: full-stack
-    description: "Admin 'login as' any user. impersonating_user_id JWT claim. RLS support, audit trail, visual banner."
-    verification:
-      - "Admin can impersonate any user"
-      - "Visual banner shows impersonation state"
-      - "logAudit() on every impersonation start/end"
-      - "RLS policies respect impersonation claim"
-  "43A":
-    title: "Apple OAuth"
-    phase: "43"
-    status: not-started
-    agent: supabase-specialist
-    layer: full-stack
-    description: "Required by Apple App Store policy if app offers social login on iOS."
-    verification:
-      - "Apple OAuth flow completes"
-      - "Profile created with Apple email"
-  "44A":
-    title: "GitHub OAuth"
-    phase: "44"
-    status: not-started
-    agent: supabase-specialist
-    layer: full-stack
-    description: "Dev tools, open source platforms. Extends existing OAuth pattern from 3B."
-    depends_on:
-      - id: "3B"
-        concept: "oauth-google"
-        why: "GitHub OAuth follows the same pattern established by Google OAuth"
-    verification:
-      - "GitHub OAuth flow completes"
-      - "Profile created with GitHub email"
-
-  # === Band J: Communication ===
-  "45A":
-    title: "Chat (Supabase Realtime)"
-    phase: "45"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "Supabase Realtime. conversations, messages, conversation_participants tables. 1:1 + group, typing indicators, read receipts. Use Supabase UI Chat block as base."
-    verification:
-      - "1:1 and group chat work"
-      - "Messages appear in real-time"
-      - "Typing indicators show"
-      - "Read receipts update"
-  "46A":
-    title: "Comments/Threads"
-    phase: "46"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "comments table with self-referencing parent_id. Nested replies, likes. Supabase Realtime for live updates."
-    verification:
-      - "Comments render with nested replies"
-      - "Like/unlike works"
-      - "New comments appear in real-time"
-
-  # === Band K: i18n ===
-  "47A":
-    title: "i18n (next-intl)"
-    phase: "47"
-    status: not-started
-    agent: nextjs-specialist
-    layer: frontend
-    description: "next-intl setup. Default: English + Spanish. URL strategy: /en/dashboard, /es/dashboard."
-    verification:
-      - "URL prefix routing works (/en/, /es/)"
-      - "Language switcher component"
-      - "All existing UI strings extracted to translation files"
-
-  # === Band L: UI Library + Widgets ===
-  "48A":
-    title: "Marketing Blocks Library"
-    phase: "48"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Hero sections, feature blocks, pricing tables, FAQ, CTA, testimonials. Use Tailwind UI / Magic UI as base."
-    verification:
-      - "At least 6 marketing block variants available"
-      - "Responsive and dark-mode compatible"
-  "49A":
-    title: "Dashboard Widgets"
-    phase: "49"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Chart cards, metric cards, progress bars. Tremor or Recharts wrappers."
-    verification:
-      - "Stat card, chart card, progress bar components render"
-      - "Accept data via props"
-  "50A":
-    title: "Calendar/Scheduling"
-    phase: "50"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "Monthly/weekly views. FullCalendar or react-day-picker extended. Timezone handling."
-    verification:
-      - "Calendar renders in monthly and weekly views"
-      - "Events display correctly"
-      - "Timezone handling works"
-  "51A":
-    title: "Form Builder"
-    phase: "51"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "Dynamic forms from JSON config. Drag-and-drop field ordering. Export responses as CSV."
-    verification:
-      - "Form renders from JSON schema"
-      - "Fields reorderable via drag-and-drop"
-      - "Responses exportable as CSV"
-  "52A":
-    title: "Drag and Drop Patterns"
-    phase: "52"
-    status: not-started
-    agent: ui-builder
-    layer: frontend
-    description: "@dnd-kit/core + @dnd-kit/sortable. Kanban boards, list reordering. Reusable SortableList wrapper."
-    verification:
-      - "SortableList component renders and reorders"
-      - "Kanban board example works"
-  "53A":
-    title: "Reviews + Ratings"
-    phase: "53"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "reviews table with numeric rating + text. Star rating component."
-    verification:
-      - "Star rating component renders and accepts input"
-      - "Reviews saved to DB with rating"
-      - "Average rating calculated"
-  "54A":
-    title: "Address Autocomplete"
-    phase: "54"
-    status: not-started
-    agent: builder
-    layer: frontend
-    description: "Google Places (use-places-autocomplete) or Mapbox. Geolocation via browser API."
-    verification:
-      - "Autocomplete suggests addresses on input"
-      - "Selected address populates fields"
-
-  # === Band M: Integrations + AI ===
-  "55A":
-    title: "API Keys Management"
-    phase: "55"
-    status: not-started
-    agent: builder
-    layer: full-stack
-    description: "api_keys table (hashed). Generate, revoke, rotate, scope-based permissions, rate limiting, usage tracking."
-    verification:
-      - "Key generated and shown once"
-      - "Key revocation works"
-      - "logAudit() on create/revoke/rotate"
-  "56A":
-    title: "SMS Add-on Guide"
-    phase: "56"
-    status: not-started
-    agent: doc-manager
-    layer: infrastructure
-    description: "Twilio installation guide. 2FA backup channel, notifications."
-    verification:
-      - "Guide document exists with step-by-step instructions"
-  "57A":
-    title: "User Location Add-on Guide"
-    phase: "57"
-    status: not-started
-    agent: doc-manager
-    layer: infrastructure
-    description: "PostGIS + Google Places installation guide for spatial queries."
-    verification:
-      - "Guide document exists with step-by-step instructions"
-  "58A":
-    title: "AI Features (Vercel AI SDK + OpenRouter)"
-    phase: "58"
-    status: not-started
-    agent: ai-specialist
-    layer: full-stack
-    description: "Vercel AI SDK + AI Elements + OpenRouter. Streaming, conversation history, system prompts from admin. Rate limiting, token counting, cost tracking."
-    verification:
-      - "Chat UI renders with streaming responses"
-      - "Conversation history persisted"
-      - "Rate limiting enforced"
-      - "logIntegration() on every LLM API call"
-  "58B":
-    title: "Tests for AI Features"
-    phase: "58"
-    status: not-started
-    agent: test-writer
-    layer: infrastructure
-    depends_on:
-      - id: "58A"
-        concept: "ai-features"
-    verification:
-      - "AI streaming mock tests pass"
-      - "Rate limiting tested"
-
 sync:
   tool: linear
   mcp: linear-personal
@@ -2013,12 +1416,12 @@ sync:
     "9E": { external_id: "PKO-165", last_pushed_status: "completed" }
     "9F": { external_id: "PKO-166", last_pushed_status: "completed" }
     "9G": { external_id: "PKO-167", last_pushed_status: "completed" }
-    "9H": { external_id: "PKO-168", last_pushed_status: "pending-decision" }
-    "9I": { external_id: "PKO-169", last_pushed_status: "pending-decision" }
-    "9J": { external_id: "PKO-170", last_pushed_status: "pending-decision" }
-    "9K": { external_id: "PKO-171", last_pushed_status: "pending-decision" }
-    "9L": { external_id: "PKO-172", last_pushed_status: "pending-decision" }
-    "9M": { external_id: "PKO-173", last_pushed_status: "deferred" }
+    "9H": { external_id: "PKO-168", last_pushed_status: "completed" }
+    "9I": { external_id: "PKO-169", last_pushed_status: "completed" }
+    "9J": { external_id: "PKO-170", last_pushed_status: "completed" }
+    "9K": { external_id: "PKO-171", last_pushed_status: "completed" }
+    "9L": { external_id: "PKO-172", last_pushed_status: "completed" }
+    "9M": { external_id: "PKO-173", last_pushed_status: "completed" }
     # Phase 10: Portal Shell + Auth Layout
     "10A": { external_id: "PKO-145", last_pushed_status: "completed" }
     "10B": { external_id: "PKO-174", last_pushed_status: "completed" }
@@ -2043,72 +1446,7 @@ sync:
     "12A": { external_id: "PKO-146", last_pushed_status: "completed" }
     "12B": { external_id: "PKO-190", last_pushed_status: "completed" }
     "12C": { external_id: "PKO-191", last_pushed_status: "completed" }
-    # Phase 13-14: QA + Fix
+    # Phase 13-14: QA + Fix (old IDs kept for Linear mapping)
     "13A": { external_id: "PKO-147", last_pushed_status: "not-started" }
     "14A": { external_id: "PKO-148", last_pushed_status: "not-started" }
-    # was 14C (PKO-149): DEFERRED - Client Testing Instructions
-    # Band B: Developer Foundation (NEW)
-    "15A": { external_id: "PKO-158", last_pushed_status: "not-started" }
-    "16A": { external_id: "PKO-159", last_pushed_status: "not-started" }
-    # Band C: Admin UI (renamed)
-    "17A": { external_id: "PKO-150", last_pushed_status: "not-started" }   # was 15A
-    "18A": { external_id: "PKO-152", last_pushed_status: "not-started" }   # was 17A
-    "19A": { external_id: "PKO-156", last_pushed_status: "not-started" }   # was 18A
-    "20A": { external_id: "PKO-157", last_pushed_status: "not-started" }   # was 19A
-    "21A": { external_id: "PKO-153", last_pushed_status: "not-started" }   # was 20A
-    # Band D: P1 High-Value + Testing (renamed)
-    "22A": { external_id: "PKO-26", last_pushed_status: "not-started" }    # was 21A
-    "23A": { external_id: "PKO-36", last_pushed_status: "not-started" }    # was 21B
-    "24A": { external_id: "PKO-33", last_pushed_status: "not-started" }    # was 21C
-    "25A": { external_id: "PKO-72", last_pushed_status: "not-started" }    # was 24A
-    "25B": { external_id: "PKO-73", last_pushed_status: "not-started" }    # was 24B
-    "26A": { external_id: "PKO-74", last_pushed_status: "not-started" }    # was 25A
-    # Band E: Stripe (renamed)
-    "27A": { external_id: "PKO-25", last_pushed_status: "not-started" }    # was 31A
-    "27B": { external_id: "PKO-66", last_pushed_status: "not-started" }    # was 31B
-    # Band F: UX Polish (renamed)
-    "28A": { external_id: "PKO-30", last_pushed_status: "not-started" }    # was 22A
-    "29A": { external_id: "PKO-29", last_pushed_status: "not-started" }    # was 22B
-    "30A": { external_id: "PKO-31", last_pushed_status: "not-started" }    # was 22C
-    "31A": { external_id: "PKO-70", last_pushed_status: "not-started" }    # was 22D
-    "32A": { external_id: "PKO-160", last_pushed_status: "not-started" }
-    # Band G: Data I/O (renamed)
-    "33A": { external_id: "PKO-34", last_pushed_status: "not-started" }    # was 23A
-    "34A": { external_id: "PKO-35", last_pushed_status: "not-started" }    # was 23B
-    "35A": { external_id: "PKO-37", last_pushed_status: "not-started" }    # was 23C
-    # Band H: Platform Infrastructure (renamed)
-    "36A": { external_id: "PKO-39", last_pushed_status: "not-started" }    # was 26A
-    "37A": { external_id: "PKO-40", last_pushed_status: "not-started" }    # was 26B
-    "38A": { external_id: "PKO-41", last_pushed_status: "not-started" }    # was 26C
-    "39A": { external_id: "PKO-62", last_pushed_status: "not-started" }    # was 26D
-    "40A": { external_id: "PKO-161", last_pushed_status: "not-started" }
-    # Band I: Auth Extensions (renamed)
-    "41A": { external_id: "PKO-44", last_pushed_status: "not-started" }    # was 27B
-    "42A": { external_id: "PKO-42", last_pushed_status: "not-started" }    # was 27D
-    "43A": { external_id: "PKO-43", last_pushed_status: "not-started" }    # was 27A
-    "44A": { external_id: "PKO-60", last_pushed_status: "not-started" }    # was 27C
-    # Band J: Communication (renamed)
-    "45A": { external_id: "PKO-46", last_pushed_status: "not-started" }    # was 28A
-    "46A": { external_id: "PKO-49", last_pushed_status: "not-started" }    # was 28B
-    # Band K: i18n (renamed)
-    "47A": { external_id: "PKO-48", last_pushed_status: "not-started" }    # was 28C
-    # Band L: UI Library + Widgets (renamed)
-    "48A": { external_id: "PKO-53", last_pushed_status: "not-started" }    # was 29A
-    "49A": { external_id: "PKO-54", last_pushed_status: "not-started" }    # was 29B
-    "50A": { external_id: "PKO-56", last_pushed_status: "not-started" }    # was 29C
-    "51A": { external_id: "PKO-57", last_pushed_status: "not-started" }    # was 29D
-    "52A": { external_id: "PKO-58", last_pushed_status: "not-started" }    # was 29E
-    "53A": { external_id: "PKO-55", last_pushed_status: "not-started" }    # was 29F
-    "54A": { external_id: "PKO-59", last_pushed_status: "not-started" }    # was 29G
-    # Band M: Integrations + AI (renamed)
-    "55A": { external_id: "PKO-51", last_pushed_status: "not-started" }    # was 30A
-    "56A": { external_id: "PKO-52", last_pushed_status: "not-started" }    # was 30B
-    "57A": { external_id: "PKO-61", last_pushed_status: "not-started" }    # was 30C
-    "58A": { external_id: "PKO-47", last_pushed_status: "not-started" }    # was 32A
-    "58B": { external_id: "PKO-67", last_pushed_status: "not-started" }    # was 32B
-    # Removed test tasks (absorbed into feature subtasks or E2E)
-    # was 21D (PKO-27): absorbed into feature phases
-    # was 23D (PKO-38): absorbed into feature phases
-    # was 26E (PKO-45): absorbed into feature phases
-    # was 27E (PKO-65): absorbed into feature phases
-    # was 28D (PKO-50): absorbed into feature phases
+
