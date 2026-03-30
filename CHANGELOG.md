@@ -10,6 +10,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Changed
+
+- `PostHogProvider` (Phase 17): initialization is now consent-gated — PostHog only inits after user grants cookies. Calls `posthog.opt_out_capturing()` + `posthog.reset()` on revoke and `posthog.opt_in_capturing()` on re-grant. Cross-tab consent changes handled via `subscribeToConsentChanges()`.
+
 ### Added
 
 - Phase 13 Auth Enhancements: magic-link (passwordless) login via `MagicLinkForm` + `signInWithOtp` (4 async states); `LoginToggle` client component manages toggle between password and magic-link methods on `/login`.
@@ -18,7 +22,8 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `AuthSplitLayout` left panel upgraded with branding copy + `dot-grid-pattern` CSS class (defined in `globals.css`).
 - `lib/auth/server-actions.ts`: added `logAuthEvent` helper for `magic_link_request` events.
 - `.env.example`: added `NEXT_PUBLIC_AUTH_PROVIDERS` env var documentation.
-
+- Cookie consent system (Phase 17): `CookieConsentBanner` component + `lib/consent/` utilities (`getConsentStatus`, `setConsentStatus`, `subscribeToConsentChanges`). SSR-safe, cross-tab sync, localStorage-backed. CONSENT_GRANTED_EVENT bridges banner to PostHog.
+- Legal pages expanded (Phase 17): `/legal/privacy` (7 sections, GDPR/CCPA rights) and `/legal/terms` (9 sections) with canonical URL metadata.
 - Custom 404 pages: `app/not-found.tsx` (public, "Back to home") and `app/(app)/not-found.tsx` (authenticated, inside sidebar layout, "Back to portal"). Catch-all `app/(app)/[...not-found]/page.tsx` activates the route-group 404 via explicit `notFound()` call.
 - `app/(app)/layout.tsx`: wrapped `SidebarProvider` with `TooltipProvider` (required because sidebar internals use `<Tooltip>`).
 - `app/layout.tsx`: added `bg-background text-foreground` to `<body>` (fixes transparent background) and `suppressHydrationWarning` (prevents browser extension hydration crashes).

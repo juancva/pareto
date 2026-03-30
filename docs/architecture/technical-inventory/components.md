@@ -108,11 +108,17 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 | NotificationBell | `components/notifications/notification-bell.tsx` | Client | Bell icon button showing unread count badge; opens NotificationList in a dropdown Popover; calls `useUnreadCount()` and `useMarkAllRead()`; subscribes to Realtime via `useRealtimeNotifications` |
 | NotificationList | `components/notifications/notification-list.tsx` | Client | Scrollable list of notification items rendered inside NotificationBell dropdown; calls `useNotifications()` and `useMarkRead()`; shows skeleton while loading, empty state when no notifications  |
 
+## Legal / Consent Components
+
+| Component           | File                                   | Type   | Description                                                                                                                                                                                                                                                                                     |
+| ------------------- | -------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CookieConsentBanner | `components/cookie-consent-banner.tsx` | Client | Fixed bottom GDPR/CCPA banner. Reads consent from localStorage via `getConsentStatus()`; dispatches `CONSENT_GRANTED_EVENT` on accept so `PostHogProvider` can initialize late. Subscribes to cross-tab changes via `subscribeToConsentChanges()`. Renders nothing if consent already recorded. |
+
 ## Provider Components
 
-| Component       | File                                        | Type   | Description                                                                                                                                                                      |
-| --------------- | ------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PostHogProvider | `components/providers/posthog-provider.tsx` | Client | Initializes PostHog client and wraps children with `PHProvider`. Skips initialization if `NEXT_PUBLIC_POSTHOG_KEY` is absent. Renders children undecorated until init completes. |
+| Component       | File                                        | Type   | Description                                                                                                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostHogProvider | `components/providers/posthog-provider.tsx` | Client | Initializes PostHog only after cookie consent is granted. Listens for `CONSENT_GRANTED_EVENT` (same-tab) and `subscribeToConsentChanges` (cross-tab). Calls `posthog.opt_out_capturing()` on consent revoke and `posthog.opt_in_capturing()` on re-grant. Skips init entirely if env key is absent. |
 
 ## Special Next.js Files
 

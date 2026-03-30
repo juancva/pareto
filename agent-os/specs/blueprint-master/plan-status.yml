@@ -839,7 +839,7 @@ phases:
         status: completed
         started_at: "2026-03-30"
         completed_at: "2026-03-30"
-        commit: "bc81bb9"
+        commit: "0b33aec"
         agent: builder
         description: "GDPR/CCPA cookie consent banner with preference management."
       "17B":
@@ -847,7 +847,7 @@ phases:
         status: completed
         started_at: "2026-03-30"
         completed_at: "2026-03-30"
-        commit: "80c3181"
+        commit: "bc81bb9"
         agent: builder
         description: "Privacy Policy and Terms of Service pages with markdown content."
 
