@@ -28,8 +28,8 @@ import { NavUser, type NavUserProps } from "@/components/nav-user";
 import type { AppRole } from "@/lib/auth/types";
 
 const mainItems = [
-  { title: "Portal", url: "/portal", icon: HomeIcon },
-  { title: "Account", url: "/account", icon: UserIcon },
+  { title: "Dashboard", url: "/portal/dashboard", icon: HomeIcon },
+  { title: "Account", url: "/portal/account", icon: UserIcon },
 ];
 
 const adminItems = [
@@ -53,7 +53,7 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
-              <Link href="/portal">
+              <Link href="/portal/dashboard">
                 <CommandIcon className="size-5!" />
                 <span className="text-base font-semibold">Blueprint</span>
               </Link>

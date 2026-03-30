@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { handleAuthError } from "@/lib/supabase/errors";
 import { reportError } from "@/lib/observability";
 import { signUpSchema, type SignUpValues } from "@/lib/auth/password-schemas";
-import { validateRedirectUrl } from "@/lib/auth/redirect";
+import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { logAuthEvent, recordConsent } from "@/lib/auth/server-actions";
 import { Button } from "@/components/ui/button";
@@ -36,7 +36,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
 
   // Legacy fallback: remove after all callers migrate to "return-url"
   const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
-  const returnUrl = validateRedirectUrl(rawReturn, "/account");
+  const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
 
   const form = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
@@ -58,7 +58,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const loginHref = (() => {
     const params = new URLSearchParams();
     if (email) params.set("email", email);
-    if (returnUrl !== "/account") params.set("return-url", returnUrl);
+    if (returnUrl !== DEFAULT_AUTHENTICATED_ROUTE) params.set("return-url", returnUrl);
     const q = params.toString();
     return `/login${q ? `?${q}` : ""}`;
   })();

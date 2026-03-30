@@ -1,4 +1,4 @@
-export const DEFAULT_AUTHENTICATED_ROUTE = "/portal";
+export const DEFAULT_AUTHENTICATED_ROUTE = "/portal/dashboard";
 
 /** Validates a redirect URL is a safe relative path (no open redirect). */
 export function validateRedirectUrl(url: string | null, fallback?: string): string {
