@@ -673,33 +673,39 @@ phases:
   # === Phase 13: Auth Enhancements ===
   - id: "13"
     title: "Phase 13: Auth Enhancements"
-    status: not-started
+    status: completed
+    completed_at: "2026-03-29"
     note: "Improve auth UX: two-panel layout, popup/modal, magic link, OAuth providers."
     tasks:
       "13A":
         title: "Two-Panel Auth Layout"
-        status: not-started
+        status: completed
         agent: ui-builder
+        commit: "9c06251"
         description: "Apply split layout (image + form) pattern to auth pages using login-02/signup-02 blocks as reference."
       "13B":
         title: "Auth UI Popup/Modal"
-        status: not-started
+        status: completed
         agent: builder
+        commit: "03d5f3d"
         description: "Auth forms as modal/popup overlay for inline authentication without page navigation."
       "13C":
         title: "Magic Link Auth"
-        status: not-started
+        status: completed
         agent: builder
+        commit: "192de33"
         description: "Passwordless login via email magic link using Supabase Auth."
       "13D":
         title: "Apple OAuth"
-        status: not-started
+        status: completed
         agent: builder
+        commit: "6f82190"
         description: "Sign in with Apple OAuth provider integration."
       "13E":
         title: "GitHub OAuth"
-        status: not-started
+        status: completed
         agent: builder
+        commit: "6f82190"
         description: "Sign in with GitHub OAuth provider integration."
 
   # === Phase 14: File Management ===
@@ -723,17 +729,20 @@ phases:
   - id: "15"
     title: "Phase 15: QA Gate + Fixes"
     status: not-started
-    note: "Manual QA session + fix findings."
+    depends_on: ["13", "14", "16"]
+    note: "Consolidated QA pass after phases 13 (Auth Enhancements), 14 (File Management), and 16 (Admin Portal) complete. One session covers everything."
     tasks:
       "15A":
         title: "Manual QA session"
         status: not-started
         agent: none
-        description: "Test all UI changes. Both light and dark mode. Mobile and desktop. Use /generate-qa-tests and /visual-qa."
+        depends_on: ["13", "14", "16"]
+        description: "Test all UI changes from phases 13, 14, and 16. Both light and dark mode. Mobile and desktop. Auth flows, file uploads, admin pages. Use /generate-qa-tests and /visual-qa."
       "15B":
         title: "Fix QA findings"
         status: not-started
         agent: builder
+        depends_on: ["15A"]
         description: "Fix issues discovered during QA. Tasks defined dynamically after QA."
 
   # === Phase 16: Admin Portal ===
