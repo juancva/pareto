@@ -4,7 +4,8 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import type { AuditLogEntry } from "@/lib/hooks/use-admin-audit-logs";
-import { getActionVariant, getInitials } from "@/lib/admin/utils";
+import { getActionVariant } from "@/lib/admin/utils";
+import { getInitials } from "@/lib/utils/initials";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */

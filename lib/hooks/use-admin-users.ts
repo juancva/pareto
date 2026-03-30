@@ -109,7 +109,7 @@ function useAdminUsers(params: AdminUsersParams) {
         pages: raw.pages,
       };
     },
-    staleTime: CACHE_TIERS.FRESH,
+    staleTime: CACHE_TIERS.STABLE,
   });
 }
 
@@ -131,8 +131,12 @@ function useUpdateUserRole() {
       return data as { id: string; app_role: string };
     },
     onSuccess: (_data, variables) => {
-      const cached = queryClient.getQueryData<AdminUsersResponse>(adminKeys.users());
-      const prev = cached?.users.find((u) => u.id === variables.userId);
+      const allCached = queryClient.getQueriesData<AdminUsersResponse>({
+        queryKey: adminKeys.users(),
+      });
+      const prev = allCached
+        .flatMap(([, d]) => d?.users ?? [])
+        .find((u) => u.id === variables.userId);
       queryClient.invalidateQueries({ queryKey: adminKeys.users() });
       void logAdminAction({
         action: AUDIT_ACTIONS.ROLE_CHANGED,

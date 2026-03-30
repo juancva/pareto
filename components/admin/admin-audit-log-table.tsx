@@ -39,7 +39,8 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { columns } from "@/app/(app)/admin/audit-log/columns";
 import { useAdminAuditLogs, type AuditLogEntry } from "@/lib/hooks/use-admin-audit-logs";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { getActionVariant, getInitials } from "@/lib/admin/utils";
+import { getActionVariant } from "@/lib/admin/utils";
+import { getInitials } from "@/lib/utils/initials";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ */
@@ -47,18 +48,19 @@ import { cn } from "@/lib/utils";
 /* ------------------------------------------------------------------ */
 
 const ACTION_OPTIONS = [
-  { value: "profile.updated", label: "Profile Updated" },
+  { value: "user.profile_updated", label: "Profile Updated" },
   { value: "profile.created", label: "Profile Created" },
   { value: "user.signup", label: "User Signup" },
   { value: "user.deactivated", label: "User Deactivated" },
   { value: "user.reactivated", label: "User Reactivated" },
-  { value: "role.changed", label: "Role Changed" },
+  { value: "user.role_changed", label: "Role Changed" },
+  { value: "setting.updated", label: "Setting Updated" },
 ];
 
 const ENTITY_TYPE_OPTIONS = [
   { value: "user", label: "User" },
-  { value: "profile", label: "Profile" },
-  { value: "session", label: "Session" },
+  { value: "setting", label: "Setting" },
+  { value: "organization", label: "Organization" },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -127,13 +129,10 @@ export function AdminAuditLogTable() {
   }, [data?.pagination.cursor, currentCursor]);
 
   const handlePrevious = useCallback(() => {
-    setCursorStack((prev) => {
-      const next = [...prev];
-      const prevCursor = next.pop();
-      setCurrentCursor(prevCursor === "" ? null : (prevCursor ?? null));
-      return next;
-    });
-  }, []);
+    const prevCursor = cursorStack[cursorStack.length - 1];
+    setCurrentCursor(prevCursor === "" ? null : (prevCursor ?? null));
+    setCursorStack((prev) => prev.slice(0, -1));
+  }, [cursorStack]);
 
   const handleRowClick = useCallback((entry: AuditLogEntry) => {
     setSelectedEntry(entry);
@@ -317,7 +316,7 @@ export function AdminAuditLogTable() {
               table.getRowModel().rows.map((row) => (
                 <TableRow
                   key={row.id}
-                  className="hover:bg-accent/50 cursor-pointer"
+                  className="hover:bg-accent/50 cursor-pointer transition-colors"
                   tabIndex={0}
                   role="button"
                   aria-label={`View audit log: ${row.original.action}`}

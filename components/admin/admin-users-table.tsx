@@ -130,7 +130,7 @@ export function AdminUsersTable() {
             return (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="size-8" aria-label="Row actions">
+                  <Button variant="ghost" size="icon" className="size-11" aria-label="Row actions">
                     <MoreHorizontal className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>

@@ -53,11 +53,8 @@ export function DataTablePagination<TData>({
   }
 
   return (
-    <nav
-      aria-label="Pagination"
-      className="flex items-center justify-between px-2 py-4"
-    >
-      <div className="text-sm text-muted-foreground">
+    <nav aria-label="Pagination" className="flex items-center justify-between px-2 py-4">
+      <div className="text-muted-foreground text-sm">
         {selectedRowCount > 0 && (
           <span>
             {selectedRowCount} of {totalRowCount} row(s) selected
@@ -68,11 +65,8 @@ export function DataTablePagination<TData>({
       <div className="flex items-center gap-6 lg:gap-8">
         <div className="flex items-center gap-2">
           <p className="text-sm font-medium">Rows per page</p>
-          <Select
-            value={`${pageSize}`}
-            onValueChange={handlePageSizeChange}
-          >
-            <SelectTrigger className="h-8 w-[70px]" aria-label="Rows per page">
+          <Select value={`${pageSize}`} onValueChange={handlePageSizeChange}>
+            <SelectTrigger className="h-8 min-h-11 w-[70px]" aria-label="Rows per page">
               <SelectValue placeholder={`${pageSize}`} />
             </SelectTrigger>
             <SelectContent side="top">
@@ -103,11 +97,7 @@ export function DataTablePagination<TData>({
             variant="outline"
             size="sm"
             onClick={handleNextPage}
-            disabled={
-              isServerSide
-                ? pageIndex + 1 >= currentPageCount
-                : !table.getCanNextPage()
-            }
+            disabled={isServerSide ? pageIndex + 1 >= currentPageCount : !table.getCanNextPage()}
             aria-label="Go to next page"
           >
             Next

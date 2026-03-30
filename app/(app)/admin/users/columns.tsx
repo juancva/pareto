@@ -4,7 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
-import { getInitials } from "@/lib/admin/utils";
+import { getInitials } from "@/lib/utils/initials";
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
