@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { reportError } from "@/lib/observability";
 import { createUploadUrl } from "@/lib/storage/file-actions";
 import {
   FILES_BUCKET,
@@ -45,8 +46,8 @@ interface UseFileUploadReturn {
   error: string | null;
   /** Clears the error state. */
   reset: () => void;
-  /** Retries the last failed upload. */
-  retry: () => Promise<void>;
+  /** Retries the last failed upload. Returns result or null on failure. */
+  retry: () => Promise<UploadResult | null>;
 }
 
 // ---------------------------------------------------------------------------
@@ -89,6 +90,10 @@ export function useFileUpload(options?: UseFileUploadOptions): UseFileUploadRetu
   const lastFileRef = useRef<File | null>(null);
   const acceptSet = useRef(new Set<string>(accept));
 
+  useEffect(() => {
+    acceptSet.current = new Set<string>(accept);
+  }, [accept]);
+
   const reset = useCallback(() => {
     setError(null);
     setProgress(0);
@@ -124,7 +129,7 @@ export function useFileUpload(options?: UseFileUploadOptions): UseFileUploadRetu
         const result = await createUploadUrl(
           bucket,
           file.name,
-          file.type,
+          fileToUpload.type,
           fileToUpload.size,
           entityType,
         );
@@ -168,7 +173,7 @@ export function useFileUpload(options?: UseFileUploadOptions): UseFileUploadRetu
         // All retries exhausted
         setError("Upload failed after multiple attempts. Please try again.");
         if (lastUploadError) {
-          console.error("[useFileUpload] Upload failed:", lastUploadError.message);
+          reportError(lastUploadError, { source: "useFileUpload", bucket });
         }
         return null;
       } catch (err) {
@@ -182,10 +187,11 @@ export function useFileUpload(options?: UseFileUploadOptions): UseFileUploadRetu
     [bucket, maxSize, compressImages, entityType],
   );
 
-  const retry = useCallback(async () => {
+  const retry = useCallback(async (): Promise<UploadResult | null> => {
     if (lastFileRef.current) {
-      await upload(lastFileRef.current);
+      return upload(lastFileRef.current);
     }
+    return null;
   }, [upload]);
 
   return { upload, isUploading, progress, error, reset, retry };

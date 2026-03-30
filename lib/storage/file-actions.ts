@@ -2,7 +2,13 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { logError, logAudit } from "@/lib/logging";
-import { FILE_UPLOAD_MIME_TYPES, FILE_UPLOAD_MAX_SIZE_BYTES } from "@/lib/storage/constants";
+import {
+  FILE_UPLOAD_MIME_TYPES,
+  FILE_UPLOAD_MAX_SIZE_BYTES,
+  ALLOWED_UPLOAD_BUCKETS,
+  ALLOWED_ENTITY_TYPES,
+  MIME_EXTENSIONS,
+} from "@/lib/storage/constants";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -57,19 +63,8 @@ function sanitizeFileName(raw: string): string {
   return ext ? `${safeName}.${ext}` : safeName;
 }
 
-/**
- * Extracts the file extension from a MIME type or filename for path generation.
- */
 function extensionFromMime(mimeType: string): string {
-  const map: Record<string, string> = {
-    "application/pdf": "pdf",
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/webp": "webp",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
-  };
-  return map[mimeType] ?? "bin";
+  return MIME_EXTENSIONS[mimeType] ?? "bin";
 }
 
 // ---------------------------------------------------------------------------
@@ -93,6 +88,14 @@ export async function createUploadUrl(
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return fail("auth_required", "You must be signed in to upload files.");
+
+    if (!ALLOWED_UPLOAD_BUCKETS.has(bucket)) {
+      return fail("invalid_bucket", "Invalid storage bucket.");
+    }
+
+    if (entityType && !ALLOWED_ENTITY_TYPES.has(entityType)) {
+      return fail("invalid_entity_type", "Invalid entity type.");
+    }
 
     if (!ALLOWED_MIME_SET.has(mimeType)) {
       return fail("invalid_mime", "This file type is not allowed.");
@@ -175,7 +178,7 @@ export async function confirmFileUpload(
 
     const { data: existing, error: fetchError } = await supabase
       .from("user_files")
-      .select("id, user_id")
+      .select("id, user_id, is_confirmed")
       .eq("id", fileId)
       .single();
 
@@ -184,6 +187,9 @@ export async function confirmFileUpload(
     }
     if (existing.user_id !== user.id) {
       return fail("forbidden", "You do not own this file.");
+    }
+    if (existing.is_confirmed) {
+      return fail("already_confirmed", "This file has already been confirmed.");
     }
 
     const { error: updateError } = await supabase

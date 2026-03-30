@@ -6,7 +6,11 @@ import { CheckCircle, FileUp, RotateCcw, Upload, XCircle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useFileUpload } from "@/lib/hooks/use-file-upload";
-import { FILE_UPLOAD_MAX_SIZE_BYTES, FILE_UPLOAD_MIME_TYPES } from "@/lib/storage/constants";
+import {
+  FILE_UPLOAD_MAX_SIZE_BYTES,
+  FILE_UPLOAD_MIME_TYPES,
+  MIME_LABELS,
+} from "@/lib/storage/constants";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 
@@ -34,16 +38,6 @@ type UploadState = "idle" | "uploading" | "success" | "error";
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/** Maps MIME types to human-readable file extension labels. */
-const MIME_LABELS: Record<string, string> = {
-  "application/pdf": "PDF",
-  "image/jpeg": "JPG",
-  "image/png": "PNG",
-  "image/webp": "WebP",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "DOCX",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "XLSX",
-};
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
@@ -109,22 +103,22 @@ export function FileUpload({
   const handleRetry = useCallback(async () => {
     setState("uploading");
     reset();
-    await retry();
-    // After retry, check if error is still set (hook updates error state)
-    // We rely on the hook's error state to determine success/failure
-  }, [reset, retry]);
-
-  // Re-sync state from hook after retry completes
-  // The hook sets error to null on success or a message on failure
-  const effectiveState: UploadState = (() => {
-    if (state === "uploading" && !isUploading) {
-      // Upload finished; determine outcome
-      if (error) return "error";
-      if (progress === 100) return "success";
+    const result = await retry();
+    if (result) {
+      setState("success");
+      onUploadComplete?.(result);
     }
-    if (state === "uploading" && isUploading) return "uploading";
-    return state;
-  })();
+  }, [reset, retry, onUploadComplete]);
+
+  // Derive effective state from hook signals (avoids stale local state after retry)
+  let effectiveState: UploadState = state;
+  if (state === "uploading" && !isUploading) {
+    if (error) {
+      effectiveState = "error";
+    } else if (progress === 100) {
+      effectiveState = "success";
+    }
+  }
 
   const handleReset = useCallback(() => {
     setState("idle");
@@ -133,8 +127,23 @@ export function FileUpload({
     reset();
   }, [reset]);
 
+  const [rejectionError, setRejectionError] = useState<string | null>(null);
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop: handleDrop,
+    onDrop: (accepted) => {
+      setRejectionError(null);
+      handleDrop(accepted);
+    },
+    onDropRejected: (rejections) => {
+      const firstError = rejections[0]?.errors[0];
+      if (firstError?.code === "file-too-large") {
+        setRejectionError(`File exceeds the ${maxSizeMB} MB limit.`);
+      } else if (firstError?.code === "file-invalid-type") {
+        setRejectionError("This file type is not supported.");
+      } else {
+        setRejectionError(firstError?.message ?? "File was rejected.");
+      }
+    },
     accept: buildAcceptMap(accept),
     maxSize,
     maxFiles: 1,
@@ -155,7 +164,7 @@ export function FileUpload({
         effectiveState === "error" && "border-destructive bg-destructive/5",
         className,
       )}
-      {...(effectiveState === "idle" ? getRootProps() : {})}
+      {...(effectiveState === "idle" ? getRootProps({ role: "button", tabIndex: 0 }) : {})}
     >
       {effectiveState === "idle" && <input {...getInputProps()} />}
 
@@ -168,6 +177,11 @@ export function FileUpload({
           </p>
           <p className="text-muted-foreground text-xs">{getMimeLabels(accept)}</p>
           <p className="text-muted-foreground text-xs">Max {maxSizeMB} MB</p>
+          {rejectionError && (
+            <p className="text-destructive text-xs" role="alert">
+              {rejectionError}
+            </p>
+          )}
         </div>
       )}
 
@@ -175,7 +189,10 @@ export function FileUpload({
       {effectiveState === "uploading" && (
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-3">
-            <FileUp className="text-primary size-5 shrink-0 animate-pulse" aria-hidden="true" />
+            <FileUp
+              className="text-primary size-5 shrink-0 motion-safe:animate-pulse"
+              aria-hidden="true"
+            />
             <div className="min-w-0 flex-1">
               <p className="text-foreground truncate text-sm font-medium">{fileName}</p>
               <p className="text-muted-foreground text-xs">{formatBytes(fileSize)}</p>
