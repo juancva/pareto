@@ -61,5 +61,5 @@ export const IMAGE_COMPRESSION_OPTIONS = {
 /** Maximum retry attempts for failed uploads. */
 export const UPLOAD_MAX_RETRIES = 2;
 
-/** Retry delays in milliseconds (index = attempt number). */
+/** Retry delays in milliseconds. Must have exactly UPLOAD_MAX_RETRIES entries. */
 export const UPLOAD_RETRY_DELAYS_MS = [1000, 3000] as const;

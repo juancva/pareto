@@ -102,13 +102,12 @@ export function FileUpload({
 
   const handleRetry = useCallback(async () => {
     setState("uploading");
-    reset();
     const result = await retry();
     if (result) {
       setState("success");
       onUploadComplete?.(result);
     }
-  }, [reset, retry, onUploadComplete]);
+  }, [retry, onUploadComplete]);
 
   // Derive effective state from hook signals (avoids stale local state after retry)
   let effectiveState: UploadState = state;
@@ -197,14 +196,11 @@ export function FileUpload({
               <p className="text-foreground truncate text-sm font-medium">{fileName}</p>
               <p className="text-muted-foreground text-xs">{formatBytes(fileSize)}</p>
             </div>
-            <span
-              className="text-foreground shrink-0 text-sm font-medium tabular-nums"
-              aria-live="polite"
-            >
-              {progress}%
+            <span className="text-muted-foreground shrink-0 text-xs" aria-live="polite">
+              Uploading…
             </span>
           </div>
-          <Progress value={progress} aria-label="Upload progress" />
+          <Progress aria-label="Upload progress" />
         </div>
       )}
 

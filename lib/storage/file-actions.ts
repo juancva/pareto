@@ -43,8 +43,8 @@ function fail(code: string, message: string): ActionError {
 }
 
 /**
- * Sanitizes a filename: strips non-ASCII, replaces spaces/underscores with
- * hyphens, lowercases, collapses consecutive hyphens, trims to 100 chars.
+ * Sanitizes a filename for DB display (file_name column). Not used in storage
+ * path generation (paths use crypto.randomUUID + MIME-derived extension).
  */
 function sanitizeFileName(raw: string): string {
   const dotIndex = raw.lastIndexOf(".");
@@ -192,6 +192,15 @@ export async function confirmFileUpload(
       return fail("already_confirmed", "This file has already been confirmed.");
     }
 
+    if (!ALLOWED_ENTITY_TYPES.has(entityType)) {
+      return fail("invalid_entity_type", "Invalid entity type.");
+    }
+
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID_RE.test(entityId)) {
+      return fail("invalid_entity_id", "Invalid entity ID format.");
+    }
+
     const { error: updateError } = await supabase
       .from("user_files")
       .update({
@@ -227,7 +236,9 @@ export async function confirmFileUpload(
  * Deletes a file from storage and removes the tracking row. Deletes from
  * Storage API first, then the DB row (prevents orphaned files).
  */
-export async function deleteFile(fileId: string): Promise<ActionResult<{ deleted: true }>> {
+export async function deleteFile(
+  fileId: string,
+): Promise<ActionResult<{ deleted: true; rowCleanupPending?: boolean }>> {
   try {
     const supabase = await createClient();
     const {
@@ -262,12 +273,20 @@ export async function deleteFile(fileId: string): Promise<ActionResult<{ deleted
       return fail("storage_delete_failed", "Could not delete the file from storage.");
     }
 
-    const { error: dbError } = await supabase.from("user_files").delete().eq("id", fileId);
+    const { error: dbError } = await supabase
+      .from("user_files")
+      .update({
+        deleted_at: new Date().toISOString(),
+        deleted_by: user.id,
+      })
+      .eq("id", fileId);
 
     if (dbError) {
       logError("storage.delete_file_row", dbError.message, { fileId });
-      // File is already removed from storage; log but still report success
-      // since the orphaned row is harmless and cleanup jobs can handle it.
+      return {
+        data: { deleted: true, rowCleanupPending: true },
+        error: null,
+      };
     }
 
     void logAudit({
