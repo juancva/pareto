@@ -508,42 +508,48 @@ phases:
         verification: "Regular user sees Portal + Account. Admin sees admin section with 'App Settings' label. /admin redirects to /admin/users."
       "10G":
         title: "Login page - apply login-02 split layout"
-        status: not-started
+        status: completed
+        commit: b0dcb3b
         agent: ui-builder
         depends_on: []
         description: "Install login-02 as reference. Apply split layout (image + form) to /login. IMPORTANT: strip the existing Card wrapper from LoginForm since split layout provides its own container. Keep ALL existing auth logic untouched. Layout only."
         verification: "Login page has split layout. No double Card wrapping. signInWithPassword still works. Error states work."
       "10H":
         title: "Sign-up page - apply signup-02 split layout"
-        status: not-started
+        status: completed
+        commit: 47f427a
         agent: ui-builder
         depends_on: []
         description: "Install signup-02 as reference. Apply split layout to /sign-up. IMPORTANT: strip the existing Card wrapper from SignUpForm since split layout provides its own container. Keep ALL existing auth logic untouched. Layout only."
         verification: "Sign-up page has split layout. No double Card wrapping. signUp still works. Error states work."
       "10I":
         title: "Forgot-password page - centered card layout"
-        status: not-started
+        status: completed
+        commit: 0674665
         agent: ui-builder
         depends_on: "9M"
         description: "Apply centered card layout to /forgot-password (NOT split layout; recovery pages use centered card per Phase 9 decision). Use login-05 as styling reference. Add 'Back to login' link in success state. Add inline spinner to submit button. Keep resetPasswordForEmail logic untouched."
         verification: "Forgot-password has centered card layout. resetPasswordForEmail works. Back-to-login link visible."
       "10J":
         title: "Update-password page - centered card layout"
-        status: not-started
+        status: completed
+        commit: e45936c
         agent: ui-builder
         depends_on: "9M"
         description: "Apply centered card layout to /update-password (NOT split layout). Add confirm password field with Zod .refine() match. Add 'Back to login' link. Add autoFocus on first password field. Strength meter on new password only. Keep updateUser({password}) logic untouched."
         verification: "Update-password has centered card layout. Confirm field validates match. Password update works."
       "10K":
         title: "Sign-up-success page layout"
-        status: not-started
+        status: completed
+        commit: 002bfd6
         agent: ui-builder
         depends_on: "9M"
         description: "Apply centered card layout to /sign-up-success. Page is placeholder (email confirmation OFF). Keep minimal."
         verification: "Sign-up-success page has polished centered card layout."
       "10L":
         title: "Error page - Card + ErrorState component"
-        status: not-started
+        status: completed
+        commit: 82fc121
         agent: ui-builder
         depends_on: "9M"
         description: "Refactor /error page to use Card + CircleAlert icon (destructive) + dynamic error message from URL params (?error=, ?error_code=). Use existing ErrorState component for consistency. Add Button variant=outline asChild Link back to login. Add metadata export."
@@ -573,7 +579,8 @@ phases:
         verification: "Account page shows 3 tabs. ?tab=security works. Danger Zone visible at bottom of Profile. No 'Sessions' or 'Danger Zone' tabs."
       "11B":
         title: "Migrate profile-form + Danger Zone into Profile tab"
-        status: not-started
+        status: completed
+        commit: f8f6ab3
         agent: builder
         depends_on: ["11A"]
         description: |
@@ -584,7 +591,8 @@ phases:
         verification: "Profile tab shows avatar + name + email form. Below Separator: Danger Zone with re-auth. Form submission works. Destructive actions require password."
       "11C":
         title: "Migrate password + email + sessions into Security tab"
-        status: not-started
+        status: completed
+        commit: 6e2c0fc
         agent: builder
         depends_on: ["11A"]
         description: |
@@ -595,7 +603,8 @@ phases:
         verification: "Security tab shows password form, email form, and Session Management section. All 3 functions work. Session revocation works."
       "11D":
         title: "Create Notifications tab (placeholder or full)"
-        status: not-started
+        status: completed
+        commit: 4acde10
         agent: builder
         depends_on: ["11A"]
         description: |
@@ -605,7 +614,8 @@ phases:
         verification: "Notifications tab renders. Either shows preference toggles (if backend ready) or Empty state with guidance."
       "11E":
         title: "Clean up old account page structure"
-        status: not-started
+        status: completed
+        commit: 621b59a
         agent: builder
         depends_on: ["11B", "11C", "11D"]
         description: |
@@ -614,7 +624,8 @@ phases:
         verification: "No old stacked layout code remains. No broken imports. Build passes. Lint passes."
       "11F":
         title: "Add async states to all Account tabs"
-        status: not-started
+        status: completed
+        commit: 412d4a7
         agent: builder
         depends_on: ["11E"]
         description: |
