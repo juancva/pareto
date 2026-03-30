@@ -43,6 +43,13 @@ Installed via `npx shadcn@latest add <component>`. Do not hand-edit these files.
 | Breadcrumb   | `components/ui/breadcrumb.tsx`    | Breadcrumb navigation with Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink, BreadcrumbPage, BreadcrumbSeparator                                                       |
 | Chart        | `components/ui/chart.tsx`         | Recharts wrapper with ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend. Supports theme-aware color tokens via CSS variables.                                       |
 | Drawer       | `components/ui/drawer.tsx`        | Bottom-sheet drawer using Vaul. DrawerTrigger, DrawerContent, DrawerHeader, DrawerFooter, DrawerTitle, DrawerDescription. Mobile-friendly alternative to Dialog.                 |
+| Progress     | `components/ui/progress.tsx`      | Progress bar with value prop (0-100). Used by FileUpload for upload progress.                                                                                                    |
+
+## Storage Components
+
+| Component  | File                         | Type   | Description                                                                                                                                                                                                            |
+| ---------- | ---------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FileUpload | `components/file-upload.tsx` | Client | Reusable file upload with drag-and-drop (react-dropzone), 4 async states (idle, uploading with progress, success, error with retry). Composes useFileUpload hook for signed-URL uploads. Configurable bucket and MIME. |
 
 ## Data Table Components
 

@@ -12,7 +12,7 @@ TECH: [supabase, database]
 
 Reference for all database infrastructure shipped in P0. Covers extensions, tables, triggers, RPCs, RLS, logging, and environment setup.
 
-**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC)
+**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC), `20260330060109` (file management: files/temp buckets, user_files table, RLS)
 
 ---
 
