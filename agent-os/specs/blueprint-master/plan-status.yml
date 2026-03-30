@@ -1478,4 +1478,12 @@ sync:
     "13D": { external_id: "PKO-195", last_pushed_status: "completed" }
     "13E": { external_id: "PKO-196", last_pushed_status: "completed" }
     "14A": { external_id: "PKO-148", last_pushed_status: "completed" }
+    "14B": { external_id: "PKO-207", last_pushed_status: "shipped" }
+    "16A": { external_id: "PKO-208", last_pushed_status: "shipped" }
+    "16B": { external_id: "PKO-209", last_pushed_status: "shipped" }
+    "16C": { external_id: "PKO-210", last_pushed_status: "shipped" }
+    "16D": { external_id: "PKO-211", last_pushed_status: "shipped" }
+    "16E": { external_id: "PKO-212", last_pushed_status: "shipped" }
+    "17A": { external_id: "PKO-213", last_pushed_status: "shipped" }
+    "17B": { external_id: "PKO-214", last_pushed_status: "shipped" }
 
