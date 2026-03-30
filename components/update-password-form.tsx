@@ -113,7 +113,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
           </CardHeader>
           <CardContent>
             <Button asChild className="w-full">
-              <a href="/forgot-password">Request a new reset link</a>
+              <Link href="/forgot-password">Request a new reset link</Link>
             </Button>
           </CardContent>
         </Card>
