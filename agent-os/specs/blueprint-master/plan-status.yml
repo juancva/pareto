@@ -561,7 +561,8 @@ phases:
     tasks:
       "11A":
         title: "Restructure /account with Tabs + nuqs"
-        status: not-started
+        status: completed
+        commit: 0a02278
         agent: ui-builder
         depends_on: ["10F"]
         description: |
@@ -2008,12 +2009,12 @@ sync:
     "9L": { external_id: "PKO-172", last_pushed_status: "pending-decision" }
     "9M": { external_id: "PKO-173", last_pushed_status: "deferred" }
     # Phase 10: Portal Shell + Auth Layout
-    "10A": { external_id: "PKO-145", last_pushed_status: "not-started" }
-    "10B": { external_id: "PKO-174", last_pushed_status: "not-started" }
-    "10C": { external_id: "PKO-175", last_pushed_status: "not-started" }
-    "10D": { external_id: "PKO-176", last_pushed_status: "not-started" }
-    "10E": { external_id: "PKO-177", last_pushed_status: "not-started" }
-    "10F": { external_id: "PKO-178", last_pushed_status: "not-started" }
+    "10A": { external_id: "PKO-145", last_pushed_status: "completed" }
+    "10B": { external_id: "PKO-174", last_pushed_status: "completed" }
+    "10C": { external_id: "PKO-175", last_pushed_status: "completed" }
+    "10D": { external_id: "PKO-176", last_pushed_status: "completed" }
+    "10E": { external_id: "PKO-177", last_pushed_status: "completed" }
+    "10F": { external_id: "PKO-178", last_pushed_status: "completed" }
     "10G": { external_id: "PKO-179", last_pushed_status: "not-started" }
     "10H": { external_id: "PKO-180", last_pushed_status: "not-started" }
     "10I": { external_id: "PKO-181", last_pushed_status: "not-started" }
@@ -2028,9 +2029,9 @@ sync:
     "11E": { external_id: "PKO-188", last_pushed_status: "not-started" }
     "11F": { external_id: "PKO-189", last_pushed_status: "not-started" }
     # Phase 12: Route Restructure + Redirect
-    "12A": { external_id: "PKO-146", last_pushed_status: "not-started" }
-    "12B": { external_id: "PKO-190", last_pushed_status: "not-started" }
-    "12C": { external_id: "PKO-191", last_pushed_status: "not-started" }
+    "12A": { external_id: "PKO-146", last_pushed_status: "completed" }
+    "12B": { external_id: "PKO-190", last_pushed_status: "completed" }
+    "12C": { external_id: "PKO-191", last_pushed_status: "completed" }
     # Phase 13-14: QA + Fix
     "13A": { external_id: "PKO-147", last_pushed_status: "not-started" }
     "14A": { external_id: "PKO-148", last_pushed_status: "not-started" }
