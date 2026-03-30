@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { toAppError } from "@/lib/supabase/errors";
+import { reportError } from "@/lib/observability";
 import { appSettingsKeys } from "@/lib/query-keys/app-settings";
 import { CACHE_TIERS } from "@/lib/query-config";
 import { useRealtimeAppSettings } from "@/lib/hooks/use-realtime-app-settings";
@@ -64,6 +65,7 @@ function useUpsertAppSetting() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: appSettingsKeys.all });
     },
+    onError: (err) => reportError(err),
   });
 }
 

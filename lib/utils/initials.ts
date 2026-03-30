@@ -1,8 +1,8 @@
 /** Derives display initials from profile name fields with a fallback cascade. */
 export function getInitials(
-  firstName?: string,
-  lastName?: string,
-  email?: string,
+  firstName?: string | null,
+  lastName?: string | null,
+  email?: string | null,
 ): string {
   const f = firstName?.trim() ?? "";
   const l = lastName?.trim() ?? "";

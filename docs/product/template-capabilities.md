@@ -118,7 +118,22 @@ Bell icon, unread count, Realtime updates, mark-as-read.
 - **App settings Realtime broadcast:** DB trigger on `app_settings` UPDATE broadcasts via `realtime.send()`, `useRealtimeAppSettings` hook invalidates React Query cache
 - Files: `lib/hooks/use-notifications.ts`, `lib/notifications/`, `components/notifications/`, `lib/hooks/use-realtime-app-settings.ts`
 
-## 7. Observability & Logging
+## 7. Admin Portal
+
+Platform administration built in, not bolted on.
+
+- **User management** (`/admin/users`): paginated user list with search, role filter, status filter; assign `app_role` (admin/standard); activate/deactivate accounts with confirmation dialogs; real-time audit logging on every action
+- **Audit log viewer** (`/admin/audit-log`): cursor-paginated log viewer with keyset pagination on `(created_at DESC, id DESC)`; 5 filter dimensions (user, action, entity type, date range); Sheet detail panel displaying before/after JSON data snapshots
+- **Admin settings** (`/admin/settings`): 4-tab settings interface (General + Danger Zone, Auth & Security, System Notifications, Roles & Permissions read-only)
+- **`/admin` redirect:** permanent 308 redirect to `/admin/users` via `next.config.ts`
+- **Role-gated access:** all `/admin/*` routes enforced by `requireRole("admin")` guard in layout; non-admin users receive a 403/redirect
+- **Admin hooks:** `useAdminUsers` (query), `useUpdateUserRole` (mutation), `useDeactivateUser` (mutation), `useReactivateUser` (mutation), `useAdminAuditLogs` (cursor-paginated query) — all with `adminKeys` query key factory
+- **`logAdminAction` server action:** fire-and-forget audit trail from client hooks; resolves `userId` server-side from session cookie
+- **Admin components:** `AdminUsersTable`, `AdminAuditLogTable`, `AdminSettingsTabs` in `components/admin/`
+- **Admin utilities:** `lib/admin/utils.ts` (display helpers), `lib/admin/server-actions.ts` (server action), `lib/query-keys/admin.ts` (query key factory)
+- Files: `app/(app)/admin/`, `components/admin/`, `lib/hooks/use-admin-users.ts`, `lib/hooks/use-admin-audit-logs.ts`, `lib/admin/`, `lib/query-keys/admin.ts`
+
+## 8. Observability & Logging
 
 DB-first logging (always-on baseline) + PostHog (opt-in complement).
 
@@ -132,7 +147,7 @@ DB-first logging (always-on baseline) + PostHog (opt-in complement).
 - **Audit action constants** (`lib/audit/types.ts`): `AUDIT_ACTIONS` and `ENTITY_TYPES` enums for consistent `logAudit()` call signatures; safe for client and server imports
 - Files: `lib/logging/`, `lib/observability/`, `lib/audit/`, `app/error.tsx`
 
-## 8. Security Hardening
+## 9. Security Hardening
 
 Production-grade security applied from the start.
 
@@ -151,7 +166,7 @@ Production-grade security applied from the start.
 - **Avatar MIME magic bytes validation:** client-side file header check (JPEG, PNG, WebP, GIF) before upload
 - Files: `supabase/migrations/`, `next.config.ts`, `docs/database/supabase-foundation.md` (Sections 4-5)
 
-## 9. UI & Design System
+## 10. UI & Design System
 
 Consistent, theme-aware design system.
 
@@ -168,17 +183,17 @@ Consistent, theme-aware design system.
   - Toast notifications via Sonner
 - Files: `components/ui/`, `components/`, `app/globals.css`
 
-## 10. Testing Foundation
+## 11. Testing Foundation
 
 Tests that run, not just a framework installed.
 
 - **Vitest + React Testing Library** configured and passing
-- **7 test files, 87+ tests** covering: auth guards, logging functions, RPC calls, avatar storage, utility functions, email utility (dev fallback, error handling), notification hooks (query keys, RPC contracts, optimistic mutations). Verify: `tests/**/*.test.{ts,tsx}`
+- **8 test files, 130+ tests** covering: auth guards, logging functions, RPC calls, avatar storage, utility functions, email utility (dev fallback, error handling), notification hooks (query keys, RPC contracts, optimistic mutations), admin RPC contracts (deactivate/reactivate/get_admin_users). Verify: `tests/**/*.test.{ts,tsx}`
 - **Test patterns** ready to extend: factory helpers, mocking strategy (mock external boundaries, not internal logic), colocated tests
 - **Progressive testing strategy (ADR-0019):** P0 (unit, auth/payments) in Phase 1, P1 (integration) in Phase 2, P2 (E2E with Playwright) in Phase 3
 - Files: `tests/unit/`, `vitest.config.ts`
 
-## 11. Developer Experience
+## 12. Developer Experience
 
 One command to start, many scripts to manage.
 
@@ -192,7 +207,7 @@ One command to start, many scripts to manage.
 - **squash-to-main workflow:** `scripts/squash-to-main.sh` automates migration squash + merge
 - Files: `scripts/`, `package.json`, `proxy.ts`, `supabase/seed.sql`
 
-## 12. Documentation System (DAC)
+## 13. Documentation System (DAC)
 
 Documentation-as-Context designed for AI consumption.
 
@@ -206,7 +221,7 @@ Documentation-as-Context designed for AI consumption.
 - **Design system docs** (`docs/design-system/`): 6 files covering ecosystem, tokens, upstream comparison, migration notes, brand setup, third-party registries
 - Files: `docs/`, `docs/index.yml`
 
-## 13. Coding Standards (agent-os)
+## 14. Coding Standards (agent-os)
 
 Cross-project conventions that enforce consistency.
 
@@ -220,7 +235,7 @@ Cross-project conventions that enforce consistency.
 - **Declarative format:** rule first, BAD/GOOD examples, Rules section with cross-references
 - Files: `agent-os/standards/`, `agent-os/standards/index.yml`
 
-## 14. AI Developer Ecosystem
+## 15. AI Developer Ecosystem
 
 Comprehensive AI tooling for development, review, and operations.
 
@@ -234,7 +249,7 @@ Comprehensive AI tooling for development, review, and operations.
 - **PM integration:** Linear (PKO workspace), bidirectional sync via `/sync-project-status`, retroactive ticket tracking
 - Files: `~/.claude/agents/`, `~/.claude/skills/`, `~/.claude/rules/`, `.claude/rules/`
 
-## 15. Feature Registry & Code Patterns
+## 16. Feature Registry & Code Patterns
 
 Modular feature system and established patterns.
 
@@ -251,7 +266,7 @@ Modular feature system and established patterns.
 - **Named exports:** all components use named exports (no `export default`)
 - Files: `features/`, `lib/hooks/`, `lib/auth/`
 
-## 16. Configuration & Infrastructure
+## 17. Configuration & Infrastructure
 
 Ready-to-use project configuration.
 
@@ -268,7 +283,7 @@ Ready-to-use project configuration.
 
 ---
 
-## 17. Performance Patterns
+## 18. Performance Patterns
 
 Optimization patterns baked into the template, not bolted on later.
 
@@ -281,7 +296,7 @@ Optimization patterns baked into the template, not bolted on later.
 - **React Query retry:1:** single retry on failed queries (default is 3), reducing unnecessary network calls on permanent failures
 - Files: `lib/query-config.ts`, `lib/react-query/`, `proxy.ts`, `components/account/`, `components/data-table/`
 
-## 18. Error Handling and Resilience
+## 19. Error Handling and Resilience
 
 Systematic error handling from day one, not added after the first production incident.
 
@@ -295,7 +310,7 @@ Systematic error handling from day one, not added after the first production inc
 - **Toast notifications:** success/error feedback via Sonner for all user-initiated mutations
 - Files: `components/error-state.tsx`, `app/error.tsx`, `lib/auth/errors.ts`, `lib/hooks/`
 
-## 19. Code Quality Patterns
+## 20. Code Quality Patterns
 
 Architectural patterns that keep the codebase maintainable as it grows.
 
@@ -309,7 +324,7 @@ Architectural patterns that keep the codebase maintainable as it grows.
 - **Path aliases:** always `@/` (never relative `../`), enforced project-wide
 - Files: `lib/auth/guards.ts`, `lib/observability/`, `lib/hooks/`, `lib/logging/`
 
-## 20. DRY and Single Source of Truth
+## 21. DRY and Single Source of Truth
 
 Constants, rules, and configuration defined once and referenced everywhere.
 
@@ -321,7 +336,7 @@ Constants, rules, and configuration defined once and referenced everywhere.
 - **Semantic design tokens:** colors defined once in `globals.css` via CSS variables, referenced via semantic names (`bg-background`, not `bg-white`)
 - Files: `lib/auth/password-rules.ts`, `lib/query-keys/`, `lib/query-config.ts`, `lib/utils.ts`, `app/globals.css`
 
-## 21. Type Safety
+## 22. Type Safety
 
 TypeScript strict mode with runtime validation at system boundaries.
 
@@ -333,7 +348,7 @@ TypeScript strict mode with runtime validation at system boundaries.
 - **`database.types.ts` auto-generation:** `pnpm supabase:gen:types` generates types from local schema, ensuring DB and TypeScript stay in sync
 - Files: `lib/env.ts`, `lib/auth/`, `database.types.ts`, `tsconfig.json`
 
-## 22. Accessibility (a11y)
+## 23. Accessibility (a11y)
 
 WCAG 2.1 AA patterns built into the template's components and pages.
 
@@ -347,7 +362,7 @@ WCAG 2.1 AA patterns built into the template's components and pages.
 - **Semantic HTML:** headings hierarchy (h1-h3), `<main>`, `<section>`, `<form>`, `<label>` used correctly throughout
 - Files: `app/layout.tsx`, `components/auth/`, `components/account/`
 
-## 23. Data Privacy and Compliance
+## 24. Data Privacy and Compliance
 
 - **Cookie consent system:** `CookieConsentBanner` (GDPR/CCPA, fixed bottom, accept/decline), `lib/consent/` utilities (`getConsentStatus`, `setConsentStatus`, `subscribeToConsentChanges`). SSR-safe. Cross-tab sync via StorageEvent. CONSENT_GRANTED_EVENT bridges banner to PostHog.
 - **Consent-gated analytics:** PostHog only initializes after explicit user consent. `opt_out_capturing()` + `reset()` on revocation. `opt_in_capturing()` on re-grant. Environment property preserved across revoke/re-grant.
@@ -358,7 +373,7 @@ WCAG 2.1 AA patterns built into the template's components and pages.
 - **DB-backed consent (fork guidance):** `lib/consent/index.ts` uses localStorage (sufficient for most forks). Forks targeting EU users requiring server-side consent proof should store the decision in the database with a timestamp when the user is authenticated.
 - Files: `lib/consent/index.ts`, `components/cookie-consent-banner.tsx`, `components/providers/posthog-provider.tsx`, `app/legal/`
 
-## 24. Monitoring and Health Checks
+## 25. Monitoring and Health Checks
 
 Standards defined, implementation pending.
 

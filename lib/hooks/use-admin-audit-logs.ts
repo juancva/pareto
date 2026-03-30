@@ -1,0 +1,133 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { createClient } from "@/lib/supabase/client";
+import { toAppError } from "@/lib/supabase/errors";
+import { reportError } from "@/lib/observability";
+import { adminKeys } from "@/lib/query-keys/admin";
+import { CACHE_TIERS } from "@/lib/query-config";
+
+/* ------------------------------------------------------------------ */
+/*  Types                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Raw shape from get_admin_audit_logs RPC (snake_case). */
+interface AuditLogEntryRaw {
+  id: string;
+  user_id: string | null;
+  user_first_name: string | null;
+  user_last_name: string | null;
+  user_email: string | null;
+  user_avatar_url: string | null;
+  action: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  before_data: Record<string, unknown> | null;
+  after_data: Record<string, unknown> | null;
+  ip_address: string | null;
+  created_at: string;
+}
+
+/** CamelCase DTO for UI consumption. */
+export interface AuditLogEntry {
+  id: string;
+  userId: string | null;
+  userFirstName: string | null;
+  userLastName: string | null;
+  userEmail: string | null;
+  userAvatarUrl: string | null;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  beforeData: Record<string, unknown> | null;
+  afterData: Record<string, unknown> | null;
+  ipAddress: string | null;
+  createdAt: string;
+}
+
+interface AuditLogPagination {
+  hasMore: boolean;
+  cursor: string | null;
+}
+
+interface AuditLogsResponse {
+  data: AuditLogEntry[];
+  pagination: AuditLogPagination;
+}
+
+export interface AuditLogParams {
+  cursor?: string | null;
+  pageSize?: number;
+  userId?: string | null;
+  action?: string | null;
+  entityType?: string | null;
+  dateFrom?: string | null;
+  dateTo?: string | null;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Mapping                                                            */
+/* ------------------------------------------------------------------ */
+
+function toAuditLogEntry(raw: AuditLogEntryRaw): AuditLogEntry {
+  return {
+    id: raw.id,
+    userId: raw.user_id,
+    userFirstName: raw.user_first_name,
+    userLastName: raw.user_last_name,
+    userEmail: raw.user_email,
+    userAvatarUrl: raw.user_avatar_url,
+    action: raw.action,
+    entityType: raw.entity_type,
+    entityId: raw.entity_id,
+    beforeData: raw.before_data,
+    afterData: raw.after_data,
+    ipAddress: raw.ip_address,
+    createdAt: raw.created_at,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Hook                                                               */
+/* ------------------------------------------------------------------ */
+
+export function useAdminAuditLogs(params: AuditLogParams) {
+  const filters = {
+    cursor: params.cursor ?? null,
+    pageSize: params.pageSize ?? 20,
+    userId: params.userId ?? null,
+    action: params.action ?? null,
+    entityType: params.entityType ?? null,
+    dateFrom: params.dateFrom ?? null,
+    dateTo: params.dateTo ?? null,
+  };
+
+  return useQuery({
+    queryKey: adminKeys.auditLogs(filters),
+    queryFn: async (): Promise<AuditLogsResponse> => {
+      const supabase = createClient();
+      const { data, error } = await supabase.rpc("get_admin_audit_logs", {
+        p_cursor: filters.cursor,
+        p_page_size: filters.pageSize,
+        p_user_id: filters.userId,
+        p_action: filters.action,
+        p_entity_type: filters.entityType,
+        p_date_from: filters.dateFrom,
+        p_date_to: filters.dateTo,
+      });
+      if (error) throw toAppError(error);
+
+      const raw = data as {
+        data: AuditLogEntryRaw[];
+        pagination: { hasMore: boolean; cursor: string | null };
+      };
+
+      return {
+        data: (raw.data ?? []).map(toAuditLogEntry),
+        pagination: raw.pagination,
+      };
+    },
+    staleTime: CACHE_TIERS.STABLE,
+    meta: { errorHandler: reportError },
+  });
+}

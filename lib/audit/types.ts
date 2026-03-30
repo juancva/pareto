@@ -5,12 +5,14 @@
  */
 
 export const AUDIT_ACTIONS = {
+  PROFILE_CREATED: "profile.created",
+  PROFILE_UPDATED: "user.profile_updated",
+  USER_SIGNUP: "user.signup",
   USER_DEACTIVATED: "user.deactivated",
   USER_REACTIVATED: "user.reactivated",
   USER_DELETED: "user.deleted",
   ROLE_CHANGED: "user.role_changed",
   SETTING_UPDATED: "setting.updated",
-  PROFILE_UPDATED: "user.profile_updated",
   PASSWORD_CHANGED: "user.password_changed",
   EMAIL_CHANGE_REQUESTED: "user.email_change_requested",
   SESSION_REVOKED: "user.session_revoked",

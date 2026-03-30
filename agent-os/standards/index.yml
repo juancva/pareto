@@ -99,6 +99,10 @@ frontend:
     description: "Cleanup patterns for event listeners, Realtime subscriptions, timers, and fetch requests"
   useEffect-discipline:
     description: "useEffect is for side effects only — not for derived state, not for data fetching"
+  admin-ui-patterns:
+    description: "Admin portal patterns: role badges, destructive action confirmation, audit log viewer, shared utils, server action audit bridge, settings tabs, React Query cache tiers"
+  touch-target-minimum:
+    description: "WCAG 2.5.8 minimum 44x44px touch targets for all interactive elements — icon buttons, table actions, toggles, close buttons"
 
 global:
   api-null-response:

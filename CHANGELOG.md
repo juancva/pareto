@@ -130,6 +130,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - `agent-os/standards/database/cursor-pagination.md` — keyset pagination standard: decision table, Shopify benchmarks (444x speedup at 100K depth), compound sort OR pattern, opaque cursor encoding, bidirectional navigation, RPC skeleton.
 - `agent-os/standards/global/description-writing-style.md` — description writing standard: active voice, entity + action + domain, AI-searchable, ASCII-only.
 - `agent-os/standards/global/spec-driven-development.md` — SDD standard: Spec → Tests → Implementation order, mandatory spec triggers, minimal spec template, SDD+TDD relationship.
+- Admin portal (Phase 16): `/admin/users` user management table with role change, deactivate/reactivate actions and audit logging. `/admin/audit-log` viewer with cursor pagination, nuqs URL filters (action, entity type, date range), and Sheet detail panel with JSON diff. `/admin/settings` with 4 tabs (General + Danger Zone, Auth & Security, Notifications, Roles & Permissions read-only per ADR-0046). All admin routes protected by `requireRole("admin")`. New RPCs: `update_user_app_role`, `get_admin_audit_logs`. Composite index on `audit_logs(created_at DESC, id DESC)` for cursor pagination. 53 unit tests.
 
 ### Changed
 
