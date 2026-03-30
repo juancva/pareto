@@ -16,6 +16,7 @@ import type { AppRole, AuthGuardResult, JwtClaims, RequireRoleOptions, UserProfi
  * Use this when you only need to confirm a session exists — not profile data.
  * For deactivation or role checks, use requireActiveUser() or requireRole().
  */
+// JWT-only, no DB cost: not wrapped in React.cache() since it adds no network overhead.
 export async function requireAuth(): Promise<JwtClaims> {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();

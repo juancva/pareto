@@ -121,12 +121,13 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         throw error;
       }
 
-      // Supabase returns { session: null } for already-registered emails
-      // (prevents email enumeration). Only proceed when a real session exists.
-      if (!data.session) {
+      // When email confirmation is disabled (this project's default), Supabase returns
+      // an empty identities array for already-registered emails (prevents enumeration).
+      // data.session is also null when confirmation IS enabled (legitimate new signup).
+      if (data.user && data.user.identities?.length === 0) {
         pendingConsentRef.current = false;
         form.setError("root", {
-          message: "Unable to create account. An account with this email may already exist.",
+          message: "Unable to create account. Please try a different email or log in.",
         });
         return;
       }
