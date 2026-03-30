@@ -11,9 +11,9 @@ export function CookieConsentBanner() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (getConsentStatus() === null) {
-      setVisible(true);
-    }
+    // Sync with external system (localStorage) — same pattern as theme-switcher
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (getConsentStatus() === null) setVisible(true);
   }, []);
 
   if (!visible) return null;
