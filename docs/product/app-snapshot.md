@@ -75,7 +75,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Admin hooks: `useAdminUsers`, `useUpdateUserRole`, `useDeactivateUser`, `useReactivateUser`, `useAdminAuditLogs` with `adminKeys` query key factory                                                                                                                                                                            | Active | [`docs/architecture/technical-inventory/hooks.md`](../architecture/technical-inventory/hooks.md)                               |
 | Admin server action: `logAdminAction` (fire-and-forget audit log write, resolves userId server-side)                                                                                                                                                                                                                           | Active | `lib/admin/server-actions.ts`                                                                                                  |
 | Admin RPCs: `get_admin_audit_logs` (cursor-paginated with 5 optional filters) + `update_user_app_role` + `audit_logs_cursor_idx` index for keyset pagination                                                                                                                                                                   | Active | [`docs/database/supabase-foundation.md`](../database/supabase-foundation.md)                                                   |
-| Vitest test suite expanded: 6 files, 78+ tests — added `admin-rpcs.test.ts` (53 tests covering admin RPC call shapes)                                                                                                                                                                                                          | Active | [`docs/architecture/technical-inventory/test-coverage-matrix.md`](../architecture/technical-inventory/test-coverage-matrix.md) |
+| Vitest unit test suite: 28 files, 300+ tests covering auth security (P0), business logic (P1), and utilities (P2) across admin, auth, consent, errors, hooks, logging, notifications, observability, storage, and utils domains                                                                                                | Active | [`docs/architecture/technical-inventory/test-coverage-matrix.md`](../architecture/technical-inventory/test-coverage-matrix.md) |
 
 ## Active Integrations
 
@@ -111,7 +111,7 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 
 **Two-tier role system:** App-level (`profiles.app_role`: admin/standard) for platform-wide access + org-level (`profiles.org_role`: owner/admin/member) for organization-scoped permissions. Both stored directly on `profiles` — no junction table. See `docs/database/supabase-foundation.md` for details.
 
-Pending tables: `notifications`.
+All 10 tables are active and fully documented above.
 
 ## Route Map
 

@@ -10,6 +10,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added
+
+- Unit test suite expanded to 28 files, 300+ tests (up from 6 files, 78 tests): added P0 tests for auth security gaps (callback route, confirm route, logout, password schemas, redirect validation, server actions, password validation), P1 tests for business logic (consent, error mapping, all 4 admin/profile/settings hooks, create-notification, observability facade, server-side avatar signed URL, file-actions Server Actions), and P2 tests for utilities (audit constants, observability environment detection, cn() class merger). Fixed 5 pre-existing broken test files. Added 5 agent-os standards extracted from memory (nextjs-not-found-route-groups, radix-portal-gotchas, turbopack-cache-gotchas, worktree-safety, reactquery-devtools-production-gating).
+
 ### Changed
 
 - `PostHogProvider` (Phase 17): initialization is now consent-gated — PostHog only inits after user grants cookies. Calls `posthog.opt_out_capturing()` + `posthog.reset()` on revoke and `posthog.opt_in_capturing()` on re-grant. Cross-tab consent changes handled via `subscribeToConsentChanges()`.
