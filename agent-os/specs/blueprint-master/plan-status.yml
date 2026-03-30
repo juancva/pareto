@@ -3,7 +3,7 @@ schema_version: 2
 plan_file: agent-os/specs/blueprint-master/plan.md
 version: 6
 created_at: "2026-03-14"
-updated_at: "2026-03-30"
+updated_at: "2026-03-30T06:00:00Z"
 last_synced: "2026-03-30T05:30:00Z"
 
 phases:
@@ -713,18 +713,56 @@ phases:
   - id: "14"
     title: "Phase 14: File Management"
     status: not-started
-    note: "Supabase Storage integration + image optimization pipeline."
+    note: "Generic file upload system: `files` bucket (private, 50MB infra limit, 10MB frontend default), `user_files` tracking table with is_confirmed pattern, client-side image compression (two-layer strategy). ADR-0033 entity-based naming. No custom server-side pipeline."
     tasks:
       "14A":
-        title: "File Uploads (Supabase Storage)"
+        title: "Storage Infrastructure (files + temp buckets, RLS, user_files table)"
         status: not-started
         agent: builder
-        description: "File upload infrastructure using Supabase Storage. Buckets, RLS, upload components."
+        description: |
+          Create two Supabase Storage buckets via SQL migration:
+          - `files` (private, 50MB limit, PDF/JPEG/PNG/WebP/DOCX/XLSX). Generic user uploads.
+          - `temp` (private, 50MB limit, same MIME types). Staging area for unconfirmed uploads.
+          RLS policies on storage.objects: 4 per bucket (SELECT, INSERT, UPDATE, DELETE) with INSERT/UPDATE parity. Path pattern: {user_id}/{entity_type}/{uuid}.{ext}. Folder-based ownership via storage.foldername(name)[1] = auth.uid()::text.
+          Create `user_files` tracking table: id, user_id, bucket, storage_path, file_name, file_size, mime_type, entity_type (nullable), entity_id (nullable), is_confirmed (default true), confirmed_at, + audit fields.
+          Indexes: user_id, (entity_type, entity_id) WHERE is_confirmed, created_at WHERE NOT is_confirmed.
+          Bucket config in config.toml for local dev seeding.
+          Update ADR-0033 Future Buckets table: rename `documents` to `files`, add `temp`.
+          Update supabase-foundation.md Section 9 with new buckets.
+        standards: "supabase/storage-and-images, supabase/rls-pragmatic, database/migration-safety, database/audit-fields, global/naming-conventions"
       "14B":
-        title: "Image Optimization"
+        title: "Upload Server Actions + Client Hook"
         status: not-started
         agent: builder
-        description: "Image optimization pipeline (resize, compress, format conversion) for uploaded files."
+        depends_on: ["14A"]
+        description: |
+          Server Actions (in app/actions/ or lib/actions/):
+          - createUploadUrl(bucket, fileName, mimeType, entityType?) -> { token, path } via createSignedUploadUrl. Validates auth, MIME type server-side, sanitizes filename.
+          - confirmFileUpload(fileId, entityType, entityId) -> flips is_confirmed, sets entity fields. For deferred confirmation flows.
+          - deleteFile(fileId) -> Storage API remove() + delete user_files row. Always paired (never SQL-only delete on storage.objects).
+          Client hook (lib/hooks/use-file-upload.ts or similar):
+          - Integrates browser-image-compression for image/* MIME types (WebP, max 1MB, max 1920px). Non-images bypass compression.
+          - Calls createUploadUrl Server Action, then uploadToSignedUrl with the token.
+          - Creates user_files row (is_confirmed=true for simple uploads, false for deferred).
+          - Exposes: upload(), progress, error, isUploading, retry().
+          - Frontend size limit: 10MB (configurable constant). Files >6MB: document TUS as upgrade path but do NOT include tus-js-client in boilerplate.
+          - Error handling: pre-validate size/MIME client-side, retry 2x with 1s/3s backoff on network failure, typed errors from Server Actions.
+          Shared constants in lib/storage/constants.ts (extend existing file): MAX_FILE_SIZE, ALLOWED_MIME_TYPES, etc.
+        standards: "supabase/storage-and-images, supabase/client-selection, supabase/rpc-first, global/security-first, global/code-quality, frontend/form-handler-guard"
+      "14C":
+        title: "Upload UI Component (Design-First)"
+        status: not-started
+        agent: ui-builder
+        depends_on: ["14B"]
+        description: |
+          Design-first workflow: search Supabase UI File Dropzone block first, then shadcn alternatives.
+          Mockup with box-drawing. Human approval before implementation.
+          Component: FileUpload (or FileDropzone) that wraps the useFileUpload hook.
+          4 async states: idle (drop zone), uploading (progress bar + percentage), error (message + retry button), success (file preview/name + remove button).
+          Props: bucket, maxSize, accept (MIME types), onUploadComplete, entityType, entityId (optional for deferred).
+          Semantic tokens only. Dark mode verified.
+          File list component for displaying uploaded files with signed URL previews.
+        standards: "frontend/design-first-workflow, frontend/platform-first-ui, frontend/async-ui-states, frontend/component-patterns, global/this-project-structure"
 
   # === Phase 15: QA Gate + Fixes ===
   - id: "15"
@@ -749,49 +787,67 @@ phases:
   # === Phase 16: Admin Portal ===
   - id: "16"
     title: "Phase 16: Admin Portal"
-    status: not-started
+    status: completed
+    completed_at: "2026-03-30T06:00:00Z"
     note: "All admin pages: user management, audit log, settings, tests."
     tasks:
       "16A":
         title: "Design Research + Mockup (Admin)"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-30T06:00:00Z"
         agent: ui-builder
         description: "Component research and mockup for admin pages. Re-verify Phase 9 decisions with /find-ui-components."
       "16B":
         title: "User Management Table"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-30T06:00:00Z"
+        commit: "dc17dc1"
         agent: builder
         description: "Admin user table with column definitions, row actions, role management. Uses existing DataTable."
       "16C":
         title: "Audit Log Viewer"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-30T06:00:00Z"
+        commit: "76e18e9"
         agent: builder
         description: "Audit log table with Sheet detail view, cursor pagination, nuqs filter bar."
       "16D":
         title: "Admin Settings Page"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-30T06:00:00Z"
+        commit: "08546ab"
         agent: builder
         description: "Admin settings with Tabs (General+DZ, Auth & Security, System Notifications, Roles & Permissions)."
       "16E":
         title: "Admin UI Tests"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-30T06:00:00Z"
+        commit: "894a0f9"
         agent: test-writer
         description: "Unit and integration tests for admin pages."
 
   # === Phase 17: Legal + Compliance ===
   - id: "17"
     title: "Phase 17: Legal + Compliance"
-    status: not-started
+    status: completed
+    started_at: "2026-03-30"
+    completed_at: "2026-03-30"
     note: "Cookie consent and legal pages for compliance."
     tasks:
       "17A":
         title: "Cookie Consent Banner"
-        status: not-started
+        status: completed
+        started_at: "2026-03-30"
+        completed_at: "2026-03-30"
+        commit: "bc81bb9"
         agent: builder
         description: "GDPR/CCPA cookie consent banner with preference management."
       "17B":
         title: "Legal Pages (Privacy + ToS)"
-        status: not-started
+        status: completed
+        started_at: "2026-03-30"
+        completed_at: "2026-03-30"
+        commit: "80c3181"
         agent: builder
         description: "Privacy Policy and Terms of Service pages with markdown content."
 
