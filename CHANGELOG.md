@@ -12,6 +12,13 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- Phase 13 Auth Enhancements: magic-link (passwordless) login via `MagicLinkForm` + `signInWithOtp` (4 async states); `LoginToggle` client component manages toggle between password and magic-link methods on `/login`.
+- OAuth provider support: `OAuthButtons` (Apple + GitHub) reads `NEXT_PUBLIC_AUTH_PROVIDERS` env var; PKCE callback route at `app/(auth)/callback/route.ts` exchanges code for session.
+- `AuthModal` component: controlled Dialog overlay rendering `LoginForm` or `SignUpForm` for in-page auth flow without full navigation.
+- `AuthSplitLayout` left panel upgraded with branding copy + `dot-grid-pattern` CSS class (defined in `globals.css`).
+- `lib/auth/server-actions.ts`: added `logAuthEvent` helper for `magic_link_request` events.
+- `.env.example`: added `NEXT_PUBLIC_AUTH_PROVIDERS` env var documentation.
+
 - Custom 404 pages: `app/not-found.tsx` (public, "Back to home") and `app/(app)/not-found.tsx` (authenticated, inside sidebar layout, "Back to portal"). Catch-all `app/(app)/[...not-found]/page.tsx` activates the route-group 404 via explicit `notFound()` call.
 - `app/(app)/layout.tsx`: wrapped `SidebarProvider` with `TooltipProvider` (required because sidebar internals use `<Tooltip>`).
 - `app/layout.tsx`: added `bg-background text-foreground` to `<body>` (fixes transparent background) and `suppressHydrationWarning` (prevents browser extension hydration crashes).

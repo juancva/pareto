@@ -29,9 +29,10 @@ TECH:
 
 ## API Routes
 
-| Route      | File                          | Method | Auth | Description                                                                                                                                                  |
-| ---------- | ----------------------------- | ------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/confirm` | `app/(auth)/confirm/route.ts` | GET    | No   | OTP token verification via `verifyOtp()`. Handles email confirmation and password recovery links. Redirects to `next` param on success, `/error` on failure. |
+| Route       | File                           | Method | Auth | Description                                                                                                                                                                             |
+| ----------- | ------------------------------ | ------ | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/confirm`  | `app/(auth)/confirm/route.ts`  | GET    | No   | OTP token verification via `verifyOtp()`. Handles email confirmation and password recovery links. Redirects to `next` param on success, `/error` on failure.                            |
+| `/callback` | `app/(auth)/callback/route.ts` | GET    | No   | OAuth PKCE callback handler. Exchanges the `code` query param for a session via `exchangeCodeForSession()`. Redirects to `DEFAULT_AUTHENTICATED_ROUTE` on success, `/error` on failure. |
 
 ## Next.js Redirects (next.config.ts)
 
@@ -67,7 +68,7 @@ This project uses `proxy.ts` at root (NOT `middleware.ts`). See `agent-os/standa
 - **Delegates to:** `lib/supabase/proxy.ts` → `updateSession()`
 - **Auth gate:** Redirects unauthenticated users to `/login`
 - **Default authenticated route:** `DEFAULT_AUTHENTICATED_ROUTE = "/portal"` (defined in `lib/auth/redirect.ts`). All post-login redirects land here unless `return-url` param is provided.
-- **Public routes:** Defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/confirm`, `/logout`, `/legal`. Matching: exact path or starts with `{route}/`.
+- **Public routes:** Defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/confirm`, `/callback`, `/logout`, `/legal`. Matching: exact path or starts with `{route}/`.
 - **Excluded paths:** `_next/static`, `_next/image`, `favicon.ico`, image files (svg/png/jpg/jpeg/gif/webp)
 
 ## Related Standards
