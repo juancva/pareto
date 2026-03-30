@@ -12,6 +12,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- Custom 404 pages: `app/not-found.tsx` (public, "Back to home") and `app/(app)/not-found.tsx` (authenticated, inside sidebar layout, "Back to portal"). Catch-all `app/(app)/[...not-found]/page.tsx` activates the route-group 404 via explicit `notFound()` call.
+- `app/(app)/layout.tsx`: wrapped `SidebarProvider` with `TooltipProvider` (required because sidebar internals use `<Tooltip>`).
+- `app/layout.tsx`: added `bg-background text-foreground` to `<body>` (fixes transparent background) and `suppressHydrationWarning` (prevents browser extension hydration crashes).
+
 - Email infrastructure (Phase 2): `lib/email/` with Resend SDK wrapper (`sendEmail`), dev fallback (logs to console when no API key), 3 React Email templates (welcome, password-reset, email-change), `send-email` Edge Function with HTML escaping + URL validation + auth restriction, `email_logs` table with `log_email` SECURITY DEFINER RPC
 - In-app notifications (Phase 2): `notifications` table with RLS (users see own, admins see all), 5 RPCs (`get_my_notifications`, `mark_notification_read`, `mark_all_notifications_read`, `get_unread_notification_count`, `create_notification`), React Query hooks with optimistic updates, `NotificationBell` + `NotificationList` UI components, Realtime subscription via `postgres_changes`
 - App settings Realtime broadcast (Phase 2): `broadcast_app_settings_change` trigger + `useRealtimeAppSettings` hook for instant cache invalidation

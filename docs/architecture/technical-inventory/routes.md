@@ -41,20 +41,23 @@ TECH:
 
 ## Layouts
 
-| Layout    | File                    | Description                                                                                                                                                 |
-| --------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Root      | `app/layout.tsx`        | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles                                                                                    |
-| Auth      | `app/(auth)/layout.tsx` | Minimal wrapper (`min-h-svh` only). Each auth page owns its layout: split (login, sign-up via `AuthSplitLayout`) or centered card (forgot/update-password). |
-| App Shell | `app/(app)/layout.tsx`  | Authenticated shell with `SidebarProvider` + `AppSidebar` + `SiteHeader` + `main` content area. Wraps `/portal` and `/account`.                             |
-| Legal     | `app/legal/layout.tsx`  | Wraps `/legal/terms` and `/legal/privacy` in a `<main>` landmark for a11y                                                                                   |
+| Layout    | File                    | Description                                                                                                                                                                                                                              |
+| --------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root      | `app/layout.tsx`        | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles                                                                                                                                                                 |
+| Auth      | `app/(auth)/layout.tsx` | Minimal wrapper (`min-h-svh` only). Each auth page owns its layout: split (login, sign-up via `AuthSplitLayout`) or centered card (forgot/update-password).                                                                              |
+| App Shell | `app/(app)/layout.tsx`  | Authenticated shell with `TooltipProvider` + `SidebarProvider` + `AppSidebar` + `SiteHeader` + `main` content area. `TooltipProvider` wraps `SidebarProvider` because sidebar internals use `<Tooltip>`. Wraps `/portal` and `/account`. |
+| Legal     | `app/legal/layout.tsx`  | Wraps `/legal/terms` and `/legal/privacy` in a `<main>` landmark for a11y                                                                                                                                                                |
 
 ## Special Next.js Files
 
-| File             | Description                                                                                                                                                                |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/error.tsx`  | Root error boundary. Catches unhandled React errors app-wide, calls `reportError()`, and renders a recovery UI with a "Try again" button.                                  |
-| `app/robots.ts`  | Returns `MetadataRoute.Robots` allowing all user agents and pointing to `/sitemap.xml`. Base URL derived from `VERCEL_URL` in production or `localhost:3000` for local.    |
-| `app/sitemap.ts` | Returns `MetadataRoute.Sitemap` with the landing page (`/`), `/login`, and `/sign-up`. Base URL derived from `VERCEL_URL`. Extend in forks as new public routes are added. |
+| File                                | Description                                                                                                                                                                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app/error.tsx`                     | Root error boundary. Catches unhandled React errors app-wide, calls `reportError()`, and renders a recovery UI with a "Try again" button.                                                                                            |
+| `app/not-found.tsx`                 | Custom 404 page for public routes (outside the app shell). Shows SearchX icon with "Page not found" message and a "Back to home" button linking to `/`.                                                                              |
+| `app/(app)/not-found.tsx`           | Custom 404 page for authenticated routes (inside the sidebar layout). Shows SearchX icon with "Page not found" message and a "Back to portal" button linking to `/portal`.                                                           |
+| `app/(app)/[...not-found]/page.tsx` | Catch-all route inside `(app)` that calls `notFound()`. Required because Next.js route group `not-found.tsx` only activates via an explicit `notFound()` call — without this catch-all, unknown app routes fall through to root 404. |
+| `app/robots.ts`                     | Returns `MetadataRoute.Robots` allowing all user agents and pointing to `/sitemap.xml`. Base URL derived from `VERCEL_URL` in production or `localhost:3000` for local.                                                              |
+| `app/sitemap.ts`                    | Returns `MetadataRoute.Sitemap` with the landing page (`/`), `/login`, and `/sign-up`. Base URL derived from `VERCEL_URL`. Extend in forks as new public routes are added.                                                           |
 
 ## Middleware (Proxy Pattern)
 
