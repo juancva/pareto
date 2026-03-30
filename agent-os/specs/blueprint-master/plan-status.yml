@@ -780,19 +780,21 @@ phases:
   # === Phase 17: Legal + Compliance ===
   - id: "17"
     title: "Phase 17: Legal + Compliance"
-    status: not-started
+    status: completed
     note: "Cookie consent and legal pages for compliance."
     tasks:
       "17A":
         title: "Cookie Consent Banner"
-        status: not-started
+        status: completed
         agent: builder
         description: "GDPR/CCPA cookie consent banner with preference management."
+        commit: "0b33aec"
       "17B":
         title: "Legal Pages (Privacy + ToS)"
-        status: not-started
+        status: completed
         agent: builder
         description: "Privacy Policy and Terms of Service pages with markdown content."
+        commit: "bc81bb9"
 
   # === Phase 18: Content + Forms ===
   - id: "18"

@@ -41,7 +41,7 @@ Complete auth flows, not just a login form.
 - **Password UI components:** `PasswordInput` (eye toggle), `PasswordStrengthMeter` (4-segment bar), `PasswordRequirementsChecklist` (animated) — all consume `PASSWORD_RULES` as SSoT
 - **returnUrl support** on login: whitelist-validated to prevent open redirect
 - **GDPR consent system:** `user_consents` table (append-only), `record_consent` + `check_user_consent` RPCs, feature-flagged T&C checkbox on sign-up (disabled by default)
-- **Legal placeholder pages:** `/legal/terms` and `/legal/privacy` ready for fork customization
+- **Legal pages:** `/legal/terms` (9 sections) and `/legal/privacy` (7 sections, GDPR/CCPA rights) with canonical URLs. Cookie consent banner links to `/legal/privacy`.
 - **Auth form skeletons:** Suspense fallback on all 4 auth pages via `AuthFormSkeleton`
 - **User-friendly error messages:** maps Supabase auth error codes to clear, actionable text (login form, signup form, password reset)
 - **Auth guards:** `requireAuth()` (JWT check), `requireActiveUser()` (deactivation check), `requireRole()` (role-based access)
@@ -345,12 +345,14 @@ WCAG 2.1 AA patterns built into the template's components and pages.
 
 ## 23. Data Privacy and Compliance
 
-Standards defined, implementation pending.
-
+- **Cookie consent system:** `CookieConsentBanner` (GDPR/CCPA, fixed bottom, accept/decline), `lib/consent/` utilities (`getConsentStatus`, `setConsentStatus`, `subscribeToConsentChanges`). SSR-safe. Cross-tab sync via StorageEvent. CONSENT_GRANTED_EVENT bridges banner to PostHog.
+- **Consent-gated analytics:** PostHog only initializes after explicit user consent. `opt_out_capturing()` + `reset()` on revocation. `opt_in_capturing()` on re-grant. Environment property preserved across revoke/re-grant.
+- **Legal pages:** `/legal/privacy` (7 sections: collection, use, cookies, retention, third parties, GDPR/CCPA rights, contact) and `/legal/terms` (9 sections) with canonical URL metadata. Accessible without auth.
 - **Standards defined:** `agent-os/standards/global/data-privacy.md` (PII handling, data retention, right-to-erasure patterns), `agent-os/standards/global/error-sanitization.md` (never expose internal errors to users)
 - **Soft deletes by default:** `deleted_at` field on all tables supports future right-to-erasure compliance
 - **Audit logs:** append-only `audit_logs` table provides compliance trail for who changed what, when
-- **Implementation pending:** GDPR consent banners, cookie management, data export, privacy policy templates. Add when a fork targets EU users or regulated industries.
+- **DB-backed consent (fork guidance):** `lib/consent/index.ts` uses localStorage (sufficient for most forks). Forks targeting EU users requiring server-side consent proof should store the decision in the database with a timestamp when the user is authenticated.
+- Files: `lib/consent/index.ts`, `components/cookie-consent-banner.tsx`, `components/providers/posthog-provider.tsx`, `app/legal/`
 
 ## 24. Monitoring and Health Checks
 

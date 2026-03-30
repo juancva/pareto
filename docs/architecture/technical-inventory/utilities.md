@@ -43,6 +43,17 @@ Four client variants for different execution contexts. See `agent-os/standards/s
 | `logAuthEvent(type: AuthEventType)`                                | `lib/auth/server-actions.ts`    | Server Action that records an auth lifecycle event (login, signup, password_reset, etc.) to `audit_logs` via `logAudit()` and to `analytics_events` via `logAnalytics()` (login/signup only). Resolves userId server-side. Fire-and-forget: swallows errors.            |
 | `getInitials(firstName?, lastName?, email?)`                       | `lib/utils/initials.ts`         | Derives 1-2 char display initials with a 5-level fallback cascade: first+last initials → first 2 chars of first → first char of first → first 2 of last → first of last → first of email → "U". Used by `UserAvatar`.                                                   |
 
+## Cookie Consent Utilities
+
+Client-side consent state management for GDPR/CCPA. Consent is stored in `localStorage`. Forks requiring server-side proof of consent should persist to `user_consents` table when the user is authenticated.
+
+| Export                                | File                   | Description                                                                                                                                                                        |
+| ------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getConsentStatus()`                  | `lib/consent/index.ts` | Returns `"granted"`, `"denied"`, or `null` (no decision yet) from localStorage. Safe to call during SSR (returns `null` on server).                                                |
+| `setConsentStatus(status)`            | `lib/consent/index.ts` | Persists consent decision to localStorage. Returns `true` on success, `false` if localStorage write failed (restricted browser, full storage).                                     |
+| `subscribeToConsentChanges(callback)` | `lib/consent/index.ts` | Listens for cross-tab consent changes via the `"storage"` event. Returns a cleanup function. Used by `CookieConsentBanner` and `PostHogProvider` for multi-tab sync.               |
+| `CONSENT_GRANTED_EVENT`               | `lib/consent/index.ts` | Event name constant (`"cookie-consent-granted"`). Dispatched on `window` by `CookieConsentBanner` on accept; `PostHogProvider` listens to initialize analytics after late consent. |
+
 ## Email Utilities
 
 | Function             | File                 | Description                                                                                                                                                                                                                                       |
