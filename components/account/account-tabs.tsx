@@ -9,9 +9,10 @@ import { PasswordForm } from "@/components/account/password-form";
 import { EmailChangeForm } from "@/components/account/email-change-form";
 import { SessionsList } from "@/components/account/sessions-list";
 import { NotificationsTab } from "@/components/account/notifications-tab";
+import { FilesTab } from "@/components/account/files-tab";
 import { Separator } from "@/components/ui/separator";
 
-const ACCOUNT_TABS = ["profile", "security", "notifications"] as const;
+const ACCOUNT_TABS = ["profile", "security", "notifications", "files"] as const;
 
 interface AccountTabsProps {
   initialFirstName: string;
@@ -46,6 +47,7 @@ export function AccountTabs({
         <TabsTrigger value="profile">Profile</TabsTrigger>
         <TabsTrigger value="security">Security</TabsTrigger>
         <TabsTrigger value="notifications">Notifications</TabsTrigger>
+        <TabsTrigger value="files">Files</TabsTrigger>
       </TabsList>
 
       <TabsContent value="profile" className="space-y-6">
@@ -99,6 +101,10 @@ export function AccountTabs({
 
       <TabsContent value="notifications">
         <NotificationsTab />
+      </TabsContent>
+
+      <TabsContent value="files">
+        <FilesTab />
       </TabsContent>
     </Tabs>
   );
