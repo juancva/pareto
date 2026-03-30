@@ -109,16 +109,26 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
     const supabase = createClient();
     try {
       pendingConsentRef.current = true;
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: values.email,
         password: values.password,
         options: {
-          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}${returnUrl}`,
+          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}${returnUrl}`,
         },
       });
       if (error) {
         pendingConsentRef.current = false;
         throw error;
+      }
+
+      // Supabase returns { session: null } for already-registered emails
+      // (prevents email enumeration). Only proceed when a real session exists.
+      if (!data.session) {
+        pendingConsentRef.current = false;
+        form.setError("root", {
+          message: "Unable to create account. An account with this email may already exist.",
+        });
+        return;
       }
 
       // Call directly as fallback: if SIGNED_IN fires before navigation unmounts

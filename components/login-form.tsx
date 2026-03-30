@@ -37,8 +37,7 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
   const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
 
   const reason = searchParams.get("reason");
-  const hasReturnUrl = rawReturn !== null;
-  const reasonMessage = reason && hasReturnUrl ? REASON_MESSAGES[reason] : null;
+  const reasonMessage = reason ? (REASON_MESSAGES[reason] ?? null) : null;
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),

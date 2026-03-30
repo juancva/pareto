@@ -18,7 +18,7 @@ export const env = createEnv({
       .string()
       .transform((v) => v === "true")
       .optional(),
-    NEXT_PUBLIC_SITE_URL: z.url().optional(),
+    NEXT_PUBLIC_SITE_URL: z.url(),
     NEXT_PUBLIC_TERMS_VERSION: z.string().optional(),
     NEXT_PUBLIC_PRIVACY_VERSION: z.string().optional(),
   },

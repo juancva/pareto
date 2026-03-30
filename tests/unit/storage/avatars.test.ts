@@ -25,7 +25,7 @@ vi.mock("browser-image-compression", () => ({
   default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
-import { uploadAvatar, removeAvatar } from "@/lib/storage/avatars";
+import { uploadAvatar } from "@/lib/storage/avatars";
 
 describe("uploadAvatar", () => {
   const mockFile = new File(["pixel"], "photo.jpg", { type: "image/jpeg" });
@@ -59,18 +59,5 @@ describe("uploadAvatar", () => {
   });
 });
 
-describe("removeAvatar", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("should resolve without error (no-op on storage)", async () => {
-    await expect(removeAvatar("user-123")).resolves.toBeUndefined();
-  });
-
-  it("should not call storage upload or remove", async () => {
-    await removeAvatar("user-123");
-
-    expect(mockUpload).not.toHaveBeenCalled();
-  });
-});
+// removeAvatar was removed: avatar files are preserved in storage by design.
+// Callers set avatar_url to null via RPC instead.

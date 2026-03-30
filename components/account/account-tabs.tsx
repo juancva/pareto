@@ -34,7 +34,14 @@ export function AccountTabs({
   );
 
   return (
-    <Tabs value={tab} onValueChange={(value) => void setTab(value as typeof tab)}>
+    <Tabs
+      value={tab}
+      onValueChange={(value) => {
+        if ((ACCOUNT_TABS as readonly string[]).includes(value)) {
+          void setTab(value as (typeof ACCOUNT_TABS)[number]);
+        }
+      }}
+    >
       <TabsList aria-label="Account settings">
         <TabsTrigger value="profile">Profile</TabsTrigger>
         <TabsTrigger value="security">Security</TabsTrigger>

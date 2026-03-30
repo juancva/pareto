@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 interface EmailChangeFormProps {
-  currentEmail?: string;
+  currentEmail: string;
 }
 
 export function EmailChangeForm({ currentEmail }: EmailChangeFormProps) {

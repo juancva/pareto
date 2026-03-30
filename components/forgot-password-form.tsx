@@ -44,7 +44,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
     const supabase = createClient();
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
-        redirectTo: `${env.NEXT_PUBLIC_SITE_URL ?? window.location.origin}/update-password`,
+        redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
       });
       if (error) throw error;
       logAuthEvent("password_reset_requested").catch(() => {});

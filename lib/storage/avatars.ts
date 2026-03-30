@@ -70,6 +70,4 @@ export async function getClientSignedUrl(path: string): Promise<string | null> {
   return data.signedUrl;
 }
 
-/** No-op on storage — file is preserved. Caller sets avatar_url to null via RPC. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export async function removeAvatar(_userId: string): Promise<void> {}
+// Avatar files are preserved in storage by design. Callers set avatar_url to null via RPC.

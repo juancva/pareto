@@ -12,6 +12,9 @@ export function validateRedirectUrl(url: string | null, fallback?: string): stri
   // Reject backslash (path traversal)
   if (url.includes("\\")) return safeFallback;
 
+  // Reject newline/carriage-return injection
+  if (/[\n\r]|%0[aAdD]/i.test(url)) return safeFallback;
+
   // Use URL parser to catch encoding tricks (%2F%2F, etc.)
   try {
     const parsed = new URL(url, "http://n");

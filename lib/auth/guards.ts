@@ -3,6 +3,7 @@
  * All guards require a DB round-trip; use requireAuth() when only session presence is needed.
  */
 
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
@@ -33,7 +34,7 @@ export async function requireAuth(): Promise<JwtClaims> {
  *
  * Use this on any protected page that requires deactivation awareness.
  */
-export async function requireActiveUser(): Promise<AuthGuardResult> {
+export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
   const supabase = await createClient();
 
   // IMPORTANT: do not call redirect() inside the try block.
@@ -68,7 +69,7 @@ export async function requireActiveUser(): Promise<AuthGuardResult> {
   }
 
   return { profile };
-}
+});
 
 /**
  * Verifies the user is authenticated, active, and has the required role.

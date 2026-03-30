@@ -71,13 +71,17 @@ export function ProfileForm({
 
     try {
       const avatarPath = await uploadAvatar(file, userId);
-      await updateProfile.mutateAsync({ avatarUrl: avatarPath });
-
-      const signedUrl = await getClientSignedUrl(avatarPath);
+      const [, signedUrl] = await Promise.all([
+        updateProfile.mutateAsync({ avatarUrl: avatarPath }),
+        getClientSignedUrl(avatarPath),
+      ]);
       if (signedUrl) {
         setCurrentAvatarUrl(signedUrl);
+        toast.success("Avatar updated.");
+      } else {
+        // Profile updated but signed URL failed; trigger refetch
+        toast.success("Avatar updated. Refresh to see the change.");
       }
-      toast.success("Avatar updated.");
     } catch (err: unknown) {
       setAvatarError("Failed to upload avatar. Please try again.");
       reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {

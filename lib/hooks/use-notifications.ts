@@ -80,21 +80,19 @@ function useRealtimeNotifications(): void {
     let cancelled = false;
 
     const setup = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session?.user?.id || cancelled) return;
-      const user = session.user;
+      const { data } = await supabase.auth.getClaims();
+      const userId = data?.claims?.sub;
+      if (!userId || cancelled) return;
 
       channel = supabase
-        .channel(`user-notifications:${user.id}`)
+        .channel(`user-notifications:${userId}`)
         .on(
           "postgres_changes",
           {
             event: "*",
             schema: "public",
             table: "notifications",
-            filter: `user_id=eq.${user.id}`,
+            filter: `user_id=eq.${userId}`,
           },
           () => {
             queryClient.invalidateQueries({

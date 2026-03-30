@@ -40,6 +40,7 @@ export default function Page({
       <div className="w-full max-w-sm">
         <Card>
           <CardContent className="flex flex-col gap-4 pt-6">
+            <h1 className="sr-only">Error</h1>
             <Suspense>
               <ErrorContent searchParams={searchParams} />
             </Suspense>
