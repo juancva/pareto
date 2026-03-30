@@ -157,6 +157,12 @@
   --sidebar-ring: oklch(0.553 0.013 58.071);
 }
 
+/* Repeating dot grid for decorative panels (auth split layout left panel). */
+.dot-grid-pattern {
+  background-image: radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0);
+  background-size: 32px 32px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

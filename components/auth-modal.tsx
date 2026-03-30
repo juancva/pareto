@@ -1,13 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { LoginForm } from "@/components/login-form";
@@ -18,6 +15,11 @@ type AuthView = "login" | "sign-up";
 // Controlled dialog that renders LoginForm or SignUpForm in a scrollable overlay.
 // Navigation after successful auth happens via router.push() inside the forms,
 // which naturally closes the dialog by unmounting the page.
+//
+// Usage:
+//   const [open, setOpen] = useState(false);
+//   <Button onClick={() => setOpen(true)}>Log in</Button>
+//   <AuthModal open={open} onOpenChange={setOpen} />
 interface AuthModalProps {
   defaultView?: AuthView;
   open: boolean;
@@ -35,14 +37,6 @@ export function AuthModal({
   useEffect(() => {
     if (open) setCurrentView(defaultView);
   }, [open, defaultView]);
-
-  // Close portal on unmount to prevent Radix removeChild crash.
-  useEffect(() => {
-    return () => {
-      onOpenChange(false);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const isLogin = currentView === "login";
 
@@ -88,27 +82,3 @@ export function AuthModal({
   );
 }
 
-// Compound trigger: wraps DialogTrigger + Button for one-line usage at call sites.
-interface AuthModalTriggerProps {
-  label?: string;
-  defaultView?: AuthView;
-  className?: string;
-  variant?: React.ComponentProps<typeof Button>["variant"];
-}
-
-export function AuthModalTrigger({
-  label,
-  defaultView = "login",
-  className,
-  variant = "default",
-}: AuthModalTriggerProps) {
-  const defaultLabel = defaultView === "login" ? "Log in" : "Sign up";
-
-  return (
-    <DialogTrigger asChild>
-      <Button variant={variant} className={cn(className)}>
-        {label ?? defaultLabel}
-      </Button>
-    </DialogTrigger>
-  );
-}

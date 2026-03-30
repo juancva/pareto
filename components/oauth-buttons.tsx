@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { Github } from "lucide-react";
-import { isAuthError } from "@supabase/supabase-js";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
+import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
@@ -35,6 +35,12 @@ const PROVIDER_ICONS: Record<OAuthProvider, React.ReactNode> = {
   github: <Github className="h-4 w-4" />,
 };
 
+// Parsed once at module load (NEXT_PUBLIC_* vars are inlined at build time).
+const CONFIGURED_PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS ?? "")
+  .split(",")
+  .map((p) => p.trim().toLowerCase() as OAuthProvider)
+  .filter((p): p is OAuthProvider => p === "apple" || p === "github");
+
 interface OAuthButtonsProps {
   /** Pass `next` to redirect back to a specific path after OAuth completes. */
   returnUrl?: string;
@@ -46,16 +52,10 @@ interface OAuthButtonsProps {
  * Renders nothing when the env var is empty or unset.
  */
 export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
-  const rawProviders = process.env.NEXT_PUBLIC_AUTH_PROVIDERS ?? "";
-  const providers = rawProviders
-    .split(",")
-    .map((p) => p.trim().toLowerCase() as OAuthProvider)
-    .filter((p): p is OAuthProvider => p === "apple" || p === "github");
-
   const [loadingProvider, setLoadingProvider] = useState<OAuthProvider | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (providers.length === 0) return null;
+  if (CONFIGURED_PROVIDERS.length === 0) return null;
 
   const handleOAuth = async (provider: OAuthProvider) => {
     if (loadingProvider) return;
@@ -64,7 +64,8 @@ export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
 
     const supabase = createClient();
     const callbackUrl = new URL("/callback", window.location.origin);
-    if (returnUrl) callbackUrl.searchParams.set("next", returnUrl);
+    // Validate returnUrl before embedding in URL (defense-in-depth; server also validates).
+    if (returnUrl) callbackUrl.searchParams.set("next", validateRedirectUrl(returnUrl));
 
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider,
@@ -72,10 +73,8 @@ export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
     });
 
     if (oauthError) {
-      const message = isAuthError(oauthError)
-        ? oauthError.message
-        : "Sign in failed. Please try again.";
-      setError(message);
+      // Use generic message — raw SDK strings like "redirect_uri_mismatch" expose config details.
+      setError("Sign in failed. Please try again.");
       setLoadingProvider(null);
     }
     // On success the browser navigates away — no need to reset state.
@@ -90,7 +89,7 @@ export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
       </div>
 
       <div className="flex gap-2">
-        {providers.map((provider) => (
+        {CONFIGURED_PROVIDERS.map((provider) => (
           <Button
             key={provider}
             type="button"

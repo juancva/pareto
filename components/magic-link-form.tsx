@@ -37,22 +37,26 @@ interface MagicLinkFormProps extends React.ComponentPropsWithoutRef<"div"> {
 export function MagicLinkForm({ className, onSwitchToPassword, ...props }: MagicLinkFormProps) {
   const [sentToEmail, setSentToEmail] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [isResending, setIsResending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // Sends a magic link OTP. Uses /confirm (OTP token flow), NOT /callback (OAuth PKCE).
+  const sendMagicLink = async (email: string) => {
+    const supabase = createClient();
+    return supabase.auth.signInWithOtp({
+      email,
+      options: {
+        emailRedirectTo: `${window.location.origin}/confirm`,
+        shouldCreateUser: false,
+      },
+    });
+  };
+
+  // Decrement cooldown once per second using setTimeout (idiomatic React pattern).
   useEffect(() => {
     if (resendCooldown <= 0) return;
-
-    const interval = setInterval(() => {
-      setResendCooldown((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
+    const id = setTimeout(() => setResendCooldown((prev) => prev - 1), 1000);
+    return () => clearTimeout(id);
   }, [resendCooldown]);
 
   const form = useForm<MagicLinkValues>({
@@ -65,42 +69,34 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
     if (form.formState.isSubmitting) return;
     setSubmitError(null);
 
-    const supabase = createClient();
     try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: values.email,
-        options: {
-          emailRedirectTo: `${window.location.origin}/confirm`,
-          shouldCreateUser: false,
-        },
-      });
-      if (error) throw error;
-
-      logAuthEvent("magic_link_request").catch(() => {});
-      setSentToEmail(values.email);
-      setResendCooldown(RESEND_COOLDOWN_SECONDS);
+      const { error } = await sendMagicLink(values.email);
+      // Swallow user-not-found errors (shouldCreateUser: false) to prevent account
+      // enumeration. Rate limit errors (429) are surfaced to guide the user.
+      if (error && error.status === 429) throw error;
     } catch (err: unknown) {
       setSubmitError(handleAuthError(err));
+      return;
     }
+
+    logAuthEvent("magic_link_request").catch(() => {});
+    setSentToEmail(values.email);
+    setResendCooldown(RESEND_COOLDOWN_SECONDS);
   };
 
   const handleResend = async () => {
-    if (resendCooldown > 0 || !sentToEmail) return;
+    if (resendCooldown > 0 || !sentToEmail || isResending) return;
     setSubmitError(null);
+    setIsResending(true);
 
-    const supabase = createClient();
     try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: sentToEmail,
-        options: {
-          emailRedirectTo: `${window.location.origin}/confirm`,
-          shouldCreateUser: false,
-        },
-      });
-      if (error) throw error;
+      const { error } = await sendMagicLink(sentToEmail);
+      if (error && error.status === 429) throw error;
       setResendCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err: unknown) {
       setSubmitError(handleAuthError(err));
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -117,15 +113,16 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
         </div>
 
         <div className="bg-muted flex items-start gap-3 rounded-lg p-4">
-          <Mail className="text-muted-foreground mt-0.5 h-5 w-5 shrink-0" />
+          <Mail className="text-muted-foreground mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <p className="text-muted-foreground text-sm">
             The link expires in 10 minutes. Check your spam folder if you don&apos;t see it.
+            If you don&apos;t receive an email, make sure you have an account with this address.
           </p>
         </div>
 
         {submitError && (
           <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
+            <AlertCircle className="h-4 w-4" aria-hidden="true" />
             <AlertDescription>{submitError}</AlertDescription>
           </Alert>
         )}
@@ -135,16 +132,16 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
             type="button"
             variant="outline"
             className="w-full"
-            disabled={resendCooldown > 0}
+            disabled={resendCooldown > 0 || isResending}
             onClick={handleResend}
           >
-            {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend magic link"}
+            {isResending ? "Sending..." : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend magic link"}
           </Button>
 
           <button
             type="button"
             onClick={onSwitchToPassword}
-            className="text-muted-foreground hover:text-foreground text-center text-sm underline-offset-4 hover:underline"
+            className="text-muted-foreground hover:text-foreground text-center text-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
           >
             Use password instead
           </button>
@@ -187,7 +184,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
 
             {submitError && (
               <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
                 <AlertDescription>{submitError}</AlertDescription>
               </Alert>
             )}
@@ -205,7 +202,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
             <button
               type="button"
               onClick={onSwitchToPassword}
-              className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
+              className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
             >
               Use password instead
             </button>

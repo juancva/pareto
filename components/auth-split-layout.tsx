@@ -14,15 +14,8 @@ export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
           </span>
         </div>
 
-        {/* Center: decorative dot grid — ds-exception: repeating CSS pattern, no token equivalent */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-5"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)",
-            backgroundSize: "32px 32px",
-          }}
-        />
+        {/* Center: decorative dot grid */}
+        <div className="dot-grid-pattern pointer-events-none absolute inset-0 opacity-5" />
 
         {/* Bottom: quote + attribution */}
         <blockquote className="space-y-2">
@@ -31,8 +24,8 @@ export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
             and the admin panel were ready to customize from day one.&rdquo;
           </p>
           <footer>
-            <p className="text-background/60 text-sm font-medium">Sofia M.</p>
-            <p className="text-background/40 text-xs">Founder, Coralcare</p>
+            <p className="text-background/80 text-sm font-medium">Your Name</p>
+            <p className="text-background/60 text-xs">Founder, Your Company</p>
           </footer>
         </blockquote>
       </div>
