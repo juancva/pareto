@@ -8,6 +8,7 @@ import { DangerZone } from "@/components/account/danger-zone";
 import { PasswordForm } from "@/components/account/password-form";
 import { EmailChangeForm } from "@/components/account/email-change-form";
 import { SessionsList } from "@/components/account/sessions-list";
+import { NotificationsTab } from "@/components/account/notifications-tab";
 import { Separator } from "@/components/ui/separator";
 
 const ACCOUNT_TABS = ["profile", "security", "notifications"] as const;
@@ -90,8 +91,7 @@ export function AccountTabs({
       </TabsContent>
 
       <TabsContent value="notifications">
-        {/* Notification preferences will be wired in task 11D */}
-        <div className="py-6" />
+        <NotificationsTab />
       </TabsContent>
     </Tabs>
   );
