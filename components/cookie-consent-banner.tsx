@@ -19,13 +19,15 @@ export function CookieConsentBanner() {
   if (!visible) return null;
 
   function accept() {
-    setConsentStatus("granted");
+    const saved = setConsentStatus("granted");
+    if (!saved) return; // Keep banner visible if localStorage write failed
     window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT));
     setVisible(false);
   }
 
   function decline() {
-    setConsentStatus("denied");
+    const saved = setConsentStatus("denied");
+    if (!saved) return; // Keep banner visible if localStorage write failed
     setVisible(false);
   }
 

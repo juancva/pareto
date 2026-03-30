@@ -1,6 +1,16 @@
-/** Cookie consent utilities for GDPR/CCPA compliance. */
+/**
+ * Cookie consent utilities for GDPR/CCPA compliance.
+ *
+ * Consent is stored client-side in localStorage. This is sufficient for the
+ * boilerplate template. Forks handling EU users where server-side proof of
+ * consent is legally required should store the decision in the database with
+ * a timestamp when the user is authenticated.
+ *
+ * Event bridge: the banner dispatches CONSENT_GRANTED_EVENT on window;
+ * PostHogProvider listens for it to initialize analytics after late consent.
+ */
 
-export const CONSENT_KEY = "blueprint-cookie-consent";
+const CONSENT_KEY = "cookie-consent";
 export const CONSENT_GRANTED_EVENT = "cookie-consent-granted";
 
 export type ConsentStatus = "granted" | "denied";
@@ -17,12 +27,16 @@ export function getConsentStatus(): ConsentStatus | null {
   }
 }
 
-/** Persists consent decision to localStorage. Silent fail on error. */
-export function setConsentStatus(status: ConsentStatus): void {
+/**
+ * Persists consent decision to localStorage.
+ * Returns true if saved successfully, false on failure (restricted browser, full storage).
+ */
+export function setConsentStatus(status: ConsentStatus): boolean {
   try {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined") return false;
     localStorage.setItem(CONSENT_KEY, status);
+    return true;
   } catch {
-    // Silent fail for restricted browsers or SSR
+    return false;
   }
 }
