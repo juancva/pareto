@@ -46,7 +46,7 @@ export function SiteHeader() {
       className="flex h-14 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-10"
     >
       <div className="flex items-center gap-2 px-4">
-        <SidebarTrigger className="-ml-1" />
+        <SidebarTrigger className="-ml-1 min-h-11 min-w-11" />
         {crumbs.length > 0 && (
           <>
             <Separator

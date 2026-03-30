@@ -140,27 +140,9 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 
 ## Design System
 
-**Component search order (check before building custom):**
+**Search order:** shadcn/ui (radix-vega, OKLCH) > Supabase UI > Vercel AI Elements > AI SDK hooks > Magic UI > Custom (last resort, ask first). Install via CLI, never copy-paste. `components/ui/` read-only. For forks: `pnpm dlx shadcn@latest init --preset b1Z5tkzpI` (blue) or `bIkeymG` (neutral). COSS UI incompatible (Base UI, not Radix; ADR-0036).
 
-1. **shadcn/ui** (`radix-vega` preset, OKLCH) — foundational primitives (buttons, forms, dialogs, inputs, tables). Install: `pnpm dlx shadcn@latest add <component>`. For forks: `pnpm dlx shadcn@latest init --preset b1Z5tkzpI` (blue accent default) or `bIkeymG` (neutral gray).
-2. **Supabase UI** (supabase.com/ui) — platform blocks (auth forms, realtime chat, file dropzone, avatar stack, infinite query hook). Install: `npx shadcn@latest add https://supabase.com/ui/r/{name}.json`.
-3. **Vercel AI Elements** (elements.ai-sdk.dev) — 29 AI-ready components (chat bubbles, markdown renderer, code blocks). Install: `pnpm dlx ai-elements@latest`. Use when adding AI features.
-4. **Vercel AI SDK hooks** (`@ai-sdk/react`) — useChat, useCompletion, useObject. Pair with AI Elements for AI-powered UIs.
-5. **Magic UI** (magicui.design) — animations, hero sections, interactive effects. Install: `npx shadcn@latest add "https://magicui.design/r/{name}"`. Free, CLI-compatible.
-6. **Custom** — last resort. Ask before building.
-
-**Per-fork evaluation (not in boilerplate):** shadcnblocks (marketing pages, free tier + Pro $79-149, requires API key), Tailwind UI (paid), Aceternity UI (animations). Add to individual forks only when explicitly requested.
-
-**COSS UI** (ex-Origin UI) is NOT compatible with Radix-based projects (like Blueprint). It uses Base UI primitives. See [ADR-0036](docs/decisions/0036-stay-radix-defer-base-ui.md) and `docs/design-system/shadcn-ecosystem.md` "Primitive Libraries" section for the full evaluation (2026-03-29). Re-evaluate when Supabase UI and Vercel AI Elements add Base UI support.
-
-**Rules:**
-
-- Install via CLI, never copy-paste. `components/ui/` is read-only — customize via props, `cn()`, CSS variables, or wrappers.
-- Semantic tokens only: `bg-background`, `text-foreground` — never hardcoded colors. Enforced by `~/.claude/rules/design-system-enforcement.md`.
-- Design-first workflow: `/find-ui-components` → mockup → approval → implementation. Enforced by `~/.claude/rules/design-first-workflow.md`.
-- Re-check platform registries before each feature — new components appear regularly.
-- Full reference: `~/.claude/docs/design-system-ecosystem.md` (domain snapshot doc).
-- **Navigation patterns:** Sidebar items for global nav, Tabs for section-level nav within a page (settings), sidebar sub-items only for data-driven lists. Standard: `agent-os/standards/frontend/navigation-patterns.md`.
+**Rules:** Semantic tokens only. Design-first workflow enforced by `~/.claude/rules/design-first-workflow.md`. Sidebar for global nav, Tabs for section nav, sub-items for data lists only. Full reference: `~/.claude/docs/design-system-ecosystem.md`.
 
 ## Key Conventions
 
@@ -186,38 +168,20 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 
 ## Logging Strategy
 
-App type: saas
-Industry: general
-Compliance: none
+DB-first (ADR-0022): `lib/logging/` is always-on baseline, PostHog (`lib/observability/`) is opt-in complement.
 
-| Log type                          | Level       | When required                                               |
-| --------------------------------- | ----------- | ----------------------------------------------------------- |
-| system_logs (logError)            | mandatory   | All try/catch in server code                                |
-| audit_logs (logAudit)             | recommended | User mutations, admin actions, state transitions            |
-| analytics_events (logAnalytics)   | recommended | Key business events (signup, purchase, subscription change) |
-| integration_logs (logIntegration) | recommended | All external API calls (Stripe, Resend, webhooks)           |
+| Log type           | Level       | When                                             |
+| ------------------ | ----------- | ------------------------------------------------ |
+| `logError()`       | mandatory   | All try/catch in server code                     |
+| `logAudit()`       | recommended | User mutations, admin actions, state transitions |
+| `logAnalytics()`   | recommended | Key business events (signup, purchase)           |
+| `logIntegration()` | recommended | All external API calls                           |
 
-### DB-first philosophy
-
-DB logging (`lib/logging/`) is the always-on baseline for all forks. Your data, your DB, no vendor dependency. PostHog (`lib/observability/`) is an opt-in complement for session replay, funnels, and real-time alerts ([ADR-0022](docs/decisions/0022-posthog-optional-db-logging-default.md)).
-
-**Coordination rules:**
-
-- **Errors:** `logError()` always. Add `reportError()` too if PostHog is configured (gives session replay context). If `logError()` RPC fails, it auto-reports to PostHog as fallback (built into `lib/logging/`).
-- **User mutations (profile, settings, admin actions):** `logAudit()` always. `trackEvent()` only if product analytics needs it.
-- **Business events (signup, purchase):** `logAnalytics()` always (DB-queryable metrics). `trackEvent()` too for PostHog funnels/retention.
-- **External API calls:** `logIntegration()` always. No PostHog equivalent needed.
-- **Client-side clicks/navigation:** `trackEvent()` only (DB logging is server-only).
-
-**If PostHog is not configured:** DB logging covers errors, audit, analytics, and integrations. The only gap is client-side tracking and session replay (acceptable trade-off).
-
-Library: `lib/logging/` (7 functions). Standards: `database/event-logging`, `supabase/audit-log-rpc`, `global/logging-observability`. Enforcement: `~/.claude/rules/logging-enforcement.md`.
+Coordination: DB functions always; add PostHog equivalents (`reportError`, `trackEvent`) when configured. Client-side: `trackEvent()` only. Standards: `database/event-logging`, `supabase/audit-log-rpc`, `global/logging-observability`. Enforcement: `~/.claude/rules/logging-enforcement.md`.
 
 ## Imported Knowledge Validation
 
-**Conocimiento importado de medprosshare (marketplace Vite+React+Supabase en producción, ~2025-2026).** Durante la implementación de cada feature que toque estos patterns, verificar con documentación oficial actualizada (Supabase docs, PostgREST changelog, Context7) si las best practices siguen vigentes o si hay mejores alternativas.
-
-Standards afectados: `supabase/rls-silent-failures`, `supabase/realtime-cleanup` (broadcast + durable queue sections), `database/audit-fields` (trigger gotchas), `database/migration-safety` (function gotchas). Memory: `memory/supabase-production-gotchas.md`.
+Supabase patterns imported from medprosshare (production marketplace). Verify with official docs before using. Affected standards: `supabase/rls-silent-failures`, `supabase/realtime-cleanup`, `database/audit-fields`, `database/migration-safety`. Memory: `memory/supabase-production-gotchas.md`.
 
 ## Standards & Documentation
 
@@ -245,20 +209,9 @@ Standards afectados: `supabase/rls-silent-failures`, `supabase/realtime-cleanup`
 
 ## Lifecycle Documentation
 
-This project uses the Past/Present/Future documentation system:
+**Present:** `docs/product/app-snapshot.md`. **Past:** `docs/decisions/` (ADRs, immutable). **Future:** `docs/product/roadmap-ideas.md`. **Timeline:** `CHANGELOG.md`.
 
-- **Present:** `docs/product/app-snapshot.md` — what the app does TODAY. Load first to orient.
-- **Past:** `docs/decisions/` — Architecture Decision Records (ADRs). Immutable. Use `/record-decision` to add.
-- **Future:** `docs/product/roadmap-ideas.md` — feature backlog with lifecycle status column.
-- **Timeline:** `CHANGELOG.md` (project root) — format `[YYYY-MM-DD-name]`. Manual only, meaningful milestones.
-
-**Proactive rules:**
-
-- After code changes → run `/update-docs` (syncs Technical Inventory + state transitions before shipping)
-- When a feature completes → suggest `/ship-feature` (updates CHANGELOG + app-snapshot + roadmap status + **template-capabilities.md**)
-- When an architectural decision is made → suggest `/record-decision` (creates ADR)
-- Never re-debate choices already recorded in `docs/decisions/`
-- **Template Capabilities** (`docs/product/template-capabilities.md`): comprehensive reference of everything Blueprint provides. Update alongside app-snapshot when shipping features. Uses `verification` paths in frontmatter for AI-automated count verification (glob the paths, compare to doc numbers).
+After code changes: `/update-docs`. Feature complete: `/ship-feature` (also updates `template-capabilities.md`). Decision made: `/record-decision`. Never re-debate recorded ADRs.
 
 ## Planning Pipeline
 
