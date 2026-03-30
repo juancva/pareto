@@ -23,6 +23,12 @@ pnpm lint         # ESLint
 
 # Add shadcn/ui components (never copy-paste)
 pnpm dlx shadcn@latest add <component-name>
+
+# Testing
+pnpm test:critical  # P0 tests only (auth) - deploy gate
+pnpm test:pr        # All unit tests - PR gate
+pnpm test:ci        # P0 + key P1 (auth, rpcs, logging) - CI
+pnpm test:all       # Full suite including integration/E2E
 ```
 
 **First time developing locally?** Run `pnpm dev:start`. It checks Docker, starts Supabase, frees port 3000, and launches the dev server. See `scripts/dev-start.sh`.
@@ -60,29 +66,11 @@ main (ultra-clean, forkable)  ←── squash ──  dev (functional features)
 
 ### Supabase Local Development
 
-```bash
-pnpm supabase:start     # Start local Supabase (Docker)
-pnpm supabase:reset     # Reset DB: apply migrations + seed from scratch
-pnpm supabase:status    # Show local URLs and keys
-pnpm supabase:stop      # Stop containers
-```
-
-- Local dev uses Docker containers (free, unlimited resets)
-- Studio available at http://127.0.0.1:54323
-- Inbucket (email testing) at http://127.0.0.1:54324
-- Update `.env.local` with local URLs from `supabase status`
+`pnpm supabase:start` / `:reset` / `:status` / `:stop`. Studio: `127.0.0.1:54323`. Inbucket (email): `127.0.0.1:54324`. Update `.env.local` with local URLs.
 
 ### Squash-to-Main Workflow
 
-Before merging `dev` → `main`:
-
-1. `supabase migration squash` (consolidate migrations)
-2. `supabase db reset` (verify clean schema)
-3. `git checkout main && git merge --squash dev`
-4. Write meaningful commit message
-5. `git checkout dev && git merge main` (sync)
-
-See `scripts/squash-to-main.sh` for the automated version.
+`supabase migration squash` → `supabase db reset` → `git merge --squash dev` → sync dev. See `scripts/squash-to-main.sh`.
 
 ## Architecture
 
@@ -90,16 +78,9 @@ See `scripts/squash-to-main.sh` for the automated version.
 
 ### Route Structure
 
-- `/` — Public landing page
-- `(auth)` route group — Auth pages at clean URLs: `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`
-- `(app)` route group — Authenticated pages with sidebar layout (SidebarProvider + AppSidebar + SiteHeader)
-  - `/portal/dashboard` — Home page post-login (`DEFAULT_AUTHENTICATED_ROUTE`)
-  - `/portal/account` — Account settings
-  - `/portal` — Redirects to `/portal/dashboard` (backward compat shim)
-  - `/account` — Redirects to `/portal/account` (backward compat shim)
-  - `/admin/users`, `/admin/audit-log`, `/admin/settings` — Admin pages (role=admin)
-  - `/admin` redirects to `/admin/users`
-  - All authenticated routes nested under `/portal/*` for breadcrumb derivation (ADR-0047)
+- `/` — Public landing. `(auth)` group: `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`
+- `(app)` group (sidebar layout): `/portal/dashboard` (home, `DEFAULT_AUTHENTICATED_ROUTE`), `/portal/account`, `/admin/users`, `/admin/audit-log`, `/admin/settings` (role=admin)
+- Redirects: `/portal` → `/portal/dashboard`, `/account` → `/portal/account`, `/admin` → `/admin/users`. All auth routes under `/portal/*` (ADR-0047)
 
 ### Session Management (proxy.ts, NOT middleware.ts)
 
@@ -112,31 +93,15 @@ Next.js 16 uses `proxy.ts` at the root (exports `proxy` function) instead of `mi
 
 ### Four Supabase Client Variants
 
-| Client      | File                      | Used in                                                                   |
-| ----------- | ------------------------- | ------------------------------------------------------------------------- |
-| **Browser** | `lib/supabase/client.ts`  | Client components (`"use client"`) — auth forms, logout                   |
-| **Server**  | `lib/supabase/server.ts`  | Server Components, Route Handlers — reads/sets cookies via `next/headers` |
-| **Proxy**   | `lib/supabase/proxy.ts`   | `proxy.ts` only — integrates cookies with request/response cycle          |
-| **Service** | `lib/supabase/service.ts` | Server-side logging RPCs — uses `SUPABASE_SERVICE_ROLE_KEY`, no cookies   |
-
-Never create additional Supabase client utilities. Always create a new client per request (never global).
+Browser (`lib/supabase/client.ts`), Server (`server.ts`), Proxy (`proxy.ts`), Service (`service.ts`, service role key). Never create additional clients. Always new client per request (never global).
 
 ### Auth Flow
 
-1. **Sign up** → `signUp()` → `/account` (email confirmation disabled; forks that enable it must redirect to `/sign-up-success` instead)
-2. **Login** → `signInWithPassword()` → `/protected`
-3. **Forgot password** → `resetPasswordForEmail()` → email link → `/update-password` → `updateUser({ password })`
-4. **Logout** → `signOut()` → `/login`
-
-Auth forms are client components calling Supabase SDK directly. The `AuthButton` is a server component using `getClaims()`.
+Sign up → `signUp()` → `/account` (email confirmation disabled). Login → `signInWithPassword()` → `/protected`. Forgot → `resetPasswordForEmail()` → email → `/update-password`. Logout → `signOut()` → `/login`. Auth forms are client components; `AuthButton` is server component using `getClaims()`.
 
 ### Component Patterns
 
-- Auth forms: client components with `useState` for fields/error/loading, `createClient()` from `lib/supabase/client`
-- Server components: `async` functions using `createClient()` from `lib/supabase/server`
-- shadcn/ui components live in `components/ui/` — auto-generated, customize via props/`cn()` not by editing source
-- Shared components in `components/` — named exports, `React.ComponentPropsWithoutRef<"element">`, `cn()` for className merging
-- **Template extraction rule:** Extract at 2 occurrences for foundational UI patterns (error states, loading states, empty states). This is a boilerplate template; every fork inherits these patterns. The general "3+ extract, 2 flag" rule applies to app-specific code.
+Auth forms: client components (`useState` + `createClient()` from `lib/supabase/client`). Server components: `async` + `createClient()` from `server.ts`. `components/ui/` read-only (shadcn). Shared in `components/` (named exports, `cn()`). Template extraction: 2 occurrences for foundational UI patterns; 3+ for app-specific.
 
 ## Design System
 
@@ -151,11 +116,11 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 - **Dark mode:** CSS variables + `next-themes` with `defaultTheme="system"`. Use `dark:` variants, never conditional render by theme.
 - **Named exports** for all components (no `export default`)
 - **Env vars:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
-- **Observability (opt-in):** PostHog activates only when env vars are set; the app works fully without it ([ADR-0022](docs/decisions/0022-posthog-optional-db-logging-default.md)). All calls go through `lib/observability/` (never import `posthog-js` or `posthog-node` directly). Functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`.
-- **Observability environment gating:** OFF by default in localhost (prevents false positives). Set `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for AI testing / QA sessions. All events tagged with `environment` property via `getEnvironment()`. Alert rules (email/Slack) only fire for preview + production — configure in dashboard. See `agent-os/standards/integrations/observability-environment.md`.
+- **Observability (opt-in):** PostHog via `lib/observability/` only (never import directly). Functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`. OFF in localhost; set `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022. Standard: `integrations/observability-environment`.
 - **shadcn MCP (project-level):** Configured in `.mcp.json`. Use for real-time component search across registries. Complements `/find-ui-components` (which covers Supabase UI, Vercel AI Elements, and mockup generation that the MCP does not).
 - **PostHog MCP (user-level):** Configured in `~/.claude.json`. ALWAYS delegate to `debugger` or `error-fixer` agent.
 - **Sentry MCP (user-level):** Configured in `~/.claude.json`. ALWAYS delegate to `debugger` or `error-fixer` agent.
+- **Worktrees:** `.worktreeinclude` at repo root copies `.env.local` into native Claude Code worktrees (`--worktree`, `isolation: worktree`). `/start-wave` worktrees use manual copy (native features don't apply to `git worktree add` via Bash). Safety rules: `agent-os/standards/global/worktree-safety.md`.
 
 ## Security Rules
 
@@ -168,16 +133,7 @@ Auth forms are client components calling Supabase SDK directly. The `AuthButton`
 
 ## Logging Strategy
 
-DB-first (ADR-0022): `lib/logging/` is always-on baseline, PostHog (`lib/observability/`) is opt-in complement.
-
-| Log type           | Level       | When                                             |
-| ------------------ | ----------- | ------------------------------------------------ |
-| `logError()`       | mandatory   | All try/catch in server code                     |
-| `logAudit()`       | recommended | User mutations, admin actions, state transitions |
-| `logAnalytics()`   | recommended | Key business events (signup, purchase)           |
-| `logIntegration()` | recommended | All external API calls                           |
-
-Coordination: DB functions always; add PostHog equivalents (`reportError`, `trackEvent`) when configured. Client-side: `trackEvent()` only. Standards: `database/event-logging`, `supabase/audit-log-rpc`, `global/logging-observability`. Enforcement: `~/.claude/rules/logging-enforcement.md`.
+DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) opt-in. `logError()` mandatory (all try/catch), `logAudit()` recommended (mutations/admin), `logAnalytics()` recommended (business events), `logIntegration()` recommended (external APIs). Standards: `database/event-logging`, `supabase/audit-log-rpc`, `global/logging-observability`. Enforcement: `~/.claude/rules/logging-enforcement.md`.
 
 ## Imported Knowledge Validation
 
@@ -198,14 +154,7 @@ Supabase patterns imported from medprosshare (production marketplace). Verify wi
 
 ### Standards injection en sub-agentes
 
-`/agent-os:inject-standards` inyecta standards en el main thread — **no en sub-agentes** (que empiezan con contexto limpio).
-
-**Patrón correcto al despachar un sub-agente (ej. builder):**
-
-1. Corre `/agent-os:inject-standards` en el main thread para identificar los standards relevantes
-2. Incluye en el prompt del sub-agente la lista identificada: `"Aplica: database/audit-fields, supabase/rpc-first, frontend/async-ui-states"`
-3. El sub-agente leerá esos archivos desde `agent-os/standards/{domain}/{standard}.md` con Read tool
-4. Si no pasas lista explícita, el `builder` hace su propio sweep de `agent-os/standards/index.yml`
+`/agent-os:inject-standards` runs in main thread only. For sub-agents: include explicit list in prompt (`"Aplica: database/audit-fields, supabase/rpc-first"`). Sub-agents read from `agent-os/standards/{domain}/{standard}.md`. Without explicit list, `builder` sweeps `index.yml` itself.
 
 ## Lifecycle Documentation
 
@@ -215,24 +164,7 @@ After code changes: `/update-docs`. Feature complete: `/ship-feature` (also upda
 
 ## Planning Pipeline
 
-Pipeline completo de idea → ejecución autónoma. Documentación detallada: `~/.claude/docs/planning-pipeline.md`.
-
-```
-/plan-product → /product-discovery → /intake-spec → /shape-spec → /audit-plan → /refine-phase → /execute-plan → agents
-```
-
-**Post-review path:** `/full-review` findings (3+) → `/review-to-plan` → `/execute-plan` → agents
-
-**Decision tree:**
-
-- No product defined → `/plan-product` first
-- Idea but no user stories → `/product-discovery` (skill) or `product-discoverer` (agent for complex products)
-- Raw docs from client (PRD, stories, scope) → `/intake-spec` → `/shape-spec`
-- Clear spec or feature idea → `/shape-spec` directly
-- Plan 3+ steps or 10+ tasks → `/audit-plan` + `/refine-phase` + `/execute-plan`
-- Simple feature (< 3 steps) → `builder` directly
-
-**AI Build Loop:** `/ai-build-loop` (visual reference). Detailed doc: `~/.claude/docs/ai-build-loop.md`.
+Full pipeline and decision tree in global CLAUDE.md. Docs: `~/.claude/docs/planning-pipeline.md`, `~/.claude/docs/ai-build-loop.md`.
 
 ## PM Tool
 

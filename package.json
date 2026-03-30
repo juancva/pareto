@@ -19,6 +19,10 @@
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:unit:coverage": "vitest run --coverage",
+    "test:critical": "vitest run tests/unit/auth/",
+    "test:pr": "vitest run tests/unit/",
+    "test:ci": "vitest run tests/unit/auth/ tests/unit/rpcs/ tests/unit/logging/",
+    "test:all": "vitest run",
     "prepare": "husky"
   },
   "dependencies": {

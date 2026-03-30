@@ -57,3 +57,4 @@ supabase/.temp
 .plan-lock
 
 trees/
+.claude/worktrees/

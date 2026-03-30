@@ -95,6 +95,12 @@ frontend:
     description: "URL search params for shareable state: nuqs library, pagination, filters, search debounce, tab deep-linking, kebab-case param keys, security (no PII in URLs)"
   component-composition:
     description: "When to split components: >150 lines, >3 responsibilities, >5 primitive props, prop drilling 3+ levels"
+  nextjs-not-found-route-groups:
+    description: "Route group not-found.tsx needs catch-all page.tsx that calls notFound(). Passive 404 only works at root level."
+  turbopack-cache-gotchas:
+    description: "Turbopack may 404 on new routes until .next cache cleared and dev server restarted"
+  radix-portal-gotchas:
+    description: "Radix Portal removeChild errors, Button asChild empty in RSC, React Query cache collisions, sessionStorage auth leak"
   memory-leak-prevention:
     description: "Cleanup patterns for event listeners, Realtime subscriptions, timers, and fetch requests"
   useEffect-discipline:
@@ -189,6 +195,10 @@ global:
     description: "Colocate unit tests, __tests__/ for integration, tests/e2e/ for Playwright, naming conventions"
   pareto-testing:
     description: "P0/P1/P2 test tiers: auth/payments (P0), business logic/state (P1), edge cases/perf (P2). Decision tree and AI heuristic"
+  test-scripts:
+    description: "Script naming conventions for test commands: test:critical (P0 deploy gate), test:pr (all unit), test:ci (P0+key P1), test:all (full suite)"
+  test-file-conventions:
+    description: "Mandatory file header metadata (priority, domain, coverage target), test block naming, and assertion depth by P0/P1/P2 tier"
   smoke-test-post-deploy:
     description: "3-5 critical path checks post-build/deploy: health, auth, core CRUD, stack-specific checks"
   tech-stack-upgrade-sync:
@@ -201,6 +211,8 @@ global:
     description: "Where to put new files in this project (pages, components, lib), shadcn install"
   typescript-strictness:
     description: "strict + noUncheckedIndexedAccess, satisfies over as, Zod at system boundaries"
+  worktree-safety:
+    description: "Anti-patterns and rules for parallel development with git worktrees (native and /start-wave)"
 
 integrations:
   observability-environment:
@@ -225,6 +237,8 @@ react-query:
     description: "Prevent duplicate requests, race conditions, and wasted API calls"
   staletime-tiers:
     description: "Cache freshness per data type: real-time (0s), dynamic (30s), stable (5min), static (1hr)"
+  devtools-production-gating:
+    description: "Gate ReactQueryDevtools behind NODE_ENV + dynamic import to save ~200KB in production"
 
 supabase:
   api-versioning:
@@ -261,6 +275,8 @@ supabase:
     description: "PostgREST returns 200 with 0 rows when RLS blocks UPDATE/DELETE — always .select().single() and check !data"
   sdk-type-guards:
     description: "Use SDK-exported type guards (isAuthError) — never manual property checks or unsafe casts"
+  vitest-config:
+    description: "Vitest setup for Next.js + Supabase: jsdom environment, path aliases, module mocks, coverage thresholds, and test directory structure"
   audit-log-rpc:
     description: "Append-only log table RPCs must use SECURITY DEFINER + REVOKE authenticated — writes via service_role only, never from browser client"
   service-role-client:
