@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/error-state";
+
+export const metadata: Metadata = { title: "Error" };
 
 const ERROR_MESSAGES: Record<string, string> = {
   "Email link is invalid or has expired": "Your link has expired. Please request a new one.",
@@ -15,10 +20,10 @@ const ERROR_MESSAGES: Record<string, string> = {
 async function ErrorContent({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; reason?: string }>;
+  searchParams: Promise<{ error?: string; reason?: string; error_code?: string }>;
 }) {
   const params = await searchParams;
-  const code = params?.reason ?? params?.error;
+  const code = params?.reason ?? params?.error_code ?? params?.error;
   const message =
     (code ? ERROR_MESSAGES[code] : undefined) ?? "An unexpected error occurred. Please try again.";
 
@@ -28,19 +33,22 @@ async function ErrorContent({
 export default function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; reason?: string }>;
+  searchParams: Promise<{ error?: string; reason?: string; error_code?: string }>;
 }) {
   return (
-    <div className="flex flex-col items-center gap-6">
-      <Suspense>
-        <ErrorContent searchParams={searchParams} />
-      </Suspense>
-      <Link
-        href="/login"
-        className="text-muted-foreground hover:text-foreground text-sm underline underline-offset-4"
-      >
-        Back to login
-      </Link>
+    <div className="flex min-h-svh items-center justify-center p-6 md:p-10">
+      <div className="w-full max-w-sm">
+        <Card>
+          <CardContent className="flex flex-col gap-4 pt-6">
+            <Suspense>
+              <ErrorContent searchParams={searchParams} />
+            </Suspense>
+            <Button asChild variant="outline" className="w-full">
+              <Link href="/login">Back to login</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
