@@ -8,6 +8,9 @@
  *
  * Event bridge: the banner dispatches CONSENT_GRANTED_EVENT on window;
  * PostHogProvider listens for it to initialize analytics after late consent.
+ *
+ * Multi-tab sync: subscribeToConsentChanges() listens for cross-tab
+ * localStorage writes via the "storage" event.
  */
 
 const CONSENT_KEY = "cookie-consent";
@@ -39,4 +42,23 @@ export function setConsentStatus(status: ConsentStatus): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Subscribes to cross-tab consent changes via the "storage" event.
+ * Returns a cleanup function to remove the listener.
+ */
+export function subscribeToConsentChanges(
+  callback: (status: ConsentStatus | null) => void,
+): () => void {
+  function handler(e: StorageEvent) {
+    if (e.key !== CONSENT_KEY) return;
+    if (e.newValue === "granted" || e.newValue === "denied") {
+      callback(e.newValue);
+    } else {
+      callback(null);
+    }
+  }
+  window.addEventListener("storage", handler);
+  return () => window.removeEventListener("storage", handler);
 }

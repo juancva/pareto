@@ -4,7 +4,7 @@ import posthog from "posthog-js";
 import { PostHogProvider as PHProvider } from "@posthog/react";
 import { useEffect, useRef, useState } from "react";
 import { getEnvironment, isObservabilityEnabled } from "@/lib/observability/environment";
-import { getConsentStatus, CONSENT_GRANTED_EVENT } from "@/lib/consent";
+import { getConsentStatus, subscribeToConsentChanges, CONSENT_GRANTED_EVENT } from "@/lib/consent";
 
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
   const [initialized, setInitialized] = useState(false);
@@ -28,7 +28,20 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
 
     initPostHog();
     window.addEventListener(CONSENT_GRANTED_EVENT, initPostHog);
-    return () => window.removeEventListener(CONSENT_GRANTED_EVENT, initPostHog);
+
+    // Withdraw tracking if consent is revoked in another tab
+    const unsubscribe = subscribeToConsentChanges((status) => {
+      if (status !== "granted" && initedRef.current) {
+        posthog.opt_out_capturing();
+        initedRef.current = false;
+        setInitialized(false);
+      }
+    });
+
+    return () => {
+      window.removeEventListener(CONSENT_GRANTED_EVENT, initPostHog);
+      unsubscribe();
+    };
   }, []);
 
   if (!initialized) return <>{children}</>;

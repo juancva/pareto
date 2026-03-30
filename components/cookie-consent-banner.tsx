@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { getConsentStatus, setConsentStatus, CONSENT_GRANTED_EVENT } from "@/lib/consent";
+import {
+  getConsentStatus,
+  setConsentStatus,
+  subscribeToConsentChanges,
+  CONSENT_GRANTED_EVENT,
+} from "@/lib/consent";
 
 /** Fixed bottom banner for GDPR/CCPA cookie consent. */
 export function CookieConsentBanner() {
@@ -14,6 +19,11 @@ export function CookieConsentBanner() {
     // Sync with external system (localStorage) — same pattern as theme-switcher
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (getConsentStatus() === null) setVisible(true);
+
+    // Hide banner if another tab sets consent
+    return subscribeToConsentChanges((status) => {
+      if (status !== null) setVisible(false);
+    });
   }, []);
 
   if (!visible) return null;
