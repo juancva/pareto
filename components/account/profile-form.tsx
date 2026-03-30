@@ -108,6 +108,7 @@ export function ProfileForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (updateProfile.isPending || isUploading) return;
     setSubmitError(null);
     setFieldErrors({});
 

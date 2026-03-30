@@ -21,6 +21,7 @@ export function PasswordForm() {
   });
 
   const onSubmit = async (values: UpdatePasswordValues) => {
+    if (form.formState.isSubmitting) return;
     try {
       const supabase = createClient();
       const { error } = await supabase.auth.updateUser({
