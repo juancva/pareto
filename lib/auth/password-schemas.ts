@@ -35,9 +35,15 @@ export const forgotPasswordSchema = z.object({
   email: emailSchema,
 });
 
-export const updatePasswordSchema = z.object({
-  password: passwordSchema,
-});
+export const updatePasswordSchema = z
+  .object({
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, "Please confirm your password"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
 
 export type LoginValues = z.infer<typeof loginSchema>;
 export type SignUpValues = z.infer<typeof signUpSchema>;

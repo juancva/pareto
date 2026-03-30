@@ -15,6 +15,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form } from "@/components/ui/form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { PasswordInput } from "@/components/password-input";
 import { PasswordFieldGroup } from "@/components/password-field-group";
 import { useState, useEffect, useRef } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
@@ -27,7 +35,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
 
   const form = useForm<UpdatePasswordValues>({
     resolver: zodResolver(updatePasswordSchema),
-    defaultValues: { password: "" },
+    defaultValues: { password: "", confirmPassword: "" },
     mode: "onChange",
   });
 
@@ -157,7 +165,20 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)}>
               <div className="flex flex-col gap-6">
-                <PasswordFieldGroup control={form.control} name="password" />
+                <PasswordFieldGroup control={form.control} name="password" autoFocus />
+                <FormField
+                  control={form.control}
+                  name="confirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Confirm new password</FormLabel>
+                      <FormControl>
+                        <PasswordInput autoComplete="new-password" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 {form.formState.errors.root && (
                   <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
