@@ -39,4 +39,4 @@ Three sub-decisions:
 - Avatar display requires signed URLs, adding slight complexity (server-side generation, 300s expiry)
 - `getAvatarPublicUrl()` replaced by `getAvatarSignedUrl()` (server-side) for display
 - Admin portal (PKO-94) can manage branding via `app-assets` bucket when built
-- Future buckets follow entity naming: `org-assets`, `documents`, `exports`, `temp`, `chat-attachments`
+- Future buckets follow entity naming: `org-assets`, `files`, `exports`, `temp`, `chat-attachments`

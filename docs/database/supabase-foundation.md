@@ -12,7 +12,7 @@ TECH: [supabase, database]
 
 Reference for all database infrastructure shipped in P0. Covers extensions, tables, triggers, RPCs, RLS, logging, and environment setup.
 
-**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC)
+**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC), `20260330060109` (file management: files/temp buckets, user_files table, RLS)
 
 ---
 
@@ -367,7 +367,7 @@ See `features/social-auth/README.md` for the manual install guide (or `npx shadc
 
 ## 9. Storage Architecture
 
-Supabase Storage provides S3-compatible file storage managed via `storage.buckets` and `storage.objects` system tables. Blueprint ships with two buckets: `avatars` (private, authenticated read) and `app-assets` (public, admin-write). All storage patterns (bucket strategy, signed URLs, resumable uploads, RLS) are documented in `agent-os/standards/supabase/storage-and-images.md`. Storage RLS follows the same INSERT/UPDATE parity rule as core tables (Section 5).
+Supabase Storage provides S3-compatible file storage managed via `storage.buckets` and `storage.objects` system tables. Blueprint ships with four buckets: `avatars` (private, authenticated read), `app-assets` (public, admin-write), `files` (private, owner-only), and `temp` (private, owner-only staging). All storage patterns (bucket strategy, signed URLs, resumable uploads, RLS) are documented in `agent-os/standards/supabase/storage-and-images.md`. Storage RLS follows the same INSERT/UPDATE parity rule as core tables (Section 5).
 
 ### 9.1 Avatars Bucket
 
@@ -423,7 +423,73 @@ Migration: `supabase/migrations/20260329014601_storage_architecture.sql`
 
 **Purpose:** Branding assets (logos, OG images, favicons) that can be managed from the admin portal without a redeploy.
 
-### 9.3 Future Buckets
+### 9.4 Files Bucket
+
+Migration: `supabase/migrations/20260330060109_file_management_storage.sql`
+
+| Setting            | Value                                                                  |
+| ------------------ | ---------------------------------------------------------------------- |
+| Bucket name        | `files`                                                                |
+| Access             | Private (signed URLs, owner-only)                                      |
+| Max file size      | 50 MB                                                                  |
+| Allowed MIME types | `application/pdf`, `image/jpeg`, `image/png`, `image/webp`, DOCX, XLSX |
+
+#### File path pattern
+
+`{user_id}/{entity_type}/{uuid}.{ext}` — first segment is the owner's user ID, used for RLS ownership check via `storage.foldername()`.
+
+#### RLS Policies
+
+| Policy         | Operation | Target          | Rule                                                                   |
+| -------------- | --------- | --------------- | ---------------------------------------------------------------------- |
+| `files_select` | SELECT    | `authenticated` | `storage.foldername(name)[1] = (SELECT auth.uid())::text` — owner only |
+| `files_insert` | INSERT    | `authenticated` | `storage.foldername(name)[1] = (SELECT auth.uid())::text` — owner only |
+| `files_update` | UPDATE    | `authenticated` | `storage.foldername(name)[1] = (SELECT auth.uid())::text` — owner only |
+| `files_delete` | DELETE    | `authenticated` | `storage.foldername(name)[1] = (SELECT auth.uid())::text` — owner only |
+
+### 9.5 Temp Bucket
+
+Migration: `supabase/migrations/20260330060109_file_management_storage.sql`
+
+| Setting            | Value                             |
+| ------------------ | --------------------------------- |
+| Bucket name        | `temp`                            |
+| Access             | Private (signed URLs, owner-only) |
+| Max file size      | 50 MB                             |
+| Allowed MIME types | Same as `files` bucket            |
+
+**Purpose:** Staging area for unconfirmed uploads. Files here are moved to `files` on confirmation or cleaned up by a scheduled job.
+
+#### RLS Policies
+
+Same owner-only pattern as `files` bucket: `temp_select`, `temp_insert`, `temp_update`, `temp_delete`.
+
+### 9.6 User Files Tracking Table
+
+Migration: `supabase/migrations/20260330060109_file_management_storage.sql`
+
+Tracks uploaded files across buckets with metadata, entity association, and confirmation status.
+
+| Column         | Type        | Description                                       |
+| -------------- | ----------- | ------------------------------------------------- |
+| `id`           | uuid PK     | Auto-generated                                    |
+| `user_id`      | uuid FK     | Owner (CASCADE on delete)                         |
+| `bucket`       | text        | Bucket name (default: `files`)                    |
+| `storage_path` | text        | Full path within the bucket                       |
+| `file_name`    | text        | Original file name                                |
+| `file_size`    | bigint      | Size in bytes                                     |
+| `mime_type`    | text        | MIME type                                         |
+| `entity_type`  | text        | Optional: entity this file is attached to         |
+| `entity_id`    | uuid        | Optional: entity ID                               |
+| `is_confirmed` | boolean     | Whether the upload is confirmed (default: true)   |
+| `confirmed_at` | timestamptz | When the upload was confirmed                     |
+| + 6 audit      | standard    | `created_at/by`, `updated_at/by`, `deleted_at/by` |
+
+**Indexes:** `user_id`, `(entity_type, entity_id) WHERE is_confirmed = true`, `created_at WHERE is_confirmed = false`.
+
+**RLS:** Owner-only CRUD (`user_id = (SELECT auth.uid())`).
+
+### 9.7 Future Buckets
 
 Bucket naming follows entity-based convention (name describes content, not access level). Access is configured via `public` flag and RLS policies.
 
@@ -431,9 +497,9 @@ Bucket naming follows entity-based convention (name describes content, not acces
 | ------------------ | ------------------------------------------ | ------- | ------------------------- | ----- | ------- |
 | `avatars`          | User profile photos                        | Private | Account page              | P0    | Shipped |
 | `app-assets`       | App branding (logos, favicons, OG)         | Public  | Admin portal              | P0    | Shipped |
+| `files`            | Generic user file uploads                  | Private | File management (PKO-99)  | P1    | Shipped |
+| `temp`             | Temporary upload staging (auto-cleaned)    | Private | File management (PKO-99)  | P1    | Shipped |
 | `org-assets`       | Organization branding (logos, email logos) | Public  | Multi-tenant + Onboarding | P2    | Planned |
-| `documents`        | User file uploads (PDFs, images)           | Private | File uploads (PKO-99)     | P1    | Planned |
-| `temp`             | Temporary upload staging (auto-cleaned)    | Private | File uploads (PKO-99)     | P1    | Planned |
 | `exports`          | Data export files (CSV, PDF)               | Private | Data export (PKO-102)     | P2    | Planned |
 | `chat-attachments` | Chat message files                         | Private | Chat (PKO-116)            | P3    | Planned |
 

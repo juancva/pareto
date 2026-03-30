@@ -47,6 +47,12 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 | `useMarkAllRead()`                   | mutation | `mark_all_notifications_read`   | Marks all unread notifications as read; invalidates notifications and unread-count caches on success                                                                                                                                                                                                         | `lib/hooks/use-notifications.ts`         |
 | `useRealtimeAppSettings()`           | realtime | Supabase Realtime broadcast     | Subscribes to `app-settings-updates` broadcast channel and invalidates `useAppSettings` / `usePublicAppSettings` cache on `settings_changed` event; returns void                                                                                                                                             | `lib/hooks/use-realtime-app-settings.ts` |
 
+## Storage Hooks
+
+| Hook              | Type    | Calls                  | Description                                                                                                                                                                                                                                           | File                           |
+| ----------------- | ------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `useFileUpload()` | utility | `createUploadUrl` (SA) | Handles client-side file upload flow: pre-validates size/MIME, compresses images via `browser-image-compression` (WebP, max 1MB, max 1920px), calls `createUploadUrl` Server Action for signed URL, uploads with token, retries 2x on network failure | `lib/hooks/use-file-upload.ts` |
+
 ## UI / Layout Hooks
 
 | Hook            | Type    | Description                                                                                                                                                                                                | File                  |

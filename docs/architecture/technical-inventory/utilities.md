@@ -86,6 +86,18 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 | `removeAvatar(_userId)`      | `lib/storage/avatars.ts`        | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal.                                    |
 | `getClientSignedUrl(userId)` | `lib/storage/avatars.ts`        | Generates a signed URL for the caller's avatar via the Supabase browser client. Uses `SIGNED_URL_EXPIRY_SECONDS`. Returns `string \| null`. Browser-only.                                        |
 | `getAvatarSignedUrl(userId)` | `lib/storage/avatars-server.ts` | Generates a signed URL for any user's avatar via the Supabase server client. Uses `SIGNED_URL_EXPIRY_SECONDS`. Returns `string \| null`. Server-only (Server Components, Route Handlers).        |
+| `FILES_BUCKET`               | `lib/storage/constants.ts`      | Shared constant: bucket name `"files"`. Import from here — never hardcode.                                                                                                                       |
+| `TEMP_BUCKET`                | `lib/storage/constants.ts`      | Shared constant: bucket name `"temp"`. Import from here — never hardcode.                                                                                                                        |
+| `FILE_UPLOAD_MIME_TYPES`     | `lib/storage/constants.ts`      | Readonly array of allowed MIME types for file uploads (PDF, JPG, PNG, WebP, DOCX, XLSX). SSoT for client and server validation.                                                                  |
+| `FILE_UPLOAD_MAX_SIZE_BYTES` | `lib/storage/constants.ts`      | Frontend size limit for file uploads (10 MB). Infra bucket limit is 50 MB; this is the user-facing cap.                                                                                          |
+
+## File Management Server Actions
+
+| Function                                           | File                          | Description                                                                                                                                                                       |
+| -------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createUploadUrl(bucket, fileName, mimeType, ...)` | `lib/storage/file-actions.ts` | Validates auth, MIME type, and size; sanitizes filename; creates signed upload URL via Supabase Storage; inserts unconfirmed `user_files` row. Returns `{ token, path, fileId }`. |
+| `confirmFileUpload(fileId, entityType, entityId)`  | `lib/storage/file-actions.ts` | Flips `is_confirmed` to true, sets entity_type and entity_id on the `user_files` row. Verifies ownership. Logs audit event.                                                       |
+| `deleteFile(fileId)`                               | `lib/storage/file-actions.ts` | Removes file from Storage API first, then deletes `user_files` row (order prevents orphaned S3 files). Verifies ownership. Logs audit event.                                      |
 
 ## Observability Utilities
 
