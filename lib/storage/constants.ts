@@ -16,3 +16,17 @@ export const FILE_UPLOAD_MIME_TYPES = [
 
 /** Maximum file size in bytes for general uploads (50 MB). */
 export const FILE_UPLOAD_MAX_SIZE_BYTES = 52_428_800;
+
+/** Image compression options for browser-image-compression. */
+export const IMAGE_COMPRESSION_OPTIONS = {
+  maxSizeMB: 1,
+  maxWidthOrHeight: 1920,
+  useWebWorker: true,
+  fileType: "image/webp" as const,
+};
+
+/** Maximum retry attempts for failed uploads. */
+export const UPLOAD_MAX_RETRIES = 2;
+
+/** Retry delays in milliseconds (index = attempt number). */
+export const UPLOAD_RETRY_DELAYS_MS = [1000, 3000] as const;

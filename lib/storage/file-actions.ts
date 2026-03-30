@@ -1,0 +1,280 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { logError, logAudit } from "@/lib/logging";
+import { FILE_UPLOAD_MIME_TYPES, FILE_UPLOAD_MAX_SIZE_BYTES } from "@/lib/storage/constants";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+interface ActionSuccess<T> {
+  data: T;
+  error: null;
+}
+
+interface ActionError {
+  data: null;
+  error: { code: string; message: string };
+}
+
+type ActionResult<T> = ActionSuccess<T> | ActionError;
+
+interface UploadUrlResult {
+  token: string;
+  path: string;
+  fileId: string;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const ALLOWED_MIME_SET = new Set<string>(FILE_UPLOAD_MIME_TYPES);
+
+function fail(code: string, message: string): ActionError {
+  return { data: null, error: { code, message } };
+}
+
+/**
+ * Sanitizes a filename: strips non-ASCII, replaces spaces/underscores with
+ * hyphens, lowercases, collapses consecutive hyphens, trims to 100 chars.
+ */
+function sanitizeFileName(raw: string): string {
+  const dotIndex = raw.lastIndexOf(".");
+  const ext = dotIndex > 0 ? raw.slice(dotIndex + 1).toLowerCase() : "";
+  const base = dotIndex > 0 ? raw.slice(0, dotIndex) : raw;
+
+  const cleaned = base
+    .replace(/[^\w\s.-]/g, "") // strip non-word chars except space, dot, hyphen
+    .replace(/[\s_]+/g, "-") // spaces/underscores to hyphens
+    .replace(/-{2,}/g, "-") // collapse consecutive hyphens
+    .replace(/^-|-$/g, "") // trim leading/trailing hyphens
+    .toLowerCase()
+    .slice(0, 100);
+
+  const safeName = cleaned || "file";
+  return ext ? `${safeName}.${ext}` : safeName;
+}
+
+/**
+ * Extracts the file extension from a MIME type or filename for path generation.
+ */
+function extensionFromMime(mimeType: string): string {
+  const map: Record<string, string> = {
+    "application/pdf": "pdf",
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  };
+  return map[mimeType] ?? "bin";
+}
+
+// ---------------------------------------------------------------------------
+// Server Actions
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates the upload, generates a signed upload URL, and creates an
+ * unconfirmed user_files row. Returns the upload token and storage path.
+ */
+export async function createUploadUrl(
+  bucket: string,
+  fileName: string,
+  mimeType: string,
+  fileSize: number,
+  entityType?: string,
+): Promise<ActionResult<UploadUrlResult>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return fail("auth_required", "You must be signed in to upload files.");
+
+    if (!ALLOWED_MIME_SET.has(mimeType)) {
+      return fail("invalid_mime", "This file type is not allowed.");
+    }
+
+    if (fileSize <= 0 || fileSize > FILE_UPLOAD_MAX_SIZE_BYTES) {
+      const maxMB = Math.round(FILE_UPLOAD_MAX_SIZE_BYTES / 1_048_576);
+      return fail("invalid_size", `File size must be between 1 byte and ${maxMB} MB.`);
+    }
+
+    const safeName = sanitizeFileName(fileName);
+    const ext = extensionFromMime(mimeType);
+    const folder = entityType || "general";
+    const storagePath = `${user.id}/${folder}/${crypto.randomUUID()}.${ext}`;
+
+    const { data: signedData, error: signedError } = await supabase.storage
+      .from(bucket)
+      .createSignedUploadUrl(storagePath, { upsert: false });
+
+    if (signedError || !signedData) {
+      logError("storage.create_upload_url", signedError?.message ?? "No signed URL returned", {
+        bucket,
+        storagePath,
+      });
+      return fail("signed_url_failed", "Could not prepare the upload. Please try again.");
+    }
+
+    // Create unconfirmed tracking row
+    const { data: fileRow, error: insertError } = await supabase
+      .from("user_files")
+      .insert({
+        user_id: user.id,
+        bucket,
+        storage_path: storagePath,
+        file_name: safeName,
+        file_size: fileSize,
+        mime_type: mimeType,
+        entity_type: entityType ?? null,
+        is_confirmed: false,
+        created_by: user.id,
+        updated_by: user.id,
+      })
+      .select("id")
+      .single();
+
+    if (insertError || !fileRow) {
+      logError("storage.create_file_row", insertError?.message ?? "Insert returned no data", {
+        bucket,
+        storagePath,
+      });
+      return fail("tracking_failed", "Could not register the file. Please try again.");
+    }
+
+    return {
+      data: { token: signedData.token, path: storagePath, fileId: fileRow.id },
+      error: null,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logError("storage.create_upload_url.unexpected", message);
+    return fail("unexpected", "An unexpected error occurred. Please try again.");
+  }
+}
+
+/**
+ * Confirms a previously uploaded file by linking it to an entity. Sets
+ * is_confirmed=true and records entity_type + entity_id.
+ */
+export async function confirmFileUpload(
+  fileId: string,
+  entityType: string,
+  entityId: string,
+): Promise<ActionResult<{ confirmed: true }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return fail("auth_required", "You must be signed in.");
+
+    const { data: existing, error: fetchError } = await supabase
+      .from("user_files")
+      .select("id, user_id")
+      .eq("id", fileId)
+      .single();
+
+    if (fetchError || !existing) {
+      return fail("not_found", "File not found.");
+    }
+    if (existing.user_id !== user.id) {
+      return fail("forbidden", "You do not own this file.");
+    }
+
+    const { error: updateError } = await supabase
+      .from("user_files")
+      .update({
+        is_confirmed: true,
+        entity_type: entityType,
+        entity_id: entityId,
+        confirmed_at: new Date().toISOString(),
+        updated_by: user.id,
+      })
+      .eq("id", fileId);
+
+    if (updateError) {
+      logError("storage.confirm_file", updateError.message, { fileId });
+      return fail("update_failed", "Could not confirm the file. Please try again.");
+    }
+
+    void logAudit({
+      userId: user.id,
+      action: "file_confirmed",
+      entityType: "user_files",
+      entityId: fileId,
+    });
+
+    return { data: { confirmed: true }, error: null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logError("storage.confirm_file.unexpected", message);
+    return fail("unexpected", "An unexpected error occurred. Please try again.");
+  }
+}
+
+/**
+ * Deletes a file from storage and removes the tracking row. Deletes from
+ * Storage API first, then the DB row (prevents orphaned files).
+ */
+export async function deleteFile(fileId: string): Promise<ActionResult<{ deleted: true }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return fail("auth_required", "You must be signed in.");
+
+    const { data: file, error: fetchError } = await supabase
+      .from("user_files")
+      .select("id, user_id, bucket, storage_path")
+      .eq("id", fileId)
+      .single();
+
+    if (fetchError || !file) {
+      return fail("not_found", "File not found.");
+    }
+    if (file.user_id !== user.id) {
+      return fail("forbidden", "You do not own this file.");
+    }
+
+    // Storage API first, then DB row (prevents orphaned files if DB delete fails)
+    const { error: storageError } = await supabase.storage
+      .from(file.bucket)
+      .remove([file.storage_path]);
+
+    if (storageError) {
+      logError("storage.delete_storage_object", storageError.message, {
+        fileId,
+        bucket: file.bucket,
+        storagePath: file.storage_path,
+      });
+      return fail("storage_delete_failed", "Could not delete the file from storage.");
+    }
+
+    const { error: dbError } = await supabase.from("user_files").delete().eq("id", fileId);
+
+    if (dbError) {
+      logError("storage.delete_file_row", dbError.message, { fileId });
+      // File is already removed from storage; log but still report success
+      // since the orphaned row is harmless and cleanup jobs can handle it.
+    }
+
+    void logAudit({
+      userId: user.id,
+      action: "file_deleted",
+      entityType: "user_files",
+      entityId: fileId,
+    });
+
+    return { data: { deleted: true }, error: null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logError("storage.delete_file.unexpected", message);
+    return fail("unexpected", "An unexpected error occurred. Please try again.");
+  }
+}
