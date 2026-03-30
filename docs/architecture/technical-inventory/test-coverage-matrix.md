@@ -36,6 +36,12 @@ Run: `pnpm test` (watch mode) or `pnpm test --run` (CI/single pass).
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ----------------------------------- |
 | `initials.test.ts` | `getInitials()` 5-level fallback cascade — first+last, first-only 2 chars, first-only 1 char, last-only, email fallback, undefined/"U" fallback; 13 tests, 100% branch coverage | P2       | pass   | `tests/unit/utils/initials.test.ts` |
 
+## Unit Tests (Phase 16 — Admin Portal)
+
+| Test File            | What It Tests                                                                                                                                                       | Priority | Status | File                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------------------------------- |
+| `admin-rpcs.test.ts` | Admin RPC contracts — `deactivate_my_account`, `deactivate_user`, `reactivate_user`, `get_admin_users` call shapes, parameter types, and pagination shape; 53 tests | P0       | pass   | `tests/unit/admin/admin-rpcs.test.ts` |
+
 ## E2E Tests
 
 Not yet configured. Planned: Phase 3F (Playwright).

@@ -12,7 +12,7 @@ TECH: [supabase, database]
 
 Reference for all database infrastructure shipped in P0. Covers extensions, tables, triggers, RPCs, RLS, logging, and environment setup.
 
-**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC)
+**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC), `20260330054244` (get_admin_audit_logs cursor-paginated RPC), `20260330062549` (audit_logs cursor index on (created_at DESC, id DESC))
 
 ---
 
@@ -163,6 +163,13 @@ All use `app.bypass_trigger` custom GUC to bypass `protect_profile_fields()` for
 | `reactivate_user(p_user_id)`                             | VOLATILE | **DEFINER** | Admin reactivates a deactivated user; clears `deactivated_at` and `deactivated_by`; app-admin-only                                 |
 | `get_admin_users(page, page_size, search, role, status)` | STABLE   | **DEFINER** | Paginated user listing for admins; supports search + role + status filters; `page_size` clamped to 100 max                         |
 
+### Admin Portal RPCs (Shipped, Phase 16)
+
+| Function                                                                                    | Type     | Auth        | Purpose                                                                                                                       |
+| ------------------------------------------------------------------------------------------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `get_admin_audit_logs(cursor, page_size, user_id, action, entity_type, date_from, date_to)` | STABLE   | **DEFINER** | Cursor-paginated audit log listing; keyset on `(created_at DESC, id DESC)`; JOINs profiles for display fields; app-admin-only |
+| `update_user_app_role(p_user_id, p_new_role)`                                               | VOLATILE | **DEFINER** | Updates a user's `app_role`; guards self-demotion and last-admin removal; uses `app.bypass_trigger` GUC; app-admin-only       |
+
 ### Notification RPCs (Shipped, Phase 2A)
 
 | Function                                       | Type     | Auth        | Purpose                                                                                                       |
@@ -288,6 +295,16 @@ CREATE TABLE public.audit_log (
 ```
 
 See `agent-os/standards/database/event-logging.md` for the full standard.
+
+### Phase 16 Index (audit_logs cursor pagination)
+
+```sql
+-- Migration: 20260330062549_audit_logs_cursor_index.sql
+CREATE INDEX IF NOT EXISTS audit_logs_cursor_idx
+  ON public.audit_logs (created_at DESC, id DESC);
+```
+
+Supports keyset pagination in `get_admin_audit_logs`. Avoids full-table scans for large audit log volumes.
 
 ---
 

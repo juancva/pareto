@@ -26,6 +26,9 @@ TECH:
 | `/account`         | `app/(app)/account/page.tsx`          | Yes           | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireActiveUser()` (DB round-trip for deactivation check). |
 | `/legal/terms`     | `app/legal/terms/page.tsx`            | No            | Placeholder Terms of Service page. Customize in fork before launch.                                                                                                                        |
 | `/legal/privacy`   | `app/legal/privacy/page.tsx`          | No            | Placeholder Privacy Policy page. Customize in fork before launch.                                                                                                                          |
+| `/admin/users`     | `app/(app)/admin/users/page.tsx`      | Yes (admin)   | User management table — search, filter by role/status, assign app_role (admin/standard), activate/deactivate accounts. Uses `useAdminUsers` hook with `DataTable`.                         |
+| `/admin/audit-log` | `app/(app)/admin/audit-log/page.tsx`  | Yes (admin)   | Audit log viewer with cursor pagination; filter by user, action, entity type, date range; Sheet detail panel shows before/after data snapshots. Uses `useAdminAuditLogs` hook.             |
+| `/admin/settings`  | `app/(app)/admin/settings/page.tsx`   | Yes (admin)   | Admin settings page with 4 tabs: General + Danger Zone, Auth & Security, System Notifications, Roles & Permissions (read-only). Uses `useAppSettings` + `useUpsertAppSetting`.             |
 
 ## API Routes
 
@@ -41,12 +44,13 @@ TECH:
 
 ## Layouts
 
-| Layout    | File                    | Description                                                                                                                                                                                                                              |
-| --------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Root      | `app/layout.tsx`        | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles                                                                                                                                                                 |
-| Auth      | `app/(auth)/layout.tsx` | Minimal wrapper (`min-h-svh` only). Each auth page owns its layout: split (login, sign-up via `AuthSplitLayout`) or centered card (forgot/update-password).                                                                              |
-| App Shell | `app/(app)/layout.tsx`  | Authenticated shell with `TooltipProvider` + `SidebarProvider` + `AppSidebar` + `SiteHeader` + `main` content area. `TooltipProvider` wraps `SidebarProvider` because sidebar internals use `<Tooltip>`. Wraps `/portal` and `/account`. |
-| Legal     | `app/legal/layout.tsx`  | Wraps `/legal/terms` and `/legal/privacy` in a `<main>` landmark for a11y                                                                                                                                                                |
+| Layout    | File                         | Description                                                                                                                                                                                                                              |
+| --------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root      | `app/layout.tsx`             | PostHogProvider + ThemeProvider wrapper, Geist font setup, global styles                                                                                                                                                                 |
+| Auth      | `app/(auth)/layout.tsx`      | Minimal wrapper (`min-h-svh` only). Each auth page owns its layout: split (login, sign-up via `AuthSplitLayout`) or centered card (forgot/update-password).                                                                              |
+| App Shell | `app/(app)/layout.tsx`       | Authenticated shell with `TooltipProvider` + `SidebarProvider` + `AppSidebar` + `SiteHeader` + `main` content area. `TooltipProvider` wraps `SidebarProvider` because sidebar internals use `<Tooltip>`. Wraps `/portal` and `/account`. |
+| Legal     | `app/legal/layout.tsx`       | Wraps `/legal/terms` and `/legal/privacy` in a `<main>` landmark for a11y                                                                                                                                                                |
+| Admin     | `app/(app)/admin/layout.tsx` | Wraps all `/admin/*` routes; enforces `requireRole("admin")` guard; provides consistent admin page structure.                                                                                                                            |
 
 ## Special Next.js Files
 
