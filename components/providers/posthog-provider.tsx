@@ -35,6 +35,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
         // Re-grant: opt back in if SDK was previously initialized, otherwise init fresh
         if (posthog.__loaded) {
           posthog.opt_in_capturing();
+          posthog.register({ environment: getEnvironment() });
           initedRef.current = true;
           setInitialized(true);
         } else {
