@@ -1,4 +1,5 @@
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { requireActiveUser } from "@/lib/auth/guards";
@@ -14,14 +15,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <SidebarProvider>
-      <AppSidebar user={navUser} appRole={profile.app_role} />
-      <SidebarInset>
-        <SiteHeader />
-        <main id="main-content" className="flex-1 p-4 lg:p-6">
-          {children}
-        </main>
-      </SidebarInset>
-    </SidebarProvider>
+    <TooltipProvider>
+      <SidebarProvider>
+        <AppSidebar user={navUser} appRole={profile.app_role} />
+        <SidebarInset>
+          <SiteHeader />
+          <main id="main-content" className="flex-1 p-4 lg:p-6">
+            {children}
+          </main>
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
   );
 }
