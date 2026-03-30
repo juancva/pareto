@@ -5,6 +5,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileForm } from "@/components/account/profile-form";
 import { DangerZone } from "@/components/account/danger-zone";
+import { PasswordForm } from "@/components/account/password-form";
+import { EmailChangeForm } from "@/components/account/email-change-form";
+import { SessionsList } from "@/components/account/sessions-list";
+import { Separator } from "@/components/ui/separator";
 
 const ACCOUNT_TABS = ["profile", "security", "notifications"] as const;
 
@@ -58,9 +62,31 @@ export function AccountTabs({
         </Card>
       </TabsContent>
 
-      <TabsContent value="security">
-        {/* PasswordForm, EmailChangeForm, SessionsList will be wired in task 11C */}
-        <div className="py-6" />
+      <TabsContent value="security" className="space-y-6">
+        <section aria-labelledby="password-heading">
+          <h3 id="password-heading" className="mb-4 text-lg font-semibold">
+            Password
+          </h3>
+          <PasswordForm />
+        </section>
+
+        <Separator />
+
+        <section aria-labelledby="email-heading">
+          <h3 id="email-heading" className="mb-4 text-lg font-semibold">
+            Email address
+          </h3>
+          <EmailChangeForm currentEmail={email} />
+        </section>
+
+        <Separator />
+
+        <section aria-labelledby="sessions-heading">
+          <h3 id="sessions-heading" className="mb-4 text-lg font-semibold">
+            Session management
+          </h3>
+          <SessionsList />
+        </section>
       </TabsContent>
 
       <TabsContent value="notifications">
