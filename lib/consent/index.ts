@@ -51,8 +51,11 @@ export function setConsentStatus(status: ConsentStatus): boolean {
 export function subscribeToConsentChanges(
   callback: (status: ConsentStatus | null) => void,
 ): () => void {
+  if (typeof window === "undefined") return () => {};
+
   function handler(e: StorageEvent) {
-    if (e.key !== CONSENT_KEY) return;
+    // e.key is null when localStorage.clear() is called
+    if (e.key !== null && e.key !== CONSENT_KEY) return;
     if (e.newValue === "granted" || e.newValue === "denied") {
       callback(e.newValue);
     } else {

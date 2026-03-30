@@ -38,8 +38,8 @@ export default function PrivacyPolicyPage() {
       <p>
         This application may use cookies and similar technologies for authentication, preferences,
         and analytics. Analytics cookies are only activated with your consent via the cookie banner.
-        You can change your cookie preferences at any time through the cookie settings accessible
-        from the application footer.
+        You can change your cookie preferences at any time by clearing your browser&apos;s site data
+        for this domain, which will prompt the consent banner to reappear on your next visit.
       </p>
 
       <h2>4. Data Retention</h2>

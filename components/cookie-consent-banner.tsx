@@ -20,9 +20,10 @@ export function CookieConsentBanner() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (getConsentStatus() === null) setVisible(true);
 
-    // Hide banner if another tab sets consent
+    // Sync banner with cross-tab consent changes
     return subscribeToConsentChanges((status) => {
       if (status !== null) setVisible(false);
+      else setVisible(true); // Re-show if consent cleared (e.g., localStorage.clear())
     });
   }, []);
 
@@ -42,12 +43,7 @@ export function CookieConsentBanner() {
   }
 
   return (
-    <div
-      role="dialog"
-      aria-label="Cookie consent"
-      aria-live="polite"
-      className="fixed inset-x-0 bottom-0 z-50 p-4"
-    >
+    <div role="dialog" aria-label="Cookie consent" className="fixed inset-x-0 bottom-0 z-50 p-4">
       <Card className="border-border bg-card mx-auto max-w-lg shadow-lg">
         <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-card-foreground text-sm">
