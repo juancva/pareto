@@ -2,13 +2,16 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SignUpForm } from "@/components/sign-up-form";
 import { AuthFormSkeleton } from "@/components/auth-form-skeleton";
+import { AuthSplitLayout } from "@/components/auth-split-layout";
 
 export const metadata: Metadata = { title: "Sign Up" };
 
 export default function Page() {
   return (
-    <Suspense fallback={<AuthFormSkeleton variant="signup" />}>
-      <SignUpForm />
-    </Suspense>
+    <AuthSplitLayout>
+      <Suspense fallback={<AuthFormSkeleton variant="signup" noCard />}>
+        <SignUpForm />
+      </Suspense>
+    </AuthSplitLayout>
   );
 }
