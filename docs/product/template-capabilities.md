@@ -34,6 +34,10 @@ AI tools: use the `verification` paths in frontmatter to programmatically verify
 Complete auth flows, not just a login form.
 
 - **Email/password flows:** sign up, login, forgot password, update password — all using react-hook-form + Zod v4
+- **Magic link (passwordless) login:** `MagicLinkForm` with 4 async states (idle, loading, success, error), anti-enumeration protection, 60s resend cooldown
+- **OAuth providers (Apple, GitHub):** `OAuthButtons` component driven by `NEXT_PUBLIC_AUTH_PROVIDERS` env var; PKCE callback at `/callback`
+- **Auth modal:** `AuthModal` controlled Dialog for in-page auth without navigation; `LoginToggle` manages password vs magic-link toggle on `/login`
+- **Two-panel auth layout:** `AuthSplitLayout` with branded left panel (logo, testimonial, dot-grid pattern), form on right; mobile hides left panel
 - **Session management** via `proxy.ts` (Next.js 16 pattern): refreshes JWT on every request with zero database calls using `getClaims()`
 - **Four Supabase client variants:** browser (client components), server (Server Components/Route Handlers), proxy (proxy.ts only), service (for logging RPCs)
 - **Route protection:** `PUBLIC_ROUTES` array in proxy.ts; everything else requires authentication
@@ -46,7 +50,7 @@ Complete auth flows, not just a login form.
 - **User-friendly error messages:** maps Supabase auth error codes to clear, actionable text (login form, signup form, password reset)
 - **Auth guards:** `requireAuth()` (JWT check), `requireActiveUser()` (deactivation check), `requireRole()` (role-based access)
 - **Logout page** (`/logout`) with shared `performLogout()` helper
-- Files: `lib/auth/`, `lib/supabase/`, `components/auth/`, `components/account/`, `app/(auth)/`, `app/legal/`
+- Files: `lib/auth/`, `lib/supabase/`, `components/`, `app/(auth)/`, `app/legal/`
 
 ## 2. Multi-Tenant Database Architecture
 
