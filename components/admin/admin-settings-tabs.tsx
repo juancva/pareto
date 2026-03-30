@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { AlertTriangle, Check, Info, Minus, Upload } from "lucide-react";
+import { toast } from "sonner";
 
 const ADMIN_SETTINGS_TABS = [
   "general",
@@ -253,6 +254,7 @@ export function AdminSettingsTabs() {
                       className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                       onClick={(e) => {
                         e.preventDefault();
+                        toast.error("Not yet implemented");
                         // TODO: Implement reset RPC with re-auth
                       }}
                     >
@@ -396,6 +398,7 @@ export function AdminSettingsTabs() {
           <CardContent>
             <TooltipProvider>
               <Table>
+                <caption className="sr-only">Role permissions matrix</caption>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-48">Permission</TableHead>

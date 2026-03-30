@@ -40,9 +40,8 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  -- Bypass protect_profile_fields() trigger for app_role change
-  -- set_config(..., true) is transaction-local: rolls back on exception
-  PERFORM set_config('role', 'service_role', true);
+  -- Bypass protect_profile_fields() trigger for app_role change (PG17-safe, ADR-0034)
+  PERFORM set_config('app.bypass_trigger', 'true', true);
 
   UPDATE public.profiles
   SET app_role   = p_new_role,
@@ -51,19 +50,19 @@ BEGIN
     AND deleted_at IS NULL;
 
   IF NOT FOUND THEN
-    PERFORM set_config('role', 'authenticated', true);
+    PERFORM set_config('app.bypass_trigger', '', true);
     RAISE EXCEPTION 'User not found'
       USING ERRCODE = 'P0002';
   END IF;
 
-  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config('app.bypass_trigger', '', true);
 
   RETURN json_build_object('id', p_user_id, 'app_role', p_new_role);
 END;
 $$;
 
 COMMENT ON FUNCTION public.update_user_app_role(uuid, text) IS
-  'Admin changes a user app_role. Blocks self-change and last-admin demotion. SECURITY DEFINER with set_config bypass for app_role.';
+  'Admin changes a user app_role. Blocks self-change and last-admin demotion. SECURITY DEFINER with app.bypass_trigger GUC (PG17-safe, ADR-0034).';
 
 REVOKE ALL ON FUNCTION public.update_user_app_role(uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.update_user_app_role(uuid, text) TO authenticated;

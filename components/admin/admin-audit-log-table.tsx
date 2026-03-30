@@ -39,6 +39,7 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { columns } from "@/app/(app)/admin/audit-log/columns";
 import { useAdminAuditLogs, type AuditLogEntry } from "@/lib/hooks/use-admin-audit-logs";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { getActionVariant, getInitials } from "@/lib/admin/utils";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ */
@@ -64,24 +65,13 @@ const ENTITY_TYPE_OPTIONS = [
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
-function getActionVariant(action: string): "default" | "secondary" | "destructive" | "outline" {
-  if (action.endsWith(".created") || action.endsWith(".signup")) return "default";
-  if (action.endsWith(".updated") || action.endsWith(".changed")) return "outline";
-  if (action.endsWith(".deleted") || action.endsWith(".deactivated")) return "destructive";
-  return "secondary";
-}
+const DETAIL_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "full",
+  timeStyle: "medium",
+});
 
 function formatDetailDate(iso: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "full",
-    timeStyle: "medium",
-  }).format(new Date(iso));
-}
-
-function getInitials(firstName: string | null, lastName: string | null): string {
-  const f = firstName?.charAt(0) ?? "";
-  const l = lastName?.charAt(0) ?? "";
-  return (f + l).toUpperCase() || "?";
+  return DETAIL_DATE_FORMATTER.format(new Date(iso));
 }
 
 /* ------------------------------------------------------------------ */
@@ -178,7 +168,17 @@ export function AdminAuditLogTable() {
     (range: DateRange | undefined) => {
       void setFilters({
         "date-from": range?.from ? range.from.toISOString() : null,
-        "date-to": range?.to ? range.to.toISOString() : null,
+        "date-to": range?.to
+          ? new Date(
+              range.to.getFullYear(),
+              range.to.getMonth(),
+              range.to.getDate(),
+              23,
+              59,
+              59,
+              999,
+            ).toISOString()
+          : null,
       });
     },
     [setFilters],
@@ -302,8 +302,17 @@ export function AdminAuditLogTable() {
               table.getRowModel().rows.map((row) => (
                 <TableRow
                   key={row.id}
-                  className="cursor-pointer"
+                  className="hover:bg-accent/50 cursor-pointer"
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`View audit log: ${row.original.action}`}
                   onClick={() => handleRowClick(row.original)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleRowClick(row.original);
+                    }
+                  }}
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
@@ -357,7 +366,7 @@ export function AdminAuditLogTable() {
           </SheetHeader>
 
           {selectedEntry && (
-            <div className="flex flex-col gap-6 p-4">
+            <div className="flex flex-col gap-6">
               {/* Summary fields */}
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">
@@ -380,7 +389,14 @@ export function AdminAuditLogTable() {
                     <div className="flex items-center gap-2">
                       <Avatar className="size-6">
                         {selectedEntry.userAvatarUrl && (
-                          <AvatarImage src={selectedEntry.userAvatarUrl} alt="User" />
+                          <AvatarImage
+                            src={selectedEntry.userAvatarUrl}
+                            alt={
+                              [selectedEntry.userFirstName, selectedEntry.userLastName]
+                                .filter(Boolean)
+                                .join(" ") || "User"
+                            }
+                          />
                         )}
                         <AvatarFallback className="text-xs">
                           {getInitials(selectedEntry.userFirstName, selectedEntry.userLastName)}

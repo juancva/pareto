@@ -4,16 +4,11 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import type { AuditLogEntry } from "@/lib/hooks/use-admin-audit-logs";
+import { getActionVariant, getInitials } from "@/lib/admin/utils";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
-
-function getInitials(firstName: string | null, lastName: string | null): string {
-  const f = firstName?.charAt(0) ?? "";
-  const l = lastName?.charAt(0) ?? "";
-  return (f + l).toUpperCase() || "?";
-}
 
 function formatDateTime(iso: string): string {
   return new Intl.DateTimeFormat("en-US", {
@@ -23,13 +18,6 @@ function formatDateTime(iso: string): string {
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(iso));
-}
-
-function getActionVariant(action: string): "default" | "secondary" | "destructive" | "outline" {
-  if (action.endsWith(".created") || action.endsWith(".signup")) return "default";
-  if (action.endsWith(".updated") || action.endsWith(".changed")) return "outline";
-  if (action.endsWith(".deleted") || action.endsWith(".deactivated")) return "destructive";
-  return "secondary";
 }
 
 function getActionLabel(action: string): string {
@@ -64,7 +52,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
         [entry.userFirstName, entry.userLastName].filter(Boolean).join(" ") || "Unknown";
       return (
         <div className="flex items-center gap-3">
-          <Avatar className="size-7">
+          <Avatar className="size-8">
             {entry.userAvatarUrl && <AvatarImage src={entry.userAvatarUrl} alt={fullName} />}
             <AvatarFallback className="text-xs">
               {getInitials(entry.userFirstName, entry.userLastName)}

@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
+import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
+
 import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -54,19 +56,23 @@ type DialogAction =
 /* ------------------------------------------------------------------ */
 
 export function AdminUsersTable() {
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [filters, setFilters] = useQueryStates(
+    {
+      search: parseAsString.withDefault(""),
+      role: parseAsString,
+      status: parseAsString,
+      page: parseAsInteger.withDefault(1),
+    },
+    { history: "replace" },
+  );
   const [dialog, setDialog] = useState<DialogAction | null>(null);
 
   const { data, isLoading } = useAdminUsers({
-    page,
-    pageSize,
-    search,
-    role: roleFilter,
-    status: statusFilter,
+    page: filters.page,
+    pageSize: 20,
+    search: filters.search,
+    role: filters.role,
+    status: filters.status,
   });
   const updateRole = useUpdateUserRole();
   const deactivate = useDeactivateUser();
@@ -86,7 +92,7 @@ export function AdminUsersTable() {
               toast.success(`Role updated to ${dialog.newRole}`);
               setDialog(null);
             },
-            onError: (err) => toast.error(err.message),
+            onError: () => toast.error("Something went wrong. Please try again."),
           },
         );
         break;
@@ -96,7 +102,7 @@ export function AdminUsersTable() {
             toast.success("User deactivated");
             setDialog(null);
           },
-          onError: (err) => toast.error(err.message),
+          onError: () => toast.error("Something went wrong. Please try again."),
         });
         break;
       case "reactivate":
@@ -105,65 +111,70 @@ export function AdminUsersTable() {
             toast.success("User reactivated");
             setDialog(null);
           },
-          onError: (err) => toast.error(err.message),
+          onError: () => toast.error("Something went wrong. Please try again."),
         });
         break;
     }
   }, [dialog, isPending, updateRole, deactivate, reactivate]);
 
-  /* Build columns with action cell */
-  const columnsWithActions: ColumnDef<AdminUser>[] = baseColumns.map((col) => {
-    if (col.id !== "actions") return col;
-    return {
-      ...col,
-      cell: ({ row }) => {
-        const user = row.original;
-        const targetRole = user.appRole === "admin" ? "standard" : "admin";
-        return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8" aria-label="Row actions">
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() => setDialog({ type: "changeRole", user, newRole: targetRole })}
-              >
-                Change role to {targetRole}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {user.isActive ? (
-                <DropdownMenuItem
-                  className="text-destructive"
-                  onSelect={() => setDialog({ type: "deactivate", user })}
-                >
-                  Deactivate
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem onSelect={() => setDialog({ type: "reactivate", user })}>
-                  Reactivate
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        );
-      },
-    };
-  });
+  /* Build columns with action cell (memoized to avoid column model rebuild on every render) */
+  const columnsWithActions = useMemo<ColumnDef<AdminUser>[]>(
+    () =>
+      baseColumns.map((col) => {
+        if (col.id !== "actions") return col;
+        return {
+          ...col,
+          cell: ({ row }) => {
+            const user = row.original;
+            const targetRole = user.appRole === "admin" ? "standard" : "admin";
+            return (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="size-8" aria-label="Row actions">
+                    <MoreHorizontal className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onSelect={() => setDialog({ type: "changeRole", user, newRole: targetRole })}
+                  >
+                    Change role to {targetRole}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  {user.isActive ? (
+                    <DropdownMenuItem
+                      className="text-destructive"
+                      onSelect={() => setDialog({ type: "deactivate", user })}
+                    >
+                      Deactivate
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem onSelect={() => setDialog({ type: "reactivate", user })}>
+                      Reactivate
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            );
+          },
+        };
+      }),
+    [setDialog],
+  );
 
   const handlePaginationChange = useCallback(
     (pagination: { pageIndex: number; pageSize: number }) => {
-      setPage(pagination.pageIndex + 1);
-      setPageSize(pagination.pageSize);
+      void setFilters({ page: pagination.pageIndex + 1 });
     },
-    [],
+    [setFilters],
   );
 
-  const handleSearchChange = useCallback((value: string) => {
-    setSearch(value);
-    setPage(1);
-  }, []);
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      void setFilters({ search: value || null, page: 1 });
+    },
+    [setFilters],
+  );
 
   /* Dialog description text */
   const dialogTitle = dialog
@@ -187,11 +198,8 @@ export function AdminUsersTable() {
       {/* Filters row */}
       <div className="flex items-center gap-3 pb-4">
         <Select
-          value={roleFilter ?? "all"}
-          onValueChange={(v) => {
-            setRoleFilter(v === "all" ? null : v);
-            setPage(1);
-          }}
+          value={filters.role ?? "all"}
+          onValueChange={(v) => void setFilters({ role: v === "all" ? null : v, page: 1 })}
         >
           <SelectTrigger className="w-36" aria-label="Filter by role">
             <SelectValue placeholder="All roles" />
@@ -204,11 +212,8 @@ export function AdminUsersTable() {
         </Select>
 
         <Select
-          value={statusFilter ?? "all"}
-          onValueChange={(v) => {
-            setStatusFilter(v === "all" ? null : v);
-            setPage(1);
-          }}
+          value={filters.status ?? "all"}
+          onValueChange={(v) => void setFilters({ status: v === "all" ? null : v, page: 1 })}
         >
           <SelectTrigger className="w-40" aria-label="Filter by status">
             <SelectValue placeholder="All statuses" />

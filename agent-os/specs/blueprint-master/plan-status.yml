@@ -758,22 +758,30 @@ phases:
         description: "Component research and mockup for admin pages. Re-verify Phase 9 decisions with /find-ui-components."
       "16B":
         title: "User Management Table"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-30T06:00:00Z"
+        commit: dc17dc1
         agent: builder
         description: "Admin user table with column definitions, row actions, role management. Uses existing DataTable."
       "16C":
         title: "Audit Log Viewer"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-30T07:00:00Z"
+        commit: 76e18e9
         agent: builder
         description: "Audit log table with Sheet detail view, cursor pagination, nuqs filter bar."
       "16D":
         title: "Admin Settings Page"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-30T07:30:00Z"
+        commit: 08546ab
         agent: builder
         description: "Admin settings with Tabs (General+DZ, Auth & Security, System Notifications, Roles & Permissions)."
       "16E":
         title: "Admin UI Tests"
-        status: not-started
+        status: completed
+        completed_at: "2026-03-30T08:00:00Z"
+        commit: 894a0f9
         agent: test-writer
         description: "Unit and integration tests for admin pages."
 

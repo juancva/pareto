@@ -127,7 +127,7 @@ export function useAdminAuditLogs(params: AuditLogParams) {
         pagination: raw.pagination,
       };
     },
-    staleTime: CACHE_TIERS.FRESH,
+    staleTime: CACHE_TIERS.STABLE,
     meta: { errorHandler: reportError },
   });
 }

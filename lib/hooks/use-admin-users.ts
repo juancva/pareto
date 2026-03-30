@@ -109,7 +109,7 @@ function useAdminUsers(params: AdminUsersParams) {
         pages: raw.pages,
       };
     },
-    staleTime: CACHE_TIERS.STABLE,
+    staleTime: CACHE_TIERS.FRESH,
   });
 }
 

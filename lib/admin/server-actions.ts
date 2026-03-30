@@ -24,7 +24,7 @@ export async function logAdminAction(params: LogAdminActionParams): Promise<void
     const userId = data.user?.id ?? null;
 
     if (userId) {
-      void logAudit({
+      await logAudit({
         userId,
         action: params.action,
         entityType: params.entityType,
