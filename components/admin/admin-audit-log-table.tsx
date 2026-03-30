@@ -71,7 +71,9 @@ const DETAIL_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
 });
 
 function formatDetailDate(iso: string): string {
-  return DETAIL_DATE_FORMATTER.format(new Date(iso));
+  const date = new Date(iso);
+  if (isNaN(date.getTime())) return "Unknown date";
+  return DETAIL_DATE_FORMATTER.format(date);
 }
 
 /* ------------------------------------------------------------------ */

@@ -10,14 +10,16 @@ import { getActionVariant, getInitials } from "@/lib/admin/utils";
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
+const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
 function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(iso));
+  return DATE_TIME_FORMATTER.format(new Date(iso));
 }
 
 function getActionLabel(action: string): string {

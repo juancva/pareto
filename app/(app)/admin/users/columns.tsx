@@ -4,19 +4,16 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
+import { getInitials } from "@/lib/admin/utils";
 
-function getInitials(firstName: string | null, lastName: string | null): string {
-  const f = firstName?.charAt(0) ?? "";
-  const l = lastName?.charAt(0) ?? "";
-  return (f + l).toUpperCase() || "?";
-}
+const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
 
 function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(iso));
+  return DATE_FORMATTER.format(new Date(iso));
 }
 
 export const columns: ColumnDef<AdminUser>[] = [

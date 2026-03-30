@@ -171,7 +171,7 @@ export function AdminUsersTable() {
 
   const handleSearchChange = useCallback(
     (value: string) => {
-      void setFilters({ search: value || null, page: 1 });
+      void setFilters({ search: value || null, page: null });
     },
     [setFilters],
   );

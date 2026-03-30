@@ -131,11 +131,14 @@ function useUpdateUserRole() {
       return data as { id: string; app_role: string };
     },
     onSuccess: (_data, variables) => {
+      const cached = queryClient.getQueryData<AdminUsersResponse>(adminKeys.users());
+      const prev = cached?.users.find((u) => u.id === variables.userId);
       queryClient.invalidateQueries({ queryKey: adminKeys.users() });
       void logAdminAction({
         action: AUDIT_ACTIONS.ROLE_CHANGED,
         entityType: ENTITY_TYPES.USER,
         entityId: variables.userId,
+        beforeData: prev ? { app_role: prev.appRole } : undefined,
         afterData: { app_role: variables.newRole },
       });
     },
