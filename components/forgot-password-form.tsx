@@ -13,6 +13,7 @@ import { logAuthEvent } from "@/lib/auth/server-actions";
 import { forgotPasswordSchema, type ForgotPasswordValues } from "@/lib/auth/password-schemas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
 import {
   Form,
@@ -71,6 +72,12 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
               <span className="text-foreground font-medium">{submittedEmail}</span>. Check your
               inbox and follow the link to reset your password.
             </p>
+            <Link
+              href="/login"
+              className="text-muted-foreground hover:text-foreground mt-4 inline-block text-sm underline underline-offset-4"
+            >
+              Back to login
+            </Link>
           </CardContent>
         </Card>
       ) : (
@@ -111,7 +118,14 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
                     </Alert>
                   )}
                   <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-                    {form.formState.isSubmitting ? "Sending..." : "Send reset email"}
+                    {form.formState.isSubmitting ? (
+                      <>
+                        <Spinner className="mr-2" />
+                        Sending...
+                      </>
+                    ) : (
+                      "Send reset email"
+                    )}
                   </Button>
                 </div>
                 <div className="mt-4 text-center text-sm">
