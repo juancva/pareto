@@ -18,7 +18,9 @@ vi.mock("@/lib/supabase/client", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
     auth: {
-      getUser: vi.fn().mockResolvedValue({ data: { user: { id: "test-user-id" } }, error: null }),
+      getClaims: vi
+        .fn()
+        .mockResolvedValue({ data: { claims: { sub: "test-user-id" } }, error: null }),
     },
     channel: vi.fn(() => ({
       on: vi.fn().mockReturnThis(),

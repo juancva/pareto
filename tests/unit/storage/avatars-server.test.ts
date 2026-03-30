@@ -34,7 +34,7 @@ describe("getAvatarSignedUrl", () => {
     const url = await getAvatarSignedUrl("user-123/avatar.webp");
 
     expect(url).toBe("https://cdn.example.com/signed/avatar.webp?token=abc");
-    expect(mockCreateSignedUrl).toHaveBeenCalledWith("user-123/avatar.webp", 300);
+    expect(mockCreateSignedUrl).toHaveBeenCalledWith("user-123/avatar.webp", 3600);
   });
 
   it("returns null and logs error on failure", async () => {

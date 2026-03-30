@@ -7,12 +7,14 @@ import { describe, it, expect } from "vitest";
 import { AUDIT_ACTIONS, ENTITY_TYPES, type AuditAction, type EntityType } from "@/lib/audit/types";
 
 const EXPECTED_ACTION_KEYS = [
+  "PROFILE_CREATED",
+  "PROFILE_UPDATED",
+  "USER_SIGNUP",
   "USER_DEACTIVATED",
   "USER_REACTIVATED",
   "USER_DELETED",
   "ROLE_CHANGED",
   "SETTING_UPDATED",
-  "PROFILE_UPDATED",
   "PASSWORD_CHANGED",
   "EMAIL_CHANGE_REQUESTED",
   "SESSION_REVOKED",

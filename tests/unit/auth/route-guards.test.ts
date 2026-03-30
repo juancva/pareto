@@ -25,6 +25,10 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
+vi.mock("@/lib/logging", () => ({
+  logError: vi.fn(),
+}));
+
 import { requireAuth, requireActiveUser, requireRole } from "@/lib/auth/guards";
 
 const mockRedirect = vi.mocked(redirect);
@@ -78,7 +82,11 @@ describe("requireAuth", () => {
   });
 
   it("returns JWT claims when the user has a valid session", async () => {
-    const mockClaims = { sub: "user-123", email: "carlos.mendez@example.com", role: "authenticated" };
+    const mockClaims = {
+      sub: "user-123",
+      email: "carlos.mendez@example.com",
+      role: "authenticated",
+    };
     mockGetClaims.mockResolvedValueOnce({ data: { claims: mockClaims }, error: null });
 
     const claims = await requireAuth();
