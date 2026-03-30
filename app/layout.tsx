@@ -4,6 +4,7 @@ import { ThemeProvider } from "next-themes";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import "./globals.css";
 
@@ -49,6 +50,7 @@ export default function RootLayout({
               disableTransitionOnChange
             >
               <NuqsAdapter>{children}</NuqsAdapter>
+              <CookieConsentBanner />
               <Toaster richColors closeButton position="bottom-right" />
             </ThemeProvider>
           </QueryProvider>
