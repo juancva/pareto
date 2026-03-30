@@ -215,6 +215,11 @@ files:
     priority: medium
     status: active
     tech: [frontend]
+  - path: decisions/0047-portal-url-structure-nested-routes.md
+    context: "Load when adding new authenticated routes, setting redirect targets, or adding sidebar nav items. ADR 0047: /portal/* URL structure."
+    priority: medium
+    status: active
+    tech: [frontend]
   - path: decisions/0040-shadcn-skills-user-level.md
     context: "Load when evaluating shadcn skill setup, component code generation quality, or design system tooling decisions. ADR 0040: shadcn Skills user-level."
     priority: medium
