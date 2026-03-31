@@ -51,14 +51,21 @@ export function AccountTabs({
         <TabsTrigger value="files">Files</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="profile" className="space-y-6">
-        <ProfileForm
-          initialFirstName={initialFirstName}
-          initialLastName={initialLastName}
-          avatarUrl={avatarUrl}
-          email={email}
-          userId={userId}
-        />
+      <TabsContent value="profile" className="space-y-8">
+        <section aria-labelledby="profile-heading">
+          <h3 id="profile-heading" className="mb-4 text-lg font-semibold">
+            Personal information
+          </h3>
+          <ProfileForm
+            initialFirstName={initialFirstName}
+            initialLastName={initialLastName}
+            avatarUrl={avatarUrl}
+            email={email}
+            userId={userId}
+          />
+        </section>
+
+        <Separator />
 
         <Card className="border-destructive">
           <CardHeader>
