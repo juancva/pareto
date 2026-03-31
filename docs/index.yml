@@ -220,6 +220,11 @@ files:
     priority: medium
     status: active
     tech: [frontend]
+  - path: decisions/0049-cursor-pagination-for-append-only-tables.md
+    context: "Load when implementing pagination on audit logs, event logs, activity feeds, or any append-only table. ADR 0049: CursorPagination vs DataTablePagination."
+    priority: medium
+    status: active
+    tech: [frontend, supabase]
   - path: decisions/0040-shadcn-skills-user-level.md
     context: "Load when evaluating shadcn skill setup, component code generation quality, or design system tooling decisions. ADR 0040: shadcn Skills user-level."
     priority: medium
