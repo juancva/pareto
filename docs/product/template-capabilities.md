@@ -81,15 +81,18 @@ Production-grade database setup.
 
 ## 4. Storage
 
-Avatar storage shipped; private bucket patterns documented.
+Avatar storage and file uploads shipped.
 
 - **`avatars` bucket:** public, 5MB limit, `image/*` MIME types, 4 RLS policies (SELECT/INSERT/UPDATE/DELETE with path-based ownership)
-- **File path pattern:** `{user_id}/avatar.webp` (one file per user, upserted on upload)
-- **Client utilities:** `uploadAvatar()`, `removeAvatar()`, `getAvatarPublicUrl()` in `lib/storage/avatars.ts`
+- **`files` + `temp` buckets:** private buckets for user file uploads. `files` for permanent storage, `temp` for processing pipeline. RLS policies enforce user-scoped access.
+- **`user_files` table:** metadata tracking for uploaded files (name, size, MIME type, bucket path, organization-scoped). Soft deletes, audit fields, RLS.
+- **File upload UI:** `FileUploadButton` component with drag-and-drop, progress indicator, file type/size validation. `useFileUpload` hook manages upload lifecycle via Server Actions.
+- **File upload Server Actions:** `uploadFileAction`, `deleteFileAction` in `lib/storage/file-actions.ts` with auth guards, MIME validation, and `logAudit()` on every operation.
+- **Avatar utilities:** `uploadAvatar()`, `removeAvatar()`, `getAvatarPublicUrl()` in `lib/storage/avatars.ts`
 - **Magic bytes MIME validation:** client-side file header verification (JPEG, PNG, WebP RIFF+WEBP, GIF) before compression; rejects non-image files regardless of extension
 - **Two-layer image optimization:** client-side WebP compression via `browser-image-compression` + server-side transforms via Supabase (Pro Plan+)
 - **Storage standard:** bucket strategy (public/private), signed URLs for private files, resumable uploads (TUS) for large files, RLS patterns for `storage.objects` (see `agent-os/standards/supabase/storage-and-images.md`)
-- Files: `supabase/migrations/20260316045508_avatar_storage.sql`, `lib/storage/avatars.ts`
+- Files: `supabase/migrations/`, `lib/storage/`, `components/file-upload/`, `lib/hooks/use-file-upload.ts`
 
 ## 5. Email Infrastructure
 
@@ -170,7 +173,7 @@ Production-grade security applied from the start.
 
 Consistent, theme-aware design system.
 
-- **shadcn/ui component library** (`radix-vega` preset, OKLCH format): 28 primitives pre-installed (buttons, forms, dialogs, tables, cards, dropdowns, toasts, selects, input-group, and more). Verify: `components/ui/*.tsx`
+- **shadcn/ui component library** (`radix-vega` preset, OKLCH format): 40 primitives pre-installed (alert, alert-dialog, avatar, badge, breadcrumb, button, calendar, card, chart, checkbox, command, dialog, drawer, dropdown-menu, empty, field, form, input-group, input, label, pagination, popover, progress, radio-group, scroll-area, select, separator, sheet, sidebar, skeleton, slider, sonner, spinner, switch, table, tabs, textarea, toggle-group, toggle, tooltip). Verify: `components/ui/*.tsx`
 - **Neutral palette by default:** achromatic grayscale OKLCH tokens (stone base color), no brand colors baked in. Fork and replace values in `globals.css`. Preset code for forks: `b1Z5tkzpI` (blue accent default), `bIkeymG` (neutral gray alternative).
 - **Semantic design tokens only:** `bg-background`, `text-foreground`, `border-border`. No hardcoded colors anywhere
 - **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; customization lives in `globals.css` via `@theme inline {}`)
@@ -178,7 +181,7 @@ Consistent, theme-aware design system.
 - **Blueprint-built components:**
   - `UserAvatar`: Radix Avatar with 5-level initials fallback cascade, no flash bug
   - `ErrorState`: reusable error display with icon, title, description, and retry action
-  - `DataTable`: generic server-side-ready table with sub-components (`DataTablePagination`, `DataTableToolbar`, `DataTableSkeleton`), sorting, filtering, row selection, column visibility, and empty state (ADR-0023)
+  - `DataTable`: generic server-side-ready table with sub-components (`DataTablePagination`, `DataTableToolbar`, `DataTableSkeleton`), sorting, filtering, row selection, column visibility, and empty state (ADR-0023). Two pagination strategies: offset (`DataTablePagination` with rows-per-page, page count, and "Showing X-Y of Z") for bounded tables, cursor (`CursorPagination` with Previous/Next and "Showing X results") for append-only tables (ADR-0049)
   - `AccountPageSkeleton`: loading skeleton for account settings page
   - Toast notifications via Sonner
 - Files: `components/ui/`, `components/`, `app/globals.css`
@@ -188,7 +191,7 @@ Consistent, theme-aware design system.
 Tests that run, not just a framework installed.
 
 - **Vitest + React Testing Library** configured and passing
-- **8 test files, 130+ tests** covering: auth guards, logging functions, RPC calls, avatar storage, utility functions, email utility (dev fallback, error handling), notification hooks (query keys, RPC contracts, optimistic mutations), admin RPC contracts (deactivate/reactivate/get_admin_users). Verify: `tests/**/*.test.{ts,tsx}`
+- **28 test files, 310+ tests** covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout), admin (RPCs, users hook, audit logs hook), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), storage (avatars client/server, file actions), utilities (cn, initials). Verify: `tests/**/*.test.{ts,tsx}`
 - **Test patterns** ready to extend: factory helpers, mocking strategy (mock external boundaries, not internal logic), colocated tests
 - **Progressive testing strategy (ADR-0019):** P0 (unit, auth/payments) in Phase 1, P1 (integration) in Phase 2, P2 (E2E with Playwright) in Phase 3
 - Files: `tests/unit/`, `vitest.config.ts`
@@ -213,7 +216,7 @@ Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **45 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
+- **49 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation
@@ -225,7 +228,7 @@ Documentation-as-Context designed for AI consumption.
 
 Cross-project conventions that enforce consistency.
 
-- **~133 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
+- **~139 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
   - **database (~18):** audit fields, naming, migrations, soft deletes, primary keys, function security, triggers, pagination, validation
   - **frontend (~28):** accessibility, async UI states, forms, responsive design, SEO, state management, component patterns, dark mode, design-first workflow
   - **global (~35):** code quality, testing strategy, git workflow, error handling, logging, security, deployment, documentation structure
@@ -261,7 +264,7 @@ Modular feature system and established patterns.
 - **Error handling:** user-friendly messages for auth, loading/error/empty states for every async operation
 - **Auth guards:** composable guards for JWT check, active user, role-based access
 - **Feature flags:** client (`PostHogFeatureFlag`) + server (`isFeatureEnabled()`) via PostHog (opt-in)
-- **12 React Query hooks:** `useProfile`, `useUpdateProfile`, `useUpdateOrganizationName`, `useAppSettings`, `usePublicAppSettings`, `useUpsertAppSetting`, `useNotifications`, `useUnreadCount`, `useMarkRead`, `useMarkAllRead` + 2 Realtime hooks (`useRealtimeAppSettings`, `useRealtimeNotifications`) with optimistic updates, cache invalidation, `CACHE_TIERS` stale-time presets, and query key factories
+- **14 React Query hooks:** `useProfile`, `useUpdateProfile`, `useUpdateOrganizationName`, `useAppSettings`, `usePublicAppSettings`, `useUpsertAppSetting`, `useNotifications`, `useUnreadCount`, `useMarkRead`, `useMarkAllRead`, `useFileUpload`, `useAdminUsers` (+ mutations), `useAdminAuditLogs` + 2 Realtime hooks (`useRealtimeAppSettings`, `useRealtimeNotifications`) with optimistic updates, cache invalidation, `CACHE_TIERS` stale-time presets, and query key factories
 - **Path aliases:** always `@/` (never relative `../`)
 - **Named exports:** all components use named exports (no `export default`)
 - Files: `features/`, `lib/hooks/`, `lib/auth/`

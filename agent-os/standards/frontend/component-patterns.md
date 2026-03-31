@@ -63,7 +63,9 @@ export function ThemeIcon() {
   const [mounted, setMounted] = useState(false);
   const { theme } = useTheme();
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   if (!mounted) return null; // render nothing on server
 
   return theme === "dark" ? <Moon /> : <Sun />;
@@ -72,13 +74,13 @@ export function ThemeIcon() {
 
 ## When to split a component
 
-| Signal | Action |
-|--------|--------|
-| Component > 150 lines | Split into smaller pieces |
-| > 3 responsibilities (fetch + transform + render + validate) | Extract hooks/sub-components |
-| Same UI pattern used 3+ places | Extract reusable component |
-| Same UI pattern used 2 places | Flag and ask (extract if clearly universal) |
-| > 5 primitive props | Group into object prop or compose |
+| Signal                                                       | Action                                      |
+| ------------------------------------------------------------ | ------------------------------------------- |
+| Component > 150 lines                                        | Split into smaller pieces                   |
+| > 3 responsibilities (fetch + transform + render + validate) | Extract hooks/sub-components                |
+| Same UI pattern used 3+ places                               | Extract reusable component                  |
+| Same UI pattern used 2 places                                | Flag and ask (extract if clearly universal) |
+| > 5 primitive props                                          | Group into object prop or compose           |
 
 **Template/boilerplate exception:** In boilerplate projects, extract at 2 occurrences when the pattern is clearly universal (error states, loading states, empty states). Templates serve as foundations; downstream forks multiply every pattern.
 
@@ -104,6 +106,34 @@ export function ThemeIcon() {
 
 - Prop drilling OK for 1-2 levels
 - At 3+ levels → use Context, composition, or restructure
+
+## Margin-Free Components
+
+Reusable components must not set their own external spacing. No `mt-*`, `mb-*`, `pt-*`, or `pb-*` on the component root. The parent composition wrapper controls gaps.
+
+```tsx
+// BAD — component owns external spacing; breaks when placed in a different context
+export function AuditLogPagination() {
+  return <nav className="flex items-center pt-4 ...">...</nav>;
+}
+
+// GOOD — margin-free; parent controls the gap
+export function AuditLogPagination() {
+  return <nav className="flex items-center ...">...</nav>;
+}
+
+// Parent uses a composition wrapper (Stack pattern)
+<div className="flex flex-col gap-4">
+  <div className="rounded-md border">
+    <Table />
+  </div>
+  <AuditLogPagination />
+</div>;
+```
+
+This is the same principle shadcn/ui follows. Applies to: pagination components, cards, form sections, banners, toolbars, any component used in multiple layouts.
+
+**Allowed internal spacing:** padding INSIDE the component (e.g., `p-4` on a Card's content area, `px-2` on a nav) is fine. Only top/bottom external spacing is forbidden on the root element.
 
 ## Rules
 

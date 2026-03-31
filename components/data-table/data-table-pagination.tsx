@@ -15,6 +15,8 @@ interface DataTablePaginationProps<TData> {
   table: Table<TData>;
   /** Total page count for server-side pagination. Falls back to client-side when omitted. */
   pageCount?: number;
+  /** Total row count across all pages (server-side). Enables "Showing X-Y of Z" label. */
+  totalCount?: number;
   /** Callback for server-side pagination state changes. */
   onPaginationChange?: (pagination: { pageIndex: number; pageSize: number }) => void;
 }
@@ -22,6 +24,7 @@ interface DataTablePaginationProps<TData> {
 export function DataTablePagination<TData>({
   table,
   pageCount,
+  totalCount,
   onPaginationChange,
 }: DataTablePaginationProps<TData>) {
   const isServerSide = pageCount !== undefined && onPaginationChange !== undefined;
@@ -53,20 +56,26 @@ export function DataTablePagination<TData>({
   }
 
   return (
-    <nav aria-label="Pagination" className="flex items-center justify-between px-2 py-4">
+    <nav aria-label="Pagination" className="flex items-center justify-between px-2">
       <div className="text-muted-foreground text-sm">
-        {selectedRowCount > 0 && (
+        {selectedRowCount > 0 ? (
           <span>
             {selectedRowCount} of {totalRowCount} row(s) selected
           </span>
-        )}
+        ) : totalCount !== undefined ? (
+          <span>
+            {totalCount === 0
+              ? "No results"
+              : `Showing ${pageIndex * pageSize + 1}-${Math.min((pageIndex + 1) * pageSize, totalCount)} of ${totalCount}`}
+          </span>
+        ) : null}
       </div>
 
       <div className="flex items-center gap-6 lg:gap-8">
         <div className="flex items-center gap-2">
           <p className="text-sm font-medium">Rows per page</p>
           <Select value={`${pageSize}`} onValueChange={handlePageSizeChange}>
-            <SelectTrigger className="h-8 min-h-11 w-[70px]" aria-label="Rows per page">
+            <SelectTrigger className="h-8 w-[70px]" aria-label="Rows per page">
               <SelectValue placeholder={`${pageSize}`} />
             </SelectTrigger>
             <SelectContent side="top">

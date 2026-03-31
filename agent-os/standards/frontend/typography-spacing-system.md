@@ -4,18 +4,18 @@ Consistent font sizes, weights, and spacing across the entire app.
 
 ## Element → Size/Weight/Color
 
-| Element | Size | Weight | Color |
-|---------|------|--------|-------|
-| Page heading | `text-2xl md:text-3xl` | `font-bold` | `text-foreground` |
-| Section heading | `text-xl` | `font-semibold` | `text-foreground` |
-| Card title | `text-lg` | `font-semibold` | `text-foreground` |
-| Body text | `text-base` | `font-normal` | `text-foreground` |
-| Secondary/helper | `text-sm` | `font-normal` | `text-muted-foreground` |
-| Timestamp/meta | `text-xs` | `font-normal` | `text-muted-foreground` |
-| Badge | `text-xs` | `font-medium` | varies |
-| Button | `text-sm` | `font-medium` | `text-primary-foreground` |
-| Input | `text-sm` | `font-normal` | `text-foreground` |
-| Error message | `text-sm` | `font-normal` | `text-destructive` |
+| Element          | Size                   | Weight          | Color                     |
+| ---------------- | ---------------------- | --------------- | ------------------------- |
+| Page heading     | `text-2xl md:text-3xl` | `font-bold`     | `text-foreground`         |
+| Section heading  | `text-xl`              | `font-semibold` | `text-foreground`         |
+| Card title       | `text-lg`              | `font-semibold` | `text-foreground`         |
+| Body text        | `text-base`            | `font-normal`   | `text-foreground`         |
+| Secondary/helper | `text-sm`              | `font-normal`   | `text-muted-foreground`   |
+| Timestamp/meta   | `text-xs`              | `font-normal`   | `text-muted-foreground`   |
+| Badge            | `text-xs`              | `font-medium`   | varies                    |
+| Button           | `text-sm`              | `font-medium`   | `text-primary-foreground` |
+| Input            | `text-sm`              | `font-normal`   | `text-foreground`         |
+| Error message    | `text-sm`              | `font-normal`   | `text-destructive`        |
 
 ## Component Spacing Reference
 
@@ -30,15 +30,21 @@ Button gap:         gap-2 (8px) between buttons in a group
 Icon + text:        gap-2 (8px) inline spacing
 ```
 
+## Page Layout
+
+Use `PageShell` (`components/page-shell.tsx`) for pages with title + description + separator. Full spacing scale and page layout tokens documented in `spacing-scale.md`.
+
+Key page layout values: `px-4 py-6 lg:px-6 lg:py-8` (page padding), `gap-6` (header to content), `space-y-8` (sections with separator), `gap-6` (tab bar to content override).
+
 ## Anti-Patterns
 
-| Pattern | Problem | Fix |
-|---------|---------|-----|
-| `text-[15px]` arbitrary size | Breaks type scale | Use nearest Tailwind size |
-| `font-light` (300) | Hard to read on screens | Use `font-normal` minimum |
-| Random spacing | No visual rhythm | Use `space-y-` system |
-| Missing `text-muted-foreground` | Secondary text same as primary | Differentiate hierarchy |
-| Inconsistent card padding | Some p-4, some p-8 | Pick p-4 or p-6, be consistent |
+| Pattern                         | Problem                        | Fix                            |
+| ------------------------------- | ------------------------------ | ------------------------------ |
+| `text-[15px]` arbitrary size    | Breaks type scale              | Use nearest Tailwind size      |
+| `font-light` (300)              | Hard to read on screens        | Use `font-normal` minimum      |
+| Random spacing                  | No visual rhythm               | Use `space-y-` system          |
+| Missing `text-muted-foreground` | Secondary text same as primary | Differentiate hierarchy        |
+| Inconsistent card padding       | Some p-4, some p-8             | Pick p-4 or p-6, be consistent |
 
 ## Rules
 

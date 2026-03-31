@@ -84,6 +84,13 @@ Flag in new code:
 
 **Allowed:** `space-y-4`+ for page sections. `PageShell` already handles outer padding for standard pages.
 
+Additionally flag:
+
+- An inline `<nav>` with Previous/Next pagination buttons rendered directly in a page or table component instead of using `CursorPagination` or `DataTablePagination`
+- **Margin-free components violation:** any reusable component exported from `components/` with `mt-*`, `mb-*`, `pt-*`, or `pb-*` on its root element (external spacing belongs to the parent composition wrapper, not the component itself). Standard: `frontend/component-patterns` (Margin-Free Components).
+- A table (`rounded-md border`) and pagination component rendered as siblings without a `flex flex-col gap-4` wrapper grouping them
+- A pagination `<nav>` with `pt-4` or `py-4` on it (anti-pattern: `pt-4` was the old approach before the margin-free pattern was adopted)
+
 Note: Arbitrary spacing values (`p-[13px]`) are already caught by Check 2.
 
 ### 7. Tab spacing override (settings-style pages only)

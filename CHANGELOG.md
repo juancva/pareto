@@ -12,6 +12,19 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- Admin pagination consistency: created `CursorPagination` component (`components/data-table/cursor-pagination.tsx`) for cursor-based tables (Audit Log). Both `DataTablePagination` and `CursorPagination` now share the same `<nav>` wrapper structure with results count on the left ("Showing X-Y of Z" / "No results" for offset, "Showing X results" / "No results" for cursor) and optional "Rows per page" selector. `CursorPagination` accepts `pageSize` + `onPageSizeChange` props; Audit Log stores `page-size` in URL state via nuqs. Added ADR-0049 (cursor pagination for append-only tables). Added `totalCount` prop to `DataTable`/`DataTablePagination` for offset result display. Updated standards: `admin-ui-patterns.md` (pagination components + column width constraints), `spacing-scale.md` (pagination anti-patterns), `design-system-enforcement.md` (auto-flag inline nav and `py-4` on pagination).
+
+### Fixed
+
+- Pagination components (`DataTablePagination`, `CursorPagination`): removed `pt-4` internal spacing; parent wrapper now controls gap via `flex flex-col gap-4` (margin-free component pattern). Fixed inconsistency where Audit Log table + pagination were siblings without a wrapper while Users had one via DataTable.
+- `DataTablePagination`: removed `min-h-11` from pagination select (was forcing visual height to 44px, breaking density).
+- Admin Users + Audit Log table User columns: added `min-w-0` + `truncate` to prevent long names/emails from expanding column widths unexpectedly.
+- Actions column header: changed `header: ""` to `header: () => <span className="sr-only">Actions</span>` for screen reader accessibility.
+
+### Added
+
+- Spacing system standardization: extracted `PageShell` component (`components/page-shell.tsx`) for all `app/(app)/` pages with title+description+Separator pattern. Fixed double padding (removed `p-4 lg:p-6` from layout `<main>`). Unified Users toolbar (search + filters same row, `flex flex-wrap gap-3`). Fixed Tabs tab-to-content gap (`className="gap-6"` on Account tabs). Added `agent-os/standards/frontend/spacing-scale.md` (8px grid reference). Updated `design-system-enforcement.md` with checks 6 and 7 (spacing scale violations, tab spacing override).
+
 - Unit test suite expanded to 28 files, 300+ tests (up from 6 files, 78 tests): added P0 tests for auth security gaps (callback route, confirm route, logout, password schemas, redirect validation, server actions, password validation), P1 tests for business logic (consent, error mapping, all 4 admin/profile/settings hooks, create-notification, observability facade, server-side avatar signed URL, file-actions Server Actions), and P2 tests for utilities (audit constants, observability environment detection, cn() class merger). Fixed 5 pre-existing broken test files. Added 5 agent-os standards extracted from memory (nextjs-not-found-route-groups, radix-portal-gotchas, turbopack-cache-gotchas, worktree-safety, reactquery-devtools-production-gating).
 
 ### Changed

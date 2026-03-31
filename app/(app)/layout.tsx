@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <AppSidebar user={navUser} appRole={profile.app_role} />
         <SidebarInset>
           <SiteHeader />
-          <main id="main-content" className="flex-1 p-4 lg:p-6">
+          <main id="main-content" className="flex-1">
             {children}
           </main>
         </SidebarInset>

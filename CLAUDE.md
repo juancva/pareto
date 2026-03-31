@@ -107,7 +107,7 @@ Auth forms: client components (`useState` + `createClient()` from `lib/supabase/
 
 **Search order:** shadcn/ui (radix-vega, OKLCH) > Supabase UI > Vercel AI Elements > AI SDK hooks > Magic UI > Custom (last resort, ask first). Install via CLI, never copy-paste. `components/ui/` read-only. For forks: `pnpm dlx shadcn@latest init --preset b1Z5tkzpI` (blue) or `bIkeymG` (neutral). COSS UI incompatible (Base UI, not Radix; ADR-0036).
 
-**Rules:** Semantic tokens only. Design-first workflow enforced by `~/.claude/rules/design-first-workflow.md`. Sidebar for global nav, Tabs for section nav, sub-items for data lists only. Full reference: `~/.claude/docs/design-system-ecosystem.md`.
+**Rules:** Semantic tokens only. Design-first workflow enforced by `~/.claude/rules/design-first-workflow.md`. Sidebar for global nav, Tabs for section nav, sub-items for data lists only. Full reference: `~/.claude/docs/design-system-ecosystem.md`. **Spacing:** 8px grid, `PageShell` for page layout. Standard: `frontend/spacing-scale`.
 
 ## Key Conventions
 

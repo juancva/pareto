@@ -54,17 +54,17 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
       const fullName =
         [entry.userFirstName, entry.userLastName].filter(Boolean).join(" ") || "Unknown";
       return (
-        <div className="flex items-center gap-3">
-          <Avatar className="size-8">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar className="size-8 shrink-0">
             {entry.userAvatarUrl && <AvatarImage src={entry.userAvatarUrl} alt={fullName} />}
             <AvatarFallback className="text-xs">
               {getInitials(entry.userFirstName, entry.userLastName)}
             </AvatarFallback>
           </Avatar>
-          <div className="flex flex-col">
-            <span className="text-sm font-medium">{fullName}</span>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-sm font-medium">{fullName}</span>
             {entry.userEmail && (
-              <span className="text-muted-foreground text-xs">{entry.userEmail}</span>
+              <span className="text-muted-foreground truncate text-xs">{entry.userEmail}</span>
             )}
           </div>
         </div>

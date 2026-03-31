@@ -36,6 +36,7 @@ export function AccountTabs({
 
   return (
     <Tabs
+      className="gap-6"
       value={tab}
       onValueChange={(value) => {
         if ((ACCOUNT_TABS as readonly string[]).includes(value)) {
@@ -72,7 +73,7 @@ export function AccountTabs({
         </Card>
       </TabsContent>
 
-      <TabsContent value="security" className="space-y-6">
+      <TabsContent value="security" className="space-y-8">
         <section aria-labelledby="password-heading">
           <h3 id="password-heading" className="mb-4 text-lg font-semibold">
             Password

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { getAvatarSignedUrl } from "@/lib/storage/avatars-server";
-import { Separator } from "@/components/ui/separator";
 import { AccountPageSkeleton } from "@/components/account/account-page-skeleton";
 import { AccountTabs } from "@/components/account/account-tabs";
+import { PageShell } from "@/components/page-shell";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -26,19 +26,14 @@ async function AccountContent() {
 
 export default function AccountPage() {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-8">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Account</h1>
-        <p className="text-muted-foreground mt-1">
-          Manage your profile, security, and account settings.
-        </p>
-      </div>
-
-      <Separator />
-
+    <PageShell
+      title="Account"
+      description="Manage your profile, security, and account settings."
+      maxWidth="2xl"
+    >
       <Suspense fallback={<AccountPageSkeleton />}>
         <AccountContent />
       </Suspense>
-    </div>
+    </PageShell>
   );
 }

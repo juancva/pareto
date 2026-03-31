@@ -28,7 +28,7 @@ Consistent spacing across the entire app using an 8px-grid base aligned with the
 | Label + input + error                  | `gap-2`                       | Tight group within a field                  |
 | Card padding                           | `p-6` standard, `p-4` compact | Compact for nested or info-only cards       |
 | Toolbar items                          | `gap-3`                       | Search, filters, action buttons in a row    |
-| Table pagination                       | `pt-4`                        | Space above pagination row                  |
+| Table + pagination wrapper             | `flex flex-col gap-4`         | Groups table and pagination as a unit       |
 
 ## PageShell Component
 
@@ -65,16 +65,16 @@ Search + filters on the same row with responsive wrapping:
 
 Three density tiers aligned with IBM Carbon and Radix Themes conventions. Default: `md` for standard pages, `sm` for data-dense admin tables and pagination controls.
 
-| Component                   | Compact (sm)   | Default (md)   | Spacious (lg)   |
-| --------------------------- | -------------- | -------------- | --------------- |
-| Table row height            | `h-10` (40px)  | `h-12` (48px)  | `h-14` (56px)   |
-| Table cell padding          | `px-3 py-2`    | `px-4 py-3`    | `px-4 py-4`     |
-| Dropdown menu item          | `h-8` (32px)   | `h-9` (36px)   | `h-10` (40px)   |
-| Select trigger (in toolbar) | `h-8` (32px)   | `h-9` (36px)   | `h-10` (40px)   |
-| Sidebar nav item            | `h-8` (32px)   | `h-9` (36px)   | `h-10` (40px)   |
-| Pagination select           | `h-8 min-h-11` | `h-9 min-h-11` | `h-10 min-h-11` |
+| Component                   | Compact (sm)  | Default (md)  | Spacious (lg) |
+| --------------------------- | ------------- | ------------- | ------------- |
+| Table row height            | `h-10` (40px) | `h-12` (48px) | `h-14` (56px) |
+| Table cell padding          | `px-3 py-2`   | `px-4 py-3`   | `px-4 py-4`   |
+| Dropdown menu item          | `h-8` (32px)  | `h-9` (36px)  | `h-10` (40px) |
+| Select trigger (in toolbar) | `h-8` (32px)  | `h-9` (36px)  | `h-10` (40px) |
+| Sidebar nav item            | `h-8` (32px)  | `h-9` (36px)  | `h-10` (40px) |
+| Pagination select           | `h-8`         | `h-9`         | `h-10`        |
 
-Note: `min-h-11` (44px) on touch-interactive controls ensures WCAG 2.5.8 touch target compliance regardless of visual density.
+Note: `min-h-11` (44px) on standalone touch-interactive controls ensures WCAG 2.5.8 touch target compliance. Pagination selects are exempt because the parent `<nav>` row already provides sufficient touch area.
 
 ## Overlay/Modal Spacing
 
@@ -152,6 +152,38 @@ This applies to: cookie banners, notification toasts, inline alerts, and any com
 | Tabs default `gap-2` for settings pages                | 8px is too tight for section content          | Override with `className="gap-6"`                             |
 | Adding domain-specific filters to generic DataTable    | Breaks reusability                            | Compose toolbar externally, pass data via props               |
 | `<Card>` with only `<CardContent>` (no `<CardHeader>`) | Double vertical padding from Card root `py-6` | Add `py-0` to Card, let CardContent `p-4` control all padding |
+| `pt-4` or `py-4` on pagination `<nav>`                 | Component owns external spacing (fragile)     | Remove; parent wrapper uses `flex flex-col gap-4`             |
+| Inline `<nav>` with Previous/Next in a page component  | Inconsistent pagination across pages          | Use `CursorPagination` or `DataTablePagination` component     |
+
+## Margin-Free Components
+
+**Reusable components never set their own external spacing.** No `mt-*`, `mb-*`, `pt-*`, or `pb-*` on a component's root element. The parent controls the gap between its children via `gap-*` or `space-y-*`.
+
+This is the same principle shadcn/ui follows: none of its components have margin on their root.
+
+```tsx
+// BAD — component owns its external spacing; breaks when reused in a different context
+export function PaginationNav() {
+  return <nav className="pt-4 ...">...</nav>; // pt-4 is external spacing
+}
+
+// GOOD — margin-free component; parent controls the gap
+export function PaginationNav() {
+  return <nav className="...">...</nav>; // no top/bottom spacing
+}
+
+// GOOD — parent composition wrapper controls spacing between siblings
+<div className="flex flex-col gap-4">
+  <div className="rounded-md border">
+    <Table />
+  </div>
+  <PaginationNav />
+</div>;
+```
+
+This applies to ALL reusable components: pagination, cards, forms, banners, toolbars, modals — anything that could be placed in multiple contexts. The wrapper (`flex flex-col gap-*`) is the correct tool for spacing between siblings.
+
+The term for the grouping div is **composition wrapper** or **Stack** (in some design systems).
 
 ## Rules
 

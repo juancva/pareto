@@ -140,6 +140,7 @@ export function AdminSettingsTabs() {
 
   return (
     <Tabs
+      className="gap-6"
       value={tab}
       onValueChange={(value) => {
         if ((ADMIN_SETTINGS_TABS as readonly string[]).includes(value)) {

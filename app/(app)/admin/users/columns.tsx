@@ -24,16 +24,16 @@ export const columns: ColumnDef<AdminUser>[] = [
       const user = row.original;
       const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ") || "Unnamed";
       return (
-        <div className="flex items-center gap-3">
-          <Avatar className="size-8">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar className="size-8 shrink-0">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={fullName} />}
             <AvatarFallback className="text-xs">
               {getInitials(user.firstName, user.lastName)}
             </AvatarFallback>
           </Avatar>
-          <div className="flex flex-col">
-            <span className="text-sm font-medium">{fullName}</span>
-            <span className="text-muted-foreground text-xs">{user.email}</span>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-sm font-medium">{fullName}</span>
+            <span className="text-muted-foreground truncate text-xs">{user.email}</span>
           </div>
         </div>
       );
@@ -71,7 +71,7 @@ export const columns: ColumnDef<AdminUser>[] = [
   },
   {
     id: "actions",
-    header: "",
+    header: () => <span className="sr-only">Actions</span>,
     cell: () => null, // Rendered by parent component via meta
     enableHiding: false,
   },

@@ -55,12 +55,13 @@ Installed via `npx shadcn@latest add <component>`. Do not hand-edit these files.
 
 Reusable DataTable built on `@tanstack/react-table`. All features opt-in via props. Server-side pagination, sorting, and filtering ready.
 
-| Component           | File                                              | Type   | Description                                                                                                                                                                                         |
-| ------------------- | ------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DataTable           | `components/data-table/data-table.tsx`            | Client | Generic data table with sortable columns, row selection, column visibility, global filter, loading skeleton, and empty state. Accepts server-side callbacks for pagination, sorting, and filtering. |
-| DataTablePagination | `components/data-table/data-table-pagination.tsx` | Client | Pagination controls with Previous/Next buttons and rows-per-page select. Uses `<Button>` (not `<a>` tags).                                                                                          |
-| DataTableToolbar    | `components/data-table/data-table-toolbar.tsx`    | Client | Global filter input (debounced 300ms) and column visibility dropdown. Delegates to server when `onGlobalFilterChange` is provided.                                                                  |
-| DataTableSkeleton   | `components/data-table/data-table-skeleton.tsx`   | Server | Loading skeleton matching table structure with configurable column and row count.                                                                                                                   |
+| Component           | File                                              | Type   | Description                                                                                                                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DataTable           | `components/data-table/data-table.tsx`            | Client | Generic data table with sortable columns, row selection, column visibility, global filter, loading skeleton, and empty state. Accepts server-side callbacks for pagination, sorting, and filtering.                                                                             |
+| DataTablePagination | `components/data-table/data-table-pagination.tsx` | Client | Offset pagination controls: rows-per-page select, "Page X of Y", Previous/Next, "Showing X-Y of Z" count (when `totalCount` provided). Use for tables with a known total row count.                                                                                             |
+| CursorPagination    | `components/data-table/cursor-pagination.tsx`     | Client | Cursor pagination controls: Previous/Next, "Showing X results" / "No results" count (when `currentCount` provided), optional "Rows per page" selector (when `pageSize` + `onPageSizeChange` provided). Use for append-only tables (Audit Log) where total count is unavailable. |
+| DataTableToolbar    | `components/data-table/data-table-toolbar.tsx`    | Client | Global filter input (debounced 300ms) and column visibility dropdown. Delegates to server when `onGlobalFilterChange` is provided.                                                                                                                                              |
+| DataTableSkeleton   | `components/data-table/data-table-skeleton.tsx`   | Server | Loading skeleton matching table structure with configurable column and row count.                                                                                                                                                                                               |
 
 ## Composite UI Components (custom)
 
@@ -148,9 +149,10 @@ Components that make up the authenticated app shell (sidebar layout). Live in `c
 
 ## Layout Components
 
-| Component     | File                            | Type   | Description                                |
-| ------------- | ------------------------------- | ------ | ------------------------------------------ |
-| ThemeSwitcher | `components/theme-switcher.tsx` | Client | Dark/light mode toggle using `next-themes` |
+| Component     | File                            | Type   | Description                                                                                                                                                                                                                                                             |
+| ------------- | ------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ThemeSwitcher | `components/theme-switcher.tsx` | Client | Dark/light mode toggle using `next-themes`                                                                                                                                                                                                                              |
+| PageShell     | `components/page-shell.tsx`     | Server | Reusable page wrapper handling outer padding, max-width, h1 title, description, and Separator. Accepts `title`, `description`, `maxWidth` ("2xl" \| "5xl"), and `children`. Use for all `app/(app)/` pages that follow the standard title+description+separator layout. |
 
 ## Related Standards
 

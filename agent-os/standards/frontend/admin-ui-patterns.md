@@ -85,3 +85,53 @@ Every React Query hook usage in admin tables MUST handle `isError` state with us
 3. **Empty**: guidance message (e.g., "No users match your filters")
 
 Not handling `isError` is a bug, not a nice-to-have.
+
+## Toolbar Layout
+
+Admin table pages combine search and filters in a single row above the data table.
+
+```tsx
+<div className="flex flex-wrap items-center gap-3 pb-4">
+  <SearchInput onChange={handleSearch} />
+  <Select ...>Filter A</Select>
+  <Select ...>Filter B</Select>
+</div>
+```
+
+- Search input comes first (primary action, most frequent use)
+- Filter dropdowns follow after search
+- `flex-wrap gap-3` stacks on narrow viewports naturally
+- Domain-specific filters are composed externally in the page/table component, NOT inside the generic DataTable or DataTableToolbar
+- Debounce search input (300ms) before triggering server-side filtering
+- See `spacing-scale.md` for full toolbar spacing tokens
+
+## Pagination Components
+
+Two pagination components exist. Choose based on the backend pagination strategy:
+
+| Component             | File                                              | When to use                                                                                              |
+| --------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `DataTablePagination` | `components/data-table/data-table-pagination.tsx` | Offset pagination: "Rows per page" + "Page X of Y" + Previous/Next                                       |
+| `CursorPagination`    | `components/data-table/cursor-pagination.tsx`     | Cursor pagination: Previous/Next + optional "Rows per page" selector (append-only tables like Audit Log) |
+
+Both are margin-free components (no external spacing). The PARENT wraps table + pagination in `<div className="flex flex-col gap-4">` to control spacing. `DataTable` does this automatically; custom table layouts must add the wrapper manually.
+
+`CursorPagination` accepts optional `pageSize` + `onPageSizeChange` props to show a "Rows per page" selector (matching `DataTablePagination` visually). Pass these props when the page size should be user-configurable and stored in URL state (e.g., `?page-size=20` via nuqs).
+
+**Never** inline a custom `<nav>` with Previous/Next buttons in a page component. Always use one of the two components above.
+
+## Column Width Constraints
+
+All admin table columns with text content (names, emails, entity IDs) must use `min-w-0` + `truncate` on flex containers to prevent columns from expanding beyond intended width.
+
+```tsx
+<div className="flex min-w-0 items-center gap-3">
+  <Avatar className="size-8 shrink-0">...</Avatar>
+  <div className="flex min-w-0 flex-col">
+    <span className="truncate text-sm font-medium">{name}</span>
+    <span className="text-muted-foreground truncate text-xs">{email}</span>
+  </div>
+</div>
+```
+
+Action columns should use `header: () => <span className="sr-only">Actions</span>` for a11y (screen reader label without visual header text expanding the column).

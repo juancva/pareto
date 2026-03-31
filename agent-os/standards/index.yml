@@ -89,6 +89,8 @@ frontend:
     description: "CSS variables + next-themes + shadcn — theme switching without hydration mismatch"
   toast-notification-system:
     description: "One toast system, global provider, consistent patterns for success/error/info"
+  spacing-scale:
+    description: "8px-grid spacing scale, page layout tokens, PageShell component, toolbar layout pattern, anti-patterns for double-padding, arbitrary values, py-4 on pagination nav (use pt-4), and inline pagination nav (use CursorPagination or DataTablePagination)"
   typography-spacing-system:
     description: "Consistent font sizes, weights, and spacing scale across the app"
   url-state-management:
@@ -106,9 +108,11 @@ frontend:
   useEffect-discipline:
     description: "useEffect is for side effects only — not for derived state, not for data fetching"
   admin-ui-patterns:
-    description: "Admin portal patterns: role badges, destructive action confirmation, audit log viewer, shared utils, server action audit bridge, settings tabs, React Query cache tiers"
+    description: "Admin portal patterns: role badges, destructive action confirmation, audit log viewer, shared utils, server action audit bridge, settings tabs, React Query cache tiers, pagination components (DataTablePagination vs CursorPagination), column width constraints (min-w-0 + truncate)"
   touch-target-minimum:
     description: "WCAG 2.5.8 minimum 44x44px touch targets for all interactive elements — icon buttons, table actions, toggles, close buttons"
+  route-protection-patterns:
+    description: "3-layer route protection: proxy (auth gate via getClaims), layout (role gate via getUser), page (ownership gate via RLS). Anti-patterns: client-only role checks, missing layout gates."
 
 global:
   api-null-response:
@@ -179,6 +183,8 @@ global:
     description: "Working code > perfect code — priority matrix, strangler fig, one concern per PR"
   security-first:
     description: "Never trust the frontend — server-side validation, RLS, input sanitization"
+  user-state-verification:
+    description: "getClaims() reads JWT locally (fast, stale). getUser() validates with Auth server (slower, fresh). Use getUser() for mutations and admin ops — getClaims() cannot detect banned/deleted users until token expiry."
   spec-driven-development:
     description: "Spec before code -- follow contracts exactly, derive tests from spec, flag deviations"
   security-headers:

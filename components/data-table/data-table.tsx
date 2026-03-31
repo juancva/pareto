@@ -38,6 +38,8 @@ interface DataTableProps<TData, TValue> {
   enableGlobalFilter?: boolean;
   /** Total page count for server-side pagination. */
   pageCount?: number;
+  /** Total row count across all pages (server-side). Enables "Showing X-Y of Z" in pagination. */
+  totalCount?: number;
   /** Callback for server-side pagination changes. */
   onPaginationChange?: (pagination: { pageIndex: number; pageSize: number }) => void;
   /** Controlled sorting state for server-side sorting. */
@@ -57,6 +59,7 @@ export function DataTable<TData, TValue>({
   enableColumnVisibility = false,
   enableGlobalFilter = false,
   pageCount,
+  totalCount,
   onPaginationChange,
   sorting: controlledSorting,
   onSortingChange,
@@ -113,7 +116,7 @@ export function DataTable<TData, TValue>({
   }
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       {(enableGlobalFilter || enableColumnVisibility) && (
         <DataTableToolbar
           table={table}
@@ -145,10 +148,7 @@ export function DataTable<TData, TValue>({
                     >
                       {header.isPlaceholder
                         ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
+                        : flexRender(header.column.columnDef.header, header.getContext())}
                     </TableHead>
                   );
                 })}
@@ -158,16 +158,10 @@ export function DataTable<TData, TValue>({
           <TableBody>
             {table.getRowModel().rows.length > 0 ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-state={row.getIsSelected() ? "selected" : undefined}
-                >
+                <TableRow key={row.id} data-state={row.getIsSelected() ? "selected" : undefined}>
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -176,7 +170,7 @@ export function DataTable<TData, TValue>({
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
-                  className="h-24 text-center text-muted-foreground"
+                  className="text-muted-foreground h-24 text-center"
                 >
                   {emptyMessage}
                 </TableCell>
@@ -190,6 +184,7 @@ export function DataTable<TData, TValue>({
       <DataTablePagination
         table={table}
         pageCount={pageCount}
+        totalCount={totalCount}
         onPaginationChange={onPaginationChange}
       />
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { useQueryStates, parseAsString } from "nuqs";
+import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
 import { CalendarIcon, X } from "lucide-react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
@@ -36,6 +36,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
+import { CursorPagination } from "@/components/data-table/cursor-pagination";
 import { columns } from "@/app/(app)/admin/audit-log/columns";
 import { useAdminAuditLogs, type AuditLogEntry } from "@/lib/hooks/use-admin-audit-logs";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
@@ -91,6 +92,7 @@ export function AdminAuditLogTable() {
       "entity-type": parseAsString,
       "date-from": parseAsString,
       "date-to": parseAsString,
+      "page-size": parseAsInteger.withDefault(20),
     },
     { history: "replace" },
   );
@@ -103,7 +105,7 @@ export function AdminAuditLogTable() {
 
   const { data, isLoading, isError, refetch } = useAdminAuditLogs({
     cursor: currentCursor,
-    pageSize: 20,
+    pageSize: filters["page-size"],
     userId: filters["user-id"],
     action: filters.action,
     entityType: filters["entity-type"],
@@ -121,6 +123,7 @@ export function AdminAuditLogTable() {
     filters["entity-type"],
     filters["date-from"],
     filters["date-to"],
+    filters["page-size"],
   ]);
 
   const handleNext = useCallback(() => {
@@ -134,6 +137,13 @@ export function AdminAuditLogTable() {
     setCurrentCursor(prevCursor === "" ? null : (prevCursor ?? null));
     setCursorStack((prev) => prev.slice(0, -1));
   }, [cursorStack]);
+
+  const handlePageSizeChange = useCallback(
+    (newSize: number) => {
+      void setFilters({ "page-size": newSize });
+    },
+    [setFilters],
+  );
 
   const handleRowClick = useCallback((entry: AuditLogEntry) => {
     setSelectedEntry(entry);
@@ -296,81 +306,71 @@ export function AdminAuditLogTable() {
         )}
       </div>
 
-      {/* Table */}
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length > 0 ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  className="hover:bg-accent/50 cursor-pointer transition-colors"
-                  tabIndex={0}
-                  role="button"
-                  aria-label={`View audit log: ${row.original.action}`}
-                  onClick={() => handleRowClick(row.original)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleRowClick(row.original);
-                    }
-                  }}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
+      {/* Table + Pagination wrapper */}
+      <div className="flex flex-col gap-4">
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => (
+                    <TableHead key={header.id}>
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(header.column.columnDef.header, header.getContext())}
+                    </TableHead>
                   ))}
                 </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="text-muted-foreground h-24 text-center"
-                >
-                  No audit logs found.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {table.getRowModel().rows.length > 0 ? (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    className="hover:bg-accent/50 cursor-pointer transition-colors"
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`View audit log: ${row.original.action}`}
+                    onClick={() => handleRowClick(row.original)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleRowClick(row.original);
+                      }
+                    }}
+                  >
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length}
+                    className="text-muted-foreground h-24 text-center"
+                  >
+                    No audit logs found.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
 
-      {/* Custom cursor pagination */}
-      <nav aria-label="Pagination" className="flex items-center justify-end gap-2 py-4">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handlePrevious}
-          disabled={cursorStack.length === 0}
-          aria-label="Go to previous page"
-        >
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleNext}
-          disabled={!data?.pagination.hasMore}
-          aria-label="Go to next page"
-        >
-          Next
-        </Button>
-      </nav>
+        <CursorPagination
+          hasPrevious={cursorStack.length > 0}
+          hasNext={data?.pagination.hasMore ?? false}
+          onPrevious={handlePrevious}
+          onNext={handleNext}
+          currentCount={data?.data.length}
+          pageSize={filters["page-size"]}
+          onPageSizeChange={handlePageSizeChange}
+        />
+      </div>
 
       {/* Detail Sheet */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

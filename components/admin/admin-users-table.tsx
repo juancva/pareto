@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
 
 import { MoreHorizontal } from "lucide-react";
@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,6 +42,29 @@ import {
   useReactivateUser,
   type AdminUser,
 } from "@/lib/hooks/use-admin-users";
+
+/* ------------------------------------------------------------------ */
+/*  Debounced search input                                             */
+/* ------------------------------------------------------------------ */
+
+function SearchInput({ onChange }: { onChange: (value: string) => void }) {
+  const [value, setValue] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => onChange(value), 300);
+    return () => clearTimeout(timer);
+  }, [value, onChange]);
+
+  return (
+    <Input
+      placeholder="Search..."
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      className="max-w-sm"
+      aria-label="Search users"
+    />
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /*  Dialog state                                                       */
@@ -206,8 +230,10 @@ export function AdminUsersTable() {
 
   return (
     <>
-      {/* Filters row */}
-      <div className="flex items-center gap-3 pb-4">
+      {/* Toolbar: search + filters on same row */}
+      <div className="flex flex-wrap items-center gap-3 pb-4">
+        <SearchInput onChange={handleSearchChange} />
+
         <Select
           value={filters.role ?? "all"}
           onValueChange={(v) => void setFilters({ role: v === "all" ? null : v, page: 1 })}
@@ -242,9 +268,8 @@ export function AdminUsersTable() {
         data={data?.users ?? []}
         isLoading={isLoading}
         emptyMessage="No users found."
-        enableGlobalFilter
-        onGlobalFilterChange={handleSearchChange}
         pageCount={data?.pages ?? 0}
+        totalCount={data?.total}
         onPaginationChange={handlePaginationChange}
       />
 
