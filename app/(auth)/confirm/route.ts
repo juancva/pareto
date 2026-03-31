@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
     redirect("/error?reason=otp-failed");
   } else {
     void logError("auth/confirm", "Missing or invalid OTP params", {
-      rawType,
+      rawType: rawType?.slice(0, 50) ?? null,
       hasTokenHash: !!token_hash,
     });
   }

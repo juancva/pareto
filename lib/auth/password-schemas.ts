@@ -10,6 +10,7 @@ export const emailSchema = z
 export const passwordSchema = z
   .string()
   .min(1, "Password is required")
+  .max(128, "Password must be 128 characters or fewer")
   .refine(
     (p) => PASSWORD_RULES.every((r) => r.regex.test(p)),
     "Password does not meet all requirements",

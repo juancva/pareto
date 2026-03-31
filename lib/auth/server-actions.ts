@@ -1,9 +1,14 @@
 "use server";
 
 import { headers } from "next/headers";
+import { z } from "zod/v4";
 import { createClient } from "@/lib/supabase/server";
 import { logError, logAudit, logAnalytics } from "@/lib/logging";
 import type { ConsentDocumentType } from "@/lib/auth/types";
+
+/** Runtime validation for consent document types. SSoT: DB CHECK constraint. */
+const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"]);
+const consentVersionSchema = z.string().min(1).max(50);
 
 /** Auth events that produce audit trail entries */
 type AuthEventType =
@@ -49,6 +54,15 @@ export async function recordConsent(
   documentVersion: string,
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const parsedType = consentDocumentTypeSchema.safeParse(documentType);
+    if (!parsedType.success) {
+      return { success: false, error: "Invalid document type" };
+    }
+    const parsedVersion = consentVersionSchema.safeParse(documentVersion);
+    if (!parsedVersion.success) {
+      return { success: false, error: "Invalid document version" };
+    }
+
     const supabase = await createClient();
     const headerStore = await headers();
 
