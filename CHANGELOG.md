@@ -10,6 +10,20 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security
+
+- FORCE RLS on `user_consents` and `user_files` tables: both tables now enforce `ALTER TABLE ... FORCE ROW LEVEL SECURITY` so the `postgres` role also obeys RLS policies (migration `20260331035653`).
+- `search_path` hardened on all existing RPC functions and trigger functions that were missing explicit `SET search_path` declaration — prevents schema-injection attacks (migration `20260331035654`).
+- COOP header added to `next.config.ts`: `Cross-Origin-Opener-Policy: same-origin` isolates the browsing context from cross-origin popups, enabling SharedArrayBuffer and improving security posture.
+- Password max length: `passwordSchema` and `signUpPasswordSchema` in `lib/auth/password-schemas.ts` now enforce a 128-character maximum to prevent DoS via hashing extremely long strings.
+- `recordConsentAction` server action hardened with Zod validation on all inputs (`consent_type`, `version`, IP, user-agent) — rejects malformed data before it reaches the RPC.
+- OTP token sanitized in `app/(auth)/confirm/route.ts` log output: token is now masked before logging to prevent accidental token leakage in server logs.
+
+### Fixed
+
+- `CookieConsentBanner`: added `pointer-events-none` to non-interactive wrapper elements to prevent invisible click traps blocking the page content behind the banner.
+- `NavUser` component: added Account link to the user dropdown menu for direct navigation to `/account` from any page in the app shell.
+
 ### Added
 
 - Admin pagination consistency: created `CursorPagination` component (`components/data-table/cursor-pagination.tsx`) for cursor-based tables (Audit Log). Both `DataTablePagination` and `CursorPagination` now share the same `<nav>` wrapper structure with results count on the left ("Showing X-Y of Z" / "No results" for offset, "Showing X results" / "No results" for cursor) and optional "Rows per page" selector. `CursorPagination` accepts `pageSize` + `onPageSizeChange` props; Audit Log stores `page-size` in URL state via nuqs. Added ADR-0049 (cursor pagination for append-only tables). Added `totalCount` prop to `DataTable`/`DataTablePagination` for offset result display. Updated standards: `admin-ui-patterns.md` (pagination components + column width constraints), `spacing-scale.md` (pagination anti-patterns), `design-system-enforcement.md` (auto-flag inline nav and `py-4` on pagination).

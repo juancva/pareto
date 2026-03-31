@@ -4,7 +4,7 @@ plan_file: agent-os/specs/blueprint-master/plan.md
 version: 6
 created_at: "2026-03-14"
 updated_at: "2026-03-30"
-last_synced: "2026-03-30T12:00:00Z"
+last_synced: "2026-03-31T00:00:00Z"
 
 phases:
   # === COMPLETED ===
@@ -1448,29 +1448,29 @@ sync:
     "9L": { external_id: "PKO-172", last_pushed_status: "completed" }
     "9M": { external_id: "PKO-173", last_pushed_status: "completed" }
     # Phase 10: Portal Shell + Auth Layout
-    "10A": { external_id: "PKO-145", last_pushed_status: "completed" }
-    "10B": { external_id: "PKO-174", last_pushed_status: "completed" }
-    "10C": { external_id: "PKO-175", last_pushed_status: "completed" }
-    "10D": { external_id: "PKO-176", last_pushed_status: "completed" }
-    "10E": { external_id: "PKO-177", last_pushed_status: "completed" }
-    "10F": { external_id: "PKO-178", last_pushed_status: "completed" }
-    "10G": { external_id: "PKO-179", last_pushed_status: "completed" }
-    "10H": { external_id: "PKO-180", last_pushed_status: "completed" }
-    "10I": { external_id: "PKO-181", last_pushed_status: "completed" }
-    "10J": { external_id: "PKO-182", last_pushed_status: "completed" }
-    "10K": { external_id: "PKO-183", last_pushed_status: "completed" }
-    "10L": { external_id: "PKO-184", last_pushed_status: "completed" }
+    "10A": { external_id: "PKO-145", last_pushed_status: "shipped" }
+    "10B": { external_id: "PKO-174", last_pushed_status: "shipped" }
+    "10C": { external_id: "PKO-175", last_pushed_status: "shipped" }
+    "10D": { external_id: "PKO-176", last_pushed_status: "shipped" }
+    "10E": { external_id: "PKO-177", last_pushed_status: "shipped" }
+    "10F": { external_id: "PKO-178", last_pushed_status: "shipped" }
+    "10G": { external_id: "PKO-179", last_pushed_status: "shipped" }
+    "10H": { external_id: "PKO-180", last_pushed_status: "shipped" }
+    "10I": { external_id: "PKO-181", last_pushed_status: "shipped" }
+    "10J": { external_id: "PKO-182", last_pushed_status: "shipped" }
+    "10K": { external_id: "PKO-183", last_pushed_status: "shipped" }
+    "10L": { external_id: "PKO-184", last_pushed_status: "shipped" }
     # Phase 11: Account Settings Tabs UI
-    "11A": { external_id: "PKO-155", last_pushed_status: "completed" }
-    "11B": { external_id: "PKO-185", last_pushed_status: "completed" }
-    "11C": { external_id: "PKO-186", last_pushed_status: "completed" }
-    "11D": { external_id: "PKO-187", last_pushed_status: "completed" }
-    "11E": { external_id: "PKO-188", last_pushed_status: "completed" }
-    "11F": { external_id: "PKO-189", last_pushed_status: "completed" }
+    "11A": { external_id: "PKO-155", last_pushed_status: "shipped" }
+    "11B": { external_id: "PKO-185", last_pushed_status: "shipped" }
+    "11C": { external_id: "PKO-186", last_pushed_status: "shipped" }
+    "11D": { external_id: "PKO-187", last_pushed_status: "shipped" }
+    "11E": { external_id: "PKO-188", last_pushed_status: "shipped" }
+    "11F": { external_id: "PKO-189", last_pushed_status: "shipped" }
     # Phase 12: Route Restructure + Redirect
-    "12A": { external_id: "PKO-146", last_pushed_status: "completed" }
-    "12B": { external_id: "PKO-190", last_pushed_status: "completed" }
-    "12C": { external_id: "PKO-191", last_pushed_status: "completed" }
+    "12A": { external_id: "PKO-146", last_pushed_status: "shipped" }
+    "12B": { external_id: "PKO-190", last_pushed_status: "shipped" }
+    "12C": { external_id: "PKO-191", last_pushed_status: "shipped" }
     # Phase 13-14: QA + Fix (old IDs kept for Linear mapping)
     "13A": { external_id: "PKO-147", last_pushed_status: "completed" }
     "13B": { external_id: "PKO-193", last_pushed_status: "completed" }
@@ -1486,4 +1486,17 @@ sync:
     "16E": { external_id: "PKO-212", last_pushed_status: "shipped" }
     "17A": { external_id: "PKO-213", last_pushed_status: "shipped" }
     "17B": { external_id: "PKO-214", last_pushed_status: "shipped" }
+    # Phase 6: Research shadcn/ui Presets
+    "6A": { external_id: "PKO-219", last_pushed_status: "completed" }
+    # Phase 7: shadcn Migration Execution
+    "7A": { external_id: "PKO-220", last_pushed_status: "completed" }
+    "7B": { external_id: "PKO-221", last_pushed_status: "completed" }
+    "7C": { external_id: "PKO-222", last_pushed_status: "completed" }
+    "7D": { external_id: "PKO-223", last_pushed_status: "completed" }
+    "7E": { external_id: "PKO-224", last_pushed_status: "completed" }
+    # Phase 8: shadcn Documentation
+    "8A": { external_id: "PKO-225", last_pushed_status: "completed" }
+    # Phase 15: QA Gate + Fixes
+    "15A": { external_id: "PKO-226", last_pushed_status: "not-started" }
+    "15B": { external_id: "PKO-227", last_pushed_status: "not-started" }
 

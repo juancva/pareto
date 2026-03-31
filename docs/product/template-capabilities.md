@@ -165,9 +165,12 @@ Production-grade security applied from the start.
 - **Input validation on all DB functions:** length limits, URL format checks, type validation, ILIKE wildcard escaping
 - **`search_path` injection prevention:** all functions use `SET search_path = pg_temp, pg_catalog, public`
 - **`protect_profile_fields()` trigger:** prevents users from modifying `email`, `app_role`, `org_role`, `organization_id`, `is_active` via direct PostgREST UPDATE
-- **HTTP security headers:** CSP (dynamic PostHog domains, object-src 'none', frame-ancestors 'none'), HSTS (2-year preload), X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-XSS-Protection: 0. Forks extend CSP for social auth avatars and web fonts.
+- **HTTP security headers:** CSP (dynamic PostHog domains, object-src 'none', frame-ancestors 'none'), HSTS (2-year preload), X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-XSS-Protection: 0, COOP (`same-origin`). Forks extend CSP for social auth avatars and web fonts.
+- **Password max length:** 128-character upper bound on `passwordSchema` / `signUpPasswordSchema` prevents DoS via hash amplification on extremely long inputs.
+- **OTP log sanitization:** token masked before logging in `app/(auth)/confirm/route.ts` to prevent accidental leakage in server logs.
+- **Server action Zod validation:** `recordConsentAction` validates all inputs before reaching the RPC layer.
 - **Avatar MIME magic bytes validation:** client-side file header check (JPEG, PNG, WebP, GIF) before upload
-- Files: `supabase/migrations/`, `next.config.ts`, `docs/database/supabase-foundation.md` (Sections 4-5)
+- Files: `supabase/migrations/`, `next.config.ts`, `lib/auth/password-schemas.ts`, `docs/database/supabase-foundation.md` (Sections 4-5)
 
 ## 10. UI & Design System
 
@@ -228,10 +231,10 @@ Documentation-as-Context designed for AI consumption.
 
 Cross-project conventions that enforce consistency.
 
-- **~143 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
+- **~146 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
   - **database (~18):** audit fields, naming, migrations, soft deletes, primary keys, function security, triggers, pagination, validation
-  - **frontend (~28):** accessibility, async UI states, forms, responsive design, SEO, state management, component patterns, dark mode, design-first workflow
-  - **global (~35):** code quality, testing strategy, git workflow, error handling, logging, security, deployment, documentation structure
+  - **frontend (~29):** accessibility, async UI states, forms, responsive design, SEO, state management, component patterns, dark mode, design-first workflow, route protection patterns
+  - **global (~36):** code quality, testing strategy, git workflow, error handling, logging, security, deployment, documentation structure, user state verification
   - **integrations (~5):** observability environment, fintech, AI provider, Stripe, email
   - **react-query (~5):** mutation validation, optimistic updates, query key factory, request dedup, staletime tiers
   - **supabase (~20):** auth flow, RLS patterns, storage, Edge Functions, webhooks, type generation, session proxy
