@@ -10,6 +10,11 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Changed
+
+- Account page: unified cross-tab consistency (section wrappers, headings, separators, spacing).
+- Session management: action button moved inside Card for consistency with Danger Zone pattern.
+
 ### Security
 
 - FORCE RLS on `user_consents` and `user_files` tables: both tables now enforce `ALTER TABLE ... FORCE ROW LEVEL SECURITY` so the `postgres` role also obeys RLS policies (migration `20260331035653`).
