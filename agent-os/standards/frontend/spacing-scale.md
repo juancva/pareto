@@ -1,0 +1,165 @@
+# Spacing Scale
+
+Consistent spacing across the entire app using an 8px-grid base aligned with the Tailwind default scale.
+
+## Scale
+
+| px  | Tailwind | Name        | Use for                                                                      |
+| --- | -------- | ----------- | ---------------------------------------------------------------------------- |
+| 2   | 0.5      | hairline    | Borders, dividers                                                            |
+| 4   | 1        | micro       | Icon-text inline gap                                                         |
+| 8   | 2        | compact     | Label+input, button groups, list items                                       |
+| 12  | 3        | snug        | Toolbar items, inline groups                                                 |
+| 16  | 4        | base        | Card padding (compact), form field internal                                  |
+| 24  | 6        | comfortable | Card padding (standard), form fields, tab-to-content, page header-to-content |
+| 32  | 8        | spacious    | Between page sections with separators                                        |
+| 48  | 12       | extra       | Hero sections, page breathing room (rare)                                    |
+
+## Page Layout Tokens
+
+| Context                                | Value                         | Notes                                       |
+| -------------------------------------- | ----------------------------- | ------------------------------------------- |
+| Page padding                           | `px-4 py-6 lg:px-6 lg:py-8`   | Responsive, applied by PageShell            |
+| Page header to content                 | `gap-6`                       | Between title/description and first content |
+| Section to section (with Separator)    | `space-y-8`                   | Major sections separated by `<Separator />` |
+| Section to section (without Separator) | `space-y-6`                   | Adjacent sections without visual divider    |
+| Tab bar to content                     | `gap-6`                       | Override Tabs default `gap-2`               |
+| Form fields                            | `gap-6`                       | Between field groups                        |
+| Label + input + error                  | `gap-2`                       | Tight group within a field                  |
+| Card padding                           | `p-6` standard, `p-4` compact | Compact for nested or info-only cards       |
+| Toolbar items                          | `gap-3`                       | Search, filters, action buttons in a row    |
+| Table pagination                       | `pt-4`                        | Space above pagination row                  |
+
+## PageShell Component
+
+Use `PageShell` (`components/page-shell.tsx`) for any page with the title + description + separator pattern:
+
+```tsx
+<PageShell title="Users" description="Manage user accounts." maxWidth="5xl">
+  {content}
+</PageShell>
+```
+
+- `maxWidth="2xl"` for form/settings pages (Account)
+- `maxWidth="5xl"` (default) for table/data pages (Users, Audit Log)
+- Dashboard and other unique layouts do not use PageShell
+
+## Toolbar Layout
+
+Search + filters on the same row with responsive wrapping:
+
+```tsx
+<div className="flex flex-wrap items-center gap-3 pb-4">
+  <Input placeholder="Search..." className="max-w-sm" />
+  <Select>...</Select>
+  <Select>...</Select>
+</div>
+```
+
+- Search first (primary action, most frequent use)
+- Filters after search
+- `flex-wrap gap-3` stacks naturally on narrow viewports
+- Domain-specific filters are composed externally, not inside generic DataTable components
+
+## Component Density
+
+Three density tiers aligned with IBM Carbon and Radix Themes conventions. Default: `md` for standard pages, `sm` for data-dense admin tables and pagination controls.
+
+| Component                   | Compact (sm)   | Default (md)   | Spacious (lg)   |
+| --------------------------- | -------------- | -------------- | --------------- |
+| Table row height            | `h-10` (40px)  | `h-12` (48px)  | `h-14` (56px)   |
+| Table cell padding          | `px-3 py-2`    | `px-4 py-3`    | `px-4 py-4`     |
+| Dropdown menu item          | `h-8` (32px)   | `h-9` (36px)   | `h-10` (40px)   |
+| Select trigger (in toolbar) | `h-8` (32px)   | `h-9` (36px)   | `h-10` (40px)   |
+| Sidebar nav item            | `h-8` (32px)   | `h-9` (36px)   | `h-10` (40px)   |
+| Pagination select           | `h-8 min-h-11` | `h-9 min-h-11` | `h-10 min-h-11` |
+
+Note: `min-h-11` (44px) on touch-interactive controls ensures WCAG 2.5.8 touch target compliance regardless of visual density.
+
+## Overlay/Modal Spacing
+
+| Context              | Value       | Notes                             |
+| -------------------- | ----------- | --------------------------------- |
+| Dialog padding       | `p-6`       | Standard dialog content           |
+| Dialog header/footer | `px-6 py-4` | Tighter vertical for chrome areas |
+| Sheet padding        | `p-6`       | Same as dialog                    |
+| Drawer padding       | `p-4`       | Tighter (mobile context)          |
+| Popover padding      | `p-4`       | Compact (contextual overlay)      |
+
+## Inline Element Spacing
+
+| Context             | Value           | Notes                      |
+| ------------------- | --------------- | -------------------------- |
+| Badge padding       | `px-2.5 py-0.5` | shadcn default             |
+| Button icon gap     | `gap-2`         | Between icon and label     |
+| Breadcrumb item gap | `gap-1.5`       | Between separator and text |
+| Avatar + text group | `gap-3`         | Name/email next to avatar  |
+
+## Toolbar Layout Patterns
+
+Three patterns depending on filter count and action buttons:
+
+```
+Pattern A: Inline (2-4 filters) — default for most admin pages
+┌─────────────────────────────────────────────────────────┐
+│ [Search ──────────] [Filter A ▼] [Filter B ▼]          │
+└─────────────────────────────────────────────────────────┘
+flex flex-wrap items-center gap-3 pb-4
+
+Pattern B: Split (filters + bulk actions)
+┌─────────────────────────────────────────────────────────┐
+│ [Search ──────────] [Filter ▼]     [Export] [+ Add]    │
+└─────────────────────────────────────────────────────────┘
+flex flex-wrap items-center justify-between gap-3 pb-4
+
+Pattern C: Collapsed (5+ filters)
+┌─────────────────────────────────────────────────────────┐
+│ [Search ──────────] [⚙ Filters (3)]    [Export]        │
+└─────────────────────────────────────────────────────────┘
+Filters button opens Sheet/Popover with all filter controls
+```
+
+- **A**: 2-4 filter controls (most admin pages). Search first (primary action).
+- **B**: Filters + bulk actions or CTA buttons. `justify-between` or `ml-auto` for right group.
+- **C**: 5+ filter controls. Collapse into a Filters button that opens Sheet or Popover.
+
+## Card Without CardHeader (Banners, Toasts, Compact Cards)
+
+When using `<Card>` with only `<CardContent>` (no `<CardHeader>`), the Card root `py-6` adds unwanted vertical padding on top of the content's own `p-*`. Fix: add `py-0` to the Card and let `CardContent` control all padding.
+
+```tsx
+// WRONG — double vertical padding (24px card + 16px content = 40px top)
+<Card>
+  <CardContent className="p-4">...</CardContent>
+</Card>
+
+// CORRECT — CardContent controls padding uniformly
+<Card className="py-0">
+  <CardContent className="p-4">...</CardContent>
+</Card>
+```
+
+This applies to: cookie banners, notification toasts, inline alerts, and any compact card that skips `CardHeader`.
+
+## Anti-Patterns
+
+| Pattern                                                | Problem                                       | Fix                                                           |
+| ------------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------------- |
+| `p-4 lg:p-6` on layout AND `px-4 py-8` on page         | Double padding                                | Use PageShell (handles padding) or pick one layer             |
+| `space-y-2` between major page sections                | Too tight, no breathing room                  | `space-y-6` minimum, `space-y-8` with separators              |
+| Mixing `space-y-N` on parent with `mt-N` on children   | Conflicting spacing models                    | Pick one: either parent controls spacing or children do       |
+| `p-[13px]`, `gap-[7px]`                                | Arbitrary values break the grid               | Use Tailwind scale values only                                |
+| Tabs default `gap-2` for settings pages                | 8px is too tight for section content          | Override with `className="gap-6"`                             |
+| Adding domain-specific filters to generic DataTable    | Breaks reusability                            | Compose toolbar externally, pass data via props               |
+| `<Card>` with only `<CardContent>` (no `<CardHeader>`) | Double vertical padding from Card root `py-6` | Add `py-0` to Card, let CardContent `p-4` control all padding |
+
+## Rules
+
+- **8px grid base**: all spacing values should be multiples of 4px (Tailwind 0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12)
+- **Tailwind scale only**: no arbitrary spacing values (`[Npx]`) unless documented with `{/* ds-exception: reason */}`
+- **One padding layer**: layout OR page component controls outer padding, never both
+- **PageShell for standard pages**: any page with title + description + separator should use PageShell
+- **Consistent within a page**: all sections on the same page use the same spacing rhythm
+- See also: `typography-spacing-system` for font sizes, weights, and text-specific spacing
+- See also: `tailwind-design-tokens` for color tokens and theming
+- See also: `responsive-design-patterns` for breakpoint strategy

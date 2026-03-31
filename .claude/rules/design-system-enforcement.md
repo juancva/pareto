@@ -74,6 +74,38 @@ When creating a new component that doesn't use any shadcn/ui or platform compone
 - Must have user approval before implementation
 - Surface as `[improvement: should-fix]` if no search evidence found
 
+### 6. Spacing scale violations
+
+Flag in new code:
+
+- Page wrapper with `space-y-2` or `space-y-3` as the top-level vertical rhythm on an `app/` page file (not inside a card or list — those are fine with tight spacing)
+- A new page in `app/(app)/` that repeats the `mx-auto flex w-full ... flex-col gap-* px-* py-*` + h1 + description + Separator pattern without using `PageShell` (`components/page-shell.tsx`)
+- A new `app/(app)/layout.tsx` or `SidebarInset > main` wrapper that adds `p-*` or `px-*/py-*` alongside a child page that also adds its own padding (double padding — check if the child page uses `PageShell` which already handles padding)
+
+**Allowed:** `space-y-4`+ for page sections. `PageShell` already handles outer padding for standard pages.
+
+Note: Arbitrary spacing values (`p-[13px]`) are already caught by Check 2.
+
+### 7. Tab spacing override (settings-style pages only)
+
+Flag ONLY when ALL three are true in the same file:
+
+1. A `<Tabs>` component is used as the primary navigation for a full-page settings/account surface (tabs whose content contains `<form>`, `<section>`, or full Card blocks — not filter tabs, data tabs, or inline tab bars)
+2. The `<Tabs>` component does NOT have a `className` override for `gap`
+3. The tab content renders full sections (forms, cards) not inline content (charts, short lists)
+
+Fix: add `className="gap-6"` to `<Tabs>`. This overrides the default `gap-2` (8px) which is too tight for section-level content.
+
+**Do NOT flag** `<Tabs>` in DataTable toolbars, filter bars, chart toggles, or any context where content density is compact.
+
+### 8. Card without CardHeader (compact cards, banners)
+
+Flag when a `<Card>` contains only `<CardContent>` (no `<CardHeader>`) AND the Card does NOT have `py-0` in its className.
+
+The Card root has `py-6` by default. Without `CardHeader`, this creates double vertical padding (Card `py-6` + CardContent `p-*`). Fix: add `py-0` to the Card and let `CardContent` control all padding.
+
+**Do NOT flag** Cards that have both `<CardHeader>` and `<CardContent>` (the default `py-6` + `gap-6` is correct for full cards).
+
 ## Enforcement behavior
 
 - **New code in diff:** Flag violations as `[improvement: should-fix]` with the fix
@@ -87,3 +119,4 @@ This rule enforces these standards (consult for full details):
 - `agent-os/standards/frontend/tailwind-design-tokens.md`
 - `agent-os/standards/frontend/platform-first-ui.md`
 - `agent-os/standards/frontend/typography-spacing-system.md`
+- `agent-os/standards/frontend/spacing-scale.md`

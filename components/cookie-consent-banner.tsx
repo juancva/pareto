@@ -44,7 +44,7 @@ export function CookieConsentBanner() {
 
   return (
     <div role="dialog" aria-label="Cookie consent" className="fixed inset-x-0 bottom-0 z-50 p-4">
-      <Card className="border-border bg-card mx-auto max-w-lg shadow-lg">
+      <Card className="border-border bg-card mx-auto max-w-lg py-0 shadow-lg">
         <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-card-foreground text-sm">
             We use cookies for analytics to improve your experience.{" "}
