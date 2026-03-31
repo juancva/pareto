@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { LogOutIcon, SunIcon, MoonIcon, MonitorIcon, EllipsisVerticalIcon } from "lucide-react";
+import {
+  LogOutIcon,
+  SunIcon,
+  MoonIcon,
+  MonitorIcon,
+  EllipsisVerticalIcon,
+  UserIcon,
+} from "lucide-react";
 import { useTheme } from "next-themes";
 
 import {
@@ -103,6 +110,13 @@ export function NavUser({ user }: NavUserProps) {
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/portal/account">
+                <UserIcon />
+                Account
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link href="/logout">
