@@ -218,48 +218,35 @@ SET session_replication_role = 'origin';
 -- log_event() is restricted to service_role only. This works because seeds run as postgres superuser.
 SELECT log_event('info', 'seed', 'Blueprint boilerplate seeded: 2 orgs, 2 settings, 10003 users', '{"version": "2.0"}'::jsonb);
 
--- ===== 5. AUDIT LOG FIXTURES (/admin/audit-logs: 1M rows for performance testing) =====
--- 1,000,000 rows cycling through all 10K+ users, spread over ~347 days.
--- Idempotent: wipe prior bulk seed rows then re-insert (safe on every db reset).
--- WARNING: INSERT takes 1-3 minutes on local Docker. Be patient.
+-- ===== 5. AUDIT LOG FIXTURES (/admin/audit-logs) =====
+-- Small sample (50 rows) for functional testing. For bulk performance testing
+-- (100K+ rows), run: scripts/seed-bulk-audit-logs.sh
 
-DELETE FROM public.audit_logs WHERE entity_id LIKE 'seed-audit-bulk-%';
+DELETE FROM public.audit_logs WHERE entity_id LIKE 'seed-audit-%';
 
--- Use a CTE to materialize bulk user IDs into an array for O(1) lookup
 WITH bulk_ids AS (
   SELECT array_agg(id ORDER BY id) AS ids
   FROM auth.users
   WHERE email LIKE 'bulk-%@test.com'
 )
 INSERT INTO public.audit_logs (
-  user_id,
-  action,
-  entity_type,
-  entity_id,
-  before_data,
-  after_data,
-  ip_address,
-  created_at
+  user_id, action, entity_type, entity_id,
+  before_data, after_data, ip_address, created_at
 )
 SELECT
-  -- Cycle through 10K bulk users; ~5% NULL for system events
   CASE WHEN gs.n % 20 = 0 THEN NULL
   ELSE b.ids[1 + ((gs.n - 1) % array_length(b.ids, 1))]
   END,
   (ARRAY[
-    'profile.created',
-    'user.profile_updated',
-    'user.signup',
-    'user.deactivated',
-    'user.reactivated',
-    'user.role_changed',
+    'profile.created', 'user.profile_updated', 'user.signup',
+    'user.deactivated', 'user.reactivated', 'user.role_changed',
     'setting.updated'
   ])[1 + ((gs.n - 1) % 7)],
   (ARRAY['user', 'setting', 'organization'])[1 + ((gs.n - 1) % 3)],
-  'seed-audit-bulk-' || lpad(gs.n::text, 7, '0'),
-  jsonb_build_object('seed', true, 'seq', gs.n, 'field', 'before'),
-  jsonb_build_object('seed', true, 'seq', gs.n, 'field', 'after'),
-  '192.168.' || (1 + ((gs.n - 1) % 3))::text || '.' || (1 + ((gs.n - 1) % 200))::text,
-  (timestamptz '2025-01-01 00:00:00+00') + ((gs.n - 1) * interval '30 seconds')
-FROM generate_series(1, 1000000) AS gs(n)
+  'seed-audit-' || lpad(gs.n::text, 4, '0'),
+  jsonb_build_object('seed', true, 'seq', gs.n),
+  jsonb_build_object('seed', true, 'seq', gs.n),
+  '192.168.1.' || (1 + ((gs.n - 1) % 200))::text,
+  now() - ((50 - gs.n) * interval '2 hours')
+FROM generate_series(1, 50) AS gs(n)
 CROSS JOIN bulk_ids b;
