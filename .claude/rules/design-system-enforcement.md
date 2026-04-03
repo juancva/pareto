@@ -186,6 +186,44 @@ Surface as `[improvement: should-fix]`: "Dialog uses geometric center (`top-1/2`
 
 **Do NOT flag** Sheet or Drawer content (they are anchored to edges, not centered).
 
+### 16. Missing async states
+
+Flag a component that calls `useQuery`, `useSWR`, `useSuspenseQuery`, or `fetch`/`axios` for data fetching but renders no loading, error, or empty branch in the JSX.
+
+**Exclude:** Fire-and-forget mutations (`useMutation`, `useAction`, Server Actions for delete/update) that do not render fetched data.
+
+Surface as `[improvement: should-fix]`: "Component fetches data but has no loading/error/empty state. See standard: `frontend/async-ui-states`."
+
+### 17. AI slop wrappers
+
+Flag a `<div>` whose only child is another `<div>` or a single component, and the outer `<div>` adds no `className`, event handler, `ref`, `role`, `id`, or semantic attribute.
+
+**Exception:** `<div>` with `ref` (forwardRef patterns), `data-*` attributes, or conditional rendering wrappers (`{condition && <div>...`).
+
+Note: `/deslop` also removes these at branch level; this check catches them earlier at write-time.
+
+Surface as `[improvement: nit]`: "Unnecessary wrapper div. Remove or add a className/semantic attribute."
+
+### 18. Duplicate shadcn primitive
+
+Flag a new component in `components/` (not `components/ui/`) named `Button`, `Input`, `Select`, `Dialog`, `Sheet`, `Tabs`, `Card`, `Badge`, `Avatar`, or `Tooltip` when `components/ui/` already exports that primitive.
+
+**Do NOT flag** components that compose the primitive with added behavior (e.g., `SubmitButton` wrapping `Button` with loading state).
+
+Surface as `[improvement: should-fix]`: "Component duplicates shadcn primitive `{name}` from `components/ui/`. Use the primitive directly or extend via `cn()`/`cva()`."
+
+### 19. Verbose className
+
+Flag a single element in `app/` or `components/` (excluding `components/ui/`) with 15+ Tailwind classes in its `className` string.
+
+Surface as `[improvement: nit]`: "Element has {N} Tailwind classes. Consider extracting with `cn()` composition or `cva()` variants for readability."
+
+### 20. Missing keyboard navigation
+
+Flag `onClick` on a non-interactive HTML element (`<div>`, `<span>`, `<li>`, `<section>`, `<article>`) without any of: `role`, `tabIndex`, `onKeyDown`, `onKeyUp`.
+
+Surface as `[improvement: should-fix]`: "Click handler on non-interactive element without keyboard support. Add `role=\"button\"`, `tabIndex={0}`, and `onKeyDown` handler, or use `<button>`. See standard: `frontend/accessibility-baseline`."
+
 ## Standards referenced
 
 This rule enforces these standards (consult for full details):
@@ -196,3 +234,6 @@ This rule enforces these standards (consult for full details):
 - `agent-os/standards/frontend/spacing-scale.md`
 - `agent-os/standards/frontend/content-area-layout.md`
 - `agent-os/standards/frontend/modal-sheet-drawer-patterns.md`
+- `agent-os/standards/frontend/ai-design-system-gotchas.md`
+- `agent-os/standards/frontend/accessibility-baseline.md`
+- `agent-os/standards/frontend/async-ui-states.md`

@@ -151,20 +151,86 @@ VALUES
   )
 ON CONFLICT (id) DO NOTHING;
 
+-- ===== 3d. BULK USERS (10,000 for performance testing) =====
+-- Generates 10K users across both orgs. ~1% admin, 99% standard.
+-- Cleanup + re-insert pattern for idempotency.
+
+DELETE FROM public.profiles WHERE email LIKE 'bulk-%@test.com';
+DELETE FROM auth.identities WHERE identity_data->>'email' LIKE 'bulk-%@test.com';
+DELETE FROM auth.users WHERE email LIKE 'bulk-%@test.com';
+
+INSERT INTO auth.users (
+  id, instance_id, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, aud, role,
+  created_at, updated_at,
+  confirmation_token, recovery_token,
+  email_change, email_change_token_new, email_change_token_current,
+  email_change_confirm_status,
+  phone, phone_change, phone_change_token,
+  reauthentication_token,
+  is_sso_user, is_anonymous
+)
+SELECT
+  gen_random_uuid(),
+  '00000000-0000-0000-0000-000000000000'::uuid,
+  'bulk-' || lpad(n::text, 5, '0') || '@test.com',
+  extensions.crypt('Password123!', extensions.gen_salt('bf')),
+  now(),
+  '{"provider": "email", "providers": ["email"]}'::jsonb,
+  jsonb_build_object(
+    'first_name', 'User' || lpad(n::text, 5, '0'),
+    'last_name',  (ARRAY['Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez'])[1 + ((n - 1) % 10)]
+  ),
+  'authenticated', 'authenticated',
+  now(), now(),
+  '', '',
+  '', '', '',
+  0,
+  NULL, '', '',
+  '',
+  false, false
+FROM generate_series(1, 10000) AS gs(n);
+
+-- 3e. Insert profiles for bulk users (read IDs back from auth.users)
+INSERT INTO profiles (
+  id, email, first_name, last_name, app_role,
+  organization_id, org_role
+)
+SELECT
+  u.id,
+  u.email,
+  u.raw_user_meta_data->>'first_name',
+  u.raw_user_meta_data->>'last_name',
+  CASE WHEN ROW_NUMBER() OVER (ORDER BY u.created_at, u.id) <= 100 THEN 'admin' ELSE 'standard' END,
+  CASE WHEN ROW_NUMBER() OVER (ORDER BY u.created_at, u.id) % 2 = 0
+    THEN '00000000-0000-0000-0000-000000000001'::uuid
+    ELSE '00000000-0000-0000-0000-000000000002'::uuid
+  END,
+  'member'
+FROM auth.users u
+WHERE u.email LIKE 'bulk-%@test.com'
+ON CONFLICT (id) DO NOTHING;
+
 -- Re-enable all triggers
 SET session_replication_role = 'origin';
 
 -- ===== 4. SAMPLE SYSTEM LOG =====
 -- log_event() is restricted to service_role only. This works because seeds run as postgres superuser.
-SELECT log_event('info', 'seed', 'Blueprint boilerplate seeded: 2 orgs, 2 settings, 3 test users', '{"version": "1.0"}'::jsonb);
+SELECT log_event('info', 'seed', 'Blueprint boilerplate seeded: 2 orgs, 2 settings, 10003 users', '{"version": "2.0"}'::jsonb);
 
--- ===== 5. AUDIT LOG FIXTURES (/admin/audit-logs: pagination + filters) =====
--- ~1000 rows, deterministic timestamps spread over ~21 days, all filter dropdown actions/entities.
+-- ===== 5. AUDIT LOG FIXTURES (/admin/audit-logs: 1M rows for performance testing) =====
+-- 1,000,000 rows cycling through all 10K+ users, spread over ~347 days.
 -- Idempotent: wipe prior bulk seed rows then re-insert (safe on every db reset).
--- Omit in production hosted DB unless you want demo noise (copy only if needed).
+-- WARNING: INSERT takes 1-3 minutes on local Docker. Be patient.
 
 DELETE FROM public.audit_logs WHERE entity_id LIKE 'seed-audit-bulk-%';
 
+-- Use a CTE to materialize bulk user IDs into an array for O(1) lookup
+WITH bulk_ids AS (
+  SELECT array_agg(id ORDER BY id) AS ids
+  FROM auth.users
+  WHERE email LIKE 'bulk-%@test.com'
+)
 INSERT INTO public.audit_logs (
   user_id,
   action,
@@ -176,12 +242,10 @@ INSERT INTO public.audit_logs (
   created_at
 )
 SELECT
-  (ARRAY[
-    '00000000-0000-0000-0000-000000000010'::uuid,
-    '00000000-0000-0000-0000-000000000011'::uuid,
-    '00000000-0000-0000-0000-000000000012'::uuid,
-    NULL::uuid
-  ])[1 + ((gs.n - 1) % 4)],
+  -- Cycle through 10K bulk users; ~5% NULL for system events
+  CASE WHEN gs.n % 20 = 0 THEN NULL
+  ELSE b.ids[1 + ((gs.n - 1) % array_length(b.ids, 1))]
+  END,
   (ARRAY[
     'profile.created',
     'user.profile_updated',
@@ -192,9 +256,10 @@ SELECT
     'setting.updated'
   ])[1 + ((gs.n - 1) % 7)],
   (ARRAY['user', 'setting', 'organization'])[1 + ((gs.n - 1) % 3)],
-  'seed-audit-bulk-' || lpad(gs.n::text, 6, '0'),
+  'seed-audit-bulk-' || lpad(gs.n::text, 7, '0'),
   jsonb_build_object('seed', true, 'seq', gs.n, 'field', 'before'),
   jsonb_build_object('seed', true, 'seq', gs.n, 'field', 'after'),
   '192.168.' || (1 + ((gs.n - 1) % 3))::text || '.' || (1 + ((gs.n - 1) % 200))::text,
-  (timestamptz '2025-11-01 08:00:00+00') + ((gs.n - 1) * interval '30 minutes')
-FROM generate_series(1, 1000) AS gs(n);
+  (timestamptz '2025-01-01 00:00:00+00') + ((gs.n - 1) * interval '30 seconds')
+FROM generate_series(1, 1000000) AS gs(n)
+CROSS JOIN bulk_ids b;
