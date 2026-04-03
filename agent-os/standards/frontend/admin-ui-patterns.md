@@ -38,11 +38,12 @@ Screen label: **Audit logs** (nav, `PageShell` `title`, metadata), in **sentence
 - **Sheet side panel** for detail view (not expandable rows, not modal Dialog)
 - **Badge variants for action types:**
 
-| Action Category      | Badge Variant | Rationale                          |
-| -------------------- | ------------- | ---------------------------------- |
-| created, signup      | secondary     | Normal operations, no attention    |
-| updated, changed     | outline       | Notable mutations, subtle contrast |
-| deleted, deactivated | destructive   | Exceptions worth highlighting      |
+| Action Category      | Badge Variant | Rationale                       |
+| -------------------- | ------------- | ------------------------------- |
+| everything else      | secondary     | Neutral default, no color noise |
+| deleted, deactivated | destructive   | The only exception worth color  |
+
+**Rule: 1 color per badge column, max 2.** If you need more than 2 visual tiers in a badge column, you are categorizing when you should be signaling. Let the text carry the category; let color carry the alarm.
 
 Extract `getActionVariant(action)` to `lib/admin/utils.ts`.
 
