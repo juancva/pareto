@@ -184,7 +184,9 @@ function EditSheet({ item, open, onOpenChange }) {
 | Right/Left Sheet | Full viewport             | Lists, forms, dense detail views with scrollable content |
 | Dialog           | Content-fit               | Actions, confirmations, short forms                      |
 
-**Anti-pattern:** Right Sheet with fewer than 8 fields and no scrollable content occupying full viewport height. Use bottom Drawer for sparse content, or enrich the Sheet with additional useful data.
+**Anti-pattern:** Right Sheet with fewer than 8 fields and no scrollable content, unless it serves a master-detail view (table row click opens detail panel).
+
+**Master-detail exception:** For table-driven admin views (audit logs, user lists, order details), Right Sheet is correct even with sparse content because the user needs context from the table while reading the detail. Use `w-full sm:max-w-lg` for full-screen mobile, side panel desktop.
 
 ## Backdrop Intensity
 

@@ -21,12 +21,12 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerDescription,
-} from "@/components/ui/drawer";
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import {
   TableWithOverflowHint,
   TableBody,
@@ -207,7 +207,7 @@ export function AdminAuditLogTable() {
     getCoreRowModel: getCoreRowModel(),
   });
 
-  // Drawer cleanup to prevent removeChild crash
+  // Sheet cleanup to prevent removeChild crash
   useEffect(() => {
     return () => {
       setSheetOpen(false);
@@ -377,16 +377,16 @@ export function AdminAuditLogTable() {
         />
       </div>
 
-      {/* Detail Drawer (bottom, content-fit) */}
-      <Drawer open={sheetOpen} onOpenChange={setSheetOpen}>
-        <DrawerContent className="max-h-[85vh]">
-          <DrawerHeader>
-            <DrawerTitle>Audit log entry</DrawerTitle>
-            <DrawerDescription>Full details for this audit entry.</DrawerDescription>
-          </DrawerHeader>
+      {/* Detail Sheet: right panel on desktop, full-screen on mobile */}
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+          <SheetHeader>
+            <SheetTitle>Audit log entry</SheetTitle>
+            <SheetDescription>Full details for this audit entry.</SheetDescription>
+          </SheetHeader>
 
           {selectedEntry && (
-            <div className="flex flex-col gap-6 overflow-y-auto px-4 pb-6">
+            <div className="flex flex-col gap-6 px-4 pb-6">
               {/* Summary fields */}
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">
@@ -484,8 +484,8 @@ export function AdminAuditLogTable() {
               </div>
             </div>
           )}
-        </DrawerContent>
-      </Drawer>
+        </SheetContent>
+      </Sheet>
     </>
   );
 }
