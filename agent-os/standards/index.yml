@@ -66,7 +66,7 @@ frontend:
   navigation-patterns:
     description: "Sidebar sub-items for data-driven lists, Tabs for settings sections, secondary sidebar for 10+ categories, dialog for infrequent config. Decision matrix, mobile UX, URL routing"
   pagination:
-    description: "Server-side pagination by default, cursor-based for large datasets"
+    description: "Offset for admin tables and search (URL page param); cursor for feeds. List RPCs: flat snake_case next to data (see supabase/response-envelope). DataTablePagination vs CursorPagination"
   performance-basics:
     description: "Measure first, memoize with reason, import specific, lazy-load routes"
   platform-first-ui:
@@ -91,6 +91,8 @@ frontend:
     description: "CSS variables + next-themes + shadcn — theme switching without hydration mismatch"
   toast-notification-system:
     description: "One toast system, global provider, consistent patterns for success/error/info"
+  content-area-layout:
+    description: "Spacing and composition rules for every content container: tabs, forms, cards, overlays (dialog/sheet/drawer), feedback (alert/toast/banner/empty), menus, and skeletons. Density zones, Card ownership, gap over space-y."
   spacing-scale:
     description: "8px-grid spacing scale, page layout tokens, PageShell component, toolbar layout pattern, anti-patterns for double-padding, arbitrary values, py-4 on pagination nav (use pt-4), and inline pagination nav (use CursorPagination or DataTablePagination)"
   typography-spacing-system:

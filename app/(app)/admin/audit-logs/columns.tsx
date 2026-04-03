@@ -78,7 +78,11 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
     cell: ({ row }) => {
       const action = row.original.action;
       const variant = getActionVariant(action);
-      return <Badge variant={variant}>{getActionLabel(action)}</Badge>;
+      return (
+        <Badge variant={variant} className="pointer-events-none cursor-default">
+          {getActionLabel(action)}
+        </Badge>
+      );
     },
   },
   {

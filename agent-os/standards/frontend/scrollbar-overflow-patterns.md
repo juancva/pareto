@@ -14,7 +14,7 @@ Use three levels (**A / B / C**) for native scrollbars on nested scrollports. Ma
 
 **BAD:** Relying on the OS (e.g. macOS “show when scrolling”) as the only signal for app-controlled `div` scrollports.
 
-**GOOD:** Scrollable `TabsList` with `max-w-full justify-start overflow-x-auto no-scrollbar overflow-y-hidden` and triggers `flex-none`.
+**GOOD:** Scrollable `TabsList` with `max-w-full justify-start overflow-x-auto no-scrollbar overflow-y-hidden` and triggers `flex-none`. Table header `TableRow` uses `suppressHover`. Data grids use **`TableWithOverflowHint`**: optional **Scroll** strip above the **bordered** scroll frame (not inside the border, no faux header rule).
 
 ## Surface matrix
 
@@ -22,7 +22,7 @@ Use three levels (**A / B / C**) for native scrollbars on nested scrollports. Ma
 - **TabsList** horizontal strip: **A** + `min-w-0 w-full` on `<Tabs>` when inside shell layouts.
 - **Command** list: **A** (already in `components/ui/command.tsx`).
 - **Select / DropdownMenu** viewport: **A** optional if you unify overlay chrome.
-- **Table** (`components/ui/table.tsx` wrapper): default **C**; **B** only with an explicit pattern (hook or `ScrollArea`).
+- **Table** (`components/ui/table.tsx` wrapper): default **C**; optional **`horizontalOverflowHint`** shows a one-line hint above the scrollport only when `scrollWidth > clientWidth` (uses `useHorizontalOverflow`). Prefer **`TableWithOverflowHint`** for admin grids (`DataTable`, audit log, roles matrix, matching skeleton); use plain **`Table`** (default no hint) for simple tables.
 - **Document / `<main>`:** never **A** on page scroll.
 
 ## Transient (B)
@@ -36,13 +36,19 @@ Do not treat “it works on my Mac” as product policy.
 
 ## Horizontal overflow hint above tables (optional)
 
-A text row (“scroll” / “More columns”) **above** the table can help when the bar is hidden (**A**/**B**).
+A one-line hint (**Scroll** between `ChevronsLeft` / `ChevronsRight`, `text-xs text-muted-foreground`, lucide `size-4`) **above** the table can help when the bar is hidden (**A**/**B**).
 
-- **Must** show only when `scrollWidth > clientWidth`; re-check with `ResizeObserver` and after data changes.
+- **Must** show only when horizontal overflow is **meaningful** (implementation: `scrollWidth > clientWidth + 8px` to skip sub-pixel and barely-there scroll); re-check with `ResizeObserver` and after data changes.
 - **Avoid** a static `md:hidden` hint without measurement (false positives on narrow viewports).
 - With **C** (always-visible bar), a hint is usually **redundant** unless you document an exception (e.g. overlay bar hard to see).
 
-Prefer tokens: `text-muted-foreground text-xs`, `lucide-react` icons at `size-4`, `cn()` from `lib/utils`. See `tailwind-design-tokens`, `component-patterns`.
+Use tokens only: `text-muted-foreground text-xs`, `lucide-react` chevrons at `size-4`, `cn()` from `lib/utils`. Use `m-0 py-0.5 px-2 leading-none`, `flex gap-0.5`, `select-none whitespace-nowrap`; **no** full-width rule under the hint (it is auxiliary, not a header row). **Placement:** wrap hint + framed scrollport in one vertical stack (`gap-1`): hint **outside** the rounded border that wraps the scrollport (so the strip does not read as part of the grid). Not inside `<table>`. When the table already lives in a **Card**, pass **`overflowScrollFrameClassName=""`** on **`TableWithOverflowHint`** so you do not double-border.
+
+**Header row hover:** shadcn `TableRow` defaults to `hover:bg-muted/50` for body stripes. Header rows built with `TableRow` inside `<TableHeader>` must pass **`suppressHover`** so column labels do not flash a row hover state. `DataTable` and audit log table do this for header groups.
+
+**Read-only badges** in dense tables: add `pointer-events-none cursor-default` on `Badge` when the cell is not interactive, so hover/focus styles do not imply a control.
+
+See `tailwind-design-tokens`, `component-patterns`, `admin-ui-patterns`.
 
 ## Design system
 

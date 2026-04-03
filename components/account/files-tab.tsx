@@ -33,7 +33,7 @@ export function FilesTab() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
           <CardTitle>File upload</CardTitle>

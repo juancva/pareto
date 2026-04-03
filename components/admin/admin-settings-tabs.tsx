@@ -18,7 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
-  Table,
+  TableWithOverflowHint,
   TableBody,
   TableCell,
   TableHead,
@@ -167,7 +167,7 @@ export function AdminSettingsTabs() {
       </TabsList>
 
       {/* ---- General ---- */}
-      <TabsContent value="general" className="space-y-6">
+      <TabsContent value="general" className="flex flex-col gap-6">
         <Card>
           <CardHeader>
             <CardTitle>Application</CardTitle>
@@ -281,7 +281,7 @@ export function AdminSettingsTabs() {
       </TabsContent>
 
       {/* ---- Auth & Security ---- */}
-      <TabsContent value="auth-security" className="space-y-6">
+      <TabsContent value="auth-security" className="flex flex-col gap-6">
         <Card>
           <CardHeader>
             <CardTitle>Authentication</CardTitle>
@@ -349,7 +349,7 @@ export function AdminSettingsTabs() {
       </TabsContent>
 
       {/* ---- System Notifications ---- */}
-      <TabsContent value="notifications" className="space-y-6">
+      <TabsContent value="notifications" className="flex flex-col gap-6">
         <Card>
           <CardHeader>
             <CardTitle>System notifications</CardTitle>
@@ -401,7 +401,7 @@ export function AdminSettingsTabs() {
       </TabsContent>
 
       {/* ---- Roles & Permissions (READ-ONLY per ADR-0046) ---- */}
-      <TabsContent value="roles-permissions" className="space-y-6">
+      <TabsContent value="roles-permissions" className="flex flex-col gap-6">
         <Card>
           <CardHeader>
             <CardTitle>Roles & permissions</CardTitle>
@@ -412,7 +412,7 @@ export function AdminSettingsTabs() {
           </CardHeader>
           <CardContent>
             <TooltipProvider>
-              <Table>
+              <TableWithOverflowHint overflowScrollFrameClassName="">
                 <caption className="sr-only">Role permissions matrix</caption>
                 <TableHeader>
                   <TableRow>
@@ -436,7 +436,7 @@ export function AdminSettingsTabs() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
+              </TableWithOverflowHint>
             </TooltipProvider>
 
             <p className="text-muted-foreground mt-4 text-xs">

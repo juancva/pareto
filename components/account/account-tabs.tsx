@@ -44,14 +44,25 @@ export function AccountTabs({
         }
       }}
     >
-      <TabsList aria-label="Account settings">
-        <TabsTrigger value="profile">Profile</TabsTrigger>
-        <TabsTrigger value="security">Security</TabsTrigger>
-        <TabsTrigger value="notifications">Notifications</TabsTrigger>
-        <TabsTrigger value="files">Files</TabsTrigger>
+      <TabsList
+        className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
+        aria-label="Account settings"
+      >
+        <TabsTrigger className="flex-none" value="profile">
+          Profile
+        </TabsTrigger>
+        <TabsTrigger className="flex-none" value="security">
+          Security
+        </TabsTrigger>
+        <TabsTrigger className="flex-none" value="notifications">
+          Notifications
+        </TabsTrigger>
+        <TabsTrigger className="flex-none" value="files">
+          Files
+        </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="profile" className="space-y-8">
+      <TabsContent value="profile" className="flex flex-col gap-8">
         <section aria-labelledby="profile-heading">
           <h3 id="profile-heading" className="mb-4 text-lg font-semibold">
             Personal information
@@ -80,7 +91,7 @@ export function AccountTabs({
         </Card>
       </TabsContent>
 
-      <TabsContent value="security" className="space-y-8">
+      <TabsContent value="security" className="flex flex-col gap-8">
         <section aria-labelledby="password-heading">
           <h3 id="password-heading" className="mb-4 text-lg font-semibold">
             Password

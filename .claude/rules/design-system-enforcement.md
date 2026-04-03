@@ -119,6 +119,15 @@ The Card root has `py-6` by default. Without `CardHeader`, this creates double v
 - **Existing untouched code:** Don't flag (prevents noise on legacy code)
 - **Non-blocking:** Never stop development. Surface at end of response, bundled.
 
+### 9. Form and content area spacing
+
+Flag in new code:
+
+- A `<form>` root element with `gap-4` in a full-page context (should be `gap-6`; `gap-4` is only correct inside dialogs/sheets)
+- A reusable component in `components/` that self-wraps in `<Card>` without being a semantically complete unit (parent should decide Card wrapping)
+- `space-y-*` on a `<TabsContent>` when `flex flex-col gap-*` should be used (gap is preferred for composition wrappers)
+- A skeleton layout that uses different spacing classes than the component it mimics
+
 ## Standards referenced
 
 This rule enforces these standards (consult for full details):
@@ -127,3 +136,4 @@ This rule enforces these standards (consult for full details):
 - `agent-os/standards/frontend/platform-first-ui.md`
 - `agent-os/standards/frontend/typography-spacing-system.md`
 - `agent-os/standards/frontend/spacing-scale.md`
+- `agent-os/standards/frontend/content-area-layout.md`

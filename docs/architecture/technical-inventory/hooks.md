@@ -59,9 +59,10 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 
 ## UI / Layout Hooks
 
-| Hook            | Type    | Description                                                                                                                                                                                                | File                  |
-| --------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `useIsMobile()` | utility | Returns `true` when the viewport width is below the mobile breakpoint (768px). Uses `window.matchMedia` with a `resize` event listener. Used by the Sidebar primitive to collapse automatically on mobile. | `hooks/use-mobile.ts` |
+| Hook                                  | Type    | Description                                                                                                                                                                                                                                 | File                                   |
+| ------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `useIsMobile()`                       | utility | Returns `true` when the viewport width is below the mobile breakpoint (768px). Uses `window.matchMedia` with a `resize` event listener. Used by the Sidebar primitive to collapse automatically on mobile.                                  | `hooks/use-mobile.ts`                  |
+| `useHorizontalOverflow(ref, enabled)` | utility | Client-only. `true` when `scrollWidth` exceeds `clientWidth` by more than **8px** (meaningful overflow). Subscribes via `ResizeObserver` (element + first child) and `window.resize`. Used by `Table` when `horizontalOverflowHint` is set. | `lib/hooks/use-horizontal-overflow.ts` |
 
 ## Related Standards
 

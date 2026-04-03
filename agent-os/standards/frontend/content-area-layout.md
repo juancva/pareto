@@ -1,0 +1,184 @@
+# Content Area Layout
+
+Spacing and composition rules for every content container in the app: tabs, forms, cards, overlays, feedback, menus, and loading states. Covers the "what goes inside" question that other standards (spacing-scale, component-patterns) don't address.
+
+## 1. Composition Principles
+
+- **Parent owns spacing.** Children are margin-free (see `component-patterns.md` Margin-Free section). The composition wrapper (`flex flex-col gap-*`) controls vertical rhythm between siblings.
+- **Parent decides Card wrapping.** Components should NOT self-wrap in `<Card>`. The parent composition layer chooses whether to add a Card boundary based on context.
+- **Gap over space-y.** Prefer `flex flex-col gap-*` over `space-y-*` for composition wrappers. `space-y-*` is acceptable inside simple linear lists (e.g., CardContent field groups) but not for top-level content layout. SSoT for this rule: `spacing-scale.md`.
+- **One padding layer.** Either the container or the content controls padding, never both. See `spacing-scale.md` Anti-Patterns.
+
+## 2. Tab Panel Anatomy
+
+`<TabsContent>` has no intrinsic padding. Content structure is the composition layer's responsibility.
+
+### Tabs root
+
+Settings-style pages (content contains forms, cards, or sections): add `className="gap-6"` to `<Tabs>`. This overrides the default `gap-2` which is too tight for section content. Already enforced by `design-system-enforcement.md` Check 7.
+
+### TabsList (responsive)
+
+Always apply these classes for horizontal scroll safety on narrow viewports:
+
+```tsx
+<TabsList className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden">
+  <TabsTrigger className="flex-none" value="general">
+    General
+  </TabsTrigger>
+  <TabsTrigger className="flex-none" value="security">
+    Security
+  </TabsTrigger>
+</TabsList>
+```
+
+### Two panel types
+
+| Panel type     | Use when               | TabsContent className                                                            | Example                           |
+| -------------- | ---------------------- | -------------------------------------------------------------------------------- | --------------------------------- |
+| Settings panel | Forms, cards, sections | `flex flex-col gap-6` (no Separators) or `flex flex-col gap-8` (with Separators) | admin-settings-tabs, account-tabs |
+| Data panel     | Tables with toolbar    | `flex flex-col gap-4` (toolbar + table + pagination)                             | Future: tabbed data views         |
+
+### Tab state
+
+Always URL-driven via nuqs `parseAsStringLiteral`. Never `useState` for tab selection. Tab values use kebab-case.
+
+## 3. Form Anatomy
+
+### Form root
+
+- Full-page forms: `flex flex-col gap-6`
+- Dialog/sheet forms (compact density): `flex flex-col gap-4`
+
+### Field unit (atomic)
+
+The smallest form building block: label + input + helper/error text.
+
+```tsx
+<div className="grid gap-2">
+  <Label htmlFor="email">Email</Label>
+  <Input id="email" type="email" />
+  <p className="text-muted-foreground text-xs">We'll never share your email.</p>
+</div>
+```
+
+### Field groups (related fields in a row)
+
+```tsx
+<div className="grid grid-cols-2 gap-4">
+  {/* field unit */}
+  {/* field unit */}
+</div>
+```
+
+Or responsive: `flex flex-col gap-4 sm:flex-row`
+
+### Submit / actions row
+
+```tsx
+<div className="flex justify-end">
+  <Button type="submit">Save</Button>
+</div>
+```
+
+### Form in Card vs bare form
+
+- **Form in Card:** Card provides the visual boundary. `<CardContent className="space-y-4">` for field groups. The `<form>` tag sits inside CardContent.
+- **Bare form:** `<form>` tag is the root with `flex flex-col gap-6`. No Card wrapper. Used when the parent layout (e.g., a tab section) already provides visual grouping.
+
+### Setting row (label + toggle/switch)
+
+```tsx
+<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+  <div className="min-w-0">
+    <Label htmlFor="...">Label</Label>
+    <p className="text-muted-foreground text-sm">Description</p>
+  </div>
+  <Switch className="shrink-0" id="..." />
+</div>
+```
+
+## 4. Card Ownership Rules
+
+The parent decides whether to wrap content in a Card. The child component should not self-wrap.
+
+| Context                             | Card usage                                                                                                                | Why                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Auth (AuthSplitLayout)              | Optional visual emphasis. Login/signup: bare (minimal friction). Forgot/update-password: Card (signals a distinct flow).  | Intentional design choice per auth flow type |
+| Account/settings (PageShell + Tabs) | Parent decides per section. Section headings (`<h3>`) group bare forms. Card wraps "danger zone" or distinct subsections. | Parent controls visual hierarchy             |
+| Admin (PageShell)                   | Tables: never in Card (full-width). Filters/toolbars: bare.                                                               | Data-dense pages maximize horizontal space   |
+
+**Exception:** Self-contained list components (e.g., a sessions list with its own header and items) may self-wrap in Card when they are semantically complete units, not fragments composed by a parent. Document the reason with a comment.
+
+## 5. Content Density Zones
+
+From Material Design 3: different zones within the same screen have different density needs.
+
+| Zone                | Gap between items                | Internal spacing                               | Touch target                   |
+| ------------------- | -------------------------------- | ---------------------------------------------- | ------------------------------ |
+| Toolbar             | `gap-3` (12px)                   | `pb-4` before content                          | 36px min (contextual controls) |
+| Form (full-page)    | `gap-6` (24px)                   | `gap-2` inside field units                     | 44px min (WCAG 2.5.8)          |
+| Form (dialog/sheet) | `gap-4` (16px)                   | `gap-2` inside field units                     | 44px min                       |
+| Table               | Table component owns row density | `px-3 py-2` (compact) or `px-4 py-3` (default) | Row-level interaction          |
+| Card content        | `space-y-4` inside CardContent   | `space-y-6` between Cards                      | N/A                            |
+
+## 6. Overlay Containers (Dialog, Sheet, Drawer)
+
+Overlay containers use **compact density** because surface area is smaller than full pages.
+
+| Container         | Root padding                 | Internal gap   | Max-width default |
+| ----------------- | ---------------------------- | -------------- | ----------------- |
+| DialogContent     | `p-6` (shadcn default)       | `gap-6` (grid) | `sm:max-w-md`     |
+| SheetHeader       | `p-4`                        | `gap-1.5`      | Per side variant  |
+| SheetFooter       | `p-4`                        | `gap-2`        | Per side variant  |
+| SheetContent body | None (add `px-4` explicitly) | `gap-4`        | `sm:max-w-sm`     |
+| DrawerContent     | Same as Sheet                | `gap-4`        | N/A               |
+
+**Key rules:**
+
+- Forms inside dialogs use `gap-4` (not `gap-6`). This is correct, not a bug.
+- Do NOT override DialogContent `p-6` unless stripping for custom layouts (e.g., `p-0` for full-bleed content).
+- Sheet body content (between Header and Footer) needs explicit `px-4` since SheetContent root has no padding.
+
+## 7. Feedback and Inline Containers
+
+| Component             | Spacing rule                                            | Notes                                                                |
+| --------------------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
+| Alert                 | Use shadcn defaults. No custom `p-*`.                   | Parent's `gap-*` handles separation from siblings                    |
+| Toast/Sonner          | Self-contained. No app-level spacing control.           | Toaster renders itself                                               |
+| Cookie consent banner | `flex items-center gap-4 p-4` (compact, inline)         | Actions right-aligned via `ml-auto` or `justify-between`             |
+| Empty state           | `flex flex-col items-center justify-center gap-2 py-12` | Icon + title + description + optional CTA                            |
+| Popover content       | Compact: `p-4 gap-3`                                    | Do not add padding beyond shadcn defaults unless content requires it |
+
+## 8. Navigation and Menu Containers
+
+| Component         | Spacing rule                                 | Notes                                                              |
+| ----------------- | -------------------------------------------- | ------------------------------------------------------------------ |
+| DropdownMenu      | Use shadcn defaults. No custom item padding. | Group with `DropdownMenuSeparator`, label with `DropdownMenuLabel` |
+| Command (palette) | Use shadcn defaults.                         | Only customize `CommandEmpty` message styling                      |
+| Breadcrumb        | `gap-2` between items (shadcn default)       | No custom spacing needed                                           |
+| Tooltip           | `p-2` (shadcn default). Short text only.     | Never put forms or complex content inside tooltips                 |
+
+## 9. Loading States (Skeletons)
+
+Skeleton layouts must **mirror the real component's spacing exactly**. Use the same `gap-*`, `p-*`, and layout classes as the target component.
+
+| Skeleton type         | Mirrors                    | Layout classes                        |
+| --------------------- | -------------------------- | ------------------------------------- |
+| DataTableSkeleton     | Table + pagination wrapper | `flex flex-col gap-4`                 |
+| Auth form skeleton    | Auth form layout           | `flex flex-col gap-6`                 |
+| Account page skeleton | Tab content layout         | `flex flex-col gap-8` (with sections) |
+
+**Key rule:** When creating a new skeleton, copy the layout classes from the real component. Skeletons should be visually indistinguishable from the loaded state in terms of spacing and structure.
+
+## General Principle
+
+shadcn primitives have well-designed default spacing. This standard documents what those defaults ARE (so developers know) and only overrides when context demands different density (e.g., dialog forms use `gap-4` instead of `gap-6`). When in doubt, use the shadcn default.
+
+## Cross-references
+
+- `spacing-scale.md`: gap values, page layout tokens, anti-patterns, margin-free components
+- `component-patterns.md`: margin-free rule, named exports, Card ownership
+- `admin-ui-patterns.md`: toolbar patterns, pagination, cursor vs offset
+- `design-system-enforcement.md`: Check 7 (tab spacing), Check 9 (form spacing)
+- `typography-spacing-system.md`: font sizes, heading hierarchy

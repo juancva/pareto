@@ -135,6 +135,20 @@ This is the same principle shadcn/ui follows. Applies to: pagination components,
 
 **Allowed internal spacing:** padding INSIDE the component (e.g., `p-4` on a Card's content area, `px-2` on a nav) is fine. Only top/bottom external spacing is forbidden on the root element.
 
+## Card Ownership
+
+The parent composition layer decides whether to wrap content in a `<Card>`. Child components should NOT self-wrap in Card.
+
+| Context               | Rule                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Account/settings tabs | Parent (`AccountTabs`, `AdminSettingsTabs`) wraps sections in Card when needed                              |
+| Auth pages            | Card is an intentional visual choice per auth flow (bare for login/signup, Card for forgot/update-password) |
+| Admin data pages      | Tables are never in Card (full-width). Toolbars are bare.                                                   |
+
+**Exception:** Self-contained list components with their own header and items (e.g., a sessions list) may self-wrap if they are semantically complete units. Document the reason.
+
+See `content-area-layout.md` Section 4 for full Card ownership rules by context.
+
 ## Rules
 
 - **Named exports** for all components (except Next.js file conventions)

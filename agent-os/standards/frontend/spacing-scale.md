@@ -17,18 +17,18 @@ Consistent spacing across the entire app using an 8px-grid base aligned with the
 
 ## Page Layout Tokens
 
-| Context                                | Value                         | Notes                                       |
-| -------------------------------------- | ----------------------------- | ------------------------------------------- |
-| Page padding                           | `px-4 py-6 lg:px-6 lg:py-8`   | Responsive, applied by PageShell            |
-| Page header to content                 | `gap-6`                       | Between title/description and first content |
-| Section to section (with Separator)    | `space-y-8`                   | Major sections separated by `<Separator />` |
-| Section to section (without Separator) | `space-y-6`                   | Adjacent sections without visual divider    |
-| Tab bar to content                     | `gap-6`                       | Override Tabs default `gap-2`               |
-| Form fields                            | `gap-6`                       | Between field groups                        |
-| Label + input + error                  | `gap-2`                       | Tight group within a field                  |
-| Card padding                           | `p-6` standard, `p-4` compact | Compact for nested or info-only cards       |
-| Toolbar items                          | `gap-3`                       | Search, filters, action buttons in a row    |
-| Table + pagination wrapper             | `flex flex-col gap-4`         | Groups table and pagination as a unit       |
+| Context                                | Value                         | Notes                                                                                      |
+| -------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------ |
+| Page padding                           | `px-4 py-6 lg:px-6 lg:py-8`   | Responsive, applied by PageShell                                                           |
+| Page header to content                 | `gap-6`                       | Between title/description and first content                                                |
+| Section to section (with Separator)    | `space-y-8`                   | Major sections separated by `<Separator />`                                                |
+| Section to section (without Separator) | `space-y-6`                   | Adjacent sections without visual divider                                                   |
+| Tab bar to content                     | `gap-6`                       | Override Tabs default `gap-2`. See `content-area-layout.md` Section 2 for full tab anatomy |
+| Form fields                            | `gap-6`                       | Between field groups                                                                       |
+| Label + input + error                  | `gap-2`                       | Tight group within a field                                                                 |
+| Card padding                           | `p-6` standard, `p-4` compact | Compact for nested or info-only cards                                                      |
+| Toolbar items                          | `gap-3`                       | Search, filters, action buttons in a row                                                   |
+| Table + pagination wrapper             | `flex flex-col gap-4`         | Groups table and pagination as a unit                                                      |
 
 ## PageShell Component
 
@@ -140,6 +140,19 @@ When using `<Card>` with only `<CardContent>` (no `<CardHeader>`), the Card root
 ```
 
 This applies to: cookie banners, notification toasts, inline alerts, and any compact card that skips `CardHeader`.
+
+## Gap over space-y
+
+Prefer `flex flex-col gap-*` over `space-y-*` for composition wrappers (containers that arrange siblings vertically).
+
+| Use                   | For                                                                        |
+| --------------------- | -------------------------------------------------------------------------- |
+| `flex flex-col gap-*` | Composition wrappers, TabsContent, form roots, Stack patterns              |
+| `space-y-*`           | Simple linear lists inside CardContent, field groups (acceptable shortcut) |
+
+Why: `gap` works with wrapping, conditional children, and complex ordering. `space-y` adds negative margins that break with `flex-wrap`, `order-*`, or conditionally rendered children. See [Tailwind docs on Space Between](https://tailwindcss.com/docs/margin) and [Every Layout: The Stack](https://every-layout.dev/layouts/stack/).
+
+For full content area rules (tabs, forms, cards, overlays, menus): see `content-area-layout.md`.
 
 ## Anti-Patterns
 

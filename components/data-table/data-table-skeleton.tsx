@@ -1,10 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
-} from "@/components/ui/table";
+import { TableWithOverflowHint, TableBody, TableCell, TableRow } from "@/components/ui/table";
 
 interface DataTableSkeletonProps {
   /** Number of columns to render skeleton cells for. */
@@ -13,12 +8,9 @@ interface DataTableSkeletonProps {
   rowCount?: number;
 }
 
-export function DataTableSkeleton({
-  columnCount,
-  rowCount = 5,
-}: DataTableSkeletonProps) {
+export function DataTableSkeleton({ columnCount, rowCount = 5 }: DataTableSkeletonProps) {
   return (
-    <Table>
+    <TableWithOverflowHint>
       <TableBody>
         {Array.from({ length: rowCount }).map((_, rowIndex) => (
           <TableRow key={rowIndex}>
@@ -30,6 +22,6 @@ export function DataTableSkeleton({
           </TableRow>
         ))}
       </TableBody>
-    </Table>
+    </TableWithOverflowHint>
   );
 }

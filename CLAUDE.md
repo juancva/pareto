@@ -95,6 +95,10 @@ Next.js 16 uses `proxy.ts` at the root (exports `proxy` function) instead of `mi
 
 Browser (`lib/supabase/client.ts`), Server (`server.ts`), Proxy (`proxy.ts`), Service (`service.ts`, service role key). Never create additional clients. Always new client per request (never global).
 
+### List RPCs and response shape
+
+Paginated lists that use `RETURNS json` must use a **flat snake_case** payload: `data` (array row payload) plus sibling fields. **Offset** (page numbers): `total`, `page`, `page_size`, `total_pages`. **Cursor** (feeds, append-only): `has_more`, `next_cursor` (optional `prev_cursor`). Do not nest a `pagination` object or use per-resource top-level keys like `users` / `pages` for new work. Edge Functions: `{ data, error }` with correct HTTP status. Canonical spec: `agent-os/standards/supabase/response-envelope.md`. When to use offset vs cursor in the UI: `agent-os/standards/frontend/pagination.md`.
+
 ### Auth Flow
 
 Sign up → `signUp()` → `/account` (email confirmation disabled). Login → `signInWithPassword()` → `/protected`. Forgot → `resetPasswordForEmail()` → email → `/update-password`. Logout → `signOut()` → `/login`. Auth forms are client components; `AuthButton` is server component using `getClaims()`.
@@ -107,7 +111,7 @@ Auth forms: client components (`useState` + `createClient()` from `lib/supabase/
 
 **Search order:** shadcn/ui (radix-vega, OKLCH) > Supabase UI > Vercel AI Elements > AI SDK hooks > Magic UI > Custom (last resort, ask first). Install via CLI, never copy-paste. `components/ui/` read-only. For forks: `pnpm dlx shadcn@latest init --preset b1Z5tkzpI` (blue) or `bIkeymG` (neutral). COSS UI incompatible (Base UI, not Radix; ADR-0036).
 
-**Rules:** Semantic tokens only. Design-first workflow enforced by `~/.claude/rules/design-first-workflow.md`. Sidebar for global nav, Tabs for section nav, sub-items for data lists only. Full reference: `~/.claude/docs/design-system-ecosystem.md`. **Spacing:** 8px grid, `PageShell` for page layout. Standard: `frontend/spacing-scale`.
+**Rules:** Semantic tokens only. Design-first workflow enforced by `~/.claude/rules/design-first-workflow.md`. Sidebar for global nav, Tabs for section nav, sub-items for data lists only. Full reference: `~/.claude/docs/design-system-ecosystem.md`. **Spacing:** 8px grid, `PageShell` for page layout, gap over space-y for composition wrappers. Standards: `frontend/spacing-scale`, `frontend/content-area-layout` (tabs, forms, cards, overlays, density zones).
 
 ## Key Conventions
 
