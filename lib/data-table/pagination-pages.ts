@@ -9,6 +9,25 @@ export function getCursorVirtualPageCount(pageIndex: number, hasMore: boolean): 
 }
 
 /**
+ * Which numbered rail indices are reachable in one action for cursor pagination
+ * (adjacent pages, optional jump to first when `onGoToFirst` is wired).
+ */
+export function canActivateCursorPageIndex(
+  target: number,
+  pageIndex: number,
+  hasPrevious: boolean,
+  hasNext: boolean,
+  goToFirstEnabled: boolean,
+): boolean {
+  return (
+    target === pageIndex ||
+    (target === pageIndex - 1 && hasPrevious) ||
+    (target === pageIndex + 1 && hasNext) ||
+    (target === 0 && pageIndex > 0 && goToFirstEnabled)
+  );
+}
+
+/**
  * Builds a 0-based page index sequence with gap markers for offset pagination UIs
  * (e.g. `1 … 4 5 6 … 20`). **`pageCount < 1`:** `[]`. **`pageCount === 1`:** `[0]` (single visible page chip).
  */

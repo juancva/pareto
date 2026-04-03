@@ -159,3 +159,26 @@ See `content-area-layout.md` Section 4 for full Card ownership rules by context.
 - **Shared components** in `src/components/`, feature-specific in `src/features/[name]/components/`
 - See also: `useEffect-discipline` for when hooks need extraction
 - See also: `react-anti-patterns` for common AI-generated component bugs
+
+## Universal Component Pattern
+
+In a monorepo with web and mobile apps, UI components are NOT shared. Hooks and logic ARE shared.
+
+| Layer                            | Shared? | Where                                                                  |
+| -------------------------------- | ------- | ---------------------------------------------------------------------- |
+| UI components                    | No      | `apps/web/` uses shadcn/ui, `apps/mobile/` uses react-native-reusables |
+| Hooks (data fetching, mutations) | Yes     | `packages/hooks/` (TanStack Query)                                     |
+| Validators (Zod schemas)         | Yes     | `packages/validators/`                                                 |
+| Types (DTOs, database types)     | Yes     | `packages/types/`                                                      |
+| Platform-specific logic          | Split   | `.web.ts` / `.native.ts` extensions in `packages/db/`                  |
+
+The `.web.ts` / `.native.ts` extension pattern lets bundlers (Metro for RN, Webpack/Turbopack for Next.js) resolve the correct file per platform automatically.
+
+```
+packages/db/
+├── client.web.ts       Uses cookie-based Supabase client
+├── client.native.ts    Uses expo-secure-store Supabase client
+└── index.ts            Re-exports (bundler picks the right one)
+```
+
+Reference: `frontend/universal-component-pattern.md` (when created).

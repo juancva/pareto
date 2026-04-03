@@ -93,7 +93,7 @@ Not handling `isError` is a bug, not a nice-to-have.
 Admin table pages combine search and filters in a single row above the data table.
 
 ```tsx
-<div className="flex flex-wrap items-center gap-3 pb-4">
+<div className="flex flex-wrap items-center gap-3">
   <SearchInput onChange={handleSearch} />
   <Select ...>Filter A</Select>
   <Select ...>Filter B</Select>
@@ -163,6 +163,10 @@ Icon-only nav buttons use **square touch targets** with `items-center justify-ce
 **Do not** bold only the current page digit inside “Page 3 of 10” or only the numbers in the range line: emphasis should stay consistent and not depend on weight for meaning (accessibility and visual calm).
 
 Implemented in `components/data-table/data-table-pagination.tsx`, `cursor-pagination.tsx`, and `table-pagination-shared.tsx`.
+
+## See also
+
+- `frontend/data-table-interactivity` -- search input requirements, column header sorting, empty state differentiation, SQL sort injection prevention
 
 ## Column Width Constraints
 

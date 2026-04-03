@@ -61,11 +61,14 @@ export function TablePaginationOffsetPageItems({
   onGoToPage,
   /** When set, indices that return `false` render disabled (cursor: only ±1 from current is reachable). */
   canActivatePageIndex,
+  /** Override default `Go to page N` (e.g. cursor rail: first chip = "Go to first page"). */
+  getPageLinkAriaLabel,
 }: {
   pageItems: Array<number | "ellipsis">;
   pageIndex: number;
   onGoToPage: (index: number) => void;
   canActivatePageIndex?: (targetIndex: number) => boolean;
+  getPageLinkAriaLabel?: (pageIndexZeroBased: number) => string;
 }) {
   return pageItems.map((item, i) => (
     <PaginationItem key={item === "ellipsis" ? `e-${i}` : item} className="flex list-none">
@@ -77,7 +80,7 @@ export function TablePaginationOffsetPageItems({
           disabled={
             item !== pageIndex && canActivatePageIndex !== undefined && !canActivatePageIndex(item)
           }
-          aria-label={`Go to page ${item + 1}`}
+          aria-label={getPageLinkAriaLabel?.(item) ?? `Go to page ${item + 1}`}
           onClick={() => {
             if (item === pageIndex) return;
             if (canActivatePageIndex !== undefined && !canActivatePageIndex(item)) return;
@@ -101,6 +104,7 @@ export function TablePaginationNumberedRail({
   onPrevious,
   onNext,
   canActivatePageIndex,
+  getPageLinkAriaLabel,
 }: {
   pageItems: Array<number | "ellipsis">;
   pageIndex: number;
@@ -110,6 +114,7 @@ export function TablePaginationNumberedRail({
   onPrevious: () => void;
   onNext: () => void;
   canActivatePageIndex?: (targetIndex: number) => boolean;
+  getPageLinkAriaLabel?: (pageIndexZeroBased: number) => string;
 }) {
   return (
     <PaginationContent className="w-auto max-w-none flex-wrap justify-end gap-1">
@@ -125,6 +130,7 @@ export function TablePaginationNumberedRail({
         pageIndex={pageIndex}
         onGoToPage={onGoToPage}
         canActivatePageIndex={canActivatePageIndex}
+        getPageLinkAriaLabel={getPageLinkAriaLabel}
       />
       <PaginationItem className="list-none">
         <PaginationNextButton

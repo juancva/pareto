@@ -89,3 +89,27 @@ components/
 ```
 
 Never import from `components/ui/` in server components unless the component has `"use client"` — Radix UI components are client-only.
+
+## Monorepo Structure (after migration)
+
+Target layout when the project migrates to a Turborepo monorepo:
+
+```
+apps/web/              Next.js 16 (moved from root)
+apps/mobile/           Expo SDK 53
+packages/config/       TS configs, design tokens
+packages/types/        database.types.ts, DTO types
+packages/validators/   Zod schemas
+packages/utils/        cn, initials
+packages/db/           Supabase client (.web.ts / .native.ts)
+packages/hooks/        TanStack Query hooks
+supabase/              Migrations, seed, edge functions (shared, at root)
+```
+
+Key points:
+
+- `supabase/` stays at the repo root because migrations and edge functions are shared across web and mobile.
+- `packages/db/` uses platform extensions (`.web.ts` / `.native.ts`) so the correct Supabase client resolves per platform.
+- `packages/hooks/` contains TanStack Query hooks that both apps consume. Hooks import from `packages/db/`, never from app-level Supabase clients.
+- `packages/config/` holds shared `tsconfig` bases, Tailwind design tokens, and ESLint configs.
+- Each app has its own `tailwind.config.ts`, `next.config.ts` or `app.json`, and `.env.local`.

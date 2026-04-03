@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Pareto boilerplate — a personal Next.js + Supabase starter template with the 20-30% of functionality that applies to 70-80% of apps. Inspired by Bubble's built-in features and Airdev's Canvas framework. New projects fork from this base instead of starting from scratch.
 
-**Current state:** Auth-only (email/password flows, session management, route protection).
+**Current state:** Auth-only (email/password flows, session management, route protection). Monorepo migration in progress (Turborepo + Expo mobile app).
 
 **Target app types:** SaaS, marketplaces, internal tools, admin dashboards, client portals, community platforms, booking/scheduling apps, CRM/ERP tools, e-commerce, fintech apps — any app that needs auth, payments, admin, multi-tenant, and CRUD.
 
@@ -34,6 +34,43 @@ pnpm test:all       # Full suite including integration/E2E
 **First time developing locally?** Run `pnpm dev:start`. It checks Docker, starts Supabase, frees port 3000, and launches the dev server. See `scripts/dev-start.sh`.
 
 Package manager is **pnpm** (lockfile enforced). No test runner configured yet.
+
+### Monorepo Commands (after migration)
+
+```bash
+# Root (runs across all packages/apps via Turborepo)
+pnpm build                          # Build all packages + apps
+pnpm lint                           # Lint all
+
+# App-specific
+pnpm --filter @blueprint/web dev    # Start Next.js dev server
+pnpm --filter @blueprint/mobile start  # Start Expo dev client
+
+# Package-specific
+pnpm --filter @blueprint/hooks build   # Build hooks package
+
+# Supabase (stays at root)
+pnpm supabase:gen:types             # Outputs to packages/types/database.types.ts
+```
+
+### Mobile Development (Expo)
+
+```bash
+# First time: install Expo CLI and EAS CLI
+npm install -g eas-cli
+
+# Development
+pnpm --filter @blueprint/mobile start     # Expo dev client
+pnpm --filter @blueprint/mobile ios       # iOS simulator
+pnpm --filter @blueprint/mobile android   # Android emulator
+
+# Builds (EAS)
+eas build --platform ios --profile preview      # Internal iOS build
+eas build --platform android --profile preview  # Internal Android build
+eas update --channel preview --message "msg"    # OTA update
+```
+
+Env vars for mobile use `EXPO_PUBLIC_*` prefix (not `NEXT_PUBLIC_*`). Each app has its own `.env.local`.
 
 ## Development Workflow
 
@@ -74,7 +111,23 @@ main (ultra-clean, forkable)  ←── squash ──  dev (functional features)
 
 ## Architecture
 
-**Stack:** Next.js 16 (App Router) · Supabase (auth, DB) · React 19 · Tailwind + shadcn/ui (radix-vega, OKLCH) · TypeScript strict
+**Stack:** Next.js 16 (App Router) · Expo SDK 53 (React Native) · Supabase (auth, DB) · React 19 · Tailwind + shadcn/ui (web) · NativeWind + react-native-reusables (mobile) · TypeScript strict
+
+### Monorepo Structure (target)
+
+```
+apps/web/        -- Next.js 16 (current code, moved from root)
+apps/mobile/     -- Expo SDK 53 (new)
+packages/config/ -- TS configs, design tokens (SSoT)
+packages/types/  -- database.types.ts, auth types, DTO types
+packages/validators/ -- Zod v4 schemas
+packages/utils/  -- cn(), initials, format helpers
+packages/db/     -- Supabase client (.web.ts/.native.ts platform resolution)
+packages/hooks/  -- TanStack Query hooks (universal)
+supabase/        -- Migrations, seed, edge functions (shared, at root)
+```
+
+ADRs: 0050 (RN adoption), 0051 (monorepo), 0052 (universal code sharing). Inventories: `docs/architecture/monorepo/`.
 
 ### Route Structure
 
@@ -91,9 +144,9 @@ Next.js 16 uses `proxy.ts` at the root (exports `proxy` function) instead of `mi
 - Always return the `supabaseResponse` object with its cookies intact
 - Public routes defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/confirm`, `/logout`. Everything else requires authentication.
 
-### Four Supabase Client Variants
+### Five Supabase Client Variants
 
-Browser (`lib/supabase/client.ts`), Server (`server.ts`), Proxy (`proxy.ts`), Service (`service.ts`, service role key). Never create additional clients. Always new client per request (never global).
+Browser (`lib/supabase/client.ts`), Server (`server.ts`), Proxy (`proxy.ts`), Service (`service.ts`, service role key), **Mobile** (`packages/db/client.native.ts`, expo-secure-store). Web: always new client per request (never global). Mobile: singleton OK (no Fluid compute on mobile).
 
 ### List RPCs and response shape
 
@@ -119,7 +172,8 @@ Auth forms: client components (`useState` + `createClient()` from `lib/supabase/
 - **Semantic CSS tokens:** `bg-background`, `text-foreground`, `text-muted-foreground` — never `bg-white`, `text-black`, or hardcoded colors
 - **Dark mode:** CSS variables + `next-themes` with `defaultTheme="system"`. Use `dark:` variants, never conditional render by theme.
 - **Named exports** for all components (no `export default`)
-- **Env vars:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
+- **Env vars (web):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
+- **Env vars (mobile):** `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_POSTHOG_KEY`, `EXPO_PUBLIC_POSTHOG_HOST`
 - **Observability (opt-in):** PostHog via `lib/observability/` only (never import directly). Functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`. OFF in localhost; set `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022. Standard: `integrations/observability-environment`.
 - **shadcn MCP (project-level):** Configured in `.mcp.json`. Use for real-time component search across registries. Complements `/find-ui-components` (which covers Supabase UI, Vercel AI Elements, and mockup generation that the MCP does not).
 - **PostHog MCP (user-level):** Configured in `~/.claude.json`. ALWAYS delegate to `debugger` or `error-fixer` agent.

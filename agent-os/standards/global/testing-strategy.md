@@ -46,30 +46,30 @@ pnpm create playwright
 ### vitest.config.mts
 
 ```ts
-import { defineConfig } from 'vitest/config'
-import react from '@vitejs/plugin-react'
-import tsconfigPaths from 'vite-tsconfig-paths'
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
   plugins: [tsconfigPaths(), react()],
   test: {
-    environment: 'jsdom',
+    environment: "jsdom",
     globals: true,
-    setupFiles: ['./vitest.setup.ts'],
+    setupFiles: ["./vitest.setup.ts"],
   },
-})
+});
 ```
 
 ### vitest.setup.ts (with MSW)
 
 ```ts
-import '@testing-library/jest-dom'
-import { beforeAll, afterEach, afterAll } from 'vitest'
-import { server } from './src/mocks/node'
+import "@testing-library/jest-dom";
+import { beforeAll, afterEach, afterAll } from "vitest";
+import { server } from "./src/mocks/node";
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'warn' }))
-afterEach(() => server.resetHandlers())
-afterAll(() => server.close())
+beforeAll(() => server.listen({ onUnhandledRequest: "warn" }));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
 ```
 
 ## File organization
@@ -89,35 +89,35 @@ tests/
 └── factories/user.factory.ts        # test data factories
 ```
 
-| Test type | File name | Location |
-|-----------|-----------|----------|
-| Unit test | `[filename].test.ts` | Next to source file |
+| Test type   | File name                | Location                     |
+| ----------- | ------------------------ | ---------------------------- |
+| Unit test   | `[filename].test.ts`     | Next to source file          |
 | Integration | `[feature]-flow.test.ts` | `features/[name]/__tests__/` |
-| E2E | `[flow].spec.ts` | `tests/e2e/` |
-| Factory | `[entity].factory.ts` | `tests/factories/` |
+| E2E         | `[flow].spec.ts`         | `tests/e2e/`                 |
+| Factory     | `[entity].factory.ts`    | `tests/factories/`           |
 
 ## React Server Components
 
-| Component type | How to test |
-|---|---|
-| Sync Server Component | Vitest + React Testing Library |
-| Async Server Component (`await`) | Playwright E2E only |
-| Client Component (`"use client"`) | Vitest + React Testing Library |
-| Server Action | Test the function directly (unit test) |
+| Component type                    | How to test                            |
+| --------------------------------- | -------------------------------------- |
+| Sync Server Component             | Vitest + React Testing Library         |
+| Async Server Component (`await`)  | Playwright E2E only                    |
+| Client Component (`"use client"`) | Vitest + React Testing Library         |
+| Server Action                     | Test the function directly (unit test) |
 
 ## Mocking strategy
 
-| Mock (external boundaries) | Don't mock (internal logic) |
-|---------------------------|---------------------------|
-| HTTP APIs (Stripe, Resend) | Business logic functions |
-| File system / storage | Utility functions |
-| Date/Time (`new Date()`) | Database queries in integration tests |
-| Browser APIs (localStorage) | React hooks (test via component) |
-| Environment variables | Supabase RPC (use test project) |
+| Mock (external boundaries)  | Don't mock (internal logic)           |
+| --------------------------- | ------------------------------------- |
+| HTTP APIs (Stripe, Resend)  | Business logic functions              |
+| File system / storage       | Utility functions                     |
+| Date/Time (`new Date()`)    | Database queries in integration tests |
+| Browser APIs (localStorage) | React hooks (test via component)      |
+| Environment variables       | Supabase RPC (use test project)       |
 
 ```ts
 // Unit tests: mock Supabase client
-vi.mock('@/lib/supabase', () => ({
+vi.mock("@/lib/supabase", () => ({
   supabase: {
     rpc: vi.fn(),
     from: vi.fn(() => ({
@@ -135,11 +135,13 @@ const supabase = createClient(TEST_SUPABASE_URL, TEST_SUPABASE_ANON_KEY);
 ```ts
 function createMockWebhookEvent(type: string, data: object) {
   const payload = JSON.stringify({
-    id: 'evt_test_123', type,
+    id: "evt_test_123",
+    type,
     data: { object: data },
   });
   const signature = Stripe.webhooks.generateTestHeaderString({
-    payload, secret: TEST_WEBHOOK_SECRET,
+    payload,
+    secret: TEST_WEBHOOK_SECRET,
   });
   return { payload, signature };
 }
@@ -150,7 +152,7 @@ function createMockWebhookEvent(type: string, data: object) {
 ```ts
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.setSystemTime(new Date('2026-01-15T10:00:00Z'));
+  vi.setSystemTime(new Date("2026-01-15T10:00:00Z"));
 });
 afterEach(() => vi.useRealTimers());
 ```
@@ -169,9 +171,7 @@ function createTestQueryClient() {
 
 function renderWithQuery(ui: React.ReactElement) {
   const client = createTestQueryClient();
-  return render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>
-  );
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 ```
 
@@ -180,13 +180,13 @@ function renderWithQuery(ui: React.ReactElement) {
 ```ts
 // NEVER use service_role for RLS assertions
 const adminClient = createClient(url, SERVICE_ROLE_KEY); // setup/teardown ONLY
-const userClient = createClient(url, ANON_KEY);           // actual assertions
+const userClient = createClient(url, ANON_KEY); // actual assertions
 
 // BAD
-const { data } = await adminClient.from('resources').select(); // bypasses RLS!
+const { data } = await adminClient.from("resources").select(); // bypasses RLS!
 
 // GOOD
-const { data } = await userClient.from('resources').select();
+const { data } = await userClient.from("resources").select();
 expect(data).toHaveLength(1); // only their own
 ```
 
@@ -195,22 +195,22 @@ expect(data).toHaveLength(1); // only their own
 Every bug fix MUST include a test that would have caught the bug.
 
 ```ts
-it('should not double-charge when cart has duplicates (fix: #123)', () => {
+it("should not double-charge when cart has duplicates (fix: #123)", () => {
   const cart = [
-    createTestProduct({ id: 'prod-1', price: 100 }),
-    createTestProduct({ id: 'prod-1', price: 100 }),
+    createTestProduct({ id: "prod-1", price: 100 }),
+    createTestProduct({ id: "prod-1", price: 100 }),
   ];
   expect(calculateTotal(cart)).toBe(200);
 });
 ```
 
-| Category | Priority |
-|----------|----------|
-| Financial (double charges, wrong totals) | P0 — always |
-| Auth (session leaks, permission bypasses) | P0 — always |
-| Data integrity (duplicates, wrong cascades) | P0 — always |
-| UI crashes (removeChild, infinite loops) | P1 — usually |
-| UX bugs (wrong redirects, stale data) | P2 — when impactful |
+| Category                                    | Priority            |
+| ------------------------------------------- | ------------------- |
+| Financial (double charges, wrong totals)    | P0 — always         |
+| Auth (session leaks, permission bypasses)   | P0 — always         |
+| Data integrity (duplicates, wrong cascades) | P0 — always         |
+| UI crashes (removeChild, infinite loops)    | P1 — usually        |
+| UX bugs (wrong redirects, stale data)       | P2 — when impactful |
 
 ## Post-Deploy Verification
 
@@ -224,8 +224,8 @@ After deploying to staging, verify observability works before merging to main. S
 
 ```ts
 // Quick error verification in dev
-import { reportError } from '@/lib/observability';
-reportError(new Error('test-error'), { source: 'manual-test' });
+import { reportError } from "@/lib/observability";
+reportError(new Error("test-error"), { source: "manual-test" });
 // PostHog → Error Tracking → should appear within seconds
 ```
 
@@ -248,3 +248,45 @@ reportError(new Error('test-error'), { source: 'manual-test' });
 - See also: `test-data-management` for test data factories
 - **Post-deploy: check PostHog** — no new errors before merging staging → main
 - See also: `observability-developer-workflow` for the full post-deploy verification checklist
+
+## Mobile Testing
+
+### Component tests
+
+Use `@testing-library/react-native` for React Native component tests. Same philosophy as web: test behavior, not implementation.
+
+```bash
+pnpm add -D @testing-library/react-native
+```
+
+### E2E tests (Maestro)
+
+Maestro uses declarative YAML flows for mobile E2E testing. No Playwright equivalent needed.
+
+```yaml
+# e2e/login.yaml
+appId: com.myapp
+---
+- launchApp
+- tapOn: "Email"
+- inputText: "user@example.com"
+- tapOn: "Password"
+- inputText: "secret123"
+- tapOn: "Sign In"
+- assertVisible: "Dashboard"
+```
+
+Install: `brew install maestro`. Run: `maestro test e2e/login.yaml`.
+
+### Shared package tests
+
+Packages in `packages/` (hooks, validators, utils) are tested with Vitest, same as web. They contain no platform-specific code.
+
+### Scripts
+
+```json
+{
+  "test:mobile": "pnpm --filter mobile test",
+  "test:mobile:e2e": "maestro test apps/mobile/e2e/"
+}
+```

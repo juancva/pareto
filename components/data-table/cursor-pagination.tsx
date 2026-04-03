@@ -7,6 +7,7 @@ import {
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
 import {
+  canActivateCursorPageIndex,
   getCursorVirtualPageCount,
   getOffsetPaginationItems,
 } from "@/lib/data-table/pagination-pages";
@@ -38,6 +39,8 @@ interface CursorPaginationProps {
   pageSize?: number;
   /** Callback when page size changes. Resets to first page. */
   onPageSizeChange?: (pageSize: number) => void;
+  /** When set, page chip `1` (index 0) is clickable from deeper pages to jump back to the first cursor page. */
+  onGoToFirst?: () => void;
 }
 
 export function CursorPagination({
@@ -49,6 +52,7 @@ export function CursorPagination({
   currentCount,
   pageSize,
   onPageSizeChange,
+  onGoToFirst,
 }: CursorPaginationProps) {
   const showPageSize = pageSize !== undefined && onPageSizeChange !== undefined;
 
@@ -58,14 +62,17 @@ export function CursorPagination({
 
   function handleGoToPage(target: number) {
     if (target === pageIndex) return;
+    if (target === 0 && pageIndex > 0 && onGoToFirst) {
+      onGoToFirst();
+      return;
+    }
     if (target === pageIndex - 1) onPrevious();
     else if (target === pageIndex + 1) onNext();
   }
 
+  const goToFirstEnabled = onGoToFirst !== undefined;
   const canActivatePageIndex = (target: number) =>
-    target === pageIndex ||
-    (target === pageIndex - 1 && hasPrevious) ||
-    (target === pageIndex + 1 && hasNext);
+    canActivateCursorPageIndex(target, pageIndex, hasPrevious, hasNext, goToFirstEnabled);
 
   return (
     <TablePaginationShell
@@ -93,6 +100,12 @@ export function CursorPagination({
             onPrevious={onPrevious}
             onNext={onNext}
             canActivatePageIndex={canActivatePageIndex}
+            getPageLinkAriaLabel={
+              onGoToFirst
+                ? (idx) =>
+                    idx === 0 && pageIndex > 0 ? "Go to first page" : `Go to page ${idx + 1}`
+                : undefined
+            }
           />
         </>
       }

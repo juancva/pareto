@@ -6,14 +6,15 @@ When to use which, how to handle portals, and how to avoid the removeChild crash
 
 ## When to Use Which
 
-| Component | When | Example |
-|-----------|------|---------|
-| **Dialog** | Confirmation, critical input, requires decision | "Delete this item?", "Enter payment info" |
-| **Sheet** | Detailed view, form, settings panel | "Edit profile", "Filter options", "Item details" |
-| **Drawer** | Mobile alternative to Sheet | Same as Sheet but mobile-only (bottom) |
-| **Popover** | Quick info, small menus, tooltips | "More options", date picker, color picker |
+| Component   | When                                            | Example                                          |
+| ----------- | ----------------------------------------------- | ------------------------------------------------ |
+| **Dialog**  | Confirmation, critical input, requires decision | "Delete this item?", "Enter payment info"        |
+| **Sheet**   | Detailed view, form, settings panel             | "Edit profile", "Filter options", "Item details" |
+| **Drawer**  | Mobile alternative to Sheet                     | Same as Sheet but mobile-only (bottom)           |
+| **Popover** | Quick info, small menus, tooltips               | "More options", date picker, color picker        |
 
 **Decision:**
+
 - Needs full attention? → **Dialog**
 - Side panel with details? → **Sheet**
 - Mobile bottom panel? → **Drawer**
@@ -40,7 +41,9 @@ function ItemCard({ item }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    return () => { setOpen(false); };
+    return () => {
+      setOpen(false);
+    };
   }, []);
 
   return (
@@ -61,15 +64,17 @@ function ItemCard({ item }) {
 <Dialog>
   <DialogContent>
     <DialogHeader>
-      <DialogTitle>Delete Item</DialogTitle>           {/* Required — screen reader */}
-      <DialogDescription>                              {/* Required — context */}
+      <DialogTitle>Delete Item</DialogTitle> {/* Required — screen reader */}
+      <DialogDescription>
+        {" "}
+        {/* Required — context */}
         This action cannot be undone.
       </DialogDescription>
     </DialogHeader>
     {/* content */}
     <DialogFooter>
       <DialogClose asChild>
-        <Button variant="outline">Cancel</Button>     {/* Always provide cancel */}
+        <Button variant="outline">Cancel</Button> {/* Always provide cancel */}
       </DialogClose>
       <Button onClick={handleDelete}>Delete</Button>
     </DialogFooter>
@@ -83,6 +88,7 @@ function ItemCard({ item }) {
 ```
 
 **Rules:**
+
 - Every Dialog/Sheet MUST have a `DialogTitle` (visible or sr-only)
 - Every destructive action needs a `DialogDescription` explaining consequence
 - Always provide a Cancel/Close option
@@ -131,7 +137,7 @@ function ConfirmDialog({ open, onOpenChange, title, description, onConfirm, dest
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm}>
+          <Button variant={destructive ? "destructive" : "default"} onClick={onConfirm}>
             Confirm
           </Button>
         </DialogFooter>
@@ -169,6 +175,34 @@ function EditSheet({ item, open, onOpenChange }) {
   );
 }
 ```
+
+## Sizing Strategy
+
+| Overlay          | Default height            | Appropriate for                                          |
+| ---------------- | ------------------------- | -------------------------------------------------------- |
+| Bottom Drawer    | Content-fit (snap points) | Detail views, confirmations, sparse fields (< 8 fields)  |
+| Right/Left Sheet | Full viewport             | Lists, forms, dense detail views with scrollable content |
+| Dialog           | Content-fit               | Actions, confirmations, short forms                      |
+
+**Anti-pattern:** Right Sheet with fewer than 8 fields and no scrollable content occupying full viewport height. Use bottom Drawer for sparse content, or enrich the Sheet with additional useful data.
+
+## Backdrop Intensity
+
+| Context                           | Recommendation                         |
+| --------------------------------- | -------------------------------------- |
+| Sheet/Drawer over primary content | `bg-black/30 backdrop-blur-sm` minimum |
+| Popover/tooltip                   | `bg-black/10` or none                  |
+| Full-screen modal                 | `bg-black/50 backdrop-blur-md`         |
+
+**Anti-pattern:** `bg-black/10` on a Sheet overlay. Too subtle to establish visual hierarchy between the sheet and the content behind it.
+
+## Internal Spacing
+
+SheetHeader, body content, and SheetFooter must share consistent horizontal padding.
+
+- Default: `p-4` for all sections
+- Body content inside SheetContent must not rely solely on the parent `gap` for horizontal alignment; add explicit `px-4` to body wrappers
+- JSON/code blocks inside sheets: `max-h-64 overflow-auto rounded-md p-4`
 
 ## Rules
 

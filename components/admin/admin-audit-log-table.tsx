@@ -21,12 +21,12 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerDescription,
+} from "@/components/ui/drawer";
 import {
   TableWithOverflowHint,
   TableBody,
@@ -138,6 +138,11 @@ export function AdminAuditLogTable() {
     setCursorStack((prev) => prev.slice(0, -1));
   }, [cursorStack]);
 
+  const handleGoToFirst = useCallback(() => {
+    setCursorStack([]);
+    setCurrentCursor(null);
+  }, []);
+
   const handlePageSizeChange = useCallback(
     (newSize: number) => {
       void setFilters({ "page-size": newSize });
@@ -202,7 +207,7 @@ export function AdminAuditLogTable() {
     getCoreRowModel: getCoreRowModel(),
   });
 
-  // Sheet cleanup to prevent removeChild crash
+  // Drawer cleanup to prevent removeChild crash
   useEffect(() => {
     return () => {
       setSheetOpen(false);
@@ -228,86 +233,86 @@ export function AdminAuditLogTable() {
 
   return (
     <>
-      {/* Filter bar */}
-      <div className="flex flex-wrap items-center gap-3 pb-4">
-        <Select
-          value={filters.action ?? "all"}
-          onValueChange={(v) => void setFilters({ action: v === "all" ? null : v })}
-        >
-          <SelectTrigger className="w-44" aria-label="Filter by action">
-            <SelectValue placeholder="All actions" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All actions</SelectItem>
-            {ACTION_OPTIONS.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex min-w-0 flex-col gap-4">
+        {/* Filter bar */}
+        <div className="flex flex-wrap items-center gap-3">
+          <Select
+            value={filters.action ?? "all"}
+            onValueChange={(v) => void setFilters({ action: v === "all" ? null : v })}
+          >
+            <SelectTrigger className="w-44" aria-label="Filter by action">
+              <SelectValue placeholder="All actions" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All actions</SelectItem>
+              {ACTION_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-        <Select
-          value={filters["entity-type"] ?? "all"}
-          onValueChange={(v) => void setFilters({ "entity-type": v === "all" ? null : v })}
-        >
-          <SelectTrigger className="w-36" aria-label="Filter by entity type">
-            <SelectValue placeholder="All entities" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All entities</SelectItem>
-            {ENTITY_TYPE_OPTIONS.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          <Select
+            value={filters["entity-type"] ?? "all"}
+            onValueChange={(v) => void setFilters({ "entity-type": v === "all" ? null : v })}
+          >
+            <SelectTrigger className="w-36" aria-label="Filter by entity type">
+              <SelectValue placeholder="All entities" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All entities</SelectItem>
+              {ENTITY_TYPE_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              className={cn(
-                "w-60 justify-start text-left font-normal",
-                !dateRange && "text-muted-foreground",
-              )}
-            >
-              <CalendarIcon className="mr-2 size-4" />
-              {dateRange?.from ? (
-                dateRange.to ? (
-                  <>
-                    {format(dateRange.from, "LLL dd, y")} - {format(dateRange.to, "LLL dd, y")}
-                  </>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn(
+                  "w-60 justify-start text-left font-normal",
+                  !dateRange && "text-muted-foreground",
+                )}
+              >
+                <CalendarIcon className="mr-2 size-4" />
+                {dateRange?.from ? (
+                  dateRange.to ? (
+                    <>
+                      {format(dateRange.from, "LLL dd, y")} - {format(dateRange.to, "LLL dd, y")}
+                    </>
+                  ) : (
+                    format(dateRange.from, "LLL dd, y")
+                  )
                 ) : (
-                  format(dateRange.from, "LLL dd, y")
-                )
-              ) : (
-                "Pick a date range"
-              )}
+                  "Pick a date range"
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="range"
+                selected={dateRange}
+                onSelect={handleDateRangeChange}
+                numberOfMonths={2}
+                autoFocus
+              />
+            </PopoverContent>
+          </Popover>
+
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" onClick={handleClearFilters}>
+              <X className="mr-1 size-4" />
+              Clear
             </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <Calendar
-              mode="range"
-              selected={dateRange}
-              onSelect={handleDateRangeChange}
-              numberOfMonths={2}
-              autoFocus
-            />
-          </PopoverContent>
-        </Popover>
+          )}
+        </div>
 
-        {hasActiveFilters && (
-          <Button variant="ghost" size="sm" onClick={handleClearFilters}>
-            <X className="mr-1 size-4" />
-            Clear
-          </Button>
-        )}
-      </div>
-
-      {/* Table + Pagination wrapper */}
-      <div className="flex flex-col gap-4">
+        {/* Table + Pagination */}
         <TableWithOverflowHint>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -365,36 +370,37 @@ export function AdminAuditLogTable() {
           hasNext={data?.hasMore ?? false}
           onPrevious={handlePrevious}
           onNext={handleNext}
+          onGoToFirst={handleGoToFirst}
           currentCount={data?.data.length}
           pageSize={filters["page-size"]}
           onPageSizeChange={handlePageSizeChange}
         />
       </div>
 
-      {/* Detail Sheet */}
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="right" className="overflow-y-auto sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>Audit log entry</SheetTitle>
-            <SheetDescription>Full details for this audit entry.</SheetDescription>
-          </SheetHeader>
+      {/* Detail Drawer (bottom, content-fit) */}
+      <Drawer open={sheetOpen} onOpenChange={setSheetOpen}>
+        <DrawerContent className="max-h-[85vh]">
+          <DrawerHeader>
+            <DrawerTitle>Audit log entry</DrawerTitle>
+            <DrawerDescription>Full details for this audit entry.</DrawerDescription>
+          </DrawerHeader>
 
           {selectedEntry && (
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-6 overflow-y-auto px-4 pb-6">
               {/* Summary fields */}
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground w-20 text-sm">Action</span>
+                  <span className="text-muted-foreground w-20 shrink-0 text-sm">Action</span>
                   <Badge variant={getActionVariant(selectedEntry.action)}>
                     {selectedEntry.action}
                   </Badge>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground w-20 text-sm">User</span>
+                  <span className="text-muted-foreground w-20 shrink-0 text-sm">User</span>
                   {selectedEntry.userId ? (
-                    <div className="flex items-center gap-2">
-                      <Avatar className="size-6">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Avatar className="size-6 shrink-0">
                         {selectedEntry.userAvatarUrl && (
                           <AvatarImage
                             src={selectedEntry.userAvatarUrl}
@@ -409,13 +415,13 @@ export function AdminAuditLogTable() {
                           {getInitials(selectedEntry.userFirstName, selectedEntry.userLastName)}
                         </AvatarFallback>
                       </Avatar>
-                      <span className="text-sm">
+                      <span className="truncate text-sm">
                         {[selectedEntry.userFirstName, selectedEntry.userLastName]
                           .filter(Boolean)
                           .join(" ") || "Unknown"}
                       </span>
                       {selectedEntry.userEmail && (
-                        <span className="text-muted-foreground text-xs">
+                        <span className="text-muted-foreground min-w-0 truncate text-xs">
                           ({selectedEntry.userEmail})
                         </span>
                       )}
@@ -426,13 +432,13 @@ export function AdminAuditLogTable() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground w-20 text-sm">Time</span>
+                  <span className="text-muted-foreground w-20 shrink-0 text-sm">Time</span>
                   <span className="text-sm">{formatDetailDate(selectedEntry.createdAt)}</span>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground w-20 text-sm">Entity</span>
-                  <span className="text-sm">
+                  <span className="text-muted-foreground w-20 shrink-0 text-sm">Entity</span>
+                  <span className="min-w-0 truncate text-sm">
                     {selectedEntry.entityType ?? "N/A"}
                     {selectedEntry.entityId && (
                       <span className="text-muted-foreground ml-1">({selectedEntry.entityId})</span>
@@ -442,7 +448,7 @@ export function AdminAuditLogTable() {
 
                 {selectedEntry.ipAddress && (
                   <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground w-20 text-sm">IP</span>
+                    <span className="text-muted-foreground w-20 shrink-0 text-sm">IP</span>
                     <span className="font-mono text-sm">{selectedEntry.ipAddress}</span>
                   </div>
                 )}
@@ -457,7 +463,7 @@ export function AdminAuditLogTable() {
                 <div>
                   <p className="text-muted-foreground mb-1 text-xs">Before</p>
                   {selectedEntry.beforeData ? (
-                    <pre className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs">
+                    <pre className="bg-muted max-h-64 overflow-auto rounded-md p-3 text-xs">
                       {JSON.stringify(selectedEntry.beforeData, null, 2)}
                     </pre>
                   ) : (
@@ -468,7 +474,7 @@ export function AdminAuditLogTable() {
                 <div>
                   <p className="text-muted-foreground mb-1 text-xs">After</p>
                   {selectedEntry.afterData ? (
-                    <pre className="bg-success/10 max-h-64 overflow-auto rounded-md p-4 text-xs">
+                    <pre className="bg-success/10 max-h-64 overflow-auto rounded-md p-3 text-xs">
                       {JSON.stringify(selectedEntry.afterData, null, 2)}
                     </pre>
                   ) : (
@@ -478,8 +484,8 @@ export function AdminAuditLogTable() {
               </div>
             </div>
           )}
-        </SheetContent>
-      </Sheet>
+        </DrawerContent>
+      </Drawer>
     </>
   );
 }

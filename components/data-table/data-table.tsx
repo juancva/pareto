@@ -35,10 +35,13 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   isLoading?: boolean;
-  emptyMessage?: string;
+  /** Empty state message. Pass an object to differentiate filtered vs truly empty. */
+  emptyMessage?: string | { filtered: string; empty: string };
   enableRowSelection?: boolean;
   enableColumnVisibility?: boolean;
   enableGlobalFilter?: boolean;
+  /** When true, empty state shows the filtered message variant. */
+  hasActiveFilters?: boolean;
   /** Total page count for server-side pagination. */
   pageCount?: number;
   /** Total row count across all pages (server-side). Enables compact or full total label in pagination; see `BLUEPRINT_PAGINATION_RANGE_COPY`. */
@@ -63,6 +66,7 @@ export function DataTable<TData, TValue>({
   enableRowSelection = false,
   enableColumnVisibility = false,
   enableGlobalFilter = false,
+  hasActiveFilters = false,
   pageCount,
   totalCount,
   onPaginationChange,
@@ -204,7 +208,11 @@ export function DataTable<TData, TValue>({
                 colSpan={table.getVisibleLeafColumns().length}
                 className="text-muted-foreground h-24 text-center"
               >
-                {emptyMessage}
+                {typeof emptyMessage === "string"
+                  ? emptyMessage
+                  : hasActiveFilters || globalFilter
+                    ? emptyMessage.filtered
+                    : emptyMessage.empty}
               </TableCell>
             </TableRow>
           )}

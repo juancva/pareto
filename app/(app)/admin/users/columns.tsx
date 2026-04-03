@@ -3,6 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
 import { getInitials } from "@/lib/utils/initials";
 
@@ -19,7 +20,8 @@ function formatDate(iso: string): string {
 export const columns: ColumnDef<AdminUser>[] = [
   {
     id: "user",
-    header: "User",
+    header: ({ column }) => <DataTableColumnHeader column={column} title="User" />,
+    accessorFn: (row) => `${row.firstName} ${row.lastName}`,
     cell: ({ row }) => {
       const user = row.original;
       const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ") || "Unnamed";
@@ -41,7 +43,7 @@ export const columns: ColumnDef<AdminUser>[] = [
   },
   {
     id: "role",
-    header: "Role",
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Role" />,
     accessorKey: "appRole",
     cell: ({ row }) => {
       const role = row.original.appRole;
@@ -57,7 +59,7 @@ export const columns: ColumnDef<AdminUser>[] = [
   },
   {
     id: "status",
-    header: "Status",
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
     accessorKey: "isActive",
     meta: { hideBelowSm: true },
     cell: ({ row }) => {
@@ -74,7 +76,7 @@ export const columns: ColumnDef<AdminUser>[] = [
   },
   {
     id: "joined",
-    header: "Joined",
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Joined" />,
     accessorKey: "createdAt",
     meta: { hideBelowLg: true },
     cell: ({ row }) => (

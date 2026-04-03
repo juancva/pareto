@@ -110,6 +110,8 @@ The parent decides whether to wrap content in a Card. The child component should
 
 **Exception:** Self-contained list components (e.g., a sessions list with its own header and items) may self-wrap in Card when they are semantically complete units, not fragments composed by a parent. Document the reason with a comment.
 
+**Data table page composition:** Filters + table + pagination must be a single `flex min-w-0 flex-col gap-4` wrapper. Portals (Sheet, Drawer, AlertDialog) stay outside. See `frontend/spacing-scale` (Data Table Page Composition) for the full pattern and anti-patterns.
+
 ## 5. Content Density Zones
 
 From Material Design 3: different zones within the same screen have different density needs.

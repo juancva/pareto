@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canActivateCursorPageIndex,
   getCursorVirtualPageCount,
   getOffsetPaginationItems,
 } from "@/lib/data-table/pagination-pages";
@@ -11,6 +12,24 @@ describe("getCursorVirtualPageCount", () => {
     expect(getCursorVirtualPageCount(0, true)).toBe(2);
     expect(getCursorVirtualPageCount(3, false)).toBe(4);
     expect(getCursorVirtualPageCount(3, true)).toBe(5);
+  });
+});
+
+describe("canActivateCursorPageIndex", () => {
+  it("allows current, adjacent prev/next, and first when go-to-first enabled", () => {
+    expect(canActivateCursorPageIndex(2, 2, true, true, true)).toBe(true);
+    expect(canActivateCursorPageIndex(1, 2, true, true, true)).toBe(true);
+    expect(canActivateCursorPageIndex(3, 2, true, true, true)).toBe(true);
+    expect(canActivateCursorPageIndex(0, 2, true, true, true)).toBe(true);
+  });
+
+  it("does not allow first-page jump when go-to-first disabled", () => {
+    expect(canActivateCursorPageIndex(0, 2, true, true, false)).toBe(false);
+  });
+
+  it("does not allow non-adjacent indices except first when enabled", () => {
+    expect(canActivateCursorPageIndex(0, 3, true, true, true)).toBe(true);
+    expect(canActivateCursorPageIndex(1, 3, true, true, true)).toBe(false);
   });
 });
 

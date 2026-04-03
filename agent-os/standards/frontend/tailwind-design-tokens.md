@@ -79,3 +79,50 @@ One base token drives the full scale. Change `--radius` to restyle all corners g
 ```
 
 Use semantic radius classes, not arbitrary values.
+
+## NativeWind Token Bridge
+
+In a monorepo, `packages/config/tailwind/tokens.ts` is the single source of truth for design tokens. Both apps import from it.
+
+```ts
+// packages/config/tailwind/tokens.ts
+export const colors = {
+  background: "var(--background)",
+  foreground: "var(--foreground)",
+  primary: "var(--primary)",
+  // ... all semantic tokens
+};
+
+export const radius = {
+  DEFAULT: "0.5rem",
+  sm: "calc(0.5rem * 0.6)",
+  // ...
+};
+```
+
+### Per-app Tailwind config
+
+Each app has its own `tailwind.config.ts` that imports shared tokens:
+
+```ts
+// apps/mobile/tailwind.config.ts
+import { colors, radius } from "@repo/config/tailwind/tokens";
+
+export default {
+  presets: [require("nativewind/preset")],
+  theme: { extend: { colors, borderRadius: radius } },
+  content: ["./src/**/*.{ts,tsx}"],
+};
+```
+
+```ts
+// apps/web/tailwind.config.ts
+import { colors, radius } from "@repo/config/tailwind/tokens";
+
+export default {
+  theme: { extend: { colors, borderRadius: radius } },
+  content: ["./src/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
+};
+```
+
+NativeWind uses the `nativewind/preset` to translate Tailwind classes into React Native styles. The token values stay consistent across platforms.

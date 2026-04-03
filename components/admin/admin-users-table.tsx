@@ -1,14 +1,13 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
 
 import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DataTable } from "@/components/data-table/data-table";
+import { SearchInput } from "@/components/data-table/search-input";
 import { columns as baseColumns } from "@/app/(app)/admin/users/columns";
 import {
   useAdminUsers,
@@ -44,27 +44,15 @@ import {
 } from "@/lib/hooks/use-admin-users";
 
 /* ------------------------------------------------------------------ */
-/*  Debounced search input                                             */
+/*  Sort column ID to RPC field mapping                                */
 /* ------------------------------------------------------------------ */
 
-function SearchInput({ onChange }: { onChange: (value: string) => void }) {
-  const [value, setValue] = useState("");
-
-  useEffect(() => {
-    const timer = setTimeout(() => onChange(value), 300);
-    return () => clearTimeout(timer);
-  }, [value, onChange]);
-
-  return (
-    <Input
-      placeholder="Search..."
-      value={value}
-      onChange={(e) => setValue(e.target.value)}
-      className="w-full min-w-0 sm:max-w-sm"
-      aria-label="Search users"
-    />
-  );
-}
+const SORT_COLUMN_MAP: Record<string, string> = {
+  user: "first_name",
+  role: "app_role",
+  status: "is_active",
+  joined: "created_at",
+};
 
 /* ------------------------------------------------------------------ */
 /*  Dialog state                                                       */
@@ -87,6 +75,8 @@ export function AdminUsersTable() {
       status: parseAsString,
       page: parseAsInteger.withDefault(1),
       "page-size": parseAsInteger.withDefault(10),
+      "sort-by": parseAsString.withDefault("created_at"),
+      "sort-dir": parseAsString.withDefault("desc"),
     },
     { history: "replace" },
   );
@@ -98,7 +88,11 @@ export function AdminUsersTable() {
     search: filters.search,
     role: filters.role,
     status: filters.status,
+    sortBy: filters["sort-by"],
+    sortDir: filters["sort-dir"],
   });
+
+  const hasActiveFilters = !!(filters.search || filters.role || filters.status);
   const updateRole = useUpdateUserRole();
   const deactivate = useDeactivateUser();
   const reactivate = useReactivateUser();
@@ -204,6 +198,40 @@ export function AdminUsersTable() {
     [setFilters],
   );
 
+  /* Sorting: convert TanStack SortingState to URL params */
+  const sortingState: SortingState = useMemo(() => {
+    const rpcField = filters["sort-by"];
+    const colId = Object.entries(SORT_COLUMN_MAP).find(([, v]) => v === rpcField)?.[0];
+    if (!colId) return [];
+    return [{ id: colId, desc: filters["sort-dir"] === "desc" }];
+  }, [filters]);
+
+  const handleSortingChange = useCallback(
+    (next: SortingState) => {
+      if (next.length === 0) {
+        void setFilters({ "sort-by": null, "sort-dir": null, page: null });
+      } else {
+        const { id, desc } = next[0];
+        const rpcField = SORT_COLUMN_MAP[id] ?? "created_at";
+        void setFilters({
+          "sort-by": rpcField,
+          "sort-dir": desc ? "desc" : "asc",
+          page: null,
+        });
+      }
+    },
+    [setFilters],
+  );
+
+  const handleClearAllFilters = useCallback(() => {
+    void setFilters({
+      search: null,
+      role: null,
+      status: null,
+      page: null,
+    });
+  }, [setFilters]);
+
   /* Dialog description text */
   const dialogTitle = dialog
     ? dialog.type === "changeRole"
@@ -234,54 +262,79 @@ export function AdminUsersTable() {
 
   return (
     <>
-      {/* Toolbar: stack on narrow viewports so fixed-width selects do not overflow */}
-      <div className="flex min-w-0 flex-col gap-3 pb-4 sm:flex-row sm:flex-wrap sm:items-center">
-        <SearchInput onChange={handleSearchChange} />
+      <div className="flex min-w-0 flex-col gap-4">
+        {/* Toolbar: stack on narrow viewports so fixed-width selects do not overflow */}
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <SearchInput
+            onChange={handleSearchChange}
+            placeholder="Search by name or email..."
+            aria-label="Search users"
+          />
 
-        <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-nowrap sm:gap-3">
-          <Select
-            value={filters.role ?? "all"}
-            onValueChange={(v) => void setFilters({ role: v === "all" ? null : v, page: 1 })}
-          >
-            <SelectTrigger className="w-full min-w-0 sm:w-36" aria-label="Filter by role">
-              <SelectValue placeholder="All roles" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All roles</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="standard">Standard</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-nowrap sm:gap-3">
+            <Select
+              value={filters.role ?? "all"}
+              onValueChange={(v) => void setFilters({ role: v === "all" ? null : v, page: 1 })}
+            >
+              <SelectTrigger className="w-full min-w-0 sm:w-36" aria-label="Filter by role">
+                <SelectValue placeholder="All roles" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All roles</SelectItem>
+                <SelectItem value="admin">Admin</SelectItem>
+                <SelectItem value="standard">Standard</SelectItem>
+              </SelectContent>
+            </Select>
 
-          <Select
-            value={filters.status ?? "all"}
-            onValueChange={(v) => void setFilters({ status: v === "all" ? null : v, page: 1 })}
-          >
-            <SelectTrigger className="w-full min-w-0 sm:w-40" aria-label="Filter by status">
-              <SelectValue placeholder="All statuses" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="deactivated">Deactivated</SelectItem>
-            </SelectContent>
-          </Select>
+            <Select
+              value={filters.status ?? "all"}
+              onValueChange={(v) => void setFilters({ status: v === "all" ? null : v, page: 1 })}
+            >
+              <SelectTrigger className="w-full min-w-0 sm:w-40" aria-label="Filter by status">
+                <SelectValue placeholder="All statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="deactivated">Deactivated</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" onClick={handleClearAllFilters}>
+              Clear filters
+            </Button>
+          )}
         </div>
-      </div>
 
-      <DataTable
-        columns={columnsWithActions}
-        data={data?.users ?? []}
-        isLoading={isLoading}
-        emptyMessage="No users found."
-        pageCount={data?.totalPages ?? 0}
-        totalCount={data?.total}
-        onPaginationChange={handlePaginationChange}
-        paginationSeed={{
-          pageIndex: filters.page - 1,
-          pageSize: filters["page-size"],
-        }}
-      />
+        {/* ARIA live region for no-results announcement */}
+        <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {!isLoading && data && data.users.length === 0 && hasActiveFilters
+            ? "No users match your search."
+            : ""}
+        </div>
+
+        <DataTable
+          columns={columnsWithActions}
+          data={data?.users ?? []}
+          isLoading={isLoading}
+          emptyMessage={{
+            filtered: "No users match your search or filters.",
+            empty: "No users yet.",
+          }}
+          hasActiveFilters={hasActiveFilters}
+          pageCount={data?.totalPages ?? 0}
+          totalCount={data?.total}
+          onPaginationChange={handlePaginationChange}
+          sorting={sortingState}
+          onSortingChange={handleSortingChange}
+          paginationSeed={{
+            pageIndex: filters.page - 1,
+            pageSize: filters["page-size"],
+          }}
+        />
+      </div>
 
       {/* Confirmation dialog */}
       <AlertDialog

@@ -90,6 +90,8 @@ Additionally flag:
 - **Margin-free components violation:** any reusable component exported from `components/` with `mt-*`, `mb-*`, `pt-*`, or `pb-*` on its root element (external spacing belongs to the parent composition wrapper, not the component itself). Standard: `frontend/component-patterns` (Margin-Free Components).
 - A table (`rounded-md border`) and pagination component rendered as siblings without a `flex flex-col gap-4` wrapper grouping them
 - A pagination `<nav>` with `pt-4` or `py-4` on it (anti-pattern: `pt-4` was the old approach before the margin-free pattern was adopted)
+- **Data table page composition violation:** a data table component that returns a fragment with filter bar and table+pagination wrapper as separate siblings (they must be wrapped in a single `flex min-w-0 flex-col gap-4` div). Standard: `frontend/spacing-scale` (Data Table Page Composition).
+- A filter bar or toolbar div with `pb-4` inside a data table component (the parent `gap-4` wrapper handles spacing between toolbar and table)
 
 Note: Arbitrary spacing values (`p-[13px]`) are already caught by Check 2.
 
@@ -127,6 +129,22 @@ Flag in new code:
 - A reusable component in `components/` that self-wraps in `<Card>` without being a semantically complete unit (parent should decide Card wrapping)
 - `space-y-*` on a `<TabsContent>` when `flex flex-col gap-*` should be used (gap is preferred for composition wrappers)
 - A skeleton layout that uses different spacing classes than the component it mimics
+
+### 10. Sheet/Drawer content-fit
+
+Flag `<SheetContent side="right">` or `<SheetContent side="left">` when the children contain fewer than 3 distinct content sections (e.g., a form, a scrollable list, a detail grid) or no scrollable container. Sparse content in a full-height side sheet wastes viewport space.
+
+Surface as `[improvement: should-fix]`: "This right/left Sheet has sparse content. Consider a bottom Drawer (content-fit height) or enriching the Sheet content to justify full viewport height."
+
+**Do NOT flag** when the Sheet contains a form with 5+ fields, a scrollable list/table, or multiple expandable sections.
+
+### 11. Overlay backdrop contrast
+
+Flag `SheetOverlay` or any overlay wrapper with `bg-black/10` or `bg-black/5` when used for Sheet or Drawer overlays. These opacities are too low for adequate content separation.
+
+Surface as `[improvement: should-fix]`: "Backdrop too subtle for sheet/drawer overlay. Use `bg-black/30 backdrop-blur-sm`+ for adequate content separation. See standard: `frontend/modal-sheet-drawer-patterns` Backdrop Intensity section."
+
+**Do NOT flag** Popover or Tooltip overlays (low opacity is correct for those).
 
 ## Standards referenced
 

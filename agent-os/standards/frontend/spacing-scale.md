@@ -49,7 +49,7 @@ Use `PageShell` (`components/page-shell.tsx`) for any page with the title + desc
 Search + filters on the same row with responsive wrapping:
 
 ```tsx
-<div className="flex flex-wrap items-center gap-3 pb-4">
+<div className="flex flex-wrap items-center gap-3">
   <Input placeholder="Search..." className="max-w-sm" />
   <Select>...</Select>
   <Select>...</Select>
@@ -104,13 +104,13 @@ Pattern A: Inline (2-4 filters) — default for most admin pages
 ┌─────────────────────────────────────────────────────────┐
 │ [Search ──────────] [Filter A ▼] [Filter B ▼]          │
 └─────────────────────────────────────────────────────────┘
-flex flex-wrap items-center gap-3 pb-4
+flex flex-wrap items-center gap-3
 
 Pattern B: Split (filters + bulk actions)
 ┌─────────────────────────────────────────────────────────┐
 │ [Search ──────────] [Filter ▼]     [Export] [+ Add]    │
 └─────────────────────────────────────────────────────────┘
-flex flex-wrap items-center justify-between gap-3 pb-4
+flex flex-wrap items-center justify-between gap-3
 
 Pattern C: Collapsed (5+ filters)
 ┌─────────────────────────────────────────────────────────┐
@@ -122,6 +122,37 @@ Filters button opens Sheet/Popover with all filter controls
 - **A**: 2-4 filter controls (most admin pages). Search first (primary action).
 - **B**: Filters + bulk actions or CTA buttons. `justify-between` or `ml-auto` for right group.
 - **C**: 5+ filter controls. Collapse into a Filters button that opens Sheet or Popover.
+
+## Data Table Page Composition
+
+Filters/toolbar + table + pagination MUST be wrapped in a single `flex min-w-0 flex-col gap-4` div. The component returns this wrapper as its root (or alongside portals like Sheet/AlertDialog in a fragment).
+
+```tsx
+// CORRECT — single wrapper, parent controls all gaps
+<div className="flex min-w-0 flex-col gap-4">
+  <div className="flex flex-wrap items-center gap-3">{/* filters */}</div>
+  <TableWithOverflowHint>...</TableWithOverflowHint>
+  <CursorPagination ... />  {/* or DataTablePagination */}
+</div>
+
+// WRONG — fragment with toolbar and table-wrapper as separate PageShell children
+<>
+  <div className="flex flex-wrap items-center gap-3 pb-4">{/* filters */}</div>
+  <div className="flex flex-col gap-4">
+    <TableWithOverflowHint>...</TableWithOverflowHint>
+    <CursorPagination ... />
+  </div>
+</>
+```
+
+Rules:
+
+- Filter bar div: NO `pb-4` or any bottom spacing on its root (margin-free)
+- Table + pagination: inside the same wrapper, no sub-wrapper needed
+- Overlays (Sheet, AlertDialog): outside the wrapper (they are portals)
+- `DataTableToolbar`: NO `py-4` on its root (parent gap handles it)
+- The wrapper is the single child of PageShell's content area
+- The generic `DataTable` component already follows this pattern internally
 
 ## Card Without CardHeader (Banners, Toasts, Compact Cards)
 

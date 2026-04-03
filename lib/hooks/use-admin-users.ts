@@ -55,6 +55,8 @@ interface AdminUsersParams {
   search: string;
   role: string | null;
   status: string | null;
+  sortBy?: string | null;
+  sortDir?: string | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -87,6 +89,8 @@ function useAdminUsers(params: AdminUsersParams) {
     search: params.search,
     role: params.role,
     status: params.status,
+    sortBy: params.sortBy ?? null,
+    sortDir: params.sortDir ?? null,
   };
 
   return useQuery({
@@ -99,6 +103,8 @@ function useAdminUsers(params: AdminUsersParams) {
         p_search: params.search,
         p_role: params.role,
         p_status: params.status,
+        p_sort_by: params.sortBy ?? "created_at",
+        p_sort_dir: params.sortDir ?? "desc",
       });
       if (error) throw toAppError(error);
 

@@ -12,8 +12,13 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- **Cursor pagination:** optional **`onGoToFirst`** on **`CursorPagination`** (audit log table clears cursor stack); shared **`getPageLinkAriaLabel`** for chip **1** → **Go to first page**; exported **`canActivateCursorPageIndex`** in `lib/data-table/pagination-pages.ts` with Vitest coverage.
 - **Horizontal table overflow hint:** `Table` supports optional **`horizontalOverflowHint`** (measured with `useHorizontalOverflow` + **Scroll** between chevrons). Enabled on **`DataTable`**, **Admin audit logs**, and **Admin settings** roles matrix. Tests: `tests/unit/hooks/use-horizontal-overflow.test.ts`.
 - **Standards:** `agent-os/standards/frontend/ui-text-capitalization.md` (sentence case default for nav, titles, buttons, dialogs). **DAC:** `docs/product/fork-checklist-ui-copy.md` (human checklist for fork teams: sentence vs hybrid vs title case). Indexed in `agent-os/standards/index.yml` and `docs/index.yml`.
+
+### Changed
+
+- **Data table page composition:** Filters + table + pagination now wrapped in a single `flex min-w-0 flex-col gap-4` div in `AdminAuditLogTable`, `AdminUsersTable`, and `DataTableToolbar`. Removed `pb-4`/`py-4` anti-pattern (margin-free components). Standards updated: `spacing-scale`, `content-area-layout`, `admin-ui-patterns`, `design-system-enforcement`.
 
 ### Fixed
 
