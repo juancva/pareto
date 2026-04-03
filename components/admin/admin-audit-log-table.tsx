@@ -248,7 +248,7 @@ export function AdminAuditLogTable() {
     <>
       <div className="flex min-w-0 flex-col gap-4">
         {/* Filter bar */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <SearchInput
             placeholder="Search by user, action, or entity ID..."
             aria-label="Search audit logs"
@@ -354,7 +354,6 @@ export function AdminAuditLogTable() {
                   key={row.id}
                   className="hover:bg-accent/50 cursor-pointer transition-colors"
                   tabIndex={0}
-                  role="button"
                   aria-label={`View audit log: ${row.original.action}`}
                   onClick={() => handleRowClick(row.original)}
                   onKeyDown={(e) => {

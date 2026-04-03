@@ -93,7 +93,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
       const { entityType, entityId } = row.original;
       if (!entityType) return <span className="text-muted-foreground text-sm">N/A</span>;
       return (
-        <span className="text-sm">
+        <span className="text-sm font-medium">
           {entityType}
           {entityId && (
             <span className="text-muted-foreground ml-1">
