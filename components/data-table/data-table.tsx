@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   type ColumnDef,
   type SortingState,
@@ -79,34 +79,35 @@ export function DataTable<TData, TValue>({
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-  const [pagination, setPagination] = useState<PaginationState>({
+  const [internalPagination, setInternalPagination] = useState<PaginationState>({
     pageIndex: paginationSeed?.pageIndex ?? 0,
     pageSize: paginationSeed?.pageSize ?? FIXED_ADMIN_TABLE_PAGE_SIZE,
   });
   const [globalFilter, setGlobalFilter] = useState("");
 
-  useEffect(() => {
-    if (!paginationSeed || !onPaginationChange) return;
-
+  // Derive pagination from seed when controlled (server-side); use internal state otherwise.
+  // Clamp pageIndex to valid range to prevent stale URL indices from causing empty pages.
+  const pagination = useMemo(() => {
+    if (!paginationSeed) return internalPagination;
     let pageIndex = paginationSeed.pageIndex;
-    const pageSize = paginationSeed.pageSize;
-
     if (pageCount !== undefined) {
       const maxIndex = pageCount < 1 ? 0 : pageCount - 1;
-      const clamped = Math.min(Math.max(0, pageIndex), maxIndex);
-      if (clamped !== pageIndex) {
-        pageIndex = clamped;
-        onPaginationChange({ pageIndex, pageSize });
-      }
+      pageIndex = Math.min(Math.max(0, pageIndex), maxIndex);
     }
+    return { pageIndex, pageSize: paginationSeed.pageSize };
+  }, [paginationSeed, pageCount, internalPagination]);
 
-    setPagination((prev) => {
-      if (prev.pageIndex === pageIndex && prev.pageSize === pageSize) {
-        return prev;
-      }
-      return { pageIndex, pageSize };
-    });
-  }, [paginationSeed?.pageIndex, paginationSeed?.pageSize, pageCount, onPaginationChange]);
+  // Notify parent when clamping changed the pageIndex
+  const onPaginationChangeRef = useRef(onPaginationChange);
+  useEffect(() => {
+    onPaginationChangeRef.current = onPaginationChange;
+  });
+  useEffect(() => {
+    if (!paginationSeed || !onPaginationChangeRef.current) return;
+    if (pagination.pageIndex !== paginationSeed.pageIndex) {
+      onPaginationChangeRef.current(pagination);
+    }
+  }, [pagination, paginationSeed]);
 
   const isServerSideSorting = controlledSorting !== undefined && onSortingChange !== undefined;
   const sorting = isServerSideSorting ? controlledSorting : internalSorting;
@@ -133,7 +134,12 @@ export function DataTable<TData, TValue>({
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
-    onPaginationChange: setPagination,
+    onPaginationChange: paginationSeed
+      ? (updater) => {
+          const next = typeof updater === "function" ? updater(pagination) : updater;
+          onPaginationChange?.(next);
+        }
+      : setInternalPagination,
     onGlobalFilterChange: setGlobalFilter,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: isServerSideSorting ? undefined : getSortedRowModel(),

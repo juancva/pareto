@@ -124,6 +124,7 @@ function useAdminUsers(params: AdminUsersParams) {
       };
     },
     staleTime: CACHE_TIERS.STABLE,
+    meta: { errorHandler: reportError },
   });
 }
 

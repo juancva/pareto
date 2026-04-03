@@ -420,6 +420,8 @@ export function AdminAuditLogTable() {
             <SheetDescription>Full details for this audit entry.</SheetDescription>
           </SheetHeader>
 
+          <Separator />
+
           {selectedEntry && (
             <div className="flex flex-col gap-6 px-4 pb-4">
               {/* Summary fields */}

@@ -131,7 +131,7 @@ function useNotifications(page = 1) {
       });
       if (error) throw toAppError(error);
 
-      const raw = data as {
+      const raw = (data ?? {}) as {
         data: NotificationRow[];
         total: number;
         page: number;
@@ -141,8 +141,8 @@ function useNotifications(page = 1) {
 
       return {
         notifications: (raw.data ?? []).map(toNotification),
-        totalCount: raw.total,
-        totalPages: raw.total_pages,
+        totalCount: raw.total ?? 0,
+        totalPages: raw.total_pages ?? 0,
       };
     },
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -26,16 +26,35 @@ export function SearchInput({
   className,
 }: SearchInputProps) {
   const [value, setValue] = useState(defaultValue);
+  const onChangeRef = useRef(onChange);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const isFirstRender = useRef(true);
 
+  // Keep onChange ref current without triggering effects
   useEffect(() => {
-    const timer = setTimeout(() => onChange(value), 300);
-    return () => clearTimeout(timer);
-  }, [value, onChange]);
+    onChangeRef.current = onChange;
+  });
+
+  // Sync internal state when defaultValue changes (browser back-nav, external URL update)
+  useEffect(() => {
+    setValue(defaultValue);
+  }, [defaultValue]);
+
+  // Debounce: only fires on user-initiated changes (skip first render)
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    timerRef.current = setTimeout(() => onChangeRef.current(value), 300);
+    return () => clearTimeout(timerRef.current);
+  }, [value]);
 
   const handleClear = useCallback(() => {
+    clearTimeout(timerRef.current);
     setValue("");
-    onChange("");
-  }, [onChange]);
+    onChangeRef.current("");
+  }, []);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -61,7 +80,7 @@ export function SearchInput({
         <button
           type="button"
           onClick={handleClear}
-          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5"
+          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 transition-colors"
           aria-label="Clear search"
         >
           <X className="size-4" />

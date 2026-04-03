@@ -14,6 +14,11 @@ function lastPathSegment(pathname: string): string {
 
 export const PORTAL_ROUTES = {
   dashboard: "/portal/dashboard",
+  account: "/portal/account",
+} as const;
+
+export const AUTH_ROUTES = {
+  logout: "/logout",
 } as const;
 
 export const ADMIN_ROUTES = {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PORTAL_ROUTES, AUTH_ROUTES } from "@/lib/routes";
 import {
   LogOutIcon,
   SunIcon,
@@ -113,7 +114,7 @@ export function NavUser({ user }: NavUserProps) {
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link
-                href="/portal/account"
+                href={PORTAL_ROUTES.account}
                 onClick={() => {
                   setOpenMobile(false);
                 }}
@@ -125,7 +126,7 @@ export function NavUser({ user }: NavUserProps) {
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link
-                href="/logout"
+                href={AUTH_ROUTES.logout}
                 onClick={() => {
                   setOpenMobile(false);
                 }}

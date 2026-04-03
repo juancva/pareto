@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
@@ -35,8 +35,14 @@ export function AuthModal({ defaultView = "login", open, onOpenChange }: AuthMod
   }, [open, defaultView]);
 
   // Portal cleanup: close overlay on unmount to prevent removeChild crash.
+  const openRef = useRef(open);
   useEffect(() => {
-    return () => onOpenChange(false);
+    openRef.current = open;
+  }, [open]);
+  useEffect(() => {
+    return () => {
+      if (openRef.current) onOpenChange(false);
+    };
   }, [onOpenChange]);
 
   const isLogin = currentView === "login";

@@ -36,12 +36,10 @@ export function useHorizontalOverflow(
       ro.observe(inner);
     }
 
-    window.addEventListener("resize", check);
     check();
 
     return () => {
       ro.disconnect();
-      window.removeEventListener("resize", check);
     };
     // ref is a stable object; we read .current inside the effect when enabled changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ref identity is stable

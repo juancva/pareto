@@ -3,7 +3,7 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
 
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 
@@ -308,6 +308,7 @@ export function AdminUsersTable() {
 
           {hasActiveFilters && (
             <Button variant="ghost" size="sm" onClick={handleClearAllFilters}>
+              <X className="mr-1 size-4" />
               Clear filters
             </Button>
           )}
@@ -348,7 +349,7 @@ export function AdminUsersTable() {
           if (!open) setDialog(null);
         }}
       >
-        <AlertDialogContent size="sm">
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{dialogTitle}</AlertDialogTitle>
             <AlertDialogDescription>{dialogDescription}</AlertDialogDescription>

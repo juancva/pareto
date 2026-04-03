@@ -66,6 +66,7 @@ function DialogContent({
         )}
         {...props}
       >
+        {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
@@ -78,7 +79,6 @@ function DialogContent({
             </Button>
           </DialogPrimitive.Close>
         )}
-        {children}
       </DialogPrimitive.Content>
     </DialogPortal>
   )

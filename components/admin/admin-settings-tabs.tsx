@@ -287,7 +287,7 @@ export function AdminSettingsTabs() {
             <CardTitle>Authentication</CardTitle>
             <CardDescription>Configure how users sign up and sign in.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="min-w-0">
                 <Label htmlFor="email-confirmation">Require email confirmation</Label>
