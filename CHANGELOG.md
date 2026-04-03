@@ -22,6 +22,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Changed
 
+- **RPC response envelope (notifications):** `get_my_notifications` migrated from `RETURNS TABLE` with `total_count` per row to `RETURNS json` with flat `{data, total, page, page_size, total_pages}` envelope. Aligned with `supabase/response-envelope` standard. All list RPCs now use the same envelope pattern.
 - **Data table page composition:** Filters + table + pagination now wrapped in a single `flex min-w-0 flex-col gap-4` div in `AdminAuditLogTable`, `AdminUsersTable`, and `DataTableToolbar`. Removed `pb-4`/`py-4` anti-pattern (margin-free components). Standards updated: `spacing-scale`, `content-area-layout`, `admin-ui-patterns`, `design-system-enforcement`.
 
 ### Fixed

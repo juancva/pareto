@@ -31,7 +31,7 @@ interface NotificationsResult {
   totalPages: number;
 }
 
-/** Raw shape returned by get_my_notifications RPC. Matches generated type from database.types.ts. */
+/** Raw shape of a single notification row inside the RPC envelope. */
 interface NotificationRow {
   id: number;
   title: string;
@@ -41,7 +41,6 @@ interface NotificationRow {
   read_at: string | null;
   metadata: Json;
   created_at: string;
-  total_count: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -132,13 +131,18 @@ function useNotifications(page = 1) {
       });
       if (error) throw toAppError(error);
 
-      const rows = data ?? [];
-      const totalCount = rows.length > 0 ? Number(rows[0].total_count) : 0;
+      const raw = data as {
+        data: NotificationRow[];
+        total: number;
+        page: number;
+        page_size: number;
+        total_pages: number;
+      };
 
       return {
-        notifications: rows.map(toNotification),
-        totalCount,
-        totalPages: Math.ceil(totalCount / PAGE_SIZE),
+        notifications: (raw.data ?? []).map(toNotification),
+        totalCount: raw.total,
+        totalPages: raw.total_pages,
       };
     },
   });

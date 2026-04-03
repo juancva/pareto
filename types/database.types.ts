@@ -555,6 +555,8 @@ export type Database = {
           p_page_size?: number;
           p_role?: string;
           p_search?: string;
+          p_sort_by?: string;
+          p_sort_dir?: string;
           p_status?: string;
         };
         Returns: Json;
@@ -571,17 +573,7 @@ export type Database = {
       };
       get_my_notifications: {
         Args: { p_page?: number; p_page_size?: number };
-        Returns: {
-          body: string;
-          created_at: string;
-          id: number;
-          is_read: boolean;
-          metadata: Json;
-          read_at: string;
-          title: string;
-          total_count: number;
-          type: string;
-        }[];
+        Returns: Json;
       };
       get_my_organization_id: { Args: never; Returns: string };
       get_my_profile: { Args: never; Returns: Json };
