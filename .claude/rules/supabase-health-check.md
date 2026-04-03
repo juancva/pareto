@@ -11,11 +11,24 @@ After creating or modifying Supabase database schema, **run the health check pro
 ## Trigger
 
 You just created or modified files that are one of:
+
 - SQL migration files (`supabase/migrations/**`)
 - Edge Functions (`supabase/functions/**`)
 - Database functions, triggers, or RLS policies (via any tool)
 
 ## Action
+
+### Step 0: Apply migrations (MANDATORY)
+
+Before any health check, ensure the local DB has the latest migrations applied:
+
+```bash
+supabase db reset --local
+```
+
+This prevents the recurring bug where a migration is created but never applied, causing PGRST202 errors ("function not found in schema cache") when the frontend calls the updated RPC signature.
+
+### Step 1: Health checks
 
 **Run these commands directly** (once per task, after all DB changes are done):
 
@@ -29,6 +42,7 @@ supabase inspect db vacuum-stats --local
 ```
 
 Also check tables without RLS via Docker psql:
+
 ```bash
 docker exec <supabase_db_container> psql -U postgres -d postgres -c "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND rowsecurity = false ORDER BY tablename;"
 ```
