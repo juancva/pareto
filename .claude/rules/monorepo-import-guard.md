@@ -16,6 +16,19 @@ When editing any file in `packages/**`, flag immediately if the file imports fro
 | `react-dom`                                               | Web renderer                                                                                |
 | `react-native` (as direct import in non-.native.ts files) | Only allowed in .native.ts files                                                            |
 
+## Forbidden browser globals in packages/
+
+Also flag direct usage of these browser globals in `packages/**` files:
+
+| Global           | Why forbidden                                  |
+| ---------------- | ---------------------------------------------- |
+| `window`         | Browser-only, undefined in React Native        |
+| `document`       | DOM API, does not exist in RN                  |
+| `localStorage`   | Web Storage API; mobile uses expo-secure-store |
+| `sessionStorage` | Web Storage API; no mobile equivalent          |
+
+Exception: `typeof window !== 'undefined'` guard is acceptable for SSR checks in `.web.ts` files only.
+
 ## What to do
 
 1. If editing a shared file in `packages/` and you need a platform-specific import: split into `.web.ts` / `.native.ts` pair
