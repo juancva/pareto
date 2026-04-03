@@ -41,3 +41,27 @@ Sidebar layout rule: Right Sheet is the default overlay for detail views in side
 - Deviates from shadcn upstream defaults (backdrop was `bg-black/80` for Dialog, `bg-black/10` for Sheet; vertical position was `top-1/2`); future shadcn updates may conflict
 - The `!w-full` override for mobile full-width is a specificity hack; a `fullWidth` prop would be cleaner (tracked as future improvement)
 - `top-[45%]` is a Tailwind arbitrary value, not a design token; it is a layout-specific value where no standard scale value fits (same category as `max-w-[65ch]`)
+
+## Amendment: ResponsiveDialog and Drawer Guidance (2026-04-03)
+
+### ResponsiveDialog Pattern
+
+Added `components/responsive-dialog.tsx` as a composite component wrapping Dialog (desktop) and Drawer bottom (mobile). Uses `useIsMobile` from `hooks/use-mobile.ts` (768px breakpoint, matches Tailwind `sm:`). This follows the official shadcn recommendation for responsive overlay patterns.
+
+First consumer: `auth-modal.tsx`. AlertDialog-based confirmations are NOT migrated to ResponsiveDialog (AlertDialog works well at all breakpoints without responsive treatment).
+
+### Bottom Drawer and Right Drawer vs Sheet
+
+Codified the distinction in the `modal-sheet-drawer-patterns` standard:
+
+- **Bottom Drawer**: mobile-native touch patterns (action sheets, quick-adjust controls, snap points)
+- **Right Drawer**: dismissible panels where swipe-to-dismiss is desired (lighter commitment than Sheet)
+- **Right Sheet**: persistent panels in sidebar-based layouts (no drag gesture expected; standard default for admin/portal)
+
+### AlertDialog Sizing
+
+`AlertDialogContent size="sm"` (stays at `max-w-xs` / 320px on all breakpoints) is now the standard for simple yes/no confirmations. `size="default"` (scales to `sm:max-w-lg`) reserved for dialogs with form inputs or longer descriptions.
+
+### Typography Reference
+
+Added a comprehensive typography table to the standard covering 9 element types inside overlays (title, description, body, form labels, code blocks, section subheadings, error messages, muted helper text). All derive from existing design tokens; no new typography classes introduced.

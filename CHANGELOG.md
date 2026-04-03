@@ -12,6 +12,9 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- **`components/responsive-dialog.tsx`**: ResponsiveDialog composite component that renders Dialog on desktop and bottom Drawer on mobile using `useIsMobile`. Exports: `ResponsiveDialog`, `ResponsiveDialogContent`, `ResponsiveDialogHeader`, `ResponsiveDialogTitle`, `ResponsiveDialogDescription`, `ResponsiveDialogFooter`, `ResponsiveDialogClose`. Follows the official shadcn responsive dialog pattern.
+- **Overlay standard expansion** (`modal-sheet-drawer-patterns.md`): richer 7-row content-type decision matrix, Bottom Drawer guidance (mobile-native patterns, snap points), Right Drawer vs Right Sheet comparison (gesture behavior), ResponsiveDialog pattern documentation, Typography Inside Overlays reference table (9 element types), Dialog/AlertDialog spacing section.
+- **shadcnblocks ecosystem updates** (`third-party-registries.md`, `shadcn-ecosystem.md`): documented Base UI support (Feb 2026, `base-vega` style) and Figma Kit v2 (Mar 2026). Blueprint stays on `radix-vega` per ADR-0036.
 - **`content-area-layout` standard** (`agent-os/standards/frontend/content-area-layout.md`): 10-section reference covering composition principles, tab panel anatomy, form anatomy, Card ownership, content density zones, overlay containers (Dialog/Sheet/Drawer), description rows, feedback containers, navigation menus, loading skeletons, and data table cell spacing (`min-h-13` rows, `px-3 py-2` cells). Design-system-enforcement Checks 9 (form/content spacing) and 10 (table cell/row spacing) reference this standard.
 - **Design-system-enforcement Checks 11 and 12:** Check 11 flags sparse Sheet content (right/left side sheets with fewer than 3 distinct sections or no scrollable container); Check 12 flags `bg-black/30` or lower backdrop opacity on Sheet/Drawer overlays (correct threshold `bg-black/50`). References `modal-sheet-drawer-patterns` standard.
 - **Design-system-enforcement Check 13:** Flags `flex items-center` on Sheet/Drawer description rows (label+value) where the value may wrap; fix: `items-start` + `pt-0.5` on label + `min-w-0 flex-1` on value. Codifies `content-area-layout` Section 6.
@@ -26,6 +29,14 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **Table row height and cell padding:** `TableRow` defaults to `min-h-13` (52px) for uniform row height across mixed-content rows (avatar+text alongside plain-text). `TableCell` defaults to `px-3 py-2`. Both values align with `content-area-layout` Section 10 and `spacing-scale` compact tier. `DataTable`, `DataTableSkeleton`, and admin settings roles matrix updated to match.
 - **Tabs gap migration:** `account-tabs`, `admin-settings-tabs`, and `files-tab` (where applicable) migrated from `space-y-*` to `flex flex-col gap-*` for tab content composition. Aligns with `content-area-layout` Section 2 (gap over space-y) and design-system-enforcement Check 9.
 - **Admin audit log detail panel:** migrated from bottom `Drawer` to right-side `Sheet` (`SheetContent side="right"`, `sm:max-w-lg`). Preserves page context on desktop; Sheet is the correct overlay for sidebar-based admin layouts per `modal-sheet-drawer-patterns`. Detail rows use `items-start` + `pt-0.5` label alignment per `content-area-layout` Section 6.
+
+### Changed
+
+- **`auth-modal.tsx`**: migrated from Dialog to ResponsiveDialog (Dialog on desktop, bottom Drawer on mobile). Added portal cleanup `useEffect`.
+- **`danger-zone.tsx`**: added portal cleanup `useEffect` (was missing per `modal-sheet-drawer-patterns` standard).
+- **`sessions-list.tsx`**: `AlertDialogContent size="sm"` for compact 2-button confirmation (320px vs previous 512px).
+- **`admin-users-table.tsx`**: added portal cleanup `useEffect`; `AlertDialogContent size="sm"` for compact confirmations.
+- **`admin-settings-tabs.tsx`**: `AlertDialogAction` now uses `variant="destructive"` prop instead of inline className override.
 
 ### Fixed
 
