@@ -166,6 +166,10 @@ Auth forms: client components (`useState` + `createClient()` from `lib/supabase/
 
 **Rules:** Semantic tokens only. Design-first workflow enforced by `~/.claude/rules/design-first-workflow.md`. Sidebar for global nav, Tabs for section nav, sub-items for data lists only. Full reference: `~/.claude/docs/design-system-ecosystem.md`. **Spacing:** 8px grid, `PageShell` for page layout, gap over space-y for composition wrappers. Standards: `frontend/spacing-scale`, `frontend/content-area-layout` (tabs, forms, cards, overlays, density zones). **UI copy:** Sentence case for visible English (nav, `h1`, buttons); standard `frontend/ui-text-capitalization`, fork checklist `docs/product/fork-checklist-ui-copy.md`.
 
+### UI/UX Pipeline
+
+Pattern: `/ux-patterns` > Search: `/find-ui-components` > Build: `/design-first-ui` > Review: `/frontend-review` + `design-reviewer` > Visual: `/visual-qa` > Metrics: `/web-qa`. Whole-app audit: `/ui-ux-review-loop`. Enforcement: `design-system-enforcement` rule (20 checks on .tsx/.jsx/.css writes). Ecosystem map: `~/.claude/docs/design-system-ecosystem.md`.
+
 ## Key Conventions
 
 - **Path aliases:** Always `@/` (e.g., `@/lib/supabase/client`), never relative `../`
