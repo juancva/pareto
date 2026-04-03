@@ -12,6 +12,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- **Data table interactivity standard:** `frontend/data-table-interactivity` covering search (descriptive placeholder, X clear, Escape, Pareto columns), column header sort (DataTableColumnHeader, CASE/WHEN RPC), structured filters, context-aware empty states, and ARIA live regions. Enforced via `frontend-review`, `code-review`, and `check-what-needs-updating` skills.
+- **Shared components:** `DataTableColumnHeader` (sortable column headers with chevron indicators) and `SearchInput` (debounced search with clear button and Escape handler) in `components/data-table/`.
+- **Admin users sort:** column header sorting on User, Role, Status, Joined columns; `get_admin_users` RPC now accepts `p_sort_by`/`p_sort_dir` with CASE/WHEN injection prevention; pg_trgm GIN indexes on `profiles(first_name, last_name, email)`.
+- **Admin users search UX:** descriptive placeholder ("Search by name or email..."), "Clear filters" button, context-aware empty states (filtered vs truly empty), ARIA `role="status"` live region.
 - **Cursor pagination:** optional **`onGoToFirst`** on **`CursorPagination`** (audit log table clears cursor stack); shared **`getPageLinkAriaLabel`** for chip **1** → **Go to first page**; exported **`canActivateCursorPageIndex`** in `lib/data-table/pagination-pages.ts` with Vitest coverage.
 - **Horizontal table overflow hint:** `Table` supports optional **`horizontalOverflowHint`** (measured with `useHorizontalOverflow` + **Scroll** between chevrons). Enabled on **`DataTable`**, **Admin audit logs**, and **Admin settings** roles matrix. Tests: `tests/unit/hooks/use-horizontal-overflow.test.ts`.
 - **Standards:** `agent-os/standards/frontend/ui-text-capitalization.md` (sentence case default for nav, titles, buttons, dialogs). **DAC:** `docs/product/fork-checklist-ui-copy.md` (human checklist for fork teams: sentence vs hybrid vs title case). Indexed in `agent-os/standards/index.yml` and `docs/index.yml`.
