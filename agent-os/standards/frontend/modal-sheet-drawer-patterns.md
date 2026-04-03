@@ -188,6 +188,28 @@ function EditSheet({ item, open, onOpenChange }) {
 
 **Sidebar layout rule:** In any portal with a sidebar (admin, user portal, dashboard), Right Sheet is the default overlay for detail views, regardless of content density. The sidebar establishes a left-to-right visual hierarchy; a right sheet preserves the user's context (table, list, or dashboard behind it). On mobile (where the sidebar collapses to hamburger), the sheet must go full-screen: `w-full sm:max-w-lg`. This applies to all sidebar-based layouts, not just admin tables.
 
+## Overlay Fade Timing
+
+All overlay backdrops (DialogOverlay, SheetOverlay, DrawerOverlay, AlertDialogOverlay) must include `duration-100` for consistent fade-in/fade-out animation speed. Without it, the fade feels abrupt compared to overlays that have it.
+
+**Standard className for all overlays:**
+
+```
+fixed inset-0 z-50 bg-black/50 duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0
+```
+
+`DialogOverlay` additionally includes `isolate` (stacking context for centered content panels).
+
+## Dialog Vertical Positioning (Optical Center)
+
+`DialogContent` and `AlertDialogContent` use `top-[45%]` instead of `top-1/2`. This is the **optical center** pattern: the geometric center (50%) reads visually low because human perception is biased toward the upper half of the visual field. The ~5% upward shift produces perceived vertical balance.
+
+- Applies to: Dialog, AlertDialog (centered overlays)
+- Does NOT apply to: Sheet, Drawer (anchored to edges, not centered)
+- The `-translate-y-1/2` stays unchanged (shifts by half the element height for proper centering at the anchor point)
+
+**Anti-pattern:** `top-1/2 -translate-y-1/2` on Dialog/AlertDialog (dead center, reads as visually low).
+
 ## Backdrop Intensity
 
 | Context                           | Recommendation          |

@@ -26,10 +26,11 @@ The project's overlay components (Sheet, Drawer, Dialog, AlertDialog) had incons
 
 All four overlay components now share:
 
-- Backdrop: `bg-black/50` with no blur
+- Backdrop: `bg-black/50` with no blur, `duration-100` fade transition
 - Title: `text-base font-semibold leading-none tracking-tight`
 - Close button: before children in DOM for a11y focus order (WCAG 2.4.3)
 - Header/Footer padding: `px-4 pt-4` / `px-4 pb-4` (no full `p-4` to avoid double spacing with parent `gap-4`)
+- Dialog/AlertDialog vertical position: `top-[45%]` (optical center, not geometric `top-1/2`)
 
 Sidebar layout rule: Right Sheet is the default overlay for detail views in sidebar-based portals (admin, user portal, dashboard). Full-width on mobile (`!w-full sm:max-w-lg`).
 
@@ -37,5 +38,6 @@ Sidebar layout rule: Right Sheet is the default overlay for detail views in side
 
 - All overlays are visually consistent across the app, reducing design drift
 - New enforcement checks (#11 content-fit, #12 backdrop contrast, #13 description rows) catch violations automatically
-- Deviates from shadcn upstream defaults (backdrop was `bg-black/80` for Dialog, `bg-black/10` for Sheet); future shadcn updates may conflict
+- Deviates from shadcn upstream defaults (backdrop was `bg-black/80` for Dialog, `bg-black/10` for Sheet; vertical position was `top-1/2`); future shadcn updates may conflict
 - The `!w-full` override for mobile full-width is a specificity hack; a `fullWidth` prop would be cleaner (tracked as future improvement)
+- `top-[45%]` is a Tailwind arbitrary value, not a design token; it is a layout-specific value where no standard scale value fits (same category as `max-w-[65ch]`)

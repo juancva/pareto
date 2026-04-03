@@ -62,7 +62,7 @@ frontend:
   interactive-states:
     description: "Hover, focus, active, disabled states for all interactive elements"
   modal-sheet-drawer-patterns:
-    description: "When to use which overlay, sizing strategy, backdrop intensity (bg-black/50), internal spacing (px-4 pt-4/pb-4), sidebar layout rules, portal handling, avoiding removeChild crash"
+    description: "When to use which overlay, sizing strategy, backdrop intensity (bg-black/50), overlay fade timing (duration-100), dialog optical center (top-[45%]), internal spacing, sidebar layout rules, portal handling"
   navigation-patterns:
     description: "Sidebar sub-items for data-driven lists, Tabs for settings sections, secondary sidebar for 10+ categories, dialog for infrequent config. Decision matrix, mobile UX, URL routing"
   pagination:

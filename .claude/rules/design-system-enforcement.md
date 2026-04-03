@@ -173,6 +173,20 @@ Flag in new code inside `<SheetContent>`, `<DrawerContent>`, or similar read-onl
 
 Standard: `frontend/content-area-layout` (Section 6, Description rows).
 
+### 14. Overlay fade timing consistency
+
+Flag any `*Overlay` component (`DialogOverlay`, `SheetOverlay`, `DrawerOverlay`, `AlertDialogOverlay`) in `components/ui/` whose className is missing `duration-100`.
+
+Surface as `[improvement: should-fix]`: "Overlay missing `duration-100`. All four overlay backdrops must include `duration-100` for consistent fade animation. See standard: `frontend/modal-sheet-drawer-patterns` Overlay Fade Timing section."
+
+### 15. Dialog optical center positioning
+
+Flag `DialogContent` or `AlertDialogContent` in `components/ui/` using `top-1/2` instead of `top-[45%]`.
+
+Surface as `[improvement: should-fix]`: "Dialog uses geometric center (`top-1/2`). Use `top-[45%]` for optical center positioning (perceived vertical balance). See standard: `frontend/modal-sheet-drawer-patterns` Dialog Vertical Positioning section."
+
+**Do NOT flag** Sheet or Drawer content (they are anchored to edges, not centered).
+
 ## Standards referenced
 
 This rule enforces these standards (consult for full details):

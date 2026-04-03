@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-04-03 (content-area-layout standard; table row/cell spacing uniform; Tabs gap migration; design-system-enforcement checks 9–12; audit log detail Sheet)
+> Last updated: 2026-04-03 (overlay fade timing standardized; dialog optical center positioning; content-area-layout standard; design-system-enforcement checks 9-15)
 
 ## What This App Does
 
