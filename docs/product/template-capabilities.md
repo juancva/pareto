@@ -217,7 +217,7 @@ Consistent, theme-aware design system.
 - **Blueprint-built components:**
   - `UserAvatar`: Radix Avatar with 5-level initials fallback cascade, no flash bug
   - `ErrorState`: reusable error display with icon, title, description, and retry action
-  - `DataTable`: generic server-side-ready table with sub-components (`DataTablePagination`, `DataTableToolbar`, `DataTableSkeleton`), sorting, filtering, row selection, column visibility, and empty state (ADR-0023). Two pagination strategies: offset (`DataTablePagination` with compact **`{n} results`**, optional rows-per-page UI flag, **`FIXED_ADMIN_TABLE_PAGE_SIZE` 10**, "Page X of Y") for bounded tables; cursor (`CursorPagination`) for append-only tables (ADR-0049). **Runbook:** `docs/architecture/patterns/admin-table-pagination.md`; repo search **`BLUEPRINT_PAGINATION_RANGE_COPY`**, **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**.
+  - `DataTable`: generic server-side-ready table with sub-components (`DataTablePagination`, `DataTableToolbar`, `DataTableSkeleton`), sorting, filtering, row selection, column visibility, and empty state (ADR-0023). Two pagination strategies: offset (`DataTablePagination` with compact **`{n} results`**, optional rows-per-page UI flag, **`FIXED_ADMIN_TABLE_PAGE_SIZE` 10**, "Page X of Y") for bounded tables; cursor (`CursorPagination`) for append-only tables (ADR-0049). **Runbook:** `docs/architecture/patterns/admin-table-pagination.md`; repo search **`BLUEPRINT_PAGINATION_RANGE_COPY`**, **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**. **Wide tables:** `TableWithOverflowHint` + `useHorizontalOverflow` (meaningful overflow **+8px**) + `HorizontalOverflowHint` above the bordered scrollport; agent-os **`scrollbar-overflow-patterns`**.
   - `AccountPageSkeleton`: loading skeleton for account settings page
   - Toast notifications via Sonner
 - Files: `components/ui/`, `components/`, `app/(app)/`, `app/globals.css`
@@ -227,7 +227,7 @@ Consistent, theme-aware design system.
 Tests that run, not just a framework installed.
 
 - **Vitest + React Testing Library** configured and passing
-- **29 test files, 335+ tests** covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout), admin (RPCs, users hook, audit logs hook, pagination helpers), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), storage (avatars client/server, file actions), utilities (cn, initials). Verify: `tests/**/*.test.{ts,tsx}`
+- **31 test files, 393 tests** covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout), admin (RPCs, users hook, audit logs hook, pagination helpers), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings, horizontal overflow), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), storage (avatars client/server, file actions), utilities (cn, initials). Verify: `tests/**/*.test.{ts,tsx}`
 - **Test patterns** ready to extend: factory helpers, mocking strategy (mock external boundaries, not internal logic), colocated tests
 - **Progressive testing strategy (ADR-0019):** P0 (unit, auth/payments) in Phase 1, P1 (integration) in Phase 2, P2 (E2E with Playwright) in Phase 3
 - Files: `tests/unit/`, `vitest.config.ts`

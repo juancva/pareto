@@ -22,7 +22,7 @@ Use three levels (**A / B / C**) for native scrollbars on nested scrollports. Ma
 - **TabsList** horizontal strip: **A** + `min-w-0 w-full` on `<Tabs>` when inside shell layouts.
 - **Command** list: **A** (already in `components/ui/command.tsx`).
 - **Select / DropdownMenu** viewport: **A** optional if you unify overlay chrome.
-- **Table** (`components/ui/table.tsx` wrapper): default **C**; optional **`horizontalOverflowHint`** shows a one-line hint above the scrollport only when `scrollWidth > clientWidth` (uses `useHorizontalOverflow`). Prefer **`TableWithOverflowHint`** for admin grids (`DataTable`, audit log, roles matrix, matching skeleton); use plain **`Table`** (default no hint) for simple tables.
+- **Table** (`components/ui/table.tsx` wrapper): default **C**; optional **`horizontalOverflowHint`** shows a one-line hint only when overflow is meaningful (`scrollWidth > clientWidth + 8px`; `useHorizontalOverflow`). Hint sits **above** the bordered scroll frame (see Horizontal overflow hint section). Prefer **`TableWithOverflowHint`** for admin grids (`DataTable`, audit log, roles matrix, matching skeleton); use plain **`Table`** (default no hint) for simple tables.
 - **Document / `<main>`:** never **A** on page scroll.
 
 ## Transient (B)
