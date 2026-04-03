@@ -18,10 +18,11 @@ Footer behavior for **Users** (offset) and **Audit logs** (cursor) is controlled
 
 Use these in the codebase (comments and this doc) so humans and AI can jump to the right place:
 
-| String                                 | Purpose                                                                                                          |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **`BLUEPRINT_PAGINATION_RANGE_COPY`**  | Full **"Showing …"** footer wording (offset + cursor); toggle flags live next to this anchor in component files. |
-| **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`** | Rows-per-page `<Select>` visibility, fixed page size notes, and restore hints.                                   |
+| String                                       | Purpose                                                                                                          |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **`BLUEPRINT_PAGINATION_RANGE_COPY`**        | Full **"Showing …"** footer wording (offset + cursor); toggle flags live next to this anchor in component files. |
+| **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**       | Rows-per-page `<Select>` visibility, fixed page size notes, and restore hints.                                   |
+| **`TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS`** | Touch target + always-visible text override (`[&_span]:block`) for Prev/Next buttons in numbered rail.           |
 
 ## Source map
 

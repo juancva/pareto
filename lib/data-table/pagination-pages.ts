@@ -41,7 +41,14 @@ export function getOffsetPaginationItems(
 
   const indices = new Set<number>();
   indices.add(0);
-  indices.add(pageCount - 1);
+
+  // Conditionally include last page: suppress when active page is far from the end.
+  // This produces compact rails like "1 … 7 8 9" instead of "1 … 7 8 9 … 20".
+  const rightmostNeighbor = Math.min(pageIndex + siblingCount, pageCount - 1);
+  const pagesAfterNeighborhood = pageCount - 1 - rightmostNeighbor;
+  if (pagesAfterNeighborhood <= siblingCount + 2) {
+    indices.add(pageCount - 1);
+  }
 
   for (let d = -siblingCount; d <= siblingCount; d++) {
     const i = pageIndex + d;

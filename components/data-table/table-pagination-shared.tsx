@@ -40,7 +40,7 @@ export const FIXED_ADMIN_TABLE_PAGE_SIZE = 10 as const;
  * from `lg` up). **Search:** `TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS`
  */
 export const TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS =
-  "box-border min-h-11 min-w-11 shrink-0 lg:h-9 lg:min-h-9 lg:w-auto lg:min-w-0";
+  "box-border min-h-11 min-w-11 shrink-0 lg:h-9 lg:min-h-9 lg:w-auto lg:min-w-0 [&_span]:block";
 
 /**
  * Left-column summary for admin table pagination (totals, selection count, cursor counts).
@@ -80,6 +80,7 @@ export function TablePaginationOffsetPageItems({
           disabled={
             item !== pageIndex && canActivatePageIndex !== undefined && !canActivatePageIndex(item)
           }
+          className={item === 0 && item !== pageIndex ? "text-muted-foreground" : undefined}
           aria-label={getPageLinkAriaLabel?.(item) ?? `Go to page ${item + 1}`}
           onClick={() => {
             if (item === pageIndex) return;

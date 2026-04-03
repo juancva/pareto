@@ -47,12 +47,29 @@ describe("getOffsetPaginationItems", () => {
     expect(getOffsetPaginationItems(2, 5)).toEqual([0, 1, 2, 3, 4]);
   });
 
-  it("inserts ellipsis between first block and last when needed", () => {
-    expect(getOffsetPaginationItems(0, 10)).toEqual([0, 1, "ellipsis", 9]);
+  it("suppresses last page when far from end, keeps it when near", () => {
+    // Far from end: last page suppressed (Next button indicates more)
+    expect(getOffsetPaginationItems(0, 10)).toEqual([0, 1]);
+    // Near end: last page shown
     expect(getOffsetPaginationItems(9, 10)).toEqual([0, "ellipsis", 8, 9]);
   });
 
+  it("shows compact rail in middle of large set", () => {
+    // Matches reference: "1 … 7 8 9" (0-based page 7 = display page 8)
+    expect(getOffsetPaginationItems(7, 20)).toEqual([0, "ellipsis", 6, 7, 8]);
+  });
+
+  it("shows last page when near end of large set", () => {
+    expect(getOffsetPaginationItems(17, 20)).toEqual([0, "ellipsis", 16, 17, 18, 19]);
+  });
+
+  it("cursor virtual pages always include last placeholder", () => {
+    // virtualPageCount for cursor at page 3 with hasMore=true is 5
+    expect(getOffsetPaginationItems(3, 5)).toEqual([0, "ellipsis", 2, 3, 4]);
+  });
+
   it("uses custom siblingCount", () => {
-    expect(getOffsetPaginationItems(5, 20, 0)).toEqual([0, "ellipsis", 5, "ellipsis", 19]);
+    // siblingCount=0: last suppressed when far from end
+    expect(getOffsetPaginationItems(5, 20, 0)).toEqual([0, "ellipsis", 5]);
   });
 });

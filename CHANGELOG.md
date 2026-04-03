@@ -20,6 +20,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Changed
 
+- **Pagination rail redesign (Option A):** Last-page chip conditionally suppressed when active page is far from end (`pagesAfterNeighborhood > siblingCount + 2`), producing compact rails like `1 … 7 8 9` instead of `1 … 7 8 9 … 20`. First-page chip uses `text-muted-foreground` when inactive. Previous/Next text always visible at all breakpoints (via `[&_span]:block` override). Algorithm: `getOffsetPaginationItems` v2. Cursor pagination unaffected.
 - **Overlay fade timing standardized:** `DrawerOverlay` now includes `duration-100` to match Sheet, Dialog, and AlertDialog overlays. All four overlays share identical fade-in/fade-out timing.
 - **Dialog optical center positioning:** `DialogContent` and `AlertDialogContent` changed from `top-1/2` (geometric center) to `top-[45%]` (optical center). The ~5% upward shift compensates for human visual perception bias toward the upper visual field, producing perceived vertical balance.
 - **Table row height and cell padding:** `TableRow` defaults to `min-h-13` (52px) for uniform row height across mixed-content rows (avatar+text alongside plain-text). `TableCell` defaults to `px-3 py-2`. Both values align with `content-area-layout` Section 10 and `spacing-scale` compact tier. `DataTable`, `DataTableSkeleton`, and admin settings roles matrix updated to match.

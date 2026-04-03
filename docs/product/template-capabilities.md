@@ -103,7 +103,7 @@ Production-grade database setup.
 - **Extensions:** `pg_trgm` (fuzzy search), `pg_stat_statements` (query monitoring), `index_advisor` + `hypopg` (index recommendations, guarded for local dev)
 - **Audit fields on all tables:** `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` (exception: append-only logging tables)
 - **Trigger functions (6 shipped):** `set_updated_at()`, `set_audit_user()`, `auto_create_profile()`, `protect_profile_fields()`, `broadcast_app_settings_change()`, `set_notifications_updated_at()`
-- **27 RPC functions** (16 Tier P0 + 11 Tier P1 in inventory; see [`db-functions.md`](../architecture/technical-inventory/db-functions.md)): profile CRUD, org management, org role update, app settings CRUD, four service_role logging RPCs, two consent RPCs, admin user/audit/role RPCs, five user notification RPCs plus `create_notification` (service_role), `log_email` — all with `SET search_path` injection prevention
+- **27 RPC functions** (16 Tier P0 + 11 Tier P1 in inventory; see [`db-functions.md`](../architecture/technical-inventory/db-functions.md)): profile CRUD, org management, org role update, app settings CRUD, four service_role logging RPCs, two consent RPCs, admin user/audit/role RPCs, five user notification RPCs plus `create_notification` (service_role), `log_email`. All with `SET search_path` injection prevention. List RPCs use flat snake_case response envelope (`data` + `total` + `page` + `page_size` + `total_pages` for offset; `data` + `has_more` + `next_cursor` for cursor). Standard: `supabase/response-envelope`.
 - **3 RLS helper functions:** `get_my_organization_id()`, `is_admin()`, `is_org_admin()`
 - **Primary key strategy:** UUID by default, bigint GENERATED ALWAYS AS IDENTITY only for internal append-only tables
 - **Soft deletes by default:** `deleted_at` timestamp, filtered in queries and RLS
@@ -144,7 +144,7 @@ Transactional email ready to use, with dev fallback for local development.
 Bell icon, unread count, Realtime updates, mark-as-read.
 
 - **`notifications` table:** user_id-scoped, 5 types (info, success, warning, error, system), CHECK constraint, audit fields
-- **5 RPCs:** `get_my_notifications` (paginated with window function), `mark_notification_read`, `mark_all_notifications_read`, `get_unread_notification_count`, `create_notification` (service_role only)
+- **5 RPCs:** `get_my_notifications` (paginated, flat snake_case response envelope with `data` + `total` + `page` + `page_size` + `total_pages`), `mark_notification_read`, `mark_all_notifications_read`, `get_unread_notification_count`, `create_notification` (service_role only)
 - **RLS:** users see own notifications, admins see all. No INSERT/UPDATE/DELETE policies (writes via RPCs or service_role)
 - **4 React Query hooks:** `useNotifications(page)` (paginated), `useUnreadCount()` (staleTime 0 for Realtime), `useMarkRead()` (optimistic update with rollback), `useMarkAllRead()` (optimistic)
 - **Realtime subscription:** `postgres_changes` on notifications table filtered by user_id, channel cleanup on unmount, cancelled flag for race condition prevention
@@ -157,9 +157,10 @@ Bell icon, unread count, Realtime updates, mark-as-read.
 
 Platform administration built in, not bolted on.
 
-- **User management** (`/admin/users`): paginated user list with search, role filter, status filter; assign `app_role` (admin/standard); activate/deactivate accounts with confirmation dialogs; real-time audit logging on every action
-- **Audit logs viewer** (`/admin/audit-logs`; `/admin/audit-log` redirects): cursor-paginated log viewer with keyset pagination on `(created_at DESC, id DESC)`; 5 filter dimensions (user, action, entity type, date range); Sheet detail panel displaying before/after JSON data snapshots
+- **User management** (`/admin/users`): paginated user list with search (descriptive placeholder, X clear, Escape), role filter, status filter; sortable column headers; assign `app_role` (admin/standard); activate/deactivate accounts with confirmation dialogs; real-time audit logging on every action
+- **Audit logs viewer** (`/admin/audit-logs`; `/admin/audit-log` redirects): cursor-paginated log viewer with keyset pagination on `(created_at DESC, id DESC)`, shared numbered rail pagination; 5 filter dimensions (user, action, entity type, date range); search input; sortable columns; Sheet detail panel displaying before/after JSON data snapshots
 - **Admin settings** (`/admin/settings`): 4-tab settings interface (General + Danger zone, Auth & security, System notifications, Roles & permissions read-only); tabs sync to **`?tab=`** via nuqs; tab strip is **narrow-viewport-safe** (start-aligned, internally scrollable when labels overflow, no document-level horizontal scroll). Patterns documented in agent-os **`responsive-design-patterns`** (horizontal overflow prevention) and **`navigation-patterns`** (mobile tab strip).
+- **Uniform table styling:** all admin tables follow spacing standard (`min-h-13` rows, `px-3 py-2` cells), flex-based cells with `min-w-0` + `truncate` to prevent column expansion
 - **`/admin` redirect:** permanent 308 redirect to `/admin/users` via `next.config.ts`
 - **Role-gated access:** all `/admin/*` routes enforced by `requireRole("admin")` guard in layout; non-admin users receive a 403/redirect
 - **Admin hooks:** `useAdminUsers` (query), `useUpdateUserRole` (mutation), `useDeactivateUser` (mutation), `useReactivateUser` (mutation), `useAdminAuditLogs` (cursor-paginated query) — all with `adminKeys` query key factory
@@ -220,6 +221,9 @@ Consistent, theme-aware design system.
   - `DataTable`: generic server-side-ready table with sub-components (`DataTablePagination`, `DataTableToolbar`, `DataTableSkeleton`), sorting, filtering, row selection, column visibility, and empty state (ADR-0023). Two pagination strategies: offset (`DataTablePagination` with compact **`{n} results`**, optional rows-per-page UI flag, **`FIXED_ADMIN_TABLE_PAGE_SIZE` 10**, "Page X of Y") for bounded tables; cursor (`CursorPagination`) for append-only tables (ADR-0049). **Runbook:** `docs/architecture/patterns/admin-table-pagination.md`; repo search **`BLUEPRINT_PAGINATION_RANGE_COPY`**, **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**. **Wide tables:** `TableWithOverflowHint` + `useHorizontalOverflow` (meaningful overflow **+8px**) + `HorizontalOverflowHint` above the bordered scrollport; agent-os **`scrollbar-overflow-patterns`**.
   - `AccountPageSkeleton`: loading skeleton for account settings page
   - Toast notifications via Sonner
+- **Overlay consistency (ADR-0053):** all overlays (Dialog, AlertDialog, Sheet, Drawer) share `bg-black/50` backdrop with no blur, `data-[state=open]:animate-in data-[state=closed]:animate-out` fade timing, title `text-base font-semibold leading-none tracking-tight`, close button before children, header `px-4 pt-4`, footer `px-4 pb-4`. Right Sheet default for sidebar layouts with `!w-full sm:max-w-lg` mobile pattern. Standard: `frontend/modal-sheet-drawer-patterns`.
+- **Sentence-case UI copy:** all visible English text (nav labels, headings, buttons, toasts) uses sentence case. Standard: `frontend/ui-text-capitalization`. Fork checklist: `docs/product/fork-checklist-ui-copy.md`.
+- **Content-area layout standard:** 10-section reference covering tabs, forms, cards, overlays, feedback (alert/toast/banner/empty), menus, skeletons, and table cells. Gap over space-y for composition wrappers. Standard: `frontend/content-area-layout`.
 - Files: `components/ui/`, `components/`, `app/(app)/`, `app/globals.css`
 
 ## 11. Testing Foundation
@@ -227,7 +231,7 @@ Consistent, theme-aware design system.
 Tests that run, not just a framework installed.
 
 - **Vitest + React Testing Library** configured and passing
-- **31 test files, 393 tests** covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout), admin (RPCs, users hook, audit logs hook, pagination helpers), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings, horizontal overflow), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), storage (avatars client/server, file actions), utilities (cn, initials). Verify: `tests/**/*.test.{ts,tsx}`
+- **30 test files, 399 tests** covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout), admin (RPCs, users hook, audit logs hook, pagination helpers), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings, horizontal overflow), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), storage (avatars client/server, file actions), utilities (cn, initials), data-table (pagination pages). Verify: `tests/**/*.test.{ts,tsx}`
 - **Test patterns** ready to extend: factory helpers, mocking strategy (mock external boundaries, not internal logic), colocated tests
 - **Progressive testing strategy (ADR-0019):** P0 (unit, auth/payments) in Phase 1, P1 (integration) in Phase 2, P2 (E2E with Playwright) in Phase 3
 - Files: `tests/unit/`, `vitest.config.ts`
@@ -252,7 +256,7 @@ Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **50 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
+- **54 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation
@@ -264,13 +268,13 @@ Documentation-as-Context designed for AI consumption.
 
 Cross-project conventions that enforce consistency.
 
-- **~146 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
-  - **database (~18):** audit fields, naming, migrations, soft deletes, primary keys, function security, triggers, pagination, validation
-  - **frontend (~29):** accessibility, async UI states, forms, responsive design, SEO, state management, component patterns, dark mode, design-first workflow, route protection patterns
-  - **global (~36):** code quality, testing strategy, git workflow, error handling, logging, security, deployment, documentation structure, user state verification
-  - **integrations (~5):** observability environment, fintech, AI provider, Stripe, email
-  - **react-query (~5):** mutation validation, optimistic updates, query key factory, request dedup, staletime tiers
-  - **supabase (~20):** auth flow, RLS patterns, storage, Edge Functions, webhooks, type generation, session proxy
+- **~157 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
+  - **database (18):** audit fields, naming, migrations, soft deletes, primary keys, function security, triggers, pagination, validation
+  - **frontend (45):** accessibility, async UI states, forms, responsive design, SEO, state management, component patterns, dark mode, design-first workflow, route protection patterns, content-area-layout, modal-sheet-drawer-patterns, overlay consistency, UI text capitalization, horizontal overflow prevention, admin-ui-patterns, data-table interactivity, touch targets, Expo/React Native patterns, navigation patterns
+  - **global (55):** code quality, testing strategy, git workflow, error handling, logging, security, deployment, documentation structure, user state verification, cross-platform development, platform package rules, monorepo/RN standards, worktree safety
+  - **integrations (5):** observability environment, fintech, AI provider, Stripe, email
+  - **react-query (6):** mutation validation, optimistic updates, query key factory, request dedup, staletime tiers, devtools production gating
+  - **supabase (28):** auth flow, RLS patterns, storage, Edge Functions, webhooks, type generation, session proxy, response envelope, security definer trigger bypass
 - **Declarative format:** rule first, BAD/GOOD examples, Rules section with cross-references
 - Files: `agent-os/standards/`, `agent-os/standards/index.yml`
 
