@@ -362,6 +362,7 @@ export function AdminAuditLogTable() {
         </div>
 
         <CursorPagination
+          pageDepth={cursorStack.length}
           hasPrevious={cursorStack.length > 0}
           hasNext={data?.pagination.hasMore ?? false}
           onPrevious={handlePrevious}

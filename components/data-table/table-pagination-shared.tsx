@@ -54,15 +54,18 @@ export function TablePaginationSummaryText({ children }: { children: ReactNode }
   );
 }
 
-/** Middle segment of offset pagination: ellipsis + numbered `PaginationLinkButton`s. */
+/** Middle segment of offset/cursor pagination: ellipsis + numbered `PaginationLinkButton`s. */
 export function TablePaginationOffsetPageItems({
   pageItems,
   pageIndex,
   onGoToPage,
+  /** When set, indices that return `false` render disabled (cursor: only ±1 from current is reachable). */
+  canActivatePageIndex,
 }: {
   pageItems: Array<number | "ellipsis">;
   pageIndex: number;
   onGoToPage: (index: number) => void;
+  canActivatePageIndex?: (targetIndex: number) => boolean;
 }) {
   return pageItems.map((item, i) => (
     <PaginationItem key={item === "ellipsis" ? `e-${i}` : item} className="flex list-none">
@@ -71,14 +74,67 @@ export function TablePaginationOffsetPageItems({
       ) : (
         <PaginationLinkButton
           isActive={item === pageIndex}
+          disabled={
+            item !== pageIndex && canActivatePageIndex !== undefined && !canActivatePageIndex(item)
+          }
           aria-label={`Go to page ${item + 1}`}
-          onClick={() => onGoToPage(item)}
+          onClick={() => {
+            if (item === pageIndex) return;
+            if (canActivatePageIndex !== undefined && !canActivatePageIndex(item)) return;
+            onGoToPage(item);
+          }}
         >
           {item + 1}
         </PaginationLinkButton>
       )}
     </PaginationItem>
   ));
+}
+
+/** Prev + numbered rail + Next; shared by offset (`DataTablePagination`) and cursor (`CursorPagination`). */
+export function TablePaginationNumberedRail({
+  pageItems,
+  pageIndex,
+  onGoToPage,
+  canPrevious,
+  canNext,
+  onPrevious,
+  onNext,
+  canActivatePageIndex,
+}: {
+  pageItems: Array<number | "ellipsis">;
+  pageIndex: number;
+  onGoToPage: (index: number) => void;
+  canPrevious: boolean;
+  canNext: boolean;
+  onPrevious: () => void;
+  onNext: () => void;
+  canActivatePageIndex?: (targetIndex: number) => boolean;
+}) {
+  return (
+    <PaginationContent className="w-auto max-w-none flex-wrap justify-end gap-1">
+      <PaginationItem className="list-none">
+        <PaginationPreviousButton
+          className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
+          disabled={!canPrevious}
+          onClick={onPrevious}
+        />
+      </PaginationItem>
+      <TablePaginationOffsetPageItems
+        pageItems={pageItems}
+        pageIndex={pageIndex}
+        onGoToPage={onGoToPage}
+        canActivatePageIndex={canActivatePageIndex}
+      />
+      <PaginationItem className="list-none">
+        <PaginationNextButton
+          className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
+          disabled={!canNext}
+          onClick={onNext}
+        />
+      </PaginationItem>
+    </PaginationContent>
+  );
 }
 
 export function TablePaginationShell({

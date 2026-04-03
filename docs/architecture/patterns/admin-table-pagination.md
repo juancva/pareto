@@ -37,14 +37,15 @@ Use these in the codebase (comments and this doc) so humans and AI can jump to t
 
 ## Current behavior (summary)
 
-| Topic                     | Behavior                                                                                                                                                                            |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Footer total**          | Compact: `No results`, `1 result`, `{n} results`.                                                                                                                                   |
-| **Full range sentence**   | Off by default. Turn on with `USE_FULL_OFFSET_PAGINATION_RANGE_LABEL` / `USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX`.                                                                  |
-| **Rows per page UI**      | Off when `SHOW_ADMIN_ROWS_PER_PAGE_SELECT === false` (`RowsPerPageSelect` returns `null`).                                                                                          |
-| **Server page size**      | **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)** when the selector is off; otherwise nuqs **`page-size`** (Users + Audit).                                                                    |
-| **Offset page rail**      | `getOffsetPaginationItems`: **`pageCount === 0`** → no page buttons; **`=== 1`** → single **1** (active); **`> 1`** → ellipsis window. All breakpoints. Active page click is no-op. |
-| **Pagination primitives** | **`PaginationLink`** (`<a>`) unchanged; TanStack uses **`PaginationLinkButton`** / **`PaginationPreviousButton`** / **`PaginationNextButton`** in `components/ui/pagination.tsx`.   |
+| Topic                     | Behavior                                                                                                                                                                                                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Footer total**          | Compact: `No results`, `1 result`, `{n} results`.                                                                                                                                                                                                                      |
+| **Full range sentence**   | Off by default. Turn on with `USE_FULL_OFFSET_PAGINATION_RANGE_LABEL` / `USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX`.                                                                                                                                                     |
+| **Rows per page UI**      | Off when `SHOW_ADMIN_ROWS_PER_PAGE_SELECT === false` (`RowsPerPageSelect` returns `null`).                                                                                                                                                                             |
+| **Server page size**      | **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)** when the selector is off; otherwise nuqs **`page-size`** (Users + Audit).                                                                                                                                                       |
+| **Offset page rail**      | `getOffsetPaginationItems`: **`pageCount === 0`** → no page buttons; **`=== 1`** → single **1** (active); **`> 1`** → ellipsis window. All breakpoints. Active page click is no-op.                                                                                    |
+| **Cursor page rail**      | Same **`TablePaginationNumberedRail`** + `getOffsetPaginationItems` with **`getCursorVirtualPageCount(pageDepth, hasMore)`**. Pass **`pageDepth`** (e.g. `cursorStack.length`). Only **±1** numbered steps are enabled; farther chips are disabled (no random access). |
+| **Pagination primitives** | **`PaginationLink`** (`<a>`) unchanged; TanStack uses **`PaginationLinkButton`** / **`PaginationPreviousButton`** / **`PaginationNextButton`** in `components/ui/pagination.tsx`.                                                                                      |
 
 ## Restore: rows per page + optional `?page-size=`
 

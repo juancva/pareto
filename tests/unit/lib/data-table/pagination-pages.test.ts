@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
+import {
+  getCursorVirtualPageCount,
+  getOffsetPaginationItems,
+} from "@/lib/data-table/pagination-pages";
+
+describe("getCursorVirtualPageCount", () => {
+  it("counts current slice plus optional next slot when hasMore", () => {
+    expect(getCursorVirtualPageCount(0, false)).toBe(1);
+    expect(getCursorVirtualPageCount(0, true)).toBe(2);
+    expect(getCursorVirtualPageCount(3, false)).toBe(4);
+    expect(getCursorVirtualPageCount(3, true)).toBe(5);
+  });
+});
 
 describe("getOffsetPaginationItems", () => {
   it("returns [] when pageCount is 0", () => {

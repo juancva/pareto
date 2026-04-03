@@ -15,17 +15,10 @@ import { type Table } from "@tanstack/react-table";
 
 import {
   RowsPerPageSelect,
-  TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS,
-  TablePaginationOffsetPageItems,
+  TablePaginationNumberedRail,
   TablePaginationShell,
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
-import {
-  PaginationContent,
-  PaginationItem,
-  PaginationNextButton,
-  PaginationPreviousButton,
-} from "@/components/ui/pagination";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
 
 /* --------------------------------------------------------------------------
@@ -126,27 +119,15 @@ export function DataTablePagination<TData>({
       controls={
         <>
           <RowsPerPageSelect value={pageSize} onValueChange={handlePageSizeChange} />
-          <PaginationContent className="w-auto max-w-none flex-wrap justify-end gap-1">
-            <PaginationItem className="list-none">
-              <PaginationPreviousButton
-                className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
-                disabled={!table.getCanPreviousPage()}
-                onClick={handlePreviousPage}
-              />
-            </PaginationItem>
-            <TablePaginationOffsetPageItems
-              pageItems={pageItems}
-              pageIndex={pageIndex}
-              onGoToPage={handleGoToPage}
-            />
-            <PaginationItem className="list-none">
-              <PaginationNextButton
-                className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
-                disabled={!canNext}
-                onClick={handleNextPage}
-              />
-            </PaginationItem>
-          </PaginationContent>
+          <TablePaginationNumberedRail
+            pageItems={pageItems}
+            pageIndex={pageIndex}
+            onGoToPage={handleGoToPage}
+            canPrevious={table.getCanPreviousPage()}
+            canNext={canNext}
+            onPrevious={handlePreviousPage}
+            onNext={handleNextPage}
+          />
         </>
       }
     />

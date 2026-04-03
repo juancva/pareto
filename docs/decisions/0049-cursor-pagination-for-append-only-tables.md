@@ -60,7 +60,7 @@ Use **two pagination components** based on the data characteristics:
 
 Both components are **margin-free** (no external spacing on their root element). The parent wraps table + pagination in `<div className="flex flex-col gap-4">` to control the gap. `DataTable` does this automatically; custom table layouts must add the wrapper manually.
 
-Both share the same responsive `<nav aria-label="Pagination">` layout via `components/data-table/table-pagination-shared.tsx` (`TablePaginationShell`, `RowsPerPageSelect`, `TablePaginationPrevNext`). Only `DataTablePagination` and `CursorPagination` are public APIs. Visual contract: `px-2`, margin-free root; when rows-per-page is on, it is hidden below `lg`; summary + page indicator + nav scale with breakpoints. Details: `agent-os/standards/frontend/admin-ui-patterns.md`.
+Both share the same responsive `<nav aria-label="Pagination">` layout via `components/data-table/table-pagination-shared.tsx` (`TablePaginationShell`, `RowsPerPageSelect`, `TablePaginationNumberedRail` for the Prev | numbers | Next cluster). Only `DataTablePagination` and `CursorPagination` are public APIs. Visual contract: `px-2`, margin-free root; when rows-per-page is on, it is hidden below `lg`; summary + numbered rail + nav scale with breakpoints. Details: `agent-os/standards/frontend/admin-ui-patterns.md`.
 
 **Anti-pattern (do not do):**
 

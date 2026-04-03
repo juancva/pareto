@@ -2,10 +2,14 @@
 
 import {
   RowsPerPageSelect,
-  TablePaginationPrevNext,
+  TablePaginationNumberedRail,
   TablePaginationShell,
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
+import {
+  getCursorVirtualPageCount,
+  getOffsetPaginationItems,
+} from "@/lib/data-table/pagination-pages";
 
 /* BLUEPRINT_PAGINATION_RANGE_COPY — cursor footer left (current page count only)
  * Default: `No results` | `1 result` | `{n} results`
@@ -22,6 +26,8 @@ function cursorPaginationSummaryText(currentCount: number): string {
 }
 
 interface CursorPaginationProps {
+  /** 0-based depth from the first page (e.g. `cursorStack.length`). Drives the numbered rail. */
+  pageDepth: number;
   hasPrevious: boolean;
   hasNext: boolean;
   onPrevious: () => void;
@@ -35,6 +41,7 @@ interface CursorPaginationProps {
 }
 
 export function CursorPagination({
+  pageDepth,
   hasPrevious,
   hasNext,
   onPrevious,
@@ -44,6 +51,21 @@ export function CursorPagination({
   onPageSizeChange,
 }: CursorPaginationProps) {
   const showPageSize = pageSize !== undefined && onPageSizeChange !== undefined;
+
+  const pageIndex = pageDepth;
+  const virtualPageCount = getCursorVirtualPageCount(pageIndex, hasNext);
+  const pageItems = getOffsetPaginationItems(pageIndex, virtualPageCount);
+
+  function handleGoToPage(target: number) {
+    if (target === pageIndex) return;
+    if (target === pageIndex - 1) onPrevious();
+    else if (target === pageIndex + 1) onNext();
+  }
+
+  const canActivatePageIndex = (target: number) =>
+    target === pageIndex ||
+    (target === pageIndex - 1 && hasPrevious) ||
+    (target === pageIndex + 1 && hasNext);
 
   return (
     <TablePaginationShell
@@ -62,11 +84,15 @@ export function CursorPagination({
               onValueChange={(v) => onPageSizeChange(Number(v))}
             />
           ) : null}
-          <TablePaginationPrevNext
+          <TablePaginationNumberedRail
+            pageItems={pageItems}
+            pageIndex={pageIndex}
+            onGoToPage={handleGoToPage}
             canPrevious={hasPrevious}
             canNext={hasNext}
             onPrevious={onPrevious}
             onNext={onNext}
+            canActivatePageIndex={canActivatePageIndex}
           />
         </>
       }
