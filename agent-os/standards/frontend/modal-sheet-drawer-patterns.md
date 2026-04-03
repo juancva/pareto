@@ -153,6 +153,117 @@ function ConfirmDialog({ open, onOpenChange, title, description, onConfirm, dest
 }
 ```
 
+### Dialog Variants (shadcn built-in)
+
+shadcn Dialog supports multiple built-in variants through composition (not props). Know when to use each.
+
+#### Form Dialog (edit profile, create record)
+
+Standard dialog with form fields, X close button, Cancel + action-specific submit button.
+
+```tsx
+<Dialog open={open} onOpenChange={setOpen}>
+  <DialogContent>
+    <DialogHeader>
+      <DialogTitle>Edit profile</DialogTitle>
+      <DialogDescription>Make changes to your profile here.</DialogDescription>
+    </DialogHeader>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <div className="grid gap-2">
+        <Label htmlFor="name">Name</Label>
+        <Input id="name" defaultValue={user.name} />
+      </div>
+      {/* more fields */}
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button variant="outline">Cancel</Button>
+        </DialogClose>
+        <Button type="submit" disabled={isPending}>
+          Save changes
+        </Button>
+      </DialogFooter>
+    </form>
+  </DialogContent>
+</Dialog>
+```
+
+**Rules:** Submit text is action-specific ("Save changes", not "Submit"). Form uses `gap-4` inside Dialog (compact density). Close on mutation success via `onOpenChange(false)`.
+
+#### Info/Read-only Dialog (share link, display content)
+
+Dialog showing read-only content (URL, code, info). X close button + single Close/Copy action.
+
+```tsx
+<Dialog>
+  <DialogContent>
+    <DialogHeader>
+      <DialogTitle>Share link</DialogTitle>
+      <DialogDescription>Anyone who has this link will be able to view this.</DialogDescription>
+    </DialogHeader>
+    <Input readOnly value={shareUrl} />
+    <DialogFooter>
+      <Button onClick={handleCopy}>Copy link</Button>
+    </DialogFooter>
+  </DialogContent>
+</Dialog>
+```
+
+**Rules:** Single action button (Copy/Close), no Cancel needed. Input is `readOnly`. Consider auto-select on focus for copy UX.
+
+#### No Close Button Dialog (informational, announcement)
+
+Dialog without the X close button. User closes via backdrop click or Escape. Use for lightweight informational content that does not require explicit user action.
+
+```tsx
+<Dialog>
+  <DialogContent showClose={false}>
+    <DialogHeader>
+      <DialogTitle>Feature update</DialogTitle>
+      <DialogDescription>We have improved the search experience.</DialogDescription>
+    </DialogHeader>
+  </DialogContent>
+</Dialog>
+```
+
+**Rules:** Use sparingly. NEVER for destructive actions or required confirmations (those need explicit Cancel/Confirm). Best for: onboarding tips, feature announcements, passive notifications that are too complex for a toast. User can always close via Escape or backdrop click (Radix built-in).
+
+**Anti-pattern:** Removing close button on a form dialog (traps the user if they want to discard).
+
+#### Scrollable Content with Sticky Footer
+
+For long content (terms, changelogs, legal text) where the footer action must remain visible.
+
+```tsx
+<Dialog>
+  <DialogContent className="flex max-h-[80vh] flex-col">
+    <DialogHeader>
+      <DialogTitle>Terms of service</DialogTitle>
+      <DialogDescription>Review the terms before accepting.</DialogDescription>
+    </DialogHeader>
+    <div className="flex-1 overflow-y-auto px-1">{/* long content */}</div>
+    <DialogFooter>
+      <DialogClose asChild>
+        <Button variant="outline">Close</Button>
+      </DialogClose>
+    </DialogFooter>
+  </DialogContent>
+</Dialog>
+```
+
+**Rules:** `max-h-[80vh]` prevents dialog from exceeding viewport. `flex-col` on DialogContent with `flex-1 overflow-y-auto` on body creates the scroll region. Header and footer stay fixed. Add `px-1` on scroll container to prevent content clipping by scrollbar.
+
+**Anti-pattern:** Using Sheet for content that should be centered (terms, changelogs). Sheet is for side panels, not centered reading content.
+
+#### Decision: Which Dialog Variant?
+
+| Content                         | Variant                  | Close button | Footer               |
+| ------------------------------- | ------------------------ | ------------ | -------------------- |
+| Form with fields                | Form Dialog              | Yes (X)      | Cancel + Save        |
+| Read-only content + copy        | Info Dialog              | Yes (X)      | Copy/Close           |
+| Informational, no action needed | No Close Button          | No           | None or single Close |
+| Long scrollable content         | Sticky Footer            | Yes (X)      | Fixed at bottom      |
+| Destructive confirmation        | AlertDialog (not Dialog) | No           | Cancel + Confirm     |
+
 ### Sheet with Form (Close on Success)
 
 ```tsx
@@ -310,7 +421,7 @@ The Internal Spacing section above covers Sheet/Drawer. For Dialog and AlertDial
 - `DialogFooter`: `flex flex-col-reverse gap-2 sm:flex-row sm:justify-end` (default).
 - Forms inside Dialog: `flex flex-col gap-4` (compact density, not `gap-6`).
 - `AlertDialogContent`: `p-6` grid (same as Dialog).
-- `AlertDialogContent size="sm"`: stays at `max-w-xs` (320px) on all breakpoints. Use for simple yes/no confirmations. `size="default"` scales to `sm:max-w-lg`.
+- `AlertDialogContent size="sm"`: stays at `max-w-xs` (320px) on all breakpoints with centered text and grid 2-col footer. Avoid for admin/desktop contexts (feels like iOS alert, not web app). Reserve for mobile-only surfaces if needed. Default `size="default"` (left-aligned text, `sm:max-w-lg`) is the standard for all confirmation dialogs.
 
 ## Rules
 

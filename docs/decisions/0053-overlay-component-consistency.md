@@ -60,7 +60,7 @@ Codified the distinction in the `modal-sheet-drawer-patterns` standard:
 
 ### AlertDialog Sizing
 
-`AlertDialogContent size="sm"` (stays at `max-w-xs` / 320px on all breakpoints) is now the standard for simple yes/no confirmations. `size="default"` (scales to `sm:max-w-lg`) reserved for dialogs with form inputs or longer descriptions.
+`AlertDialogContent size="default"` (scales to `sm:max-w-lg` with left-aligned text) is the standard for ALL confirmation dialogs, including simple yes/no. `size="sm"` (320px, centered text, grid footer) was tested but reverted: the centered iOS-style layout feels out of place in desktop admin panels. Reserve `size="sm"` only for mobile-only surfaces if ever needed.
 
 ### Typography Reference
 

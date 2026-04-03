@@ -34,13 +34,27 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 - **`auth-modal.tsx`**: migrated from Dialog to ResponsiveDialog (Dialog on desktop, bottom Drawer on mobile). Added portal cleanup `useEffect`.
 - **`danger-zone.tsx`**: added portal cleanup `useEffect` (was missing per `modal-sheet-drawer-patterns` standard).
-- **`sessions-list.tsx`**: `AlertDialogContent size="sm"` for compact 2-button confirmation (320px vs previous 512px).
-- **`admin-users-table.tsx`**: added portal cleanup `useEffect`; `AlertDialogContent size="sm"` for compact confirmations.
+- **`sessions-list.tsx`**: reverted `AlertDialogContent` to `size="default"` (centered iOS-style layout mismatched desktop admin context).
+- **`admin-users-table.tsx`**: added portal cleanup `useEffect`; reverted `AlertDialogContent` to `size="default"` (same reason).
 - **`admin-settings-tabs.tsx`**: `AlertDialogAction` now uses `variant="destructive"` prop instead of inline className override.
 
 ### Fixed
 
 - **Audit log detail Sheet label alignment:** label + value rows now use `items-start` / `pt-0.5` / `min-w-0 flex-1` so wrapped timestamps, entity text, and Before/After JSON blocks align correctly; user email on its own line; JSON blocks share `bg-muted`. Prevents floating label bug on multiline values.
+
+### Fixed (full-review-loop 2026-04-03, 20 findings across 19 files)
+
+- **`get_admin_users` RPC sort allowlist:** `is_active` was missing from the sort allowlist — `p_sort_by = 'is_active'` silently fell back to `created_at`. Now included. Migration: `20260403222749`.
+- **`get_my_notifications` REVOKE:** anon role was able to call the function; `REVOKE ALL FROM PUBLIC` + `GRANT TO authenticated` added for defense-in-depth. Migration: `20260403222749`.
+- **`SearchInput` debounce:** rewritten with ref-based debounce pattern (avoids stale closure bugs). Now syncs value from URL state on mount; X clear cancels pending debounce and fires immediately.
+- **`ResponsiveDialog` Context refactor:** internal `useIsMobile` calls replaced with a React Context that shares open state — eliminates N-fold hook calls per render and prevents hook-count mismatches when conditionally rendering Dialog vs Drawer.
+- **`DataTablePagination` useMemo:** page items now derived with `useMemo` instead of `useEffect` + `setState` — removes one render cycle on every pagination prop change.
+- **`DataTableSkeleton` header row:** skeleton now includes a header row so column widths are stable during load (previously the header appeared only after real data arrived).
+- **Dialog/Sheet close button DOM order:** close button moved before children in all overlay variants (Dialog, AlertDialog, Sheet, Drawer) for WCAG 2.4.3 focus order compliance.
+- **`HorizontalOverflowHint` aria-hidden:** element is now `aria-hidden="true"` — purely decorative chevron hint was being announced by screen readers.
+- **`NavUser` route constants:** hard-coded `/account` string replaced with `PORTAL_ROUTES.account` from `lib/routes.ts` for route SSoT compliance.
+- **Audit log columns `DataTableColumnHeader`:** audit log table columns now use shared `DataTableColumnHeader` instead of plain text headers — consistent sort affordance with users table.
+- Various small fixes: TypeScript type corrections, spacing alignment, icon size standardization, null guards on optional fields.
 
 ### Added
 

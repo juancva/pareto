@@ -88,7 +88,13 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 
 **March 2026 update:** Figma Kit v2 released (included in Premium tier). All shadcn/ui components rebuilt with Figma variables (light/dark mode). 500+ Pro blocks with responsive variants (desktop, tablet, mobile).
 
-**Blueprint verdict:** Medium priority. Valuable for forks that need marketing/landing pages. Not essential for the boilerplate itself (Blueprint builds apps, not marketing sites). Consider recommending in fork setup guide.
+**Notable free blocks for app UI:**
+
+| Block              | Install                                          | Use case                                                                                                         |
+| ------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Settings Profile 1 | `npx shadcn add @shadcnblocks/settings-profile1` | Profile form with avatar upload, Full Name/Username/Email/Bio fields. Good reference for account settings pages. |
+
+**Blueprint verdict:** Medium priority. Valuable for forks that need marketing/landing pages. The free settings/profile blocks are also useful as starting points for app UI pages. Not essential for the boilerplate itself (Blueprint builds apps, not marketing sites). Consider recommending in fork setup guide.
 
 ---
 
