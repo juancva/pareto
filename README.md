@@ -217,6 +217,10 @@ Blueprint is built on top of the [Next.js and Supabase Starter Kit](https://gith
 
 See [`README.original.md`](README.original.md) for the original Supabase Starter Kit documentation.
 
+## Claude Code (local)
+
+`.claude/settings.local.json` is for machine-specific Claude Code settings (for example permission allow lists). It is gitignored so it does not ship with forks or team clones; recreate or copy it on each machine as needed.
+
 ## License
 
 MIT
