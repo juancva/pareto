@@ -23,6 +23,12 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Changed
 
+- **Audit log filter bar responsive layout:** search input now uses `sm:flex-1` to fill available horizontal space; action, entity type, and date range controls use `w-full sm:w-*` for mobile stacking. All 4 controls fit in a single row on desktop. Date picker width: `w-full sm:w-60`.
+- **Audit log action badges unified to `secondary`:** removed per-action color variants (success/warning/destructive). All action type badges use the same neutral `secondary` variant. Avoids color noise when many distinct action types are present. Standard updated: `frontend/admin-ui-patterns`.
+- **Audit log entity column improved:** entity type shown in `font-medium`, entity ID uses 12-char truncation with Tooltip showing the full ID on hover.
+- **Audit log table chevron affordance:** added `ChevronRight` icon column to communicate row clickability.
+- **Badge `success` variant added** (`components/ui/badge.tsx`): `bg-success/10 text-success border-success/20`. Available for non-audit badge use cases.
+
 - **Pagination rail redesign (Option A):** Last-page chip conditionally suppressed when active page is far from end (`pagesAfterNeighborhood > siblingCount + 2`), producing compact rails like `1 … 7 8 9` instead of `1 … 7 8 9 … 20`. First-page chip uses `text-muted-foreground` when inactive. Previous/Next text always visible at all breakpoints (via `[&_span]:block` override). Algorithm: `getOffsetPaginationItems` v2. Cursor pagination unaffected.
 - **Overlay fade timing standardized:** `DrawerOverlay` now includes `duration-100` to match Sheet, Dialog, and AlertDialog overlays. All four overlays share identical fade-in/fade-out timing.
 - **Dialog optical center positioning:** `DialogContent` and `AlertDialogContent` changed from `top-1/2` (geometric center) to `top-[45%]` (optical center). The ~5% upward shift compensates for human visual perception bias toward the upper visual field, producing perceived vertical balance.

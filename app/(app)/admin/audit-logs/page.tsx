@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Audit logs" };
 export default function AdminAuditLogPage() {
   return (
     <PageShell title="Audit logs" description="Track all user and system actions.">
-      <Suspense fallback={<DataTableSkeleton columnCount={4} />}>
+      <Suspense fallback={<DataTableSkeleton columnCount={5} />}>
         <AdminAuditLogTable />
       </Suspense>
     </PageShell>

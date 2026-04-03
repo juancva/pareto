@@ -1,8 +1,10 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
+import { ChevronRight } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AuditLogEntry } from "@/lib/hooks/use-admin-audit-logs";
 import { getActionVariant } from "@/lib/admin/utils";
@@ -92,16 +94,28 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
     cell: ({ row }) => {
       const { entityType, entityId } = row.original;
       if (!entityType) return <span className="text-muted-foreground text-sm">N/A</span>;
-      return (
-        <span className="text-sm font-medium">
-          {entityType}
-          {entityId && (
-            <span className="text-muted-foreground ml-1">
-              {entityId.length > 8 ? entityId.slice(0, 8) + "..." : entityId}
-            </span>
-          )}
+      const needsTruncate = entityId && entityId.length > 12;
+      const displayId = needsTruncate ? entityId.slice(0, 12) + "..." : entityId;
+      const content = (
+        <span className="text-sm">
+          <span className="font-medium">{entityType}</span>
+          {entityId && <span className="text-muted-foreground ml-1">{displayId}</span>}
         </span>
       );
+      if (!needsTruncate) return content;
+      return (
+        <Tooltip>
+          <TooltipTrigger asChild>{content}</TooltipTrigger>
+          <TooltipContent>
+            <p className="font-mono text-xs">{entityId}</p>
+          </TooltipContent>
+        </Tooltip>
+      );
     },
+  },
+  {
+    id: "actions",
+    header: () => <span className="sr-only">Actions</span>,
+    cell: () => <ChevronRight className="text-muted-foreground size-4" />,
   },
 ];

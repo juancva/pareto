@@ -254,13 +254,14 @@ export function AdminAuditLogTable() {
             aria-label="Search audit logs"
             defaultValue={filters.search ?? ""}
             onChange={handleSearchChange}
+            className="sm:flex-1"
           />
 
           <Select
             value={filters.action ?? "all"}
             onValueChange={(v) => void setFilters({ action: v === "all" ? null : v })}
           >
-            <SelectTrigger className="w-44" aria-label="Filter by action">
+            <SelectTrigger className="w-full sm:w-44" aria-label="Filter by action">
               <SelectValue placeholder="All actions" />
             </SelectTrigger>
             <SelectContent>
@@ -277,7 +278,7 @@ export function AdminAuditLogTable() {
             value={filters["entity-type"] ?? "all"}
             onValueChange={(v) => void setFilters({ "entity-type": v === "all" ? null : v })}
           >
-            <SelectTrigger className="w-36" aria-label="Filter by entity type">
+            <SelectTrigger className="w-full sm:w-36" aria-label="Filter by entity type">
               <SelectValue placeholder="All entities" />
             </SelectTrigger>
             <SelectContent>
@@ -295,7 +296,7 @@ export function AdminAuditLogTable() {
               <Button
                 variant="outline"
                 className={cn(
-                  "w-60 justify-start text-left font-normal",
+                  "w-full justify-start text-left font-normal sm:w-60",
                   !dateRange && "text-muted-foreground",
                 )}
               >
@@ -406,6 +407,7 @@ export function AdminAuditLogTable() {
           onNext={handleNext}
           onGoToFirst={handleGoToFirst}
           currentCount={data?.data.length}
+          totalCount={data?.totalCount}
           pageSize={filters["page-size"]}
           onPageSizeChange={handlePageSizeChange}
         />

@@ -36,16 +36,9 @@ Screen label: **Audit logs** (nav, `PageShell` `title`, metadata), in **sentence
 - **Search input** mandatory (audit logs are investigation tools). Placeholder: "Search by user, action, or entity ID...". UUID-searchable per `frontend/table-filter-patterns`.
 - **Filter bar** with nuqs URL state for filter params (**`page-size`** is omitted while rows-per-page UI is off; see `docs/architecture/patterns/admin-table-pagination.md`). Layout thresholds per `frontend/table-filter-patterns`.
 - **Sheet side panel** for detail view (not expandable rows, not modal Dialog)
-- **Badge variants for action types:**
+- **Badge variants for action types:** all action badges use `secondary` (uniform neutral). Audit logs can have many distinct action types; using a single neutral variant avoids color noise and lets the badge text carry the meaning. Color is NOT used to signal severity on action type badges because actions are not inherently good or bad in isolation.
 
-| Action Category      | Badge Variant | Rationale                       |
-| -------------------- | ------------- | ------------------------------- |
-| everything else      | secondary     | Neutral default, no color noise |
-| deleted, deactivated | destructive   | The only exception worth color  |
-
-**Rule: 1 color per badge column, max 2.** If you need more than 2 visual tiers in a badge column, you are categorizing when you should be signaling. Let the text carry the category; let color carry the alarm.
-
-Extract `getActionVariant(action)` to `lib/admin/utils.ts`.
+Extract `getActionVariant(action)` to `lib/admin/utils.ts` (always returns `"secondary"`).
 
 ## Shared Admin Utils
 
