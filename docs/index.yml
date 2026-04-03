@@ -250,6 +250,11 @@ files:
     priority: medium
     status: active
     tech: [frontend]
+  - path: decisions/0053-overlay-component-consistency.md
+    context: "Load when modifying Sheet, Drawer, Dialog, or AlertDialog components, or when adding new overlay patterns. ADR 0053: standardized backdrop, title, close button, padding."
+    priority: medium
+    status: active
+    tech: [frontend]
   # ── Feature Registry ────────────────────────────────────────────────────────
   - path: ../features/README.md
     context: "Load when installing a feature module, deciding what belongs in the base template, or understanding the feature registry philosophy. Entry point for all installable feature modules."

@@ -1,0 +1,41 @@
+---
+ID: ADR-0053
+TITLE: Overlay Component Consistency
+AI_CONTEXT: Load when modifying Sheet, Drawer, Dialog, or AlertDialog components, or when adding new overlay patterns
+DEPENDENCIES:
+  - decisions/0026-design-first-workflow.md
+---
+
+# 0053. Overlay Component Consistency
+
+**Date:** 2026-04-03
+**Status:** accepted
+
+## Context and Problem Statement
+
+The project's overlay components (Sheet, Drawer, Dialog, AlertDialog) had inconsistent styling: different backdrop opacities (10% to 80%), different title typography (some missing size classes entirely), close buttons after children in DOM order (a11y issue), and no documented rules for when to use each overlay type in sidebar layouts. This caused the audit log detail sheet to render with excessive empty space, invisible backdrop, and no title hierarchy.
+
+## Considered Options
+
+- **Standardize all overlays to a consistent pattern** with documented rules for sizing, backdrop, typography, and sidebar layout behavior
+- **Keep shadcn defaults** and override per-component as needed, accepting inconsistency as the cost of staying closer to upstream
+
+## Decision Outcome
+
+**Chosen:** Standardize all overlays to a consistent pattern.
+
+All four overlay components now share:
+
+- Backdrop: `bg-black/50` with no blur
+- Title: `text-base font-semibold leading-none tracking-tight`
+- Close button: before children in DOM for a11y focus order (WCAG 2.4.3)
+- Header/Footer padding: `px-4 pt-4` / `px-4 pb-4` (no full `p-4` to avoid double spacing with parent `gap-4`)
+
+Sidebar layout rule: Right Sheet is the default overlay for detail views in sidebar-based portals (admin, user portal, dashboard). Full-width on mobile (`!w-full sm:max-w-lg`).
+
+### Consequences
+
+- All overlays are visually consistent across the app, reducing design drift
+- New enforcement checks (#11 content-fit, #12 backdrop contrast, #13 description rows) catch violations automatically
+- Deviates from shadcn upstream defaults (backdrop was `bg-black/80` for Dialog, `bg-black/10` for Sheet); future shadcn updates may conflict
+- The `!w-full` override for mobile full-width is a specificity hack; a `fullWidth` prop would be cleaner (tracked as future improvement)
