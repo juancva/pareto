@@ -68,7 +68,7 @@ export function SessionsList() {
                 {isLoading ? "Signing out..." : "Sign out all other devices"}
               </Button>
             </AlertDialogTrigger>
-            <AlertDialogContent>
+            <AlertDialogContent size="sm">
               <AlertDialogHeader>
                 <AlertDialogTitle>Sign out other devices?</AlertDialogTitle>
                 <AlertDialogDescription>

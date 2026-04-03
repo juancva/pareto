@@ -263,7 +263,7 @@ export function AdminSettingsTabs() {
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction
                       disabled={!isResetConfirmed || password.length === 0}
-                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      variant="destructive"
                       onClick={(e) => {
                         e.preventDefault();
                         toast.error("Not yet implemented");

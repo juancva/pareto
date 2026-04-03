@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogTitle,
+} from "@/components/responsive-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { LoginForm } from "@/components/login-form";
 import { SignUpForm } from "@/components/sign-up-form";
@@ -26,11 +26,7 @@ interface AuthModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function AuthModal({
-  defaultView = "login",
-  open,
-  onOpenChange,
-}: AuthModalProps) {
+export function AuthModal({ defaultView = "login", open, onOpenChange }: AuthModalProps) {
   const [currentView, setCurrentView] = useState<AuthView>(defaultView);
 
   // Sync internal view when the modal re-opens with a different defaultView.
@@ -38,25 +34,30 @@ export function AuthModal({
     if (open) setCurrentView(defaultView);
   }, [open, defaultView]);
 
+  // Portal cleanup: close overlay on unmount to prevent removeChild crash.
+  useEffect(() => {
+    return () => onOpenChange(false);
+  }, [onOpenChange]);
+
   const isLogin = currentView === "login";
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="p-0 sm:max-w-md" showCloseButton>
-        {/* sr-only title satisfies Radix a11y requirement; forms render a visible <h1> */}
-        <DialogTitle className="sr-only">
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="p-0 sm:max-w-md" showCloseButton>
+        {/* sr-only title satisfies Radix/Vaul a11y requirement; forms render a visible <h1> */}
+        <ResponsiveDialogTitle className="sr-only">
           {isLogin ? "Login" : "Sign up"}
-        </DialogTitle>
+        </ResponsiveDialogTitle>
         <ScrollArea className="max-h-[80vh]">
           <div className="p-6">
             {isLogin ? <LoginForm /> : <SignUpForm />}
-            <p className="mt-4 text-center text-sm text-muted-foreground">
+            <p className="text-muted-foreground mt-4 text-center text-sm">
               {isLogin ? (
                 <>
                   Don&apos;t have an account?{" "}
                   <button
                     type="button"
-                    className="underline underline-offset-4 hover:text-foreground"
+                    className="hover:text-foreground underline underline-offset-4"
                     onClick={() => setCurrentView("sign-up")}
                   >
                     Sign up
@@ -67,7 +68,7 @@ export function AuthModal({
                   Already have an account?{" "}
                   <button
                     type="button"
-                    className="underline underline-offset-4 hover:text-foreground"
+                    className="hover:text-foreground underline underline-offset-4"
                     onClick={() => setCurrentView("login")}
                   >
                     Log in
@@ -77,8 +78,7 @@ export function AuthModal({
             </p>
           </div>
         </ScrollArea>
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }
-

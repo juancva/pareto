@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
 
 import { MoreHorizontal } from "lucide-react";
@@ -81,6 +81,11 @@ export function AdminUsersTable() {
     { history: "replace" },
   );
   const [dialog, setDialog] = useState<DialogAction | null>(null);
+
+  // Portal cleanup: close overlay on unmount to prevent removeChild crash.
+  useEffect(() => {
+    return () => setDialog(null);
+  }, []);
 
   const { data, isLoading, isError, refetch } = useAdminUsers({
     page: filters.page,
@@ -343,7 +348,7 @@ export function AdminUsersTable() {
           if (!open) setDialog(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent size="sm">
           <AlertDialogHeader>
             <AlertDialogTitle>{dialogTitle}</AlertDialogTitle>
             <AlertDialogDescription>{dialogDescription}</AlertDialogDescription>

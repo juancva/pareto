@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,6 +21,11 @@ export function DangerZone() {
   const [confirmText, setConfirmText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Portal cleanup: close overlay on unmount to prevent removeChild crash.
+  useEffect(() => {
+    return () => setIsOpen(false);
+  }, []);
 
   const isConfirmed = confirmText === CONFIRMATION_WORD;
 
