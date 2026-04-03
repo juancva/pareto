@@ -142,6 +142,23 @@ Overlay containers use **compact density** because surface area is smaller than 
 - Do NOT override DialogContent `p-6` unless stripping for custom layouts (e.g., `p-0` for full-bleed content).
 - Sheet body content (between Header and Footer) needs explicit `px-4` since SheetContent root has no padding.
 
+### Description rows (label + value in Sheet / Drawer / preview panel)
+
+Use a **fixed label column** with values that may wrap (timestamps, IDs, email, JSON previews).
+
+- **Vertical alignment:** `items-start` on the row flex (not `items-center`). If the value wraps, a centered label floats between lines and breaks scanning (WCAG-adjacent: predictable alignment for multi-line content).
+- **Label column:** `w-20 shrink-0 text-sm text-muted-foreground` plus **`pt-0.5`** so the cap-height lines up with the first line of body text next to it.
+- **Value column:** `min-w-0 flex-1` so flex allows wrapping; add `break-words` or `break-all` for long tokens (URLs, UUIDs, IPs) as needed.
+
+```tsx
+<div className="flex items-start gap-2">
+  <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Time</span>
+  <span className="min-w-0 flex-1 text-sm">{longFormattedDate}</span>
+</div>
+```
+
+Single-line rows (icon + short text only) may still use `items-center`; as soon as either side can grow to multiple lines, switch the row to `items-start`.
+
 ## 7. Feedback and Inline Containers
 
 | Component             | Spacing rule                                            | Notes                                                                |
@@ -202,8 +219,9 @@ The project default is `min-h-13` (52px) on `TableRow`, matching Material Design
 - Padding goes on `<td>`, never on inner wrapper divs
 - Inner divs use `flex items-center gap-3` for avatar+text cells
 - Badges provide their own internal padding (`px-2.5 py-0.5`); no extra cell padding for badge columns
-- `align-middle` on all `<td>` elements (shadcn default) keeps content vertically centered
-- `whitespace-nowrap` on `<td>` prevents text wrapping; combine with `min-w-0 truncate` on text spans for overflow
+- **`align-middle`** on `<td>` (shadcn default) fits **single-line** dense tables: content stays vertically centered in the row.
+- **Multi-line cells:** override with **`align-top`** on that column’s `<TableCell className="align-top ...">` and drop `whitespace-nowrap` for that cell (or use `whitespace-normal`). Top alignment keeps the first line of each cell on the same baseline across columns and matches how spreadsheet and admin UIs handle wrapped text. Inner stacks can use `items-start` if the cell mixes avatar + wrapped text.
+- Default `whitespace-nowrap` on `<td>` prevents wrapping; combine with `min-w-0 truncate` on text spans when the column must stay one line
 
 ### Anti-patterns
 

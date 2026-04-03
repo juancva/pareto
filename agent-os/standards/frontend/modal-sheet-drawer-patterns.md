@@ -184,26 +184,29 @@ function EditSheet({ item, open, onOpenChange }) {
 | Right/Left Sheet | Full viewport             | Lists, forms, dense detail views with scrollable content |
 | Dialog           | Content-fit               | Actions, confirmations, short forms                      |
 
-**Anti-pattern:** Right Sheet with fewer than 8 fields and no scrollable content, unless it serves a master-detail view (table row click opens detail panel).
+**Anti-pattern:** Right Sheet with fewer than 8 fields and no scrollable content, unless it is inside a sidebar layout (see below).
 
-**Master-detail exception:** For table-driven admin views (audit logs, user lists, order details), Right Sheet is correct even with sparse content because the user needs context from the table while reading the detail. Use `w-full sm:max-w-lg` for full-screen mobile, side panel desktop.
+**Sidebar layout rule:** In any portal with a sidebar (admin, user portal, dashboard), Right Sheet is the default overlay for detail views, regardless of content density. The sidebar establishes a left-to-right visual hierarchy; a right sheet preserves the user's context (table, list, or dashboard behind it). On mobile (where the sidebar collapses to hamburger), the sheet must go full-screen: `w-full sm:max-w-lg`. This applies to all sidebar-based layouts, not just admin tables.
 
 ## Backdrop Intensity
 
-| Context                           | Recommendation                         |
-| --------------------------------- | -------------------------------------- |
-| Sheet/Drawer over primary content | `bg-black/30 backdrop-blur-sm` minimum |
-| Popover/tooltip                   | `bg-black/10` or none                  |
-| Full-screen modal                 | `bg-black/50 backdrop-blur-md`         |
+| Context                           | Recommendation          |
+| --------------------------------- | ----------------------- |
+| Sheet/Drawer over primary content | `bg-black/50` (no blur) |
+| Popover/tooltip                   | `bg-black/10` or none   |
+| Full-screen modal                 | `bg-black/60` (no blur) |
 
-**Anti-pattern:** `bg-black/10` on a Sheet overlay. Too subtle to establish visual hierarchy between the sheet and the content behind it.
+**No blur on overlays.** Backdrop blur (`backdrop-blur-*`) adds visual noise and performance cost. A solid dark overlay is cleaner and matches modern app patterns (Linear, Vercel, GitHub). Only use blur for specific decorative effects, not standard overlays.
+
+**Anti-pattern:** `bg-black/10` on a Sheet overlay. Too subtle to establish visual hierarchy.
 
 ## Internal Spacing
 
-SheetHeader, body content, and SheetFooter must share consistent horizontal padding.
+SheetHeader, body content, and SheetFooter must share consistent horizontal padding. SheetContent uses `gap-4` between its flex children, so header and footer must NOT use full `p-4` (which would double the spacing).
 
-- Default: `p-4` for all sections
-- Body content inside SheetContent must not rely solely on the parent `gap` for horizontal alignment; add explicit `px-4` to body wrappers
+- SheetHeader: `px-4 pt-4` (no bottom padding; parent `gap-4` handles separation)
+- SheetFooter: `px-4 pb-4` (no top padding; parent `gap-4` handles separation)
+- Body content: explicit `px-4` wrapper (no `pb-6` or other asymmetric padding; use `pb-4` for consistency)
 - JSON/code blocks inside sheets: `max-h-64 overflow-auto rounded-md p-4`
 
 ## Rules

@@ -130,21 +130,47 @@ Flag in new code:
 - `space-y-*` on a `<TabsContent>` when `flex flex-col gap-*` should be used (gap is preferred for composition wrappers)
 - A skeleton layout that uses different spacing classes than the component it mimics
 
-### 10. Sheet/Drawer content-fit
+### 10. Table cell and row spacing
+
+Flag in new code:
+
+- A `TableCell` or `<td>` with custom `p-*` or `py-*` that differs from the base `px-3 py-2` (breaks row rhythm across the table)
+- A `TableRow` or `<tr>` without `min-h-13` when the table contains mixed-content rows (avatar+text rows alongside plain-text rows)
+- Padding applied on an inner `<div>` inside a cell when the `<td>` already has `p-*` (double padding)
+- A `<td>` using fixed `h-*` instead of `min-h-*` on the row (prevents content from growing)
+- A `TableCell` (or `<td>`) that allows **wrapped / multiline** body text (`whitespace-normal`, long prose, `break-words`, stacked lines) without **`align-top`**. Default `align-middle` is for single-line dense rows; wrapped cells should top-align so labels and peer cells stay scannable.
+
+Standard: `frontend/content-area-layout` Section 10.
+
+### 11. Sheet/Drawer content-fit
 
 Flag `<SheetContent side="right">` or `<SheetContent side="left">` when the children contain fewer than 3 distinct content sections (e.g., a form, a scrollable list, a detail grid) or no scrollable container. Sparse content in a full-height side sheet wastes viewport space.
 
 Surface as `[improvement: should-fix]`: "This right/left Sheet has sparse content. Consider a bottom Drawer (content-fit height) or enriching the Sheet content to justify full viewport height."
 
-**Do NOT flag** when the Sheet contains a form with 5+ fields, a scrollable list/table, or multiple expandable sections.
+**Do NOT flag** when:
+- The Sheet contains a form with 5+ fields, a scrollable list/table, or multiple expandable sections
+- The Sheet is inside a sidebar-based layout (admin, portal, dashboard); right sheet is the default overlay in sidebar layouts to preserve page context. Verify `w-full sm:max-w-lg` for full-screen mobile.
 
-### 11. Overlay backdrop contrast
+### 12. Overlay backdrop contrast
 
-Flag `SheetOverlay` or any overlay wrapper with `bg-black/10` or `bg-black/5` when used for Sheet or Drawer overlays. These opacities are too low for adequate content separation.
+Flag `SheetOverlay` or any overlay wrapper with `bg-black/30` or lower when used for Sheet or Drawer overlays. These opacities are too low for adequate content separation.
 
-Surface as `[improvement: should-fix]`: "Backdrop too subtle for sheet/drawer overlay. Use `bg-black/30 backdrop-blur-sm`+ for adequate content separation. See standard: `frontend/modal-sheet-drawer-patterns` Backdrop Intensity section."
+Surface as `[improvement: should-fix]`: "Backdrop too subtle for sheet/drawer overlay. Use `bg-black/50` (no blur) for adequate content separation. See standard: `frontend/modal-sheet-drawer-patterns` Backdrop Intensity section."
 
 **Do NOT flag** Popover or Tooltip overlays (low opacity is correct for those).
+
+### 13. Sheet/Drawer description rows (label + value)
+
+Flag in new code inside `<SheetContent>`, `<DrawerContent>`, or similar read-only detail panels:
+
+- A horizontal row using **`flex items-center`** (or equivalent vertical centering) where the left column is a **fixed-width muted label** (e.g., `w-20 shrink-0` + `text-muted-foreground`) and the right column may **wrap** to multiple lines (timestamps, email, IDs, notes, JSON). Centered labels drift between lines and hurt scanning.
+
+**Fix:** `items-start` on the row, `pt-0.5` on the label, `min-w-0 flex-1` on the value (add `break-words` / `break-all` for long tokens as needed).
+
+**Do NOT flag** when both sides are provably single-line (e.g., only a Badge, or one short text node with no wrap).
+
+Standard: `frontend/content-area-layout` (Section 6, Description rows).
 
 ## Standards referenced
 
@@ -155,3 +181,4 @@ This rule enforces these standards (consult for full details):
 - `agent-os/standards/frontend/typography-spacing-system.md`
 - `agent-os/standards/frontend/spacing-scale.md`
 - `agent-os/standards/frontend/content-area-layout.md`
+- `agent-os/standards/frontend/modal-sheet-drawer-patterns.md`

@@ -379,50 +379,52 @@ export function AdminAuditLogTable() {
 
       {/* Detail Sheet: right panel on desktop, full-screen on mobile */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent side="right" className="!w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
             <SheetTitle>Audit log entry</SheetTitle>
             <SheetDescription>Full details for this audit entry.</SheetDescription>
           </SheetHeader>
 
           {selectedEntry && (
-            <div className="flex flex-col gap-6 px-4 pb-6">
+            <div className="flex flex-col gap-6 px-4 pb-4">
               {/* Summary fields */}
               <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground w-20 shrink-0 text-sm">Action</span>
+                <div className="flex items-start gap-2">
+                  <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Action</span>
                   <Badge variant={getActionVariant(selectedEntry.action)}>
                     {selectedEntry.action}
                   </Badge>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground w-20 shrink-0 text-sm">User</span>
+                <div className="flex items-start gap-2">
+                  <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">User</span>
                   {selectedEntry.userId ? (
-                    <div className="flex min-w-0 items-center gap-2">
-                      <Avatar className="size-6 shrink-0">
-                        {selectedEntry.userAvatarUrl && (
-                          <AvatarImage
-                            src={selectedEntry.userAvatarUrl}
-                            alt={
-                              [selectedEntry.userFirstName, selectedEntry.userLastName]
-                                .filter(Boolean)
-                                .join(" ") || "User"
-                            }
-                          />
-                        )}
-                        <AvatarFallback className="text-xs">
-                          {getInitials(selectedEntry.userFirstName, selectedEntry.userLastName)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="truncate text-sm">
-                        {[selectedEntry.userFirstName, selectedEntry.userLastName]
-                          .filter(Boolean)
-                          .join(" ") || "Unknown"}
-                      </span>
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Avatar className="size-6 shrink-0">
+                          {selectedEntry.userAvatarUrl && (
+                            <AvatarImage
+                              src={selectedEntry.userAvatarUrl}
+                              alt={
+                                [selectedEntry.userFirstName, selectedEntry.userLastName]
+                                  .filter(Boolean)
+                                  .join(" ") || "User"
+                              }
+                            />
+                          )}
+                          <AvatarFallback className="text-xs">
+                            {getInitials(selectedEntry.userFirstName, selectedEntry.userLastName)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span className="truncate text-sm">
+                          {[selectedEntry.userFirstName, selectedEntry.userLastName]
+                            .filter(Boolean)
+                            .join(" ") || "Unknown"}
+                        </span>
+                      </div>
                       {selectedEntry.userEmail && (
-                        <span className="text-muted-foreground min-w-0 truncate text-xs">
-                          ({selectedEntry.userEmail})
+                        <span className="text-muted-foreground w-full text-xs break-all">
+                          {selectedEntry.userEmail}
                         </span>
                       )}
                     </div>
@@ -431,14 +433,16 @@ export function AdminAuditLogTable() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground w-20 shrink-0 text-sm">Time</span>
-                  <span className="text-sm">{formatDetailDate(selectedEntry.createdAt)}</span>
+                <div className="flex items-start gap-2">
+                  <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Time</span>
+                  <span className="min-w-0 flex-1 text-sm">
+                    {formatDetailDate(selectedEntry.createdAt)}
+                  </span>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground w-20 shrink-0 text-sm">Entity</span>
-                  <span className="min-w-0 truncate text-sm">
+                <div className="flex items-start gap-2">
+                  <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Entity</span>
+                  <span className="min-w-0 flex-1 text-sm break-words">
                     {selectedEntry.entityType ?? "N/A"}
                     {selectedEntry.entityId && (
                       <span className="text-muted-foreground ml-1">({selectedEntry.entityId})</span>
@@ -447,9 +451,11 @@ export function AdminAuditLogTable() {
                 </div>
 
                 {selectedEntry.ipAddress && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground w-20 shrink-0 text-sm">IP</span>
-                    <span className="font-mono text-sm">{selectedEntry.ipAddress}</span>
+                  <div className="flex items-start gap-2">
+                    <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">IP</span>
+                    <span className="min-w-0 flex-1 font-mono text-sm break-all">
+                      {selectedEntry.ipAddress}
+                    </span>
                   </div>
                 )}
               </div>
@@ -463,7 +469,7 @@ export function AdminAuditLogTable() {
                 <div>
                   <p className="text-muted-foreground mb-1 text-xs">Before</p>
                   {selectedEntry.beforeData ? (
-                    <pre className="bg-muted max-h-64 overflow-auto rounded-md p-3 text-xs">
+                    <pre className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs">
                       {JSON.stringify(selectedEntry.beforeData, null, 2)}
                     </pre>
                   ) : (
@@ -474,7 +480,7 @@ export function AdminAuditLogTable() {
                 <div>
                   <p className="text-muted-foreground mb-1 text-xs">After</p>
                   {selectedEntry.afterData ? (
-                    <pre className="bg-success/10 max-h-64 overflow-auto rounded-md p-3 text-xs">
+                    <pre className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs">
                       {JSON.stringify(selectedEntry.afterData, null, 2)}
                     </pre>
                   ) : (

@@ -27,6 +27,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Fixed
 
+- **Admin audit log detail sheet:** label + value rows use **`items-start`** / **`pt-0.5`** / **`min-w-0 flex-1`** so wrapped timestamps and entity text align correctly; user email on its own line; Before/After JSON blocks share **`bg-muted`**. Enforcement: **`design-system-enforcement`** Checks 10 (multiline table cells) and 13 (Sheet description rows); **`frontend-review`** skill checklist aligned; **`content-area-layout`** documents the pattern.
 - **Table:** header rows use **`TableRow suppressHover`** in `DataTable` and audit log table so column labels no longer pick up body row hover styles.
 - **Admin tables:** read-only **`Badge`** cells (Users role/status, Audit action) use **`pointer-events-none cursor-default`** to avoid button-like hover affordance.
 
