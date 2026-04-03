@@ -49,6 +49,7 @@ interface AuditLogsResponse {
   data: AuditLogEntry[];
   hasMore: boolean;
   nextCursor: string | null;
+  totalCount: number;
 }
 
 export interface AuditLogParams {
@@ -120,12 +121,14 @@ export function useAdminAuditLogs(params: AuditLogParams) {
         data: AuditLogEntryRaw[];
         has_more: boolean;
         next_cursor: string | null;
+        total_count: number;
       };
 
       return {
         data: (raw.data ?? []).map(toAuditLogEntry),
         hasMore: Boolean(raw.has_more),
         nextCursor: raw.next_cursor,
+        totalCount: raw.total_count ?? 0,
       };
     },
     staleTime: CACHE_TIERS.STABLE,

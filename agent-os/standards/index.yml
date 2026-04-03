@@ -127,6 +127,8 @@ frontend:
     description: "React Native conventions: Pressable over TouchableOpacity, SafeAreaView, KeyboardAvoidingView, FlatList/FlashList, expo-image, expo-haptics, AppState auth refresh"
   nativewind-conventions:
     description: "NativeWind v4 styling: className over StyleSheet, platform prefixes, dark mode, design tokens, Metro config, no arbitrary values, Text requirement"
+  number-formatting:
+    description: "Comma thousands separator for all user-visible numbers (formatNumber), USD currency (formatCurrency), Intl.NumberFormat en-US"
   expo-router-patterns:
     description: "Expo Router v4 file-based routing: route groups, auth guard, bottom tabs, deep linking, typed routes, splash screen, programmatic navigation"
   ai-design-system-gotchas:

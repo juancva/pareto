@@ -4,7 +4,7 @@ Every data table must ship with search, sortable column headers (offset tables),
 
 ## Search
 
-Pareto column selection: search the 1-3 human-readable identifier columns per table (name, email, title, reference code). Skip booleans, enums, timestamps. Include UUID/ID columns when the table serves admin/debug purposes (audit logs, admin users, orders). See `frontend/table-filter-patterns` for the full UUID-searchable decision table.
+Pareto column selection: search the 1-3 human-readable identifier columns per table (name, email, title, reference code) PLUS the primary key UUID. Skip booleans, enums, timestamps. UUID search (`id::text ILIKE`) is the default for all tables; opt out only when the table is purely consumer-facing and users never interact with IDs (rare in SaaS/admin apps). See `frontend/table-filter-patterns` for the full decision framework.
 
 ### BAD
 
@@ -21,8 +21,9 @@ Pareto column selection: search the 1-3 human-readable identifier columns per ta
 <SearchInput
   placeholder="Search by name or email..."
   aria-label="Search users"
-  value={search}
+  defaultValue={search}
   onChange={handleSearch}
+  minLength={3}
 />
 ```
 
@@ -31,6 +32,7 @@ Pareto column selection: search the 1-3 human-readable identifier columns per ta
 - Placeholder MUST describe searchable fields (up to 3): `"Search by name or email..."`
 - X clear button visible when input has value; Escape key clears input
 - 300ms debounce before triggering server-side filtering
+- **Minimum 3 characters** before triggering server-side search (`minLength` prop, default 3). pg_trgm indexes need 3-char trigrams for selectivity; shorter queries degrade to full scans. Show passive hint (`text-muted-foreground text-xs`) when below threshold. Empty string always fires (clears filter). See `database/search-progressive-upgrade`.
 - Page MUST reset to 1 (offset) or cursor stack reset (cursor) on search change
 - RPC pattern: single `p_search text DEFAULT NULL` fanned out to `OR ILIKE` across columns. Escape ILIKE wildcards (`\`, `%`, `_`)
 - `aria-label="Search [resource]"` on the input

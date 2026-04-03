@@ -15,6 +15,8 @@ interface SearchInputProps {
   "aria-label"?: string;
   /** Initial value (for controlled URL state sync). */
   defaultValue?: string;
+  /** Minimum characters before triggering search (pg_trgm needs 3). */
+  minLength?: number;
   className?: string;
 }
 
@@ -23,12 +25,14 @@ export function SearchInput({
   placeholder = "Search...",
   "aria-label": ariaLabel = "Search",
   defaultValue = "",
+  minLength = 3,
   className,
 }: SearchInputProps) {
   const [value, setValue] = useState(defaultValue);
   const onChangeRef = useRef(onChange);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const isFirstRender = useRef(true);
+  const lastFiredRef = useRef(defaultValue);
 
   // Keep onChange ref current without triggering effects
   useEffect(() => {
@@ -40,20 +44,41 @@ export function SearchInput({
     setValue(defaultValue);
   }, [defaultValue]);
 
-  // Debounce: only fires on user-initiated changes (skip first render)
+  // Debounce with minLength gate: fires when value meets threshold or is empty.
+  // When dropping below minLength from a previously-fired search, clears stale results.
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
-    timerRef.current = setTimeout(() => onChangeRef.current(value), 300);
+
+    const shouldFire = value.length === 0 || value.length >= minLength;
+    const droppedBelowThreshold =
+      value.length > 0 && value.length < minLength && lastFiredRef.current.length >= minLength;
+
+    if (droppedBelowThreshold) {
+      // Clear stale results when user deletes below threshold
+      timerRef.current = setTimeout(() => {
+        onChangeRef.current("");
+        lastFiredRef.current = "";
+      }, 300);
+      return () => clearTimeout(timerRef.current);
+    }
+
+    if (!shouldFire) return;
+
+    timerRef.current = setTimeout(() => {
+      onChangeRef.current(value);
+      lastFiredRef.current = value;
+    }, 300);
     return () => clearTimeout(timerRef.current);
-  }, [value]);
+  }, [value, minLength]);
 
   const handleClear = useCallback(() => {
     clearTimeout(timerRef.current);
     setValue("");
     onChangeRef.current("");
+    lastFiredRef.current = "";
   }, []);
 
   const handleKeyDown = useCallback(
@@ -65,27 +90,36 @@ export function SearchInput({
     [handleClear],
   );
 
+  const showHint = value.length > 0 && value.length < minLength;
+
   return (
-    <div className={cn("relative w-full min-w-0 sm:max-w-sm", className)}>
-      <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-      <Input
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={handleKeyDown}
-        className="pr-8 pl-8"
-        aria-label={ariaLabel}
-      />
-      {value.length > 0 && (
-        <button
-          type="button"
-          onClick={handleClear}
-          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 transition-colors"
-          aria-label="Clear search"
-        >
-          <X className="size-4" />
-        </button>
-      )}
+    <div className={cn("w-full min-w-0 sm:max-w-sm", className)}>
+      <div className="relative">
+        <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+        <Input
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          className="pr-8 pl-8"
+          aria-label={ariaLabel}
+        />
+        {value.length > 0 && (
+          <button
+            type="button"
+            onClick={handleClear}
+            className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 transition-colors"
+            aria-label="Clear search"
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+      <div className="min-h-5">
+        {showHint && (
+          <p className="text-muted-foreground mt-1 text-xs">Type at least {minLength} characters</p>
+        )}
+      </div>
     </div>
   );
 }

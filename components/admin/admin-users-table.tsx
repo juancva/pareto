@@ -272,7 +272,7 @@ export function AdminUsersTable() {
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <SearchInput
             onChange={handleSearchChange}
-            placeholder="Search by name or email..."
+            placeholder="Search by name, email, or ID..."
             aria-label="Search users"
           />
 

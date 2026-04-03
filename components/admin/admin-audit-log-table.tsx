@@ -250,7 +250,7 @@ export function AdminAuditLogTable() {
         {/* Filter bar */}
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <SearchInput
-            placeholder="Search by user, action, or entity ID..."
+            placeholder="Search by user, action, or ID..."
             aria-label="Search audit logs"
             defaultValue={filters.search ?? ""}
             onChange={handleSearchChange}

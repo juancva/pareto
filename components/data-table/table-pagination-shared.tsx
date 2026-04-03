@@ -95,6 +95,11 @@ export function TablePaginationOffsetPageItems({
   ));
 }
 
+/** Scroll to top after a pagination action so the user sees the new page from the start. */
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 /** Prev + numbered rail + Next; shared by offset (`DataTablePagination`) and cursor (`CursorPagination`). */
 export function TablePaginationNumberedRail({
   pageItems,
@@ -123,13 +128,19 @@ export function TablePaginationNumberedRail({
         <PaginationPreviousButton
           className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
           disabled={!canPrevious}
-          onClick={onPrevious}
+          onClick={() => {
+            onPrevious();
+            scrollToTop();
+          }}
         />
       </PaginationItem>
       <TablePaginationOffsetPageItems
         pageItems={pageItems}
         pageIndex={pageIndex}
-        onGoToPage={onGoToPage}
+        onGoToPage={(idx) => {
+          onGoToPage(idx);
+          scrollToTop();
+        }}
         canActivatePageIndex={canActivatePageIndex}
         getPageLinkAriaLabel={getPageLinkAriaLabel}
       />
@@ -137,7 +148,10 @@ export function TablePaginationNumberedRail({
         <PaginationNextButton
           className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
           disabled={!canNext}
-          onClick={onNext}
+          onClick={() => {
+            onNext();
+            scrollToTop();
+          }}
         />
       </PaginationItem>
     </PaginationContent>
@@ -157,7 +171,9 @@ export function TablePaginationShell({
       className="flex max-w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2 sm:gap-x-4"
     >
       <div className="min-w-0 flex-1 basis-0 pr-1">{summary}</div>
-      <div className="flex shrink-0 items-center gap-2 sm:gap-4 md:gap-6 lg:gap-8">{controls}</div>
+      <div className="flex max-w-full flex-wrap items-center justify-end gap-2 sm:shrink-0 sm:gap-4 md:gap-6 lg:gap-8">
+        {controls}
+      </div>
     </nav>
   );
 }
@@ -176,7 +192,13 @@ export function RowsPerPageSelect({
   return (
     <div className="hidden items-center gap-2 lg:flex">
       <p className="text-foreground text-sm font-medium">Rows per page</p>
-      <Select value={`${value}`} onValueChange={onValueChange}>
+      <Select
+        value={`${value}`}
+        onValueChange={(v) => {
+          onValueChange(v);
+          scrollToTop();
+        }}
+      >
         {/* ds-exception: match compact numeric select width from shadcn data-table pattern */}
         <SelectTrigger className="h-8 w-[70px]" aria-label="Rows per page">
           <SelectValue placeholder={`${value}`} />
@@ -217,14 +239,20 @@ export function TablePaginationPrevNext({
         <PaginationPreviousButton
           className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
           disabled={!canPrevious}
-          onClick={onPrevious}
+          onClick={() => {
+            onPrevious();
+            scrollToTop();
+          }}
         />
       </PaginationItem>
       <PaginationItem className="list-none">
         <PaginationNextButton
           className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
           disabled={!canNext}
-          onClick={onNext}
+          onClick={() => {
+            onNext();
+            scrollToTop();
+          }}
         />
       </PaginationItem>
     </PaginationContent>

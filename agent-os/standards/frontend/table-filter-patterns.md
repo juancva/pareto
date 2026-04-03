@@ -10,17 +10,19 @@ Audit logs, admin tables, order histories, and transaction lists are **investiga
 
 ### UUID in Search
 
-Include UUID/ID matching in the search RPC when the table serves admin, support, or debugging purposes.
+**Default: always include `id::text ILIKE` in the search fan-out.** Every data table's search RPC should accept UUID (full or partial) alongside human-readable fields. This is the default because support staff, admins, and developers frequently look up records by ID from logs, tickets, or other systems.
 
-| Table context             | UUID searchable | Rationale                           |
-| ------------------------- | --------------- | ----------------------------------- |
-| Audit logs                | Yes             | Forensic investigation by entity ID |
-| Admin users               | Yes             | Support tickets reference user IDs  |
-| Orders, transactions      | Yes             | Payment debugging, Stripe refs      |
-| Products, posts, contacts | No              | Users search by name, not ID        |
-| Settings, config          | No              | No user-visible UUIDs               |
+**Opt-out only** when the table is purely consumer-facing and users never interact with IDs (e.g., a public product catalog with no visible IDs). This is rare in SaaS, admin, and internal tool apps.
 
-**Rule:** if the table's primary audience is developers or admins investigating issues, the search RPC should fan `p_search` to UUID columns via `CAST(id::text) ILIKE` alongside human-readable fields.
+| Table context              | UUID searchable | Notes                                          |
+| -------------------------- | --------------- | ---------------------------------------------- |
+| Admin tables (users, logs) | Yes (default)   | Support tickets, forensic investigation        |
+| Orders, transactions       | Yes (default)   | Payment debugging, Stripe refs                 |
+| Products, posts, contacts  | Yes (default)   | Support staff may paste IDs from other systems |
+| Settings, config           | Opt-out OK      | No user-visible UUIDs, low record count        |
+| Public catalog (no IDs)    | Opt-out OK      | End users never see or interact with UUIDs     |
+
+**Implementation:** `p.id::text ILIKE '%' || v_safe_search || '%'` in the RPC WHERE fan-out. No index needed (UUID cast to text is a sequential comparison on the PK, fast for small-to-medium tables; add `gin(id::text gin_trgm_ops)` only if profiling shows a bottleneck above ~50K rows).
 
 ### Search Placeholder
 

@@ -20,6 +20,7 @@ import {
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
+import { formatNumber } from "@/lib/utils/format-number";
 
 /* --------------------------------------------------------------------------
  * BLUEPRINT_PAGINATION_RANGE_COPY — offset footer left (total / empty state)
@@ -42,10 +43,10 @@ function offsetPaginationSummaryText(
     if (totalCount === 1) return "Showing 1 result";
     const start = pageIndex * pageSize + 1;
     const end = Math.min((pageIndex + 1) * pageSize, totalCount);
-    return `Showing ${start} to ${end} of ${totalCount} results`;
+    return `Showing ${formatNumber(start)} to ${formatNumber(end)} of ${formatNumber(totalCount)} results`;
   }
   if (totalCount === 1) return "1 result";
-  return `${totalCount} results`;
+  return `${formatNumber(totalCount)} results`;
 }
 
 interface DataTablePaginationProps<TData> {

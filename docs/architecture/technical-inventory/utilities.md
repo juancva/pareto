@@ -56,11 +56,11 @@ Four client variants for different execution contexts. See `agent-os/standards/s
 
 Shared display helpers for admin portal tables. Centralized in one file to keep badge variant logic SSoT. Standard: `frontend/admin-ui-patterns` (badge color strategy: "color = exception, neutral = expected state").
 
-| Function                          | File                 | Description                                                                                                               |
-| --------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `getActionVariant(action)`        | `lib/admin/utils.ts` | Maps audit action suffix to Badge variant. `.deleted`/`.deactivated` return `destructive`; all others return `secondary`. |
-| `getRoleBadgeVariant(role)`       | `lib/admin/utils.ts` | Maps user role to Badge variant. `admin` returns `default` (highlighted); others return `secondary` (neutral).            |
-| `getStatusBadgeVariant(isActive)` | `lib/admin/utils.ts` | Maps active status to Badge variant. `true` returns `outline` (neutral); `false` returns `destructive` (exception).       |
+| Function                          | File                 | Description                                                                                                         |
+| --------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `getActionVariant(action)`        | `lib/admin/utils.ts` | Maps audit action to Badge variant. Always returns `secondary` (neutral-first strategy per ADR-0054).               |
+| `getRoleBadgeVariant(role)`       | `lib/admin/utils.ts` | Maps user role to Badge variant. `admin` returns `default` (highlighted); others return `secondary` (neutral).      |
+| `getStatusBadgeVariant(isActive)` | `lib/admin/utils.ts` | Maps active status to Badge variant. `true` returns `outline` (neutral); `false` returns `destructive` (exception). |
 
 ## Cookie Consent Utilities
 

@@ -11,6 +11,7 @@ import {
   getCursorVirtualPageCount,
   getOffsetPaginationItems,
 } from "@/lib/data-table/pagination-pages";
+import { formatNumber } from "@/lib/utils/format-number";
 
 /* BLUEPRINT_PAGINATION_RANGE_COPY — cursor footer left (current page count only)
  * Default: `No results` | `1 result` | `{n} results`
@@ -18,12 +19,18 @@ import {
 /** Phase 1 preview: `Showing N result(s)`. Set `false` for compact totals. */
 const USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX = true;
 
-function cursorPaginationSummaryText(currentCount: number): string {
-  if (currentCount === 0) return "No results";
+function cursorPaginationSummaryText(currentCount: number, totalCount?: number): string {
+  if (totalCount === 0 || (totalCount === undefined && currentCount === 0)) return "No results";
   if (USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX) {
-    return `Showing ${currentCount} ${currentCount === 1 ? "result" : "results"}`;
+    if (totalCount !== undefined) {
+      return `Showing ${formatNumber(currentCount)} of ${formatNumber(totalCount)} ${totalCount === 1 ? "result" : "results"}`;
+    }
+    return `Showing ${formatNumber(currentCount)} ${currentCount === 1 ? "result" : "results"}`;
   }
-  return currentCount === 1 ? "1 result" : `${currentCount} results`;
+  if (totalCount !== undefined) {
+    return `${formatNumber(currentCount)} of ${formatNumber(totalCount)} results`;
+  }
+  return currentCount === 1 ? "1 result" : `${formatNumber(currentCount)} results`;
 }
 
 interface CursorPaginationProps {
@@ -35,6 +42,8 @@ interface CursorPaginationProps {
   onNext: () => void;
   /** Number of rows on the current page. Drives compact `1 result` / `{n} results` (see `BLUEPRINT_PAGINATION_RANGE_COPY`). */
   currentCount?: number;
+  /** Total row count across all pages (from server). When provided, shows "X of Y results". */
+  totalCount?: number;
   /** Current page size. When provided with onPageSizeChange, shows the "Rows per page" selector. */
   pageSize?: number;
   /** Callback when page size changes. Resets to first page. */
@@ -50,6 +59,7 @@ export function CursorPagination({
   onPrevious,
   onNext,
   currentCount,
+  totalCount,
   pageSize,
   onPageSizeChange,
   onGoToFirst,
@@ -57,7 +67,11 @@ export function CursorPagination({
   const showPageSize = pageSize !== undefined && onPageSizeChange !== undefined;
 
   const pageIndex = pageDepth;
-  const virtualPageCount = getCursorVirtualPageCount(pageIndex, hasNext);
+  const knownPageCount =
+    totalCount !== undefined && pageSize !== undefined && pageSize > 0
+      ? Math.ceil(totalCount / pageSize)
+      : undefined;
+  const virtualPageCount = knownPageCount ?? getCursorVirtualPageCount(pageIndex, hasNext);
   const pageItems = getOffsetPaginationItems(pageIndex, virtualPageCount);
 
   function handleGoToPage(target: number) {
@@ -79,7 +93,7 @@ export function CursorPagination({
       summary={
         currentCount !== undefined ? (
           <TablePaginationSummaryText>
-            {cursorPaginationSummaryText(currentCount)}
+            {cursorPaginationSummaryText(currentCount, totalCount)}
           </TablePaginationSummaryText>
         ) : null
       }

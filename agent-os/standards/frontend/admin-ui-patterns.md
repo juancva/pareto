@@ -33,7 +33,7 @@ Never use `window.confirm()` or plain Dialog for destructive actions.
 Screen label: **Audit logs** (nav, `PageShell` `title`, metadata), in **sentence case** per `frontend/ui-text-capitalization`. List screens default to **plural** when they show rows from one table; **Audit logs** is not a universal rule for every admin page (settings, dashboards, “User management”, etc.). See `global/naming-conventions` → **UI copy (admin screens)** for defaults and exceptions. **Canonical pathnames:** `lib/routes.ts` (`ADMIN_ROUTES`, `PORTAL_ROUTES`); use them for sidebar URLs and any `router.push` to admin/portal pages.
 
 - **Cursor pagination** (never offset) for append-only tables
-- **Search input** mandatory (audit logs are investigation tools). Placeholder: "Search by user, action, or entity ID...". UUID-searchable per `frontend/table-filter-patterns`.
+- **Search input** mandatory (audit logs are investigation tools). Placeholder: "Search by user, action, or ID...". UUID-searchable (both audit log ID and entity ID) per `frontend/table-filter-patterns`.
 - **Filter bar** with nuqs URL state for filter params (**`page-size`** is omitted while rows-per-page UI is off; see `docs/architecture/patterns/admin-table-pagination.md`). Layout thresholds per `frontend/table-filter-patterns`.
 - **Sheet side panel** for detail view (not expandable rows, not modal Dialog)
 - **Badge variants for action types:** all action badges use `secondary` (uniform neutral). Audit logs can have many distinct action types; using a single neutral variant avoids color noise and lets the badge text carry the meaning. Color is NOT used to signal severity on action type badges because actions are not inherently good or bad in isolation.
@@ -160,6 +160,10 @@ Icon-only nav buttons use **square touch targets** with `items-center justify-ce
 **Do not** bold only the current page digit inside “Page 3 of 10” or only the numbers in the range line: emphasis should stay consistent and not depend on weight for meaning (accessibility and visual calm).
 
 Implemented in `components/data-table/data-table-pagination.tsx`, `cursor-pagination.tsx`, and `table-pagination-shared.tsx`.
+
+## UUID Search
+
+All admin tables follow the project-wide default: `id::text ILIKE` in every search RPC. See `frontend/table-filter-patterns` (UUID in Search) for the full rule, opt-out criteria, and implementation pattern.
 
 ## See also
 
