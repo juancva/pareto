@@ -1,0 +1,268 @@
+plan: ~/.claude/plans/cached-purring-badger.md
+spec: null
+schema_version: 2
+started: "2026-04-01T00:00:00Z"
+last_updated: "2026-04-01T00:00:00Z"
+status: in-progress
+current_phase: 0
+
+phases:
+  "0":
+    name: "Foundation and Preparation"
+    status: in-progress
+    tasks:
+      "0A":
+        title: "Architecture Decision Records (3 ADRs)"
+        agent: "main-thread"
+        boundary_tier: always
+        status: in-progress
+        started_at: "2026-04-01T00:00:00Z"
+        completed_at: null
+        commit: null
+        notes: null
+      "0B":
+        title: "agent-os Standards (7 new + 10 updates)"
+        agent: "create-agentos-standard"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 0A"
+      "0C":
+        title: "Inventory Audit (web-only + shared-code)"
+        agent: "main-thread"
+        boundary_tier: always
+        status: in-progress
+        started_at: "2026-04-01T00:00:00Z"
+        completed_at: null
+        commit: null
+        notes: null
+      "0D":
+        title: "New Skills (5 skills via /skill-creator)"
+        agent: "skill-creator"
+        boundary_tier: ask_first
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 0B"
+      "0E":
+        title: "New Rules (4 rules via /create-command-rule-skill)"
+        agent: "main-thread"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 0B"
+      "0F":
+        title: "New Agents (2 agents + 3 updates)"
+        agent: "create-agent"
+        boundary_tier: ask_first
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 0B, 0D"
+      "0G":
+        title: "CLAUDE.md Updates (project + user level)"
+        agent: "main-thread"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 0A-0F"
+      "0H":
+        title: "Create plan-status.yml"
+        agent: "main-thread"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-01T00:00:00Z"
+        completed_at: "2026-04-01T00:00:00Z"
+        commit: null
+        notes: "This file"
+      "0I":
+        title: "Documentation Structure (monorepo + mobile docs)"
+        agent: "main-thread"
+        boundary_tier: always
+        status: in-progress
+        started_at: "2026-04-01T00:00:00Z"
+        completed_at: null
+        commit: null
+        notes: null
+  "1":
+    name: "Monorepo Migration"
+    status: not-started
+    tasks:
+      "1A":
+        title: "Root scaffold (pnpm-workspace, turbo.json, root package.json)"
+        agent: "builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: null
+      "1B":
+        title: "Move web to apps/web/"
+        agent: "builder"
+        boundary_tier: ask_first
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 1A"
+      "1C":
+        title: "Verify web app builds and tests pass"
+        agent: "test-writer"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 1B"
+      "1D":
+        title: "Update tooling (husky, scripts, worktreeinclude)"
+        agent: "builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 1B"
+  "2":
+    name: "Shared Packages Extraction"
+    status: not-started
+    tasks:
+      "2A":
+        title: "packages/config (TS configs, design tokens)"
+        agent: "builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: null
+      "2B":
+        title: "packages/types (database.types, auth types, DTO types)"
+        agent: "builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: null
+      "2C":
+        title: "packages/validators (Zod schemas)"
+        agent: "builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 2B"
+      "2D":
+        title: "packages/utils (cn, initials)"
+        agent: "builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: null
+      "2E":
+        title: "packages/db (platform-resolved Supabase client)"
+        agent: "builder"
+        boundary_tier: ask_first
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 2A, 2B"
+      "2F":
+        title: "packages/hooks (TanStack Query hooks)"
+        agent: "builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 2E, 2B, 2D"
+      "2G":
+        title: "Update apps/web imports to use packages"
+        agent: "builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 2A-2F"
+  "3":
+    name: "Mobile App Bootstrap"
+    status: not-started
+    tasks:
+      "3A":
+        title: "Expo scaffold (apps/mobile with SDK 53)"
+        agent: "mobile-builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: null
+      "3B":
+        title: "Metro monorepo config"
+        agent: "mobile-builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 3A"
+      "3C":
+        title: "NativeWind v4 setup with shared tokens"
+        agent: "mobile-builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 3A"
+      "3D":
+        title: "Supabase auth on mobile (expo-secure-store)"
+        agent: "mobile-builder"
+        boundary_tier: ask_first
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 3A"
+      "3E":
+        title: "TanStack Query setup on mobile"
+        agent: "mobile-builder"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 3A"
+      "3F":
+        title: "EAS configuration (account + build profiles)"
+        agent: "mobile-builder"
+        boundary_tier: ask_first
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 3A"
+      "3G":
+        title: "Mobile dev workflow documentation"
+        agent: "doc-manager"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 3A-3F"
