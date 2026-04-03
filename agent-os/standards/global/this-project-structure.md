@@ -21,7 +21,7 @@ app/                        ← Next.js App Router pages
     ├── account/page.tsx    ← Account settings
     └── admin/              ← Admin pages (role=admin only)
         ├── users/page.tsx
-        ├── audit-log/page.tsx
+        ├── audit-logs/page.tsx
         └── settings/page.tsx
 
 components/

@@ -79,7 +79,7 @@ main (ultra-clean, forkable)  ←── squash ──  dev (functional features)
 ### Route Structure
 
 - `/` — Public landing. `(auth)` group: `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`
-- `(app)` group (sidebar layout): `/portal/dashboard` (home, `DEFAULT_AUTHENTICATED_ROUTE`), `/portal/account`, `/admin/users`, `/admin/audit-log`, `/admin/settings` (role=admin)
+- `(app)` group (sidebar layout): `/portal/dashboard` (home, `DEFAULT_AUTHENTICATED_ROUTE`), `/portal/account`, `/admin/users`, `/admin/audit-logs`, `/admin/settings` (role=admin)
 - Redirects: `/portal` → `/portal/dashboard`, `/account` → `/portal/account`, `/admin` → `/admin/users`. All auth routes under `/portal/*` (ADR-0047)
 
 ### Session Management (proxy.ts, NOT middleware.ts)

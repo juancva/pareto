@@ -27,6 +27,34 @@ Consistency > personal preference.
 | Hooks                 | `use` prefix                           | `useCart`, `useAuth`                       |
 | Migration files       | `YYYYMMDDHHMMSS_action_object.sql`     | `20260314232100_create_profiles.sql`       |
 
+## UI copy (admin screens)
+
+**Default for list/table screens:** align **nav**, **page `<h1>`** (`PageShell` `title`), **`metadata.title`**, and **`kebab-case` route segments** with the underlying collection when it reads naturally (e.g. `audit_logs` → **`/admin/audit-logs`** + title **Audit Logs**; users → **`/admin/users`**). Prefer **plural segments** for plural table names so URLs match the mental model.
+
+**Do not force plural** when it reads wrong or the screen is not “a list of entities”:
+
+| Situation                                                   | Prefer                  | Example                                               |
+| ----------------------------------------------------------- | ----------------------- | ----------------------------------------------------- |
+| Section is a **workflow or capability**, not a row type     | Natural phrase          | **User Management** (not “Users Management”)          |
+| **Uncountable / settings-style** area                       | Established label       | **App Settings**, **Billing** (avoid awkward plurals) |
+| **Single object or dashboard** (no data grid of one entity) | Singular or domain term | **Account**, **Overview**, **Dashboard**              |
+| **Single-record** sheet or modal                            | Singular / “… entry”    | **Audit log entry**                                   |
+| **Fixed English idiom** or product name                     | What sounds native      | Prefer clarity over mechanical plural                 |
+
+Rule of thumb: **plural when the h1 answers “which _things_ am I looking at?”**; otherwise use the phrase users expect in English.
+
+## Canonical pathname constants (SSoT)
+
+Duplicating the same `/admin/...` or `/portal/...` string in sidebar, `next.config` redirects, `router.push`, and tests causes missed updates when the path changes.
+
+- **BAD:** `"/admin/audit-logs"` copy-pasted in three files with no shared module.
+- **GOOD:** `import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes"` (or `./lib/routes` from `next.config.ts`) — use `ADMIN_ROUTES.auditLogs`, `PORTAL_ROUTES.dashboard`, etc.
+
+- **`lib/routes.ts`** exports **`ADMIN_ROUTES`**, **`PORTAL_ROUTES`**, and **`ADMIN_BREADCRUMB_SEGMENTS`** (last segment per admin path for breadcrumb label maps).
+- **Legacy redirect sources** use **`ADMIN_ROUTES.auditLogLegacy`** next to **`ADMIN_ROUTES.auditLogs`** so renames stay coordinated.
+- **`DEFAULT_AUTHENTICATED_ROUTE`** in `lib/auth/redirect.ts` is wired to **`PORTAL_ROUTES.dashboard`** (do not diverge).
+- **Filesystem** `app/(app)/admin/...` folders must still match these paths; changing a route updates both `lib/routes.ts` and the `app/` tree in the same change.
+
 ## File ↔ Export Match
 
 ```
@@ -48,3 +76,9 @@ See `naming-data-model` for detailed data model naming (IDs, booleans, timestamp
 - Generate with: `date -u +%Y%m%d%H%M%S` (UTC flag mandatory)
 - BAD: `00000000000000_`, `20260314_` (date only), `2026031423_` (10 digits)
 - See `naming-data-model` for column naming, `migration-safety` for risk classification
+
+## Rules
+
+- Follow the **By Context** table for file, DB, and identifier naming.
+- **Admin/portal path strings** that appear in more than one place → **`lib/routes.ts`** (not string literals).
+- See also: `naming-data-model`, `nextjs-app-router-conventions`, `frontend/admin-ui-patterns`

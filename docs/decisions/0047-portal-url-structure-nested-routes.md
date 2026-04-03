@@ -26,7 +26,7 @@ When restructuring the app shell (ADR-0044), the portal was a single page at `/p
 
 - `DEFAULT_AUTHENTICATED_ROUTE = "/portal/dashboard"` (login redirects here, not to a settings page)
 - `/portal/account` for user settings (mirrors how GitHub, Vercel structure user vs settings pages)
-- `/admin/*` stays flat (`/admin/users`, `/admin/audit-log`, `/admin/settings`) since admin is a separate concern
+- `/admin/*` stays flat (`/admin/users`, `/admin/audit-logs`, `/admin/settings`) since admin is a separate concern
 - `/portal` and `/account` kept as redirect shims for backward compatibility
 
 ### Consequences

@@ -157,3 +157,44 @@ SET session_replication_role = 'origin';
 -- ===== 4. SAMPLE SYSTEM LOG =====
 -- log_event() is restricted to service_role only. This works because seeds run as postgres superuser.
 SELECT log_event('info', 'seed', 'Blueprint boilerplate seeded: 2 orgs, 2 settings, 3 test users', '{"version": "1.0"}'::jsonb);
+
+-- ===== 5. AUDIT LOG FIXTURES (/admin/audit-logs: pagination + filters) =====
+-- ~1000 rows, deterministic timestamps spread over ~21 days, all filter dropdown actions/entities.
+-- Idempotent: wipe prior bulk seed rows then re-insert (safe on every db reset).
+-- Omit in production hosted DB unless you want demo noise (copy only if needed).
+
+DELETE FROM public.audit_logs WHERE entity_id LIKE 'seed-audit-bulk-%';
+
+INSERT INTO public.audit_logs (
+  user_id,
+  action,
+  entity_type,
+  entity_id,
+  before_data,
+  after_data,
+  ip_address,
+  created_at
+)
+SELECT
+  (ARRAY[
+    '00000000-0000-0000-0000-000000000010'::uuid,
+    '00000000-0000-0000-0000-000000000011'::uuid,
+    '00000000-0000-0000-0000-000000000012'::uuid,
+    NULL::uuid
+  ])[1 + ((gs.n - 1) % 4)],
+  (ARRAY[
+    'profile.created',
+    'user.profile_updated',
+    'user.signup',
+    'user.deactivated',
+    'user.reactivated',
+    'user.role_changed',
+    'setting.updated'
+  ])[1 + ((gs.n - 1) % 7)],
+  (ARRAY['user', 'setting', 'organization'])[1 + ((gs.n - 1) % 3)],
+  'seed-audit-bulk-' || lpad(gs.n::text, 6, '0'),
+  jsonb_build_object('seed', true, 'seq', gs.n, 'field', 'before'),
+  jsonb_build_object('seed', true, 'seq', gs.n, 'field', 'after'),
+  '192.168.' || (1 + ((gs.n - 1) % 3))::text || '.' || (1 + ((gs.n - 1) % 200))::text,
+  (timestamptz '2025-11-01 08:00:00+00') + ((gs.n - 1) * interval '30 minutes')
+FROM generate_series(1, 1000) AS gs(n);

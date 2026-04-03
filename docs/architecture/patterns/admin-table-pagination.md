@@ -1,6 +1,6 @@
 ---
 TITLE: Admin Table Pagination (Blueprint)
-AI_CONTEXT: Load when changing admin Users or Audit Log pagination, footer totals, rows-per-page visibility, FIXED_ADMIN_TABLE_PAGE_SIZE, or restoring full "Showing …" copy. Single runbook with file map, flags, and restore checklists. Search strings BLUEPRINT_PAGINATION_RANGE_COPY and BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI.
+AI_CONTEXT: Load when changing admin Users or Audit Logs pagination, footer totals, rows-per-page visibility, FIXED_ADMIN_TABLE_PAGE_SIZE, or restoring full "Showing …" copy. Single runbook with file map, flags, and restore checklists. Search strings BLUEPRINT_PAGINATION_RANGE_COPY and BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI.
 DEPENDENCIES:
   - ../../decisions/0049-cursor-pagination-for-append-only-tables.md
   - ../../../agent-os/standards/frontend/admin-ui-patterns.md
@@ -12,7 +12,7 @@ TECH: [nextjs]
 
 ## Why this doc exists
 
-Footer behavior for **Users** (offset) and **Audit Log** (cursor) is controlled by a few flags and shared constants. This file is the **DAC runbook**: where to edit, what to search, and how to restore optional UI. Narrative standards and typography live in **`agent-os/standards/frontend/admin-ui-patterns.md`** (Pagination sections) and **`agent-os/standards/frontend/pagination.md`**.
+Footer behavior for **Users** (offset) and **Audit Logs** (cursor) is controlled by a few flags and shared constants. This file is the **DAC runbook**: where to edit, what to search, and how to restore optional UI. Narrative standards and typography live in **`agent-os/standards/frontend/admin-ui-patterns.md`** (Pagination sections) and **`agent-os/standards/frontend/pagination.md`**.
 
 ## Repo search strings
 
@@ -50,7 +50,7 @@ Use these in the codebase (comments and this doc) so humans and AI can jump to t
 ## Restore: rows per page + optional `?page-size=`
 
 1. Set **`SHOW_ADMIN_ROWS_PER_PAGE_SELECT`** to **`true`** in `table-pagination-shared.tsx`.
-2. **Audit Log:** add `"page-size": parseAsInteger.withDefault(10)` (or your default) to `useQueryStates` in `admin-audit-log-table.tsx`; pass **`pageSize`** and **`onPageSizeChange`** into **`CursorPagination`**; add **`filters["page-size"]`** back to the cursor-reset **`useEffect`** dependency array.
+2. **Audit Logs:** add `"page-size": parseAsInteger.withDefault(10)` (or your default) to `useQueryStates` in `admin-audit-log-table.tsx`; pass **`pageSize`** and **`onPageSizeChange`** into **`CursorPagination`**; add **`filters["page-size"]`** back to the cursor-reset **`useEffect`** dependency array.
 3. Align **`FIXED_ADMIN_TABLE_PAGE_SIZE`**, **`DataTable`** initial pagination, hook defaults, and RPC expectations.
 4. Run **`pnpm exec vitest run`** on `tests/unit/hooks/use-admin-users.test.ts`, `tests/unit/hooks/use-admin-audit-logs.test.ts`, and `__tests__/admin/admin-ui.test.ts`.
 

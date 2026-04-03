@@ -3,16 +3,16 @@
 Offset pagination degrades O(N) at depth — the database reads and discards N rows before returning results.
 Use keyset (cursor) pagination for feeds and APIs. Use offset for page-number UIs where Previous/Next/jump-to-page navigation is required.
 
-> **Analogy:** Offset is like asking a librarian "skip 5,000 books then give me the next 20" — they still count every book. Cursor is like "start after *Moby Dick*" — instant, regardless of position.
+> **Analogy:** Offset is like asking a librarian "skip 5,000 books then give me the next 20" — they still count every book. Cursor is like "start after _Moby Dick_" — instant, regardless of position.
 
 ## When to Use Which
 
-| UX need | Result set | Strategy |
-|---------|------------|----------|
+| UX need                                                                    | Result set         | Strategy                                                   |
+| -------------------------------------------------------------------------- | ------------------ | ---------------------------------------------------------- |
 | Page navigation (Previous / Next / jump to page N) — tables, admin, search | Bounded by filters | Offset + restrictive filters + depth limit (~50 pages max) |
-| Infinite scroll / Load more — feeds, chat, timeline | Any | Cursor (keyset) |
-| API endpoints for third-party consumers | Any | Cursor (keyset) |
-| Bare OFFSET without filters or depth limit | Any | **Never** — kills database at depth |
+| Infinite scroll / Load more — feeds, chat, timeline                        | Any                | Cursor (keyset)                                            |
+| API endpoints for third-party consumers                                    | Any                | Cursor (keyset)                                            |
+| Bare OFFSET without filters or depth limit                                 | Any                | **Never** — kills database at depth                        |
 
 - Offset is safe when filters bound the result set. Show "Refine your search" at the depth limit.
 - Never layer offset on top of cursor: `WHERE id > cursor OFFSET 40` still scans 40 rows.
@@ -28,10 +28,10 @@ SELECT * FROM products ORDER BY id LIMIT 20 OFFSET 100000;
 SELECT * FROM products
 WHERE id > $1       -- $1 = last_id from previous page
 ORDER BY id ASC
-LIMIT 21;           -- page_size + 1 to detect hasMore
+LIMIT 21;           -- page_size + 1 to detect has_more
 ```
 
-- If `results.length > page_size` then `hasMore = true`. Drop the extra item before returning.
+- If `results.length > page_size` then `has_more = true`. Drop the extra item before returning.
 - No separate COUNT query needed.
 
 ## Compound Sort (Non-Unique Column + ID Tiebreaker)
@@ -39,6 +39,7 @@ LIMIT 21;           -- page_size + 1 to detect hasMore
 Always add `id` as tiebreaker when sorting by non-unique columns (title, price, created_at with duplicates).
 
 **Approach A — OR pattern** (works with mixed ASC/DESC):
+
 ```sql
 SELECT * FROM products
 WHERE (title > $1) OR (title = $1 AND id > $2)
@@ -47,6 +48,7 @@ LIMIT 21;
 ```
 
 **Approach B — ROW comparison** (preferred when all sorts are same direction):
+
 ```sql
 SELECT * FROM products
 WHERE (title, id) > ($1, $2)
@@ -73,14 +75,16 @@ encode(convert_to(
 (convert_from(decode(p_cursor, 'base64'), 'UTF8')::json)->>'title'
 ```
 
-Response format follows `supabase/response-envelope`:
+Response format follows `supabase/response-envelope` (flat snake_case next to `data`):
+
 ```json
-{ "data": [...], "pagination": { "hasMore": true, "cursor": "eyJ0..." } }
+{ "data": [...], "has_more": true, "next_cursor": "eyJ0...", "prev_cursor": null }
 ```
 
-For bidirectional navigation, encode both directions:
+For bidirectional navigation, populate both cursor tokens when the UI needs Previous:
+
 ```json
-{ "data": [...], "pagination": { "next": "eyJ0...", "prev": "eyJ1..." } }
+{ "data": [...], "has_more": true, "next_cursor": "eyJ0...", "prev_cursor": "eyJ1..." }
 ```
 
 ## Bidirectional Cursors (Previous/Next Buttons)
@@ -109,40 +113,24 @@ CREATE OR REPLACE FUNCTION get_products_paginated(
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = ''
 AS $$
-DECLARE
-  v_last_id uuid;
 BEGIN
-  IF p_cursor IS NOT NULL THEN
-    v_last_id := (
-      (convert_from(decode(p_cursor, 'base64'), 'UTF8')::json)->>'id'
-    )::uuid;
-  END IF;
-
-  RETURN (
-    SELECT jsonb_build_object(
-      'data', COALESCE(jsonb_agg(row_to_json(t.*)), '[]'::jsonb),
-      'pagination', jsonb_build_object(
-        'hasMore', count(*) > p_size
-        -- encode cursor from last row here
-      )
-    )
-    FROM (
-      SELECT * FROM public.products
-      WHERE (p_cursor IS NULL OR id > v_last_id)
-      ORDER BY id ASC
-      LIMIT p_size + 1
-    ) t
+  -- Decode p_cursor; SELECT ... LIMIT p_size + 1; trim extra row; build next_cursor from last row.
+  -- Return flat keys per `supabase/response-envelope` (no nested `pagination` object).
+  RETURN jsonb_build_object(
+    'data', '[]'::jsonb,
+    'has_more', false,
+    'next_cursor', null
   );
 END; $$;
 ```
 
 ## Performance Reference
 
-| Offset depth | Offset | Cursor | Speedup |
-|---|---|---|---|
-| 1,000 | 39ms | 5ms | 8x |
-| 10,000 | 216ms | 5ms | 43x |
-| 100,000 | 2,221ms | 5ms | **444x** |
+| Offset depth | Offset  | Cursor | Speedup  |
+| ------------ | ------- | ------ | -------- |
+| 1,000        | 39ms    | 5ms    | 8x       |
+| 10,000       | 216ms   | 5ms    | 43x      |
+| 100,000      | 2,221ms | 5ms    | **444x** |
 
 Source: https://shopify.engineering/pagination-relative-cursors
 
@@ -151,7 +139,7 @@ Source: https://shopify.engineering/pagination-relative-cursors
 - **Cursor for feeds/APIs** — constant time at any depth, no page jumping needed
 - **Offset for page-number UI** — always with restrictive filters + depth limit (~50 pages)
 - **Never bare OFFSET** on unbounded result sets — add filters or switch to cursor
-- **Fetch `page_size + 1`** to detect `hasMore` without a COUNT query
+- **Fetch `page_size + 1`** to detect `has_more` without a COUNT query
 - **Opaque cursors only** — never expose raw column values to clients
 - **Cursor must encode all ORDER BY fields** — missing a field produces wrong or skipped results
 - **DESC sort inverts operators**: use `<` instead of `>`

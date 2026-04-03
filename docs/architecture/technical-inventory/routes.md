@@ -12,23 +12,23 @@ TECH:
 
 ## Pages
 
-| Route              | File                                  | Auth Required | Description                                                                                                                                                                                |
-| ------------------ | ------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`                | `app/page.tsx`                        | No            | Minimal landing page placeholder (boilerplate starting point for fork customization)                                                                                                       |
-| `/login`           | `app/(auth)/login/page.tsx`           | No            | Renders `<LoginForm />`                                                                                                                                                                    |
-| `/sign-up`         | `app/(auth)/sign-up/page.tsx`         | No            | Renders `<SignUpForm />`                                                                                                                                                                   |
-| `/sign-up-success` | `app/(auth)/sign-up-success/page.tsx` | No            | Post-signup confirmation message (check email)                                                                                                                                             |
-| `/forgot-password` | `app/(auth)/forgot-password/page.tsx` | No            | Renders `<ForgotPasswordForm />`                                                                                                                                                           |
-| `/update-password` | `app/(auth)/update-password/page.tsx` | No            | Renders `<UpdatePasswordForm />` (accessed via email link)                                                                                                                                 |
-| `/error`           | `app/(auth)/error/page.tsx`           | No            | Auth error display page (distinct from root `app/error.tsx` error boundary)                                                                                                                |
-| `/logout`          | `app/(auth)/logout/page.tsx`          | No            | Signs out user via `performLogout()` and redirects to `/login`                                                                                                                             |
-| `/portal`          | `app/(app)/portal/page.tsx`           | Yes           | Authenticated home / dashboard placeholder. Starting point for fork customization. Default authenticated redirect target (`DEFAULT_AUTHENTICATED_ROUTE = "/portal"`).                      |
-| `/account`         | `app/(app)/account/page.tsx`          | Yes           | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireActiveUser()` (DB round-trip for deactivation check). |
-| `/legal/terms`     | `app/legal/terms/page.tsx`            | No            | Placeholder Terms of Service page. Customize in fork before launch.                                                                                                                        |
-| `/legal/privacy`   | `app/legal/privacy/page.tsx`          | No            | Placeholder Privacy Policy page. Customize in fork before launch.                                                                                                                          |
-| `/admin/users`     | `app/(app)/admin/users/page.tsx`      | Yes (admin)   | User management table — search, filter by role/status, assign app_role (admin/standard), activate/deactivate accounts. Uses `useAdminUsers` hook with `DataTable`.                         |
-| `/admin/audit-log` | `app/(app)/admin/audit-log/page.tsx`  | Yes (admin)   | Audit log viewer with cursor pagination; filter by user, action, entity type, date range; Sheet detail panel shows before/after data snapshots. Uses `useAdminAuditLogs` hook.             |
-| `/admin/settings`  | `app/(app)/admin/settings/page.tsx`   | Yes (admin)   | Admin settings page with 4 tabs: General + Danger Zone, Auth & Security, System Notifications, Roles & Permissions (read-only). Uses `useAppSettings` + `useUpsertAppSetting`.             |
+| Route               | File                                  | Auth Required | Description                                                                                                                                                                                                                                                  |
+| ------------------- | ------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                 | `app/page.tsx`                        | No            | Minimal landing page placeholder (boilerplate starting point for fork customization)                                                                                                                                                                         |
+| `/login`            | `app/(auth)/login/page.tsx`           | No            | Renders `<LoginForm />`                                                                                                                                                                                                                                      |
+| `/sign-up`          | `app/(auth)/sign-up/page.tsx`         | No            | Renders `<SignUpForm />`                                                                                                                                                                                                                                     |
+| `/sign-up-success`  | `app/(auth)/sign-up-success/page.tsx` | No            | Post-signup confirmation message (check email)                                                                                                                                                                                                               |
+| `/forgot-password`  | `app/(auth)/forgot-password/page.tsx` | No            | Renders `<ForgotPasswordForm />`                                                                                                                                                                                                                             |
+| `/update-password`  | `app/(auth)/update-password/page.tsx` | No            | Renders `<UpdatePasswordForm />` (accessed via email link)                                                                                                                                                                                                   |
+| `/error`            | `app/(auth)/error/page.tsx`           | No            | Auth error display page (distinct from root `app/error.tsx` error boundary)                                                                                                                                                                                  |
+| `/logout`           | `app/(auth)/logout/page.tsx`          | No            | Signs out user via `performLogout()` and redirects to `/login`                                                                                                                                                                                               |
+| `/portal`           | `app/(app)/portal/page.tsx`           | Yes           | Authenticated home / dashboard placeholder. Starting point for fork customization. Default authenticated redirect target (`DEFAULT_AUTHENTICATED_ROUTE = "/portal"`).                                                                                        |
+| `/account`          | `app/(app)/account/page.tsx`          | Yes           | Account management page — profile, email, password, sessions, danger zone sections. Calls `get_my_profile()` server-side via `requireActiveUser()` (DB round-trip for deactivation check).                                                                   |
+| `/legal/terms`      | `app/legal/terms/page.tsx`            | No            | Placeholder Terms of Service page. Customize in fork before launch.                                                                                                                                                                                          |
+| `/legal/privacy`    | `app/legal/privacy/page.tsx`          | No            | Placeholder Privacy Policy page. Customize in fork before launch.                                                                                                                                                                                            |
+| `/admin/users`      | `app/(app)/admin/users/page.tsx`      | Yes (admin)   | User management table — search, filter by role/status, assign app_role (admin/standard), activate/deactivate accounts. Uses `useAdminUsers` hook with `DataTable`.                                                                                           |
+| `/admin/audit-logs` | `app/(app)/admin/audit-logs/page.tsx` | Yes (admin)   | Audit Logs viewer with cursor pagination; filter by user, action, entity type, date range; Sheet detail panel shows before/after data snapshots. Uses `useAdminAuditLogs` hook. Legacy `/admin/audit-log` (and trailing-slash variant) redirects here (308). |
+| `/admin/settings`   | `app/(app)/admin/settings/page.tsx`   | Yes (admin)   | Admin settings page with 4 tabs: General + Danger Zone, Auth & Security, System Notifications, Roles & Permissions (read-only). Uses `useAppSettings` + `useUpsertAppSetting`.                                                                               |
 
 ## API Routes
 
@@ -39,9 +39,13 @@ TECH:
 
 ## Next.js Redirects (next.config.ts)
 
-| Source   | Destination    | Permanent | Notes                                             |
-| -------- | -------------- | --------- | ------------------------------------------------- |
-| `/admin` | `/admin/users` | Yes (308) | Admin root redirects to user management sub-route |
+Path strings use **`ADMIN_ROUTES`** from **`lib/routes.ts`** (single source of truth).
+
+| Source              | Destination         | Permanent | Notes                                                    |
+| ------------------- | ------------------- | --------- | -------------------------------------------------------- |
+| `/admin/audit-log`  | `/admin/audit-logs` | Yes (308) | Legacy segment; canonical admin audit list URL is plural |
+| `/admin/audit-log/` | `/admin/audit-logs` | Yes (308) | Same as above when trailing slash is present             |
+| `/admin`            | `/admin/users`      | No (307)  | Admin root to default admin page (temporary redirect)    |
 
 ## Layouts
 

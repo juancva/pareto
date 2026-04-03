@@ -469,7 +469,7 @@ Steps to get a project forked from this blueprint running end-to-end:
    - Hosted: `supabase link --project-ref <ref>`
 4. Copy `.env.example` to `.env.local` and fill in values from `supabase status`
 5. Reset DB with migrations + seed: `pnpm supabase:reset`
-6. Test users are auto-seeded (3 users): `admin@test.com` / `Password123!` (app_role: admin, org_role: owner, Northwind), `owner@test.com` / `Password123!` (app_role: standard, org_role: owner, Acme), `member@test.com` / `Password123!` (app_role: standard, org_role: member, Northwind)
+6. Test users are auto-seeded (3 users): `admin@test.com` / `Password123!` (app_role: admin, org_role: owner, Northwind), `owner@test.com` / `Password123!` (app_role: standard, org_role: owner, Acme), `member@test.com` / `Password123!` (app_role: standard, org_role: member, Northwind). Seed also inserts ~1000 `audit_logs` rows (`entity_id` prefix `seed-audit-bulk-`) for local admin audit log pagination and filter QA.
 7. Generate TypeScript types: `pnpm supabase gen types typescript --local > types/supabase.ts`
 8. Configure auth URLs in Supabase dashboard: Site URL + Redirect URLs for your env
 9. _(Optional)_ Configure PostHog: add `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` to `.env.local`. Not required to run the app; DB logging works without it. See [ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md).

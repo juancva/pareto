@@ -22,7 +22,7 @@ Footer copy, hidden rows-per-page, and fixed page size for admin tables are docu
 The boilerplate includes two types of paginated admin tables:
 
 1. **Users** (bounded, actively managed): tens to hundreds of rows
-2. **Audit Log** (unbounded, append-only): grows indefinitely
+2. **Audit Logs** (unbounded, append-only): grows indefinitely
 
 ADR-0023 established `DataTable` with `DataTablePagination` (offset-based) as the standard. However, offset pagination degrades on large append-only tables:
 
@@ -35,10 +35,10 @@ ADR-0023 established `DataTable` with `DataTablePagination` (offset-based) as th
 
 Use **two pagination components** based on the data characteristics:
 
-| Component             | Strategy        | When to use                                                            |
-| --------------------- | --------------- | ---------------------------------------------------------------------- |
-| `DataTablePagination` | Offset          | Bounded tables with a known total (Users, Products, Settings)          |
-| `CursorPagination`    | Cursor (keyset) | Append-only/unbounded tables (Audit Log, Activity Feed, Notifications) |
+| Component             | Strategy        | When to use                                                             |
+| --------------------- | --------------- | ----------------------------------------------------------------------- |
+| `DataTablePagination` | Offset          | Bounded tables with a known total (Users, Products, Settings)           |
+| `CursorPagination`    | Cursor (keyset) | Append-only/unbounded tables (Audit Logs, Activity Feed, Notifications) |
 
 ### CursorPagination features
 

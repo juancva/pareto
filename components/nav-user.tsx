@@ -40,7 +40,7 @@ export interface NavUserProps {
 }
 
 export function NavUser({ user }: NavUserProps) {
-  const { isMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   const { setTheme, theme } = useTheme();
 
   const displayName =
@@ -112,14 +112,24 @@ export function NavUser({ user }: NavUserProps) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/portal/account">
+              <Link
+                href="/portal/account"
+                onClick={() => {
+                  setOpenMobile(false);
+                }}
+              >
                 <UserIcon />
                 Account
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/logout">
+              <Link
+                href="/logout"
+                onClick={() => {
+                  setOpenMobile(false);
+                }}
+              >
                 <LogOutIcon />
                 Log out
               </Link>

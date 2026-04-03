@@ -27,6 +27,12 @@ Four client variants for different execution contexts. See `agent-os/standards/s
 | ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `env` (validated env object) | `lib/env.ts` | t3-env schema for all env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_OBSERVABILITY_ENABLED`, server keys). Throws at startup if required vars are missing. |
 
+## Routes (pathname SSoT)
+
+| Export                                                       | File            | Description                                                                                                                                                                                                                          |
+| ------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ADMIN_ROUTES`, `PORTAL_ROUTES`, `ADMIN_BREADCRUMB_SEGMENTS` | `lib/routes.ts` | Canonical `/admin/*` and `/portal/dashboard` path strings; breadcrumb segment keys derived from paths. Used by sidebar, `next.config` redirects, `SiteHeader`, `DEFAULT_AUTHENTICATED_ROUTE`. Standard: `global/naming-conventions`. |
+
 ## General Utilities
 
 | Function                                                           | File                                 | Description                                                                                                                                                                                                                                                                                       |

@@ -67,7 +67,7 @@ const PERMISSIONS: Record<string, Record<(typeof ROLES)[number], PermissionCell>
     Member: { level: "read", description: "View user list and profiles" },
     Viewer: { level: "read", description: "View user list only" },
   },
-  "Audit Log": {
+  "Audit Logs": {
     Admin: { level: "full", description: "View and export all audit entries" },
     Member: { level: "read", description: "View own audit entries" },
     Viewer: { level: "none", description: "No access" },

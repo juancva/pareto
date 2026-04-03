@@ -83,7 +83,7 @@ After login, you should be at `http://localhost:3000/portal`.
 - [ ] Sidebar is visible on desktop, collapsible
 - [ ] Sidebar trigger (hamburger) works on mobile
 - [ ] Navigation items: Home, Account are visible
-- [ ] Admin section (Users, Audit Log, Settings) only visible if you are admin
+- [ ] Admin section (Users, Audit Logs, Settings) only visible if you are admin
 - [ ] User dropdown in sidebar footer shows your name and email
 - [ ] Theme switcher works (Light/Dark/System) with radio selection indicator
 
@@ -211,7 +211,7 @@ Log in as the admin user.
 
 **What to look for:**
 
-- [ ] Sidebar shows "Admin" section with Users, Audit Log, Settings
+- [ ] Sidebar shows "Admin" section with Users, Audit Logs, Settings
 - [ ] Admin items are NOT visible when logged in as a regular user
 - [ ] Navigating to `/admin/users` as a non-admin redirects to `/`
 
@@ -262,7 +262,7 @@ On the account page, switch between tabs and use browser navigation.
 
 - Sessions list only shows "Current session" (no detailed session metadata yet)
 - Notifications tab is a placeholder
-- Admin pages (`/admin/users`, `/admin/audit-log`, `/admin/settings`) have a layout guard but no page content yet
+- Admin pages (`/admin/users`, `/admin/audit-logs`, `/admin/settings`) have a layout guard but no page content yet
 - The left panel on auth pages shows only "Blueprint" text (intentional placeholder for fork customization)
 - Portal home page is a placeholder with centered welcome text
 

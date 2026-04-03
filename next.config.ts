@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withPostHogConfig } from "@posthog/nextjs-config";
+import { ADMIN_ROUTES } from "./lib/routes";
 
 const securityHeaders = [
   { key: "X-DNS-Prefetch-Control", value: "on" },
@@ -71,8 +72,18 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        source: "/admin",
-        destination: "/admin/users",
+        source: ADMIN_ROUTES.auditLogLegacy,
+        destination: ADMIN_ROUTES.auditLogs,
+        permanent: true,
+      },
+      {
+        source: `${ADMIN_ROUTES.auditLogLegacy}/`,
+        destination: ADMIN_ROUTES.auditLogs,
+        permanent: true,
+      },
+      {
+        source: ADMIN_ROUTES.root,
+        destination: ADMIN_ROUTES.users,
         permanent: false,
       },
     ];

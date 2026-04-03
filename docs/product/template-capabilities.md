@@ -126,7 +126,7 @@ Bell icon, unread count, Realtime updates, mark-as-read.
 Platform administration built in, not bolted on.
 
 - **User management** (`/admin/users`): paginated user list with search, role filter, status filter; assign `app_role` (admin/standard); activate/deactivate accounts with confirmation dialogs; real-time audit logging on every action
-- **Audit log viewer** (`/admin/audit-log`): cursor-paginated log viewer with keyset pagination on `(created_at DESC, id DESC)`; 5 filter dimensions (user, action, entity type, date range); Sheet detail panel displaying before/after JSON data snapshots
+- **Audit Logs viewer** (`/admin/audit-logs`; `/admin/audit-log` redirects): cursor-paginated log viewer with keyset pagination on `(created_at DESC, id DESC)`; 5 filter dimensions (user, action, entity type, date range); Sheet detail panel displaying before/after JSON data snapshots
 - **Admin settings** (`/admin/settings`): 4-tab settings interface (General + Danger Zone, Auth & Security, System Notifications, Roles & Permissions read-only)
 - **`/admin` redirect:** permanent 308 redirect to `/admin/users` via `next.config.ts`
 - **Role-gated access:** all `/admin/*` routes enforced by `requireRole("admin")` guard in layout; non-admin users receive a 403/redirect

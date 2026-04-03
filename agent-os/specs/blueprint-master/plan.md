@@ -1062,7 +1062,7 @@ files:
     - components/admin/settings-form.tsx
     - components/admin/log-viewer.tsx
     - lib/hooks/use-admin-users.ts
-    - lib/hooks/use-audit-logs.ts
+    - lib/hooks/use-admin-audit-logs.ts
     - lib/query-keys/admin.ts
 depends_on: ["4B-2"]
 boundary_tier: always

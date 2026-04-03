@@ -52,14 +52,14 @@ const { data, fetchNextPage, hasNextPage } = useInfiniteQuery({
   queryKey: feedKeys.list({ filter }),
   queryFn: ({ pageParam }) => supabase.rpc("get_feed", { p_cursor: pageParam }),
   initialPageParam: null,
-  getNextPageParam: (lastPage) => lastPage.pagination?.cursor ?? undefined,
+  getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
 });
 ```
 
 ## Rules
 
-- Default page size: 20 (configurable) for **generic** app tables; **Blueprint admin** Users + Audit Log use **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)** while rows-per-page UI is hidden (`docs/architecture/patterns/admin-table-pagination.md`).
-- Always return `total_count` for pagination bar navigation
+- Default page size: 20 (configurable) for **generic** app tables; **Blueprint admin** Users + Audit Logs use **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)** while rows-per-page UI is hidden (`docs/architecture/patterns/admin-table-pagination.md`).
+- Offset list RPCs must return **`total`**, **`page`**, **`page_size`**, **`total_pages`** at the **root** next to **`data`** (flat, Stripe-style, snake_case); hooks map to camelCase for React (see `supabase/response-envelope`)
 - Never use `.limit(10000)` as a workaround
 - Page number in URL searchParams for shareability — see `state-management` for URL state patterns
 - Offset always with depth limit (~50 pages) + filters that bound the result set
@@ -69,7 +69,7 @@ const { data, fetchNextPage, hasNextPage } = useInfiniteQuery({
 ## Cross-References
 
 - `database/cursor-pagination` — SQL patterns for both offset and cursor, performance benchmarks, compound sort, bidirectional navigation
-- `supabase/response-envelope` — cursor response format `{ data, pagination: { hasMore, cursor } }`
+- `supabase/response-envelope` — list RPC contract: flat **snake_case** next to `data` (`total`, `page`, `page_size`, `total_pages` for offset; `has_more`, `next_cursor`, `prev_cursor?` for cursor)
 - `supabase/rpc-first` — RPC function conventions for paginated queries
 - `react-query/query-key-factory` — query key patterns for paginated data
 - `frontend/state-management` — URL state for page params

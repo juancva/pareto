@@ -274,7 +274,7 @@ supabase:
   realtime-cleanup:
     description: "Subscribe/unsubscribe pattern, cleanup on unmount, channel naming conventions"
   response-envelope:
-    description: "Every RPC and Edge Function returns { data, error, count? } — consistent structure"
+    description: "Edge/handlers: { data, error }; list RPCs add flat snake_case siblings next to data (total, page, page_size, total_pages or has_more, next_cursor)"
   rls-pragmatic:
     description: "Fewer comprehensive RLS policies > many narrow ones — test with user client, not admin"
   rls-silent-failures:

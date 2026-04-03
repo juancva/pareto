@@ -154,7 +154,7 @@ describe("getActionVariant", () => {
 // ---------------------------------------------------------------------------
 // P0: getInitials (admin-component variant — nullable args, fallback "?")
 // ---------------------------------------------------------------------------
-// Extracted from admin-audit-log-table.tsx and audit-log/columns.tsx.
+// Extracted from admin-audit-log-table.tsx and audit-logs/columns.tsx.
 // Both files share identical logic. Tests lock that contract.
 
 function getInitials(firstName: string | null, lastName: string | null): string {
@@ -203,7 +203,7 @@ import type { AdminUser } from "@/lib/hooks/use-admin-users";
 
 // Dynamic imports to avoid "use client" module evaluation issues in jsdom.
 // We only need the exported arrays, not the React rendering.
-import { columns as auditLogColumns } from "@/app/(app)/admin/audit-log/columns";
+import { columns as auditLogColumns } from "@/app/(app)/admin/audit-logs/columns";
 import { columns as usersColumns } from "@/app/(app)/admin/users/columns";
 
 describe("audit-log columns", () => {
@@ -301,7 +301,7 @@ const EXPECTED_ROLES = ["Admin", "Member", "Viewer"] as const;
 
 const EXPECTED_PERMISSION_KEYS = [
   "User Management",
-  "Audit Log",
+  "Audit Logs",
   "App Settings",
   "Content Management",
   "Billing",
@@ -310,7 +310,7 @@ const EXPECTED_PERMISSION_KEYS = [
 // Expected Admin column levels (Admin has the most access — critical to lock)
 const EXPECTED_ADMIN_LEVELS: Record<string, "full" | "read" | "none"> = {
   "User Management": "full",
-  "Audit Log": "full",
+  "Audit Logs": "full",
   "App Settings": "full",
   "Content Management": "full",
   Billing: "full",
@@ -319,7 +319,7 @@ const EXPECTED_ADMIN_LEVELS: Record<string, "full" | "read" | "none"> = {
 // Expected Viewer levels (most restrictive — second most critical)
 const EXPECTED_VIEWER_LEVELS: Record<string, "full" | "read" | "none"> = {
   "User Management": "read",
-  "Audit Log": "none",
+  "Audit Logs": "none",
   "App Settings": "none",
   "Content Management": "read",
   Billing: "none",
@@ -346,8 +346,8 @@ describe("PERMISSIONS matrix structure", () => {
     }
   });
 
-  it("Viewer has 'none' access to Audit Log (security boundary)", () => {
-    expect(EXPECTED_VIEWER_LEVELS["Audit Log"]).toBe("none");
+  it("Viewer has 'none' access to Audit Logs (security boundary)", () => {
+    expect(EXPECTED_VIEWER_LEVELS["Audit Logs"]).toBe("none");
   });
 
   it("Viewer has 'none' access to App Settings (security boundary)", () => {

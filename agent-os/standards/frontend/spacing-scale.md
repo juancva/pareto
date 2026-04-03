@@ -41,7 +41,7 @@ Use `PageShell` (`components/page-shell.tsx`) for any page with the title + desc
 ```
 
 - `maxWidth="2xl"` for form/settings pages (Account)
-- `maxWidth="5xl"` (default) for table/data pages (Users, Audit Log)
+- `maxWidth="5xl"` (default) for table/data pages (Users, Audit Logs)
 - Dashboard and other unique layouts do not use PageShell
 
 ## Toolbar Layout

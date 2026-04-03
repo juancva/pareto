@@ -16,6 +16,18 @@ Choose navigation pattern based on four factors: hierarchy depth (flat vs nested
 | Deep settings with 10+ categories                              | Secondary sidebar inside content area | Persistent nav for many categories. Avoids polluting global sidebar.                |
 | Infrequent one-off configuration, preferences overlay          | Dialog with internal sidebar          | Does not need a URL. Opens and closes without page transition.                      |
 
+## Global app sidebar: dismiss mobile sheet on in-sidebar navigation
+
+When the global sidebar uses a **Sheet (or drawer) on small viewports** (for example shadcn/ui `Sidebar` + `SidebarProvider` with `openMobile`), the overlay blocks the page. **Every primary navigation action inside that shell** (sidebar `Link`s, logo home link, user menu items that navigate away) should **close the mobile sheet** after the user selects a destination.
+
+**Why:** The user opened the menu to pick a route; keeping the sheet open hides the new page and breaks the same mental model as closing a mobile nav drawer (Linear, Gmail, typical dashboard patterns).
+
+**Implementation (shadcn Sidebar):** On each `Link` (or navigation handler) inside the mobile sidebar tree, call `useSidebar().setOpenMobile(false)`. That state only drives the mobile `Sheet`; on desktop it does not collapse the persistent rail, so the same handler is safe for both breakpoints.
+
+**Do not:** Require collapsing or hiding the **desktop** sidebar on every nav click. Desktop is persistent navigation, not a full-screen overlay.
+
+**Consistency:** Apply the same dismiss rule to all route-changing controls rendered inside the mobile sidebar (main nav, admin section, footer user menu links), so behavior is predictable app-wide.
+
 ## Pattern 1: Sidebar + Tabs (Settings Pages)
 
 Sidebar provides global context ("you are in Account"). Tabs provide section-level navigation within that page (Profile, Security, Sessions).
@@ -57,6 +69,14 @@ For URL search param state management (nuqs, filters, pagination), see `url-stat
 - Tabs render as horizontal scrollable strip (1 tap to switch)
 - Global sidebar collapses to hamburger/sheet
 - Total taps to reach any section: 2 (hamburger + tab)
+
+**Implementation (Tailwind + shadcn Tabs):** the tab list must not rely on `w-fit` alone on narrow viewports. Combine:
+
+- **Root:** `className="min-w-0 w-full"` on `<Tabs>` (or equivalent) so the tabs subtree can shrink inside flex layouts (`SidebarInset`, `PageShell`).
+- **List:** `className="max-w-full overflow-x-auto"` on `<TabsList>` so extra label width scrolls inside the list instead of expanding the page. Keep triggers on one row (`whitespace-nowrap` on triggers is default; do not wrap triggers to two lines).
+- Optional: horizontal padding on `TabsList` so the first/last trigger is not flush against the edge when scrolled (a11y / focus ring).
+
+Full Pareto list and snippets: `responsive-design-patterns` → **Horizontal overflow prevention**.
 
 ## Pattern 2: Sidebar Sub-Items (Data-Driven Hierarchy)
 
@@ -179,6 +199,7 @@ Settings or configuration opens as a modal overlay with its own sidebar navigati
 
 ## Rules
 
+- Mobile global sidebar (Sheet): dismiss the sheet on in-sidebar navigation (`setOpenMobile(false)` or equivalent); see **Global app sidebar: dismiss mobile sheet on in-sidebar navigation**
 - Sidebar sub-items are for data-driven lists only, never for static settings sections
 - Settings pages with 2-8 sections use Tabs (not sub-items, not secondary sidebar)
 - Default Tab URL behavior: client state. Add `?tab=` only if deep-linking is a stated product requirement

@@ -45,7 +45,7 @@ dashboard-01 provides the complete shell (sidebar-07 + SiteHeader + DataTable pa
   /portal           home page post-login
   /account          account settings (Tabs per ADR-0038)
   /admin/users      user management (role=admin/owner)
-  /admin/audit-log  audit log viewer (role=admin/owner)
+  /admin/audit-logs  Audit Logs viewer (role=admin/owner)
   /admin/settings   admin settings (role=admin/owner)
 
 (auth)/ no sidebar
@@ -58,6 +58,6 @@ dashboard-01 provides the complete shell (sidebar-07 + SiteHeader + DataTable pa
 
 ```
 MAIN (all authenticated):  Portal, Account
-ADMIN (conditional):       Users, Audit Log, Settings
+ADMIN (conditional):       Users, Audit Logs, Settings
 FOOTER:                    nav-user (avatar + dropdown + logout)
 ```

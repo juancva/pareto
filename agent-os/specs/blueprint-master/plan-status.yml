@@ -254,7 +254,7 @@ phases:
               - "/portal — home page post-login (renamed from /protected)"
               - "/account — account settings (Tabs: Profile, Security, Notifications. Danger Zone at bottom of Profile. nuqs ?tab=)"
               - "/admin/users — user management (role=admin/owner only)"
-              - "/admin/audit-log — audit log viewer (role=admin/owner only)"
+              - "/admin/audit-logs — Audit Logs viewer (role=admin/owner only)"
               - "/admin/settings — admin settings (role=admin/owner only)"
           - group: "(auth) — no sidebar, centered/split layout"
             routes:
@@ -268,7 +268,7 @@ phases:
             Account → /account
           ADMIN (conditional: role=admin/owner):
             Users → /admin/users
-            Audit Log → /admin/audit-log
+            Audit Logs → /admin/audit-logs
             App Settings → /admin/settings
           FOOTER:
             nav-user (avatar + dropdown + logout)
@@ -286,7 +286,7 @@ phases:
           - "Tremor Table (3/10): no built-in sorting/filtering, different design system"
           - "Supabase UI (1/10): no table components in registry"
         status: decided
-      - area: "Audit Log Viewer"
+      - area: "Audit Logs viewer"
         choice: "DataTable with audit-specific columns, Sheet side panel for detail view, cursor-based pagination, filter bar with nuqs URL state. Zero installs."
         research_done: true
         alternatives_evaluated:
@@ -401,7 +401,7 @@ phases:
         status: completed
         note: "Existing DataTable + column definitions"
       "9H":
-        title: "Audit Log Viewer decision"
+        title: "Audit Logs viewer decision"
         status: decided
         note: "DataTable + Sheet detail (not expandable rows) + cursor pagination (not offset) + nuqs filters. Revised 2026-03-29."
       "9I":
@@ -504,7 +504,7 @@ phases:
         status: completed
         agent: builder
         depends_on: ["10C", "10D", "10E"]
-        description: "Add nav items: Portal (/portal), Account (/account). Admin section (Users, Audit Log, App Settings) conditional on role=admin/owner. Use SidebarGroup + SidebarMenuItem. Label admin settings as 'App Settings' (not 'Settings') to avoid confusion with Account. Add redirect from /admin to /admin/users."
+        description: "Add nav items: Portal (/portal), Account (/account). Admin section (Users, Audit Logs, App Settings) conditional on role=admin/owner. Use SidebarGroup + SidebarMenuItem. Label admin settings as 'App Settings' (not 'Settings') to avoid confusion with Account. Add redirect from /admin to /admin/users."
         verification: "Regular user sees Portal + Account. Admin sees admin section with 'App Settings' label. /admin redirects to /admin/users."
       "10G":
         title: "Login page - apply login-02 split layout"
@@ -769,7 +769,7 @@ phases:
         agent: builder
         description: "Admin user table with column definitions, row actions, role management. Uses existing DataTable."
       "16C":
-        title: "Audit Log Viewer"
+        title: "Audit Logs viewer"
         status: completed
         completed_at: "2026-03-30T07:00:00Z"
         commit: 76e18e9

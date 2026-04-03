@@ -12,15 +12,16 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { ADMIN_BREADCRUMB_SEGMENTS } from "@/lib/routes";
 
 const ROUTE_LABELS: Record<string, string> = {
   portal: "Portal",
   dashboard: "Dashboard",
   account: "Account",
   admin: "Admin",
-  users: "Users",
-  "audit-log": "Audit Log",
-  settings: "Settings",
+  [ADMIN_BREADCRUMB_SEGMENTS.users]: "Users",
+  [ADMIN_BREADCRUMB_SEGMENTS.auditLogs]: "Audit Logs",
+  [ADMIN_BREADCRUMB_SEGMENTS.settings]: "Settings",
 };
 
 interface Crumb {

@@ -16,16 +16,18 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { NavUser, type NavUserProps } from "@/components/nav-user";
 import type { AppRole } from "@/lib/auth/types";
+import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 
-const mainItems = [{ title: "Dashboard", url: "/portal/dashboard", icon: HomeIcon }];
+const mainItems = [{ title: "Dashboard", url: PORTAL_ROUTES.dashboard, icon: HomeIcon }];
 
 const adminItems = [
-  { title: "Users", url: "/admin/users", icon: UsersIcon },
-  { title: "Audit Log", url: "/admin/audit-log", icon: ScrollTextIcon },
-  { title: "App Settings", url: "/admin/settings", icon: SettingsIcon },
+  { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
+  { title: "Audit Logs", url: ADMIN_ROUTES.auditLogs, icon: ScrollTextIcon },
+  { title: "App Settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
 ];
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
@@ -36,6 +38,11 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
 export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
   const pathname = usePathname();
   const isAdmin = appRole === "admin";
+  const { setOpenMobile } = useSidebar();
+
+  const closeMobileSidebar = React.useCallback(() => {
+    setOpenMobile(false);
+  }, [setOpenMobile]);
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
@@ -43,7 +50,7 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
-              <Link href="/portal/dashboard">
+              <Link href={PORTAL_ROUTES.dashboard} onClick={closeMobileSidebar}>
                 <CommandIcon className="size-5!" />
                 <span className="text-base font-semibold">Blueprint</span>
               </Link>
@@ -59,7 +66,7 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
               {mainItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild isActive={pathname === item.url} tooltip={item.title}>
-                    <Link href={item.url}>
+                    <Link href={item.url} onClick={closeMobileSidebar}>
                       <item.icon />
                       <span>{item.title}</span>
                     </Link>
@@ -81,7 +88,7 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
                       isActive={pathname.startsWith(item.url)}
                       tooltip={item.title}
                     >
-                      <Link href={item.url}>
+                      <Link href={item.url} onClick={closeMobileSidebar}>
                         <item.icon />
                         <span>{item.title}</span>
                       </Link>

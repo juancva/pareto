@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/table";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { CursorPagination } from "@/components/data-table/cursor-pagination";
-import { columns } from "@/app/(app)/admin/audit-log/columns";
+import { columns } from "@/app/(app)/admin/audit-logs/columns";
 import { useAdminAuditLogs, type AuditLogEntry } from "@/lib/hooks/use-admin-audit-logs";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { getActionVariant } from "@/lib/admin/utils";
@@ -377,7 +377,7 @@ export function AdminAuditLogTable() {
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent side="right" className="overflow-y-auto sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle>Audit Log Detail</SheetTitle>
+            <SheetTitle>Audit log entry</SheetTitle>
             <SheetDescription>Full details for this audit entry.</SheetDescription>
           </SheetHeader>
 
