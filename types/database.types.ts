@@ -435,6 +435,66 @@ export type Database = {
         };
         Relationships: [];
       };
+      user_files: {
+        Row: {
+          bucket: string;
+          confirmed_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          deleted_by: string | null;
+          entity_id: string | null;
+          entity_type: string | null;
+          file_name: string;
+          file_size: number;
+          id: string;
+          is_confirmed: boolean;
+          mime_type: string;
+          storage_path: string;
+          updated_at: string;
+          updated_by: string | null;
+          user_id: string;
+        };
+        Insert: {
+          bucket?: string;
+          confirmed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          entity_id?: string | null;
+          entity_type?: string | null;
+          file_name: string;
+          file_size: number;
+          id?: string;
+          is_confirmed?: boolean;
+          mime_type: string;
+          storage_path: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          user_id: string;
+        };
+        Update: {
+          bucket?: string;
+          confirmed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          entity_id?: string | null;
+          entity_type?: string | null;
+          file_name?: string;
+          file_size?: number;
+          id?: string;
+          is_confirmed?: boolean;
+          mime_type?: string;
+          storage_path?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       hypopg_hidden_indexes: {
@@ -464,8 +524,31 @@ export type Database = {
         Args: { p_document_type: string; p_document_version: string };
         Returns: boolean;
       };
+      create_notification: {
+        Args: {
+          p_body?: string;
+          p_created_by?: string;
+          p_metadata?: Json;
+          p_title: string;
+          p_type?: string;
+          p_user_id: string;
+        };
+        Returns: undefined;
+      };
       deactivate_my_account: { Args: never; Returns: undefined };
       deactivate_user: { Args: { p_user_id: string }; Returns: undefined };
+      get_admin_audit_logs: {
+        Args: {
+          p_action?: string;
+          p_cursor?: string;
+          p_date_from?: string;
+          p_date_to?: string;
+          p_entity_type?: string;
+          p_page_size?: number;
+          p_user_id?: string;
+        };
+        Returns: Json;
+      };
       get_admin_users: {
         Args: {
           p_page?: number;
@@ -503,7 +586,12 @@ export type Database = {
       get_my_organization_id: { Args: never; Returns: string };
       get_my_profile: { Args: never; Returns: Json };
       get_organization_members: {
-        Args: { p_org_id: string; p_page?: number; p_search?: string };
+        Args: {
+          p_org_id: string;
+          p_page?: number;
+          p_page_size?: number;
+          p_search?: string;
+        };
         Returns: Json;
       };
       get_public_app_settings: {
@@ -634,6 +722,10 @@ export type Database = {
           p_last_name?: string;
           p_timezone?: string;
         };
+        Returns: Json;
+      };
+      update_user_app_role: {
+        Args: { p_new_role: string; p_user_id: string };
         Returns: Json;
       };
       upsert_app_setting: {

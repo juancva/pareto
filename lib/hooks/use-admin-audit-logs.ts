@@ -45,14 +45,10 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
-interface AuditLogPagination {
-  hasMore: boolean;
-  cursor: string | null;
-}
-
 interface AuditLogsResponse {
   data: AuditLogEntry[];
-  pagination: AuditLogPagination;
+  hasMore: boolean;
+  nextCursor: string | null;
 }
 
 export interface AuditLogParams {
@@ -119,12 +115,14 @@ export function useAdminAuditLogs(params: AuditLogParams) {
 
       const raw = data as {
         data: AuditLogEntryRaw[];
-        pagination: { hasMore: boolean; cursor: string | null };
+        has_more: boolean;
+        next_cursor: string | null;
       };
 
       return {
         data: (raw.data ?? []).map(toAuditLogEntry),
-        pagination: raw.pagination,
+        hasMore: Boolean(raw.has_more),
+        nextCursor: raw.next_cursor,
       };
     },
     staleTime: CACHE_TIERS.STABLE,

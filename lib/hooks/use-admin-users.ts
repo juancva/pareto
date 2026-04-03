@@ -45,7 +45,8 @@ interface AdminUsersResponse {
   users: AdminUser[];
   total: number;
   page: number;
-  pages: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 interface AdminUsersParams {
@@ -101,12 +102,19 @@ function useAdminUsers(params: AdminUsersParams) {
       });
       if (error) throw toAppError(error);
 
-      const raw = data as { users: AdminUserRaw[]; total: number; page: number; pages: number };
+      const raw = data as {
+        data: AdminUserRaw[];
+        total: number;
+        page: number;
+        page_size: number;
+        total_pages: number;
+      };
       return {
-        users: (raw.users ?? []).map(toAdminUser),
+        users: (raw.data ?? []).map(toAdminUser),
         total: raw.total,
         page: raw.page,
-        pages: raw.pages,
+        pageSize: raw.page_size,
+        totalPages: raw.total_pages,
       };
     },
     staleTime: CACHE_TIERS.STABLE,

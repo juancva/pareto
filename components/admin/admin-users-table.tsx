@@ -274,7 +274,7 @@ export function AdminUsersTable() {
         data={data?.users ?? []}
         isLoading={isLoading}
         emptyMessage="No users found."
-        pageCount={data?.pages ?? 0}
+        pageCount={data?.totalPages ?? 0}
         totalCount={data?.total}
         onPaginationChange={handlePaginationChange}
         paginationSeed={{

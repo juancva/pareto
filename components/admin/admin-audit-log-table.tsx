@@ -28,7 +28,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import {
-  Table,
+  TableWithOverflowHint,
   TableBody,
   TableCell,
   TableHead,
@@ -127,10 +127,10 @@ export function AdminAuditLogTable() {
   ]);
 
   const handleNext = useCallback(() => {
-    if (!data?.pagination.cursor) return;
+    if (!data?.nextCursor) return;
     setCursorStack((prev) => [...prev, currentCursor ?? ""]);
-    setCurrentCursor(data.pagination.cursor);
-  }, [data?.pagination.cursor, currentCursor]);
+    setCurrentCursor(data.nextCursor);
+  }, [data?.nextCursor, currentCursor]);
 
   const handlePrevious = useCallback(() => {
     const prevCursor = cursorStack[cursorStack.length - 1];
@@ -308,63 +308,61 @@ export function AdminAuditLogTable() {
 
       {/* Table + Pagination wrapper */}
       <div className="flex flex-col gap-4">
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(header.column.columnDef.header, header.getContext())}
-                    </TableHead>
+        <TableWithOverflowHint>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id} suppressHover>
+                {headerGroup.headers.map((header) => (
+                  <TableHead key={header.id}>
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(header.column.columnDef.header, header.getContext())}
+                  </TableHead>
+                ))}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.length > 0 ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  className="hover:bg-accent/50 cursor-pointer transition-colors"
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`View audit log: ${row.original.action}`}
+                  onClick={() => handleRowClick(row.original)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleRowClick(row.original);
+                    }
+                  }}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
                   ))}
                 </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.length > 0 ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    className="hover:bg-accent/50 cursor-pointer transition-colors"
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`View audit log: ${row.original.action}`}
-                    onClick={() => handleRowClick(row.original)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        handleRowClick(row.original);
-                      }
-                    }}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="text-muted-foreground h-24 text-center"
-                  >
-                    No audit logs found.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell
+                  colSpan={columns.length}
+                  className="text-muted-foreground h-24 text-center"
+                >
+                  No audit logs found.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </TableWithOverflowHint>
 
         <CursorPagination
           pageDepth={cursorStack.length}
           hasPrevious={cursorStack.length > 0}
-          hasNext={data?.pagination.hasMore ?? false}
+          hasNext={data?.hasMore ?? false}
           onPrevious={handlePrevious}
           onNext={handleNext}
           currentCount={data?.data.length}

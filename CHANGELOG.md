@@ -10,8 +10,20 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added
+
+- **Horizontal table overflow hint:** `Table` supports optional **`horizontalOverflowHint`** (measured with `useHorizontalOverflow` + **Scroll** between chevrons). Enabled on **`DataTable`**, **Admin Audit Logs**, and **Admin Settings** roles matrix. Tests: `tests/unit/hooks/use-horizontal-overflow.test.ts`.
+
+### Fixed
+
+- **Table:** header rows use **`TableRow suppressHover`** in `DataTable` and audit log table so column labels no longer pick up body row hover styles.
+- **Admin tables:** read-only **`Badge`** cells (Users role/status, Audit action) use **`pointer-events-none cursor-default`** to avoid button-like hover affordance.
+
 ### Changed
 
+- **RPC response envelopes:** `get_admin_users` and `get_organization_members` renamed `users`/`members` to `data`, `pages` to `total_pages`, added `page_size`. `get_admin_audit_logs` flattened from nested `pagination.{hasMore, cursor}` to flat `has_more`/`next_cursor` (snake_case). `get_organization_members` now accepts `p_page_size` (default 20, max 100). Aligned with `supabase/response-envelope` standard.
+- **Horizontal overflow hint:** treat overflow as visible only when **`scrollWidth` exceeds `clientWidth` by more than 8px**; hint sits **above** the bordered table frame (same vertical group, **no** divider line); default frame is **`rounded-md border`** on the scrollport ( **`overflowScrollFrameClassName=""`** in **Card** contexts, e.g. settings matrix).
+- **Table:** export **`TableWithOverflowHint`** (`Table` + measured overflow hint) so data grids do not repeat `horizontalOverflowHint`; **`DataTable`**, **`DataTableSkeleton`**, audit log table, and settings roles matrix use it.
 - **Docs:** `template-capabilities.md` adds **How to read this document** (macro P0/P1/P2, stack-layer index, link to per-RPC tiers). `db-functions.md` regroups RPCs into **Tier P0 / Tier P1 / Tier P2**, fixes RLS helper table markup, and moves trigger-only `broadcast_app_settings_change` reference to `triggers.md` only. `app-snapshot.md` RPC and Vitest counts aligned with inventory.
 - **Standards:** New `scrollbar-overflow-patterns.md` (levels A/B/C, chrome vs data, optional measured table hint). `navigation-patterns` and `responsive-design-patterns` tab-strip recipes now include **`no-scrollbar`** and **`overflow-y-hidden`** (extends prior Pareto horizontal-overflow + mobile tabs work). `agent-os/standards/index.yml` indexed.
 - **Tooling:** `frontend-review` skill references `scrollbar-overflow-patterns`; `create-agentos-standard` adds aliases **create-standard**, **createstandard**.

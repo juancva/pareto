@@ -70,7 +70,7 @@ const RAW_USER = {
   deactivated_at: null,
 };
 
-const RPC_RESPONSE = { users: [RAW_USER], total: 1, page: 1, pages: 1 };
+const RPC_RESPONSE = { data: [RAW_USER], total: 1, page: 1, page_size: 10, total_pages: 1 };
 
 // ─── useAdminUsers ────────────────────────────────────────────────────────────
 
@@ -117,7 +117,7 @@ describe("useAdminUsers", () => {
     });
   });
 
-  it("returns pagination fields (total, page, pages)", async () => {
+  it("returns pagination fields (total, page, pageSize, totalPages)", async () => {
     mockRpc.mockResolvedValue({ data: RPC_RESPONSE, error: null });
     const { Wrapper } = makeWrapper();
 
@@ -128,13 +128,17 @@ describe("useAdminUsers", () => {
       if (!result.current.isSuccess || d == null) return false;
       expect(d.total).toBe(1);
       expect(d.page).toBe(1);
-      expect(d.pages).toBe(1);
+      expect(d.pageSize).toBe(10);
+      expect(d.totalPages).toBe(1);
       return true;
     });
   });
 
   it("handles empty users array from RPC gracefully", async () => {
-    mockRpc.mockResolvedValue({ data: { users: null, total: 0, page: 1, pages: 0 }, error: null });
+    mockRpc.mockResolvedValue({
+      data: { data: null, total: 0, page: 1, page_size: 10, total_pages: 1 },
+      error: null,
+    });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useAdminUsers(ADMIN_PARAMS), { wrapper: Wrapper });

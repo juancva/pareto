@@ -61,7 +61,8 @@ const RAW_LOG_ENTRY = {
 
 const RPC_RESPONSE = {
   data: [RAW_LOG_ENTRY],
-  pagination: { hasMore: false, cursor: null },
+  has_more: false,
+  next_cursor: null,
 };
 
 // ─── useAdminAuditLogs ────────────────────────────────────────────────────────
@@ -149,10 +150,11 @@ describe("useAdminAuditLogs", () => {
     });
   });
 
-  it("includes pagination in the response", async () => {
+  it("includes flat pagination fields in the response", async () => {
     const withMore = {
       data: [RAW_LOG_ENTRY],
-      pagination: { hasMore: true, cursor: "next-cursor" },
+      has_more: true,
+      next_cursor: "next-cursor",
     };
     mockRpc.mockResolvedValue({ data: withMore, error: null });
     const { Wrapper } = makeWrapper();
@@ -162,15 +164,15 @@ describe("useAdminAuditLogs", () => {
     await waitFor(() => {
       const d = result.current.data;
       if (!result.current.isSuccess || d == null) return false;
-      expect(d.pagination.hasMore).toBe(true);
-      expect(d.pagination.cursor).toBe("next-cursor");
+      expect(d.hasMore).toBe(true);
+      expect(d.nextCursor).toBe("next-cursor");
       return true;
     });
   });
 
   it("handles empty data array gracefully", async () => {
     mockRpc.mockResolvedValue({
-      data: { data: null, pagination: { hasMore: false, cursor: null } },
+      data: { data: null, has_more: false, next_cursor: null },
       error: null,
     });
     const { Wrapper } = makeWrapper();
