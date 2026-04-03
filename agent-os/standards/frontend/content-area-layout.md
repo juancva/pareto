@@ -173,6 +173,45 @@ Skeleton layouts must **mirror the real component's spacing exactly**. Use the s
 
 **Key rule:** When creating a new skeleton, copy the layout classes from the real component. Skeletons should be visually indistinguishable from the loaded state in terms of spacing and structure.
 
+## 10. Data Table Cell Spacing
+
+Padding and height live on the HTML table elements (`<td>`, `<th>`, `<tr>`), not on inner wrapper divs. Inner divs handle only layout (flex, gap) of cell content (avatar + text, badge + label).
+
+### Row height
+
+All rows in a table share the same `min-height` to prevent jagged row heights when content varies (e.g., avatar+2-line rows vs plain-text rows).
+
+| Density       | Row min-height    | Use for                           |
+| ------------- | ----------------- | --------------------------------- |
+| Compact (sm)  | `min-h-10` (40px) | Dense data, log tables            |
+| Default (md)  | `min-h-13` (52px) | Admin tables with avatars, badges |
+| Spacious (lg) | `min-h-14` (56px) | Customer-facing, touch-heavy      |
+
+The project default is `min-h-13` (52px) on `TableRow`, matching Material Design 3's standard row height. This ensures "System" or plain-text rows align visually with avatar rows.
+
+### Cell padding
+
+| Element              | Classes     | Notes                                                                   |
+| -------------------- | ----------- | ----------------------------------------------------------------------- |
+| `TableHead` (`<th>`) | `h-10 px-2` | Fixed height header, no vertical padding needed                         |
+| `TableCell` (`<td>`) | `px-3 py-2` | 12px horizontal, 8px vertical. Matches `spacing-scale.md` compact tier. |
+| `TableRow` (`<tr>`)  | `min-h-13`  | Uniform min-height, no padding on row itself                            |
+
+### Inner cell content
+
+- Padding goes on `<td>`, never on inner wrapper divs
+- Inner divs use `flex items-center gap-3` for avatar+text cells
+- Badges provide their own internal padding (`px-2.5 py-0.5`); no extra cell padding for badge columns
+- `align-middle` on all `<td>` elements (shadcn default) keeps content vertically centered
+- `whitespace-nowrap` on `<td>` prevents text wrapping; combine with `min-w-0 truncate` on text spans for overflow
+
+### Anti-patterns
+
+- Setting `p-*` on an inner `<div>` inside a cell (double padding with `<td>` padding)
+- Different `py-*` values on cells in the same table (breaks row rhythm)
+- Using `h-*` (fixed height) instead of `min-h-*` on rows (prevents content from growing when needed)
+- Forgetting `min-h-*` on `<tr>`, causing rows to collapse to content height
+
 ## General Principle
 
 shadcn primitives have well-designed default spacing. This standard documents what those defaults ARE (so developers know) and only overrides when context demands different density (e.g., dialog forms use `gap-4` instead of `gap-6`). When in doubt, use the shadcn default.

@@ -130,7 +130,18 @@ Flag in new code:
 - `space-y-*` on a `<TabsContent>` when `flex flex-col gap-*` should be used (gap is preferred for composition wrappers)
 - A skeleton layout that uses different spacing classes than the component it mimics
 
-### 10. Sheet/Drawer content-fit
+### 10. Table cell and row spacing
+
+Flag in new code:
+
+- A `TableCell` or `<td>` with custom `p-*` or `py-*` that differs from the base `px-3 py-2` (breaks row rhythm across the table)
+- A `TableRow` or `<tr>` without `min-h-13` when the table contains mixed-content rows (avatar+text rows alongside plain-text rows)
+- Padding applied on an inner `<div>` inside a cell when the `<td>` already has `p-*` (double padding)
+- A `<td>` using fixed `h-*` instead of `min-h-*` on the row (prevents content from growing)
+
+Standard: `frontend/content-area-layout` Section 10.
+
+### 11. Sheet/Drawer content-fit
 
 Flag `<SheetContent side="right">` or `<SheetContent side="left">` when the children contain fewer than 3 distinct content sections (e.g., a form, a scrollable list, a detail grid) or no scrollable container. Sparse content in a full-height side sheet wastes viewport space.
 
