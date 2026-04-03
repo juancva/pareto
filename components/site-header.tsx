@@ -20,7 +20,7 @@ const ROUTE_LABELS: Record<string, string> = {
   account: "Account",
   admin: "Admin",
   [ADMIN_BREADCRUMB_SEGMENTS.users]: "Users",
-  [ADMIN_BREADCRUMB_SEGMENTS.auditLogs]: "Audit Logs",
+  [ADMIN_BREADCRUMB_SEGMENTS.auditLogs]: "Audit logs",
   [ADMIN_BREADCRUMB_SEGMENTS.settings]: "Settings",
 };
 

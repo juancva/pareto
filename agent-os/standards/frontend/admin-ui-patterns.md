@@ -19,16 +19,16 @@ Create a `getRoleBadgeVariant(role)` or `getStatusBadgeVariant(status)` helper i
 
 All destructive admin actions (deactivate user, change role, reset data) MUST use AlertDialog with:
 
-- **Title** describing the action (e.g., "Deactivate User")
+- **Title** describing the action (e.g., "Deactivate user")
 - **Description** including the user's email/name and consequences
 - **Cancel + Confirm buttons** (Confirm uses destructive variant)
 - **isPending state** on Confirm button showing "Processing..." text
 
 Never use `window.confirm()` or plain Dialog for destructive actions.
 
-## Audit Logs viewer
+## Audit logs viewer
 
-Screen label: **Audit Logs** (nav, `PageShell` `title`, metadata). List screens default to **plural** when they show rows from one table; **Audit Logs** is not a universal rule for every admin page (settings, dashboards, “User Management”, etc.). See `global/naming-conventions` → **UI copy (admin screens)** for defaults and exceptions. **Canonical pathnames:** `lib/routes.ts` (`ADMIN_ROUTES`, `PORTAL_ROUTES`); use them for sidebar URLs and any `router.push` to admin/portal pages.
+Screen label: **Audit logs** (nav, `PageShell` `title`, metadata), in **sentence case** per `frontend/ui-text-capitalization`. List screens default to **plural** when they show rows from one table; **Audit logs** is not a universal rule for every admin page (settings, dashboards, “User management”, etc.). See `global/naming-conventions` → **UI copy (admin screens)** for defaults and exceptions. **Canonical pathnames:** `lib/routes.ts` (`ADMIN_ROUTES`, `PORTAL_ROUTES`); use them for sidebar URLs and any `router.push` to admin/portal pages.
 
 - **Cursor pagination** (never offset) for append-only tables
 - **Filter bar** with nuqs URL state for filter params (**`page-size`** is omitted while rows-per-page UI is off; see `docs/architecture/patterns/admin-table-pagination.md`)
@@ -129,7 +129,7 @@ Shared markup lives in `components/data-table/table-pagination-shared.tsx` (not 
 ### Rows per page UI and fixed page size (Blueprint)
 
 - **`SHOW_ADMIN_ROWS_PER_PAGE_SELECT`** (`table-pagination-shared.tsx`): when **`false`**, `RowsPerPageSelect` renders nothing; pagination logic and RPCs still use **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)**. Repo search: **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`** (comment anchor).
-- When the selector is **`false`**, use **`FIXED_ADMIN_TABLE_PAGE_SIZE`** for RPCs. When **`true`**, keep **`page-size`** in nuqs for **Users** and **Audit Logs** so the URL matches the fetch.
+- When the selector is **`false`**, use **`FIXED_ADMIN_TABLE_PAGE_SIZE`** for RPCs. When **`true`**, keep **`page-size`** in nuqs for **Users** and **Audit logs** so the URL matches the fetch.
 - When you set **`SHOW_ADMIN_ROWS_PER_PAGE_SELECT`** to **`true`**, pass **`pageSize` + `onPageSizeChange`** into **`CursorPagination`**, and align **`DataTable`** initial **`pageSize`** (and **`paginationSeed`**) with your default.
 
 When the selector is on, it stays **`hidden` below `lg`** (1024px) as before.

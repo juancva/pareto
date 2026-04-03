@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ForgotPasswordForm } from "@/components/forgot-password-form";
 import { AuthFormSkeleton } from "@/components/auth-form-skeleton";
 
-export const metadata: Metadata = { title: "Forgot Password" };
+export const metadata: Metadata = { title: "Forgot password" };
 
 export default function Page() {
   return (

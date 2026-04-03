@@ -58,7 +58,7 @@ const { data, fetchNextPage, hasNextPage } = useInfiniteQuery({
 
 ## Rules
 
-- Default page size: 20 (configurable) for **generic** app tables; **Blueprint admin** Users + Audit Logs use **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)** while rows-per-page UI is hidden (`docs/architecture/patterns/admin-table-pagination.md`).
+- Default page size: 20 (configurable) for **generic** app tables; **Blueprint admin** Users + Audit logs use **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)** while rows-per-page UI is hidden (`docs/architecture/patterns/admin-table-pagination.md`).
 - Offset list RPCs must return **`total`**, **`page`**, **`page_size`**, **`total_pages`** at the **root** next to **`data`** (flat, Stripe-style, snake_case); hooks map to camelCase for React (see `supabase/response-envelope`)
 - Never use `.limit(10000)` as a workaround
 - Page number in URL searchParams for shareability — see `state-management` for URL state patterns

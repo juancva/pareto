@@ -62,22 +62,22 @@ interface PermissionCell {
 const ROLES = ["Admin", "Member", "Viewer"] as const;
 
 const PERMISSIONS: Record<string, Record<(typeof ROLES)[number], PermissionCell>> = {
-  "User Management": {
+  "User management": {
     Admin: { level: "full", description: "Create, edit, deactivate, and assign roles" },
     Member: { level: "read", description: "View user list and profiles" },
     Viewer: { level: "read", description: "View user list only" },
   },
-  "Audit Logs": {
+  "Audit logs": {
     Admin: { level: "full", description: "View and export all audit entries" },
     Member: { level: "read", description: "View own audit entries" },
     Viewer: { level: "none", description: "No access" },
   },
-  "App Settings": {
+  "App settings": {
     Admin: { level: "full", description: "View and modify all settings" },
     Member: { level: "none", description: "No access" },
     Viewer: { level: "none", description: "No access" },
   },
-  "Content Management": {
+  "Content management": {
     Admin: { level: "full", description: "Create, edit, publish, and delete content" },
     Member: { level: "full", description: "Create and edit own content" },
     Viewer: { level: "read", description: "View published content only" },
@@ -156,13 +156,13 @@ export function AdminSettingsTabs() {
           General
         </TabsTrigger>
         <TabsTrigger className="flex-none" value="auth-security">
-          Auth & Security
+          Auth & security
         </TabsTrigger>
         <TabsTrigger className="flex-none" value="notifications">
           Notifications
         </TabsTrigger>
         <TabsTrigger className="flex-none" value="roles-permissions">
-          Roles & Permissions
+          Roles & permissions
         </TabsTrigger>
       </TabsList>
 

@@ -300,28 +300,28 @@ describe("users columns", () => {
 const EXPECTED_ROLES = ["Admin", "Member", "Viewer"] as const;
 
 const EXPECTED_PERMISSION_KEYS = [
-  "User Management",
-  "Audit Logs",
-  "App Settings",
-  "Content Management",
+  "User management",
+  "Audit logs",
+  "App settings",
+  "Content management",
   "Billing",
 ] as const;
 
 // Expected Admin column levels (Admin has the most access — critical to lock)
 const EXPECTED_ADMIN_LEVELS: Record<string, "full" | "read" | "none"> = {
-  "User Management": "full",
-  "Audit Logs": "full",
-  "App Settings": "full",
-  "Content Management": "full",
+  "User management": "full",
+  "Audit logs": "full",
+  "App settings": "full",
+  "Content management": "full",
   Billing: "full",
 };
 
 // Expected Viewer levels (most restrictive — second most critical)
 const EXPECTED_VIEWER_LEVELS: Record<string, "full" | "read" | "none"> = {
-  "User Management": "read",
-  "Audit Logs": "none",
-  "App Settings": "none",
-  "Content Management": "read",
+  "User management": "read",
+  "Audit logs": "none",
+  "App settings": "none",
+  "Content management": "read",
   Billing: "none",
 };
 
@@ -346,12 +346,12 @@ describe("PERMISSIONS matrix structure", () => {
     }
   });
 
-  it("Viewer has 'none' access to Audit Logs (security boundary)", () => {
-    expect(EXPECTED_VIEWER_LEVELS["Audit Logs"]).toBe("none");
+  it("Viewer has 'none' access to Audit logs (security boundary)", () => {
+    expect(EXPECTED_VIEWER_LEVELS["Audit logs"]).toBe("none");
   });
 
-  it("Viewer has 'none' access to App Settings (security boundary)", () => {
-    expect(EXPECTED_VIEWER_LEVELS["App Settings"]).toBe("none");
+  it("Viewer has 'none' access to App settings (security boundary)", () => {
+    expect(EXPECTED_VIEWER_LEVELS["App settings"]).toBe("none");
   });
 
   it("Viewer has 'none' access to Billing (security boundary)", () => {

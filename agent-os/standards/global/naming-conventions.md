@@ -29,14 +29,16 @@ Consistency > personal preference.
 
 ## UI copy (admin screens)
 
-**Default for list/table screens:** align **nav**, **page `<h1>`** (`PageShell` `title`), **`metadata.title`**, and **`kebab-case` route segments** with the underlying collection when it reads naturally (e.g. `audit_logs` → **`/admin/audit-logs`** + title **Audit Logs**; users → **`/admin/users`**). Prefer **plural segments** for plural table names so URLs match the mental model.
+**Capitalization** is owned by **`frontend/ui-text-capitalization`**. Blueprint default is **sentence case** for nav, `h1`, `metadata.title`, and buttons (e.g. **Audit logs**, **App settings**), not Title Case.
+
+**Default for list/table screens:** align **nav**, **page `<h1>`** (`PageShell` `title`), **`metadata.title`**, and **`kebab-case` route segments** with the underlying collection when it reads naturally (e.g. `audit_logs` → **`/admin/audit-logs`** + title **Audit logs**; users → **`/admin/users`** + title **Users**). Prefer **plural segments** for plural table names so URLs match the mental model.
 
 **Do not force plural** when it reads wrong or the screen is not “a list of entities”:
 
 | Situation                                                   | Prefer                  | Example                                               |
 | ----------------------------------------------------------- | ----------------------- | ----------------------------------------------------- |
-| Section is a **workflow or capability**, not a row type     | Natural phrase          | **User Management** (not “Users Management”)          |
-| **Uncountable / settings-style** area                       | Established label       | **App Settings**, **Billing** (avoid awkward plurals) |
+| Section is a **workflow or capability**, not a row type     | Natural phrase          | **User management** (not “Users management”)          |
+| **Uncountable / settings-style** area                       | Established label       | **App settings**, **Billing** (avoid awkward plurals) |
 | **Single object or dashboard** (no data grid of one entity) | Singular or domain term | **Account**, **Overview**, **Dashboard**              |
 | **Single-record** sheet or modal                            | Singular / “… entry”    | **Audit log entry**                                   |
 | **Fixed English idiom** or product name                     | What sounds native      | Prefer clarity over mechanical plural                 |

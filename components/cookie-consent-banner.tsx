@@ -56,7 +56,7 @@ export function CookieConsentBanner() {
               href="/legal/privacy"
               className="text-primary hover:text-primary/80 underline underline-offset-4"
             >
-              Privacy Policy
+              Privacy policy
             </Link>
           </p>
           <div className="flex shrink-0 gap-2">

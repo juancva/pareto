@@ -26,8 +26,8 @@ const mainItems = [{ title: "Dashboard", url: PORTAL_ROUTES.dashboard, icon: Hom
 
 const adminItems = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
-  { title: "Audit Logs", url: ADMIN_ROUTES.auditLogs, icon: ScrollTextIcon },
-  { title: "App Settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
+  { title: "Audit logs", url: ADMIN_ROUTES.auditLogs, icon: ScrollTextIcon },
+  { title: "App settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
 ];
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {

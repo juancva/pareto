@@ -93,7 +93,7 @@ export function PasswordResetEmail({
             a new one.
           </Text>
           <Button href={resetUrl} style={button}>
-            Reset Password
+            Reset password
           </Button>
           <Text style={paragraph}>
             This link expires in {expiresInMinutes} minutes. If you did not request a password

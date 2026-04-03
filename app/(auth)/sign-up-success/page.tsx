@@ -3,14 +3,14 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
-export const metadata: Metadata = { title: "Account Created" };
+export const metadata: Metadata = { title: "Account created" };
 
 export default function Page() {
   return (
     <div className="flex min-h-svh items-center justify-center p-6 md:p-10">
       <div className="w-full max-w-sm">
         <div className="flex flex-col gap-6">
-          <h1 className="sr-only">Account Created</h1>
+          <h1 className="sr-only">Account created</h1>
           <Card>
             <CardHeader>
               <CardTitle className="text-2xl">You&apos;re in!</CardTitle>

@@ -4,7 +4,7 @@ import { SignUpForm } from "@/components/sign-up-form";
 import { AuthFormSkeleton } from "@/components/auth-form-skeleton";
 import { AuthSplitLayout } from "@/components/auth-split-layout";
 
-export const metadata: Metadata = { title: "Sign Up" };
+export const metadata: Metadata = { title: "Sign up" };
 
 export default function Page() {
   return (

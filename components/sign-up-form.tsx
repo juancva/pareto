@@ -188,7 +188,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
               name="confirmPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Confirm Password</FormLabel>
+                  <FormLabel>Confirm password</FormLabel>
                   <FormControl>
                     <PasswordInput autoComplete="new-password" {...field} />
                   </FormControl>
@@ -218,7 +218,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Terms of Service
+                      Terms of service
                     </Link>{" "}
                     and{" "}
                     <Link
@@ -227,13 +227,13 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Privacy Policy
+                      Privacy policy
                     </Link>
                   </label>
                 </div>
                 {termsError && (
                   <p id="terms-error" role="alert" className="text-destructive text-sm font-medium">
-                    You must accept the Terms of Service and Privacy Policy to continue.
+                    You must accept the terms of service and privacy policy to continue.
                   </p>
                 )}
               </div>

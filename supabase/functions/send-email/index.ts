@@ -240,7 +240,7 @@ function passwordResetHtml(props: Record<string, unknown>): string {
   return baseLayout(`
 <h1 style="font-size:24px;font-weight:bold;color:#1a1a1a;margin:0 0 16px;">Reset Your Password</h1>
 <p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">We received a request to reset your ${appName} password. Click the button below to choose a new one.</p>
-${buttonHtml(resetUrl, "Reset Password")}
+${buttonHtml(resetUrl, "Reset password")}
 <p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">This link expires in ${minutes} minutes. If you did not request a password reset, you can safely ignore this email.</p>
 <hr style="border-color:#e6e6e6;margin:24px 0;">
 <p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If the button does not work, copy and paste this URL into your browser: ${resetUrl}</p>

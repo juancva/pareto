@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy",
+  title: "Privacy policy",
   description: "How we collect, use, and protect your data.",
   alternates: {
     canonical: "/legal/privacy",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function PrivacyPolicyPage() {
   return (
     <>
-      <h1>Privacy Policy</h1>
+      <h1>Privacy policy</h1>
       <p className="text-muted-foreground text-sm">Last updated: January 1, 2026</p>
       <p>
         This is a placeholder privacy policy for your application. Replace this content with your
@@ -19,7 +19,7 @@ export default function PrivacyPolicyPage() {
         project.
       </p>
 
-      <h2>1. Information We Collect</h2>
+      <h2>1. Information we collect</h2>
       <p>
         We collect information you provide directly, such as your name, email address, and account
         details when you register or update your profile. We also collect usage data automatically,
@@ -27,14 +27,14 @@ export default function PrivacyPolicyPage() {
         service.
       </p>
 
-      <h2>2. How We Use Your Information</h2>
+      <h2>2. How we use your information</h2>
       <p>
         Your information is used to provide and maintain the service, authenticate your identity,
         send transactional notifications (such as password resets), and improve the user experience.
         We do not sell your personal data to third parties.
       </p>
 
-      <h2>3. Cookies and Analytics</h2>
+      <h2>3. Cookies and analytics</h2>
       <p>
         This application may use cookies and similar technologies for authentication, preferences,
         and analytics. Analytics cookies are only activated with your consent via the cookie banner.
@@ -42,14 +42,14 @@ export default function PrivacyPolicyPage() {
         for this domain, which will prompt the consent banner to reappear on your next visit.
       </p>
 
-      <h2>4. Data Retention</h2>
+      <h2>4. Data retention</h2>
       <p>
         We retain your data for as long as your account is active or as needed to provide the
         service. When you delete your account, we remove your personal data within 30 days, except
         where retention is required to comply with legal obligations or resolve disputes.
       </p>
 
-      <h2>5. Third-Party Services</h2>
+      <h2>5. Third-party services</h2>
       <p>
         This application may integrate with third-party services for functionality such as payment
         processing, email delivery, and analytics. These services have their own privacy policies,
@@ -57,7 +57,7 @@ export default function PrivacyPolicyPage() {
         integration to function.
       </p>
 
-      <h2>6. Your Rights</h2>
+      <h2>6. Your rights</h2>
       <p>
         Depending on your location, you may have the following rights regarding your personal data:
       </p>
@@ -71,11 +71,11 @@ export default function PrivacyPolicyPage() {
         information.
       </p>
       <p>
-        To exercise any of these rights, contact us using the information in the Contact Us section
+        To exercise any of these rights, contact us using the information in the Contact us section
         below. We will respond to your request within the timeframe required by applicable law.
       </p>
 
-      <h2>7. Contact Us</h2>
+      <h2>7. Contact us</h2>
       <p>
         If you have questions about this privacy policy or wish to exercise your data rights, please
         contact us at: <span className="text-muted-foreground">[your-email@example.com]</span>.
