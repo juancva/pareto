@@ -73,10 +73,10 @@ A consistent, theme-aware design system out of the box.
 Tests that actually run, not just a testing framework installed.
 
 - **Vitest + React Testing Library** configured and passing
-- **30+ tests across 6 suites:** auth guards (JWT validation, deactivation checks), OAuth callback flow, logging functions, avatar storage operations, utility functions (100% branch coverage), RPC calls
+- **399 tests across 30 files:** auth (guards, password, redirects, server actions, callback/confirm, logout), admin (RPCs, hooks, pagination), consent, email, error mapping, hooks (profile, settings, overflow), logging, notifications, observability, RPCs, storage, utilities, data-table
 - **Test patterns** ready to extend as you add features
 
-### 14 Database Functions (RPCs)
+### 27 Database Functions (RPCs)
 
 A ready-to-use API layer between your app and the database.
 
@@ -92,7 +92,7 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 
 - **`docs/index.yml`** serves as a master manifest. AI tools and developers check it first to find any document.
 - **Technical inventory** registers every component, hook, endpoint, and database function. Check it before creating something new to avoid duplication.
-- **95+ coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations). These are enforced during code review.
+- **157 coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations). These are enforced during code review.
 - **Feature docs, domain rules, and operations SOPs** for onboarding and maintenance.
 
 > For the complete inventory of every capability, pattern, and tool included, see [Template Capabilities](docs/product/template-capabilities.md).
@@ -105,10 +105,10 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 | Multi-tenant          | Retrofit later            | Not included     | Ready from day one (9 tables, RLS)               |
 | Role system           | Build it                  | Not included     | Two-tier (app + org level)                       |
 | Observability         | Set up yourself           | Not included     | Centralized layer + 4-table logging              |
-| Security hardening    | Hope you catch everything | Basic            | 20+ fixes applied, documented in ADRs            |
-| Design system         | Install + configure       | Minimal          | 28 components, dark mode, semantic tokens        |
-| Testing               | Set up yourself           | Not included     | 30+ tests running, patterns ready                |
-| Documentation         | Write from scratch        | README only      | DAC system + 95+ standards                       |
+| Security hardening    | Hope you catch everything | Basic            | 20+ fixes applied, documented in 54 ADRs         |
+| Design system         | Install + configure       | Minimal          | 40 components, dark mode, semantic tokens        |
+| Testing               | Set up yourself           | Not included     | 399 tests running, patterns ready                |
+| Documentation         | Write from scratch        | README only      | DAC system + 157 standards                       |
 | Error handling        | Build it                  | Raw SDK errors   | User-friendly messages + reporting               |
 | Database triggers     | Write yourself            | Not included     | Audit, auto-create profile/org, field protection |
 | Avatar upload         | Build the flow            | Not included     | Storage + WebP compression + RLS                 |
@@ -178,7 +178,7 @@ components/
   account/        # Account page sections (profile, email, password, sessions)
 
 supabase/
-  migrations/     # 14 SQL migration files (schema, RLS, RPCs, triggers)
+  migrations/     # 42 SQL migration files (schema, RLS, RPCs, triggers)
   config.toml     # Auth config, rate limits, password rules
   seed.sql        # Idempotent seed data
 
@@ -186,13 +186,13 @@ docs/             # DAC documentation system
   index.yml       # Master manifest
   architecture/   # Technical inventory, diagrams
   product/        # App snapshot, roadmap
-  decisions/      # Architecture Decision Records (20 ADRs)
+  decisions/      # Architecture Decision Records (54 ADRs)
 
 agent-os/
-  standards/      # 95+ coding standards (database, frontend, global, etc.)
+  standards/      # 157 coding standards (database, frontend, global, etc.)
 
 tests/
-  unit/           # 6 test suites, 30+ tests
+  unit/           # 30 test files, 399 tests
 ```
 
 ## Current State & Roadmap

@@ -50,12 +50,13 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 
 ## Unit Tests (P2 — Utilities)
 
-| Test File                 | What It Tests                                                                                                                                                                   | Priority | Status | File                                           |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ---------------------------------------------- |
-| `initials.test.ts`        | `getInitials()` 5-level fallback cascade — first+last, first-only 2 chars, first-only 1 char, last-only, email fallback, undefined/"U" fallback; 13 tests, 100% branch coverage | P2       | pass   | `tests/unit/utils/initials.test.ts`            |
-| `audit-constants.test.ts` | `AUDIT_ACTIONS` + `ENTITY_TYPES` — exported keys, value format (UPPER_SNAKE), type assignability; 15 tests                                                                      | P2       | pass   | `tests/unit/audit/audit-constants.test.ts`     |
-| `environment.test.ts`     | `getEnvironment()` detection + `isObservabilityEnabled()` gating — env var presence, localhost detection; 6 tests                                                               | P2       | pass   | `tests/unit/observability/environment.test.ts` |
-| `cn.test.ts`              | `cn()` utility — class merging via clsx + tailwind-merge, conflict resolution; 9 tests                                                                                          | P2       | pass   | `tests/unit/utils/cn.test.ts`                  |
+| Test File                  | What It Tests                                                                                                                                                                                     | Priority | Status | File                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ---------------------------------------------------- |
+| `initials.test.ts`         | `getInitials()` 5-level fallback cascade — first+last, first-only 2 chars, first-only 1 char, last-only, email fallback, undefined/"U" fallback; 13 tests, 100% branch coverage                   | P2       | pass   | `tests/unit/utils/initials.test.ts`                  |
+| `audit-constants.test.ts`  | `AUDIT_ACTIONS` + `ENTITY_TYPES` — exported keys, value format (UPPER_SNAKE), type assignability; 15 tests                                                                                        | P2       | pass   | `tests/unit/audit/audit-constants.test.ts`           |
+| `environment.test.ts`      | `getEnvironment()` detection + `isObservabilityEnabled()` gating — env var presence, localhost detection; 6 tests                                                                                 | P2       | pass   | `tests/unit/observability/environment.test.ts`       |
+| `cn.test.ts`               | `cn()` utility — class merging via clsx + tailwind-merge, conflict resolution; 9 tests                                                                                                            | P2       | pass   | `tests/unit/utils/cn.test.ts`                        |
+| `pagination-pages.test.ts` | `getOffsetPaginationItems` — edge cases (0/1/small pageCount), last-page suppression, compact rail in middle of large set, near-end inclusion, cursor virtual pages, custom siblingCount; 8 tests | P1       | pass   | `tests/unit/lib/data-table/pagination-pages.test.ts` |
 
 ## E2E Tests
 
