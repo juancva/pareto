@@ -12,6 +12,22 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- **`content-area-layout` standard** (`agent-os/standards/frontend/content-area-layout.md`): 10-section reference covering composition principles, tab panel anatomy, form anatomy, Card ownership, content density zones, overlay containers (Dialog/Sheet/Drawer), description rows, feedback containers, navigation menus, loading skeletons, and data table cell spacing (`min-h-13` rows, `px-3 py-2` cells). Design-system-enforcement Checks 9 (form/content spacing) and 10 (table cell/row spacing) reference this standard.
+- **Design-system-enforcement Checks 11 and 12:** Check 11 flags sparse Sheet content (right/left side sheets with fewer than 3 distinct sections or no scrollable container); Check 12 flags `bg-black/30` or lower backdrop opacity on Sheet/Drawer overlays (correct threshold `bg-black/50`). References `modal-sheet-drawer-patterns` standard.
+- **Design-system-enforcement Check 13:** Flags `flex items-center` on Sheet/Drawer description rows (label+value) where the value may wrap; fix: `items-start` + `pt-0.5` on label + `min-w-0 flex-1` on value. Codifies `content-area-layout` Section 6.
+
+### Changed
+
+- **Table row height and cell padding:** `TableRow` defaults to `min-h-13` (52px) for uniform row height across mixed-content rows (avatar+text alongside plain-text). `TableCell` defaults to `px-3 py-2`. Both values align with `content-area-layout` Section 10 and `spacing-scale` compact tier. `DataTable`, `DataTableSkeleton`, and admin settings roles matrix updated to match.
+- **Tabs gap migration:** `account-tabs`, `admin-settings-tabs`, and `files-tab` (where applicable) migrated from `space-y-*` to `flex flex-col gap-*` for tab content composition. Aligns with `content-area-layout` Section 2 (gap over space-y) and design-system-enforcement Check 9.
+- **Admin audit log detail panel:** migrated from bottom `Drawer` to right-side `Sheet` (`SheetContent side="right"`, `sm:max-w-lg`). Preserves page context on desktop; Sheet is the correct overlay for sidebar-based admin layouts per `modal-sheet-drawer-patterns`. Detail rows use `items-start` + `pt-0.5` label alignment per `content-area-layout` Section 6.
+
+### Fixed
+
+- **Audit log detail Sheet label alignment:** label + value rows now use `items-start` / `pt-0.5` / `min-w-0 flex-1` so wrapped timestamps, entity text, and Before/After JSON blocks align correctly; user email on its own line; JSON blocks share `bg-muted`. Prevents floating label bug on multiline values.
+
+### Added
+
 - **Data table interactivity standard:** `frontend/data-table-interactivity` covering search (descriptive placeholder, X clear, Escape, Pareto columns), column header sort (DataTableColumnHeader, CASE/WHEN RPC), structured filters, context-aware empty states, and ARIA live regions. Enforced via `frontend-review`, `code-review`, and `check-what-needs-updating` skills.
 - **Shared components:** `DataTableColumnHeader` (sortable column headers with chevron indicators) and `SearchInput` (debounced search with clear button and Escape handler) in `components/data-table/`.
 - **Admin users sort:** column header sorting on User, Role, Status, Joined columns; `get_admin_users` RPC now accepts `p_sort_by`/`p_sort_dir` with CASE/WHEN injection prevention; pg_trgm GIN indexes on `profiles(first_name, last_name, email)`.
