@@ -162,6 +162,8 @@ Supabase patterns imported from medprosshare (production marketplace). Verify wi
 
 After code changes: `/update-docs`. Feature complete: `/ship-feature` (also updates `template-capabilities.md`). Decision made: `/record-decision`. Never re-debate recorded ADRs.
 
+**`MEMORY.md` (repo root):** Short reminders for AI, including that `/thread-end` and `/session-end` only point to `/update-docs` for doc depth; `/update-docs` Phase 5.7 must still cover `docs/product/template-capabilities.md` and root `README.md` fork narrative, not inventory counts alone.
+
 ## Planning Pipeline
 
 Full pipeline and decision tree in global CLAUDE.md. Docs: `~/.claude/docs/planning-pipeline.md`, `~/.claude/docs/ai-build-loop.md`.

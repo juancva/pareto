@@ -12,6 +12,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Changed
 
+- **Docs:** `template-capabilities.md` adds **How to read this document** (macro P0/P1/P2, stack-layer index, link to per-RPC tiers). `db-functions.md` regroups RPCs into **Tier P0 / Tier P1 / Tier P2**, fixes RLS helper table markup, and moves trigger-only `broadcast_app_settings_change` reference to `triggers.md` only. `app-snapshot.md` RPC and Vitest counts aligned with inventory.
+- **Standards:** New `scrollbar-overflow-patterns.md` (levels A/B/C, chrome vs data, optional measured table hint). `navigation-patterns` and `responsive-design-patterns` tab-strip recipes now include **`no-scrollbar`** and **`overflow-y-hidden`** (extends prior Pareto horizontal-overflow + mobile tabs work). `agent-os/standards/index.yml` indexed.
+- **Tooling:** `frontend-review` skill references `scrollbar-overflow-patterns`; `create-agentos-standard` adds aliases **create-standard**, **createstandard**.
+
 - **Route SSoT:** `lib/routes.ts` exports **`ADMIN_ROUTES`**, **`PORTAL_ROUTES`**, **`ADMIN_BREADCRUMB_SEGMENTS`**; consumed by `app-sidebar`, `site-header`, `next.config` redirects, and **`DEFAULT_AUTHENTICATED_ROUTE`** (`lib/auth/redirect.ts` → `PORTAL_ROUTES.dashboard`). Documented in `agent-os/standards/global/naming-conventions.md` and technical inventory `utilities.md`.
 - Admin audit viewer URL: canonical path **`/admin/audit-logs`** (folder `app/(app)/admin/audit-logs/`); **`/admin/audit-log`** and **`/admin/audit-log/`** → **`/admin/audit-logs`** permanent redirects in `next.config.ts`. Sidebar, breadcrumbs (`audit-logs` segment), and column imports updated.
 - Admin **Audit Logs** screen: nav, page title, metadata, site header breadcrumb, and Roles matrix row label use **Audit Logs** (plural), aligned with `audit_logs`. Documented in `agent-os/standards/global/naming-conventions.md` (UI copy, admin list screens) and `admin-ui-patterns.md`. Detail sheet title: **Audit log entry** (single row).
@@ -33,6 +37,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - OTP token sanitized in `app/(auth)/confirm/route.ts` log output: token is now masked before logging to prevent accidental token leakage in server logs.
 
 ### Fixed
+
+- **Admin Settings** (`/admin/settings`): `TabsList` adds **`no-scrollbar`** and **`overflow-y-hidden`** so the horizontal tab strip scrolls without a native scrollbar track (wheel/trackpad/touch unchanged).
+- **Admin Settings** (`/admin/settings`): prevent document horizontal scroll on narrow viewports by making the tab list scroll internally (`Tabs` `min-w-0 w-full`, `TabsList` `max-w-full overflow-x-auto`) and by stacking label/control rows on small screens with `min-w-0` on copy blocks.
+- **Admin Settings** tabs: `TabsList` uses **`justify-start`** (shadcn default `justify-center` centered overflow content and hid **General** off the left); each **`TabsTrigger`** uses **`flex-none`** so default `flex-1` does not break scroll. Standards (`responsive-design-patterns`, `navigation-patterns`) and global UI skills updated to match.
 
 - Admin table pagination: rows-per-page **hidden below `lg`** (tablet + sidebar relief); Users **Joined** column **`hideBelowLg`**; pagination nav `min-w-0` / flex fixes; chevron SVGs `block` for optical centering. `DataTable` column `meta` supports `hideBelowLg`; empty-state `colSpan` uses visible leaf columns.
 - `CookieConsentBanner`: added `pointer-events-none` to non-interactive wrapper elements to prevent invisible click traps blocking the page content behind the banner.

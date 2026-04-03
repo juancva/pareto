@@ -29,6 +29,38 @@ AI tools: use the `verification` paths in frontmatter to programmatically verify
 
 ---
 
+## How to read this document
+
+Sections **1–25** below are ordered by **product value** (what the template delivers), not by priority or by stack layer.
+
+### Priority tiers (macro)
+
+Use these when scoping a **fork** or **MVP**. They name **capability areas**, not individual files or RPCs.
+
+| Tier   | Meaning                                                                                                                                                                             |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **P0** | Without this, the template is not a coherent authenticated multi-tenant app with safe data access and baseline observability. Do not remove unless you replace the whole subsystem. |
+| **P1** | Shipped product surfaces many apps use (admin, notifications, email pipeline, storage uploads). Remove only if the fork explicitly drops that product area.                         |
+| **P2** | Tooling, documentation depth, or optional integrator context. Valuable for DX; safe to trim in a minimal fork.                                                                      |
+
+**Per-RPC and per-trigger priority** lives in the technical inventory (for example tier blocks in [`db-functions.md`](../architecture/technical-inventory/db-functions.md)). This file does not duplicate that list.
+
+### Stack layer × tier (index)
+
+| Layer                | Tier | Sections (see below)                                                       | Drill-down                                                                                                                                                                                                 |
+| -------------------- | ---- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Database**         | P0   | 2, 3 (tenancy, RLS, triggers, Tier P0 RPC families)                        | [`db-functions.md`](../architecture/technical-inventory/db-functions.md), [`triggers.md`](../architecture/technical-inventory/triggers.md), [`supabase-foundation.md`](../database/supabase-foundation.md) |
+| **Database**         | P1   | 3 (Tier P1 RPCs), 4 (storage tables and RLS)                               | Same paths                                                                                                                                                                                                 |
+| **Backend / API**    | P0   | 1 (session, guards), 8 (logging contract)                                  | `lib/logging/`, `proxy.ts`                                                                                                                                                                                 |
+| **Backend / API**    | P1   | 5 (email Edge Function), 6 (notification server path)                      | [`edge-functions.md`](../architecture/technical-inventory/edge-functions.md)                                                                                                                               |
+| **Frontend**         | P0   | 1 (auth and account UI), 10 (app shell, design system)                     | [`routes.md`](../architecture/technical-inventory/routes.md), [`components.md`](../architecture/technical-inventory/components.md)                                                                         |
+| **Frontend**         | P1   | 7 (admin), 4 (upload UI), 6 (notification bell UI)                         | Same                                                                                                                                                                                                       |
+| **Docs / standards** | P1   | 13 (DAC), 14 (agent-os)                                                    | [`index.yml`](../index.yml), `agent-os/standards/`                                                                                                                                                         |
+| **DX / tooling**     | P1   | 11 (tests), 12 (scripts, types)                                            | `package.json`, `vitest.config.ts`                                                                                                                                                                         |
+| **DX / tooling**     | P2   | 15 (AI ecosystem), 25 (monitoring standards without shipped `/api/health`) | Local machine setup                                                                                                                                                                                        |
+
+---
+
 ## 1. Authentication & Account Management
 
 Complete auth flows, not just a login form.
@@ -71,7 +103,7 @@ Production-grade database setup.
 - **Extensions:** `pg_trgm` (fuzzy search), `pg_stat_statements` (query monitoring), `index_advisor` + `hypopg` (index recommendations, guarded for local dev)
 - **Audit fields on all tables:** `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` (exception: append-only logging tables)
 - **Trigger functions (6 shipped):** `set_updated_at()`, `set_audit_user()`, `auto_create_profile()`, `protect_profile_fields()`, `broadcast_app_settings_change()`, `set_notifications_updated_at()`
-- **26 RPC functions:** profile CRUD, org management, role update, app settings CRUD, 4 logging RPCs, 2 consent RPCs, 5 admin RPCs, 5 notification RPCs (`get_my_notifications`, `mark_notification_read`, `mark_all_notifications_read`, `get_unread_notification_count`, `create_notification`), `log_email` — all with `SET search_path` injection prevention
+- **27 RPC functions** (16 Tier P0 + 11 Tier P1 in inventory; see [`db-functions.md`](../architecture/technical-inventory/db-functions.md)): profile CRUD, org management, org role update, app settings CRUD, four service_role logging RPCs, two consent RPCs, admin user/audit/role RPCs, five user notification RPCs plus `create_notification` (service_role), `log_email` — all with `SET search_path` injection prevention
 - **3 RLS helper functions:** `get_my_organization_id()`, `is_admin()`, `is_org_admin()`
 - **Primary key strategy:** UUID by default, bigint GENERATED ALWAYS AS IDENTITY only for internal append-only tables
 - **Soft deletes by default:** `deleted_at` timestamp, filtered in queries and RLS
@@ -127,7 +159,7 @@ Platform administration built in, not bolted on.
 
 - **User management** (`/admin/users`): paginated user list with search, role filter, status filter; assign `app_role` (admin/standard); activate/deactivate accounts with confirmation dialogs; real-time audit logging on every action
 - **Audit Logs viewer** (`/admin/audit-logs`; `/admin/audit-log` redirects): cursor-paginated log viewer with keyset pagination on `(created_at DESC, id DESC)`; 5 filter dimensions (user, action, entity type, date range); Sheet detail panel displaying before/after JSON data snapshots
-- **Admin settings** (`/admin/settings`): 4-tab settings interface (General + Danger Zone, Auth & Security, System Notifications, Roles & Permissions read-only)
+- **Admin settings** (`/admin/settings`): 4-tab settings interface (General + Danger Zone, Auth & Security, System Notifications, Roles & Permissions read-only); tabs sync to **`?tab=`** via nuqs; tab strip is **narrow-viewport-safe** (start-aligned, internally scrollable when labels overflow, no document-level horizontal scroll). Patterns documented in agent-os **`responsive-design-patterns`** (horizontal overflow prevention) and **`navigation-patterns`** (mobile tab strip).
 - **`/admin` redirect:** permanent 308 redirect to `/admin/users` via `next.config.ts`
 - **Role-gated access:** all `/admin/*` routes enforced by `requireRole("admin")` guard in layout; non-admin users receive a 403/redirect
 - **Admin hooks:** `useAdminUsers` (query), `useUpdateUserRole` (mutation), `useDeactivateUser` (mutation), `useReactivateUser` (mutation), `useAdminAuditLogs` (cursor-paginated query) — all with `adminKeys` query key factory
@@ -181,20 +213,21 @@ Consistent, theme-aware design system.
 - **Semantic design tokens only:** `bg-background`, `text-foreground`, `border-border`. No hardcoded colors anywhere
 - **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; customization lives in `globals.css` via `@theme inline {}`)
 - **System-aware dark mode** via `next-themes` with `defaultTheme="system"`
+- **Authenticated app shell (`(app)` layout):** `SidebarProvider` + collapsible `AppSidebar` (portal + admin nav, role-gated) + `SidebarInset` + `SiteHeader` with breadcrumbs. On small viewports the global sidebar uses a Sheet; in-sidebar `Link` navigation calls `setOpenMobile(false)` so the overlay closes after the user selects a route (agent-os `navigation-patterns`).
 - **Blueprint-built components:**
   - `UserAvatar`: Radix Avatar with 5-level initials fallback cascade, no flash bug
   - `ErrorState`: reusable error display with icon, title, description, and retry action
   - `DataTable`: generic server-side-ready table with sub-components (`DataTablePagination`, `DataTableToolbar`, `DataTableSkeleton`), sorting, filtering, row selection, column visibility, and empty state (ADR-0023). Two pagination strategies: offset (`DataTablePagination` with compact **`{n} results`**, optional rows-per-page UI flag, **`FIXED_ADMIN_TABLE_PAGE_SIZE` 10**, "Page X of Y") for bounded tables; cursor (`CursorPagination`) for append-only tables (ADR-0049). **Runbook:** `docs/architecture/patterns/admin-table-pagination.md`; repo search **`BLUEPRINT_PAGINATION_RANGE_COPY`**, **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**.
   - `AccountPageSkeleton`: loading skeleton for account settings page
   - Toast notifications via Sonner
-- Files: `components/ui/`, `components/`, `app/globals.css`
+- Files: `components/ui/`, `components/`, `app/(app)/`, `app/globals.css`
 
 ## 11. Testing Foundation
 
 Tests that run, not just a framework installed.
 
 - **Vitest + React Testing Library** configured and passing
-- **28 test files, 310+ tests** covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout), admin (RPCs, users hook, audit logs hook), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), storage (avatars client/server, file actions), utilities (cn, initials). Verify: `tests/**/*.test.{ts,tsx}`
+- **29 test files, 335+ tests** covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout), admin (RPCs, users hook, audit logs hook, pagination helpers), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), storage (avatars client/server, file actions), utilities (cn, initials). Verify: `tests/**/*.test.{ts,tsx}`
 - **Test patterns** ready to extend: factory helpers, mocking strategy (mock external boundaries, not internal logic), colocated tests
 - **Progressive testing strategy (ADR-0019):** P0 (unit, auth/payments) in Phase 1, P1 (integration) in Phase 2, P2 (E2E with Playwright) in Phase 3
 - Files: `tests/unit/`, `vitest.config.ts`
@@ -335,12 +368,13 @@ Architectural patterns that keep the codebase maintainable as it grows.
 Constants, rules, and configuration defined once and referenced everywhere.
 
 - **PASSWORD_RULES SSoT** (`lib/auth/password-rules.ts`): password validation rules (8+ chars, uppercase, lowercase, digit) defined once, consumed by sign-up form, update-password form, and Supabase `config.toml`
+- **Canonical routes** (`lib/routes.ts`): `PORTAL_ROUTES`, `ADMIN_ROUTES`, and `ADMIN_BREADCRUMB_SEGMENTS` as pathname SSoT for sidebar links, `next.config` redirects, and breadcrumb labels (see `naming-conventions` standard).
 - **Query key factories** (`lib/query-keys/`): centralized query key definitions for React Query cache management. One factory per domain (profile, organization, settings).
 - **CACHE_TIERS frozen const** (`lib/query-config.ts`): stale-time presets defined once, used by all hooks. No magic numbers in `useQuery` calls.
 - **`cn()` utility** (`lib/utils.ts`): single className merging function (clsx + tailwind-merge) used across all components
 - **FALLBACK_MESSAGE** (`lib/auth/errors.ts`): single fallback error message for unmapped error codes
 - **Semantic design tokens:** colors defined once in `globals.css` via CSS variables, referenced via semantic names (`bg-background`, not `bg-white`)
-- Files: `lib/auth/password-rules.ts`, `lib/query-keys/`, `lib/query-config.ts`, `lib/utils.ts`, `app/globals.css`
+- Files: `lib/auth/password-rules.ts`, `lib/routes.ts`, `lib/query-keys/`, `lib/query-config.ts`, `lib/utils.ts`, `app/globals.css`
 
 ## 22. Type Safety
 

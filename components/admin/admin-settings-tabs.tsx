@@ -140,7 +140,7 @@ export function AdminSettingsTabs() {
 
   return (
     <Tabs
-      className="gap-6"
+      className="w-full min-w-0 gap-6"
       value={tab}
       onValueChange={(value) => {
         if ((ADMIN_SETTINGS_TABS as readonly string[]).includes(value)) {
@@ -148,11 +148,22 @@ export function AdminSettingsTabs() {
         }
       }}
     >
-      <TabsList aria-label="Admin settings">
-        <TabsTrigger value="general">General</TabsTrigger>
-        <TabsTrigger value="auth-security">Auth & Security</TabsTrigger>
-        <TabsTrigger value="notifications">Notifications</TabsTrigger>
-        <TabsTrigger value="roles-permissions">Roles & Permissions</TabsTrigger>
+      <TabsList
+        className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
+        aria-label="Admin settings"
+      >
+        <TabsTrigger className="flex-none" value="general">
+          General
+        </TabsTrigger>
+        <TabsTrigger className="flex-none" value="auth-security">
+          Auth & Security
+        </TabsTrigger>
+        <TabsTrigger className="flex-none" value="notifications">
+          Notifications
+        </TabsTrigger>
+        <TabsTrigger className="flex-none" value="roles-permissions">
+          Roles & Permissions
+        </TabsTrigger>
       </TabsList>
 
       {/* ---- General ---- */}
@@ -198,8 +209,8 @@ export function AdminSettingsTabs() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center justify-between gap-4">
-              <div>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+              <div className="min-w-0">
                 <p className="text-sm font-medium">Reset application data</p>
                 <p className="text-muted-foreground text-sm">
                   Remove all user-generated content and reset to default state. User accounts are
@@ -208,7 +219,7 @@ export function AdminSettingsTabs() {
               </div>
               <AlertDialog onOpenChange={handleResetDialogChange}>
                 <AlertDialogTrigger asChild>
-                  <Button variant="destructive" size="sm">
+                  <Button className="shrink-0 sm:self-auto" variant="destructive" size="sm">
                     Reset data
                   </Button>
                 </AlertDialogTrigger>
@@ -277,14 +288,14 @@ export function AdminSettingsTabs() {
             <CardDescription>Configure how users sign up and sign in.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="flex items-center justify-between gap-4">
-              <div>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+              <div className="min-w-0">
                 <Label htmlFor="email-confirmation">Require email confirmation</Label>
                 <p className="text-muted-foreground text-sm">
                   New users must verify their email before accessing the app.
                 </p>
               </div>
-              <Switch id="email-confirmation" disabled />
+              <Switch className="shrink-0" id="email-confirmation" disabled />
             </div>
 
             <Separator />
@@ -374,12 +385,15 @@ export function AdminSettingsTabs() {
                 description: "Notify admins when critical system errors occur.",
               },
             ].map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-4">
-                <div>
+              <div
+                key={item.id}
+                className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+              >
+                <div className="min-w-0">
                   <Label htmlFor={item.id}>{item.label}</Label>
                   <p className="text-muted-foreground text-sm">{item.description}</p>
                 </div>
-                <Switch id={item.id} disabled />
+                <Switch className="shrink-0" id={item.id} disabled />
               </div>
             ))}
           </CardContent>

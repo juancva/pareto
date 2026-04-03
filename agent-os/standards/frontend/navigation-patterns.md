@@ -73,10 +73,11 @@ For URL search param state management (nuqs, filters, pagination), see `url-stat
 **Implementation (Tailwind + shadcn Tabs):** the tab list must not rely on `w-fit` alone on narrow viewports. Combine:
 
 - **Root:** `className="min-w-0 w-full"` on `<Tabs>` (or equivalent) so the tabs subtree can shrink inside flex layouts (`SidebarInset`, `PageShell`).
-- **List:** `className="max-w-full overflow-x-auto"` on `<TabsList>` so extra label width scrolls inside the list instead of expanding the page. Keep triggers on one row (`whitespace-nowrap` on triggers is default; do not wrap triggers to two lines).
+- **List:** `className="max-w-full justify-start overflow-x-auto overflow-y-hidden no-scrollbar"` on `<TabsList>`. **`justify-start` is required:** the default `justify-center` on shadcn `TabsList` centers the tab row when it overflows, which hides the first tab off the left and breaks scroll UX. **`overflow-x-auto`** keeps extra label width inside the list instead of expanding the page. **`no-scrollbar`** hides the native bar (shadcn utility); scroll still works with wheel, trackpad, and touch. **`overflow-y-hidden`** avoids a stray vertical scrollbar on the strip.
+- **Triggers:** pass `className="flex-none"` on each `<TabsTrigger>` when the list scrolls; the default `flex-1` makes triggers share width and works against a content-sized scroll strip. Keep one row (`whitespace-nowrap` is default; do not wrap triggers to two lines).
 - Optional: horizontal padding on `TabsList` so the first/last trigger is not flush against the edge when scrolled (a11y / focus ring).
 
-Full Pareto list and snippets: `responsive-design-patterns` → **Horizontal overflow prevention**.
+Full Pareto list and snippets: `responsive-design-patterns` → **Horizontal overflow prevention**. Scrollbar policy (A/B/C): `scrollbar-overflow-patterns`.
 
 ## Pattern 2: Sidebar Sub-Items (Data-Driven Hierarchy)
 
