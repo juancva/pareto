@@ -9,7 +9,7 @@ TECH: [frontend]
 
 # shadcn/ui Ecosystem
 
-> Last updated: 2026-03-25
+> Last updated: 2026-04-03
 
 ## Architecture
 
@@ -202,21 +202,21 @@ shadcn/ui supports two primitive libraries since January 2026. You choose one at
 | Release cadence                  | Stable, slower                           | Monthly minors, canary on every merge        |
 | LLM training data                | Extensive (3+ years of examples)         | Sparse (4 months of content)                 |
 
-### Ecosystem Compatibility Matrix (March 2026)
+### Ecosystem Compatibility Matrix (April 2026)
 
-| Registry / Library                  | Works with Radix?     | Works with Base UI? | Source                                                    |
-| ----------------------------------- | --------------------- | ------------------- | --------------------------------------------------------- |
-| shadcn/ui core components           | Yes                   | Yes                 | Official (Jan 2026 changelog)                             |
-| shadcn/ui blocks (sidebar-07, etc.) | Yes                   | Yes                 | Official (Feb 2026 changelog)                             |
-| shadcnblocks                        | Yes                   | Yes                 | Both variants available                                   |
-| **Supabase UI**                     | **Yes**               | **No**              | Registry JSON depends on Radix primitives, uses `asChild` |
-| **Vercel AI Elements**              | **Yes**               | **No**              | Issue #383 open, no timeline                              |
-| **cmdk** (Command palette)          | **Yes**               | **No**              | Issue #9191, still Radix internally                       |
-| **vaul** (Drawer)                   | **Yes**               | **No**              | Still Radix internally                                    |
-| **sonner** (Toasts)                 | **Yes**               | Unconfirmed         | No official Base UI variant                               |
-| Magic UI                            | Yes                   | Unconfirmed         | Likely Radix-dependent                                    |
-| Aceternity UI                       | Yes                   | Unconfirmed         | Likely Radix-dependent                                    |
-| COSS UI (ex-Origin UI)              | **No** (Base UI-only) | **Yes**             | Built on Base UI                                          |
+| Registry / Library                  | Works with Radix?     | Works with Base UI? | Source                                                        |
+| ----------------------------------- | --------------------- | ------------------- | ------------------------------------------------------------- |
+| shadcn/ui core components           | Yes                   | Yes                 | Official (Jan 2026 changelog)                                 |
+| shadcn/ui blocks (sidebar-07, etc.) | Yes                   | Yes                 | Official (Feb 2026 changelog)                                 |
+| shadcnblocks                        | Yes                   | Yes (Feb 2026)      | Confirmed: Radix + Base UI variants. Figma Kit v2 (Mar 2026). |
+| **Supabase UI**                     | **Yes**               | **No**              | Registry JSON depends on Radix primitives, uses `asChild`     |
+| **Vercel AI Elements**              | **Yes**               | **No**              | Issue #383 open, no timeline                                  |
+| **cmdk** (Command palette)          | **Yes**               | **No**              | Issue #9191, still Radix internally                           |
+| **vaul** (Drawer)                   | **Yes**               | **No**              | Still Radix internally                                        |
+| **sonner** (Toasts)                 | **Yes**               | Unconfirmed         | No official Base UI variant                                   |
+| Magic UI                            | Yes                   | Unconfirmed         | Likely Radix-dependent                                        |
+| Aceternity UI                       | Yes                   | Unconfirmed         | Likely Radix-dependent                                        |
+| COSS UI (ex-Origin UI)              | **No** (Base UI-only) | **Yes**             | Built on Base UI                                              |
 
 ### Known Base UI Issues (March 2026)
 

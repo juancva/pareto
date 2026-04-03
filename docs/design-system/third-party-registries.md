@@ -9,7 +9,7 @@ TECH: [frontend]
 
 # Third-Party Component Registries
 
-> Last updated: 2026-03-25
+> Last updated: 2026-04-03
 > Status: Research complete. No libraries adopted yet. Decisions pending.
 
 ## Context
@@ -18,14 +18,14 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 
 ## Evaluation Summary
 
-| Library | Components | Free? | Registry Install | New Preset Compat | Best For | Priority |
-|---------|-----------|-------|-----------------|-------------------|----------|----------|
-| **ReUI** | 1,003 patterns | Yes (base) | Partial | Confirmed (all 5) | App UI, dashboards, data grids | High |
-| **shadcnblocks** | 1,423 blocks | Limited free | Yes | Likely | Marketing pages, landing pages | Medium |
-| **Magic UI** | 150+ | Yes (core) | Yes | Likely | Animated effects, hero sections | Medium |
-| **Aceternity UI** | 200+ | Yes (core) | Yes | Likely | Cinematic marketing pages | Low-Medium |
-| **Cult UI** | 67+ | Yes (core) | Yes (`@cult-ui`) | Likely (TW v4) | Tasteful animations, AI patterns | Low |
-| **Origin UI / coss.com** | 473 | Yes | Unclear | Likely (Base UI) | Base UI-first development | Watch |
+| Library                  | Components     | Free?        | Registry Install | New Preset Compat           | Best For                         | Priority   |
+| ------------------------ | -------------- | ------------ | ---------------- | --------------------------- | -------------------------------- | ---------- |
+| **ReUI**                 | 1,003 patterns | Yes (base)   | Partial          | Confirmed (all 5)           | App UI, dashboards, data grids   | High       |
+| **shadcnblocks**         | 1,423 blocks   | Limited free | Yes              | Confirmed (Radix + Base UI) | Marketing pages, landing pages   | Medium     |
+| **Magic UI**             | 150+           | Yes (core)   | Yes              | Likely                      | Animated effects, hero sections  | Medium     |
+| **Aceternity UI**        | 200+           | Yes (core)   | Yes              | Likely                      | Cinematic marketing pages        | Low-Medium |
+| **Cult UI**              | 67+            | Yes (core)   | Yes (`@cult-ui`) | Likely (TW v4)              | Tasteful animations, AI patterns | Low        |
+| **Origin UI / coss.com** | 473            | Yes          | Unclear          | Likely (Base UI)            | Base UI-first development        | Watch      |
 
 ## Detailed Evaluations
 
@@ -42,6 +42,7 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 **Install:** Integrates with shadcn projects. `@reui` namespace in registry.
 
 **Pros:**
+
 - Largest free pattern library
 - Preset-compatible (verified)
 - Fills the gap between shadcn primitives and real app UI
@@ -49,6 +50,7 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 - Patterns shown in context (not isolated demos)
 
 **Cons:**
+
 - Pro pricing not transparent
 - "Patterns" are compositions (copy-paste), not always single-command installable
 - Keenthemes (commercial company) backing
@@ -63,23 +65,28 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 
 **Categories:** Hero (182), Feature (274), Pricing (37), Gallery, Dashboard, E-commerce, Auth, and 70+ more categories.
 
-**Pricing:** Free tier (limited blocks). Pro $149 one-time. Premium $299 (includes Figma Kit + Admin Kit). Team $599.
+**Pricing:** Free tier (limited blocks). Pro $149 one-time. Premium $299 (includes Figma Kit v2 (Mar 2026) + Admin Kit). Team $599.
 
 **Install:** CLI-installable via shadcn registry.
 
 **Maintenance:** Active (approximately 50 new blocks/month, approximately 3,000 downloads/day).
 
 **Pros:**
+
 - Most comprehensive block library
 - CLI-installable
 - Active development
 - Covers every marketing page category
 
 **Cons:**
+
 - Best content is paid ($149+)
 - Adds cost per fork/developer
-- Visual fidelity under new presets not verified
 - Primary value is marketing pages, not app UI
+
+**February 2026 update:** shadcnblocks now supports Base UI as a drop-in alternative to Radix (`base-vega` and all Base UI presets). Same visual styles, different primitives underneath. The CLI auto-converts `asChild` to Base UI's `render` prop. Blueprint stays on `radix-vega` (ADR-0036); no action needed.
+
+**March 2026 update:** Figma Kit v2 released (included in Premium tier). All shadcn/ui components rebuilt with Figma variables (light/dark mode). 500+ Pro blocks with responsive variants (desktop, tablet, mobile).
 
 **Blueprint verdict:** Medium priority. Valuable for forks that need marketing/landing pages. Not essential for the boilerplate itself (Blueprint builds apps, not marketing sites). Consider recommending in fork setup guide.
 
@@ -96,11 +103,13 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 **Install:** shadcn registry listed. `shadcn add @magicui/component-name`.
 
 **Pros:**
+
 - Go-to for animated effects
 - Free tier is genuinely useful
 - Good companion for hero sections and marketing pages
 
 **Cons:**
+
 - Framer Motion adds bundle weight
 - Can feel "AI startup template" if overused
 - Not suited for app UI (forms, tables, dashboards)
@@ -119,11 +128,13 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 **Install:** shadcn CLI 3.0 compatible.
 
 **Pros:**
+
 - Largest free animated component library
 - More visually impressive than Magic UI
 - Widely used in production
 
 **Cons:**
+
 - Strong visual identity ("Aceternity-coded" is recognizable)
 - Heavy GPU usage on some effects
 - Primarily marketing-page oriented
@@ -140,12 +151,14 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 **Install:** `npx shadcn@beta add @cult-ui/component-name`. Registry at `cult-ui.com/r/{name}.json`.
 
 **Pros:**
+
 - Tasteful animations (less "flashy" than Aceternity)
 - Clean `@cult-ui` registry namespace
 - Tailwind v4 support confirmed
 - AI generation integration
 
 **Cons:**
+
 - Small component count (67)
 - Pro pricing not transparent
 - Smaller community
@@ -159,12 +172,14 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 **What:** 473 components, recently rebranded from originui.com to coss.com/ui. Positioned as "built for developers and AI" on Base UI foundations.
 
 **Pros:**
+
 - Free and open source
 - Large component count
 - Base UI alignment (matches shadcn's new dual-library direction)
 - "Built for AI" documentation
 
 **Cons:**
+
 - Mid-research rebrand is a stability risk
 - No confirmed shadcn CLI install
 - Less community visibility
@@ -177,13 +192,13 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 
 **No.** Official shadcn blocks cover approximately 20-30 reference implementations in 4 categories (dashboards, sidebars, auth, basic sections). They are starting points, not comprehensive:
 
-| Need | Official Blocks | Third-party |
-|------|----------------|-------------|
-| Dashboard layouts | Yes (2-3) | ReUI (many more patterns) |
-| Marketing pages (hero, pricing, features) | No | shadcnblocks, Aceternity, Magic UI |
-| Animated effects | No | Magic UI, Aceternity, Cult UI |
-| Complex app UI (data grids, kanban, sortable) | No | ReUI |
-| Authentication pages | Yes (basic) | shadcnblocks (more variations) |
+| Need                                          | Official Blocks | Third-party                        |
+| --------------------------------------------- | --------------- | ---------------------------------- |
+| Dashboard layouts                             | Yes (2-3)       | ReUI (many more patterns)          |
+| Marketing pages (hero, pricing, features)     | No              | shadcnblocks, Aceternity, Magic UI |
+| Animated effects                              | No              | Magic UI, Aceternity, Cult UI      |
+| Complex app UI (data grids, kanban, sortable) | No              | ReUI                               |
+| Authentication pages                          | Yes (basic)     | shadcnblocks (more variations)     |
 
 ## Proposed Component Search Order (Updated)
 

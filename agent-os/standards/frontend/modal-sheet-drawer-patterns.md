@@ -6,19 +6,25 @@ When to use which, how to handle portals, and how to avoid the removeChild crash
 
 ## When to Use Which
 
-| Component   | When                                            | Example                                          |
-| ----------- | ----------------------------------------------- | ------------------------------------------------ |
-| **Dialog**  | Confirmation, critical input, requires decision | "Delete this item?", "Enter payment info"        |
-| **Sheet**   | Detailed view, form, settings panel             | "Edit profile", "Filter options", "Item details" |
-| **Drawer**  | Mobile alternative to Sheet                     | Same as Sheet but mobile-only (bottom)           |
-| **Popover** | Quick info, small menus, tooltips               | "More options", date picker, color picker        |
+| Component            | When                                                                                              | Content type                               | Example                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------- |
+| **AlertDialog**      | Destructive or irreversible action requiring only confirmation (no input)                         | Title + description + Cancel/Action        | "Sign out all devices?", "Deactivate user?"               |
+| **Dialog**           | Requires focus: form input, short form, confirmation with typed input                             | Form, short content, text input            | "Deactivate account" (typed DELETE), "Enter payment info" |
+| **ResponsiveDialog** | Dialog on desktop, bottom Drawer on mobile; forms or content that should feel native on mobile    | Form, confirmation with optional media     | Auth modal, onboarding step, edit profile                 |
+| **Sheet (right)**    | Detail view or form in a sidebar-based layout; persistent panel that preserves table/list context | Rich detail, scrollable form, JSON preview | Audit log detail, edit item panel, filter panel           |
+| **Drawer (bottom)**  | Mobile-native confirmation, quick-adjust controls, actions with 1-3 options; touch-first          | 1-3 choice buttons, slider, short form     | "Move goal" slider, "Share" action sheet                  |
+| **Drawer (right)**   | Same as Sheet right, but content should be dismissible via drag gesture                           | Same as Sheet right, lighter commitment    | Profile peek panel, dismissible tray                      |
+| **Popover**          | Quick info, small contextual menu, date picker, color picker                                      | Short options, picker, tooltip-like        | Filter calendar, notification list                        |
 
-**Decision:**
+**Quick decision tree:**
 
-- Needs full attention? → **Dialog**
-- Side panel with details? → **Sheet**
-- Mobile bottom panel? → **Drawer**
-- Small contextual menu? → **Popover**
+1. Is the action DESTRUCTIVE or IRREVERSIBLE (no input needed)? → **AlertDialog**
+2. Does it require FULL USER ATTENTION with input? → **Dialog**
+3. Should it feel native on mobile (bottom sheet) but centered on desktop? → **ResponsiveDialog**
+4. Is there a SIDEBAR in the layout (admin, portal, dashboard)? → **Sheet (right)**
+5. Is this a mobile-first touch interaction? → **Drawer (bottom)**
+6. Is the content DENSE or SCROLLABLE (8+ fields, lists)? → **Sheet (right)**
+7. Small contextual menu? → **Popover**
 
 ## Portal Cleanup (Critical — Prevents Crashes)
 
@@ -230,6 +236,81 @@ SheetHeader, body content, and SheetFooter must share consistent horizontal padd
 - SheetFooter: `px-4 pb-4` (no top padding; parent `gap-4` handles separation)
 - Body content: explicit `px-4` wrapper (no `pb-6` or other asymmetric padding; use `pb-4` for consistency)
 - JSON/code blocks inside sheets: `max-h-64 overflow-auto rounded-md p-4`
+
+## Bottom Drawer (Mobile-Native Patterns)
+
+Use `Drawer direction="bottom"` when:
+
+- The interaction is mobile-first (touch gesture primary)
+- Content fits in < 80vh without scrolling (snap points cover the rest)
+- The action is lightweight: 1-3 buttons, a slider, a short confirmation
+- Native "action sheet" feel is desired (iOS/Android pattern)
+
+Do NOT use bottom Drawer when:
+
+- Content has more than 4-5 form fields (use Sheet right or Dialog)
+- The panel is in a sidebar-based layout (right Sheet is the standard there)
+- The content needs horizontal persistence alongside a list/table
+
+**Snap points:** Vaul supports `snapPoints` prop. For content-fit bottom drawers, omit `snapPoints` and rely on `max-h-[80vh]`. For tall content with two natural rest points (preview vs expanded), use `snapPoints={["40%", "80%"]}`.
+
+**Drag handle:** DrawerContent already renders the drag handle for `direction="bottom"` via `group-data-[vaul-drawer-direction=bottom]` CSS. Do NOT add a second handle manually.
+
+## Right Drawer vs Right Sheet
+
+Both `Drawer direction="right"` and `Sheet side="right"` slide in from the right. The difference is gesture behavior:
+
+|                 | Sheet (right)                                           | Drawer (right)                                            |
+| --------------- | ------------------------------------------------------- | --------------------------------------------------------- |
+| Dismiss gesture | Click overlay or X button                               | Drag left + click overlay or X button                     |
+| Intent          | Persistent panel, user commits to closing               | Dismissible panel, lightweight peek                       |
+| Sizing          | `sm:max-w-sm` default, `sm:max-w-lg` in sidebar layouts | `sm:max-w-sm` default                                     |
+| Use when        | Admin detail views, form panels in sidebar layouts      | Profile previews, notification trays, dismissible details |
+
+**Rule:** In sidebar-based admin/portal layouts, always use Sheet right (not Drawer right). The drag gesture on Drawer right is unexpected when a sidebar is present.
+
+## ResponsiveDialog Pattern
+
+Dialog on desktop, bottom Drawer on mobile. Official shadcn recommendation. Use when the same content should feel centered/modal on desktop but native (bottom sheet) on mobile.
+
+**Implementation:** `components/responsive-dialog.tsx`. Uses `useIsMobile()` from `hooks/use-mobile.ts`.
+
+**When to use ResponsiveDialog vs always-Dialog:**
+
+| Scenario                                   | Use                                                              |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| Auth modal (login/signup forms)            | ResponsiveDialog (mobile users benefit from native bottom sheet) |
+| Short forms (1-3 fields)                   | ResponsiveDialog (responsive treatment improves mobile UX)       |
+| Destructive confirmations                  | AlertDialog (simpler, works well on all breakpoints)             |
+| Admin detail panels in sidebar layout      | Sheet right (regardless of device)                               |
+| Input-required confirmation (typed DELETE) | Dialog (always centered, keeps focus)                            |
+
+**Hydration:** `useIsMobile()` returns `false` on first render (SSR). On mobile devices, Dialog briefly renders before switching to Drawer. This matches shadcn's official example behavior.
+
+## Typography Inside Overlays
+
+| Element                     | Classes                                                               | Notes                                                           |
+| --------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Title (all 4 overlay types) | `font-heading text-base font-semibold leading-none tracking-tight`    | Standardized by ADR-0053                                        |
+| Description                 | `text-sm text-muted-foreground`                                       | All 4 overlay types                                             |
+| Body text                   | `text-sm text-foreground`                                             | Same as page body; no size reduction inside overlays            |
+| Form labels                 | `text-sm font-medium` (via Label component)                           | Do not override Label's default weight inside dialogs           |
+| Form field values           | `text-sm` (via Input/Select default)                                  | Overlay density does not change input typography                |
+| Code / JSON blocks          | `text-xs font-mono`, `bg-muted max-h-64 overflow-auto rounded-md p-4` | For before/after diffs, debug output                            |
+| Section subheadings         | `text-sm font-medium`                                                 | Use sparingly; only when overlay has multiple distinct sections |
+| Error messages              | `text-sm text-destructive`                                            | Same as page error messages                                     |
+| Muted helper text           | `text-xs text-muted-foreground`                                       | For field hints, timestamps, metadata                           |
+
+## Dialog and AlertDialog Spacing
+
+The Internal Spacing section above covers Sheet/Drawer. For Dialog and AlertDialog:
+
+- `DialogContent`: `p-6` (shadcn default). Override to `p-0` only for custom full-bleed layouts (e.g., AuthModal).
+- `DialogHeader`: `flex flex-col gap-2` (default). No explicit padding needed; `DialogContent`'s `p-6` handles edges.
+- `DialogFooter`: `flex flex-col-reverse gap-2 sm:flex-row sm:justify-end` (default).
+- Forms inside Dialog: `flex flex-col gap-4` (compact density, not `gap-6`).
+- `AlertDialogContent`: `p-6` grid (same as Dialog).
+- `AlertDialogContent size="sm"`: stays at `max-w-xs` (320px) on all breakpoints. Use for simple yes/no confirmations. `size="default"` scales to `sm:max-w-lg`.
 
 ## Rules
 
