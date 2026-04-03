@@ -1,0 +1,166 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+import {
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLinkButton,
+  PaginationNextButton,
+  PaginationPreviousButton,
+} from "@/components/ui/pagination";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+/** Shared page-size options for admin data tables (offset and cursor). */
+export const TABLE_PAGE_SIZE_OPTIONS = [10, 20, 30, 50] as const;
+
+/**
+ * Blueprint admin tables: hide the rows-per-page `<Select>` but keep server pagination using a
+ * fixed size. Set to `true` to show the control again (and wire URL state / hooks if you removed it).
+ *
+ * **Search:** `BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`
+ */
+/** Phase 1 preview: `true` surfaces rows-per-page. Set `false` after UX review if you want it hidden again. */
+export const SHOW_ADMIN_ROWS_PER_PAGE_SELECT = true;
+
+/** Page size used for admin RPCs while {@link SHOW_ADMIN_ROWS_PER_PAGE_SELECT} is `false`. */
+export const FIXED_ADMIN_TABLE_PAGE_SIZE = 10 as const;
+
+/**
+ * Shared `className` for {@link PaginationPreviousButton} / {@link PaginationNextButton} in admin
+ * table footers (offset + cursor). Single source for touch targets (`min-h-11` below `lg`, compact
+ * from `lg` up). **Search:** `TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS`
+ */
+export const TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS =
+  "box-border min-h-11 min-w-11 shrink-0 lg:h-9 lg:min-h-9 lg:w-auto lg:min-w-0";
+
+/**
+ * Left-column summary for admin table pagination (totals, selection count, cursor counts).
+ * **Search:** `TABLE_PAGINATION_SUMMARY_TEXT`
+ */
+export function TablePaginationSummaryText({ children }: { children: ReactNode }) {
+  return (
+    <span className="text-muted-foreground block min-w-0 truncate text-xs font-normal sm:text-sm">
+      {children}
+    </span>
+  );
+}
+
+/** Middle segment of offset pagination: ellipsis + numbered `PaginationLinkButton`s. */
+export function TablePaginationOffsetPageItems({
+  pageItems,
+  pageIndex,
+  onGoToPage,
+}: {
+  pageItems: Array<number | "ellipsis">;
+  pageIndex: number;
+  onGoToPage: (index: number) => void;
+}) {
+  return pageItems.map((item, i) => (
+    <PaginationItem key={item === "ellipsis" ? `e-${i}` : item} className="flex list-none">
+      {item === "ellipsis" ? (
+        <PaginationEllipsis />
+      ) : (
+        <PaginationLinkButton
+          isActive={item === pageIndex}
+          aria-label={`Go to page ${item + 1}`}
+          onClick={() => onGoToPage(item)}
+        >
+          {item + 1}
+        </PaginationLinkButton>
+      )}
+    </PaginationItem>
+  ));
+}
+
+export function TablePaginationShell({
+  summary,
+  controls,
+}: {
+  summary: ReactNode;
+  controls: ReactNode;
+}) {
+  return (
+    <nav
+      aria-label="Pagination"
+      className="flex max-w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2 sm:gap-x-4"
+    >
+      <div className="min-w-0 flex-1 basis-0 pr-1">{summary}</div>
+      <div className="flex shrink-0 items-center gap-2 sm:gap-4 md:gap-6 lg:gap-8">{controls}</div>
+    </nav>
+  );
+}
+
+export function RowsPerPageSelect({
+  value,
+  onValueChange,
+}: {
+  value: number;
+  onValueChange: (value: string) => void;
+}) {
+  if (!SHOW_ADMIN_ROWS_PER_PAGE_SELECT) {
+    return null;
+  }
+
+  return (
+    <div className="hidden items-center gap-2 lg:flex">
+      <p className="text-foreground text-sm font-medium">Rows per page</p>
+      <Select value={`${value}`} onValueChange={onValueChange}>
+        {/* ds-exception: match compact numeric select width from shadcn data-table pattern */}
+        <SelectTrigger className="h-8 w-[70px]" aria-label="Rows per page">
+          <SelectValue placeholder={`${value}`} />
+        </SelectTrigger>
+        <SelectContent side="top" align="center">
+          {TABLE_PAGE_SIZE_OPTIONS.map((size) => (
+            <SelectItem key={size} value={`${size}`}>
+              {size}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/**
+ * Cursor (and any) prev/next cluster: same primitives as offset pagination
+ * (`PaginationPreviousButton` / `PaginationNextButton` + {@link TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}).
+ * Parent `TablePaginationShell` stays the only `nav`.
+ */
+export function TablePaginationPrevNext({
+  canPrevious,
+  canNext,
+  onPrevious,
+  onNext,
+}: {
+  canPrevious: boolean;
+  canNext: boolean;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <PaginationContent className="w-auto max-w-none flex-wrap justify-end gap-1">
+      <PaginationItem className="list-none">
+        <PaginationPreviousButton
+          className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
+          disabled={!canPrevious}
+          onClick={onPrevious}
+        />
+      </PaginationItem>
+      <PaginationItem className="list-none">
+        <PaginationNextButton
+          className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
+          disabled={!canNext}
+          onClick={onNext}
+        />
+      </PaginationItem>
+    </PaginationContent>
+  );
+}

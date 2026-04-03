@@ -13,6 +13,7 @@
 # QA / testing ephemeral output
 /coverage
 /dogfood-output
+/visual-qa-pagination
 
 # next.js
 /.next/

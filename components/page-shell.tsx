@@ -12,7 +12,7 @@ export function PageShell({ title, description, maxWidth = "5xl", children }: Pa
   return (
     <div
       className={cn(
-        "mx-auto flex w-full flex-1 flex-col gap-6 px-4 py-6 lg:px-6 lg:py-8",
+        "mx-auto flex w-full max-w-full min-w-0 flex-1 flex-col gap-6 px-4 py-6 lg:px-6 lg:py-8",
         maxWidth === "2xl" ? "max-w-2xl" : "max-w-5xl",
       )}
     >

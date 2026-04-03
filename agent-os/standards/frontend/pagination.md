@@ -5,43 +5,52 @@ Infinite scroll only for feeds, timelines, or chat.
 
 ## Decision Guide
 
-| Feature type | Pattern | Why |
-|-------------|---------|-----|
-| Data tables, admin lists | Pagination | User needs Previous/Next and jump to page N |
-| Search results | Pagination | User expects page numbers, total count |
-| Chat messages, activity feed | Infinite scroll | Natural continuous reading |
-| Image gallery, timeline | Infinite scroll | Browse without interruption |
-| API endpoints (third-party consumers) | Cursor (keyset) | Callers can be deep by design |
+| Feature type                          | Pattern         | Why                                         |
+| ------------------------------------- | --------------- | ------------------------------------------- |
+| Data tables, admin lists              | Pagination      | User needs Previous/Next and jump to page N |
+| Search results                        | Pagination      | User expects page numbers, total count      |
+| Chat messages, activity feed          | Infinite scroll | Natural continuous reading                  |
+| Image gallery, timeline               | Infinite scroll | Browse without interruption                 |
+| API endpoints (third-party consumers) | Cursor (keyset) | Callers can be deep by design               |
 
 ## Standard Pagination UI Navigation
 
 Pagination UIs always include three navigation modes:
+
 - **Previous / Next** — move one page at a time
 - **Jump to page N** — click any page number in the pagination bar
 - **Total count display** — "Page 3 of 12" or "142 results"
 
 These three modes require offset pagination (not cursor). Cursor cannot jump to arbitrary pages.
 
+### Admin `DataTablePagination` (boilerplate)
+
+For offset admin tables, the shared bar keeps **optional rows per page** (when `SHOW_ADMIN_ROWS_PER_PAGE_SELECT` is true, visible from `lg`), **compact total** (or full **Showing …** behind a flag; search **`BLUEPRINT_PAGINATION_RANGE_COPY`**), **Previous / Next**, and a **numbered rail** (`getOffsetPaginationItems`) at **all** breakpoints: no buttons when `pageCount === 0`, a single active **1** when `pageCount === 1`, ellipsis pattern when `pageCount > 1`. See `frontend/admin-ui-patterns` and ADR-0049.
+
+**Runbook:** `docs/architecture/patterns/admin-table-pagination.md` (file map, restore steps, search strings).
+
+**Visual hierarchy:** Summary lines use **`text-muted-foreground`**; “Rows per page” and “Page X of Y” use **`text-foreground`** + **`font-medium`**. No accent color on counts. Full table: `frontend/admin-ui-patterns` → **Pagination color and typography (Blueprint)**.
+
 ## Backend Strategy by Feature
 
-| Feature | Backend pattern | Frontend hook |
-|---------|----------------|---------------|
-| Data tables, admin, search | Offset RPC + depth limit | `useQuery` with `page` in URL searchParams |
-| Feeds, chat, infinite scroll | Cursor (keyset) RPC | `useInfiniteQuery` with `getNextPageParam` |
-| Public API | Cursor (keyset) RPC | n/a (server-side) |
+| Feature                      | Backend pattern          | Frontend hook                              |
+| ---------------------------- | ------------------------ | ------------------------------------------ |
+| Data tables, admin, search   | Offset RPC + depth limit | `useQuery` with `page` in URL searchParams |
+| Feeds, chat, infinite scroll | Cursor (keyset) RPC      | `useInfiniteQuery` with `getNextPageParam` |
+| Public API                   | Cursor (keyset) RPC      | n/a (server-side)                          |
 
 ```ts
 // Offset (page-number UI): page param lives in URL
 const page = Number(searchParams.page) || 1;
 const { data } = useQuery({
   queryKey: productKeys.list({ page, search }),
-  queryFn: () => supabase.rpc('get_products', { p_page: page, p_size: 20 }),
+  queryFn: () => supabase.rpc("get_products", { p_page: page, p_size: 20 }),
 });
 
 // Cursor (infinite scroll): cursor from previous response
 const { data, fetchNextPage, hasNextPage } = useInfiniteQuery({
   queryKey: feedKeys.list({ filter }),
-  queryFn: ({ pageParam }) => supabase.rpc('get_feed', { p_cursor: pageParam }),
+  queryFn: ({ pageParam }) => supabase.rpc("get_feed", { p_cursor: pageParam }),
   initialPageParam: null,
   getNextPageParam: (lastPage) => lastPage.pagination?.cursor ?? undefined,
 });
@@ -49,7 +58,7 @@ const { data, fetchNextPage, hasNextPage } = useInfiniteQuery({
 
 ## Rules
 
-- Default page size: 20 (configurable)
+- Default page size: 20 (configurable) for **generic** app tables; **Blueprint admin** Users + Audit Log use **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)** while rows-per-page UI is hidden (`docs/architecture/patterns/admin-table-pagination.md`).
 - Always return `total_count` for pagination bar navigation
 - Never use `.limit(10000)` as a workaround
 - Page number in URL searchParams for shareability — see `state-management` for URL state patterns

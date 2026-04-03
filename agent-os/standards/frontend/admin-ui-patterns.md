@@ -29,7 +29,7 @@ Never use `window.confirm()` or plain Dialog for destructive actions.
 ## Audit Log Viewer
 
 - **Cursor pagination** (never offset) for append-only tables
-- **Filter bar** with nuqs URL state for all filter params
+- **Filter bar** with nuqs URL state for filter params (**`page-size`** is omitted while rows-per-page UI is off; see `docs/architecture/patterns/admin-table-pagination.md`)
 - **Sheet side panel** for detail view (not expandable rows, not modal Dialog)
 - **Badge variants for action types:**
 
@@ -107,18 +107,60 @@ Admin table pages combine search and filters in a single row above the data tabl
 
 ## Pagination Components
 
+**DAC runbook (flags, files, restore checklists):** `docs/architecture/patterns/admin-table-pagination.md`.
+
 Two pagination components exist. Choose based on the backend pagination strategy:
 
-| Component             | File                                              | When to use                                                                                              |
-| --------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `DataTablePagination` | `components/data-table/data-table-pagination.tsx` | Offset pagination: "Rows per page" + "Page X of Y" + Previous/Next                                       |
-| `CursorPagination`    | `components/data-table/cursor-pagination.tsx`     | Cursor pagination: Previous/Next + optional "Rows per page" selector (append-only tables like Audit Log) |
+| Component             | File                                              | When to use                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataTablePagination` | `components/data-table/data-table-pagination.tsx` | Offset: **numbered rail** at all breakpoints via `getOffsetPaginationItems` (`pageCount === 0`: no page buttons; `=== 1`: single active **1**; `> 1`: ellipsis pattern). **`PaginationLinkButton`** + **Previous/Next** buttons; current page click is **no-op**. Compact total when `totalCount` set (full **"Showing …"** behind a flag; search **`BLUEPRINT_PAGINATION_RANGE_COPY`**) |
+| `CursorPagination`    | `components/data-table/cursor-pagination.tsx`     | Cursor: Previous/Next + same compact count style when `currentCount` set; optional rows-per-page when **`SHOW_ADMIN_ROWS_PER_PAGE_SELECT`** is true and props passed                                                                                                                                                                                                                     |
+
+### Offset numbered rail (`DataTablePagination`)
+
+The **summary** line (left) carries range copy (**`Showing …`** or compact totals). The **control cluster** uses **shadcn-style page links** (as buttons): Prev | numbers (+ ellipsis) | Next. **`pageCount === 0`** (empty server page list): no numeric buttons, Prev/Next disabled. **`pageCount === 1`**: one **active** `1` chip so the rail is visible. **Multi-page:** same ellipsis windowing as `getOffsetPaginationItems`. Clicking the **already active** page does nothing (avoids redundant fetches). Full **"Showing X to Y of Z"** strings remain behind **`USE_FULL_OFFSET_PAGINATION_RANGE_LABEL`** / **`USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX`**; search **`BLUEPRINT_PAGINATION_RANGE_COPY`**.
 
 Both are margin-free components (no external spacing). The PARENT wraps table + pagination in `<div className="flex flex-col gap-4">` to control spacing. `DataTable` does this automatically; custom table layouts must add the wrapper manually.
 
-`CursorPagination` accepts optional `pageSize` + `onPageSizeChange` props to show a "Rows per page" selector (matching `DataTablePagination` visually). Pass these props when the page size should be user-configurable and stored in URL state (e.g., `?page-size=20` via nuqs).
+Shared markup lives in `components/data-table/table-pagination-shared.tsx` (not exported from the data-table barrel). **DRY:** **`TablePaginationSummaryText`** wraps the left summary (same `text-muted-foreground`, `truncate`, `min-w-0` for offset + cursor + row selection). **`TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS`** + shadcn **`PaginationPreviousButton`** / **`PaginationNextButton`** power both **offset** and **cursor** (`TablePaginationPrevNext`); offset-only middle segment is **`TablePaginationOffsetPageItems`**.
+
+### Rows per page UI and fixed page size (Blueprint)
+
+- **`SHOW_ADMIN_ROWS_PER_PAGE_SELECT`** (`table-pagination-shared.tsx`): when **`false`**, `RowsPerPageSelect` renders nothing; pagination logic and RPCs still use **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)**. Repo search: **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`** (comment anchor).
+- When the selector is **`false`**, use **`FIXED_ADMIN_TABLE_PAGE_SIZE`** for RPCs. When **`true`**, keep **`page-size`** in nuqs for **Users** and **Audit Log** so the URL matches the fetch.
+- When you set **`SHOW_ADMIN_ROWS_PER_PAGE_SELECT`** to **`true`**, pass **`pageSize` + `onPageSizeChange`** into **`CursorPagination`**, and align **`DataTable`** initial **`pageSize`** (and **`paginationSeed`**) with your default.
+
+When the selector is on, it stays **`hidden` below `lg`** (1024px) as before.
 
 **Never** inline a custom `<nav>` with Previous/Next buttons in a page component. Always use one of the two components above.
+
+### Admin table pagination layout (responsive)
+
+These rules follow `responsive-design-patterns.md` (mobile-first) and progressive disclosure: **hide rows-per-page below `lg`** so narrow viewports (phone and tablet with sidebar) show summary + page + nav without truncating the count. The active page size still applies; users change it from large screens. **Dense admin tables** (e.g. Users) may hide optional columns until `lg` as well (e.g. `joined` with `meta.hideBelowLg`) so the table does not horizontal-scroll while the main column has spare whitespace.
+
+Icon-only nav buttons use **square touch targets** with `items-center justify-center`, `leading-none`, and **block** SVGs to avoid baseline offset.
+
+**Distribution:** Prefer **`justify-between`** on the shell (summary flexes with `min-w-0`, controls `shrink-0`). Spacing uses the 8px grid (`gap-2`, `gap-4`, `gap-6`).
+
+**Touch targets:** Previous/Next keep **44px minimum** hit area below `lg`; compact `h-8` text+icon buttons from `lg` up.
+
+### Pagination color and typography (Blueprint)
+
+**Research (condensed):** IBM Carbon’s pagination **style** uses **`$text-secondary`** for the **range** (“page range of total items”) and **`$text-primary`** for control-adjacent copy; the table-attached pagination bar uses **body-compact, regular (400)** for that bar’s text. Semibold for a **selected page number** appears in Carbon’s **pagination nav** variant (numbered page tabs), not in the classic data-table footer bar. GitHub Primer and similar systems stress **contrast (WCAG AA)** on controls and **clear disabled states**, not accent colors for counts.
+
+**Blueprint standard (semantic tokens, no hardcoded grays):**
+
+| Zone               | Role                                                                                      | Classes / rule                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Summary**        | Compact total (`1 result`, `{n} results`), “No results”, row-selection count              | `text-muted-foreground` + `text-xs sm:text-sm` + `font-normal`                                                                 |
+| **Control labels** | “Rows per page”; page numbers are `PaginationLinkButton` (no separate “Page X of Y” span) | `text-foreground` + `text-sm` + `font-medium` where applicable                                                                 |
+| **Prev / Next**    | `ghost` `Button` (shadcn pagination pattern); disabled uses component default             | Do not add custom gray on disabled text (keep shadcn/Radix behavior)                                                           |
+| **Page numbers**   | Active: `PaginationLinkButton` **`outline`**; inactive: **`ghost`**                       | `aria-current="page"` on the active control                                                                                    |
+| **Accent color**   | —                                                                                         | **Do not** use primary/accent color for counts or page numbers in the footer; hierarchy is **muted vs foreground**, not chroma |
+
+**Do not** bold only the current page digit inside “Page 3 of 10” or only the numbers in the range line: emphasis should stay consistent and not depend on weight for meaning (accessibility and visual calm).
+
+Implemented in `components/data-table/data-table-pagination.tsx`, `cursor-pagination.tsx`, and `table-pagination-shared.tsx`.
 
 ## Column Width Constraints
 

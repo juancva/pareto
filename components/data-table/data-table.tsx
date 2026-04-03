@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   type ColumnDef,
   type SortingState,
@@ -25,8 +25,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { FIXED_ADMIN_TABLE_PAGE_SIZE } from "@/components/data-table/table-pagination-shared";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { columnMetaResponsiveHideClass } from "@/lib/data-table/column-meta";
+import { cn } from "@/lib/utils";
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
@@ -38,7 +41,7 @@ interface DataTableProps<TData, TValue> {
   enableGlobalFilter?: boolean;
   /** Total page count for server-side pagination. */
   pageCount?: number;
-  /** Total row count across all pages (server-side). Enables "Showing X-Y of Z" in pagination. */
+  /** Total row count across all pages (server-side). Enables compact or full total label in pagination; see `BLUEPRINT_PAGINATION_RANGE_COPY`. */
   totalCount?: number;
   /** Callback for server-side pagination changes. */
   onPaginationChange?: (pagination: { pageIndex: number; pageSize: number }) => void;
@@ -48,6 +51,8 @@ interface DataTableProps<TData, TValue> {
   onSortingChange?: (sorting: SortingState) => void;
   /** Callback for server-side filtering. When provided, bypasses client-side global filter. */
   onGlobalFilterChange?: (value: string) => void;
+  /** When using `onPaginationChange`, syncs TanStack state from URL (or parent) after navigation. */
+  paginationSeed?: { pageIndex: number; pageSize: number };
 }
 
 export function DataTable<TData, TValue>({
@@ -64,16 +69,33 @@ export function DataTable<TData, TValue>({
   sorting: controlledSorting,
   onSortingChange,
   onGlobalFilterChange,
+  paginationSeed,
 }: DataTableProps<TData, TValue>) {
   const [internalSorting, setInternalSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: 10,
+    pageIndex: paginationSeed?.pageIndex ?? 0,
+    pageSize: paginationSeed?.pageSize ?? FIXED_ADMIN_TABLE_PAGE_SIZE,
   });
   const [globalFilter, setGlobalFilter] = useState("");
+
+  useEffect(() => {
+    if (!paginationSeed || !onPaginationChange) return;
+    setPagination((prev) => {
+      if (
+        prev.pageIndex === paginationSeed.pageIndex &&
+        prev.pageSize === paginationSeed.pageSize
+      ) {
+        return prev;
+      }
+      return {
+        pageIndex: paginationSeed.pageIndex,
+        pageSize: paginationSeed.pageSize,
+      };
+    });
+  }, [paginationSeed?.pageIndex, paginationSeed?.pageSize, onPaginationChange]);
 
   const isServerSideSorting = controlledSorting !== undefined && onSortingChange !== undefined;
   const sorting = isServerSideSorting ? controlledSorting : internalSorting;
@@ -116,7 +138,7 @@ export function DataTable<TData, TValue>({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {(enableGlobalFilter || enableColumnVisibility) && (
         <DataTableToolbar
           table={table}
@@ -126,7 +148,7 @@ export function DataTable<TData, TValue>({
         />
       )}
 
-      <div className="rounded-md border">
+      <div className="min-w-0 rounded-md border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -136,6 +158,7 @@ export function DataTable<TData, TValue>({
                   return (
                     <TableHead
                       key={header.id}
+                      className={cn(columnMetaResponsiveHideClass(header.column.columnDef.meta))}
                       aria-sort={
                         sorted === "asc"
                           ? "ascending"
@@ -160,7 +183,10 @@ export function DataTable<TData, TValue>({
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id} data-state={row.getIsSelected() ? "selected" : undefined}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell
+                      key={cell.id}
+                      className={cn(columnMetaResponsiveHideClass(cell.column.columnDef.meta))}
+                    >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
@@ -169,7 +195,7 @@ export function DataTable<TData, TValue>({
             ) : (
               <TableRow>
                 <TableCell
-                  colSpan={columns.length}
+                  colSpan={table.getVisibleLeafColumns().length}
                   className="text-muted-foreground h-24 text-center"
                 >
                   {emptyMessage}

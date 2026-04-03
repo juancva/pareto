@@ -55,7 +55,7 @@ function makeWrapper() {
   return { Wrapper, queryClient };
 }
 
-const ADMIN_PARAMS = { page: 1, pageSize: 20, search: "", role: null, status: null };
+const ADMIN_PARAMS = { page: 1, pageSize: 10, search: "", role: null, status: null };
 
 const RAW_USER = {
   id: "user-111",
@@ -88,7 +88,7 @@ describe("useAdminUsers", () => {
       "get_admin_users",
       expect.objectContaining({
         p_page: 1,
-        p_page_size: 20,
+        p_page_size: 10,
         p_search: "",
         p_role: null,
         p_status: null,

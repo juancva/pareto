@@ -322,6 +322,11 @@ files:
     priority: medium
     status: active
     tech: [nextjs, react-query]
+  - path: architecture/patterns/admin-table-pagination.md
+    context: "Load when changing admin Users or Audit Log pagination, footer copy, rows-per-page visibility, FIXED_ADMIN_TABLE_PAGE_SIZE, or restoring full Showing-range text. Runbook: flags, files, search strings BLUEPRINT_PAGINATION_RANGE_COPY and BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI."
+    priority: high
+    status: active
+    tech: [nextjs]
   - path: ../agent-os/standards/global/spec-driven-development.md
     context: "Load before implementing features -- defines the Spec -> Tests -> Implementation order, when specs are mandatory vs optional, and minimal spec template."
     priority: high

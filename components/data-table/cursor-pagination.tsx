@@ -1,20 +1,32 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  RowsPerPageSelect,
+  TablePaginationPrevNext,
+  TablePaginationShell,
+  TablePaginationSummaryText,
+} from "@/components/data-table/table-pagination-shared";
+
+/* BLUEPRINT_PAGINATION_RANGE_COPY — cursor footer left (current page count only)
+ * Default: `No results` | `1 result` | `{n} results`
+ * Set `true` for: `Showing N result(s)` prefix. **Search:** `BLUEPRINT_PAGINATION_RANGE_COPY` */
+/** Phase 1 preview: `Showing N result(s)`. Set `false` for compact totals. */
+const USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX = true;
+
+function cursorPaginationSummaryText(currentCount: number): string {
+  if (currentCount === 0) return "No results";
+  if (USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX) {
+    return `Showing ${currentCount} ${currentCount === 1 ? "result" : "results"}`;
+  }
+  return currentCount === 1 ? "1 result" : `${currentCount} results`;
+}
 
 interface CursorPaginationProps {
   hasPrevious: boolean;
   hasNext: boolean;
   onPrevious: () => void;
   onNext: () => void;
-  /** Number of rows on the current page. Shows "Showing X results" when provided. */
+  /** Number of rows on the current page. Drives compact `1 result` / `{n} results` (see `BLUEPRINT_PAGINATION_RANGE_COPY`). */
   currentCount?: number;
   /** Current page size. When provided with onPageSizeChange, shows the "Rows per page" selector. */
   pageSize?: number;
@@ -34,56 +46,30 @@ export function CursorPagination({
   const showPageSize = pageSize !== undefined && onPageSizeChange !== undefined;
 
   return (
-    <nav aria-label="Pagination" className="flex items-center justify-between px-2">
-      <div className="text-muted-foreground text-sm">
-        {currentCount !== undefined &&
-          (currentCount === 0 ? (
-            <span>No results</span>
-          ) : (
-            <span>Showing {currentCount} results</span>
-          ))}
-      </div>
-
-      <div className="flex items-center gap-6 lg:gap-8">
-        {showPageSize && (
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-medium">Rows per page</p>
-            <Select value={`${pageSize}`} onValueChange={(v) => onPageSizeChange(Number(v))}>
-              <SelectTrigger className="h-8 w-[70px]" aria-label="Rows per page">
-                <SelectValue placeholder={`${pageSize}`} />
-              </SelectTrigger>
-              <SelectContent side="top">
-                {[10, 20, 30, 50].map((size) => (
-                  <SelectItem key={size} value={`${size}`}>
-                    {size}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onPrevious}
-            disabled={!hasPrevious}
-            aria-label="Go to previous page"
-          >
-            Previous
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onNext}
-            disabled={!hasNext}
-            aria-label="Go to next page"
-          >
-            Next
-          </Button>
-        </div>
-      </div>
-    </nav>
+    <TablePaginationShell
+      summary={
+        currentCount !== undefined ? (
+          <TablePaginationSummaryText>
+            {cursorPaginationSummaryText(currentCount)}
+          </TablePaginationSummaryText>
+        ) : null
+      }
+      controls={
+        <>
+          {showPageSize ? (
+            <RowsPerPageSelect
+              value={pageSize}
+              onValueChange={(v) => onPageSizeChange(Number(v))}
+            />
+          ) : null}
+          <TablePaginationPrevNext
+            canPrevious={hasPrevious}
+            canNext={hasNext}
+            onPrevious={onPrevious}
+            onNext={onNext}
+          />
+        </>
+      }
+    />
   );
 }

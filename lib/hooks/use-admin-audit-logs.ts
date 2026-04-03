@@ -94,7 +94,7 @@ function toAuditLogEntry(raw: AuditLogEntryRaw): AuditLogEntry {
 export function useAdminAuditLogs(params: AuditLogParams) {
   const filters = {
     cursor: params.cursor ?? null,
-    pageSize: params.pageSize ?? 20,
+    pageSize: params.pageSize ?? 10,
     userId: params.userId ?? null,
     action: params.action ?? null,
     entityType: params.entityType ?? null,

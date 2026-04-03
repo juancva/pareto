@@ -3,7 +3,7 @@
  * P1 — audit log hook must pass correct cursor pagination and filter params to the RPC.
  *
  * useAdminAuditLogs: calls get_admin_audit_logs with cursor pagination and filters,
- * transforms snake_case to camelCase, defaults pageSize to 20.
+ * transforms snake_case to camelCase, defaults pageSize to 10.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -80,7 +80,7 @@ describe("useAdminAuditLogs", () => {
       "get_admin_audit_logs",
       expect.objectContaining({
         p_cursor: null,
-        p_page_size: 20,
+        p_page_size: 10,
         p_user_id: null,
         p_action: null,
         p_entity_type: null,

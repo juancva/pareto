@@ -46,7 +46,7 @@ describe("adminKeys", () => {
   it("auditLogs() with a filter object includes the filter as the third element", () => {
     const filters = {
       cursor: null,
-      pageSize: 20,
+      pageSize: 10,
       userId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
       action: "profile.updated",
       entityType: "user",

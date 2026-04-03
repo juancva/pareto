@@ -13,6 +13,10 @@ TECH: [nextjs, supabase]
 
 Accepted (2026-03-30)
 
+## Operational notes (Blueprint)
+
+Footer copy, hidden rows-per-page, and fixed page size for admin tables are documented in **`docs/architecture/patterns/admin-table-pagination.md`** (search **`BLUEPRINT_PAGINATION_RANGE_COPY`**, **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**).
+
 ## Context
 
 The boilerplate includes two types of paginated admin tables:
@@ -39,23 +43,24 @@ Use **two pagination components** based on the data characteristics:
 ### CursorPagination features
 
 - Previous/Next navigation only (no page jumping)
-- "Showing X results" count (current page, not total)
+- Same compact count style on the current page (`1 result` / `{n} results`; optional **Showing** prefix behind a flag)
 - Opaque base64 cursor token encoding `(created_at, id)`
 - `page_size + 1` fetch pattern to detect `hasMore` without COUNT query
 - Dedicated composite index: `(created_at DESC, id DESC)`
 
 ### DataTablePagination features
 
-- Rows-per-page selector (10, 20, 30, 50)
-- "Page X of Y" indicator
-- "Showing X-Y of Z" total results count
+- Rows-per-page selector (10, 20, 30, 50) when **`SHOW_ADMIN_ROWS_PER_PAGE_SELECT`** is true; visible from `lg` when shown
+- "Page X of Y" indicator **always** (including "Page 1 of 1") for the same control cluster on every page count and alignment with common table pagination anatomy (Carbon-style: items per page, range, current page, navigation)
+- Compact total label: `No results` / `1 result` / `{n} results` (full **Showing …** strings behind `BLUEPRINT_PAGINATION_RANGE_COPY` flags in code)
 - Previous/Next navigation
+- Footer typography: summary / counts use semantic **muted** text; “Rows per page” and “Page X of Y” use **foreground** + **medium** weight (see `agent-os/standards/frontend/admin-ui-patterns.md`, “Pagination color and typography”)
 
 ### Shared contract
 
 Both components are **margin-free** (no external spacing on their root element). The parent wraps table + pagination in `<div className="flex flex-col gap-4">` to control the gap. `DataTable` does this automatically; custom table layouts must add the wrapper manually.
 
-Both share the same `<nav aria-label="Pagination">` wrapper structure (`justify-between`, `px-2`) for visual consistency.
+Both share the same responsive `<nav aria-label="Pagination">` layout via `components/data-table/table-pagination-shared.tsx` (`TablePaginationShell`, `RowsPerPageSelect`, `TablePaginationPrevNext`). Only `DataTablePagination` and `CursorPagination` are public APIs. Visual contract: `px-2`, margin-free root; when rows-per-page is on, it is hidden below `lg`; summary + page indicator + nav scale with breakpoints. Details: `agent-os/standards/frontend/admin-ui-patterns.md`.
 
 **Anti-pattern (do not do):**
 

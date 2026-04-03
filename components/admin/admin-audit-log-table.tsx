@@ -92,7 +92,7 @@ export function AdminAuditLogTable() {
       "entity-type": parseAsString,
       "date-from": parseAsString,
       "date-to": parseAsString,
-      "page-size": parseAsInteger.withDefault(20),
+      "page-size": parseAsInteger.withDefault(10),
     },
     { history: "replace" },
   );

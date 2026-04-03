@@ -12,6 +12,11 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Changed
 
+- Admin table pagination: shared **`TablePaginationSummaryText`** for left footer copy (offset, cursor, row selection); same typography and `truncate`/`min-w-0` as Users.
+- **Offset admin pagination (phase 2):** `DataTablePagination` uses **`PaginationLinkButton`**, **`PaginationPreviousButton`**, and **`PaginationNextButton`** (`components/ui/pagination.tsx`) with **`getOffsetPaginationItems`**: **`pageCount === 0`** → no page buttons; **`=== 1`** → single active **1**; multi-page → ellipsis. Rail at **all** breakpoints; redundant **"Page X of Y"** removed; active page click **no-op**. **`TablePaginationShell`** stays a plain flex bar (no decorative border/fill).
+- **Docs:** DAC runbook **`docs/architecture/patterns/admin-table-pagination.md`** (file map, restore checklists, search strings); indexed in `docs/index.yml`; cross-linked from ADR-0049, `admin-ui-patterns.md`, `pagination.md`, technical inventory, `template-capabilities.md`.
+- Admin pagination: **compact** footer totals (`No results`, `1 result`, `{n} results`); full **"Showing …"** copy kept behind flags in code (search **`BLUEPRINT_PAGINATION_RANGE_COPY`**). **Rows-per-page** UI hidden via **`SHOW_ADMIN_ROWS_PER_PAGE_SELECT`**; admin fetches use **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)** (Users + Audit Log; Audit Log **`page-size`** URL param removed while selector is off). Restore notes: **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**.
+- Admin table pagination **visual hierarchy**: summary uses `text-muted-foreground`; “Rows per page” and numeric rail use `text-foreground` + `font-medium` where applicable. Documented in `admin-ui-patterns.md` and `pagination.md`.
 - Account page: unified cross-tab consistency (section wrappers, headings, separators, spacing).
 - Session management: action button moved inside Card for consistency with Danger Zone pattern.
 
@@ -26,6 +31,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Fixed
 
+- Admin table pagination: rows-per-page **hidden below `lg`** (tablet + sidebar relief); Users **Joined** column **`hideBelowLg`**; pagination nav `min-w-0` / flex fixes; chevron SVGs `block` for optical centering. `DataTable` column `meta` supports `hideBelowLg`; empty-state `colSpan` uses visible leaf columns.
 - `CookieConsentBanner`: added `pointer-events-none` to non-interactive wrapper elements to prevent invisible click traps blocking the page content behind the banner.
 - `NavUser` component: added Account link to the user dropdown menu for direct navigation to `/account` from any page in the app shell.
 

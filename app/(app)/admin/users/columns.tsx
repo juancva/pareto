@@ -45,13 +45,21 @@ export const columns: ColumnDef<AdminUser>[] = [
     accessorKey: "appRole",
     cell: ({ row }) => {
       const role = row.original.appRole;
-      return <Badge variant={role === "admin" ? "default" : "secondary"}>{role}</Badge>;
+      return (
+        <Badge
+          variant={role === "admin" ? "default" : "secondary"}
+          className="max-w-full truncate capitalize"
+        >
+          {role}
+        </Badge>
+      );
     },
   },
   {
     id: "status",
     header: "Status",
     accessorKey: "isActive",
+    meta: { hideBelowSm: true },
     cell: ({ row }) => {
       const active = row.original.isActive;
       return (
@@ -65,6 +73,7 @@ export const columns: ColumnDef<AdminUser>[] = [
     id: "joined",
     header: "Joined",
     accessorKey: "createdAt",
+    meta: { hideBelowLg: true },
     cell: ({ row }) => (
       <span className="text-muted-foreground text-sm">{formatDate(row.original.createdAt)}</span>
     ),

@@ -60,7 +60,7 @@ function SearchInput({ onChange }: { onChange: (value: string) => void }) {
       placeholder="Search..."
       value={value}
       onChange={(e) => setValue(e.target.value)}
-      className="max-w-sm"
+      className="w-full min-w-0 sm:max-w-sm"
       aria-label="Search users"
     />
   );
@@ -86,6 +86,7 @@ export function AdminUsersTable() {
       role: parseAsString,
       status: parseAsString,
       page: parseAsInteger.withDefault(1),
+      "page-size": parseAsInteger.withDefault(10),
     },
     { history: "replace" },
   );
@@ -93,7 +94,7 @@ export function AdminUsersTable() {
 
   const { data, isLoading, isError, refetch } = useAdminUsers({
     page: filters.page,
-    pageSize: 20,
+    pageSize: filters["page-size"],
     search: filters.search,
     role: filters.role,
     status: filters.status,
@@ -188,7 +189,10 @@ export function AdminUsersTable() {
 
   const handlePaginationChange = useCallback(
     (pagination: { pageIndex: number; pageSize: number }) => {
-      void setFilters({ page: pagination.pageIndex + 1 });
+      void setFilters({
+        page: pagination.pageIndex + 1,
+        "page-size": pagination.pageSize,
+      });
     },
     [setFilters],
   );
@@ -230,37 +234,39 @@ export function AdminUsersTable() {
 
   return (
     <>
-      {/* Toolbar: search + filters on same row */}
-      <div className="flex flex-wrap items-center gap-3 pb-4">
+      {/* Toolbar: stack on narrow viewports so fixed-width selects do not overflow */}
+      <div className="flex min-w-0 flex-col gap-3 pb-4 sm:flex-row sm:flex-wrap sm:items-center">
         <SearchInput onChange={handleSearchChange} />
 
-        <Select
-          value={filters.role ?? "all"}
-          onValueChange={(v) => void setFilters({ role: v === "all" ? null : v, page: 1 })}
-        >
-          <SelectTrigger className="w-36" aria-label="Filter by role">
-            <SelectValue placeholder="All roles" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All roles</SelectItem>
-            <SelectItem value="admin">Admin</SelectItem>
-            <SelectItem value="standard">Standard</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-nowrap sm:gap-3">
+          <Select
+            value={filters.role ?? "all"}
+            onValueChange={(v) => void setFilters({ role: v === "all" ? null : v, page: 1 })}
+          >
+            <SelectTrigger className="w-full min-w-0 sm:w-36" aria-label="Filter by role">
+              <SelectValue placeholder="All roles" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All roles</SelectItem>
+              <SelectItem value="admin">Admin</SelectItem>
+              <SelectItem value="standard">Standard</SelectItem>
+            </SelectContent>
+          </Select>
 
-        <Select
-          value={filters.status ?? "all"}
-          onValueChange={(v) => void setFilters({ status: v === "all" ? null : v, page: 1 })}
-        >
-          <SelectTrigger className="w-40" aria-label="Filter by status">
-            <SelectValue placeholder="All statuses" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            <SelectItem value="active">Active</SelectItem>
-            <SelectItem value="deactivated">Deactivated</SelectItem>
-          </SelectContent>
-        </Select>
+          <Select
+            value={filters.status ?? "all"}
+            onValueChange={(v) => void setFilters({ status: v === "all" ? null : v, page: 1 })}
+          >
+            <SelectTrigger className="w-full min-w-0 sm:w-40" aria-label="Filter by status">
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="deactivated">Deactivated</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <DataTable
@@ -271,6 +277,10 @@ export function AdminUsersTable() {
         pageCount={data?.pages ?? 0}
         totalCount={data?.total}
         onPaginationChange={handlePaginationChange}
+        paginationSeed={{
+          pageIndex: filters.page - 1,
+          pageSize: filters["page-size"],
+        }}
       />
 
       {/* Confirmation dialog */}
