@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
+import { getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
 import { getInitials } from "@/lib/utils/initials";
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
@@ -49,7 +50,7 @@ export const columns: ColumnDef<AdminUser>[] = [
       const role = row.original.appRole;
       return (
         <Badge
-          variant={role === "admin" ? "default" : "secondary"}
+          variant={getRoleBadgeVariant(role)}
           className="pointer-events-none max-w-full cursor-default truncate capitalize"
         >
           {role}
@@ -66,7 +67,7 @@ export const columns: ColumnDef<AdminUser>[] = [
       const active = row.original.isActive;
       return (
         <Badge
-          variant={active ? "outline" : "destructive"}
+          variant={getStatusBadgeVariant(active)}
           className="pointer-events-none cursor-default"
         >
           {active ? "Active" : "Deactivated"}
