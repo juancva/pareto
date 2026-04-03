@@ -83,19 +83,26 @@ export function DataTable<TData, TValue>({
 
   useEffect(() => {
     if (!paginationSeed || !onPaginationChange) return;
+
+    let pageIndex = paginationSeed.pageIndex;
+    const pageSize = paginationSeed.pageSize;
+
+    if (pageCount !== undefined) {
+      const maxIndex = pageCount < 1 ? 0 : pageCount - 1;
+      const clamped = Math.min(Math.max(0, pageIndex), maxIndex);
+      if (clamped !== pageIndex) {
+        pageIndex = clamped;
+        onPaginationChange({ pageIndex, pageSize });
+      }
+    }
+
     setPagination((prev) => {
-      if (
-        prev.pageIndex === paginationSeed.pageIndex &&
-        prev.pageSize === paginationSeed.pageSize
-      ) {
+      if (prev.pageIndex === pageIndex && prev.pageSize === pageSize) {
         return prev;
       }
-      return {
-        pageIndex: paginationSeed.pageIndex,
-        pageSize: paginationSeed.pageSize,
-      };
+      return { pageIndex, pageSize };
     });
-  }, [paginationSeed?.pageIndex, paginationSeed?.pageSize, onPaginationChange]);
+  }, [paginationSeed?.pageIndex, paginationSeed?.pageSize, pageCount, onPaginationChange]);
 
   const isServerSideSorting = controlledSorting !== undefined && onSortingChange !== undefined;
   const sorting = isServerSideSorting ? controlledSorting : internalSorting;

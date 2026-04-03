@@ -13,6 +13,7 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -118,11 +119,13 @@ export function RowsPerPageSelect({
           <SelectValue placeholder={`${value}`} />
         </SelectTrigger>
         <SelectContent side="top" align="center">
-          {TABLE_PAGE_SIZE_OPTIONS.map((size) => (
-            <SelectItem key={size} value={`${size}`}>
-              {size}
-            </SelectItem>
-          ))}
+          <SelectGroup>
+            {TABLE_PAGE_SIZE_OPTIONS.map((size) => (
+              <SelectItem key={size} value={`${size}`}>
+                {size}
+              </SelectItem>
+            ))}
+          </SelectGroup>
         </SelectContent>
       </Select>
     </div>
