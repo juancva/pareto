@@ -70,11 +70,12 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 
 ## Composite UI Components (custom)
 
-| Component              | File                                      | Type   | Description                                                                                                                                                                                      |
-| ---------------------- | ----------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| HorizontalOverflowHint | `components/horizontal-overflow-hint.tsx` | Shared | **Scroll** between `ChevronsLeft` / `ChevronsRight` (lucide `size-4`); `text-xs text-muted-foreground`. Shown only when paired with overflow measurement (see `Table` `horizontalOverflowHint`). |
-| ErrorState             | `components/error-state.tsx`              | Shared | Reusable error display with Alert (destructive), title, description, and optional retry button. Pure presentational; callers handle observability.                                               |
-| UserAvatar             | `components/user-avatar.tsx`              | Client | Avatar with automatic initials fallback via `getInitials()`. Bypasses Radix when `src` is null to avoid flash timing bug. Supports `sm`/`md`/`lg` sizes.                                         |
+| Component              | File                                      | Type   | Description                                                                                                                                                                                                                                                  |
+| ---------------------- | ----------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| HorizontalOverflowHint | `components/horizontal-overflow-hint.tsx` | Shared | **Scroll** between `ChevronsLeft` / `ChevronsRight` (lucide `size-4`); `text-xs text-muted-foreground`. Shown only when paired with overflow measurement (see `Table` `horizontalOverflowHint`).                                                             |
+| ErrorState             | `components/error-state.tsx`              | Shared | Reusable error display with Alert (destructive), title, description, and optional retry button. Pure presentational; callers handle observability.                                                                                                           |
+| UserAvatar             | `components/user-avatar.tsx`              | Client | Avatar with automatic initials fallback via `getInitials()`. Bypasses Radix when `src` is null to avoid flash timing bug. Supports `sm`/`md`/`lg` sizes.                                                                                                     |
+| ResponsiveDialog       | `components/responsive-dialog.tsx`        | Client | Composite overlay that renders as a Dialog on desktop and a bottom Drawer on mobile. Accepts `title`, `description`, `trigger`, `footer`, `open`, `onOpenChange`. Follows ADR-0053 typography and spacing. Standard: `frontend/modal-sheet-drawer-patterns`. |
 
 ## Auth Components
 
@@ -92,7 +93,7 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 | LoginToggle        | `components/login-toggle.tsx`         | Client | Manages `authMethod` state (`password` vs `magic-link`). Renders `LoginForm` or `MagicLinkForm` based on selected method. Used by `/login` page (Server Component wrapper).                                          |
 | MagicLinkForm      | `components/magic-link-form.tsx`      | Client | Passwordless login via `signInWithOtp`. Handles 4 async states: idle, loading, success, error. Sends a magic link to the provided email address.                                                                     |
 | OAuthButtons       | `components/oauth-buttons.tsx`        | Client | Apple and GitHub OAuth sign-in buttons. Reads enabled providers from `NEXT_PUBLIC_AUTH_PROVIDERS` env var. Renders nothing when no providers are configured.                                                         |
-| AuthModal          | `components/auth-modal.tsx`           | Client | Controlled Dialog overlay that renders `LoginForm` or `SignUpForm`. Accepts `open`, `onOpenChange`, and `defaultView` props. Used to trigger auth from non-auth pages without a full navigation.                     |
+| AuthModal          | `components/auth-modal.tsx`           | Client | Controlled overlay using `ResponsiveDialog` that renders `LoginForm` or `SignUpForm`. Accepts `open`, `onOpenChange`, and `defaultView` props. Used to trigger auth from non-auth pages without a full navigation.   |
 
 ## Password UI Components
 
