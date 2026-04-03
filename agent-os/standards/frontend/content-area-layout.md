@@ -198,13 +198,13 @@ Padding and height live on the HTML table elements (`<td>`, `<th>`, `<tr>`), not
 
 All rows in a table share the same `min-height` to prevent jagged row heights when content varies (e.g., avatar+2-line rows vs plain-text rows).
 
-| Density       | Row min-height    | Use for                           |
-| ------------- | ----------------- | --------------------------------- |
-| Compact (sm)  | `min-h-10` (40px) | Dense data, log tables            |
-| Default (md)  | `min-h-13` (52px) | Admin tables with avatars, badges |
-| Spacious (lg) | `min-h-14` (56px) | Customer-facing, touch-heavy      |
+| Density       | Cell height   | Use for                           |
+| ------------- | ------------- | --------------------------------- |
+| Compact (sm)  | `h-10` (40px) | Dense data, log tables            |
+| Default (md)  | `h-13` (52px) | Admin tables with avatars, badges |
+| Spacious (lg) | `h-14` (56px) | Customer-facing, touch-heavy      |
 
-The project default is `min-h-13` (52px) on `TableRow`, matching Material Design 3's standard row height. This ensures "System" or plain-text rows align visually with avatar rows.
+The project default is `h-13` (52px) on `TableCell` (`<td>`). In CSS table layout, `height` on a `<td>` acts as a minimum (the cell grows if content exceeds it). Note: `min-height` on `<tr>` is a no-op in table layout; always set height on `<td>` instead.
 
 ### Cell padding
 
@@ -212,7 +212,7 @@ The project default is `min-h-13` (52px) on `TableRow`, matching Material Design
 | -------------------- | ----------- | ----------------------------------------------------------------------- |
 | `TableHead` (`<th>`) | `h-10 px-2` | Fixed height header, no vertical padding needed                         |
 | `TableCell` (`<td>`) | `px-3 py-2` | 12px horizontal, 8px vertical. Matches `spacing-scale.md` compact tier. |
-| `TableRow` (`<tr>`)  | `min-h-13`  | Uniform min-height, no padding on row itself                            |
+| `TableRow` (`<tr>`)  | (none)      | No height/padding on row itself; height enforced on `<td>`              |
 
 ### Inner cell content
 

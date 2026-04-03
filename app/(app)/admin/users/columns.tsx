@@ -66,7 +66,7 @@ export const columns: ColumnDef<AdminUser>[] = [
       const active = row.original.isActive;
       return (
         <Badge
-          variant={active ? "default" : "destructive"}
+          variant={active ? "outline" : "destructive"}
           className="pointer-events-none cursor-default"
         >
           {active ? "Active" : "Deactivated"}

@@ -135,9 +135,8 @@ Flag in new code:
 Flag in new code:
 
 - A `TableCell` or `<td>` with custom `p-*` or `py-*` that differs from the base `px-3 py-2` (breaks row rhythm across the table)
-- A `TableRow` or `<tr>` without `min-h-13` when the table contains mixed-content rows (avatar+text rows alongside plain-text rows)
+- A `TableCell` or `<td>` without `h-13` when the table contains mixed-content rows (avatar+text rows alongside plain-text rows). Note: `min-height` on `<tr>` is a CSS no-op in table layout; enforce height on `<td>` instead.
 - Padding applied on an inner `<div>` inside a cell when the `<td>` already has `p-*` (double padding)
-- A `<td>` using fixed `h-*` instead of `min-h-*` on the row (prevents content from growing)
 - A `TableCell` (or `<td>`) that allows **wrapped / multiline** body text (`whitespace-normal`, long prose, `break-words`, stacked lines) without **`align-top`**. Default `align-middle` is for single-line dense rows; wrapped cells should top-align so labels and peer cells stay scannable.
 
 Standard: `frontend/content-area-layout` Section 10.

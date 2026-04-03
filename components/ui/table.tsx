@@ -114,7 +114,7 @@ function TableRow({
     <tr
       data-slot="table-row"
       className={cn(
-        "min-h-13 border-b transition-colors data-[state=selected]:bg-muted",
+        "border-b transition-colors data-[state=selected]:bg-muted",
         !suppressHover && "hover:bg-muted/50",
         className
       )}
@@ -141,7 +141,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "px-3 py-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "h-13 px-3 py-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

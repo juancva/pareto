@@ -2,16 +2,18 @@
 
 Patterns for admin portal pages: user management, audit logs, settings, and role-based views.
 
-## Role Badges
+## Badge Color Strategy
 
-Use the Badge component with semantic variant mapping. Never hardcode colors.
+**Principle: color = exception, neutral = expected state.** Color draws the eye; use it only for states that need attention. The normal/default state should be neutral so exceptions stand out.
 
-| Role/Status | Badge Variant |
-| ----------- | ------------- |
-| admin       | default       |
-| standard    | secondary     |
-| active      | default       |
-| deactivated | destructive   |
+### Role and status badges
+
+| Role/Status | Badge Variant | Rationale                           |
+| ----------- | ------------- | ----------------------------------- |
+| admin       | default       | Privileged role, worth highlighting |
+| standard    | secondary     | Normal role, neutral                |
+| active      | outline       | Default state, should not compete   |
+| deactivated | destructive   | Exception worth highlighting        |
 
 Create a `getRoleBadgeVariant(role)` or `getStatusBadgeVariant(status)` helper in `lib/admin/utils.ts` to centralize the mapping.
 
@@ -36,11 +38,11 @@ Screen label: **Audit logs** (nav, `PageShell` `title`, metadata), in **sentence
 - **Sheet side panel** for detail view (not expandable rows, not modal Dialog)
 - **Badge variants for action types:**
 
-| Action Category      | Badge Variant     |
-| -------------------- | ----------------- |
-| created, signup      | success (default) |
-| updated, changed     | warning (outline) |
-| deleted, deactivated | destructive       |
+| Action Category      | Badge Variant | Rationale                          |
+| -------------------- | ------------- | ---------------------------------- |
+| created, signup      | secondary     | Normal operations, no attention    |
+| updated, changed     | outline       | Notable mutations, subtle contrast |
+| deleted, deactivated | destructive   | Exceptions worth highlighting      |
 
 Extract `getActionVariant(action)` to `lib/admin/utils.ts`.
 
