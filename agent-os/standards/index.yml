@@ -97,6 +97,8 @@ frontend:
     description: "8px-grid spacing scale, page layout tokens, PageShell component, toolbar layout pattern, anti-patterns for double-padding, arbitrary values, py-4 on pagination nav (use pt-4), and inline pagination nav (use CursorPagination or DataTablePagination)"
   typography-spacing-system:
     description: "Consistent font sizes, weights, and spacing scale across the app"
+  ui-text-capitalization:
+    description: "Sentence case default for nav, h1, metadata.title, buttons, dialogs; fork variants (hybrid, title case) documented in fork checklist"
   url-state-management:
     description: "URL search params for shareable state: nuqs library, pagination, filters, search debounce, tab deep-linking, kebab-case param keys, security (no PII in URLs)"
   component-composition:
@@ -117,6 +119,14 @@ frontend:
     description: "WCAG 2.5.8 minimum 44x44px touch targets for all interactive elements — icon buttons, table actions, toggles, close buttons"
   route-protection-patterns:
     description: "3-layer route protection: proxy (auth gate via getClaims), layout (role gate via getUser), page (ownership gate via RLS). Anti-patterns: client-only role checks, missing layout gates."
+  react-native-patterns:
+    description: "React Native conventions: Pressable over TouchableOpacity, SafeAreaView, KeyboardAvoidingView, FlatList/FlashList, expo-image, expo-haptics, AppState auth refresh"
+  nativewind-conventions:
+    description: "NativeWind v4 styling: className over StyleSheet, platform prefixes, dark mode, design tokens, Metro config, no arbitrary values, Text requirement"
+  expo-router-patterns:
+    description: "Expo Router v4 file-based routing: route groups, auth guard, bottom tabs, deep linking, typed routes, splash screen, programmatic navigation"
+  universal-component-pattern:
+    description: "Cross-platform feature pattern: UI stays per-app (shadcn vs RN), hooks are universal, platform logic uses .web.ts/.native.ts split"
 
 global:
   api-null-response:
@@ -139,6 +149,8 @@ global:
     description: "Doc file naming (kebab-case, no numbered prefixes), manifest-first navigation, frontmatter, one concern per file"
   ci-test-gates:
     description: "Which tests block merge (P0 unit + integration), which run post-merge (E2E)"
+  cross-platform-development:
+    description: "Shared vs platform-specific file rules: decision matrix, Metro resolution, package exports, UI separation"
   code-quality:
     description: "KISS > YAGNI > DRY, guard clauses, RORO pattern, comment policy, anti-AI-slop checklist"
   response-shaping:
@@ -167,6 +179,8 @@ global:
     description: "Branching strategy, conventional commits, PR format, merge rules"
   logging-observability:
     description: "Structured JSON logging, correlation IDs, log levels — without logging PII"
+  monorepo-conventions:
+    description: "Turborepo + pnpm workspaces structure: scope naming, turbo pipeline, filtering, package requirements, env strategy"
   monitoring-health-checks:
     description: "Health check endpoint, uptime monitoring, alerts on error spikes and downtime"
   naming-conventions:
@@ -179,6 +193,8 @@ global:
     description: "Every dependency is a liability — evaluation criteria, lockfile, update strategy"
   pre-launch-checklist:
     description: "Complete checklist before every production deploy: infra, DB, security, Stripe, email, frontend"
+  platform-package-rules:
+    description: "Dependency boundaries for monorepo packages: allowed deps, forbidden deps, peer dep strategy, app-level allowlists"
   project-structure:
     description: "Feature-first organization, path aliases, import order, barrel export rules"
   redirect-security:
