@@ -172,13 +172,13 @@ All use `app.bypass_trigger` custom GUC to bypass `protect_profile_fields()` for
 
 ### Notification RPCs (Shipped, Phase 2A)
 
-| Function                                       | Type     | Auth        | Purpose                                                                                                       |
-| ---------------------------------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------- |
-| `get_my_notifications(page, page_size)`        | STABLE   | INVOKER     | Paginated notifications for current user; page_size clamped 1-100; includes `total_count` via window function |
-| `mark_notification_read(p_notification_id)`    | VOLATILE | INVOKER     | Marks a single notification as read; owner-scoped                                                             |
-| `mark_all_notifications_read()`                | VOLATILE | INVOKER     | Marks all unread notifications read for current user                                                          |
-| `get_unread_notification_count()`              | STABLE   | INVOKER     | Returns unread count for current user                                                                         |
-| `create_notification(p_user_id, p_title, ...)` | VOLATILE | **DEFINER** | Creates a notification; service_role only (authenticated + anon grants revoked)                               |
+| Function                                       | Type     | Auth        | Purpose                                                                                                                            |
+| ---------------------------------------------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `get_my_notifications(page, page_size)`        | STABLE   | INVOKER     | Paginated notifications for current user; page_size clamped 1-100; response envelope `{data, total, page, page_size, total_pages}` |
+| `mark_notification_read(p_notification_id)`    | VOLATILE | INVOKER     | Marks a single notification as read; owner-scoped                                                                                  |
+| `mark_all_notifications_read()`                | VOLATILE | INVOKER     | Marks all unread notifications read for current user                                                                               |
+| `get_unread_notification_count()`              | STABLE   | INVOKER     | Returns unread count for current user                                                                                              |
+| `create_notification(p_user_id, p_title, ...)` | VOLATILE | **DEFINER** | Creates a notification; service_role only (authenticated + anon grants revoked)                                                    |
 
 ### Email Logging RPC (Shipped, Phase 2A)
 
