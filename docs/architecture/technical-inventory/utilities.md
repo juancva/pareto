@@ -52,6 +52,16 @@ Four client variants for different execution contexts. See `agent-os/standards/s
 | `logAuthEvent(type: AuthEventType)`                                                     | `lib/auth/server-actions.ts`         | Server Action that records an auth lifecycle event (login, signup, password_reset, etc.) to `audit_logs` via `logAudit()` and to `analytics_events` via `logAnalytics()` (login/signup only). Resolves userId server-side. Fire-and-forget: swallows errors.                                                                                    |
 | `getInitials(firstName?, lastName?, email?)`                                            | `lib/utils/initials.ts`              | Derives 1-2 char display initials with a 5-level fallback cascade: first+last initials → first 2 chars of first → first char of first → first 2 of last → first of last → first of email → "U". Accepts `string \| null` for all params (previously `string \| undefined`). Used by `UserAvatar`.                                               |
 
+## Admin Display Utilities
+
+Shared display helpers for admin portal tables. Centralized in one file to keep badge variant logic SSoT. Standard: `frontend/admin-ui-patterns` (badge color strategy: "color = exception, neutral = expected state").
+
+| Function                          | File                 | Description                                                                                                               |
+| --------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `getActionVariant(action)`        | `lib/admin/utils.ts` | Maps audit action suffix to Badge variant. `.deleted`/`.deactivated` return `destructive`; all others return `secondary`. |
+| `getRoleBadgeVariant(role)`       | `lib/admin/utils.ts` | Maps user role to Badge variant. `admin` returns `default` (highlighted); others return `secondary` (neutral).            |
+| `getStatusBadgeVariant(isActive)` | `lib/admin/utils.ts` | Maps active status to Badge variant. `true` returns `outline` (neutral); `false` returns `destructive` (exception).       |
+
 ## Cookie Consent Utilities
 
 Client-side consent state management for GDPR/CCPA. Consent is stored in `localStorage`. Forks requiring server-side proof of consent should persist to `user_consents` table when the user is authenticated.
