@@ -45,7 +45,7 @@ Use **two pagination components** based on the data characteristics:
 - Previous/Next navigation only (no page jumping)
 - Same compact count style on the current page (`1 result` / `{n} results`; optional **Showing** prefix behind a flag)
 - Opaque base64 cursor token encoding `(created_at, id)`
-- `page_size + 1` fetch pattern to detect `hasMore` without COUNT query
+- `page_size + 1` fetch pattern to detect `has_more` without COUNT query
 - Dedicated composite index: `(created_at DESC, id DESC)`
 
 ### DataTablePagination features
