@@ -1,0 +1,116 @@
+# Table Filter Patterns
+
+Decision framework for data table filter layout, search scope, and component selection.
+
+## Search Input: Always Present
+
+Search is **mandatory on ALL data tables** (offset and cursor). The only exception is pure notification/activity feeds where text search adds no value (social timelines, notification lists).
+
+Audit logs, admin tables, order histories, and transaction lists are **investigation tools**, not passive feeds. They always need search.
+
+### UUID in Search
+
+Include UUID/ID matching in the search RPC when the table serves admin, support, or debugging purposes.
+
+| Table context             | UUID searchable | Rationale                           |
+| ------------------------- | --------------- | ----------------------------------- |
+| Audit logs                | Yes             | Forensic investigation by entity ID |
+| Admin users               | Yes             | Support tickets reference user IDs  |
+| Orders, transactions      | Yes             | Payment debugging, Stripe refs      |
+| Products, posts, contacts | No              | Users search by name, not ID        |
+| Settings, config          | No              | No user-visible UUIDs               |
+
+**Rule:** if the table's primary audience is developers or admins investigating issues, the search RPC should fan `p_search` to UUID columns via `CAST(id::text) ILIKE` alongside human-readable fields.
+
+### Search Placeholder
+
+Always descriptive. Include UUID hint when applicable:
+
+```
+"Search by name or email..."           -- users (no UUID in placeholder, but RPC accepts it)
+"Search by user, action, or entity ID..." -- audit logs
+"Search by order ID or customer..."     -- orders
+```
+
+## Filter Layout Decision Tree
+
+```
+How many filter dimensions (excluding search)?
+│
+├── 1-3 filters
+│   └── INLINE: render directly in toolbar as Select/Popover
+│
+├── 4-6 filters
+│   └── HYBRID: 2-3 most-used inline + "Filters (N)" button → Sheet
+│
+└── 7+ filters
+    └── FULL SHEET: all filters in a right Sheet with Apply button
+        Group into accordion sections after 5 groups
+```
+
+### Mobile (< sm, 640px)
+
+Regardless of filter count:
+
+- Search input stays inline (full-width row)
+- ALL other filters collapse behind a "Filters (N)" button opening a Sheet
+- Inside the Sheet: use `grid grid-cols-2 gap-3` for compact layout (reference: AdminUsersTable mobile pattern)
+
+### Desktop (>= sm)
+
+Follow the decision tree above. Toolbar uses `flex flex-wrap items-center gap-3`.
+
+## Filter Component Selection
+
+| Filter type                  | Component                            | Notes                                                             |
+| ---------------------------- | ------------------------------------ | ----------------------------------------------------------------- |
+| Enum, single-select          | `Select` (shadcn/ui)                 | Action type, status, role                                         |
+| Enum, multi-select (faceted) | `Popover` + `Command` + checkboxes   | Tasks example pattern. For advanced: bazza/ui `data-table-filter` |
+| Date range                   | `Popover` + `Calendar mode="range"`  | Extract reusable `DateRangeFilter` when used in 2+ tables         |
+| Number range                 | `Popover` + two `Input[type=number]` | Price range, amount range                                         |
+| Boolean toggle               | `Toggle` or `Switch`                 | Active/inactive, archived                                         |
+
+### Active Filter Count Badge
+
+When using the Hybrid or Full Sheet pattern, the trigger button shows an active filter count:
+
+- Count = number of **active filter dimensions**, not total selected values (if Status has 3 values and Priority has 1, badge shows `2`)
+- Badge uses `bg-primary text-primary-foreground` (not muted)
+- No badge when count is 0
+- Format: `Filters (3)` or icon `<Filter className="size-4" />` + Badge
+
+## Clear Filters
+
+- Label: **"Clear filters"** (text, ghost variant). Consistent across all tables.
+- Appears when `hasActiveFilters` is true
+- Resets all filters AND search to default values
+- Position: after the last filter in the toolbar, or right-aligned
+
+## Toolbar Order
+
+```
+[SearchInput] [Filter A] [Filter B] [... | Filters (N)] [Clear filters] ── [Column visibility] [Export]
+```
+
+1. Search input first (highest frequency action)
+2. Inline filters second
+3. "Filters" button (if hybrid/sheet pattern)
+4. Clear filters (visible only when active)
+5. Right-aligned: column visibility, export, bulk actions
+
+## shadcn Ecosystem References
+
+| Component                      | Source           | Use case                                                    | Install                                                     |
+| ------------------------------ | ---------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
+| Tasks example (faceted filter) | shadcn/ui source | Copy-paste `DataTableFacetedFilter` for simple multi-select | Manual copy from GitHub                                     |
+| `data-table-filter`            | bazza/ui         | Linear-style advanced filters (text, number, date, option)  | `pnpm dlx shadcn@latest add https://ui.bazza.dev/r/filters` |
+| `tablecn`                      | sadmann7         | Full table template reference                               | Clone from github.com/sadmann7/shadcn-table                 |
+
+**Decision:** for simple 1-3 enum filters, use the inline Select pattern already in Blueprint. For advanced multi-select/faceted needs, evaluate bazza/ui before building custom.
+
+## See also
+
+- `frontend/data-table-interactivity` -- search requirements, sort, empty states
+- `frontend/admin-ui-patterns` -- toolbar layout, pagination components
+- `frontend/url-state-management` -- nuqs patterns, kebab-case params
+- `frontend/content-area-layout` -- toolbar spacing tokens

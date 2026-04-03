@@ -1,10 +1,10 @@
 # Data Table Interactivity
 
-Every data table must ship with comprehensive search, sortable column headers, and structured filters. Offset tables get all three; cursor tables get filters only (sort is baked into keyset).
+Every data table must ship with search, sortable column headers (offset tables), and structured filters. Search is mandatory on ALL tables (offset and cursor). Sort on cursor tables is fixed (baked into keyset). See `frontend/table-filter-patterns` for filter layout decisions and component selection.
 
 ## Search
 
-Pareto column selection: search the 1-3 human-readable identifier columns per table (name, email, title, reference code). Skip booleans, enums, timestamps, UUIDs.
+Pareto column selection: search the 1-3 human-readable identifier columns per table (name, email, title, reference code). Skip booleans, enums, timestamps. Include UUID/ID columns when the table serves admin/debug purposes (audit logs, admin users, orders). See `frontend/table-filter-patterns` for the full UUID-searchable decision table.
 
 ### BAD
 
@@ -89,12 +89,11 @@ Never show the same message for both. A "Clear all filters" button MUST appear w
 
 ## Rules
 
-1. Every offset-paginated table MUST have a search input with descriptive placeholder
-2. Cursor tables MAY skip search if they use only faceted filters (e.g., audit logs)
-3. Column sorting is opt-out (disabled per column), not opt-in
-4. Page/cursor resets on ANY filter, search, or sort change
-5. Empty states must differentiate filtered vs truly empty
-6. Sort params in RPCs must use CASE/WHEN allowlist, never string concatenation
+1. Every data table (offset AND cursor) MUST have a search input with descriptive placeholder. Exception: pure notification/activity feeds only.
+2. Column sorting is opt-out (disabled per column), not opt-in
+3. Page/cursor resets on ANY filter, search, or sort change
+4. Empty states must differentiate filtered vs truly empty
+5. Sort params in RPCs must use CASE/WHEN allowlist, never string concatenation
 
 ## See also
 
@@ -102,4 +101,5 @@ Never show the same message for both. A "Clear all filters" button MUST appear w
 - `frontend/url-state-management` -- nuqs patterns, debounce, kebab-case params
 - `database/search-progressive-upgrade` -- ILIKE vs tsvector vs pg_trgm decision tree
 - `frontend/pagination` -- offset vs cursor, response envelope
+- `frontend/table-filter-patterns` -- filter layout thresholds, UUID search rules, component selection, mobile patterns
 - `frontend/async-ui-states` -- loading, error, empty, success states

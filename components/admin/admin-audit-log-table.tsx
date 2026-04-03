@@ -7,6 +7,7 @@ import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
+import { SearchInput } from "@/components/data-table/search-input";
 
 import {
   Select,
@@ -87,6 +88,7 @@ function formatDetailDate(iso: string): string {
 export function AdminAuditLogTable() {
   const [filters, setFilters] = useQueryStates(
     {
+      search: parseAsString,
       "user-id": parseAsString,
       action: parseAsString,
       "entity-type": parseAsString,
@@ -106,6 +108,7 @@ export function AdminAuditLogTable() {
   const { data, isLoading, isError, refetch } = useAdminAuditLogs({
     cursor: currentCursor,
     pageSize: filters["page-size"],
+    search: filters.search,
     userId: filters["user-id"],
     action: filters.action,
     entityType: filters["entity-type"],
@@ -118,6 +121,7 @@ export function AdminAuditLogTable() {
     setCursorStack([]);
     setCurrentCursor(null);
   }, [
+    filters.search,
     filters["user-id"],
     filters.action,
     filters["entity-type"],
@@ -155,7 +159,15 @@ export function AdminAuditLogTable() {
     setSheetOpen(true);
   }, []);
 
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      void setFilters({ search: value || null });
+    },
+    [setFilters],
+  );
+
   const hasActiveFilters =
+    filters.search ||
     filters["user-id"] ||
     filters.action ||
     filters["entity-type"] ||
@@ -164,6 +176,7 @@ export function AdminAuditLogTable() {
 
   const handleClearFilters = useCallback(() => {
     void setFilters({
+      search: null,
       "user-id": null,
       action: null,
       "entity-type": null,
@@ -236,6 +249,13 @@ export function AdminAuditLogTable() {
       <div className="flex min-w-0 flex-col gap-4">
         {/* Filter bar */}
         <div className="flex flex-wrap items-center gap-3">
+          <SearchInput
+            placeholder="Search by user, action, or entity ID..."
+            aria-label="Search audit logs"
+            defaultValue={filters.search ?? ""}
+            onChange={handleSearchChange}
+          />
+
           <Select
             value={filters.action ?? "all"}
             onValueChange={(v) => void setFilters({ action: v === "all" ? null : v })}
@@ -307,7 +327,7 @@ export function AdminAuditLogTable() {
           {hasActiveFilters && (
             <Button variant="ghost" size="sm" onClick={handleClearFilters}>
               <X className="mr-1 size-4" />
-              Clear
+              Clear filters
             </Button>
           )}
         </div>
@@ -357,12 +377,27 @@ export function AdminAuditLogTable() {
                   colSpan={columns.length}
                   className="text-muted-foreground h-24 text-center"
                 >
-                  No audit logs found.
+                  {hasActiveFilters ? (
+                    <div className="flex flex-col items-center gap-2">
+                      <span>No audit logs match your filters.</span>
+                      <Button variant="ghost" size="sm" onClick={handleClearFilters}>
+                        Clear filters
+                      </Button>
+                    </div>
+                  ) : (
+                    "No audit logs yet."
+                  )}
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </TableWithOverflowHint>
+
+        {hasActiveFilters && table.getRowModel().rows.length === 0 && (
+          <div role="status" className="sr-only">
+            No audit logs match your current filters.
+          </div>
+        )}
 
         <CursorPagination
           pageDepth={cursorStack.length}

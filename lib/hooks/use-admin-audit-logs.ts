@@ -54,6 +54,7 @@ interface AuditLogsResponse {
 export interface AuditLogParams {
   cursor?: string | null;
   pageSize?: number;
+  search?: string | null;
   userId?: string | null;
   action?: string | null;
   entityType?: string | null;
@@ -91,6 +92,7 @@ export function useAdminAuditLogs(params: AuditLogParams) {
   const filters = {
     cursor: params.cursor ?? null,
     pageSize: params.pageSize ?? 10,
+    search: params.search ?? null,
     userId: params.userId ?? null,
     action: params.action ?? null,
     entityType: params.entityType ?? null,
@@ -105,6 +107,7 @@ export function useAdminAuditLogs(params: AuditLogParams) {
       const { data, error } = await supabase.rpc("get_admin_audit_logs", {
         p_cursor: filters.cursor,
         p_page_size: filters.pageSize,
+        p_search: filters.search,
         p_user_id: filters.userId,
         p_action: filters.action,
         p_entity_type: filters.entityType,

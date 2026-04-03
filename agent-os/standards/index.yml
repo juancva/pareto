@@ -115,6 +115,8 @@ frontend:
     description: "useEffect is for side effects only — not for derived state, not for data fetching"
   admin-ui-patterns:
     description: "Admin portal patterns: role badges, destructive action confirmation, audit log viewer, shared utils, server action audit bridge, settings tabs, React Query cache tiers, pagination components (DataTablePagination vs CursorPagination), column width constraints (min-w-0 + truncate)"
+  table-filter-patterns:
+    description: "Filter layout decision tree (inline 1-3, hybrid 4-6, sheet 7+), UUID-searchable tables, filter component selection (Select, faceted Popover, date range), active filter badges, mobile collapse pattern, shadcn ecosystem refs"
   data-table-interactivity:
     description: "Search (descriptive placeholder, X clear, Escape, Pareto columns), column header sort (DataTableColumnHeader, CASE/WHEN RPC), structured filters, context-aware empty states, ARIA live regions"
   touch-target-minimum:

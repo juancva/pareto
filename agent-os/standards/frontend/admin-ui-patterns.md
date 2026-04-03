@@ -31,7 +31,8 @@ Never use `window.confirm()` or plain Dialog for destructive actions.
 Screen label: **Audit logs** (nav, `PageShell` `title`, metadata), in **sentence case** per `frontend/ui-text-capitalization`. List screens default to **plural** when they show rows from one table; **Audit logs** is not a universal rule for every admin page (settings, dashboards, “User management”, etc.). See `global/naming-conventions` → **UI copy (admin screens)** for defaults and exceptions. **Canonical pathnames:** `lib/routes.ts` (`ADMIN_ROUTES`, `PORTAL_ROUTES`); use them for sidebar URLs and any `router.push` to admin/portal pages.
 
 - **Cursor pagination** (never offset) for append-only tables
-- **Filter bar** with nuqs URL state for filter params (**`page-size`** is omitted while rows-per-page UI is off; see `docs/architecture/patterns/admin-table-pagination.md`)
+- **Search input** mandatory (audit logs are investigation tools). Placeholder: "Search by user, action, or entity ID...". UUID-searchable per `frontend/table-filter-patterns`.
+- **Filter bar** with nuqs URL state for filter params (**`page-size`** is omitted while rows-per-page UI is off; see `docs/architecture/patterns/admin-table-pagination.md`). Layout thresholds per `frontend/table-filter-patterns`.
 - **Sheet side panel** for detail view (not expandable rows, not modal Dialog)
 - **Badge variants for action types:**
 
@@ -167,6 +168,7 @@ Implemented in `components/data-table/data-table-pagination.tsx`, `cursor-pagina
 ## See also
 
 - `frontend/data-table-interactivity` -- search input requirements, column header sorting, empty state differentiation, SQL sort injection prevention
+- `frontend/table-filter-patterns` -- filter layout thresholds (inline vs hybrid vs sheet), UUID search rules, component selection, mobile responsive patterns
 
 ## Column Width Constraints
 
