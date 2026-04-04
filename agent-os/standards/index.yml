@@ -116,7 +116,7 @@ frontend:
   memory-leak-prevention:
     description: "Cleanup patterns for event listeners, Realtime subscriptions, timers, and fetch requests"
   useEffect-discipline:
-    description: "useEffect is for side effects only — not for derived state, not for data fetching"
+    description: "useEffect is for side effects only — not for derived state, not for data fetching. External-to-input sync requires focus guard (document.activeElement check) to avoid overwriting active user input."
   admin-ui-patterns:
     description: "Admin portal patterns: role badges, destructive action confirmation, audit log viewer, shared utils, server action audit bridge, settings tabs, React Query cache tiers, pagination components (DataTablePagination vs CursorPagination), column width constraints (min-w-0 + truncate)"
   table-filter-patterns:

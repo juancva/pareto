@@ -33,15 +33,20 @@ export function SearchInput({
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const isFirstRender = useRef(true);
   const lastFiredRef = useRef(defaultValue);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Keep onChange ref current without triggering effects
   useEffect(() => {
     onChangeRef.current = onChange;
   });
 
-  // Sync internal state when defaultValue changes (browser back-nav, external URL update)
+  // Sync internal state when defaultValue changes (browser back-nav, external URL update).
+  // Skip if the input is currently focused — user is actively typing and external state
+  // changes (e.g. droppedBelowThreshold clearing the URL) must not overwrite their text.
   useEffect(() => {
-    setValue(defaultValue);
+    if (document.activeElement !== inputRef.current) {
+      setValue(defaultValue);
+    }
   }, [defaultValue]);
 
   // Debounce with minLength gate: fires when value meets threshold or is empty.
@@ -97,6 +102,7 @@ export function SearchInput({
       <div className="relative">
         <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
         <Input
+          ref={inputRef}
           placeholder={placeholder}
           value={value}
           onChange={(e) => setValue(e.target.value)}

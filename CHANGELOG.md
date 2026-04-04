@@ -36,6 +36,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ### Fixed
 
 - **Search input focus loss on filter change** (`lib/hooks/use-admin-audit-logs.ts`): added `placeholderData: (prev) => prev` to `useAdminAuditLogs`. Without it, typing 3+ chars triggered a query key change where `data` became `undefined`, causing the `isLoading && !data` early return to render a skeleton and unmount the `SearchInput`. New rule: `react-query-enforcement` anti-pattern #9; new standard section: `frontend/data-table-interactivity` (Search Input Stability); new Check 22 in `design-system-enforcement.md`.
+- **Search input text cleared when deleting back below minLength** (`components/data-table/search-input.tsx`): added `inputRef` guard to the `defaultValue` sync effect — when the user is actively typing (input has focus), external URL state changes no longer overwrite local input state. Previously, deleting from 3 to 2 chars fired `droppedBelowThreshold` which cleared the URL, which in turn cleared the input via the unguarded `useEffect([defaultValue])`.
 - **SearchInput hint spacing:** wrapper div pattern (outer sizing > inner relative > hint in flow) prevents hint text from overlapping with the table below. Parent toolbar changed from `items-center` to `items-start` so sibling controls stay top-aligned.
 
 ### Changed

@@ -119,6 +119,26 @@ return (
 
 **Rule:** Never render the search input inside a branch that gets replaced by a skeleton. The toolbar is always above the skeleton. The skeleton only replaces the table body, not the filter bar.
 
+### SearchInput defaultValue sync guard
+
+If `SearchInput` (or any controlled input with an external `defaultValue`) uses a `useEffect([defaultValue])` to sync URL state into local state, that effect MUST be guarded against overwriting the user's active input:
+
+```tsx
+// BAD: clears input when URL changes while user is typing
+useEffect(() => {
+  setValue(defaultValue);
+}, [defaultValue]);
+
+// GOOD: only syncs from URL when the input is NOT focused
+useEffect(() => {
+  if (document.activeElement !== inputRef.current) {
+    setValue(defaultValue);
+  }
+}, [defaultValue]);
+```
+
+**Why:** The `droppedBelowThreshold` logic clears the URL (calls `onChange("")`) when the user deletes back below `minLength`. This triggers a `defaultValue` prop change (`"abc"` → `""`). Without the focus guard, the `useEffect` overwrites the user's current input (e.g., `"ab"`) with `""`, clearing the field while they're still typing.
+
 ## Rules
 
 1. Every data table (offset AND cursor) MUST have a search input with descriptive placeholder. Exception: pure notification/activity feeds only.
