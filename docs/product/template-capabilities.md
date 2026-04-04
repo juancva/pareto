@@ -381,7 +381,11 @@ Constants, rules, and configuration defined once and referenced everywhere.
 - **`cn()` utility** (`lib/utils.ts`): single className merging function (clsx + tailwind-merge) used across all components
 - **FALLBACK_MESSAGE** (`lib/auth/errors.ts`): single fallback error message for unmapped error codes
 - **Semantic design tokens:** colors defined once in `globals.css` via CSS variables, referenced via semantic names (`bg-background`, not `bg-white`)
-- Files: `lib/auth/password-rules.ts`, `lib/routes.ts`, `lib/query-keys/`, `lib/query-config.ts`, `lib/utils.ts`, `app/globals.css`
+- **`appConfig` SSoT** (`lib/config/app.ts`): fork-time toggles — `defaultAuthenticatedRoute` and boolean feature flags. `DEFAULT_AUTHENTICATED_ROUTE` wired from `appConfig`, not hardcoded.
+- **Format utility suite** (`lib/utils/format-date.ts`, `lib/utils/format-number.ts`): `formatDate`, `formatTime`, `formatDateTime` (locale-aware), `formatPrice` (cents to currency), `formatFileSize` (bytes to human-readable). No ad-hoc `Intl` calls in components.
+- **Sanitization suite** (`lib/utils/sanitize.ts`): `sanitizeSearchQuery` (SQL LIKE escaping) and `sanitizeFilename` (path-safe, URL-decoded, truncated). Centralize all user-input cleaning.
+- **Zod string helpers** (`lib/validation/string-validation.ts`): `trimmedString` and `nonWhitespaceString` — reusable primitives, import instead of repeating `.trim().min(1)` refinements.
+- Files: `lib/auth/password-rules.ts`, `lib/routes.ts`, `lib/query-keys/`, `lib/query-config.ts`, `lib/utils.ts`, `lib/config/app.ts`, `lib/utils/format-date.ts`, `lib/utils/format-number.ts`, `lib/utils/sanitize.ts`, `lib/validation/string-validation.ts`, `app/globals.css`
 
 ## 22. Type Safety
 

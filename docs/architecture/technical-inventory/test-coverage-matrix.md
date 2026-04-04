@@ -58,6 +58,14 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `cn.test.ts`               | `cn()` utility — class merging via clsx + tailwind-merge, conflict resolution; 9 tests                                                                                                            | P2       | pass   | `tests/unit/utils/cn.test.ts`                        |
 | `pagination-pages.test.ts` | `getOffsetPaginationItems` — edge cases (0/1/small pageCount), last-page suppression, compact rail in middle of large set, near-end inclusion, cursor virtual pages, custom siblingCount; 8 tests | P1       | pass   | `tests/unit/lib/data-table/pagination-pages.test.ts` |
 
+## Test Helpers (not test files themselves)
+
+Shared fixtures and utilities imported by test files. Not counted as test files but are part of the test infrastructure.
+
+| Helper        | What It Provides                                                                                                                                                                                                        | File                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `security.ts` | SQL injection payloads, XSS vectors, and path traversal strings for security-focused assertions. `inspectErrorForLeaks()` checks that error messages do not expose raw stack traces, DB identifiers, or internal paths. | `tests/helpers/security.ts` |
+
 ## E2E Tests
 
 Not yet configured. Planned: Phase 3F (Playwright).
