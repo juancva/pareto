@@ -252,6 +252,30 @@ Surface as `[improvement: critical]`: "Search input only renders in the non-skel
 
 **Do NOT flag** when the search input is rendered outside the conditional block (e.g., always rendered above the table, not gated by the same condition).
 
+### 23. Unguarded defaultValue sync in controlled inputs
+
+Flag a `useEffect` that calls `setValue(externalProp)` (syncing a parent prop or URL value into local state) when that effect has NO focus guard (`document.activeElement !== inputRef.current`).
+
+This pattern clears active user input when external state changes while the user is typing. Example: `droppedBelowThreshold` clears the URL search param, which triggers `defaultValue` to change, which fires the unguarded `useEffect`, which overwrites the user's in-progress text with `""`.
+
+```tsx
+// BAD — flags this pattern
+useEffect(() => {
+  setValue(defaultValue); // no focus check
+}, [defaultValue]);
+
+// GOOD — correct pattern
+useEffect(() => {
+  if (document.activeElement !== inputRef.current) {
+    setValue(defaultValue);
+  }
+}, [defaultValue]);
+```
+
+Surface as `[improvement: critical]`: "useEffect syncs external value into a controlled input without a focus guard. If external state changes while the user is typing, their input will be overwritten. Add `if (document.activeElement !== inputRef.current)` guard. See standard: `frontend/useEffect-discipline` (Syncing external state into a controlled input)."
+
+**Applies to:** any `useEffect([externalProp])` that calls a `setState` setter with the prop value, inside a component that renders an `<input>` or `<Input>`.
+
 ## Standards referenced
 
 This rule enforces these standards (consult for full details):
