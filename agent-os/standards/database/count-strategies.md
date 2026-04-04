@@ -78,6 +78,13 @@ SELECT reltuples::int FROM pg_class WHERE relname = 'audit_logs';
 
 - Updated by `ANALYZE` (runs automatically via autovacuum)
 - Accurate within ~5% for large tables (acceptable for "~1,000,050 results" display)
+- **Returns `-1` when the table has never been ANALYZEd** (common after `db reset` + seed in local dev). Always add a fallback:
+  ```sql
+  SELECT reltuples::int INTO v_total_count FROM pg_class WHERE relname = 'my_table';
+  IF v_total_count < 0 THEN
+    SELECT COUNT(*)::int INTO v_total_count FROM my_table;
+  END IF;
+  ```
 - After bulk inserts in dev, run `ANALYZE tablename;` manually if reltuples is stale
 - Only use for the "no filters" case; filtered counts need exact `COUNT(*)`
 
