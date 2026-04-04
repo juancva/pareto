@@ -100,7 +100,7 @@ Multi-tenancy built in from day one.
 
 Production-grade database setup.
 
-- **Extensions:** `pg_trgm` (fuzzy search), `pg_stat_statements` (query monitoring), `index_advisor` + `hypopg` (index recommendations, guarded for local dev)
+- **Extensions:** `pg_trgm` (fuzzy search), `unaccent` (accent-insensitive search via `immutable_unaccent()` wrapper), `pg_stat_statements` (query monitoring), `index_advisor` + `hypopg` (index recommendations, guarded for local dev)
 - **Audit fields on all tables:** `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` (exception: append-only logging tables)
 - **Trigger functions (6 shipped):** `set_updated_at()`, `set_audit_user()`, `auto_create_profile()`, `protect_profile_fields()`, `broadcast_app_settings_change()`, `set_notifications_updated_at()`
 - **27 RPC functions** (16 Tier P0 + 11 Tier P1 in inventory; see [`db-functions.md`](../architecture/technical-inventory/db-functions.md)): profile CRUD, org management, org role update, app settings CRUD, four service_role logging RPCs, two consent RPCs, admin user/audit/role RPCs, five user notification RPCs plus `create_notification` (service_role), `log_email`. All with `SET search_path` injection prevention. List RPCs use flat snake_case response envelope (`data` + `total` + `page` + `page_size` + `total_pages` for offset; `data` + `has_more` + `next_cursor` + `total_count` for cursor). Standard: `supabase/response-envelope`.
@@ -337,7 +337,10 @@ Optimization patterns baked into the template, not bolted on later.
 - **Skeleton loading states:** `AccountPageSkeleton`, `DataTableSkeleton` for perceived performance during data fetches
 - **JWT-only session refresh:** `proxy.ts` uses `getClaims()` (zero network calls) instead of `getUser()` (database round-trip) on every request
 - **React Query retry:1:** single retry on failed queries (default is 3), reducing unnecessary network calls on permanent failures
-- Files: `lib/query-config.ts`, `lib/react-query/`, `proxy.ts`, `components/account/`, `components/data-table/`
+- **Query optimization (benchmarked on 1M rows):** UNION split COUNT for multi-table ILIKE search (GIN activation on each table independently), count-once-cache pattern (skip COUNT on cursor pages, frontend caches), `pg_class.reltuples` for instant unfiltered counts, UUID search detection (exact equality instead of `uuid::text ILIKE`). Benchmarked: COUNT 2085ms to 210ms (10x), data fetch 500ms to 17ms (29x). Standards: `database/count-strategies`, `database/query-anti-patterns`. ADR-0056.
+- **Accent-insensitive search:** `immutable_unaccent()` wrapper + functional GIN indexes on all 6 search columns. Searching "martinez" finds "Martínez", "munoz" finds "Muñoz". Handles all Latin diacritics (é, ñ, ü, ç, etc.). Default for all search RPCs. No client-side changes needed. Standard: `database/accent-insensitive-search`.
+- **pg_trgm GIN indexes:** 6 functional trigram indexes (3 on profiles, 3 on audit_logs) with `minLength=3` enforcement on frontend `SearchInput`. ILIKE wildcard escaping in RPCs prevents injection.
+- Files: `lib/query-config.ts`, `lib/react-query/`, `proxy.ts`, `components/account/`, `components/data-table/`, `supabase/migrations/20260404*`
 
 ## 19. Error Handling and Resilience
 

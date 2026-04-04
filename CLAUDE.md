@@ -195,7 +195,7 @@ Pattern: `/ux-patterns` > Search: `/find-ui-components` > Build: `/design-first-
 
 ## Query Performance (tested on 1M rows)
 
-Never `uuid::text ILIKE` in ORs (kills all GIN indexes). Multi-table ILIKE search COUNT uses UNION split (audit_logs GIN + profiles GIN independently). Cursor pages skip COUNT (frontend caches). Unfiltered uses `pg_class.reltuples`. Standards: `database/count-strategies`, `database/query-anti-patterns`. ADR-0056. Full benchmarks: `docs/database/supabase-foundation.md` Section 8.
+Never `uuid::text ILIKE` in ORs (kills all GIN indexes). Multi-table ILIKE search COUNT uses UNION split (audit_logs GIN + profiles GIN independently). Cursor pages skip COUNT (frontend caches). Unfiltered uses `pg_class.reltuples`. Accent-insensitive search via `immutable_unaccent()` wrapper + functional GIN indexes (default for all search RPCs). Standards: `database/count-strategies`, `database/query-anti-patterns`, `database/accent-insensitive-search`. ADR-0056. Full benchmarks: `docs/database/supabase-foundation.md` Section 8.
 
 ## Logging Strategy
 
