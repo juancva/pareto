@@ -26,8 +26,12 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **`formatCompactNumber` utility** (`lib/utils/format-number.ts`): compact number formatter for pagination counts (1,234 / 12.3K / 1.2M). Standard: `frontend/number-formatting`.
 - **Bulk seed script** (`scripts/seed-bulk-audit-logs.sh`): seeds 100K-1M audit log rows in 10K batches for local performance testing. Default seed reduced to 50 functional rows.
 - **ADR-0056: UNION split COUNT for GIN activation** — multi-table ILIKE search COUNT on `get_admin_audit_logs` restructured to UNION split so GIN trgm indexes activate on both `audit_logs` and `profiles` independently. Benchmarked on 1M audit_logs: COUNT 2085ms → 210ms (10x), data fetch 500ms → 17ms (29x). Also: UUID-aware search (exact equality when UUID-shaped, no `id::text ILIKE`), count-once-cache (skip COUNT on cursor pages), `pg_class.reltuples` for unfiltered first page. Same UUID fix applied to `get_admin_users`.
+- **Accent-insensitive search** (migrations `20260404013626`, `20260404013709`): `unaccent` extension + `immutable_unaccent()` IMMUTABLE wrapper for functional GIN index expressions. All 6 GIN trgm indexes recreated as functional indexes on `immutable_unaccent(column)`. Both search RPCs (`get_admin_audit_logs`, `get_admin_users`) wrap all ILIKE conditions with `immutable_unaccent()`. Searching "martinez" finds "Martínez", "munoz" finds "Muñoz". Standard: `database/accent-insensitive-search`.
 
 ### Changed
+
+- **Pagination responsive layout for large page counts:** page number chips now use `min-w-9 px-2` (auto-grow) instead of fixed `size="icon"`. Numbers >= 1,000 show locale separators (101,000). `siblingCount=0` when `pageCount >= 100` at all breakpoints. Mobile with >= 100 pages shows only the current page chip. Summary text takes full width below `lg` breakpoint (`basis-full`) to prevent truncation on tablet with sidebar. Rail uses `flex-nowrap` to prevent line breaks.
+- **Filter toolbar sidebar-aware breakpoints:** both admin tables (Users, Audit logs) and `SearchInput` now use `lg:` instead of `sm:` for inline filter layout and max-width. At tablet (768px) with sidebar, the content area is only ~428px; filters stack until `lg` (1024px, ~684px content area). Audit log selects grouped in `grid-cols-2` for tablet (matches Users pattern). New `design-system-enforcement` Check 21 prevents regression.
 
 ### Fixed
 

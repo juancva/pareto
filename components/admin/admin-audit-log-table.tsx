@@ -257,55 +257,57 @@ export function AdminAuditLogTable() {
     <>
       <div className="flex min-w-0 flex-col gap-4">
         {/* Filter bar */}
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
+        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
           <SearchInput
             placeholder="Search by user, action, or ID..."
             aria-label="Search audit logs"
             defaultValue={filters.search ?? ""}
             onChange={handleSearchChange}
-            className="sm:flex-1"
+            className="lg:flex-1"
           />
 
-          <Select
-            value={filters.action ?? "all"}
-            onValueChange={(v) => void setFilters({ action: v === "all" ? null : v })}
-          >
-            <SelectTrigger className="w-full sm:w-44" aria-label="Filter by action">
-              <SelectValue placeholder="All actions" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All actions</SelectItem>
-              {ACTION_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">
+            <Select
+              value={filters.action ?? "all"}
+              onValueChange={(v) => void setFilters({ action: v === "all" ? null : v })}
+            >
+              <SelectTrigger className="w-full min-w-0 lg:w-44" aria-label="Filter by action">
+                <SelectValue placeholder="All actions" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All actions</SelectItem>
+                {ACTION_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-          <Select
-            value={filters["entity-type"] ?? "all"}
-            onValueChange={(v) => void setFilters({ "entity-type": v === "all" ? null : v })}
-          >
-            <SelectTrigger className="w-full sm:w-36" aria-label="Filter by entity type">
-              <SelectValue placeholder="All entities" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All entities</SelectItem>
-              {ENTITY_TYPE_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <Select
+              value={filters["entity-type"] ?? "all"}
+              onValueChange={(v) => void setFilters({ "entity-type": v === "all" ? null : v })}
+            >
+              <SelectTrigger className="w-full min-w-0 lg:w-36" aria-label="Filter by entity type">
+                <SelectValue placeholder="All entities" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All entities</SelectItem>
+                {ENTITY_TYPE_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           <Popover>
             <PopoverTrigger asChild>
               <Button
                 variant="outline"
                 className={cn(
-                  "w-full justify-start text-left font-normal sm:w-60",
+                  "w-full justify-start text-left font-normal lg:w-60",
                   !dateRange && "text-muted-foreground",
                 )}
               >

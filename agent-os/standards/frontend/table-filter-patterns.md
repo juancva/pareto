@@ -50,17 +50,32 @@ How many filter dimensions (excluding search)?
         Group into accordion sections after 5 groups
 ```
 
-### Mobile (< sm, 640px)
+### Sidebar-aware breakpoints (CRITICAL)
+
+In sidebar layouts, the CSS viewport breakpoint does NOT equal the content area width. At 768px viewport with a ~340px sidebar, the content area is only ~428px.
+
+**Rule:** Filter toolbar inline layout (`flex-row`) must use `lg:` (1024px), not `sm:` (640px). At `lg`, the content area is ~684px (1024 - 340), which is wide enough for search + 2-3 inline selects.
+
+| Viewport          | Sidebar          | Content area | Filter layout          |
+| ----------------- | ---------------- | ------------ | ---------------------- |
+| < 768px (mobile)  | Hidden           | 100%         | Stacked (`flex-col`)   |
+| 768px (tablet)    | Visible (~340px) | ~428px       | Stacked (`flex-col`)   |
+| 1024px+ (desktop) | Visible (~340px) | ~684px+      | Inline (`lg:flex-row`) |
+
+**Applies to:** search `className` (`lg:flex-1`), select triggers (`lg:w-44`), date pickers (`lg:w-60`), filter container grid (`lg:flex lg:w-auto`).
+
+### Mobile and tablet (< lg, 1024px)
 
 Regardless of filter count:
 
-- Search input stays inline (full-width row)
-- ALL other filters collapse behind a "Filters (N)" button opening a Sheet
-- Inside the Sheet: use `grid grid-cols-2 gap-3` for compact layout (reference: AdminUsersTable mobile pattern)
+- Search input stays full-width
+- ALL other filters stack below search, full-width or `grid grid-cols-2 gap-2` for compact groups
+- For 4+ filters: collapse behind a "Filters (N)" button opening a Sheet
+- Inside the Sheet: use `grid grid-cols-2 gap-3` for compact layout
 
-### Desktop (>= sm)
+### Desktop (>= lg)
 
-Follow the decision tree above. Toolbar uses `flex flex-wrap items-center gap-3`.
+Follow the decision tree above. Toolbar uses `flex flex-wrap items-start gap-3`. Use `items-start` so inputs with auxiliary text (hints, errors) grow downward without misaligning sibling controls.
 
 ## Filter Component Selection
 

@@ -88,6 +88,7 @@ Additionally flag:
 
 - An inline `<nav>` with Previous/Next pagination buttons rendered directly in a page or table component instead of using `CursorPagination` or `DataTablePagination`
 - **Margin-free components violation:** any reusable component exported from `components/` with `mt-*`, `mb-*`, `pt-*`, or `pb-*` on its root element (external spacing belongs to the parent composition wrapper, not the component itself). Standard: `frontend/component-patterns` (Margin-Free Components).
+- **Height-inflating spacer child:** a reusable component in `components/` that contains a static spacer element (`min-h-*`, `h-*`, or an empty `<div>` with fixed height) used to reserve space for hint/error/helper text. This inflates the component's effective height in parent flex rows, breaking alignment with sibling controls (`h-9` inputs, `h-9` select triggers). Fix: use a two-div structure: outer wrapper (sizing, no `relative`) contains an inner `relative` div (for icon positioning) plus the hint/helper `<p>` in normal document flow. The parent flex container must use `items-start` (not `items-center`) so sibling controls stay top-aligned when the hint makes the wrapper grow. Do NOT use `absolute top-full` for hints in tight-gap layouts (the text overlaps content below when the gap equals the text line-height). Standard: `frontend/content-area-layout` (Section 3b).
 - A table (`rounded-md border`) and pagination component rendered as siblings without a `flex flex-col gap-4` wrapper grouping them
 - A pagination `<nav>` with `pt-4` or `py-4` on it (anti-pattern: `pt-4` was the old approach before the margin-free pattern was adopted)
 - **Data table page composition violation:** a data table component that returns a fragment with filter bar and table+pagination wrapper as separate siblings (they must be wrapped in a single `flex min-w-0 flex-col gap-4` div). Standard: `frontend/spacing-scale` (Data Table Page Composition).
@@ -224,6 +225,21 @@ Flag `onClick` on a non-interactive HTML element (`<div>`, `<span>`, `<li>`, `<s
 
 Surface as `[improvement: should-fix]`: "Click handler on non-interactive element without keyboard support. Add `role=\"button\"`, `tabIndex={0}`, and `onKeyDown` handler, or use `<button>`. See standard: `frontend/accessibility-baseline`."
 
+### 21. Sidebar-aware filter breakpoints
+
+Flag a data table filter toolbar (parent of `SearchInput` + `Select`/`Popover` controls) that uses `sm:flex-row` or `sm:flex-wrap` for its inline layout breakpoint in a project with sidebar navigation.
+
+In sidebar layouts, `sm:` (640px viewport) maps to only ~300px of content area (640 - 340px sidebar), which is too narrow for inline filters. The correct breakpoint is `lg:` (1024px viewport = ~684px content area).
+
+Flag when ANY of these are true in sidebar layout context (`app/(app)/`, `components/admin/`, `components/data-table/`):
+1. A filter container div uses `sm:flex-row` or `sm:flex-wrap`
+2. A `SearchInput` or its wrapper uses `sm:max-w-*` or `sm:flex-1`
+3. A `SelectTrigger` or date picker uses `sm:w-*` for fixed width
+
+Fix: change all `sm:` responsive classes to `lg:` equivalents (`sm:flex-row` to `lg:flex-row`, `sm:max-w-sm` to `lg:max-w-sm`, `sm:w-44` to `lg:w-44`, etc.).
+
+Surface as `[improvement: should-fix]`: "Filter toolbar uses `sm:` breakpoint for inline layout, but sidebar consumes ~340px. Use `lg:` so filters only go inline when content area is wide enough (~684px). See standard: `frontend/table-filter-patterns` (Sidebar-aware breakpoints)."
+
 ## Standards referenced
 
 This rule enforces these standards (consult for full details):
@@ -237,3 +253,4 @@ This rule enforces these standards (consult for full details):
 - `agent-os/standards/frontend/ai-design-system-gotchas.md`
 - `agent-os/standards/frontend/accessibility-baseline.md`
 - `agent-os/standards/frontend/async-ui-states.md`
+- `agent-os/standards/frontend/table-filter-patterns.md`

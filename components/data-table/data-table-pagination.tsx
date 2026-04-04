@@ -19,6 +19,7 @@ import {
   TablePaginationShell,
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
 import { formatNumber } from "@/lib/utils/format-number";
 
@@ -101,8 +102,16 @@ export function DataTablePagination<TData>({
     }
   }
 
+  const isMobile = useIsMobile();
   const canNext = isServerSide ? pageIndex + 1 < currentPageCount : table.getCanNextPage();
-  const pageItems = getOffsetPaginationItems(pageIndex, currentPageCount);
+  // Large page counts (6+ digit numbers): siblingCount=0 at all breakpoints to prevent overflow
+  const siblingCount = currentPageCount >= 100 ? 0 : 1;
+  const allPageItems = getOffsetPaginationItems(pageIndex, currentPageCount, siblingCount);
+  // Mobile with large page counts: show only current page chip (Prev/Next handles navigation)
+  const pageItems =
+    isMobile && currentPageCount >= 100
+      ? allPageItems.filter((item) => item === pageIndex)
+      : allPageItems;
 
   return (
     <TablePaginationShell

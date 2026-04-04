@@ -90,7 +90,7 @@ Not handling `isError` is a bug, not a nice-to-have.
 Admin table pages combine search and filters in a single row above the data table.
 
 ```tsx
-<div className="flex flex-wrap items-center gap-3">
+<div className="flex flex-wrap items-start gap-3">
   <SearchInput onChange={handleSearch} />
   <Select ...>Filter A</Select>
   <Select ...>Filter B</Select>
@@ -139,9 +139,23 @@ These rules follow `responsive-design-patterns.md` (mobile-first) and progressiv
 
 Icon-only nav buttons use **square touch targets** with `items-center justify-center`, `leading-none`, and **block** SVGs to avoid baseline offset.
 
-**Distribution:** Prefer **`justify-between`** on the shell (summary flexes with `min-w-0`, controls `shrink-0`). Spacing uses the 8px grid (`gap-2`, `gap-4`, `gap-6`).
+**Distribution:** Prefer **`justify-between`** on the shell (summary flexes with `min-w-0`, controls `shrink-0`). Summary uses `basis-full` below `lg` (full width on its own line) and `flex-1 basis-0` from `lg` up (shares line with controls). This prevents truncation on tablet where sidebar consumes ~300px.
 
 **Touch targets:** Previous/Next keep **44px minimum** hit area below `lg`; compact `h-8` text+icon buttons from `lg` up.
+
+### Large page count adaptations (>= 100 pages)
+
+When `pageCount >= 100` (tables with thousands of rows), the pagination rail adapts to prevent overflow:
+
+| Adaptation                | All breakpoints                                       | Mobile only                   |
+| ------------------------- | ----------------------------------------------------- | ----------------------------- |
+| `siblingCount`            | `0` (no neighbor pages shown)                         | `0`                           |
+| Page anchors (first/last) | Shown: `1 ... [current] ... 101,001`                  | Hidden: only `[current]` chip |
+| Number formatting         | Locale separators via `formatPageNumber()`: `101,000` | Same                          |
+
+**Page chip sizing:** All `PaginationLinkButton` chips use `size="default"` with `h-9 min-w-9 px-2` so they keep a square shape for 1-2 digit numbers but grow gracefully for large numbers.
+
+**Rail wrapping:** `PaginationContent` uses `flex-nowrap` in the numbered rail to prevent line breaks. The page item reduction above ensures content fits.
 
 ### Pagination color and typography (Blueprint)
 

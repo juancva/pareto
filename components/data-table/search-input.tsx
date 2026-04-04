@@ -93,7 +93,7 @@ export function SearchInput({
   const showHint = value.length > 0 && value.length < minLength;
 
   return (
-    <div className={cn("w-full min-w-0 sm:max-w-sm", className)}>
+    <div className={cn("w-full min-w-0 lg:max-w-sm", className)}>
       <div className="relative">
         <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
         <Input
@@ -115,11 +115,9 @@ export function SearchInput({
           </button>
         )}
       </div>
-      <div className="min-h-5">
-        {showHint && (
-          <p className="text-muted-foreground mt-1 text-xs">Type at least {minLength} characters</p>
-        )}
-      </div>
+      {showHint && (
+        <p className="text-muted-foreground mt-1 text-xs">Type at least {minLength} characters</p>
+      )}
     </div>
   );
 }

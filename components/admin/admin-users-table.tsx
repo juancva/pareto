@@ -269,19 +269,19 @@ export function AdminUsersTable() {
     <>
       <div className="flex min-w-0 flex-col gap-4">
         {/* Toolbar: stack on narrow viewports so fixed-width selects do not overflow */}
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
           <SearchInput
             onChange={handleSearchChange}
             placeholder="Search by name, email, or ID..."
             aria-label="Search users"
           />
 
-          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-nowrap sm:gap-3">
+          <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">
             <Select
               value={filters.role ?? "all"}
               onValueChange={(v) => void setFilters({ role: v === "all" ? null : v, page: 1 })}
             >
-              <SelectTrigger className="w-full min-w-0 sm:w-36" aria-label="Filter by role">
+              <SelectTrigger className="w-full min-w-0 lg:w-36" aria-label="Filter by role">
                 <SelectValue placeholder="All roles" />
               </SelectTrigger>
               <SelectContent>
@@ -295,7 +295,7 @@ export function AdminUsersTable() {
               value={filters.status ?? "all"}
               onValueChange={(v) => void setFilters({ status: v === "all" ? null : v, page: 1 })}
             >
-              <SelectTrigger className="w-full min-w-0 sm:w-40" aria-label="Filter by status">
+              <SelectTrigger className="w-full min-w-0 lg:w-40" aria-label="Filter by status">
                 <SelectValue placeholder="All statuses" />
               </SelectTrigger>
               <SelectContent>

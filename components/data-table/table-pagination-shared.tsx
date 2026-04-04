@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+import { formatNumber } from "@/lib/utils/format-number";
 import {
   PaginationContent,
   PaginationEllipsis,
@@ -54,6 +56,11 @@ export function TablePaginationSummaryText({ children }: { children: ReactNode }
   );
 }
 
+/** Format large page numbers with locale separators (e.g. 101,001). */
+function formatPageNumber(page: number): string {
+  return page >= 1000 ? formatNumber(page) : String(page);
+}
+
 /** Middle segment of offset/cursor pagination: ellipsis + numbered `PaginationLinkButton`s. */
 export function TablePaginationOffsetPageItems({
   pageItems,
@@ -80,7 +87,11 @@ export function TablePaginationOffsetPageItems({
           disabled={
             item !== pageIndex && canActivatePageIndex !== undefined && !canActivatePageIndex(item)
           }
-          className={item === 0 && item !== pageIndex ? "text-muted-foreground" : undefined}
+          size="default"
+          className={cn(
+            "h-9 min-w-9 px-2",
+            item === 0 && item !== pageIndex && "text-muted-foreground",
+          )}
           aria-label={getPageLinkAriaLabel?.(item) ?? `Go to page ${item + 1}`}
           onClick={() => {
             if (item === pageIndex) return;
@@ -88,7 +99,7 @@ export function TablePaginationOffsetPageItems({
             onGoToPage(item);
           }}
         >
-          {item + 1}
+          {formatPageNumber(item + 1)}
         </PaginationLinkButton>
       )}
     </PaginationItem>
@@ -100,7 +111,7 @@ function scrollToTop() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-/** Prev + numbered rail + Next; shared by offset (`DataTablePagination`) and cursor (`CursorPagination`). */
+/** Prev + numbered rail + Next; shared by offset (`DataTablePagination`) and cursor (`CursorPagination`). `flex-nowrap` prevents the rail from wrapping to multiple lines on narrow viewports. */
 export function TablePaginationNumberedRail({
   pageItems,
   pageIndex,
@@ -123,7 +134,7 @@ export function TablePaginationNumberedRail({
   getPageLinkAriaLabel?: (pageIndexZeroBased: number) => string;
 }) {
   return (
-    <PaginationContent className="w-auto max-w-none flex-wrap justify-end gap-1">
+    <PaginationContent className="w-auto max-w-none flex-nowrap justify-end gap-1">
       <PaginationItem className="list-none">
         <PaginationPreviousButton
           className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
@@ -170,8 +181,8 @@ export function TablePaginationShell({
       aria-label="Pagination"
       className="flex max-w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2 sm:gap-x-4"
     >
-      <div className="min-w-0 flex-1 basis-0 pr-1">{summary}</div>
-      <div className="flex max-w-full flex-wrap items-center justify-end gap-2 sm:shrink-0 sm:gap-4 md:gap-6 lg:gap-8">
+      <div className="min-w-0 basis-full pr-1 lg:flex-1 lg:basis-0">{summary}</div>
+      <div className="flex max-w-full flex-nowrap items-center justify-end gap-2 sm:shrink-0 sm:gap-4 md:gap-6 lg:gap-8">
         {controls}
       </div>
     </nav>
