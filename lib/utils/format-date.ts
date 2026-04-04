@@ -35,6 +35,7 @@ export function formatDateTime(value: Date | string | number): string {
 }
 
 function toDate(value: Date | string | number): Date {
-  if (value instanceof Date) return value;
-  return new Date(value);
+  const d = value instanceof Date ? value : new Date(value);
+  if (isNaN(d.getTime())) return new Date(0);
+  return d;
 }

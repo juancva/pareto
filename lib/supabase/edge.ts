@@ -1,3 +1,5 @@
+"use server";
+
 import { createClient } from "@/lib/supabase/server";
 
 /* ------------------------------------------------------------------ */
@@ -31,6 +33,8 @@ interface EdgeFunctionResponse<T> {
  * Uses the server Supabase client (proxy.ts refreshes the session,
  * so no manual token refresh needed on the Next.js side).
  *
+ * Returns a RORO envelope: { data, error }. Never throws.
+ *
  * @example
  * const { data, error } = await invokeEdgeFunction<{ url: string }>(
  *   "generate-upload-url",
@@ -48,15 +52,16 @@ export async function invokeEdgeFunction<T>(
   });
 
   if (error) {
-    throw new EdgeFunctionError(
-      functionName,
-      error.context?.status ?? 500,
-      "EDGE_INVOKE_ERROR",
-      error.message,
-    );
+    console.error(`[EdgeFunction] ${functionName} failed:`, error.message, error.context?.status);
+    return {
+      data: null,
+      error: {
+        code: "EDGE_INVOKE_ERROR",
+        message: "Edge function request failed. Please try again.",
+      },
+    };
   }
 
-  // Edge functions return { data, error } envelope
   const response = data as EdgeFunctionResponse<T>;
   return response;
 }

@@ -14,9 +14,9 @@ export const appConfig = {
   /** Route to redirect after sign-up (before email confirmation if enabled). */
   postSignUpRoute: "/sign-up-success",
 
-  /** Show onboarding wizard after first login (when feature is built). */
+  /** Show onboarding wizard after first login. No consumers yet; wired when onboarding feature lands. */
   enableOnboarding: false,
 
-  /** Enable the admin panel routes (/admin/*). */
+  /** Enable the admin panel routes (/admin/*). No consumers yet; wired when route guard feature lands. */
   enableAdmin: true,
 } as const;

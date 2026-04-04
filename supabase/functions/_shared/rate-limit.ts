@@ -48,7 +48,20 @@ export interface RateLimitResult {
  * @param config Rate limit configuration
  * @returns Whether the request is allowed and remaining quota
  */
+/**
+ * Extract a rate limit key from a Deno Request.
+ * Uses X-Forwarded-For (set by Supabase edge proxy), falls back to "unknown".
+ */
+export function rateLimitKeyFromRequest(req: Request, endpoint?: string): string {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  return endpoint ? `${ip}:${endpoint}` : ip;
+}
+
 export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitResult {
+  if (config.windowSeconds <= 0 || config.maxRequests <= 0) {
+    return { allowed: true, remaining: 0, resetAt: Date.now() };
+  }
+
   cleanup();
 
   const now = Date.now();

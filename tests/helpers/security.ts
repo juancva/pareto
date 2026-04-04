@@ -56,6 +56,11 @@ export function inspectErrorForLeaks(errorBody: unknown): string[] {
     findings.push("PostgreSQL internals leaked in error response");
   }
 
+  // PostgREST internals
+  if (/PGRST\d{3}|"hint":\s*"/.test(text)) {
+    findings.push("PostgREST error details leaked in error response");
+  }
+
   // Connection strings
   if (/postgresql:\/\/|postgres:\/\/|supabase\.co\//.test(text)) {
     findings.push("Database connection string leaked in error response");

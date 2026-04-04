@@ -7,10 +7,7 @@
  * This is a client-side convenience for cleaner UI display and reduced noise.
  */
 export function sanitizeSearchQuery(query: string): string {
-  return query
-    .trim()
-    .replace(/\s+/g, " ")
-    .replace(/[%_\\]/g, "");
+  return query.trim().replace(/\s+/g, " ").replace(/[%\\]/g, "\\$&").replace(/_/g, "\\_");
 }
 
 /**
@@ -19,8 +16,15 @@ export function sanitizeSearchQuery(query: string): string {
  * Preserves the extension. Returns "file" if nothing remains.
  */
 export function sanitizeFilename(name: string): string {
+  // Decode URL-encoded characters first to catch %2F, %2E%2E, etc.
+  let clean = name;
+  try {
+    clean = decodeURIComponent(clean);
+  } catch {
+    // malformed encoding: proceed with raw string
+  }
   // Strip path separators and traversal
-  let clean = name.replace(/[/\\]/g, "").replace(/\.\./g, "");
+  clean = clean.replace(/[/\\]/g, "").replace(/\.\./g, "");
   // Strip control characters and OS-problematic chars
   clean = clean.replace(/[\x00-\x1f<>:"|?*]/g, "");
   // Collapse whitespace, trim dots/spaces from edges (Windows restriction)
@@ -34,6 +38,12 @@ export function sanitizeFilename(name: string): string {
   const base = clean.replace(/\.[^.]*$/, "");
   if (/^(CON|PRN|AUX|NUL|COM\d|LPT\d)$/i.test(base)) {
     clean = `_${clean}`;
+  }
+  // Truncate to 255 chars (filesystem limit)
+  if (clean.length > 255) {
+    const extMatch = clean.match(/\.[^.]{1,10}$/);
+    const ext = extMatch ? extMatch[0] : "";
+    clean = clean.slice(0, 255 - ext.length) + ext;
   }
   return clean;
 }

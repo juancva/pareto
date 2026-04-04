@@ -10,6 +10,7 @@
 DROP POLICY IF EXISTS "notifications_select_own" ON public.notifications;
 CREATE POLICY "notifications_select_own" ON public.notifications
   FOR SELECT
+  TO authenticated
   USING (user_id = (SELECT auth.uid()) OR (SELECT public.is_admin()));
 
 -- ============================================================
@@ -18,6 +19,7 @@ CREATE POLICY "notifications_select_own" ON public.notifications
 DROP POLICY IF EXISTS "notifications_update_own" ON public.notifications;
 CREATE POLICY "notifications_update_own" ON public.notifications
   FOR UPDATE
+  TO authenticated
   USING (user_id = (SELECT auth.uid()))
   WITH CHECK (user_id = (SELECT auth.uid()));
 
@@ -35,6 +37,7 @@ CREATE POLICY "users_read_own_consents" ON public.user_consents
 DROP POLICY IF EXISTS "users_insert_own_consents" ON public.user_consents;
 CREATE POLICY "users_insert_own_consents" ON public.user_consents
   FOR INSERT
+  TO authenticated
   WITH CHECK ((SELECT auth.uid()) = user_id);
 
 -- ============================================================
