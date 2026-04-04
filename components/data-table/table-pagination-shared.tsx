@@ -106,9 +106,18 @@ export function TablePaginationOffsetPageItems({
   ));
 }
 
-/** Scroll to top after a pagination action so the user sees the new page from the start. */
+/**
+ * Scroll to top after a pagination action so the user sees the new page from the start.
+ * Sidebar-aware: queries `[data-sidebar-inset]` first (ADR-0044 scroll container),
+ * falls back to `window` for non-sidebar layouts.
+ */
 function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  const sidebarInset = document.querySelector("[data-sidebar-inset]");
+  if (sidebarInset) {
+    sidebarInset.scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 }
 
 /** Prev + numbered rail + Next; shared by offset (`DataTablePagination`) and cursor (`CursorPagination`). `flex-nowrap` prevents the rail from wrapping to multiple lines on narrow viewports. */

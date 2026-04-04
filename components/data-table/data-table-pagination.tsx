@@ -127,18 +127,20 @@ export function DataTablePagination<TData>({
         ) : null
       }
       controls={
-        <>
-          <RowsPerPageSelect value={pageSize} onValueChange={handlePageSizeChange} />
-          <TablePaginationNumberedRail
-            pageItems={pageItems}
-            pageIndex={pageIndex}
-            onGoToPage={handleGoToPage}
-            canPrevious={table.getCanPreviousPage()}
-            canNext={canNext}
-            onPrevious={handlePreviousPage}
-            onNext={handleNextPage}
-          />
-        </>
+        currentPageCount > 1 ? (
+          <>
+            <RowsPerPageSelect value={pageSize} onValueChange={handlePageSizeChange} />
+            <TablePaginationNumberedRail
+              pageItems={pageItems}
+              pageIndex={pageIndex}
+              onGoToPage={handleGoToPage}
+              canPrevious={table.getCanPreviousPage()}
+              canNext={canNext}
+              onPrevious={handlePreviousPage}
+              onNext={handleNextPage}
+            />
+          </>
+        ) : null
       }
     />
   );
