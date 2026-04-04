@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 interface SearchInputProps {
   /** Debounced callback fired after 300ms of inactivity. */
   onChange: (value: string) => void;
-  /** Descriptive placeholder (e.g., "Search by name or email..."). */
+  /** Descriptive placeholder (e.g., "Search by name, email, or ID..."). */
   placeholder?: string;
   /** Accessible label for the search input. */
   "aria-label"?: string;

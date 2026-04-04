@@ -19,7 +19,7 @@ Pareto column selection: search the 1-3 human-readable identifier columns per ta
 
 ```tsx
 <SearchInput
-  placeholder="Search by name or email..."
+  placeholder="Search by name, email, or ID..."
   aria-label="Search users"
   defaultValue={search}
   onChange={handleSearch}
@@ -29,7 +29,7 @@ Pareto column selection: search the 1-3 human-readable identifier columns per ta
 
 ### Search requirements
 
-- Placeholder MUST describe searchable fields (up to 3): `"Search by name or email..."`
+- Placeholder MUST describe searchable fields (up to 3): `"Search by name, email, or ID..."`
 - X clear button visible when input has value; Escape key clears input
 - 300ms debounce before triggering server-side filtering
 - **Minimum 3 characters** before triggering server-side search (`minLength` prop, default 3). pg_trgm indexes need 3-char trigrams for selectivity; shorter queries degrade to full scans. Show passive hint (`text-muted-foreground text-xs`) when below threshold. Empty string always fires (clears filter). See `database/search-progressive-upgrade`.

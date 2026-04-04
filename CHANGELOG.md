@@ -21,6 +21,11 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **ADR-0053 Overlay component consistency:** All four overlay components (Sheet, Drawer, Dialog, AlertDialog) standardized: `bg-black/50` backdrop (no blur), `text-base font-semibold leading-none tracking-tight` title typography, close button before children in DOM (WCAG 2.4.3 focus order), header `px-4 pt-4`, footer `px-4 pb-4`. Sidebar layout rule: right Sheet default for detail views, `!w-full sm:max-w-lg` mobile full-width.
 - **`frontend-review` 4 new overlay checks:** sparse content-fit (P1), internal padding consistency (P1), backdrop contrast (P2), mobile width for code/JSON content (P2). `modal-sheet-drawer-patterns` standard updated with sizing strategy, backdrop intensity, and internal spacing sections.
 
+- **Search `minLength` gate** (`components/data-table/search-input.tsx`): `SearchInput` now enforces `minLength={3}` (default) before firing server-side search queries. pg_trgm indexes need 3-char trigrams for selectivity; shorter queries degrade to full scans. Passive hint in `text-muted-foreground` when below threshold. Clears stale results when user deletes below threshold. Standard: `frontend/data-table-interactivity`.
+- **Audit log trgm indexes** (migration `20260403225618`): GIN trigram indexes on `audit_logs.action`, `entity_type`, `entity_id` for sub-ms ILIKE search on 1M+ rows. Optimized `get_admin_audit_logs` RPC: removed `CAST(id AS text) ILIKE` anti-pattern, fixed unnecessary CAST on entity_id.
+- **`formatCompactNumber` utility** (`lib/utils/format-number.ts`): compact number formatter for pagination counts (1,234 / 12.3K / 1.2M). Standard: `frontend/number-formatting`.
+- **Bulk seed script** (`scripts/seed-bulk-audit-logs.sh`): seeds 100K-1M audit log rows in 10K batches for local performance testing. Default seed reduced to 50 functional rows.
+
 ### Changed
 
 - **Audit log filter bar responsive layout:** search input now uses `sm:flex-1` to fill available horizontal space; action, entity type, and date range controls use `w-full sm:w-*` for mobile stacking. All 4 controls fit in a single row on desktop. Date picker width: `w-full sm:w-60`.
@@ -36,8 +41,6 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **Badge color strategy simplified:** Admin badge helpers (`lib/admin/utils.ts`) reduced from multi-tier variants to 2 tiers max: `secondary` (neutral, default state) and `destructive` (exceptions needing attention). New helpers `getRoleBadgeVariant` and `getStatusBadgeVariant` centralize variant logic. Principle: "color = exception, neutral = expected state." Standard: `frontend/admin-ui-patterns`.
 - **Tabs gap migration:** `account-tabs`, `admin-settings-tabs`, and `files-tab` (where applicable) migrated from `space-y-*` to `flex flex-col gap-*` for tab content composition. Aligns with `content-area-layout` Section 2 (gap over space-y) and design-system-enforcement Check 9.
 - **Admin audit log detail panel:** migrated from bottom `Drawer` to right-side `Sheet` (`SheetContent side="right"`, `sm:max-w-lg`). Preserves page context on desktop; Sheet is the correct overlay for sidebar-based admin layouts per `modal-sheet-drawer-patterns`. Detail rows use `items-start` + `pt-0.5` label alignment per `content-area-layout` Section 6.
-
-### Changed
 
 - **`auth-modal.tsx`**: migrated from Dialog to ResponsiveDialog (Dialog on desktop, bottom Drawer on mobile). Added portal cleanup `useEffect`.
 - **`danger-zone.tsx`**: added portal cleanup `useEffect` (was missing per `modal-sheet-drawer-patterns` standard).

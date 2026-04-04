@@ -26,12 +26,12 @@ Audit logs, admin tables, order histories, and transaction lists are **investiga
 
 ### Search Placeholder
 
-Always descriptive. Include UUID hint when applicable:
+Always descriptive. Mention "ID" when the RPC accepts UUID search:
 
 ```
-"Search by name or email..."           -- users (no UUID in placeholder, but RPC accepts it)
-"Search by user, action, or entity ID..." -- audit logs
-"Search by order ID or customer..."     -- orders
+"Search by name, email, or ID..."      -- users
+"Search by user, action, or ID..."     -- audit logs
+"Search by order ID or customer..."    -- orders
 ```
 
 ## Filter Layout Decision Tree

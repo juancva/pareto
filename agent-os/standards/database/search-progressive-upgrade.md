@@ -5,11 +5,11 @@ Upgrade trigger: query time > 200ms.
 
 ## Decision Table
 
-| Data size | Method | Setup effort |
-|-----------|--------|-------------|
-| < 10K rows | `ILIKE '%term%'` | Zero — just works |
+| Data size       | Method                 | Setup effort                          |
+| --------------- | ---------------------- | ------------------------------------- |
+| < 10K rows      | `ILIKE '%term%'`       | Zero — just works                     |
 | 10K - 100K rows | `tsvector` + GIN index | Medium — add column + trigger + index |
-| 100K+ or fuzzy | `pg_trgm` extension | Medium — enable extension + GIN index |
+| 100K+ or fuzzy  | `pg_trgm` extension    | Medium — enable extension + GIN index |
 
 ## ILIKE (starter)
 
@@ -50,9 +50,18 @@ WHERE title % 'serch term'  -- tolerates typos
 ORDER BY similarity(title, 'serch term') DESC;
 ```
 
+## pg_trgm Minimum Query Length
+
+pg_trgm indexes use 3-character trigrams for matching. Queries shorter than 3 characters produce no useful trigrams and cause the GIN index to degrade to a full scan.
+
+- **Backend:** RPC search parameters with < 3 chars produce degenerate index scans on 100K+ tables
+- **Frontend:** `SearchInput` must enforce `minLength={3}` (default) when the underlying query uses pg_trgm. See `frontend/data-table-interactivity` for the UI standard
+- **Exception:** exact-match filters (dropdowns, enums) have no length constraint since they don't use ILIKE
+
 ## Rules
 
 - Start with ILIKE — don't over-engineer search on day 1
 - Upgrade when query time consistently > 200ms
+- Enforce `minLength >= 3` on UI search inputs backed by pg_trgm indexes
 - Weight title higher than description in full-text search
 - Keep search vector updated via trigger on INSERT/UPDATE

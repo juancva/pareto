@@ -90,8 +90,8 @@ export function DataTable<TData, TValue>({
   const pagination = useMemo(() => {
     if (!paginationSeed) return internalPagination;
     let pageIndex = paginationSeed.pageIndex;
-    if (pageCount !== undefined) {
-      const maxIndex = pageCount < 1 ? 0 : pageCount - 1;
+    if (pageCount !== undefined && pageCount > 0) {
+      const maxIndex = pageCount - 1;
       pageIndex = Math.min(Math.max(0, pageIndex), maxIndex);
     }
     return { pageIndex, pageSize: paginationSeed.pageSize };
