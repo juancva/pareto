@@ -12,7 +12,7 @@ TECH: [supabase, database]
 
 Reference for all database infrastructure shipped in P0. Covers extensions, tables, triggers, RPCs, RLS, logging, and environment setup.
 
-**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC), `20260330054244` (get_admin_audit_logs cursor-paginated RPC), `20260330062549` (audit_logs cursor index on (created_at DESC, id DESC)), `20260330160552` (restore security guards: protect_profile_fields + update_member_role dropped during PG17 migration), `20260331035653` (FORCE RLS on user_consents + user_files), `20260331035654` (search_path hardening on all existing RPC and trigger functions), `20260403172956` (align list RPC response envelopes: data/total_pages/page_size standard + flatten audit log cursor envelope), `20260403190421` (get_admin_users sort params + pg_trgm GIN indexes on profiles), `20260403222749` (fix get_admin_users sort allowlist: add is_active; REVOKE anon grant on get_my_notifications), `20260403231645` (add total_count to get_admin_audit_logs response envelope), `20260403234733` (add UUID/ID search to get_admin_users and get_admin_audit_logs), `20260404002819` (audit_logs count optimization: skip count on cursor pages, pg_class.reltuples for unfiltered), `20260404004621` (UUID search fix: replace id::text ILIKE with UUID detection + exact equality), `20260404005021` (GIN UNION split COUNT: separate audit_logs and profiles conditions for GIN BitmapOr activation)
+**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC), `20260330054244` (get_admin_audit_logs cursor-paginated RPC), `20260330062549` (audit_logs cursor index on (created_at DESC, id DESC)), `20260330160552` (restore security guards: protect_profile_fields + update_member_role dropped during PG17 migration), `20260331035653` (FORCE RLS on user_consents + user_files), `20260331035654` (search_path hardening on all existing RPC and trigger functions), `20260403172956` (align list RPC response envelopes: data/total_pages/page_size standard + flatten audit log cursor envelope), `20260403190421` (get_admin_users sort params + pg_trgm GIN indexes on profiles), `20260403222749` (fix get_admin_users sort allowlist: add is_active; REVOKE anon grant on get_my_notifications), `20260403231645` (add total_count to get_admin_audit_logs response envelope), `20260403234733` (add UUID/ID search to get_admin_users and get_admin_audit_logs), `20260404002819` (audit_logs count optimization: skip count on cursor pages, pg_class.reltuples for unfiltered), `20260404004621` (UUID search fix: replace id::text ILIKE with UUID detection + exact equality), `20260404005021` (GIN UNION split COUNT: separate audit_logs and profiles conditions for GIN BitmapOr activation), `20260404013626` (accent-insensitive search infrastructure: unaccent extension, immutable_unaccent() wrapper, functional GIN indexes), `20260404013709` (RPCs accent-insensitive search: wrap all ILIKE with immutable_unaccent() in get_admin_audit_logs and get_admin_users)
 
 ---
 
@@ -22,6 +22,7 @@ Reference for all database infrastructure shipped in P0. Covers extensions, tabl
 | -------------------------- | -------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `pg_trgm`                  | Trigram similarity for fast ILIKE and fuzzy search | Shipped               | Schema: `extensions`                                                                                                         |
 | `pg_stat_statements`       | Query performance monitoring                       | Shipped               | Default schema                                                                                                               |
+| `unaccent`                 | Strip diacritics for accent-insensitive search     | Shipped               | Schema: `extensions`. Wrapped by `immutable_unaccent()` (IMMUTABLE) for GIN index expressions                                |
 | `index_advisor` + `hypopg` | Index recommendations                              | Shipped (hosted only) | Guarded: local Docker doesn't have these — wrapped in `DO $$ BEGIN ... EXCEPTION WHEN OTHERS THEN` to skip silently on local |
 
 **`moddatetime` removed (round 6):** All `updated_at` handling uses the custom `set_updated_at()` trigger function. `moddatetime` was unused and removed via `DROP EXTENSION IF EXISTS moddatetime`.
@@ -368,15 +369,17 @@ Standard: `agent-os/standards/database/count-strategies.md`.
 
 ### pg_trgm GIN indexes
 
-6 trigram indexes enable fast `ILIKE '%search%'` queries:
+6 GIN trigram indexes enable fast `ILIKE '%search%'` queries. 3 on profiles use functional `immutable_unaccent(column)` for accent-insensitive search ("martinez" finds "Martínez"). 3 on audit_logs use raw-column indexes (controlled values that never contain accents):
 
-| Table        | Indexed columns                      |
-| ------------ | ------------------------------------ |
-| `profiles`   | `first_name`, `last_name`, `email`   |
-| `audit_logs` | `action`, `entity_type`, `entity_id` |
+| Table        | Indexed columns                      | Index expression                                       |
+| ------------ | ------------------------------------ | ------------------------------------------------------ |
+| `profiles`   | `first_name`, `last_name`, `email`   | `immutable_unaccent(column) gin_trgm_ops` (functional) |
+| `audit_logs` | `action`, `entity_type`, `entity_id` | `column gin_trgm_ops` (raw, controlled values)         |
 
 - Requires search strings of 3+ characters for trigram matching to be effective (enforced by `minLength={3}` on frontend `SearchInput`).
 - Without these indexes, `ILIKE` on 1M+ rows takes 4+ seconds. With them, filtered searches complete in under 500ms.
+- `get_admin_users` wraps all 3 profiles ILIKE columns with `immutable_unaccent()`. `get_admin_audit_logs` wraps profiles columns (in JOIN subquery) but uses bare ILIKE for audit_logs columns. Both pre-compute `v_unaccent_search` once per call.
+- Standard: `agent-os/standards/database/accent-insensitive-search.md`.
 
 ### Cursor pagination index
 

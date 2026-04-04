@@ -58,14 +58,14 @@ while [ "$OFFSET" -le "$COUNT" ]; do
                'Joshua','Michelle','Kenneth','Carol','Kevin','Amanda',
                'Brian','Melissa','George','Deborah','Timothy','Stephanie'])[1 + ((gs.n - 1) % 50)],
         'last_name',
-        (ARRAY['Smith','Johnson','Williams','Brown','Jones','Garcia','Miller',
-               'Davis','Rodriguez','Martinez','Hernandez','Lopez','Gonzalez',
+        (ARRAY['Smith','Johnson','Williams','Brown','Jones','García','Miller',
+               'Davis','Rodríguez','Martínez','Hernández','López','González',
                'Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin',
-               'Lee','Perez','Thompson','White','Harris','Sanchez','Clark',
-               'Ramirez','Lewis','Robinson','Walker','Young','Allen','King',
+               'Lee','Pérez','Thompson','White','Harris','Sánchez','Clark',
+               'Ramírez','Lewis','Robinson','Walker','Young','Allen','King',
                'Wright','Scott','Torres','Nguyen','Hill','Flores','Green',
                'Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell',
-               'Carter','Roberts'])[1 + ((gs.n - 1) % 50)]
+               'Muñoz','Núñez'])[1 + ((gs.n - 1) % 50)]
       )::jsonb,
       ''
     FROM generate_series($OFFSET, $END) AS gs(n)

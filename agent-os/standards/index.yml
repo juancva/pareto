@@ -5,6 +5,8 @@ database:
     description: "6 audit columns (created_at/by, updated_at/by, deleted_at/by), trigger for updated_at"
   cursor-pagination:
     description: "Keyset (cursor) for feeds/APIs, offset for page-number UIs — decision table, compound sort OR pattern, opaque cursors, bidirectional navigation, performance benchmarks"
+  accent-insensitive-search:
+    description: "immutable_unaccent() wrapper + functional GIN indexes for accent-insensitive ILIKE search. Default for all search RPCs. Handles é, ñ, ü, ç. Upgrade path to Spanish phonetic normalization."
   count-strategies:
     description: "Choose count strategy by pagination type: COUNT(*) OVER() for offset, count-once-cache-in-frontend for cursor, pg_class.reltuples for unfiltered, UNION split for multi-table ILIKE search (GIN activation), UUID search detection"
   column-ordering:
@@ -120,7 +122,7 @@ frontend:
   table-filter-patterns:
     description: "Filter layout decision tree (inline 1-3, hybrid 4-6, sheet 7+), UUID-searchable tables, filter component selection (Select, faceted Popover, date range), active filter badges, mobile collapse pattern, shadcn ecosystem refs"
   data-table-interactivity:
-    description: "Search (descriptive placeholder, X clear, Escape, Pareto columns), column header sort (DataTableColumnHeader, CASE/WHEN RPC), structured filters, context-aware empty states, ARIA live regions"
+    description: "Search (descriptive placeholder, X clear, Escape, Pareto columns), column header sort (DataTableColumnHeader, CASE/WHEN RPC), structured filters, context-aware empty states, ARIA live regions. Search input stability: backing hook MUST use placeholderData: (prev) => prev to keep toolbar mounted during filter transitions."
   touch-target-minimum:
     description: "WCAG 2.5.8 minimum 44x44px touch targets for all interactive elements — icon buttons, table actions, toggles, close buttons"
   route-protection-patterns:

@@ -26,7 +26,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **`formatCompactNumber` utility** (`lib/utils/format-number.ts`): compact number formatter for pagination counts (1,234 / 12.3K / 1.2M). Standard: `frontend/number-formatting`.
 - **Bulk seed script** (`scripts/seed-bulk-audit-logs.sh`): seeds 100K-1M audit log rows in 10K batches for local performance testing. Default seed reduced to 50 functional rows.
 - **ADR-0056: UNION split COUNT for GIN activation** — multi-table ILIKE search COUNT on `get_admin_audit_logs` restructured to UNION split so GIN trgm indexes activate on both `audit_logs` and `profiles` independently. Benchmarked on 1M audit_logs: COUNT 2085ms → 210ms (10x), data fetch 500ms → 17ms (29x). Also: UUID-aware search (exact equality when UUID-shaped, no `id::text ILIKE`), count-once-cache (skip COUNT on cursor pages), `pg_class.reltuples` for unfiltered first page. Same UUID fix applied to `get_admin_users`.
-- **Accent-insensitive search** (migrations `20260404013626`, `20260404013709`): `unaccent` extension + `immutable_unaccent()` IMMUTABLE wrapper for functional GIN index expressions. All 6 GIN trgm indexes recreated as functional indexes on `immutable_unaccent(column)`. Both search RPCs (`get_admin_audit_logs`, `get_admin_users`) wrap all ILIKE conditions with `immutable_unaccent()`. Searching "martinez" finds "Martínez", "munoz" finds "Muñoz". Standard: `database/accent-insensitive-search`.
+- **Accent-insensitive search** (migrations `20260404013626`, `20260404013709`): `unaccent` extension + `immutable_unaccent()` IMMUTABLE wrapper for functional GIN index expressions. 3 profiles GIN trgm indexes recreated as functional indexes on `immutable_unaccent(column)`. 3 audit_logs indexes kept as raw-column (controlled values, no accents). Both search RPCs (`get_admin_audit_logs`, `get_admin_users`) wrap all ILIKE conditions with `immutable_unaccent()`. Searching "martinez" finds "Martínez", "munoz" finds "Muñoz". Standard: `database/accent-insensitive-search`.
 
 ### Changed
 
@@ -35,6 +35,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Fixed
 
+- **Search input focus loss on filter change** (`lib/hooks/use-admin-audit-logs.ts`): added `placeholderData: (prev) => prev` to `useAdminAuditLogs`. Without it, typing 3+ chars triggered a query key change where `data` became `undefined`, causing the `isLoading && !data` early return to render a skeleton and unmount the `SearchInput`. New rule: `react-query-enforcement` anti-pattern #9; new standard section: `frontend/data-table-interactivity` (Search Input Stability); new Check 22 in `design-system-enforcement.md`.
 - **SearchInput hint spacing:** wrapper div pattern (outer sizing > inner relative > hint in flow) prevents hint text from overlapping with the table below. Parent toolbar changed from `items-center` to `items-start` so sibling controls stay top-aligned.
 
 ### Changed

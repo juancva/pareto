@@ -179,7 +179,7 @@ SELECT
   '{"provider": "email", "providers": ["email"]}'::jsonb,
   jsonb_build_object(
     'first_name', 'User' || lpad(n::text, 5, '0'),
-    'last_name',  (ARRAY['Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez'])[1 + ((n - 1) % 10)]
+    'last_name',  (ARRAY['Smith','Johnson','Williams','Brown','Jones','García','Miller','Davis','Rodríguez','Martínez','Hernández','López','González','Pérez','Ramírez','Sánchez','Jiménez','Muñoz','Núñez','Torres'])[1 + ((n - 1) % 20)]
   ),
   'authenticated', 'authenticated',
   now(), now(),

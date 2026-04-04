@@ -44,6 +44,18 @@ Tiers support **forks and MVPs**: what you can defer removing without breaking c
 
 ---
 
+## Utility functions (internal — used in indexes and RPCs)
+
+**Tier: P0** for any fork that keeps accent-insensitive search.
+
+| Function                   | Returns | Type                           | Auth | Description                                                                                                                                              | File                                                                    |
+| -------------------------- | ------- | ------------------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `immutable_unaccent(text)` | `text`  | IMMUTABLE PARALLEL SAFE STRICT | —    | Wraps `extensions.unaccent()` as IMMUTABLE for use in GIN functional index expressions. Strips diacritics: é→e, ñ→n, ü→u. Returns NULL for NULL (STRICT) | `supabase/migrations/20260404013626_unaccent_search_infrastructure.sql` |
+
+Standard: `agent-os/standards/database/accent-insensitive-search.md`.
+
+---
+
 ## RPC functions — Tier P0 (core fork)
 
 Authenticated profile, org tenancy, global settings, org role management, consent, self-deactivation (with last-admin guard), and **service_role** logging. Removing any row here breaks the baseline app or server logging contracts unless you replace it.

@@ -65,3 +65,4 @@ pg_trgm indexes use 3-character trigrams for matching. Queries shorter than 3 ch
 - Enforce `minLength >= 3` on UI search inputs backed by pg_trgm indexes
 - Weight title higher than description in full-text search
 - Keep search vector updated via trigger on INSERT/UPDATE
+- **Accent-insensitive search is orthogonal** to tier upgrades. Use `immutable_unaccent()` at any tier. See `accent-insensitive-search` for the pattern
