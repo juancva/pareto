@@ -42,13 +42,6 @@ export interface RateLimitResult {
 }
 
 /**
- * Check and consume a rate limit token for the given key.
- *
- * @param key Unique identifier (e.g., IP address, user ID, `${ip}:${endpoint}`)
- * @param config Rate limit configuration
- * @returns Whether the request is allowed and remaining quota
- */
-/**
  * Extract a rate limit key from a Deno Request.
  * Uses X-Forwarded-For (set by Supabase edge proxy), falls back to "unknown".
  */
@@ -57,6 +50,13 @@ export function rateLimitKeyFromRequest(req: Request, endpoint?: string): string
   return endpoint ? `${ip}:${endpoint}` : ip;
 }
 
+/**
+ * Check and consume a rate limit token for the given key.
+ *
+ * @param key Unique identifier (e.g., IP address, user ID, `${ip}:${endpoint}`)
+ * @param config Rate limit configuration
+ * @returns Whether the request is allowed and remaining quota
+ */
 export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitResult {
   if (config.windowSeconds <= 0 || config.maxRequests <= 0) {
     return { allowed: true, remaining: 0, resetAt: Date.now() };
