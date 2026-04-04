@@ -132,6 +132,7 @@ export function useAdminAuditLogs(params: AuditLogParams) {
       };
     },
     staleTime: CACHE_TIERS.STABLE,
+    placeholderData: (prev: AuditLogsResponse | undefined) => prev,
     meta: { errorHandler: reportError },
   });
 }

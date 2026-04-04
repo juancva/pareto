@@ -89,6 +89,36 @@ Never show the same message for both. A "Clear all filters" button MUST appear w
 - All filters in URL state (nuqs), kebab-case param names
 - Toolbar order: search input first, filters second, action buttons right-aligned
 
+## Search Input Stability
+
+The filter toolbar (SearchInput + filters) must stay mounted during loading. If the table component uses an early-return pattern (`if (isLoading && !data) return <Skeleton>`), the backing `useQuery` hook MUST use `placeholderData: (prev) => prev` so that `data` retains old data while a new query loads.
+
+**Why:** When search fires and the query key changes, React Query sets `data = undefined` for the new key. If `!data` is in the early-return guard, the toolbar unmounts and the input loses focus — exactly after the debounce threshold is reached.
+
+```ts
+// GOOD: backing hook
+return useQuery({
+  queryKey: adminKeys.list(filters),
+  queryFn: fetchFn,
+  staleTime: CACHE_TIERS.STABLE,
+  placeholderData: (prev) => prev, // keeps toolbar mounted during filter changes
+});
+```
+
+```tsx
+// GOOD: table component
+if (isLoading && !data) return <DataTableSkeleton />; // only fires on FIRST page load
+// After first load, data is always defined (even while loading new page) -> toolbar stays mounted
+return (
+  <>
+    <SearchInput ... />
+    <Table ... />
+  </>
+);
+```
+
+**Rule:** Never render the search input inside a branch that gets replaced by a skeleton. The toolbar is always above the skeleton. The skeleton only replaces the table body, not the filter bar.
+
 ## Rules
 
 1. Every data table (offset AND cursor) MUST have a search input with descriptive placeholder. Exception: pure notification/activity feeds only.
@@ -96,6 +126,7 @@ Never show the same message for both. A "Clear all filters" button MUST appear w
 3. Page/cursor resets on ANY filter, search, or sort change
 4. Empty states must differentiate filtered vs truly empty
 5. Sort params in RPCs must use CASE/WHEN allowlist, never string concatenation
+6. Backing `useQuery` hooks for searchable tables MUST use `placeholderData: (prev) => prev` to preserve toolbar mounting during filter transitions.
 
 ## See also
 

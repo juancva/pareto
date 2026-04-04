@@ -106,15 +106,24 @@ export function AdminAuditLogTable() {
   const [selectedEntry, setSelectedEntry] = useState<AuditLogEntry | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  // Extract filter values for stable hook and useEffect dependencies
+  const filterUserId = filters["user-id"];
+  const filterAction = filters.action;
+  const filterEntityType = filters["entity-type"];
+  const filterDateFrom = filters["date-from"];
+  const filterDateTo = filters["date-to"];
+  const filterPageSize = filters["page-size"];
+  const filterSearch = filters.search;
+
   const { data, isLoading, isError, refetch } = useAdminAuditLogs({
     cursor: currentCursor,
-    pageSize: filters["page-size"],
-    search: filters.search,
-    userId: filters["user-id"],
-    action: filters.action,
-    entityType: filters["entity-type"],
-    dateFrom: filters["date-from"],
-    dateTo: filters["date-to"],
+    pageSize: filterPageSize,
+    search: filterSearch,
+    userId: filterUserId,
+    action: filterAction,
+    entityType: filterEntityType,
+    dateFrom: filterDateFrom,
+    dateTo: filterDateTo,
   });
 
   // Cache totalCount from first page (subsequent pages return undefined)
@@ -130,13 +139,13 @@ export function AdminAuditLogTable() {
     setCurrentCursor(null);
     setCachedTotalCount(undefined);
   }, [
-    filters.search,
-    filters["user-id"],
-    filters.action,
-    filters["entity-type"],
-    filters["date-from"],
-    filters["date-to"],
-    filters["page-size"],
+    filterSearch,
+    filterUserId,
+    filterAction,
+    filterEntityType,
+    filterDateFrom,
+    filterDateTo,
+    filterPageSize,
   ]);
 
   const handleNext = useCallback(() => {
@@ -440,9 +449,7 @@ export function AdminAuditLogTable() {
               <div className="flex flex-col gap-3">
                 <div className="flex items-start gap-2">
                   <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Action</span>
-                  <Badge variant={getActionVariant(selectedEntry.action)}>
-                    {selectedEntry.action}
-                  </Badge>
+                  <Badge variant={getActionVariant()}>{selectedEntry.action}</Badge>
                 </div>
 
                 <div className="flex items-start gap-2">

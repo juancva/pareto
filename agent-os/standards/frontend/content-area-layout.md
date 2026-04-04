@@ -98,6 +98,36 @@ Or responsive: `flex flex-col gap-4 sm:flex-row`
 </div>
 ```
 
+## 3b. Input with Auxiliary Text (Toolbar Context)
+
+When an input in a flex toolbar has conditional hint, error, or helper text:
+
+1. **Outer wrapper div** controls sizing (e.g., `sm:flex-1`). No `relative`.
+2. **Inner `relative` div** wraps the input for icon positioning (search icon, clear button).
+3. **Hint/helper `<p>`** sits inside the outer wrapper, outside the inner relative div, in normal document flow with `mt-1`.
+4. **Parent toolbar** uses `items-start` (not `items-center`) so sibling controls stay top-aligned when the hint makes the wrapper grow.
+
+```tsx
+{
+  /* Parent toolbar */
+}
+<div className="flex flex-wrap items-start gap-3">
+  {/* Input with hint */}
+  <div className="w-full sm:flex-1">
+    <div className="relative">
+      <SearchIcon className="absolute top-2.5 left-2.5 ..." />
+      <Input className="pl-8" placeholder="Search..." />
+    </div>
+    {showHint && <p className="text-muted-foreground mt-1 text-xs">Type at least 3 characters</p>}
+  </div>
+
+  {/* Sibling controls stay top-aligned */}
+  <Select>...</Select>
+</div>;
+```
+
+Why not `absolute top-full`? When the gap between the toolbar and the next element (e.g., a table) is tight (16px), an absolutely positioned hint overlaps the content below because the text line-height matches the gap.
+
 ## 4. Card Ownership Rules
 
 The parent decides whether to wrap content in a Card. The child component should not self-wrap.

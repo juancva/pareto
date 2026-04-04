@@ -241,6 +241,17 @@ Fix: change all `sm:` responsive classes to `lg:` equivalents (`sm:flex-row` to 
 
 Surface as `[improvement: should-fix]`: "Filter toolbar uses `sm:` breakpoint for inline layout, but sidebar consumes ~340px. Use `lg:` so filters only go inline when content area is wide enough (~684px). See standard: `frontend/table-filter-patterns` (Sidebar-aware breakpoints)."
 
+### 22. Search input focus loss via early return
+
+Flag when a component has BOTH of these in the same file:
+
+1. An early return based on `!data` or `isLoading && !data` that returns a skeleton/spinner
+2. A `<SearchInput>` or filter input that only renders in the main return path (not inside the skeleton)
+
+Surface as `[improvement: critical]`: "Search input only renders in the non-skeleton return path. If `data` becomes `undefined` during a filter change (new query key with no cache), the toolbar unmounts and the input loses focus. Add `placeholderData: (prev) => prev` to the backing `useQuery` hook so `data` is never `undefined` after first load. See standard: `frontend/data-table-interactivity` (Search Input Stability)."
+
+**Do NOT flag** when the search input is rendered outside the conditional block (e.g., always rendered above the table, not gated by the same condition).
+
 ## Standards referenced
 
 This rule enforces these standards (consult for full details):

@@ -80,7 +80,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
     accessorKey: "action",
     cell: ({ row }) => {
       const action = row.original.action;
-      const variant = getActionVariant(action);
+      const variant = getActionVariant();
       return (
         <Badge variant={variant} className="pointer-events-none cursor-default">
           {getActionLabel(action)}
