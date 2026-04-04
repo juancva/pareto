@@ -12,7 +12,7 @@ TECH: [supabase, database]
 
 Reference for all database infrastructure shipped in P0. Covers extensions, tables, triggers, RPCs, RLS, logging, and environment setup.
 
-**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC), `20260330054244` (get_admin_audit_logs cursor-paginated RPC), `20260330062549` (audit_logs cursor index on (created_at DESC, id DESC)), `20260330160552` (restore security guards: protect_profile_fields + update_member_role dropped during PG17 migration), `20260331035653` (FORCE RLS on user_consents + user_files), `20260331035654` (search_path hardening on all existing RPC and trigger functions), `20260403172956` (align list RPC response envelopes: data/total_pages/page_size standard + flatten audit log cursor envelope), `20260403190421` (get_admin_users sort params + pg_trgm GIN indexes on profiles), `20260403222749` (fix get_admin_users sort allowlist: add is_active; REVOKE anon grant on get_my_notifications), `20260403231645` (add total_count to get_admin_audit_logs response envelope), `20260403234733` (add UUID/ID search to get_admin_users and get_admin_audit_logs)
+**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC), `20260330054244` (get_admin_audit_logs cursor-paginated RPC), `20260330062549` (audit_logs cursor index on (created_at DESC, id DESC)), `20260330160552` (restore security guards: protect_profile_fields + update_member_role dropped during PG17 migration), `20260331035653` (FORCE RLS on user_consents + user_files), `20260331035654` (search_path hardening on all existing RPC and trigger functions), `20260403172956` (align list RPC response envelopes: data/total_pages/page_size standard + flatten audit log cursor envelope), `20260403190421` (get_admin_users sort params + pg_trgm GIN indexes on profiles), `20260403222749` (fix get_admin_users sort allowlist: add is_active; REVOKE anon grant on get_my_notifications), `20260403231645` (add total_count to get_admin_audit_logs response envelope), `20260403234733` (add UUID/ID search to get_admin_users and get_admin_audit_logs), `20260404002819` (audit_logs count optimization: skip count on cursor pages, pg_class.reltuples for unfiltered), `20260404004621` (UUID search fix: replace id::text ILIKE with UUID detection + exact equality), `20260404005021` (GIN UNION split COUNT: separate audit_logs and profiles conditions for GIN BitmapOr activation)
 
 ---
 
@@ -339,7 +339,89 @@ Currently `system_logs` is the only bigint table. Pending P1 tables (`system_eve
 
 ---
 
-## 8. Auth Configuration (Non-Default Settings)
+## 8. Performance Patterns
+
+Strategies implemented and benchmarked in this project on 1M audit_logs + 10K profiles. All timings verified via `EXPLAIN ANALYZE` on local Supabase (PG17).
+
+### Count strategies by pagination type
+
+| Pagination                             | Strategy                          | When                            | Performance                    |
+| -------------------------------------- | --------------------------------- | ------------------------------- | ------------------------------ |
+| Offset (page numbers)                  | `COUNT(*) OVER()` window function | Always (single query)           | No extra scan                  |
+| Cursor first page (no filters)         | `pg_class.reltuples`              | `p_cursor IS NULL` + no filters | Instant (catalog lookup)       |
+| Cursor first page (filters, no search) | Simple `COUNT(*)`                 | Scalar filters only             | Fast (btree indexes)           |
+| Cursor first page (search active)      | UNION split `COUNT(*)`            | ILIKE search across 2+ tables   | ~210ms on 1M rows (GIN active) |
+| Cursor subsequent pages                | Skip count, return `NULL`         | `p_cursor IS NOT NULL`          | Zero cost                      |
+| Existence check                        | `LIMIT 1`                         | Need yes/no, not count          | Stops at first row             |
+
+**Implementation:**
+
+- `get_admin_users` uses `COUNT(*) OVER()` (offset pagination, single query).
+- `get_admin_audit_logs` uses the "count once, cache in frontend" pattern with 3 count cases:
+  1. **No filters:** `pg_class.reltuples` (instant).
+  2. **Filters, no search:** simple `COUNT(*)` without JOIN (fast with btree indexes).
+  3. **Search active:** UNION split COUNT separating audit_logs GIN conditions from profiles GIN conditions. This allows the planner to use GIN BitmapOr on each table independently (~210ms on 1M rows vs ~2085ms with a single OR across JOIN).
+- Frontend caches totalCount from the first page in `useState`, resets on filter change. Subsequent cursor pages return `total_count: null`.
+- `pg_class.reltuples` is accurate after `ANALYZE` (runs automatically via autovacuum). After bulk inserts in dev, run `ANALYZE public.audit_logs;` manually if needed.
+
+Standard: `agent-os/standards/database/count-strategies.md`.
+
+### pg_trgm GIN indexes
+
+6 trigram indexes enable fast `ILIKE '%search%'` queries:
+
+| Table        | Indexed columns                      |
+| ------------ | ------------------------------------ |
+| `profiles`   | `first_name`, `last_name`, `email`   |
+| `audit_logs` | `action`, `entity_type`, `entity_id` |
+
+- Requires search strings of 3+ characters for trigram matching to be effective (enforced by `minLength={3}` on frontend `SearchInput`).
+- Without these indexes, `ILIKE` on 1M+ rows takes 4+ seconds. With them, filtered searches complete in under 500ms.
+
+### Cursor pagination index
+
+```sql
+CREATE INDEX idx_audit_logs_cursor ON audit_logs (created_at DESC, id DESC);
+```
+
+Compound index matching the `ORDER BY` clause enables keyset pagination at constant time, regardless of depth. Without it, the database would full-scan at every page.
+
+### UUID search optimization
+
+`al.id::text ILIKE '%search%'` in an OR with other ILIKE conditions kills ALL GIN indexes in that OR, forcing a Parallel Seq Scan on the entire table. Fix: detect UUID-shaped input via regex and use exact equality (`al.id = p_search::uuid`). Text searches like "jones" skip the `al.id` condition entirely.
+
+### UNION split for multi-table search
+
+When ILIKE conditions span two joined tables in an OR, the planner cannot use GIN indexes on either table. Fix: split into two queries with UNION, each targeting one table's GIN indexes. Deduplicates via UNION (not UNION ALL). Benchmark: 2085ms (single OR) vs 210ms (UNION split) on 1M audit_logs + 10K profiles.
+
+### Query anti-patterns to avoid
+
+| Anti-pattern                                      | Problem                              | Fix                                         |
+| ------------------------------------------------- | ------------------------------------ | ------------------------------------------- |
+| Unconditional `COUNT(*)` on every cursor page     | Redundant full scans                 | Count on first page only, cache in frontend |
+| `COUNT(*)` for existence checks                   | Full scan when you only need yes/no  | `SELECT ... LIMIT 1`                        |
+| `ILIKE` without pg_trgm index on tables >10K rows | Sequential scan                      | Add `gin_trgm_ops` index                    |
+| `uuid::text ILIKE` in OR conditions               | Kills all GIN indexes in the OR      | UUID detection + exact equality             |
+| Multi-table ILIKE OR via JOIN                     | Planner abandons GIN for both tables | UNION split by table                        |
+| `SELECT *` in list RPCs                           | Over-fetching, payload bloat         | Name explicit columns                       |
+
+### Performance benchmarks (1M audit_logs + 10K profiles)
+
+Tested and verified with seed data. All times measured via `EXPLAIN ANALYZE`.
+
+| Operation                       | Before  | After            | Speedup    |
+| ------------------------------- | ------- | ---------------- | ---------- |
+| COUNT filtered search ("jones") | ~2085ms | ~210ms           | **10x**    |
+| COUNT no filters                | ~2085ms | <1ms (reltuples) | **2000x+** |
+| COUNT cursor pages (Next/Prev)  | ~2085ms | 0ms (skipped)    | **inf**    |
+| Data fetch first page (search)  | ~500ms  | ~17ms            | **29x**    |
+| Data fetch cursor pages         | ~500ms  | ~17ms (no COUNT) | **29x**    |
+
+Full standards: `agent-os/standards/database/query-anti-patterns.md`, `agent-os/standards/database/count-strategies.md`.
+
+---
+
+## 9. Auth Configuration (Non-Default Settings)
 
 These settings differ from Supabase defaults and must be applied to every new project forked from this blueprint.
 
@@ -382,7 +464,7 @@ See `features/social-auth/README.md` for the manual install guide (or `npx shadc
 
 ---
 
-## 9. Storage Architecture
+## 10. Storage Architecture
 
 Supabase Storage provides S3-compatible file storage managed via `storage.buckets` and `storage.objects` system tables. Blueprint ships with two buckets: `avatars` (private, authenticated read) and `app-assets` (public, admin-write). All storage patterns (bucket strategy, signed URLs, resumable uploads, RLS) are documented in `agent-os/standards/supabase/storage-and-images.md`. Storage RLS follows the same INSERT/UPDATE parity rule as core tables (Section 5).
 
@@ -458,7 +540,7 @@ For implementation patterns (signed URLs, resumable uploads, image transforms), 
 
 ---
 
-## 10. Setup Checklist
+## 11. Setup Checklist
 
 Steps to get a project forked from this blueprint running end-to-end:
 
@@ -477,7 +559,7 @@ Steps to get a project forked from this blueprint running end-to-end:
 
 ---
 
-## 11. Environment Strategy
+## 12. Environment Strategy
 
 | Environment | Supabase                  | Purpose                                              | Reset safe?                                          |
 | ----------- | ------------------------- | ---------------------------------------------------- | ---------------------------------------------------- |

@@ -193,6 +193,10 @@ Pattern: `/ux-patterns` > Search: `/find-ui-components` > Build: `/design-first-
 - **Never commit secrets:** `.env` gitignored; nunca hardcodear keys (ni como placeholders)
 - **Redirect validation:** All redirects from user input must use `validateRedirectUrl()` from `lib/auth/redirect.ts` (URL-parser allowlist, not string checks). Canonical param: `return-url` (kebab-case). Standard: `agent-os/standards/global/redirect-security.md`. ADRs: 0041, 0043.
 
+## Query Performance (tested on 1M rows)
+
+Never `uuid::text ILIKE` in ORs (kills all GIN indexes). Multi-table ILIKE search COUNT uses UNION split (audit_logs GIN + profiles GIN independently). Cursor pages skip COUNT (frontend caches). Unfiltered uses `pg_class.reltuples`. Standards: `database/count-strategies`, `database/query-anti-patterns`. ADR-0056. Full benchmarks: `docs/database/supabase-foundation.md` Section 8.
+
 ## Logging Strategy
 
 DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) opt-in. `logError()` mandatory (all try/catch), `logAudit()` recommended (mutations/admin), `logAnalytics()` recommended (business events), `logIntegration()` recommended (external APIs). Standards: `database/event-logging`, `supabase/audit-log-rpc`, `global/logging-observability`. Enforcement: `~/.claude/rules/logging-enforcement.md`.

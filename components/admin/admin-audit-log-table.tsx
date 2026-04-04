@@ -102,6 +102,7 @@ export function AdminAuditLogTable() {
   // Cursor stack for Previous/Next navigation
   const [cursorStack, setCursorStack] = useState<string[]>([]);
   const [currentCursor, setCurrentCursor] = useState<string | null>(null);
+  const [cachedTotalCount, setCachedTotalCount] = useState<number | undefined>();
   const [selectedEntry, setSelectedEntry] = useState<AuditLogEntry | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -116,10 +117,18 @@ export function AdminAuditLogTable() {
     dateTo: filters["date-to"],
   });
 
-  // Reset cursor when filters change
+  // Cache totalCount from first page (subsequent pages return undefined)
+  useEffect(() => {
+    if (data?.totalCount != null) {
+      setCachedTotalCount(data.totalCount);
+    }
+  }, [data?.totalCount]);
+
+  // Reset cursor and cached count when filters change
   useEffect(() => {
     setCursorStack([]);
     setCurrentCursor(null);
+    setCachedTotalCount(undefined);
   }, [
     filters.search,
     filters["user-id"],
@@ -248,7 +257,7 @@ export function AdminAuditLogTable() {
     <>
       <div className="flex min-w-0 flex-col gap-4">
         {/* Filter bar */}
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
           <SearchInput
             placeholder="Search by user, action, or ID..."
             aria-label="Search audit logs"
@@ -407,7 +416,7 @@ export function AdminAuditLogTable() {
           onNext={handleNext}
           onGoToFirst={handleGoToFirst}
           currentCount={data?.data.length}
-          totalCount={data?.totalCount}
+          totalCount={cachedTotalCount ?? data?.totalCount}
           pageSize={filters["page-size"]}
           onPageSizeChange={handlePageSizeChange}
         />

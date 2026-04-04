@@ -260,6 +260,11 @@ files:
     priority: medium
     status: active
     tech: [frontend]
+  - path: decisions/0056-union-split-count-gin-optimization.md
+    context: "Load when optimizing multi-table ILIKE search COUNT on large tables (100K+), or when GIN indexes are not being used despite existing. ADR 0056: UNION split for GIN activation."
+    priority: medium
+    status: active
+    tech: [database, supabase]
   # ── Feature Registry ────────────────────────────────────────────────────────
   - path: ../features/README.md
     context: "Load when installing a feature module, deciding what belongs in the base template, or understanding the feature registry philosophy. Entry point for all installable feature modules."

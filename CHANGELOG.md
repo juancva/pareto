@@ -25,6 +25,13 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **Audit log trgm indexes** (migration `20260403225618`): GIN trigram indexes on `audit_logs.action`, `entity_type`, `entity_id` for sub-ms ILIKE search on 1M+ rows. Optimized `get_admin_audit_logs` RPC: removed `CAST(id AS text) ILIKE` anti-pattern, fixed unnecessary CAST on entity_id.
 - **`formatCompactNumber` utility** (`lib/utils/format-number.ts`): compact number formatter for pagination counts (1,234 / 12.3K / 1.2M). Standard: `frontend/number-formatting`.
 - **Bulk seed script** (`scripts/seed-bulk-audit-logs.sh`): seeds 100K-1M audit log rows in 10K batches for local performance testing. Default seed reduced to 50 functional rows.
+- **ADR-0056: UNION split COUNT for GIN activation** — multi-table ILIKE search COUNT on `get_admin_audit_logs` restructured to UNION split so GIN trgm indexes activate on both `audit_logs` and `profiles` independently. Benchmarked on 1M audit_logs: COUNT 2085ms → 210ms (10x), data fetch 500ms → 17ms (29x). Also: UUID-aware search (exact equality when UUID-shaped, no `id::text ILIKE`), count-once-cache (skip COUNT on cursor pages), `pg_class.reltuples` for unfiltered first page. Same UUID fix applied to `get_admin_users`.
+
+### Changed
+
+### Fixed
+
+- **SearchInput hint spacing:** wrapper div pattern (outer sizing > inner relative > hint in flow) prevents hint text from overlapping with the table below. Parent toolbar changed from `items-center` to `items-start` so sibling controls stay top-aligned.
 
 ### Changed
 
@@ -50,6 +57,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Fixed
 
+- **`SearchInput` toolbar alignment:** hint text (`min-h-5` spacer div) was inflating the component's height to ~56px in flex toolbar rows, causing `items-center` to misalign it vs `h-9` Select triggers. Fixed by removing the static spacer and positioning the hint text with `absolute top-full` so it appears below the input without affecting the parent layout height.
 - **Audit log detail Sheet label alignment:** label + value rows now use `items-start` / `pt-0.5` / `min-w-0 flex-1` so wrapped timestamps, entity text, and Before/After JSON blocks align correctly; user email on its own line; JSON blocks share `bg-muted`. Prevents floating label bug on multiline values.
 
 ### Fixed (full-review-loop 2026-04-03, 20 findings across 19 files)

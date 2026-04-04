@@ -5,6 +5,8 @@ database:
     description: "6 audit columns (created_at/by, updated_at/by, deleted_at/by), trigger for updated_at"
   cursor-pagination:
     description: "Keyset (cursor) for feeds/APIs, offset for page-number UIs — decision table, compound sort OR pattern, opaque cursors, bidirectional navigation, performance benchmarks"
+  count-strategies:
+    description: "Choose count strategy by pagination type: COUNT(*) OVER() for offset, count-once-cache-in-frontend for cursor, pg_class.reltuples for unfiltered, UNION split for multi-table ILIKE search (GIN activation), UUID search detection"
   column-ordering:
     description: "Semantic column grouping: PK, identity, relationships+context, status, optional, lifecycle, audit last. FKs go with their context, not in a separate group."
   batch-operation-limits:

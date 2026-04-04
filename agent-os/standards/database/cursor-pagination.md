@@ -139,7 +139,7 @@ Source: https://shopify.engineering/pagination-relative-cursors
 - **Cursor for feeds/APIs** — constant time at any depth, no page jumping needed
 - **Offset for page-number UI** — always with restrictive filters + depth limit (~50 pages)
 - **Never bare OFFSET** on unbounded result sets — add filters or switch to cursor
-- **Fetch `page_size + 1`** to detect `has_more` without a COUNT query
+- **Fetch `page_size + 1`** to detect `has_more` without a COUNT query. Exception: when the UI requires a total count display, use the "count once, cache in frontend" pattern from `database/count-strategies`
 - **Opaque cursors only** — never expose raw column values to clients
 - **Cursor must encode all ORDER BY fields** — missing a field produces wrong or skipped results
 - **DESC sort inverts operators**: use `<` instead of `>`
