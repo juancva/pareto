@@ -363,7 +363,7 @@ Strategies implemented and benchmarked in this project on 1M audit_logs + 10K pr
   2. **Filters, no search:** simple `COUNT(*)` without JOIN (fast with btree indexes).
   3. **Search active:** UNION split COUNT separating audit_logs GIN conditions from profiles GIN conditions. This allows the planner to use GIN BitmapOr on each table independently (~210ms on 1M rows vs ~2085ms with a single OR across JOIN).
 - Frontend caches totalCount from the first page in `useState`, resets on filter change. Subsequent cursor pages return `total_count: null`.
-- `pg_class.reltuples` is accurate after `ANALYZE` (runs automatically via autovacuum). After bulk inserts in dev, run `ANALYZE public.audit_logs;` manually if needed.
+- `pg_class.reltuples` is accurate after `ANALYZE` (runs automatically via autovacuum). Returns `-1` on tables never ANALYZEd (fresh `db reset` + seed); `get_admin_audit_logs` falls back to `COUNT(*)` in that case. After bulk inserts in dev, run `ANALYZE public.audit_logs;` manually if needed.
 
 Standard: `agent-os/standards/database/count-strategies.md`.
 
