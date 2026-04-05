@@ -44,7 +44,7 @@ END $$;
 
 | Table              | Purpose                                                                                                                                                                                                                                                                                                                                                                          | Phase | Status  |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------- |
-| `organizations`    | Top-level organizational unit for multi-tenancy (name, slug, timezone, `is_name_custom`). `is_name_custom = false` means the name auto-updates with the owner's `first_name`; `true` means the user manually set it and it is locked.                                                                                                                                            | P0    | Shipped |
+| `organizations`    | Top-level organizational unit for multi-tenancy (name, slug, timezone, `is_name_custom`, `brand_settings` JSONB). `is_name_custom = false` means the name auto-updates with the owner's `first_name`; `true` means the user manually set it and it is locked. `brand_settings` stores app name, primary color, font family, border radius, and logo path per org.                | P0    | Shipped |
 | `profiles`         | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, app_role (platform-level: admin/standard), org_role (org-level: owner/admin/member), organization_id, is_active, onboarding_completed_at, deactivated_at, deactivated_by. Auto-created on signup via trigger.                                                                                         | P0    | Shipped |
 | `app_settings`     | Global key-value config store (key, value, value_type, description, is_public). No per-org scoping. `value_type` CHECK constraint: 'string'\|'integer'\|'boolean'\|'json'. `is_public` controls anonymous access.                                                                                                                                                                | P0    | Shipped |
 | `system_logs`      | Structured server-side debug/error logs. Append-only. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                                                                                                                                                                                        | P0    | Shipped |
@@ -186,6 +186,13 @@ All use `app.bypass_trigger` custom GUC to bypass `protect_profile_fields()` for
 | Function                                            | Type     | Auth        | Purpose                                                                                                                           |
 | --------------------------------------------------- | -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `log_email(p_to_email, p_subject, p_template, ...)` | VOLATILE | **DEFINER** | Inserts append-only record into `email_logs`; service_role only (authenticated grant revoked); validates `status` via table CHECK |
+
+### Brand Settings RPCs (Shipped, Phase 19)
+
+| Function                                  | Type     | Auth        | Purpose                                                                                                                 |
+| ----------------------------------------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `update_brand_settings(p_brand_settings)` | VOLATILE | **DEFINER** | Updates `organizations.brand_settings` JSONB for the caller's org; admin-only check inside function                     |
+| `get_my_brand_settings()`                 | STABLE   | **DEFINER** | Returns `brand_settings` JSONB for the caller's organization; joins profiles to organizations to resolve org membership |
 
 ### Pending (P1)
 

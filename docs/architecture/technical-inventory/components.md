@@ -161,6 +161,13 @@ Components that make up the authenticated app shell (sidebar layout). Live in `c
 | ThemeSwitcher | `components/theme-switcher.tsx` | Client | Dark/light mode toggle using `next-themes`                                                                                                                                                                                                                              |
 | PageShell     | `components/page-shell.tsx`     | Server | Reusable page wrapper handling outer padding, max-width, h1 title, description, and Separator. Accepts `title`, `description`, `maxWidth` ("2xl" \| "5xl"), and `children`. Use for all `app/(app)/` pages that follow the standard title+description+separator layout. |
 
+## Brand / Settings Components
+
+| Component         | File                                       | Type   | Description                                                                                                                                                                                 |
+| ----------------- | ------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BrandSettingsForm | `components/admin/brand-settings-form.tsx` | Client | Admin brand customization form: app name, color picker, font selector, border radius slider, logo upload. Live CSS preview via `useTokenPreview`. Persists via `updateBrandSettingsAction`. |
+| ColorPicker       | `components/color-picker.tsx`              | Client | Hex color picker wrapping react-colorful `HexColorPicker` in a Popover. Swatch button trigger, hex input with validation, blur fallback.                                                    |
+
 ## Related Standards
 
 - See `agent-os/standards/frontend/component-patterns.md`
