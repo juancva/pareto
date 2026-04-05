@@ -4,7 +4,7 @@ import { useState, useCallback, useMemo, useEffect } from "react";
 import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
 
 import { MoreHorizontal, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 
 import { Button } from "@/components/ui/button";

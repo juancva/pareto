@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { AlertTriangle, Check, Info, Minus } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import { BrandSettingsForm } from "@/components/admin/brand-settings-form";
 import type { BrandSettings } from "@/types/brand-settings";
 
