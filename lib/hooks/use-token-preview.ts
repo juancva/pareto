@@ -36,16 +36,19 @@ export function useTokenPreview(
     }
     originalFont.current = root.style.fontFamily || "";
 
+    const savedValues = originalValues.current;
+    const savedFont = originalFont.current;
+
     // Restore on unmount
     return () => {
-      for (const [cssVar, original] of originalValues.current.entries()) {
+      for (const [cssVar, original] of savedValues.entries()) {
         if (original) {
           root.style.setProperty(cssVar, original);
         } else {
           root.style.removeProperty(cssVar);
         }
       }
-      root.style.fontFamily = originalFont.current;
+      root.style.fontFamily = savedFont;
     };
   }, []);
 

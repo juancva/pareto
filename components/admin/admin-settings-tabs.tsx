@@ -38,8 +38,10 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
-import { AlertTriangle, Check, Info, Minus, Upload } from "lucide-react";
+import { AlertTriangle, Check, Info, Minus } from "lucide-react";
 import { toast } from "sonner";
+import { BrandSettingsForm } from "@/components/admin/brand-settings-form";
+import type { BrandSettings } from "@/types/brand-settings";
 
 const ADMIN_SETTINGS_TABS = [
   "general",
@@ -118,7 +120,11 @@ function PermissionBadge({ cell }: { cell: PermissionCell }) {
 
 // ---------- Main component ----------
 
-export function AdminSettingsTabs() {
+interface AdminSettingsTabsProps {
+  initialBrandSettings: BrandSettings | null;
+}
+
+export function AdminSettingsTabs({ initialBrandSettings }: AdminSettingsTabsProps) {
   const [tab, setTab] = useQueryState(
     "tab",
     parseAsStringLiteral(ADMIN_SETTINGS_TABS)
@@ -168,34 +174,7 @@ export function AdminSettingsTabs() {
 
       {/* ---- General ---- */}
       <TabsContent value="general" className="flex flex-col gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Application</CardTitle>
-            <CardDescription>Basic application identity and branding.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="app-name">Application name</Label>
-              <Input id="app-name" placeholder="My Application" disabled />
-              <p className="text-muted-foreground text-xs">
-                Displayed in the browser tab and emails. Configurable per fork.
-              </p>
-            </div>
-
-            <div className="grid gap-2">
-              <Label>Logo</Label>
-              <div className="border-border flex h-32 items-center justify-center rounded-md border border-dashed">
-                <div className="text-muted-foreground flex flex-col items-center gap-2 text-sm">
-                  <Upload className="size-6" />
-                  <span>Upload logo (placeholder)</span>
-                </div>
-              </div>
-              <p className="text-muted-foreground text-xs">
-                Recommended: SVG or PNG, 256x256px minimum.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+        <BrandSettingsForm initialSettings={initialBrandSettings} />
 
         {/* Danger Zone */}
         <Card className="border-destructive">
