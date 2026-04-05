@@ -816,14 +816,19 @@ phases:
   - id: "19"
     plan_ref: "5B"
     title: "Phase 19: UX Polish (remaining)"
-    status: not-started
-    note: "5B-2, 5B-3, 5B-4 completados como Phases 13 y 17. Pendiente: Onboarding Wizard."
+    status: shipped:partial
+    note: "Brand settings shipped (app name, OKLCH color picker, font selector, border radius, logo upload, live CSS preview, JSONB validation RPC). Wizard shell still pending."
     tasks:
       "5B-1":
-        title: "Onboarding Wizard"
+        title: "Brand Settings (admin portal)"
+        status: shipped
+        agent: ui-builder
+        description: "Brand setup in admin settings: app name, OKLCH color picker, font selector, border radius, logo upload, live CSS preview. JSONB validation migration for update_brand_settings RPC. BUG-001 sidebar scroll fix included."
+      "5B-1b":
+        title: "Onboarding Wizard Shell"
         status: not-started
         agent: ui-builder
-        description: "Multi-step wizard en primer login; brand setup (color, fuente, logo); progreso en profiles.onboarding_completed_at."
+        description: "Multi-step wizard en primer login; reutiliza brand setup de 5B-1; progreso en profiles.onboarding_completed_at."
 
   # === Band B: Feature Expansion ===
   # IDs siguen secuencia numerica (20-31). plan_ref apunta al ID en plan.md para que
@@ -1580,7 +1585,7 @@ sync:
     "15B": { external_id: "PKO-227", last_pushed_status: "not-started" }
     # Phase 18-31: Not-started phases (phase-level issues)
     "18": { external_id: "PKO-228", last_pushed_status: "not-started" }
-    "19": { external_id: "PKO-229", last_pushed_status: "not-started" }
+    "19": { external_id: "PKO-229", last_pushed_status: "shipped:partial" }
     "20": { external_id: "PKO-230", last_pushed_status: "not-started" }
     "21": { external_id: "PKO-231", last_pushed_status: "not-started" }
     "22": { external_id: "PKO-232", last_pushed_status: "not-started" }
