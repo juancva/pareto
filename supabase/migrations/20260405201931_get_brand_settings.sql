@@ -37,6 +37,8 @@ BEGIN
 END;
 $$;
 
+-- Intentionally grants access to all authenticated users (not admin-only).
+-- Any user can read their org's brand settings for theming/UI display.
 GRANT EXECUTE ON FUNCTION public.get_my_brand_settings() TO authenticated;
 
 COMMENT ON FUNCTION public.get_my_brand_settings() IS

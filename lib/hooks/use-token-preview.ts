@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { parse, converter } from "culori";
 import type { BrandSettings } from "@/types/brand-settings";
+
+const toOklch = converter("oklch");
 
 /**
  * CSS custom properties affected by brand settings.
@@ -13,12 +16,35 @@ const TOKEN_MAP: Record<string, string> = {
 };
 
 /**
+ * Convert a hex color to an OKLCH CSS string.
+ * Returns null if the input is not a valid color.
+ */
+function hexToOklch(hex: string): string | null {
+  const parsed = parse(hex);
+  if (!parsed) return null;
+  const oklch = toOklch(parsed);
+  if (!oklch) return null;
+  return `oklch(${oklch.l.toFixed(3)} ${oklch.c.toFixed(3)} ${oklch.h ?? 0})`;
+}
+
+/**
+ * Derive a foreground color (white or dark) based on OKLCH lightness.
+ * Uses the perceptual lightness threshold of 0.6.
+ */
+function deriveForeground(hex: string): string {
+  const parsed = parse(hex);
+  if (!parsed) return "oklch(0.985 0 0)";
+  const oklch = toOklch(parsed);
+  if (!oklch) return "oklch(0.985 0 0)";
+  return oklch.l > 0.6 ? "oklch(0.141 0.005 285.823)" : "oklch(0.985 0 0)";
+}
+
+/**
  * Applies brand settings to CSS custom properties for live preview.
- * Saves original values on mount and restores them on unmount or when
- * the component navigates away. Only touches --primary and --radius.
+ * Saves original values on mount and restores them on unmount.
  *
- * Font family is applied via a style attribute on <html>, not a CSS var,
- * because Tailwind's font-sans is configured at build time.
+ * Converts hex colors to OKLCH (the design system color space) and
+ * derives an appropriate --primary-foreground for contrast.
  */
 export function useTokenPreview(
   settings: Pick<BrandSettings, "primaryColor" | "borderRadius" | "fontFamily">,
@@ -34,6 +60,10 @@ export function useTokenPreview(
     for (const cssVar of Object.values(TOKEN_MAP)) {
       originalValues.current.set(cssVar, style.getPropertyValue(cssVar).trim());
     }
+    originalValues.current.set(
+      "--primary-foreground",
+      style.getPropertyValue("--primary-foreground").trim(),
+    );
     originalFont.current = root.style.fontFamily || "";
 
     const savedValues = originalValues.current;
@@ -56,8 +86,12 @@ export function useTokenPreview(
   useEffect(() => {
     const root = document.documentElement;
 
-    // Primary color: set hex directly (CSS vars accept any valid color value)
-    root.style.setProperty("--primary", settings.primaryColor);
+    // Primary color: convert hex to OKLCH (design system color space)
+    const oklchColor = hexToOklch(settings.primaryColor);
+    if (oklchColor) {
+      root.style.setProperty("--primary", oklchColor);
+      root.style.setProperty("--primary-foreground", deriveForeground(settings.primaryColor));
+    }
 
     // Border radius: convert px to rem
     root.style.setProperty("--radius", `${settings.borderRadius / 16}rem`);

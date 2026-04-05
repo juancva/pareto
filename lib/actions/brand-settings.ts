@@ -22,7 +22,15 @@ export async function updateBrandSettingsAction(settings: BrandSettings): Promis
 
   if (error) {
     void logError("brand-settings/update", error.message, { code: error.code });
-    return { success: false, error: error.message };
+
+    const userMessage =
+      error.code === "42501"
+        ? "Only admins can update brand settings."
+        : error.code === "22023"
+          ? "Invalid brand settings. Check your inputs and try again."
+          : "Failed to save brand settings. Please try again.";
+
+    return { success: false, error: userMessage };
   }
 
   return { success: true };

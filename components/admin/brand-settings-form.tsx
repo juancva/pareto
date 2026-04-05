@@ -115,7 +115,7 @@ export function BrandSettingsForm({ initialSettings }: BrandSettingsFormProps) {
           <div className="grid gap-2">
             <Label htmlFor="brand-font">Font family</Label>
             <Select value={fontFamily} onValueChange={setFontFamily}>
-              <SelectTrigger id="brand-font" className="w-64">
+              <SelectTrigger id="brand-font" className="w-full max-w-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -125,7 +125,7 @@ export function BrandSettingsForm({ initialSettings }: BrandSettingsFormProps) {
                     value={opt.value}
                     style={{
                       fontFamily: opt.value === "system-ui" ? "system-ui" : `"${opt.value}"`,
-                    }}
+                    }} /* ds-exception: dynamic font preview */
                   >
                     {opt.label}
                   </SelectItem>
@@ -146,7 +146,7 @@ export function BrandSettingsForm({ initialSettings }: BrandSettingsFormProps) {
               min={0}
               max={16}
               step={1}
-              className="w-64"
+              className="w-full max-w-sm"
               aria-label="Border radius in pixels"
             />
           </div>

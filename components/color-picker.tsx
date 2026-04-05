@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { HexColorPicker } from "react-colorful";
 
 import { cn } from "@/lib/utils";
@@ -25,6 +25,13 @@ const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 export function ColorPicker({ value, onChange, className }: ColorPickerProps) {
   const [inputValue, setInputValue] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Sync inputValue when parent value changes (e.g., reset to default)
+  useEffect(() => {
+    if (document.activeElement !== inputRef.current) {
+      setInputValue(value);
+    }
+  }, [value]);
 
   const handlePickerChange = useCallback(
     (hex: string) => {
@@ -64,7 +71,7 @@ export function ColorPicker({ value, onChange, className }: ColorPickerProps) {
         >
           <span
             className="size-4 shrink-0 rounded-sm border"
-            style={{ backgroundColor: value }}
+            style={{ backgroundColor: value }} /* ds-exception: dynamic color swatch */
             aria-hidden="true"
           />
           <span className="text-foreground font-mono text-xs">{value}</span>
