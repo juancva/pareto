@@ -112,9 +112,11 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold">Check your inbox</h1>
           <p className="text-muted-foreground text-sm">
-            If <span className="text-foreground font-medium">{sentToEmail}</span> is associated with
-            an account, you&apos;ll receive a magic link to sign in. Click the link in the email to
-            continue.
+            {"If "}
+            <span className="text-foreground font-medium">{sentToEmail}</span>
+            {
+              " is associated with an account, you'll receive a magic link to sign in. Click the link in the email to continue."
+            }
           </p>
         </div>
 

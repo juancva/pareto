@@ -67,9 +67,11 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
           </CardHeader>
           <CardContent>
             <p className="text-muted-foreground text-sm">
-              If <span className="text-foreground font-medium">{submittedEmail}</span> is associated
-              with an account, you&apos;ll receive a password reset link. Follow the link in the
-              email to set a new password. Check your spam folder if it doesn&apos;t arrive.
+              {"If "}
+              <span className="text-foreground font-medium">{submittedEmail}</span>
+              {
+                " is associated with an account, you'll receive a password reset link. Follow the link in the email to set a new password. Check your spam folder if it doesn't arrive."
+              }
             </p>
             <Link
               href="/login"
