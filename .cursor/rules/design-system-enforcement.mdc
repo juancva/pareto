@@ -70,7 +70,7 @@ Flag `font-family` declarations outside `tailwind.config.ts` or `globals.css`.
 
 When creating a new component that doesn't use any shadcn/ui or platform component as its base:
 
-- Must show evidence of `/find-ui-components` search (or document why it was skipped)
+- Must show evidence of `/find-ui-components` search (or document why it was skipped). `/find-ui-components` now checks three Tier 1 sources: (1) shadcn/ui (primitives + blocks), (2) Supabase UI, and (3) shadcnblocks (Tier 1 — settings, dashboards, data tables, sidebars, onboarding, marketing blocks). See `~/.claude/docs/shadcnblocks-reference.md` for the full shadcnblocks catalog.
 - Must have user approval before implementation
 - Surface as `[improvement: should-fix]` if no search evidence found
 
