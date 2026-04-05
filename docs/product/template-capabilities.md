@@ -222,6 +222,7 @@ Consistent, theme-aware design system.
 
 - **shadcn/ui component library** (`radix-vega` preset, OKLCH format): 40 primitives pre-installed (alert, alert-dialog, avatar, badge, breadcrumb, button, calendar, card, chart, checkbox, command, dialog, drawer, dropdown-menu, empty, field, form, input-group, input, label, pagination, popover, progress, radio-group, scroll-area, select, separator, sheet, sidebar, skeleton, slider, sonner, spinner, switch, table, tabs, textarea, toggle-group, toggle, tooltip). Verify: `components/ui/*.tsx`
 - **Neutral palette by default:** achromatic grayscale OKLCH tokens (stone base color), no brand colors baked in. Fork and replace values in `globals.css`. Preset code for forks: `b1Z5tkzpI` (blue accent default), `bIkeymG` (neutral gray alternative).
+- **Brand settings (admin portal):** app name, primary color (react-colorful hex picker in Popover), font family selector (5 options with live preview), border radius slider (0-16px), logo upload. Live CSS preview via `useTokenPreview` hook (modifies `--primary`, `--radius`, `fontFamily`; restores originals on unmount). Persists to `organizations.brand_settings` JSONB column via SECURITY DEFINER RPCs.
 - **Semantic design tokens only:** `bg-background`, `text-foreground`, `border-border`. No hardcoded colors anywhere
 - **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; customization lives in `globals.css` via `@theme inline {}`)
 - **System-aware dark mode** via `next-themes` with `defaultTheme="system"`
