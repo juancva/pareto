@@ -276,6 +276,55 @@ Surface as `[improvement: critical]`: "useEffect syncs external value into a con
 
 **Applies to:** any `useEffect([externalProp])` that calls a `setState` setter with the prop value, inside a component that renders an `<input>` or `<Input>`.
 
+### 24. Flex children with truncatable text missing min-w-0
+
+Flag when ALL are true in new code:
+1. A flex container (`flex` or `inline-flex` in className)
+2. Contains a child with `truncate` or `line-clamp-*`
+3. The flex container (or the direct parent of the truncated text) does NOT have `min-w-0`
+
+Without `min-w-0`, flex children default to `min-width: auto` and refuse to shrink, causing column expansion instead of text truncation.
+
+```tsx
+// BAD
+<div className="flex items-center gap-3">
+  <span className="truncate">{name}</span>
+</div>
+
+// GOOD
+<div className="flex min-w-0 items-center gap-3">
+  <span className="truncate">{name}</span>
+</div>
+```
+
+Surface as `[improvement: should-fix]`: "Flex container has truncatable text child but lacks `min-w-0`. Text will expand the column instead of truncating. See standard: `frontend/modular-layout` (min-w-0 as Composition Principle)."
+
+Different from Check 19 (verbose className): this is about layout integrity, not code style.
+
+### 25. Layout breakpoints skipping levels
+
+Flag when new code uses a grid or layout breakpoint that skips a level:
+- `grid-cols-1 lg:grid-cols-3` without `md:grid-cols-2` (jumps from 1 to 3 columns)
+- `sm:grid-cols-3` for page-level layout (should start at `md:` due to sidebar)
+
+Exception: `xl:grid-cols-4` jumping from `md:grid-cols-2` is acceptable (2 to 4 is a doubling, not a jarring jump).
+
+Surface as `[improvement: should-fix]`: "Grid layout jumps from {N} to {M} columns without an intermediate breakpoint. Add `{missing_breakpoint}:grid-cols-{intermediate}` for smoother responsive behavior. See standard: `frontend/modular-layout` (Breakpoint Reference)."
+
+### 26. Arbitrary max-width on layout containers
+
+Flag `max-w-[Npx]` or `max-w-[Nrem]` on layout containers (divs wrapping page content, sections, or card grids). Scale values (`max-w-sm` through `max-w-7xl`, `max-w-prose`) are correct.
+
+Exception: `max-w-[65ch]` for prose content is acceptable when documented with `{/* ds-exception: prose content */}`.
+
+Surface as `[improvement: should-fix]`: "Arbitrary `max-w-[{value}]` on layout container. Use a Tailwind scale value (`max-w-sm` to `max-w-7xl`) or PageShell variant. See standard: `frontend/modular-layout` (Constraint wrapper)."
+
+### 27. Absolute positioning inside overflow-hidden
+
+Flag when `absolute` appears in className of an element whose parent chain (up to 3 levels) contains `overflow-hidden`, and no `{/* ds-exception: reason */}` comment is present.
+
+Surface as `[improvement: nice-to-have]`: "Element with `absolute` positioning is inside an `overflow-hidden` container. The element will be clipped. If intentional, add `{/* ds-exception: reason */}`. See standard: `frontend/modular-layout` (Position Conventions)."
+
 ## Standards referenced
 
 This rule enforces these standards (consult for full details):
@@ -290,3 +339,4 @@ This rule enforces these standards (consult for full details):
 - `agent-os/standards/frontend/accessibility-baseline.md`
 - `agent-os/standards/frontend/async-ui-states.md`
 - `agent-os/standards/frontend/table-filter-patterns.md`
+- `agent-os/standards/frontend/modular-layout.md`
