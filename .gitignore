@@ -51,6 +51,35 @@ next-env.d.ts
 
 # MCP config (contains API keys)
 .mcp.json
+.mcp.*.json
+
+# Crypto keys
+*.key
+*.p12
+*.pfx
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+id_ecdsa
+id_ecdsa.*
+
+# Cloud credentials
+credentials.json
+*service-account*.json
+*-firebase-adminsdk*.json
+google-services.json
+GoogleService-Info.plist
+
+# Terraform
+*.tfstate
+*.tfstate.backup
+*.tfvars
+*.auto.tfvars
+.terraform/
+
+# Docker local overrides
+docker-compose.override.yml
 
 # Hookify local rules (project-specific, not for sharing)
 .claude/hookify.*.local.md

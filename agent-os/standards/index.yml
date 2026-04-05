@@ -141,6 +141,8 @@ frontend:
     description: "Cross-platform feature pattern: UI stays per-app (shadcn vs RN), hooks are universal, platform logic uses .web.ts/.native.ts split"
 
 global:
+  ai-loop-safety-patterns:
+    description: "5 patterns for iterative AI loops: scope pin, goal anchor, adaptive focus rotation, smart re-reads, objective exit gate -- prevents rubber-stamping and scope creep"
   api-null-response:
     description: "Return 200 + null for optional lookups (not 404) -- prevents error toasts in mobile apps, reserves 404 for required resources"
   correlation-ids:
