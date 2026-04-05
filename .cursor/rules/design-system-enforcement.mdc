@@ -70,7 +70,7 @@ Flag `font-family` declarations outside `tailwind.config.ts` or `globals.css`.
 
 When creating a new component that doesn't use any shadcn/ui or platform component as its base:
 
-- Must show evidence of `/find-ui-components` search (or document why it was skipped). `/find-ui-components` now checks three Tier 1 sources: (1) shadcn/ui (primitives + blocks), (2) Supabase UI, and (3) shadcnblocks (Tier 1 — settings, dashboards, data tables, sidebars, onboarding, marketing blocks). See `~/.claude/docs/shadcnblocks-reference.md` for the full shadcnblocks catalog.
+- Must show evidence of `/find-ui-components` search (or document why it was skipped)
 - Must have user approval before implementation
 - Surface as `[improvement: should-fix]` if no search evidence found
 
@@ -279,6 +279,7 @@ Surface as `[improvement: critical]`: "useEffect syncs external value into a con
 ### 24. Flex children with truncatable text missing min-w-0
 
 Flag when ALL are true in new code:
+
 1. A flex container (`flex` or `inline-flex` in className)
 2. Contains a child with `truncate` or `line-clamp-*`
 3. The flex container (or the direct parent of the truncated text) does NOT have `min-w-0`
@@ -304,6 +305,7 @@ Different from Check 19 (verbose className): this is about layout integrity, not
 ### 25. Layout breakpoints skipping levels
 
 Flag when new code uses a grid or layout breakpoint that skips a level:
+
 - `grid-cols-1 lg:grid-cols-3` without `md:grid-cols-2` (jumps from 1 to 3 columns)
 - `sm:grid-cols-3` for page-level layout (should start at `md:` due to sidebar)
 
@@ -318,6 +320,22 @@ Flag `max-w-[Npx]` or `max-w-[Nrem]` on layout containers (divs wrapping page co
 Exception: `max-w-[65ch]` for prose content is acceptable when documented with `{/* ds-exception: prose content */}`.
 
 Surface as `[improvement: should-fix]`: "Arbitrary `max-w-[{value}]` on layout container. Use a Tailwind scale value (`max-w-sm` to `max-w-7xl`) or PageShell variant. See standard: `frontend/modular-layout` (Constraint wrapper)."
+
+### 28. Toast position not top-right
+
+Flag any `<Toaster ... position="...">` in `app/layout.tsx` or any layout file where `position` is NOT `"top-right"`.
+
+Blueprint uses Sonner (`components/ui/sonner.tsx`). The required position is always `top-right`. Bottom positions are blocked by mobile nav bars and cookie banners.
+
+```tsx
+// BAD
+<Toaster position="bottom-right" richColors closeButton />
+
+// GOOD
+<Toaster position="top-right" richColors closeButton />
+```
+
+Surface as `[improvement: critical]`: "Toast position is `{value}`. Must be `top-right`. Bottom positions are blocked by mobile nav bars and cookie banners. See standard: `frontend/toast-notification-system` (Position rule)."
 
 ### 27. Absolute positioning inside overflow-hidden
 
@@ -340,3 +358,4 @@ This rule enforces these standards (consult for full details):
 - `agent-os/standards/frontend/async-ui-states.md`
 - `agent-os/standards/frontend/table-filter-patterns.md`
 - `agent-os/standards/frontend/modular-layout.md`
+- `agent-os/standards/frontend/toast-notification-system.md`

@@ -71,12 +71,19 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
 
     try {
       const { error } = await sendMagicLink(values.email);
-      // Swallow user-not-found errors (shouldCreateUser: false) to prevent account
-      // enumeration. Rate limit errors (429) are surfaced to guide the user.
-      if (error && error.status === 429) throw error;
-    } catch (err: unknown) {
-      setSubmitError(handleAuthError(err));
-      return;
+      // Swallow user-not-found and all other non-rate-limit errors (shouldCreateUser: false)
+      // to prevent account enumeration. Always transition to "Check your inbox" so the
+      // UI never reveals whether an account exists.
+      // Rate limit (429) is surfaced because the user needs to wait before retrying.
+      if (error && error.status === 429) {
+        setSubmitError(handleAuthError(error));
+        return;
+      }
+    } catch {
+      // SDK-level errors (network failure, PKCE crypto unavailable, etc.).
+      // Still transition to "Check your inbox" — we cannot tell the user whether the
+      // email was sent without leaking account existence. The email may or may not
+      // have been sent; the user should check their inbox anyway.
     }
 
     logAuthEvent("magic_link_request").catch(() => {});
@@ -115,8 +122,8 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
         <div className="bg-muted flex items-start gap-3 rounded-lg p-4">
           <Mail className="text-muted-foreground mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <p className="text-muted-foreground text-sm">
-            The link expires in 10 minutes. Check your spam folder if you don&apos;t see it.
-            If you don&apos;t receive an email, make sure you have an account with this address.
+            The link expires in 10 minutes. Check your spam folder if you don&apos;t see it. If you
+            don&apos;t receive an email, make sure you have an account with this address.
           </p>
         </div>
 
@@ -135,13 +142,17 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
             disabled={resendCooldown > 0 || isResending}
             onClick={handleResend}
           >
-            {isResending ? "Sending..." : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend magic link"}
+            {isResending
+              ? "Sending..."
+              : resendCooldown > 0
+                ? `Resend in ${resendCooldown}s`
+                : "Resend magic link"}
           </Button>
 
           <button
             type="button"
             onClick={onSwitchToPassword}
-            className="text-muted-foreground hover:text-foreground text-center text-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm text-center text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
           >
             Use password instead
           </button>
@@ -202,7 +213,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
             <button
               type="button"
               onClick={onSwitchToPassword}
-              className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
             >
               Use password instead
             </button>

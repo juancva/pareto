@@ -321,6 +321,22 @@ Exception: `max-w-[65ch]` for prose content is acceptable when documented with `
 
 Surface as `[improvement: should-fix]`: "Arbitrary `max-w-[{value}]` on layout container. Use a Tailwind scale value (`max-w-sm` to `max-w-7xl`) or PageShell variant. See standard: `frontend/modular-layout` (Constraint wrapper)."
 
+### 28. Toast position not top-right
+
+Flag any `<Toaster ... position="...">` in `app/layout.tsx` or any layout file where `position` is NOT `"top-right"`.
+
+Blueprint uses Sonner (`components/ui/sonner.tsx`). The required position is always `top-right`. Bottom positions are blocked by mobile nav bars and cookie banners.
+
+```tsx
+// BAD
+<Toaster position="bottom-right" richColors closeButton />
+
+// GOOD
+<Toaster position="top-right" richColors closeButton />
+```
+
+Surface as `[improvement: critical]`: "Toast position is `{value}`. Must be `top-right`. Bottom positions are blocked by mobile nav bars and cookie banners. See standard: `frontend/toast-notification-system` (Position rule)."
+
 ### 27. Absolute positioning inside overflow-hidden
 
 Flag when `absolute` appears in className of an element whose parent chain (up to 3 levels) contains `overflow-hidden`, and no `{/* ds-exception: reason */}` comment is present.
@@ -342,3 +358,4 @@ This rule enforces these standards (consult for full details):
 - `agent-os/standards/frontend/async-ui-states.md`
 - `agent-os/standards/frontend/table-filter-patterns.md`
 - `agent-os/standards/frontend/modular-layout.md`
+- `agent-os/standards/frontend/toast-notification-system.md`
