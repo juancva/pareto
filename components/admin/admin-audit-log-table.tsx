@@ -449,7 +449,9 @@ export function AdminAuditLogTable() {
               <div className="flex flex-col gap-3">
                 <div className="flex items-start gap-2">
                   <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Action</span>
-                  <Badge variant={getActionVariant()}>{selectedEntry.action}</Badge>
+                  <Badge variant={getActionVariant(selectedEntry.action)}>
+                    {selectedEntry.action}
+                  </Badge>
                 </div>
 
                 <div className="flex items-start gap-2">
@@ -519,29 +521,32 @@ export function AdminAuditLogTable() {
               <Separator />
 
               {/* Changes section */}
+              {/* Fork enhancement: replace with a key-diff view for richer change visualization */}
               <div className="flex flex-col gap-3">
                 <h3 className="text-sm font-medium">Changes</h3>
 
-                <div>
-                  <p className="text-muted-foreground mb-1 text-xs">Before</p>
-                  {selectedEntry.beforeData ? (
-                    <pre className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs">
-                      {JSON.stringify(selectedEntry.beforeData, null, 2)}
-                    </pre>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">N/A</p>
-                  )}
-                </div>
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  <div>
+                    <p className="text-muted-foreground mb-1 text-xs">Before</p>
+                    {selectedEntry.beforeData ? (
+                      <pre className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs">
+                        {JSON.stringify(selectedEntry.beforeData, null, 2)}
+                      </pre>
+                    ) : (
+                      <p className="text-muted-foreground text-sm">N/A</p>
+                    )}
+                  </div>
 
-                <div>
-                  <p className="text-muted-foreground mb-1 text-xs">After</p>
-                  {selectedEntry.afterData ? (
-                    <pre className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs">
-                      {JSON.stringify(selectedEntry.afterData, null, 2)}
-                    </pre>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">N/A</p>
-                  )}
+                  <div>
+                    <p className="text-muted-foreground mb-1 text-xs">After</p>
+                    {selectedEntry.afterData ? (
+                      <pre className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs">
+                        {JSON.stringify(selectedEntry.afterData, null, 2)}
+                      </pre>
+                    ) : (
+                      <p className="text-muted-foreground text-sm">N/A</p>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

@@ -80,7 +80,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
     accessorKey: "action",
     cell: ({ row }) => {
       const action = row.original.action;
-      const variant = getActionVariant();
+      const variant = getActionVariant(action);
       return (
         <Badge variant={variant} className="pointer-events-none cursor-default">
           {getActionLabel(action)}
@@ -97,10 +97,15 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
       const needsTruncate = entityId && entityId.length > 12;
       const displayId = needsTruncate ? entityId.slice(0, 12) + "..." : entityId;
       const content = (
-        <span className="text-sm">
-          <span className="font-medium">{entityType}</span>
-          {entityId && <span className="text-muted-foreground ml-1">{displayId}</span>}
-        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <Badge
+            variant="secondary"
+            className="pointer-events-none w-fit cursor-default capitalize"
+          >
+            {entityType}
+          </Badge>
+          {entityId && <span className="text-muted-foreground font-mono text-xs">{displayId}</span>}
+        </div>
       );
       if (!needsTruncate) return content;
       return (

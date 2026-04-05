@@ -2,13 +2,13 @@
 
 import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileForm } from "@/components/account/profile-form";
 import { DangerZone } from "@/components/account/danger-zone";
 import { PasswordForm } from "@/components/account/password-form";
 import { EmailChangeForm } from "@/components/account/email-change-form";
 import { SessionsList } from "@/components/account/sessions-list";
 import { NotificationsTab } from "@/components/account/notifications-tab";
-import { Separator } from "@/components/ui/separator";
 
 const ACCOUNT_TABS = ["profile", "security", "notifications"] as const;
 
@@ -57,61 +57,67 @@ export function AccountTabs({
         </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="profile" className="flex flex-col gap-8">
-        <section aria-labelledby="profile-heading">
-          <h3 id="profile-heading" className="mb-4 text-lg font-semibold">
-            Personal information
-          </h3>
-          <ProfileForm
-            initialFirstName={initialFirstName}
-            initialLastName={initialLastName}
-            avatarUrl={avatarUrl}
-            email={email}
-            userId={userId}
-          />
-        </section>
+      <TabsContent value="profile" className="flex flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Personal information</CardTitle>
+            <CardDescription>Update your name and profile photo.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ProfileForm
+              initialFirstName={initialFirstName}
+              initialLastName={initialLastName}
+              avatarUrl={avatarUrl}
+              email={email}
+              userId={userId}
+            />
+          </CardContent>
+        </Card>
       </TabsContent>
 
-      <TabsContent value="security" className="flex flex-col gap-8">
-        <section aria-labelledby="password-heading">
-          <h3 id="password-heading" className="mb-4 text-lg font-semibold">
-            Password
-          </h3>
-          <PasswordForm />
-        </section>
+      <TabsContent value="security" className="flex flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Password</CardTitle>
+            <CardDescription>Update your password.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PasswordForm />
+          </CardContent>
+        </Card>
 
-        <Separator />
+        <Card>
+          <CardHeader>
+            <CardTitle>Email address</CardTitle>
+            <CardDescription>Change the email associated with your account.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <EmailChangeForm currentEmail={email} />
+          </CardContent>
+        </Card>
 
-        <section aria-labelledby="email-heading">
-          <h3 id="email-heading" className="mb-4 text-lg font-semibold">
-            Email address
-          </h3>
-          <EmailChangeForm currentEmail={email} />
-        </section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Session management</CardTitle>
+            <CardDescription>Manage your active sessions across devices.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SessionsList />
+          </CardContent>
+        </Card>
 
-        <Separator />
-
-        <section aria-labelledby="sessions-heading">
-          <h3 id="sessions-heading" className="mb-4 text-lg font-semibold">
-            Session management
-          </h3>
-          <SessionsList />
-        </section>
-
-        <Separator />
-
-        <section aria-labelledby="danger-zone-heading" className="flex flex-col gap-4">
-          <div>
-            <h3 id="danger-zone-heading" className="text-lg font-semibold">
-              Danger zone
-            </h3>
-            <p className="text-muted-foreground text-sm">
+        <Card className="border-destructive">
+          <CardHeader>
+            <CardTitle>Danger zone</CardTitle>
+            <CardDescription>
               Deactivating your account will block sign-in. Your data is kept and can be restored by
               contacting support.
-            </p>
-          </div>
-          <DangerZone />
-        </section>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DangerZone />
+          </CardContent>
+        </Card>
       </TabsContent>
 
       <TabsContent value="notifications">

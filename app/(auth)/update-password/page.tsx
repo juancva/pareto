@@ -2,17 +2,16 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { UpdatePasswordForm } from "@/components/update-password-form";
 import { AuthFormSkeleton } from "@/components/auth-form-skeleton";
+import { AuthSplitLayout } from "@/components/auth-split-layout";
 
 export const metadata: Metadata = { title: "Reset password" };
 
 export default function Page() {
   return (
-    <div className="flex min-h-svh items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <Suspense fallback={<AuthFormSkeleton />}>
-          <UpdatePasswordForm />
-        </Suspense>
-      </div>
-    </div>
+    <AuthSplitLayout>
+      <Suspense fallback={<AuthFormSkeleton />}>
+        <UpdatePasswordForm />
+      </Suspense>
+    </AuthSplitLayout>
   );
 }

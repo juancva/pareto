@@ -356,7 +356,11 @@ export function AdminUsersTable() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirm} disabled={isPending}>
+            <AlertDialogAction
+              variant={dialog?.type === "deactivate" ? "destructive" : "default"}
+              onClick={handleConfirm}
+              disabled={isPending}
+            >
               {isPending ? "Processing..." : "Confirm"}
             </AlertDialogAction>
           </AlertDialogFooter>

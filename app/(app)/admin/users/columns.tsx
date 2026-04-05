@@ -3,6 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
 import { getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
@@ -12,10 +13,21 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
 });
 
-function formatDate(iso: string): string {
-  return DATE_FORMATTER.format(new Date(iso));
+function formatRelativeTime(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months}mo ago`;
+  return `${Math.floor(months / 12)}y ago`;
 }
 
 export const columns: ColumnDef<AdminUser>[] = [
@@ -81,7 +93,16 @@ export const columns: ColumnDef<AdminUser>[] = [
     accessorKey: "createdAt",
     meta: { hideBelowLg: true },
     cell: ({ row }) => (
-      <span className="text-muted-foreground text-sm">{formatDate(row.original.createdAt)}</span>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="text-muted-foreground cursor-default text-sm">
+            {formatRelativeTime(row.original.createdAt)}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>
+          <p>{DATE_FORMATTER.format(new Date(row.original.createdAt))}</p>
+        </TooltipContent>
+      </Tooltip>
     ),
   },
   {

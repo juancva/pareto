@@ -2,9 +2,15 @@
  * Shared display helpers for admin portal components.
  */
 
-/** Maps audit action suffix to Badge variant. All actions use the same neutral variant
- * — audit logs can have many action types, keeping them uniform avoids color noise. */
-export function getActionVariant(): "secondary" {
+/** Maps audit action to a semantic Badge variant.
+ * Color = exception (destructive, warning, success); neutral = expected state.
+ * Action values come from AUDIT_ACTIONS in lib/audit/types.ts. */
+export function getActionVariant(
+  action: string,
+): "secondary" | "success" | "destructive" | "warning" {
+  if (["user.signup", "profile.created", "user.reactivated"].includes(action)) return "success";
+  if (["user.deactivated", "user.deleted"].includes(action)) return "destructive";
+  if (["user.role_changed"].includes(action)) return "warning";
   return "secondary";
 }
 

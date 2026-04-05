@@ -73,7 +73,8 @@ Complete auth flows, not just a login form.
 - **Session management** via `proxy.ts` (Next.js 16 pattern): refreshes JWT on every request with zero database calls using `getClaims()`
 - **Four Supabase client variants:** browser (client components), server (Server Components/Route Handlers), proxy (proxy.ts only), service (for logging RPCs)
 - **Route protection:** `PUBLIC_ROUTES` array in proxy.ts; everything else requires authentication
-- **Account management page** (`/account`): profile editing, avatar upload with WebP compression, email change with OTP verification, password change with 4-rule strength validation, active sessions list with remote logout, account deactivation with typed confirmation
+- **Account management page** (`/account`): profile editing, avatar upload with WebP compression, email change with OTP verification, password change with 4-rule strength validation, active sessions list with remote logout, account deactivation with typed confirmation ("DEACTIVATE") in Security tab
+- **Deactivation blocking login state:** after deactivation, `/login?reason=deactivated` shows a blocking Alert screen (no login form) with the support email from `get_public_app_settings()` and a "sign in with different account" link. `requireActiveUser()` redirects deactivated users attempting protected routes.
 - **Password UI components:** `PasswordInput` (eye toggle), `PasswordStrengthMeter` (4-segment bar), `PasswordRequirementsChecklist` (animated) — all consume `PASSWORD_RULES` as SSoT
 - **returnUrl support** on login: whitelist-validated to prevent open redirect
 - **GDPR consent system:** `user_consents` table (append-only), `record_consent` + `check_user_consent` RPCs, feature-flagged T&C checkbox on sign-up (disabled by default)
@@ -226,7 +227,7 @@ Consistent, theme-aware design system.
 - **Semantic design tokens only:** `bg-background`, `text-foreground`, `border-border`. No hardcoded colors anywhere
 - **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; customization lives in `globals.css` via `@theme inline {}`)
 - **System-aware dark mode** via `next-themes` with `defaultTheme="system"`
-- **Authenticated app shell (`(app)` layout):** `SidebarProvider` + collapsible `AppSidebar` (portal + admin nav, role-gated) + `SidebarInset` + `SiteHeader` with breadcrumbs. On small viewports the global sidebar uses a Sheet; in-sidebar `Link` navigation calls `setOpenMobile(false)` so the overlay closes after the user selects a route (agent-os `navigation-patterns`).
+- **Authenticated app shell (`(app)` layout):** `SidebarProvider` + collapsible `AppSidebar` (portal + admin nav, role-gated) + `SidebarInset` + `SiteHeader` with breadcrumbs. On small viewports the global sidebar uses a Sheet; in-sidebar `Link` navigation calls `setOpenMobile(false)` so the overlay closes after the user selects a route (agent-os `navigation-patterns`). Scroll containment: `SidebarProvider` uses `h-svh overflow-hidden` so the sidebar stays fixed while the main content area scrolls independently via `overflow-y-auto` (standard: `frontend/sidebar-scroll-containment`).
 - **`PageShell`** (`components/page-shell.tsx`): standard page wrapper for all `app/(app)/` routes — applies consistent `max-w-5xl`/`max-w-2xl` centering, responsive padding (`px-4 py-6 lg:px-6 lg:py-8`), `<h1>` + muted description, and a `<Separator>`. Use instead of hand-rolling the outer layout on each page.
 - **Blueprint-built components:**
   - `UserAvatar`: Radix Avatar with 5-level initials fallback cascade, no flash bug
@@ -374,7 +375,7 @@ Systematic error handling from day one, not added after the first production inc
 - **Loading/error/empty states:** every async operation has all three states handled (enforced by `agent-os/standards/frontend/async-ui-states.md`)
 - **Skeleton loading:** shimmer placeholders instead of spinners for perceived performance
 - **AlertDialog for destructive actions:** confirmation dialogs before account deactivation, session revocation, and other irreversible operations
-- **Toast notifications:** success/error feedback via Sonner for all user-initiated mutations. Toast deduplication (300ms window): identical message + type combinations are suppressed so rapid retries or double-clicks never show stacked toasts.
+- **Toast notifications:** success/error feedback via Sonner for all user-initiated mutations. Position: top-right with a visible close button. Toast deduplication (300ms window): identical message + type combinations are suppressed so rapid retries or double-clicks never show stacked toasts.
 - Files: `components/error-state.tsx`, `app/error.tsx`, `lib/auth/errors.ts`, `lib/hooks/`, `components/ui/sonner.tsx`
 
 ## 20. Code Quality Patterns

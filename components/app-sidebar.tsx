@@ -3,7 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CommandIcon, HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import {
+  CommandIcon,
+  HomeIcon,
+  UsersIcon,
+  ScrollTextIcon,
+  SettingsIcon,
+  UserCircleIcon,
+} from "lucide-react";
 
 import {
   Sidebar,
@@ -22,7 +29,10 @@ import { NavUser, type NavUserProps } from "@/components/nav-user";
 import type { AppRole } from "@/lib/auth/types";
 import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 
-const mainItems = [{ title: "Dashboard", url: PORTAL_ROUTES.dashboard, icon: HomeIcon }];
+const mainItems = [
+  { title: "Dashboard", url: PORTAL_ROUTES.dashboard, icon: HomeIcon },
+  { title: "Account", url: PORTAL_ROUTES.account, icon: UserCircleIcon },
+];
 
 const adminItems = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
