@@ -67,6 +67,7 @@ A consistent, theme-aware design system out of the box.
 - **System-aware dark mode** via next-themes
 - **Avatar component** with a 5-level initials fallback cascade (first+last, first two letters, email initial, generic fallback). No flash or loading glitches.
 - **Toast notifications** via Sonner
+- **Brand settings in admin portal:** app name, primary color (react-colorful picker), font family selector, border radius slider, logo upload. Changes preview live via CSS custom properties; persists to the organization's JSONB column via SECURITY DEFINER RPC.
 
 ### Testing Foundation
 
