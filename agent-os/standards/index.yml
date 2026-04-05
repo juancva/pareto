@@ -83,6 +83,8 @@ frontend:
     description: "4-step UI workflow: component research, mockup, human approval, implementation. CDD approach."
   responsive-design-patterns:
     description: "Mobile-first Tailwind breakpoints, test on real devices, responsive images"
+  modular-layout:
+    description: "Breakpoint reference, div wrapper taxonomy (constraint/flow/bleed), min-w-0 principle, responsive grids, position conventions, page shell hierarchy"
   scrollbar-overflow-patterns:
     description: "Scrollbar levels A/B/C: no-scrollbar on chrome (tabs, sidebar, command); visible or thin on data tables; transient scroll and overflow hints documented"
   seo-basics:
