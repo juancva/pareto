@@ -172,3 +172,9 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Sonner overrides */
+[data-sonner-toast] [data-close-button] {
+  left: unset !important;
+  right: 0 !important;
+}

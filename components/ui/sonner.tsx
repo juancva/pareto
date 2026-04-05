@@ -1,6 +1,8 @@
 "use client"
 
 import { useTheme } from "next-themes"
+// SSoT: all consumers must import { toast } from "@/components/ui/sonner"
+// (this re-export includes dedup guards). Never import toast from "sonner" directly.
 import { toast, Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
@@ -91,4 +93,4 @@ const Toaster = ({ ...props }: ToasterProps) => {
   )
 }
 
-export { Toaster }
+export { Toaster, toast }
