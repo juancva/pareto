@@ -18,7 +18,7 @@ ON CONFLICT (slug) DO NOTHING;
 INSERT INTO app_settings (key, value, description, value_type, is_public)
 VALUES
   ('app_name',      '"Blueprint"'::jsonb,          'Application display name',  'string', true),
-  ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', false)
+  ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', true)
 ON CONFLICT (key) DO NOTHING;
 
 -- ===== 3. TEST USERS =====

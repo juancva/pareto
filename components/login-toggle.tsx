@@ -1,17 +1,26 @@
 "use client";
 
 import { useState, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
 import { MagicLinkForm } from "@/components/magic-link-form";
 import { AuthFormSkeleton } from "@/components/auth-form-skeleton";
+import { BLOCKING_REASONS } from "@/lib/auth/login-reasons";
 
 type AuthMethod = "password" | "magic-link";
+
+interface LoginToggleProps {
+  supportEmail: string;
+}
 
 // Owns the password/magic-link toggle state for the login page.
 // Kept as a separate client component so the parent page.tsx can remain
 // a Server Component and export metadata.
-export function LoginToggle() {
+export function LoginToggle({ supportEmail }: LoginToggleProps) {
   const [authMethod, setAuthMethod] = useState<AuthMethod>("password");
+  const searchParams = useSearchParams();
+  const reason = searchParams.get("reason");
+  const isBlocking = reason ? BLOCKING_REASONS.has(reason) : false;
 
   if (authMethod === "magic-link") {
     return (
@@ -24,17 +33,19 @@ export function LoginToggle() {
   return (
     <>
       <Suspense fallback={<AuthFormSkeleton noCard />}>
-        <LoginForm />
+        <LoginForm supportEmail={supportEmail} />
       </Suspense>
-      <div className="mt-4 text-center text-sm">
-        <button
-          type="button"
-          onClick={() => setAuthMethod("magic-link")}
-          className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-        >
-          Sign in without password
-        </button>
-      </div>
+      {!isBlocking && (
+        <div className="mt-4 text-center text-sm">
+          <button
+            type="button"
+            onClick={() => setAuthMethod("magic-link")}
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+          >
+            Sign in without password
+          </button>
+        </div>
+      )}
     </>
   );
 }

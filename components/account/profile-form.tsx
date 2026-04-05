@@ -128,7 +128,7 @@ export function ProfileForm({
     }
 
     try {
-      // Only firstName/lastName — avatarUrl is updated separately via handleAvatarUpload.
+      // Only firstName/lastName; avatarUrl is updated separately via handleAvatarUpload.
       // The hook treats undefined as "keep existing" and null as "clear to NULL".
       await updateProfile.mutateAsync({
         firstName: parsed.data.firstName,

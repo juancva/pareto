@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { reportError } from "@/lib/observability";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,6 +18,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const CONFIRMATION_WORD = "DEACTIVATE";
+
+// FORK DECISION REQUIRED: See docs/features/account-deactivation.md
+// This only sets is_active=false for the current user. Each fork must decide:
+//   1. RLS: are deactivated users visible to org members? (add is_active filter to profiles_select)
+//   2. Cascade: content, memberships, notifications on deactivation
+//   3. GDPR delete: separate flow from deactivate (profiles.deleted_at exists but RPC not implemented)
 
 export function DangerZone() {
   const router = useRouter();
@@ -41,11 +48,12 @@ export function DangerZone() {
       const supabase = createClient();
       const { error: rpcError } = await supabase.rpc("deactivate_my_account");
       if (rpcError) {
-        setError(rpcError.message);
+        reportError(rpcError);
+        setError("Something went wrong. Please try again or contact support.");
         return;
       }
       await supabase.auth.signOut();
-      router.push("/login");
+      router.push("/login?reason=deactivated");
     } finally {
       setIsLoading(false);
     }

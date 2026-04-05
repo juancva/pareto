@@ -2,7 +2,6 @@
 
 import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileForm } from "@/components/account/profile-form";
 import { DangerZone } from "@/components/account/danger-zone";
 import { PasswordForm } from "@/components/account/password-form";
@@ -75,21 +74,6 @@ export function AccountTabs({
             userId={userId}
           />
         </section>
-
-        <Separator />
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Danger zone</CardTitle>
-            <CardDescription>
-              Deactivating your account will block sign-in. Your data is kept and can be restored by
-              contacting support.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DangerZone />
-          </CardContent>
-        </Card>
       </TabsContent>
 
       <TabsContent value="security" className="flex flex-col gap-8">
@@ -116,6 +100,21 @@ export function AccountTabs({
             Session management
           </h3>
           <SessionsList />
+        </section>
+
+        <Separator />
+
+        <section aria-labelledby="danger-zone-heading" className="flex flex-col gap-4">
+          <div>
+            <h3 id="danger-zone-heading" className="text-lg font-semibold">
+              Danger zone
+            </h3>
+            <p className="text-muted-foreground text-sm">
+              Deactivating your account will block sign-in. Your data is kept and can be restored by
+              contacting support.
+            </p>
+          </div>
+          <DangerZone />
         </section>
       </TabsContent>
 

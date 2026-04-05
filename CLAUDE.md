@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Purpose
 
-Pareto boilerplate — a personal Next.js + Supabase starter template with the 20-30% of functionality that applies to 70-80% of apps. Inspired by Bubble's built-in features and Airdev's Canvas framework. New projects fork from this base instead of starting from scratch.
+Pareto boilerplate: a personal Next.js + Supabase starter template with the 20-30% of functionality that applies to 70-80% of apps. Inspired by Bubble's built-in features and Airdev's Canvas framework. New projects fork from this base instead of starting from scratch.
 
 **Current state:** Auth-only (email/password flows, session management, route protection). Monorepo migration in progress (Turborepo + Expo mobile app).
 
-**Target app types:** SaaS, marketplaces, internal tools, admin dashboards, client portals, community platforms, booking/scheduling apps, CRM/ERP tools, e-commerce, fintech apps — any app that needs auth, payments, admin, multi-tenant, and CRUD.
+**Target app types:** SaaS, marketplaces, internal tools, admin dashboards, client portals, community platforms, booking/scheduling apps, CRM/ERP tools, e-commerce, fintech apps. Any app that needs auth, payments, admin, multi-tenant, and CRUD.
 
-**Roadmap ideas:** See [`docs/product/roadmap-ideas.md`](docs/product/roadmap-ideas.md) for the full feature backlog — 27+ features prioritized by importance + cross-app-type coverage across 23 app types. Feature specs in `docs/features/`.
+**Roadmap ideas:** See [`docs/product/roadmap-ideas.md`](docs/product/roadmap-ideas.md) for the full feature backlog (27+ features prioritized by importance + cross-app-type coverage across 23 app types). Feature specs in `docs/features/`.
 
 ## Commands
 
@@ -89,15 +89,15 @@ main (ultra-clean, forkable)  ←── squash ──  dev (functional features)
 **Rules:**
 
 - Never commit directly to `main`
-- `dev` receives functional features (not WIP) — only after quality gates pass
+- `dev` receives functional features (not WIP), only after quality gates pass
 - `feat/*` branches created from `dev`, merged back to `dev`
 - `main` = what gets forked for new projects
 
 **Quality gates before `feat/*` → `dev`:**
 
-1. `npx tsc --noEmit && pnpm lint` — 0 errors nuevos introducidos por el PR. Warnings pre-existentes no bloquean. Si hay warnings pre-existentes, documentarlos en app-snapshot antes de mergear.
-2. `/deslop` — remover slop de AI
-3. `/full-review` — debe pasar (critical/should-fix resueltos)
+1. `npx tsc --noEmit && pnpm lint`: 0 errors nuevos introducidos por el PR. Warnings pre-existentes no bloquean. Si hay warnings pre-existentes, documentarlos en app-snapshot antes de mergear.
+2. `/deslop`: remover slop de AI
+3. `/full-review`: debe pasar (critical/should-fix resueltos)
 4. QA manual si hay cambios UI (`/visual-qa` o `claude --chrome`)
 5. Solo entonces: `git checkout dev && git merge feat/X`
 
@@ -131,7 +131,7 @@ ADRs: 0050 (RN adoption), 0051 (monorepo), 0052 (universal code sharing). Invent
 
 ### Route Structure
 
-- `/` — Public landing. `(auth)` group: `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`
+- `/`: Public landing. `(auth)` group: `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`
 - `(app)` group (sidebar layout): `/portal/dashboard` (home, `DEFAULT_AUTHENTICATED_ROUTE`), `/portal/account`, `/admin/users`, `/admin/audit-logs`, `/admin/settings` (role=admin)
 - Redirects: `/portal` → `/portal/dashboard`, `/account` → `/portal/account`, `/admin` → `/admin/users`. All auth routes under `/portal/*` (ADR-0047)
 
@@ -173,7 +173,7 @@ Pattern: `/ux-patterns` > Search: `/find-ui-components` > Build: `/design-first-
 ## Key Conventions
 
 - **Path aliases:** Always `@/` (e.g., `@/lib/supabase/client`), never relative `../`
-- **Semantic CSS tokens:** `bg-background`, `text-foreground`, `text-muted-foreground` — never `bg-white`, `text-black`, or hardcoded colors
+- **Semantic CSS tokens:** `bg-background`, `text-foreground`, `text-muted-foreground` (never `bg-white`, `text-black`, or hardcoded colors)
 - **Dark mode:** CSS variables + `next-themes` with `defaultTheme="system"`. Use `dark:` variants, never conditional render by theme.
 - **Named exports** for all components (no `export default`)
 - **Env vars (web):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
@@ -186,9 +186,9 @@ Pattern: `/ux-patterns` > Search: `/find-ui-components` > Build: `/design-first-
 
 ## Security Rules
 
-- **RLS INSERT/UPDATE parity:** Business logic en INSERT policy DEBE estar también en UPDATE policy — sin esto = privilege escalation (usuario crea record con valores restringidos, luego UPDATE para bypassear)
+- **RLS INSERT/UPDATE parity:** Business logic en INSERT policy DEBE estar también en UPDATE policy. Sin esto = privilege escalation (usuario crea record con valores restringidos, luego UPDATE para bypassear)
 - **Principle of least privilege:** RLS default restrictivo; ampliar solo con justificación explícita
-- **Public routes only:** Explicit `PUBLIC_ROUTES` array in `proxy.ts` (`/`, `/login`, `/sign-up`, `/logout`, etc.) — todo lo demás requiere auth
+- **Public routes only:** Explicit `PUBLIC_ROUTES` array in `proxy.ts` (`/`, `/login`, `/sign-up`, `/logout`, etc.). Todo lo demás requiere auth
 - **Never trust frontend:** Toda lógica crítica de negocio en Edge Functions o RPC, nunca client-side
 - **Never commit secrets:** `.env` gitignored; nunca hardcodear keys (ni como placeholders)
 - **Redirect validation:** All redirects from user input must use `validateRedirectUrl()` from `lib/auth/redirect.ts` (URL-parser allowlist, not string checks). Canonical param: `return-url` (kebab-case). Standard: `agent-os/standards/global/redirect-security.md`. ADRs: 0041, 0043.
@@ -241,13 +241,13 @@ Full pipeline and decision tree in global CLAUDE.md. Docs: `~/.claude/docs/plann
 - **URL:** https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7
 - **Workspace:** PKO (personal workspace)
 - **Team:** PKO (issues prefixed `PKO-`)
-- **MCP to use:** `linear-personal` — ALWAYS use this MCP for Blueprint and all PKO projects. NEVER use `linear-iquilez` here.
-- **Sync:** `/sync-project-status` — bidirectional sync (auto-detecta Linear)
+- **MCP to use:** `linear-personal`: ALWAYS use this MCP for Blueprint and all PKO projects. NEVER use `linear-iquilez` here.
+- **Sync:** `/sync-project-status`: bidirectional sync (auto-detecta Linear)
 - **Tracking file:** `agent-os/specs/blueprint-master/plan-status.yml`
 
 ## Commit Convention
 
-**One commit per plan task** — not per file, not per feature.
+**One commit per plan task** (per file, not per feature).
 
 - Task = unit from `/shape-spec` plan (e.g., "Task 3: Add RLS policies")
 - Run `/senior-commit` after each task before starting the next

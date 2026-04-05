@@ -51,7 +51,7 @@ export function SessionsList() {
           <Badge variant="secondary">Active</Badge>
         </div>
         <CardDescription>
-          This device — signed in now. Signing out other devices will not affect this session.
+          This device (signed in now). Signing out other devices will not affect this session.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

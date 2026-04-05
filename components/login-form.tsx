@@ -22,14 +22,19 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { PasswordInput } from "@/components/password-input";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { OAuthButtons } from "@/components/oauth-buttons";
+import { BLOCKING_REASONS, REASON_MESSAGES } from "@/lib/auth/login-reasons";
 
-const REASON_MESSAGES: Record<string, string> = {
-  deactivated: "Your account has been deactivated. Contact support.",
-};
+interface LoginFormProps extends React.ComponentPropsWithoutRef<"div"> {
+  supportEmail?: string;
+}
 
-export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
+export function LoginForm({
+  className,
+  supportEmail = "support@example.com",
+  ...props
+}: LoginFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -38,7 +43,8 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
   const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
 
   const reason = searchParams.get("reason");
-  const reasonMessage = reason ? (REASON_MESSAGES[reason] ?? null) : null;
+  const reasonData = reason ? (REASON_MESSAGES[reason] ?? null) : null;
+  const isBlocking = reason ? BLOCKING_REASONS.has(reason) : false;
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -74,14 +80,29 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
     }
   };
 
+  // Blocking reasons: show a dedicated state screen instead of the login form.
+  if (isBlocking && reasonData) {
+    return (
+      <div className={cn("flex flex-col gap-6", className)} {...props}>
+        <Alert>
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>{reasonData.title}</AlertTitle>
+          <AlertDescription>
+            {reasonData.description}{" "}
+            <a href={`mailto:${supportEmail}`} className="underline underline-offset-4">
+              Contact support →
+            </a>
+          </AlertDescription>
+        </Alert>
+        <Button variant="outline" asChild>
+          <Link href="/login">Sign in with a different account</Link>
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      {reasonMessage && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{reasonMessage}</AlertDescription>
-        </Alert>
-      )}
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Login</h1>
         <p className="text-muted-foreground text-sm">
