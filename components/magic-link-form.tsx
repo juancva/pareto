@@ -66,7 +66,6 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
   });
 
   const onSubmit = async (values: MagicLinkValues) => {
-    if (form.formState.isSubmitting) return;
     setSubmitError(null);
 
     try {
