@@ -141,9 +141,10 @@ Transactional email ready to use, with dev fallback for local development.
 - **3 React Email templates:** welcome, password-reset, email-change (generic branding via props, easy to customize per fork)
 - **Edge Function `send-email`:** POST endpoint that renders templates as HTML, sends via Resend, logs to `email_logs`. Auth-restricted (users can only send to their own email). XSS prevention via `escapeHtml()` + URL validation
 - **`email_logs` table:** append-only log of all email attempts (sent, failed, delivered, bounced). Admin-only SELECT. `log_email` SECURITY DEFINER RPC (service_role only)
-- **Edge Function shared modules:** `_shared/cors.ts` (origin whitelisting), `_shared/supabase-client.ts` (service + auth client factories), `_shared/email.ts` (Resend wrapper for Deno)
+- **Edge Function shared modules:** `_shared/cors.ts` (origin whitelisting), `_shared/supabase-client.ts` (service + auth client factories), `_shared/email.ts` (Resend wrapper for Deno), `_shared/logger.ts` (structured JSON logger for Deno with level-gated output and `requestId` correlation), `_shared/rate-limit.ts` (in-memory sliding-window rate limiter with `rateLimitKeyFromRequest()` helper)
+- **`invokeEdgeFunction<T>()` typed wrapper** (`lib/supabase/edge.ts`): server-side helper that calls a Supabase Edge Function, parses the `{ data, error }` RORO envelope, and throws a typed `EdgeFunctionError` (carries `functionName`, HTTP `status`, and `code`) on failure. Prevents ad-hoc `functions.invoke()` calls with inconsistent error handling.
 - **Dual-runtime architecture:** React Email components for Next.js (Server Actions), inline HTML generators for Deno Edge Functions (runtime limitation)
-- Files: `lib/email/`, `supabase/functions/send-email/`, `supabase/functions/_shared/`, `supabase/migrations/*_email_logs.sql`
+- Files: `lib/email/`, `lib/supabase/edge.ts`, `supabase/functions/send-email/`, `supabase/functions/_shared/`, `supabase/migrations/*_email_logs.sql`
 
 ## 6. In-App Notifications
 
@@ -195,6 +196,7 @@ DB-first logging (always-on baseline) + PostHog (opt-in complement).
 Production-grade security applied from the start.
 
 - **FORCE ROW LEVEL SECURITY** on every table (even `postgres` role obeys policies)
+- **`(SELECT auth.uid())` wrapping in RLS policies:** all 7 RLS policies that previously used bare `auth.uid()` comparisons were updated to `(SELECT auth.uid())` — this forces Postgres to evaluate the auth function once per statement instead of once per row, eliminating a privilege escalation vector on multi-row operations and improving query performance
 - **INSERT/UPDATE policy parity:** every INSERT policy has a matching UPDATE policy to prevent privilege escalation
 - **Role escalation prevention:** only owners can assign/revoke the owner role (ADR-0015, ADR-0016, superseded by ADR-0028)
 - **Self-revocation guard:** admins/owners cannot revoke their own admin or owner role
@@ -228,7 +230,7 @@ Consistent, theme-aware design system.
 - **Blueprint-built components:**
   - `UserAvatar`: Radix Avatar with 5-level initials fallback cascade, no flash bug
   - `ErrorState`: reusable error display with icon, title, description, and retry action
-  - `DataTable`: generic server-side-ready table with sub-components (`DataTablePagination`, `DataTableToolbar`, `DataTableSkeleton`), sorting, filtering, row selection, column visibility, and empty state (ADR-0023). Two pagination strategies: offset (`DataTablePagination` with compact **`{n} results`**, optional rows-per-page UI flag, **`FIXED_ADMIN_TABLE_PAGE_SIZE` 10**, "Page X of Y") for bounded tables; cursor (`CursorPagination`) for append-only tables (ADR-0049). **Runbook:** `docs/architecture/patterns/admin-table-pagination.md`; repo search **`BLUEPRINT_PAGINATION_RANGE_COPY`**, **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**. **Wide tables:** `TableWithOverflowHint` + `useHorizontalOverflow` (meaningful overflow **+8px**) + `HorizontalOverflowHint` above the bordered scrollport; agent-os **`scrollbar-overflow-patterns`**. **`SearchInput`:** debounced, `minLength=3` gate with passive hint, focus guard on `defaultValue` sync effect (prevents URL state changes from overwriting active user input), `placeholderData` on backing hook keeps toolbar mounted during filter changes.
+  - `DataTable`: generic server-side-ready table with sub-components (`DataTablePagination`, `DataTableToolbar`, `DataTableSkeleton`), sorting, filtering, row selection, column visibility, and empty state (ADR-0023). Two pagination strategies: offset (`DataTablePagination` with compact **`{n} results`**, optional rows-per-page UI flag, **`FIXED_ADMIN_TABLE_PAGE_SIZE` 10**, "Page X of Y") for bounded tables; cursor (`CursorPagination`) for append-only tables (ADR-0049). **Runbook:** `docs/architecture/patterns/admin-table-pagination.md`; repo search **`BLUEPRINT_PAGINATION_RANGE_COPY`**, **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**. **Wide tables:** `TableWithOverflowHint` + `useHorizontalOverflow` (meaningful overflow **+8px**) + `HorizontalOverflowHint` above the bordered scrollport; agent-os **`scrollbar-overflow-patterns`**. **`SearchInput`:** debounced, `minLength=3` gate with passive hint, focus guard on `defaultValue` sync effect (prevents URL state changes from overwriting active user input), `placeholderData` on backing hook keeps toolbar mounted during filter changes. Pagination nav rail auto-hides when there is only one page (eliminates the "Page 1 of 1" dead control). Sidebar-aware `scrollToTop`: on pagination click, scrolls the `[data-sidebar-inset]` container (not `document`) so the sidebar chrome stays fixed.
   - `AccountPageSkeleton`: loading skeleton for account settings page
   - Toast notifications via Sonner
 - **Overlay consistency (ADR-0053):** all overlays (Dialog, AlertDialog, Sheet, Drawer) share `bg-black/50` backdrop with no blur, `data-[state=open]:animate-in data-[state=closed]:animate-out` fade timing, title `text-base font-semibold leading-none tracking-tight`, close button before children, header `px-4 pt-4`, footer `px-4 pb-4`. Right Sheet default for sidebar layouts with `!w-full sm:max-w-lg` mobile pattern. `ResponsiveDialog` composite (7 named exports: `ResponsiveDialog`, `ResponsiveDialogContent`, `…Header`, `…Title`, `…Description`, `…Footer`, `…Close`) auto-switches between Dialog (desktop) and bottom Drawer (mobile) using `useIsMobile()` (768px, matches Tailwind `sm:`). SSR and first render default to Dialog (hydration-safe). Standard: `frontend/modal-sheet-drawer-patterns` (7-row component matrix, bottom Drawer, right Drawer vs Sheet decision).
@@ -241,7 +243,8 @@ Consistent, theme-aware design system.
 Tests that run, not just a framework installed.
 
 - **Vitest + React Testing Library** configured and passing
-- **31 test files** covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout), admin (RPCs, users hook, audit logs hook, pagination helpers), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings, horizontal overflow), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), storage (avatars client/server, file actions), utilities (cn, initials), data-table (pagination pages). Verify: `tests/**/*.test.{ts,tsx}`
+- **Security test helpers** (`tests/helpers/security.ts`): reusable payloads and inspectors for security-focused tests — SQL injection strings, XSS payloads, path traversal sequences, and `assertNoErrorLeaks()` (checks that a response does not expose PostgREST PGRST codes or stack traces). Import in any test that touches search, file paths, or error surfaces.
+- **32 test files** covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout), admin (RPCs, users hook, audit logs hook, pagination helpers), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings, horizontal overflow), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), storage (avatars client/server, file actions), utilities (cn, initials, sanitize), data-table (pagination pages). Verify: `tests/**/*.test.{ts,tsx}`
 - **Test patterns** ready to extend: factory helpers, mocking strategy (mock external boundaries, not internal logic), colocated tests
 - **Progressive testing strategy (ADR-0019):** P0 (unit, auth/payments) in Phase 1, P1 (integration) in Phase 2, P2 (E2E with Playwright) in Phase 3
 - **`server-only` mock shim** (`tests/__mocks__/server-only.ts`): stub that satisfies Next.js `import 'server-only'` in jsdom, enabling unit tests for server utilities without a full Next.js runtime. `passWithNoTests: true` set so empty suites never fail (safe for forks that haven't added tests yet).
@@ -300,7 +303,8 @@ Comprehensive AI tooling for development, review, and operations.
 - **Auto-triggered rules** (`~/.claude/rules/` + `.claude/rules/`): design-first workflow, protect pre-built code, logging enforcement, technical inventory sync, session health check
 - **22 project-level rules** (`.claude/rules/`): beyond the named examples, notable rules include `technical-inventory-sync` (updates inventory on file creation), `post-migration-doc-sync` (docs sync after migrations), `blueprint-readme-sync` (README sync on capability changes), `suggest-qa-tests` / `suggest-smoke-test` / `suggest-web-qa` (proactive QA prompts post-feature), `design-system-enforcement` (token violation guard on `.tsx`), `migration-timestamp` (14-digit UTC enforcement), and platform-pairing rules for cross-platform development.
 - **`capture-capability` project skill** (`.claude/skills/capture-capability/`): project-local skill for documenting newly shipped capabilities into `template-capabilities.md` — with tier detection, count verification, and a comprehensive catalog of what AI tends to miss. The self-documentation loop for the boilerplate itself.
-- **Hooks:** `.env.example` sync, pre-commit validation
+- **`AGENTS.md` cross-tool convention file:** lean (~100 line) subset of `CLAUDE.md` — same stack, commands, architecture, security rules, and DB conventions, stripped of Claude Code-specific syntax (`/commands`, skills, MCPs, `~/.claude/` references). Consumed by Codex, Cursor, OpenCode, Windsurf, and any AI tool that respects the AGENTS.md open standard (backed by Anthropic/OpenAI/Google/AWS). Kept in sync with `CLAUDE.md` via `/agents-md` skill + `agents-md-sync.sh` hook.
+- **Hooks:** `.env.example` sync, pre-commit validation, `agents-md-sync.sh` (detects CLAUDE.md staleness)
 - **Planning pipeline:** `/plan-product` to `/product-discovery` to `/intake-spec` to `/shape-spec` to `/audit-plan` to `/execute-plan`
 - **QA tools:** `/generate-qa-tests` (E2E scripts), `/visual-qa` (5 viewports), `/web-qa` (Lighthouse), `/smoke-test` (critical paths), `/dogfood` (exploratory)
 - **Browser automation:** agent-browser (headless E2E), claude --chrome (real session), Chrome DevTools MCP (debugging)
@@ -363,14 +367,14 @@ Optimization patterns baked into the template, not bolted on later.
 Systematic error handling from day one, not added after the first production incident.
 
 - **ErrorState component** (`components/error-state.tsx`): reusable error display with icon, title, description, and optional retry action. Used across all error boundaries and inline error states.
-- **Error boundaries:** `app/error.tsx` (global) catches unhandled React errors, reports via `reportError()`, renders recovery UI
+- **Error boundaries:** `app/error.tsx` (global) catches unhandled React errors, reports via `reportError()`, renders recovery UI. Detects stale-deploy chunk load errors (`ChunkLoadError` / `Loading chunk` pattern) and shows a "Reload page" CTA instead of a generic error message — prevents user confusion after a new deployment.
 - **Auth error mapping:** `toAuthError()` and `toAppError()` (`lib/auth/errors.ts`) map raw Supabase error codes to user-friendly, actionable messages
 - **`useReportBoundaryError` hook:** automatically reports error boundary catches to observability layer
 - **Loading/error/empty states:** every async operation has all three states handled (enforced by `agent-os/standards/frontend/async-ui-states.md`)
 - **Skeleton loading:** shimmer placeholders instead of spinners for perceived performance
 - **AlertDialog for destructive actions:** confirmation dialogs before account deactivation, session revocation, and other irreversible operations
-- **Toast notifications:** success/error feedback via Sonner for all user-initiated mutations
-- Files: `components/error-state.tsx`, `app/error.tsx`, `lib/auth/errors.ts`, `lib/hooks/`
+- **Toast notifications:** success/error feedback via Sonner for all user-initiated mutations. Toast deduplication (300ms window): identical message + type combinations are suppressed so rapid retries or double-clicks never show stacked toasts.
+- Files: `components/error-state.tsx`, `app/error.tsx`, `lib/auth/errors.ts`, `lib/hooks/`, `components/ui/sonner.tsx`
 
 ## 20. Code Quality Patterns
 
