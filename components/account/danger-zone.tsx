@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,9 +16,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const CONFIRMATION_WORD = "DELETE";
+const CONFIRMATION_WORD = "DEACTIVATE";
 
 export function DangerZone() {
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -35,10 +38,14 @@ export function DangerZone() {
     setIsLoading(true);
 
     try {
-      // TODO: Implement supabase.rpc('deactivate_my_account') (task 1C-2).
-      // The profiles trigger blocks is_active changes for non-service-role callers.
-      setError("Account deactivation is not yet available.");
-      return;
+      const supabase = createClient();
+      const { error: rpcError } = await supabase.rpc("deactivate_my_account");
+      if (rpcError) {
+        setError(rpcError.message);
+        return;
+      }
+      await supabase.auth.signOut();
+      router.push("/login");
     } finally {
       setIsLoading(false);
     }
@@ -53,65 +60,55 @@ export function DangerZone() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-muted-foreground text-sm">
-        Deactivating your account will prevent you from signing in. Your data will be retained and
-        can be restored by contacting support.
-      </p>
+    <div className="flex justify-end">
+      <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+        <DialogTrigger asChild>
+          <Button variant="destructive">Deactivate account</Button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Deactivate account</DialogTitle>
+            <DialogDescription>
+              Your account will be blocked from signing in. Your data is kept safe and can be
+              restored by contacting support. To confirm, type <strong>{CONFIRMATION_WORD}</strong>{" "}
+              below.
+            </DialogDescription>
+          </DialogHeader>
 
-      <div className="flex justify-end">
-        <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-          <DialogTrigger asChild>
-            <Button variant="destructive">Deactivate account</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Deactivate account</DialogTitle>
-              <DialogDescription>
-                This action will prevent you from signing in. Your data will be retained. To
-                confirm, type <strong>{CONFIRMATION_WORD}</strong> below.
-              </DialogDescription>
-            </DialogHeader>
+          <div className="grid gap-2 py-2">
+            <Label htmlFor="confirm-deactivate">Type {CONFIRMATION_WORD} to confirm</Label>
+            <Input
+              id="confirm-deactivate"
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder={CONFIRMATION_WORD}
+              autoComplete="off"
+              autoFocus
+              aria-invalid={!!error}
+              aria-describedby={error ? "deactivate-error" : undefined}
+            />
+          </div>
 
-            <div className="grid gap-2 py-2">
-              <Label htmlFor="confirm-deactivate">Type {CONFIRMATION_WORD} to confirm</Label>
-              <Input
-                id="confirm-deactivate"
-                value={confirmText}
-                onChange={(e) => setConfirmText(e.target.value)}
-                placeholder={CONFIRMATION_WORD}
-                autoComplete="off"
-                autoFocus
-                aria-invalid={!!error}
-                aria-describedby={error ? "deactivate-error" : undefined}
-              />
-            </div>
+          {error && (
+            <p id="deactivate-error" role="alert" className="text-destructive text-sm">
+              {error}
+            </p>
+          )}
 
-            {error && (
-              <p id="deactivate-error" role="alert" className="text-destructive text-sm">
-                {error}
-              </p>
-            )}
-
-            <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={() => handleOpenChange(false)}
-                disabled={isLoading}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={handleDeactivate}
-                disabled={!isConfirmed || isLoading}
-              >
-                {isLoading ? "Deactivating..." : "Deactivate account"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={isLoading}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeactivate}
+              disabled={!isConfirmed || isLoading}
+            >
+              {isLoading ? "Deactivating..." : "Deactivate account"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

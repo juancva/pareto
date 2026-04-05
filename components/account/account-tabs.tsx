@@ -78,11 +78,12 @@ export function AccountTabs({
 
         <Separator />
 
-        <Card className="border-destructive">
+        <Card>
           <CardHeader>
             <CardTitle>Danger zone</CardTitle>
             <CardDescription>
-              These actions are irreversible. Please proceed with caution.
+              Deactivating your account will block sign-in. Your data is kept and can be restored by
+              contacting support.
             </CardDescription>
           </CardHeader>
           <CardContent>
