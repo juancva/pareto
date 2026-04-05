@@ -7,10 +7,11 @@ Adapt the look, don't reinvent the wheel.
 
 1. **shadcn/ui + compatible registries** — core primitives (buttons, forms, dialogs, tables) + directory extensions (MagicUI, Aceternity, Origin UI, 21st.dev)
 2. **Supabase UI** — platform blocks for Supabase projects (auth forms, realtime chat, file dropzone, avatar stack, infinite query)
-3. **Vercel AI Elements** — 29 AI-ready components (chat bubbles, markdown renderer, code blocks). Use when adding AI features.
-4. **Vercel AI SDK hooks** (`@ai-sdk/react`) — useChat, useCompletion, useObject. Pair with AI Elements.
-5. **Pro libraries** — Preline UI Pro, Tailwind UI, etc. Ask user before purchasing.
-6. **Custom** — LAST resort. Ask user first. Must show evidence of platform search.
+3. **shadcnblocks** — 1429 Pro blocks: settings pages (26), dashboards (18), data tables (32), sidebars (21), onboarding (2), user profiles (12), auth (18), chart cards (42), CRUD layouts, marketing sections (hero, features, pricing). Tier 1 — auto-check always. Pro license ($149) active. CLI: `npx shadcn add @shadcnblocks/<name>`. Ref: `~/.claude/docs/shadcnblocks-reference.md`
+4. **Vercel AI Elements** — 29 AI-ready components (chat bubbles, markdown renderer, code blocks). Use when adding AI features.
+5. **Vercel AI SDK hooks** (`@ai-sdk/react`) — useChat, useCompletion, useObject. Pair with AI Elements.
+6. **Pro libraries** — Tailwind UI, etc. Ask user before purchasing.
+7. **Custom** — LAST resort. Ask user first. Must show evidence of platform search (shadcn/ui, Supabase UI, and shadcnblocks).
 
 ## Supabase UI Blocks (use before building custom)
 
