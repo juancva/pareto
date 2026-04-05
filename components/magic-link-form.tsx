@@ -112,17 +112,16 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold">Check your inbox</h1>
           <p className="text-muted-foreground text-sm">
-            We sent a magic link to{" "}
-            <span className="text-foreground font-medium">{sentToEmail}</span>. Click the link in
-            the email to sign in.
+            If <span className="text-foreground font-medium">{sentToEmail}</span> is associated with
+            an account, you&apos;ll receive a magic link to sign in. Click the link in the email to
+            continue.
           </p>
         </div>
 
         <div className="bg-muted flex items-start gap-3 rounded-lg p-4">
           <Mail className="text-muted-foreground mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <p className="text-muted-foreground text-sm">
-            The link expires in 10 minutes. Check your spam folder if you don&apos;t see it. If you
-            don&apos;t receive an email, make sure you have an account with this address.
+            The link expires in 10 minutes. Check your spam folder if you don&apos;t see it.
           </p>
         </div>
 
