@@ -215,6 +215,9 @@ global:
     description: "Dependency boundaries for monorepo packages: allowed deps, forbidden deps, peer dep strategy, app-level allowlists"
   project-structure:
     description: "Feature-first organization, path aliases, import order, barrel export rules"
+  auth-ux-copy:
+    description: "Anti-enumeration copy for auth success states: conditional 'if email is associated' language, show email for UX clarity, applies to magic link + forgot password + email change flows"
+    tech: [supabase, nextjs, general]
   redirect-security:
     description: "Open redirect prevention: relative URLs only, URL parser validation, never blocklist, OWASP-aligned fallback defaults"
   safe-refactoring:
