@@ -112,9 +112,9 @@ export function TablePaginationOffsetPageItems({
  * falls back to `window` for non-sidebar layouts.
  */
 function scrollToTop() {
-  const sidebarInset = document.querySelector("[data-sidebar-inset]");
-  if (sidebarInset) {
-    sidebarInset.scrollTo({ top: 0, behavior: "smooth" });
+  const mainContent = document.getElementById("main-content");
+  if (mainContent) {
+    mainContent.scrollTo({ top: 0, behavior: "smooth" });
   } else {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }

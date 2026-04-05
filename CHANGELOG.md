@@ -10,6 +10,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Fixed
+
+- **Sidebar scroll (BUG-001):** sidebar now stays fixed while only the main content area scrolls. SidebarProvider constrained to `h-svh overflow-hidden`, main content gets `overflow-y-auto`. `scrollToTop()` updated to target `#main-content` instead of `[data-sidebar-inset]`.
+
 ### Added
 
 - **`lib/config/app.ts`** (NEW): central `appConfig` object with fork-time toggles — `defaultAuthenticatedRoute` string and feature flags (`magicLink`, `oauth`, `twoFactor`, `impersonation`, `notifications`, `files`). `DEFAULT_AUTHENTICATED_ROUTE` in `lib/auth/redirect.ts` now reads from `appConfig` as SSoT.

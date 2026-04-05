@@ -16,11 +16,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <TooltipProvider>
-      <SidebarProvider>
+      <SidebarProvider className="h-svh !min-h-0 overflow-hidden">
         <AppSidebar user={navUser} appRole={profile.app_role} />
-        <SidebarInset>
+        <SidebarInset className="overflow-hidden">
           <SiteHeader />
-          <main id="main-content" className="min-h-0 min-w-0 flex-1">
+          <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
             {children}
           </main>
         </SidebarInset>

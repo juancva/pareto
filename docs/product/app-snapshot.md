@@ -153,7 +153,6 @@ All 10 tables are active and fully documented above.
 
 | ID      | Description                                                                                                                                      | Severity     | Discovered | Linear |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ---------- | ------ |
-| BUG-001 | Sidebar scrolls with page instead of staying sticky; long pages show massive blank space on left after scrolling past sidebar height             | should-fix   | 2026-04-05 | —      |
 | BUG-002 | Admin settings tab bar has no horizontal scroll affordance on narrow mobile viewports; "Roles & permissions" extends to edge with no scroll hint | nice-to-have | 2026-04-05 | —      |
 
 ### Tech Debt
