@@ -10,8 +10,17 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added
+
+- **Account deactivation UX (self-service):** `DangerZone` component moved to Account > Security tab and wired to `deactivate_my_account()` RPC. On success, session is signed out and user is redirected.
+- **Login blocking screen:** `LoginForm` now detects `?reason=deactivated` (and any future blocking reason) and replaces the form with a full blocking state screen showing a support email. Magic link option is hidden via `LoginToggle` when a blocking reason is active.
+- **`lib/auth/login-reasons.ts`** (NEW): SSoT module for login blocking states. Exports `BLOCKING_REASONS` string union and `REASON_MESSAGES` map (title + description per reason). Single place to add new blocking reasons.
+- **`support_email` is_public flag** (migration `20260405220000`): `app_settings` row `support_email` promoted to `is_public = true` so `get_public_app_settings()` can return it to unauthenticated pages (login blocking screen).
+- **`docs/features/account-deactivation.md`** (NEW): fork decision doc covering what the boilerplate provides, what each fork must decide (visibility, content cascade, emails, delete vs. deactivate), the JWT window security consideration, and the `requireActiveUser()` enforcement requirement for new route groups.
+
 ### Fixed
 
+- **`deactivate_my_account` RLS silent failure** (migration `20260405221214`): added `IF NOT FOUND` guard after UPDATE so a blocked RLS operation raises P0002 instead of silently succeeding. Also revoked `EXECUTE` on `is_last_active_admin` from `authenticated` role (SECURITY DEFINER callers run as owner and don't need the grant; the previous grant allowed any user to probe org admin structure).
 - **Sidebar scroll (BUG-001):** sidebar now stays fixed while only the main content area scrolls. SidebarProvider constrained to `h-svh overflow-hidden`, main content gets `overflow-y-auto`. `scrollToTop()` updated to target `#main-content` instead of `[data-sidebar-inset]`.
 
 ### Added

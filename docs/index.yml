@@ -550,6 +550,11 @@ files:
     priority: medium
     status: stub
     tech: [nextjs, supabase]
+  - path: features/account-deactivation.md
+    context: "Load when working on account deactivation, is_active enforcement, login blocking screen, or fork decisions around deactivation UX. Documents what the boilerplate provides vs. what each fork decides."
+    priority: high
+    status: active
+    tech: [nextjs, supabase]
   - path: features/admin/README.md
     context: "Load when building admin UI, user management, or app settings."
     priority: high
