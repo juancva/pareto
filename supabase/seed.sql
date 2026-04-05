@@ -6,10 +6,11 @@
 
 -- ===== 1. ORGANIZATIONS =====
 
-INSERT INTO organizations (id, name, slug, is_name_custom)
+INSERT INTO organizations (id, name, slug, is_name_custom, brand_settings)
 VALUES
-  ('00000000-0000-0000-0000-000000000001', 'Northwind', 'northwind', true),
-  ('00000000-0000-0000-0000-000000000002', 'Acme', 'acme', true)
+  ('00000000-0000-0000-0000-000000000001', 'Northwind', 'northwind', true,
+    '{"appName":"Northwind","primaryColor":"#2563EB","fontFamily":"Inter","borderRadius":8,"logoPath":null}'::jsonb),
+  ('00000000-0000-0000-0000-000000000002', 'Acme', 'acme', true, NULL)
 ON CONFLICT (slug) DO NOTHING;
 
 -- ===== 2. DEFAULT APP SETTINGS (global) =====
