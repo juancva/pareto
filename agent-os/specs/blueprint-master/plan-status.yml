@@ -793,15 +793,16 @@ phases:
   # === Phase 18: QA Gate + Fixes (meta-phase, no plan.md equivalent) ===
   - id: "18"
     title: "Phase 18: QA Gate + Fixes"
-    status: not-started
+    status: in-progress
     depends_on: ["13", "14", "16"]
     note: "Consolidated QA pass after phases 13 (Auth Enhancements), 14 (File Management), and 16 (Admin Portal) complete."
     tasks:
       "18A":
         title: "Manual QA session"
-        status: not-started
+        status: ready-for-qa
         agent: none
         depends_on: ["13", "14", "16"]
+        qa_doc: "docs/qa/2026-04-05-18A-phase18-qa-gate.md"
         description: "Test all UI changes from phases 13, 14, and 16. Both light and dark mode. Mobile and desktop. Auth flows, file uploads, admin pages."
       "18B":
         title: "Fix QA findings"
