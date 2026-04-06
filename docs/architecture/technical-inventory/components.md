@@ -174,6 +174,12 @@ Components that make up the authenticated app shell (sidebar layout). Live in `c
 | BrandSettingsForm | `components/admin/brand-settings-form.tsx` | Client | Admin brand customization form: app name, color picker, font selector, border radius slider, logo upload. Live CSS preview via `useTokenPreview`. Persists via `updateBrandSettingsAction`.                                                                                                                                        |
 | ColorPicker       | `components/color-picker.tsx`              | Client | Hex color picker wrapping react-colorful `HexColorPicker` in a Popover. Swatch button trigger, hex input with validation, blur fallback. `useEffect([value])` syncs external `value` prop to local `inputValue` state with a focus guard (`document.activeElement !== inputRef.current`) to prevent overwriting active user input. |
 
+## Brand Components
+
+| Component     | File                            | Type   | Description                                                                                                                                      |
+| ------------- | ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| BlueprintLogo | `components/blueprint-logo.tsx` | Shared | Inline SVG brand logo. Exports `BlueprintLogo({ className })`. Uses `fill="currentColor"` for dark mode compatibility via CSS color inheritance. |
+
 ## Marketing Components (shadcnblocks)
 
 Installed shadcnblocks blocks used directly in the `(marketing)` route group. These are the public-facing landing page components shipped with the boilerplate. Forks customize or replace these with their own brand.

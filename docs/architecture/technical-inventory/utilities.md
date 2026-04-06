@@ -12,14 +12,15 @@ TECH:
 
 ## Supabase Clients
 
-Four client variants for different execution contexts. See `agent-os/standards/supabase/client-selection.md`.
+Five client variants for different execution contexts. See `agent-os/standards/supabase/client-selection.md`.
 
-| Client  | File                      | When to Use                                                                                                                                                                  |
-| ------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Browser | `lib/supabase/client.ts`  | `"use client"` components. Uses `createBrowserClient()` from `@supabase/ssr`.                                                                                                |
-| Server  | `lib/supabase/server.ts`  | Server Components, Route Handlers, Server Actions. Uses `createServerClient()` with `cookies()`. Always create a new instance per function call (Fluid compute requirement). |
-| Proxy   | `lib/supabase/proxy.ts`   | Called by `proxy.ts` middleware only. Handles session refresh via `getClaims()`, auth gate redirect (preserves `returnUrl` query param), and cookie bridging.                |
-| Service | `lib/supabase/service.ts` | Server-only. Uses `SUPABASE_SERVICE_ROLE_KEY` — bypasses RLS. Exclusively for logging RPCs and future admin tasks. Never expose to browser or client components.             |
+| Client  | File                      | When to Use                                                                                                                                                                                            |
+| ------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Browser | `lib/supabase/client.ts`  | `"use client"` components. Uses `createBrowserClient()` from `@supabase/ssr`.                                                                                                                          |
+| Server  | `lib/supabase/server.ts`  | Server Components, Route Handlers, Server Actions. Uses `createServerClient()` with `cookies()`. Always create a new instance per function call (Fluid compute requirement).                           |
+| Proxy   | `lib/supabase/proxy.ts`   | Called by `proxy.ts` middleware only. Handles session refresh via `getClaims()`, auth gate redirect (preserves `returnUrl` query param), and cookie bridging.                                          |
+| Service | `lib/supabase/service.ts` | Server-only. Uses `SUPABASE_SERVICE_ROLE_KEY` — bypasses RLS. Exclusively for logging RPCs and future admin tasks. Never expose to browser or client components.                                       |
+| Anon    | `lib/supabase/anon.ts`    | Cache-safe server client for `unstable_cache` and `'use cache'` scopes. Built with the publishable key and a no-op cookie adapter. Use when cookies cannot be accessed (e.g., `getPublicAppSettings`). |
 
 ## Environment & Config
 
