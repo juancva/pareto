@@ -1,7 +1,7 @@
 "use client";
 import { Book, Menu, Sunset, Trees, Zap } from "lucide-react";
 import Image from "next/image";
-import React from "react";
+import type React from "react";
 
 import {
   Accordion,
@@ -66,7 +66,7 @@ const Navbar2 = ({
   logo = {
     url: "https://www.shadcnblocks.com",
     src: "/marketing/logos/blueprint-icon.svg",
-    alt: "",
+    alt: "Blueprint",
     title: "Shadcnblocks.com",
   },
   menu = [

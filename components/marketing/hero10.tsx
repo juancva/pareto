@@ -25,7 +25,7 @@ const Hero10 = ({
   className,
 }: Hero10Props) => {
   return (
-    <section className={cn("relative p-0", className)}>
+    <section aria-labelledby="hero-heading" className={cn("relative p-0", className)}>
       <div className="[mask-image:linear-gradient(to_right,theme(colors.border),transparent,transparent,theme(colors.border))] absolute h-full w-full bg-[url('/marketing/patterns/grid1.svg')] bg-contain bg-repeat opacity-100 lg:block"></div>
       <div className="container py-28 md:py-32">
         <div className="mx-auto flex max-w-5xl flex-col items-center">
@@ -34,7 +34,10 @@ const Hero10 = ({
               {badge}
             </Badge>
             <div>
-              <h1 className="mb-6 text-4xl font-bold tracking-tight text-pretty md:text-5xl lg:text-7xl">
+              <h1
+                id="hero-heading"
+                className="mb-6 text-4xl font-bold tracking-tight text-pretty md:text-5xl lg:text-7xl"
+              >
                 {title}
               </h1>
               <p className="text-muted-foreground mx-auto max-w-2xl md:text-lg lg:text-xl">
@@ -53,7 +56,7 @@ const Hero10 = ({
 
             <div className="mt-12 flex flex-col items-center gap-4 lg:mt-16">
               <p className="text-muted-foreground text-center text-sm">{logosHeading}</p>
-              <div className="grid grid-cols-2 place-items-center items-center justify-center gap-6 opacity-80 sm:grid-cols-4 sm:gap-4">
+              <div className="grid grid-cols-2 place-items-center items-center justify-center gap-6 opacity-80 md:grid-cols-4 md:gap-4">
                 <Image
                   src="/marketing/logos/shadcn-ui-wordmark.svg"
                   alt="shadcn/ui"

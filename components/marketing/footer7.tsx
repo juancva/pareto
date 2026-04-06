@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import React from "react";
 import { FaFacebook, FaInstagram, FaLinkedin, FaTwitter } from "react-icons/fa";
 
 import { cn } from "@/lib/utils";
@@ -112,12 +111,12 @@ const Footer7 = ({
             </Link>
             <p className="text-muted-foreground max-w-sm text-sm">{description}</p>
             <ul className="text-muted-foreground flex items-center gap-2">
-              {socialLinks.map((social, idx) => (
-                <li key={idx}>
+              {socialLinks.map((social) => (
+                <li key={social.label}>
                   <a
                     href={social.href}
                     aria-label={social.label}
-                    className="hover:text-primary flex min-h-11 min-w-11 items-center justify-center transition-colors"
+                    className="hover:text-primary focus-visible:ring-ring flex min-h-11 min-w-11 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
                   >
                     {social.icon}
                   </a>
@@ -126,18 +125,24 @@ const Footer7 = ({
             </ul>
           </div>
           <div className="grid w-full gap-6 md:grid-cols-3 lg:gap-20">
-            {sections.map((section, sectionIdx) => (
-              <div key={sectionIdx}>
+            {sections.map((section) => (
+              <div key={section.title}>
                 <p className="text-foreground mb-4 font-bold">{section.title}</p>
                 <ul className="text-muted-foreground space-y-3 text-sm">
-                  {section.links.map((link, linkIdx) => (
-                    <li key={linkIdx} className="font-medium">
+                  {section.links.map((link) => (
+                    <li key={link.name} className="font-medium">
                       {isInternalHref(link.href) ? (
-                        <Link href={link.href} className="hover:text-primary transition-colors">
+                        <Link
+                          href={link.href}
+                          className="hover:text-primary focus-visible:ring-ring rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        >
                           {link.name}
                         </Link>
                       ) : (
-                        <a href={link.href} className="hover:text-primary transition-colors">
+                        <a
+                          href={link.href}
+                          className="hover:text-primary focus-visible:ring-ring rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        >
                           {link.name}
                         </a>
                       )}
@@ -151,14 +156,20 @@ const Footer7 = ({
         <div className="text-muted-foreground mt-8 flex flex-col justify-between gap-4 border-t py-8 text-xs font-medium md:flex-row md:items-center md:text-left">
           <p className="order-2 lg:order-1">{copyright}</p>
           <ul className="order-1 flex flex-col gap-2 md:order-2 md:flex-row">
-            {legalLinks.map((link, idx) => (
-              <li key={idx}>
+            {legalLinks.map((link) => (
+              <li key={link.name}>
                 {isInternalHref(link.href) ? (
-                  <Link href={link.href} className="hover:text-primary transition-colors">
+                  <Link
+                    href={link.href}
+                    className="hover:text-primary focus-visible:ring-ring rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  >
                     {link.name}
                   </Link>
                 ) : (
-                  <a href={link.href} className="hover:text-primary transition-colors">
+                  <a
+                    href={link.href}
+                    className="hover:text-primary focus-visible:ring-ring rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  >
                     {link.name}
                   </a>
                 )}
