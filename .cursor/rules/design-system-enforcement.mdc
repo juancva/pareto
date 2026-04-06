@@ -359,3 +359,7 @@ This rule enforces these standards (consult for full details):
 - `agent-os/standards/frontend/table-filter-patterns.md`
 - `agent-os/standards/frontend/modular-layout.md`
 - `agent-os/standards/frontend/toast-notification-system.md`
+
+## Related rules
+
+- `~/.claude/rules/component-install-adaptation.md`: post-install checklist for shadcn/shadcnblocks blocks (lint, tokens, Card wrapping, sibling consistency). Complements this rule — covers vendor code that design-system-enforcement deliberately skips as "untouched".
