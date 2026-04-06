@@ -31,13 +31,7 @@ const securityHeaders = [
         "'unsafe-inline'",
         ...(process.env.NODE_ENV === "development" ? ["'unsafe-eval'"] : []),
       ];
-      const imgSrc = [
-        "'self'",
-        "data:",
-        "blob:",
-        "https://*.supabase.co",
-        "https://deifkwefumgah.cloudfront.net",
-      ];
+      const imgSrc = ["'self'", "data:", "blob:", "https://*.supabase.co"];
 
       // Local dev Supabase (http://127.0.0.1:54321) is not covered by *.supabase.co
       if (supabaseUrl && !supabaseUrl.includes(".supabase.co")) {

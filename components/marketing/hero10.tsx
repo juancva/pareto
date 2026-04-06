@@ -1,12 +1,9 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-
-/*
- * Background pattern generated at https://www.fffuel.co/ooorganize/
- */
 
 interface Hero10Props {
   badge?: string;
@@ -29,7 +26,7 @@ const Hero10 = ({
 }: Hero10Props) => {
   return (
     <section className={cn("relative p-0", className)}>
-      <div className="[mask-image:linear-gradient(to_right,theme(colors.border),transparent,transparent,theme(colors.border))] absolute h-full w-full bg-[url('https://deifkwefumgah.cloudfront.net/shadcnblocks/block/patterns/grid1.svg')] bg-contain bg-repeat opacity-100 lg:block"></div>
+      <div className="[mask-image:linear-gradient(to_right,theme(colors.border),transparent,transparent,theme(colors.border))] absolute h-full w-full bg-[url('/marketing/patterns/grid1.svg')] bg-contain bg-repeat opacity-100 lg:block"></div>
       <div className="container py-28 md:py-32">
         <div className="mx-auto flex max-w-5xl flex-col items-center">
           <div className="z-10 mx-auto flex max-w-5xl flex-col items-center gap-6 text-center">
@@ -57,35 +54,47 @@ const Hero10 = ({
             <div className="mt-12 flex flex-col items-center gap-4 lg:mt-16">
               <p className="text-muted-foreground text-center text-sm">{logosHeading}</p>
               <div className="grid grid-cols-2 place-items-center items-center justify-center gap-6 opacity-80 sm:grid-cols-4 sm:gap-4">
-                <img
-                  src="https://deifkwefumgah.cloudfront.net/shadcnblocks/block/logos/shadcn-ui-wordmark.svg"
+                <Image
+                  src="/marketing/logos/shadcn-ui-wordmark.svg"
                   alt="shadcn/ui"
-                  className="h-6 dark:invert"
+                  width={120}
+                  height={24}
+                  className="h-6 w-auto dark:invert"
                 />
-                <img
-                  src="https://deifkwefumgah.cloudfront.net/shadcnblocks/block/logos/vercel-wordmark.svg"
+                <Image
+                  src="/marketing/logos/vercel-wordmark.svg"
                   alt="Vercel"
-                  className="h-5 dark:invert"
+                  width={100}
+                  height={20}
+                  className="h-5 w-auto dark:invert"
                 />
-                <img
-                  src="https://deifkwefumgah.cloudfront.net/shadcnblocks/block/logos/supabase-wordmark.svg"
+                <Image
+                  src="/marketing/logos/supabase-wordmark.svg"
                   alt="Supabase"
-                  className="h-6 dark:hidden"
+                  width={140}
+                  height={24}
+                  className="h-6 w-auto dark:hidden"
                 />
-                <img
-                  src="https://deifkwefumgah.cloudfront.net/shadcnblocks/block/logos/supabase-wordmark-dark.svg"
+                <Image
+                  src="/marketing/logos/supabase-wordmark-dark.svg"
                   alt="Supabase"
-                  className="hidden h-6 dark:block"
+                  width={140}
+                  height={24}
+                  className="hidden h-6 w-auto dark:block"
                 />
-                <img
-                  src="https://deifkwefumgah.cloudfront.net/shadcnblocks/block/logos/tailwind-wordmark-light.svg"
+                <Image
+                  src="/marketing/logos/tailwind-wordmark-light.svg"
                   alt="Tailwind CSS"
-                  className="h-5 dark:hidden"
+                  width={140}
+                  height={20}
+                  className="h-5 w-auto dark:hidden"
                 />
-                <img
-                  src="https://deifkwefumgah.cloudfront.net/shadcnblocks/block/logos/tailwind-wordmark-dark.svg"
+                <Image
+                  src="/marketing/logos/tailwind-wordmark-dark.svg"
                   alt="Tailwind CSS"
-                  className="hidden h-5 dark:block"
+                  width={140}
+                  height={20}
+                  className="hidden h-5 w-auto dark:block"
                 />
               </div>
             </div>

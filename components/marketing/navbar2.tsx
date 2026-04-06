@@ -17,7 +17,14 @@ import {
   NavigationMenuList,
   NavigationMenuTrigger,
 } from "@/components/ui/navigation-menu";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 interface MenuItem {
@@ -261,7 +268,9 @@ const renderMobileMenuItem = (item: MenuItem) => {
         </AccordionTrigger>
         <AccordionContent className="mt-2">
           {item.items.map((subItem) => (
-            <SubMenuLink key={subItem.title} item={subItem} />
+            <SheetClose asChild key={subItem.title}>
+              <SubMenuLink item={subItem} />
+            </SheetClose>
           ))}
         </AccordionContent>
       </AccordionItem>
@@ -269,9 +278,11 @@ const renderMobileMenuItem = (item: MenuItem) => {
   }
 
   return (
-    <a key={item.title} href={item.url} className="text-base font-semibold">
-      {item.title}
-    </a>
+    <SheetClose asChild key={item.title}>
+      <a href={item.url} className="text-base font-semibold">
+        {item.title}
+      </a>
+    </SheetClose>
   );
 };
 
