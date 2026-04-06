@@ -103,6 +103,21 @@ Client-side consent state management for GDPR/CCPA. Consent is stored in `localS
 | `subscribeToConsentChanges(callback)` | `lib/consent/index.ts` | Listens for cross-tab consent changes via the `"storage"` event. Returns a cleanup function. Used by `CookieConsentBanner` and `PostHogProvider` for multi-tab sync.               |
 | `CONSENT_GRANTED_EVENT`               | `lib/consent/index.ts` | Event name constant (`"cookie-consent-granted"`). Dispatched on `window` by `CookieConsentBanner` on accept; `PostHogProvider` listens to initialize analytics after late consent. |
 
+## Server-Side Settings Helpers
+
+Cached helpers for reading app settings from Server Components and Server Actions without a per-request DB round-trip.
+
+| Export                    | File                                      | Description                                                                                                                                                                                                                                                      |
+| ------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getPublicAppSettings()`  | `lib/settings/get-public-app-settings.ts` | Server-only. Fetches `app_settings` rows where `is_public = true` via `get_public_app_settings` RPC. Wrapped in `unstable_cache` with tag `"public-app-settings"` and a 5-minute TTL. Safe to call in unauthenticated Server Components (login page, marketing). |
+| `PUBLIC_APP_SETTINGS_TAG` | `lib/settings/get-public-app-settings.ts` | Exported cache tag constant (`"public-app-settings"`). Pass to `revalidateTag()` wherever `app_settings` with `is_public = true` are mutated (e.g., `upsertAppSettingAction`).                                                                                   |
+
+## App Settings Server Actions
+
+| Export                          | File                          | Description                                                                                                                                                                                                                                                          |
+| ------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `upsertAppSettingAction(input)` | `lib/actions/app-settings.ts` | Server Action. Creates or updates a global `app_settings` row via `upsert_app_setting` RPC. On success, calls `revalidateTag(PUBLIC_APP_SETTINGS_TAG)` when the setting has `isPublic = true`. Consumed by `useUpsertAppSetting` hook. Admin-only (enforced by RPC). |
+
 ## Email Utilities
 
 | Function             | File                 | Description                                                                                                                                                                                                                                       |
