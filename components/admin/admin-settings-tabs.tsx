@@ -41,6 +41,9 @@ import { Separator } from "@/components/ui/separator";
 import { AlertTriangle, Check, Info, Minus } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { BrandSettingsForm } from "@/components/admin/brand-settings-form";
+import { LegalPageEditor } from "@/components/admin/legal-page-editor";
+import { useLegalPages, useUpsertLegalPage } from "@/lib/hooks/use-legal-pages";
+import type { LegalPage } from "@/lib/hooks/use-legal-pages";
 import type { BrandSettings } from "@/types/brand-settings";
 
 const ADMIN_SETTINGS_TABS = [
@@ -48,6 +51,7 @@ const ADMIN_SETTINGS_TABS = [
   "auth-security",
   "notifications",
   "roles-permissions",
+  "legal",
 ] as const;
 
 const CONFIRMATION_PHRASE = "RESET APPLICATION";
@@ -122,9 +126,13 @@ function PermissionBadge({ cell }: { cell: PermissionCell }) {
 
 interface AdminSettingsTabsProps {
   initialBrandSettings: BrandSettings | null;
+  initialLegalPages: LegalPage[];
 }
 
-export function AdminSettingsTabs({ initialBrandSettings }: AdminSettingsTabsProps) {
+export function AdminSettingsTabs({
+  initialBrandSettings,
+  initialLegalPages,
+}: AdminSettingsTabsProps) {
   const [tab, setTab] = useQueryState(
     "tab",
     parseAsStringLiteral(ADMIN_SETTINGS_TABS)
@@ -169,6 +177,9 @@ export function AdminSettingsTabs({ initialBrandSettings }: AdminSettingsTabsPro
         </TabsTrigger>
         <TabsTrigger className="flex-none" value="roles-permissions">
           Roles & permissions
+        </TabsTrigger>
+        <TabsTrigger className="flex-none" value="legal">
+          Legal
         </TabsTrigger>
       </TabsList>
 
@@ -426,6 +437,46 @@ export function AdminSettingsTabs({ initialBrandSettings }: AdminSettingsTabsPro
           </CardContent>
         </Card>
       </TabsContent>
+
+      {/* ---- Legal ---- */}
+      <LegalTabContent initialLegalPages={initialLegalPages} />
     </Tabs>
+  );
+}
+
+function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[] }) {
+  const { data: legalPages } = useLegalPages(initialLegalPages);
+  const upsertMutation = useUpsertLegalPage();
+
+  const termsPage = legalPages?.find((p) => p.slug === "terms");
+  const privacyPage = legalPages?.find((p) => p.slug === "privacy");
+
+  return (
+    <TabsContent value="legal" className="flex flex-col gap-6">
+      {termsPage && (
+        <LegalPageEditor
+          slug="terms"
+          initialContent={termsPage.content_html}
+          isPublished={termsPage.is_published}
+          updatedAt={termsPage.updated_at}
+          updatedBy={termsPage.updated_by}
+          onSave={async (data) => {
+            await upsertMutation.mutateAsync(data);
+          }}
+        />
+      )}
+      {privacyPage && (
+        <LegalPageEditor
+          slug="privacy"
+          initialContent={privacyPage.content_html}
+          isPublished={privacyPage.is_published}
+          updatedAt={privacyPage.updated_at}
+          updatedBy={privacyPage.updated_by}
+          onSave={async (data) => {
+            await upsertMutation.mutateAsync(data);
+          }}
+        />
+      )}
+    </TabsContent>
   );
 }
