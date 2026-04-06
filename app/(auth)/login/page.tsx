@@ -1,23 +1,38 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
 import { AuthSplitLayout } from "@/components/auth-split-layout";
 import { LoginToggle } from "@/components/login-toggle";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 
 export const metadata: Metadata = {
   title: "Login",
 };
 
+function LoginToggleSkeleton() {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-16" />
+        <Skeleton className="h-9 w-full" />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-9 w-full" />
+      </div>
+      <Skeleton className="h-9 w-full" />
+    </div>
+  );
+}
+
 export default async function Page() {
-  const supabase = await createClient();
-  const { data: settings } = await supabase.rpc("get_public_app_settings");
-  const supportEmail =
-    (settings?.find((s: { key: string }) => s.key === "support_email")?.value as
-      | string
-      | undefined) ?? "support@example.com";
+  const { supportEmail } = await getPublicAppSettings();
 
   return (
     <AuthSplitLayout>
-      <LoginToggle supportEmail={supportEmail} />
+      <Suspense fallback={<LoginToggleSkeleton />}>
+        <LoginToggle supportEmail={supportEmail} />
+      </Suspense>
     </AuthSplitLayout>
   );
 }
