@@ -85,6 +85,29 @@ export const MARKETING_DESCRIPTION =
   "Pareto boilerplate for Next.js + Supabase apps. The 20% that covers 80% of what you need.";
 
 /**
+ * Community and support channel links. Used by the /support page help1 block.
+ *
+ * Template defaults: placeholder URLs. When forking, replace with real links.
+ * See docs/product/fork-checklist-ui-copy.md → Support channels section.
+ */
+export const MARKETING_SUPPORT_CHANNELS = {
+  // TODO(fork): replace with your Discord invite URL
+  discord: { label: "Discord", href: "https://discord.gg/your-server", disabled: true },
+  // TODO(fork): replace with your GitHub Discussions URL
+  githubDiscussions: {
+    label: "GitHub Discussions",
+    href: "https://github.com/your-org/blueprint/discussions",
+    disabled: true,
+  },
+  // TODO(fork): replace with your GitHub Issues URL
+  githubIssues: {
+    label: "GitHub Issues",
+    href: "https://github.com/your-org/blueprint/issues",
+    disabled: true,
+  },
+} as const;
+
+/**
  * Static copyright year. Bump manually on January rollover (one line edit
  * per year beats shipping a dynamic layout for a string that changes annually).
  */

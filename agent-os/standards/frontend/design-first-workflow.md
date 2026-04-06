@@ -21,16 +21,19 @@ All new UI (pages, significant components, layouts) goes through a 4-step design
 
 ### Step 1: Component Research
 
-Run `/find-ui-components` with the UI need description. Search order:
-1. shadcn/ui + compatible registries (MagicUI, Aceternity, Origin UI, 21st.dev)
-2. Supabase UI (supabase.com/ui)
-3. Vercel AI Elements (AI features only)
-4. Pro libraries (ask user before purchasing)
-5. Custom (last resort, ask user first)
+Run `/find-ui-components` with the UI need description. The skill handles the full tiered search automatically. Priority order for reference:
+
+**Tier 1 (always):** shadcn/ui blocks + primitives → Supabase UI → shadcnblocks (1429 blocks, Pro license active)
+**Tier 2 (when category matches):** Vercel AI Elements (AI) → Tremor (charts) → Magic UI (animations) → Aceternity UI (animations)
+**Tier 3 (ask user first):** Tailwind UI (paid) → 21st.dev (last resort)
+**Excluded:** COSS UI (Base UI primitives, incompatible), Origin UI (legacy/unmaintained), Preline UI (incompatible architecture)
+
+For page-level composition (landing page, dashboard, settings), pass `--page <type>` to get a per-section block recommendation table.
 
 ### Step 2: Mockup
 
 Present a box-drawing layout showing:
+
 - Component arrangement and hierarchy
 - Component sources (which registry each comes from)
 - Design token choices (semantic colors, spacing scale values)
@@ -47,6 +50,7 @@ Build using approved components via `/design-first-ui` skill. Semantic tokens on
 ## What "UI Approved" Means
 
 A component is approved when:
+
 - It runs in the browser with mock/stub data (not necessarily real RPCs)
 - The human has seen it and explicitly approved the visual design
 - Component sources are declared (no surprise custom components)

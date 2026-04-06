@@ -43,6 +43,39 @@ When forking:
 
 If you do not need shadcnblocks blocks, you can remove the `@shadcnblocks` registry entry from `components.json`. The rest of the design system (shadcn/ui, Supabase UI) is fully MIT-licensed.
 
+## Marketing pages: wiring stubs
+
+Blueprint ships 5 marketing pages (`/features`, `/pricing`, `/docs`, `/changelog`, `/support`) with placeholder copy and explicit stubs for items forks must connect:
+
+### Support form (`components/marketing/support-form.tsx`)
+
+The "Submit a request" form (`help4` block) is not wired to a backend. `onSubmit` shows a `sonner` toast informing the user it is a placeholder.
+
+- [ ] Replace the `handleSubmit` stub in `support-form.tsx` with your handler (Edge Function, Resend, GitHub Issues API, etc.)
+- [ ] Remove the TODO comment once wired
+
+### Community channel links (`lib/marketing/site-config.ts`)
+
+`MARKETING_SUPPORT_CHANNELS` ships with three placeholder URLs marked `disabled: true`:
+
+- `discord.href` — replace with your Discord server invite URL
+- `githubDiscussions.href` — replace with your GitHub Discussions URL
+- `githubIssues.href` — replace with your GitHub Issues URL
+- [ ] Update all three `href` values and set `disabled: false` once the channels exist
+
+### Pricing tiers (`components/marketing/pricing28.tsx`)
+
+Ships with 3 generic placeholder tiers (Free / Pro / Enterprise) and NO real prices or feature counts.
+
+- [ ] Replace tier names, prices, and feature lists with your actual pricing
+- [ ] Remove the disclaimer paragraph at the bottom of the pricing section
+
+### robots: noindex
+
+All 5 marketing pages ship with `robots: { index: false, follow: false }`. They will not be indexed until you personalize them.
+
+- [ ] Remove `robots: { index: false, follow: false }` from each page's `metadata` export after personalizing the copy
+
 ## See also
 
 - `agent-os/standards/frontend/ui-text-capitalization.md`

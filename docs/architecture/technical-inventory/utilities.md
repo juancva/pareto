@@ -12,7 +12,7 @@ TECH:
 
 ## Supabase Clients
 
-Five client variants for different execution contexts. See `agent-os/standards/supabase/client-selection.md`.
+Six client variants for different execution contexts. See `agent-os/standards/supabase/client-selection.md`.
 
 | Client  | File                      | When to Use                                                                                                                                                                                            |
 | ------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
