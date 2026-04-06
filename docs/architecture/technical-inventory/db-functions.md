@@ -101,6 +101,7 @@ Shipped UI and server paths for platform admins, in-app notifications, and email
 
 | `update_brand_settings(p_brand_settings jsonb)` | Updates `organizations.brand_settings` JSONB for the caller's org. Admin-only check inside function. SECURITY DEFINER with `search_path = pg_temp, pg_catalog, public`. Validates JSONB shape: required keys (`appName`, `primaryColor`, `fontFamily`, `borderRadius`) must exist with correct types and ranges (`appName` 1-100 chars, `primaryColor` `#RRGGBB` hex regex, `borderRadius` 0-16 number); `logoPath` optional string or null. Returns `{id, name, brand_settings}` JSON. | `p_brand_settings jsonb` | `json` (`{id, name, brand_settings}`) | authenticated (admin check inside function) | `supabase/migrations/20260405201547_brand_settings.sql` (JSONB validation: `20260405210055_validate_brand_settings.sql`) |
 | `get_my_brand_settings()` | Returns `brand_settings` JSONB for the caller's organization. Joins profiles to organizations. SECURITY DEFINER. | none | `json {brand_settings}` | authenticated | `supabase/migrations/20260405201931_get_brand_settings.sql` |
+| `complete_onboarding()` | Sets `profiles.onboarding_completed_at = now()` for the current user; SECURITY DEFINER; uses `app.bypass_trigger` GUC to bypass `protect_profile_fields`; raises `28000` if not authenticated; idempotent (no-op if already completed) | none | void | authenticated (SECURITY DEFINER) | `supabase/migrations/20260406014702_complete_onboarding.sql` |
 
 ---
 

@@ -1391,9 +1391,9 @@ files:
     status: stub
     tech: [supabase, nextjs]
   - path: features/onboarding/README.md
-    context: "Load when implementing wizards, user tours, or onboarding checklists."
-    priority: low
-    status: stub
+    context: "Load when implementing wizards, user tours, or onboarding checklists. Wizard sub-feature is shipped; checklist and tours are stubs."
+    priority: medium
+    status: active
     tech: [nextjs, supabase]
   - path: features/onboarding/checklist/README.md
     context: "Load when implementing Onboarding Checklist."
@@ -1431,9 +1431,9 @@ files:
     status: stub
     tech: [nextjs, supabase]
   - path: features/onboarding/wizard/step-flow.md
-    context: "Load when implementing Step Flow."
-    priority: low
-    status: stub
+    context: "Load when working with the onboarding wizard: 3-step Dialog (Welcome, Brand Setup, Done), StepWizard shell, complete_onboarding() RPC, completeOnboardingAction server action."
+    priority: medium
+    status: active
     tech: [nextjs, supabase]
   - path: features/search/README.md
     context: "Load when implementing full-text search, filtering, or sorting."
