@@ -10,7 +10,7 @@ TECH: [resend, email]
 
 Step-by-step SOP for configuring transactional email on a new Blueprint fork using Resend.
 
-**Automation:** If you are using Claude Code, run `/resend-setup` instead of following this guide manually. The skill does all the API calls and tells you exactly what to paste in your DNS provider.
+**Automation:** If you are using Claude Code, run `/resend-setup` instead of following this guide manually. The skill does all the API calls and adds DNS records automatically via `vercel dns add` (if domain is on Vercel). No manual DNS step needed.
 
 ---
 
@@ -63,7 +63,8 @@ Typical records (exact values come from Resend):
 | MX   | `send.mail`              | `feedback-smtp.us-east-1.amazonses.com` | 60   |
 | TXT  | `send.mail`              | `v=spf1 include:amazonses.com ~all`     | 60   |
 
-**Vercel DNS:** Dashboard > Domains > select domain > DNS Records > Add.
+**Vercel DNS (CLI):** `vercel dns add <domain> <name> <type> "<value>" [priority]`
+**Vercel DNS (dashboard):** Dashboard > Domains > select domain > DNS Records > Add.
 
 ---
 

@@ -18,7 +18,7 @@ Automates Resend email configuration for a new Blueprint fork.
 5. Calls Resend API to verify the domain
 6. Confirms setup is complete
 
-**The only manual step:** pasting 3 DNS records in your DNS provider dashboard (Vercel, Cloudflare, etc.). Everything else is automated.
+**Fully automated for Vercel domains:** uses `vercel dns add` CLI to add records directly. For other DNS providers (Cloudflare, Namecheap, etc.), shows the records table for manual entry.
 
 ## Steps
 
@@ -55,21 +55,30 @@ curl -s 'https://api.resend.com/domains' \
 
 Find the domain in the list and use its records.
 
-### Step 3: Show DNS records table
+### Step 3: Add DNS records
 
-Present a clean table with the records:
+Ask: "Is your domain DNS managed by Vercel?"
+
+**If Vercel:** Add records via CLI automatically:
+
+```bash
+vercel dns add <domain> resend._domainkey.mail TXT "<dkim_value>"
+vercel dns add <domain> send.mail MX "feedback-smtp.us-east-1.amazonses.com" 10
+vercel dns add <domain> send.mail TXT "v=spf1 include:amazonses.com ~all"
+```
+
+Confirm each command succeeds before moving to Step 4.
+
+**If other provider (Cloudflare, Namecheap, etc.):** Show the records table and ask user to add manually:
 
 ```
 Add these 3 records in your DNS provider for <domain>:
 
-| # | Type | Name | Value | TTL | Priority |
-|---|------|------|-------|-----|----------|
-| 1 | TXT  | resend._domainkey.mail | <dkim_value> | Auto | - |
-| 2 | MX   | send.mail | feedback-smtp.us-east-1.amazonses.com | 60 | 10 |
-| 3 | TXT  | send.mail | v=spf1 include:amazonses.com ~all | 60 | - |
-
-Vercel: Dashboard > Domains > <domain> > DNS Records > Add
-Cloudflare: DNS > Records > Add record
+| # | Type | Name | Value | Priority |
+|---|------|------|-------|----------|
+| 1 | TXT  | resend._domainkey.mail | <dkim_value> | - |
+| 2 | MX   | send.mail | feedback-smtp.us-east-1.amazonses.com | 10 |
+| 3 | TXT  | send.mail | v=spf1 include:amazonses.com ~all | - |
 ```
 
 Ask: "Let me know when you've added all 3 records."
