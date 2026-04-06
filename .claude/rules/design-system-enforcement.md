@@ -343,6 +343,20 @@ Flag when `absolute` appears in className of an element whose parent chain (up t
 
 Surface as `[improvement: nice-to-have]`: "Element with `absolute` positioning is inside an `overflow-hidden` container. The element will be clipped. If intentional, add `{/* ds-exception: reason */}`. See standard: `frontend/modular-layout` (Position Conventions)."
 
+### 29. Marketing layout vertical rhythm parity
+
+Flag when a marketing/landing layout (`app/(marketing)/layout.tsx`, `app/page.tsx`, or any file importing both a Navbar* and Footer* from `components/marketing/`) renders Navbar and Footer whose root `py-*` produce a ratio greater than **1:3**.
+
+Common offender: shadcnblocks footers ship with `py-20` (80px) assuming a navbar also `py-20`. Project navbars are usually compact (`py-4` to `py-6`), producing 1:5 ratios that look like dead space below the footer.
+
+Detection: when editing the layout file, open the imported Navbar and Footer component files and extract the root `py-N` value. If `max(navbar, footer) / min(navbar, footer) > 3`, flag.
+
+Surface as `[improvement: should-fix]`: "Marketing layout rhythm asymmetry: Navbar `py-{N}` vs Footer `py-{M}` = ratio 1:{R}. Target 1:1 to 1:3. Reduce footer or increase navbar. See standard: `frontend/marketing-layout-rhythm`."
+
+Suggested mapping: navbar `py-4` → footer `py-8`-`py-10`; navbar `py-6` → footer `py-10`-`py-12`; navbar `py-20` → footer `py-20`-`py-24`.
+
+**Do NOT flag** when: layout has no Footer, padding uses CSS variables, or `{/* ds-exception: rhythm intentional */}` is present.
+
 ## Standards referenced
 
 This rule enforces these standards (consult for full details):

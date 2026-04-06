@@ -20,7 +20,7 @@ const Hero10 = ({
   title = "Ship your SaaS faster with Blueprint",
   description = "The Pareto boilerplate: 20% of the setup that covers 80% of what you need. Auth, admin, payments, and more. Fork it and start building.",
   primaryCta = { label: "Get Started", href: "/sign-up" },
-  secondaryCta = { label: "Sign In", href: "/login" },
+  secondaryCta = { label: "Log in", href: "/login" },
   logosHeading = "Built with the modern stack",
   className,
 }: Hero10Props) => {
@@ -46,11 +46,11 @@ const Hero10 = ({
             </div>
 
             <div className="mt-6 flex items-center gap-4">
-              <Button asChild>
-                <Link href={primaryCta.href}>{primaryCta.label}</Link>
-              </Button>
               <Button asChild variant="outline">
                 <Link href={secondaryCta.href}>{secondaryCta.label}</Link>
+              </Button>
+              <Button asChild>
+                <Link href={primaryCta.href}>{primaryCta.label}</Link>
               </Button>
             </div>
 
