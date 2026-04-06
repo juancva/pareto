@@ -242,7 +242,17 @@ Consistent, theme-aware design system.
 - **Content-area layout standard:** 10-section reference covering tabs, forms, cards, overlays, feedback (alert/toast/banner/empty), menus, skeletons, and table cells. Gap over space-y for composition wrappers. Standard: `frontend/content-area-layout`.
 - Files: `components/ui/`, `components/`, `app/(app)/`, `app/globals.css`
 
-## 11. Testing Foundation
+## 11. Marketing Landing Page
+
+Ships with a real landing page, not a placeholder.
+
+- **`(marketing)` route group:** `app/(marketing)/layout.tsx` + `app/(marketing)/page.tsx`. Public, no auth, no sidebar. Completely separate from the authenticated app shell.
+- **Three shadcnblocks components installed:** `Navbar2` (responsive nav with desktop NavigationMenu dropdowns and mobile Sheet menu), `Hero10` (headline + subheading + dual CTA + hero image), `Footer7` (multi-column link groups + social icons via `react-icons ^5.6.0` + copyright).
+- **Two new shadcn/ui primitives added:** `Accordion` (used by Navbar2 mobile FAQ-style nav) and `NavigationMenu` (used by Navbar2 desktop dropdowns).
+- **Fork path:** replace or extend `Navbar2`, `Hero10`, `Footer7` in `components/marketing/` with your brand. The layout stays; only the components change.
+- Files: `app/(marketing)/`, `components/marketing/`, `components/ui/accordion.tsx`, `components/ui/navigation-menu.tsx`
+
+## 12. Testing Foundation
 
 Tests that run, not just a framework installed.
 
@@ -254,7 +264,7 @@ Tests that run, not just a framework installed.
 - **`server-only` mock shim** (`tests/__mocks__/server-only.ts`): stub that satisfies Next.js `import 'server-only'` in jsdom, enabling unit tests for server utilities without a full Next.js runtime. `passWithNoTests: true` set so empty suites never fail (safe for forks that haven't added tests yet).
 - Files: `tests/unit/`, `tests/__mocks__/`, `vitest.config.ts`
 
-## 12. Developer Experience
+## 13. Developer Experience
 
 One command to start, many scripts to manage.
 
@@ -270,7 +280,7 @@ One command to start, many scripts to manage.
 - **squash-to-main workflow:** `scripts/squash-to-main.sh` automates migration squash + merge
 - Files: `scripts/`, `package.json`, `proxy.ts`, `supabase/seed.sql`
 
-## 13. Documentation System (DAC)
+## 14. Documentation System (DAC)
 
 Documentation-as-Context designed for AI consumption.
 
@@ -284,7 +294,7 @@ Documentation-as-Context designed for AI consumption.
 - **Design system docs** (`docs/design-system/`): 6 files covering ecosystem, tokens, upstream comparison, migration notes, brand setup, third-party registries
 - Files: `docs/`, `docs/index.yml`
 
-## 14. Coding Standards (agent-os)
+## 15. Coding Standards (agent-os)
 
 Cross-project conventions that enforce consistency.
 
@@ -298,7 +308,7 @@ Cross-project conventions that enforce consistency.
 - **Declarative format:** rule first, BAD/GOOD examples, Rules section with cross-references
 - Files: `agent-os/standards/`, `agent-os/standards/index.yml`
 
-## 15. AI Developer Ecosystem
+## 16. AI Developer Ecosystem
 
 Comprehensive AI tooling for development, review, and operations.
 
@@ -315,7 +325,7 @@ Comprehensive AI tooling for development, review, and operations.
 - **PM integration:** Linear (PKO workspace), bidirectional sync via `/sync-project-status`, retroactive ticket tracking
 - Files: `~/.claude/agents/`, `~/.claude/skills/`, `~/.claude/rules/`, `.claude/rules/`
 
-## 16. Feature Registry & Code Patterns
+## 17. Feature Registry & Code Patterns
 
 Modular feature system and established patterns.
 
@@ -333,7 +343,7 @@ Modular feature system and established patterns.
 - **Named exports:** all components use named exports (no `export default`)
 - Files: `features/`, `lib/hooks/`, `lib/auth/`
 
-## 17. Configuration & Infrastructure
+## 18. Configuration & Infrastructure
 
 Ready-to-use project configuration.
 
@@ -350,7 +360,7 @@ Ready-to-use project configuration.
 
 ---
 
-## 18. Performance Patterns
+## 19. Performance Patterns
 
 Optimization patterns baked into the template, not bolted on later.
 
@@ -366,7 +376,7 @@ Optimization patterns baked into the template, not bolted on later.
 - **pg_trgm GIN indexes:** 6 functional trigram indexes (3 on profiles, 3 on audit_logs) with `minLength=3` enforcement on frontend `SearchInput`. ILIKE wildcard escaping in RPCs prevents injection.
 - Files: `lib/query-config.ts`, `lib/react-query/`, `proxy.ts`, `components/account/`, `components/data-table/`, `supabase/migrations/20260404*`
 
-## 19. Error Handling and Resilience
+## 20. Error Handling and Resilience
 
 Systematic error handling from day one, not added after the first production incident.
 
@@ -380,7 +390,7 @@ Systematic error handling from day one, not added after the first production inc
 - **Toast notifications:** success/error feedback via Sonner for all user-initiated mutations. Position: top-right with a visible close button. Toast deduplication (300ms window): identical message + type combinations are suppressed so rapid retries or double-clicks never show stacked toasts.
 - Files: `components/error-state.tsx`, `app/error.tsx`, `lib/auth/errors.ts`, `lib/hooks/`, `components/ui/sonner.tsx`
 
-## 20. Code Quality Patterns
+## 21. Code Quality Patterns
 
 Architectural patterns that keep the codebase maintainable as it grows.
 
@@ -395,7 +405,7 @@ Architectural patterns that keep the codebase maintainable as it grows.
 - **Data-table utilities** (`lib/data-table/`): `column-meta.ts` (typed `ColumnMeta` helpers for TanStack Table column definitions); `pagination-pages.ts` (`getPaginationPages()` computes the visible page range for the numbered rail). Keep table logic in `lib/data-table/`, not inside page components.
 - Files: `lib/auth/guards.ts`, `lib/observability/`, `lib/hooks/`, `lib/logging/`, `lib/data-table/`
 
-## 21. DRY and Single Source of Truth
+## 22. DRY and Single Source of Truth
 
 Constants, rules, and configuration defined once and referenced everywhere.
 
@@ -413,7 +423,7 @@ Constants, rules, and configuration defined once and referenced everywhere.
 - **`getInitials` utility** (`lib/utils/initials.ts`): `getInitials(firstName, lastName, email)` derives display initials via a 6-level cascade (first+last initials, first only, last only, email prefix, "U"). Used by `UserAvatar`. Never duplicate this logic in components.
 - Files: `lib/auth/password-rules.ts`, `lib/routes.ts`, `lib/query-keys/`, `lib/query-config.ts`, `lib/utils.ts`, `lib/config/app.ts`, `lib/utils/format-date.ts`, `lib/utils/format-number.ts`, `lib/utils/sanitize.ts`, `lib/utils/initials.ts`, `lib/validation/string-validation.ts`, `app/globals.css`
 
-## 22. Type Safety
+## 23. Type Safety
 
 TypeScript strict mode with runtime validation at system boundaries.
 
@@ -425,7 +435,7 @@ TypeScript strict mode with runtime validation at system boundaries.
 - **`database.types.ts` auto-generation:** `pnpm supabase:gen:types` generates types from local schema, ensuring DB and TypeScript stay in sync
 - Files: `lib/env.ts`, `lib/auth/`, `database.types.ts`, `tsconfig.json`
 
-## 23. Accessibility (a11y)
+## 24. Accessibility (a11y)
 
 WCAG 2.1 AA patterns built into the template's components and pages.
 
@@ -441,7 +451,7 @@ WCAG 2.1 AA patterns built into the template's components and pages.
 - **`aria-invalid` ring variant on form controls:** button and input primitives include `aria-invalid:border-destructive aria-invalid:ring-destructive/20` variants — the focus ring color shifts to destructive red when `aria-invalid="true"`, reinforcing error state visually and for AT users simultaneously.
 - Files: `app/layout.tsx`, `components/auth/`, `components/account/`, `components/ui/`
 
-## 24. Data Privacy and Compliance
+## 25. Data Privacy and Compliance
 
 - **Cookie consent system:** `CookieConsentBanner` (GDPR/CCPA, fixed bottom, accept/decline), `lib/consent/` utilities (`getConsentStatus`, `setConsentStatus`, `subscribeToConsentChanges`). SSR-safe. Cross-tab sync via StorageEvent. CONSENT_GRANTED_EVENT bridges banner to PostHog.
 - **Consent-gated analytics:** PostHog only initializes after explicit user consent. `opt_out_capturing()` + `reset()` on revocation. `opt_in_capturing()` on re-grant. Environment property preserved across revoke/re-grant.
@@ -452,7 +462,7 @@ WCAG 2.1 AA patterns built into the template's components and pages.
 - **DB-backed consent (fork guidance):** `lib/consent/index.ts` uses localStorage (sufficient for most forks). Forks targeting EU users requiring server-side consent proof should store the decision in the database with a timestamp when the user is authenticated.
 - Files: `lib/consent/index.ts`, `components/cookie-consent-banner.tsx`, `components/providers/posthog-provider.tsx`, `app/legal/`
 
-## 25. Monitoring and Health Checks
+## 26. Monitoring and Health Checks
 
 Standards defined, implementation pending.
 

@@ -31,7 +31,7 @@ interface MenuItem {
 interface Navbar2Props {
   logo?: {
     url: string;
-    src: string;
+    src?: string;
     alt: string;
     title: string;
     className?: string;
@@ -147,7 +147,7 @@ const Navbar2 = ({
         <nav className="hidden justify-between lg:flex">
           {/* Logo */}
           <a href={logo.url} className="flex items-center gap-2">
-            <img src={logo.src} className="max-h-8" alt={logo.alt} />
+            {logo.src ? <img src={logo.src} className="max-h-8" alt={logo.alt} /> : null}
             <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
           </a>
           <div className="flex items-center gap-6">
@@ -178,7 +178,8 @@ const Navbar2 = ({
         <div className="block lg:hidden">
           <div className="flex items-center justify-between">
             <a href={logo.url} className="flex items-center gap-2">
-              <img src={logo.src} className="max-h-8" alt={logo.alt} />
+              {logo.src ? <img src={logo.src} className="max-h-8" alt={logo.alt} /> : null}
+              <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
             </a>
             <Sheet>
               <SheetTrigger asChild>
@@ -190,7 +191,8 @@ const Navbar2 = ({
                 <SheetHeader>
                   <SheetTitle>
                     <a href={logo.url} className="flex items-center gap-2">
-                      <img src={logo.src} className="max-h-8" alt={logo.alt} />
+                      {logo.src ? <img src={logo.src} className="max-h-8" alt={logo.alt} /> : null}
+                      <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
                     </a>
                   </SheetTitle>
                 </SheetHeader>

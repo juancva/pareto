@@ -60,7 +60,7 @@ Production apps need more than `console.log`. Blueprint ships with a logging sys
 
 A consistent, theme-aware design system out of the box.
 
-- **28 shadcn/ui components** pre-installed (radix-vega preset, OKLCH): buttons, forms, dialogs, tables, cards, dropdowns, toasts, and more. The upstream Supabase starter ships 7; Blueprint is a superset.
+- **30 shadcn/ui components** pre-installed (radix-vega preset, OKLCH): buttons, forms, dialogs, tables, cards, dropdowns, toasts, Accordion, NavigationMenu, and more. The upstream Supabase starter ships 7; Blueprint is a superset.
 - **Stone palette by default.** All CSS tokens are standard shadcn/ui defaults (neutral grayscale). No brand colors baked in. Fork it and replace the OKLCH values in `globals.css` to match your brand; every semantic token updates automatically.
 - **Semantic design tokens only.** No hardcoded colors anywhere. `bg-background`, `text-foreground`, `border-border`. Dark mode works automatically because every color is a CSS variable.
 - **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; all theme customization lives in `globals.css` via `@theme inline {}`)
@@ -68,6 +68,15 @@ A consistent, theme-aware design system out of the box.
 - **Avatar component** with a 5-level initials fallback cascade (first+last, first two letters, email initial, generic fallback). No flash or loading glitches.
 - **Toast notifications** via Sonner
 - **Brand settings in admin portal:** app name, primary color (react-colorful picker), font family selector, border radius slider, logo upload. Changes preview live via CSS custom properties; persists to the organization's JSONB column via SECURITY DEFINER RPC.
+
+### Marketing Landing Page
+
+Ships with a real landing page, not a blank placeholder.
+
+- **Shadcnblocks Navbar2:** responsive navigation with desktop dropdown menus (shadcn NavigationMenu) and a mobile slide-out Sheet. Customizable logo, links, and CTA.
+- **Shadcnblocks Hero10:** headline, subheading, dual CTA buttons, and a hero image slot. Ready to replace with your value proposition.
+- **Shadcnblocks Footer7:** multi-column link groups, social icons (react-icons), and copyright line.
+- **`(marketing)` route group:** clean separation from the authenticated app shell. Public routes under `/` use their own layout with no sidebar, no auth overhead.
 
 ### Testing Foundation
 

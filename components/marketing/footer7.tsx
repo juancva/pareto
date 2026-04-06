@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 interface Footer7Props {
   logo?: {
     url: string;
-    src: string;
+    src?: string;
     alt: string;
     title: string;
   };
@@ -92,7 +92,9 @@ const Footer7 = ({
             {/* Logo */}
             <div className="flex items-center gap-2 lg:justify-start">
               <a href={logo.url}>
-                <img src={logo.src} alt={logo.alt} title={logo.title} className="h-8" />
+                {logo.src ? (
+                  <img src={logo.src} alt={logo.alt} title={logo.title} className="h-8" />
+                ) : null}
               </a>
               <h2 className="text-xl font-semibold">{logo.title}</h2>
             </div>

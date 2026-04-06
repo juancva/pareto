@@ -12,7 +12,6 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <Navbar2
         logo={{
           url: "/",
-          src: "/logo.svg",
           alt: "Blueprint logo",
           title: "Blueprint",
         }}
@@ -32,7 +31,6 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <Footer7
         logo={{
           url: "/",
-          src: "/logo.svg",
           alt: "Blueprint logo",
           title: "Blueprint",
         }}
