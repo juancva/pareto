@@ -1,0 +1,130 @@
+# Fork Guide: Creating a New Project from Blueprint
+
+How to create a new project using this blueprint as a starting point.
+
+## Quick Start (automated)
+
+```bash
+cd ~/code/blueprint
+./scripts/create-project.sh <project-name>
+```
+
+This single command handles everything: copy, cleanup, migration squash, git init, and GitHub repo creation.
+
+**Flags:**
+
+- `--no-github`: skip GitHub repo creation (local only)
+- `--no-squash`: keep all migrations as-is (don't squash to 3)
+
+## Pre-requisites
+
+| Tool           | Check command        | Install                              |
+| -------------- | -------------------- | ------------------------------------ |
+| Docker Desktop | `docker info`        | docker.com                           |
+| Supabase CLI   | `supabase --version` | `brew install supabase/tap/supabase` |
+| GitHub CLI     | `gh auth status`     | `brew install gh`                    |
+| pnpm           | `pnpm --version`     | `npm install -g pnpm`                |
+| jq (optional)  | `jq --version`       | `brew install jq`                    |
+
+## What the Script Does
+
+1. **Copies blueprint** using rsync with exclusions from `.templateignore`
+2. **Cleans blueprint-specific files** (dogfood-output, MEMORY.md, TASK.md)
+3. **Updates project identity** (package.json name, supabase config.toml project_id)
+4. **Squashes migrations** (57 iterative files into 3 clean domain-organized files)
+5. **Initializes git** with a clean commit on main
+6. **Creates GitHub repo** (private) and pushes main + dev branches
+
+## After the Script: Customize
+
+### Must customize (Phase B)
+
+| File                             | What to change                                            |
+| -------------------------------- | --------------------------------------------------------- |
+| `CLAUDE.md`                      | Project name, description, stack (email provider), domain |
+| `package.json`                   | Description (name already set by script)                  |
+| `supabase/config.toml`           | Verify project_id (already set by script)                 |
+| `agent-os/product/mission.md`    | Your project's mission                                    |
+| `agent-os/product/tech-stack.md` | Your actual stack (e.g., Postmark instead of Resend)      |
+| `agent-os/product/roadmap.md`    | Your project's roadmap                                    |
+
+### Do NOT modify
+
+| Path                    | Why                                              |
+| ----------------------- | ------------------------------------------------ |
+| `.claude/rules/`        | Generic enforcement rules, work for all projects |
+| `.claude/settings.json` | Auto-approve permissions, shared across projects |
+| `agent-os/standards/`   | Cross-project coding standards (157 files)       |
+| `components/ui/`        | shadcn/ui primitives (read-only by convention)   |
+
+### Typical customization phases
+
+| Phase | What                                               | Session |
+| ----- | -------------------------------------------------- | ------- |
+| B     | Project identity (CLAUDE.md, agent-os/product/)    | 1       |
+| C     | Email provider (Resend to Postmark/SendGrid/etc.)  | 1       |
+| D     | Domain schema (your project's tables + RLS + seed) | 1-2     |
+| E     | Hosting (Supabase remote + Vercel + domain + DNS)  | 1       |
+
+## Post-Setup Verification
+
+After running the script, verify everything works:
+
+```bash
+cd ~/code/<project-name>
+pnpm install
+supabase start
+supabase db reset        # applies 3 squashed migrations + seed
+npx tsc --noEmit         # TypeScript compiles
+pnpm lint                # ESLint clean
+pnpm vitest run          # tests pass
+pnpm dev                 # app runs on localhost:3000
+```
+
+**Check in browser:**
+
+- Landing page loads at localhost:3000
+- Login page at /login
+- Supabase Studio at localhost:54323 shows all tables
+
+## Manual Fork (if script fails)
+
+If the script doesn't work for your setup, here are the manual steps:
+
+```bash
+# 1. Copy with exclusions
+rsync -a --exclude-from=.templateignore ~/code/blueprint/ ~/code/<project-name>/
+
+# 2. Clean blueprint content
+cd ~/code/<project-name>
+rm -rf dogfood-output
+: > MEMORY.md
+: > TASK.md
+
+# 3. Update identity
+# Edit package.json name, supabase/config.toml project_id
+
+# 4. Squash migrations (optional, see script source for details)
+# Or use --no-squash to keep all 57 migrations
+
+# 5. Init git
+git init -b main
+git add .
+git commit -m "chore: initial setup from blueprint"
+
+# 6. GitHub (optional)
+gh repo create <project-name> --private --source=. --push
+git checkout -b dev
+git push -u origin dev
+```
+
+## .templateignore
+
+The `.templateignore` file in the blueprint root lists paths excluded during fork. Edit it when you add new blueprint-specific content that shouldn't leak into forks.
+
+Current exclusions:
+
+- `.git`, `node_modules`, `.next`, `.turbo` (build/cache)
+- `.env.local` (secrets)
+- `.claude/settings.local.json`, `.claude/agent-memory`, `.claude/worktrees` (machine-specific)
+- `dogfood-output`, `MEMORY.md`, `TASK.md`, `AGENTS.md` (blueprint-specific content)

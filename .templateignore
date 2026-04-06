@@ -1,0 +1,31 @@
+# Files excluded when forking this blueprint into a new project.
+# Read by scripts/create-project.sh (rsync --exclude-from).
+# One path per line. Supports glob patterns.
+
+# Git history (new project starts fresh)
+.git
+
+# Build artifacts and caches
+node_modules
+.next
+.turbo
+
+# Environment secrets (never copy between projects)
+.env.local
+
+# Supabase local state
+supabase/.temp
+
+# Machine-specific Claude Code config
+.claude/settings.local.json
+.claude/agent-memory
+.claude/worktrees
+
+# Blueprint-specific content (not part of the template)
+dogfood-output
+MEMORY.md
+TASK.md
+AGENTS.md
+
+# Hookify local files (machine-specific)
+.claude/hookify.*.local.md
