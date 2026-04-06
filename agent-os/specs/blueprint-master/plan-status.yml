@@ -834,11 +834,107 @@ phases:
   # IDs siguen secuencia numerica (20-31). plan_ref apunta al ID en plan.md para que
   # execute-plan pueda cruzar con los task_ids (ej: "5A-3") del archivo plan.md.
 
-  # === Phase 20: Mobile / React Native Migration ===
+  # === Phase 20: Landing Page ===
   - id: "20"
-    title: "Phase 20: Mobile / React Native Migration"
+    title: "Phase 20: Landing Page"
+    status: pending-design
+    note: |
+      Marketing landing page for the boilerplate template. Needs design research before planning.
+      Key decisions to make during Phase 9-style research:
+        - Block library source (shadcnblocks hero/pricing/features/CTA/testimonials/FAQ vs custom)
+        - Page sections: Hero, Features, Pricing (optional), CTA, Footer
+        - Dark mode support from day one
+        - SEO: semantic HTML, OG tags, JSON-LD, sitemap
+        - Auth CTAs wired to /login and /sign-up
+      Forks replace copy and branding; layout stays. This is the first screen visitors see.
+    tasks:
+      "20A":
+        title: "Design Research + Mockup (Landing Page)"
+        status: not-started
+        agent: ui-builder
+        description: "Run /find-ui-components for marketing blocks. Present mockup with block sources. Get approval before building. Include Header and Footer in mockup."
+      "20B":
+        title: "LandingHeader component"
+        status: not-started
+        agent: ui-builder
+        depends_on: ["20A"]
+        description: "Reusable marketing header: logo + nav links + CTA button (Login/Sign Up). Sticky, transparent-to-solid on scroll. Mobile hamburger menu. Separate from app AppSidebar."
+      "20C":
+        title: "LandingFooter component"
+        status: not-started
+        agent: ui-builder
+        depends_on: ["20A"]
+        description: "Reusable marketing footer: logo, nav columns (Product, Company, Legal), social icons, copyright. Links to /privacy and /terms."
+      "20D":
+        title: "Implement Landing Page sections"
+        status: not-started
+        agent: ui-builder
+        depends_on: ["20B", "20C"]
+        description: "Build approved sections using platform blocks first: Hero, Features, Pricing (optional), CTA. Uses LandingHeader + LandingFooter. Semantic tokens, dark mode, mobile-first."
+      "20E":
+        title: "SEO + metadata"
+        status: not-started
+        agent: nextjs-specialist
+        depends_on: ["20D"]
+        description: "Title, meta description, OG tags, JSON-LD (SoftwareApplication schema), canonical URL, robots.txt, sitemap."
+      "20F":
+        title: "Tests + visual QA"
+        status: not-started
+        agent: test-writer
+        depends_on: ["20E"]
+        description: "Run /visual-qa at 3 viewports. /seo-review. Unit tests for any landing page logic."
+
+  # === Phase 21: Legal Pages Editor (Admin Portal) ===
+  - id: "21"
+    title: "Phase 21: Legal Pages Editor (Admin Portal)"
+    status: pending-design
+    note: |
+      Allow admins to edit Privacy Policy and Terms of Service directly from the admin portal
+      using a Tiptap rich text editor. Content stored in DB (app_settings or dedicated table).
+      Phase 17 shipped static legal pages at /privacy and /terms — this phase makes them dynamic.
+      Key decisions to make:
+        - New tab in Admin Settings (Legal) or dedicated /admin/legal route?
+        - Storage: JSONB in app_settings or separate legal_pages table?
+        - Tiptap toolbar: headings, bold, italic, links, lists (basic set, no image upload needed)
+        - Public pages /privacy and /terms fetch from DB instead of static MDX
+        - Version history (nice-to-have): keep last N versions, revert capability
+      Depends on Phase 24 (Data I/O) which also uses Tiptap — coordinate Tiptap install.
+    tasks:
+      "21A":
+        title: "Design Research + Mockup (Legal Editor)"
+        status: not-started
+        agent: ui-builder
+        description: "Decide tab vs route, storage schema, Tiptap toolbar scope. Present mockup."
+      "21B":
+        title: "DB migration: legal_pages table or app_settings extension"
+        status: not-started
+        agent: migrator
+        depends_on: ["21A"]
+        description: "Migration for legal content storage. RLS: only admin/owner can write, public can read."
+      "21C":
+        title: "Admin Legal Editor UI"
+        status: not-started
+        agent: ui-builder
+        depends_on: ["21A", "21B"]
+        description: "Tiptap editor in admin portal. Install Tiptap if not already (coordinate with Phase 24). Save + Publish flow."
+      "21D":
+        title: "Dynamic /privacy and /terms pages"
+        status: not-started
+        agent: nextjs-specialist
+        depends_on: ["21C"]
+        description: "Refactor /privacy and /terms to fetch content from DB via RPC. Static fallback if DB empty."
+      "21E":
+        title: "Tests"
+        status: not-started
+        agent: test-writer
+        depends_on: ["21D"]
+        description: "Unit tests for legal content RPC. E2E: admin edits, public page updates."
+
+  # === Phase 22: Mobile / React Native Migration ===
+  - id: "22"
+    title: "Phase 22: Mobile / React Native Migration"
     status: not-started
-    note: "Turborepo monorepo + Expo SDK 53. Migrar a apps/web/, crear apps/mobile/, packages/*. Todas las fases Band B (21+) se construyen mobile-aware."
+    note: "Turborepo monorepo + Expo SDK 53. Migrar a apps/web/, crear apps/mobile/, packages/*. Todas las fases Band B (22+) se construyen mobile-aware."
     tasks:
       "20A":
         title: "Turborepo + Monorepo Structure"
@@ -877,9 +973,9 @@ phases:
         description: "Tests para packages compartidos. Verificar que apps/web sigue pasando pnpm test:critical."
 
   # 5A-1 (File Uploads) y 5A-2 (Image Opt) ya hechos como Phase 14.
-  - id: "21"
+  - id: "23"
     plan_ref: "5A"
-    title: "Phase 21: Content Management (remaining)"
+    title: "Phase 23: Content Management (remaining)"
     status: not-started
     note: "5A-1 (File Uploads) y 5A-2 (Image Opt) completados como Phase 14. Pendiente: Search FTS + tests."
     tasks:
@@ -895,9 +991,9 @@ phases:
         depends_on: ["5A-3"]
         description: "Unit + E2E tests para storage y search."
 
-  - id: "22"
+  - id: "24"
     plan_ref: "5C"
-    title: "Phase 22: Data I/O"
+    title: "Phase 24: Data I/O"
     status: not-started
     note: "CSV Export, CSV Import, Rich Text Editor (Tiptap), tests."
     tasks:
@@ -923,9 +1019,9 @@ phases:
         depends_on: ["5C-1", "5C-2", "5C-3"]
         description: "Unit + E2E tests para export, import, y editor."
 
-  - id: "23"
+  - id: "25"
     plan_ref: "6A"
-    title: "Phase 23: Platform Infrastructure"
+    title: "Phase 25: Platform Infrastructure"
     status: not-started
     note: "Invitations, pg_cron, webhooks, dynamic nav, developer setup, CI/CD."
     tasks:
@@ -967,9 +1063,9 @@ phases:
         description: "GitHub Actions pipeline con lint, test, build, deploy stages."
 
   # 6B-1 (Apple), 6B-2 (Magic Link), 6B-3 (GitHub) ya hechos como Phase 13.
-  - id: "24"
+  - id: "26"
     plan_ref: "6B"
-    title: "Phase 24: Auth Extensions (remaining)"
+    title: "Phase 26: Auth Extensions (remaining)"
     status: not-started
     note: "6B-1, 6B-2, 6B-3 completados como Phase 13. Pendiente: Impersonation, Session Deactivation, Tests."
     tasks:
@@ -990,9 +1086,9 @@ phases:
         depends_on: ["6B-4", "6B-5"]
         description: "Unit + E2E tests para impersonation y session deactivation."
 
-  - id: "25"
+  - id: "27"
     plan_ref: "6C"
-    title: "Phase 25: Communication Features"
+    title: "Phase 27: Communication Features"
     status: not-started
     note: "Chat (Realtime), comments/threads, i18n."
     tasks:
@@ -1018,9 +1114,9 @@ phases:
         depends_on: ["6C-1", "6C-2", "6C-3"]
         description: "Unit + E2E tests para chat y comments."
 
-  - id: "26"
+  - id: "28"
     plan_ref: "6D"
-    title: "Phase 26: UI Library + Widgets"
+    title: "Phase 28: UI Library + Widgets"
     status: not-started
     note: "Marketing blocks, dashboard widgets, calendar, form builder, DnD, reviews, address autocomplete."
     tasks:
@@ -1060,9 +1156,9 @@ phases:
         agent: builder
         description: "Address input con Google Places o Mapbox; geolocation fallback."
 
-  - id: "27"
+  - id: "29"
     plan_ref: "6E"
-    title: "Phase 27: Integrations"
+    title: "Phase 29: Integrations"
     status: not-started
     note: "API Keys management, SMS add-on guide."
     tasks:
@@ -1077,9 +1173,9 @@ phases:
         agent: doc-manager
         description: "Guia de documentacion para agregar Twilio/Vonage SMS a un fork."
 
-  - id: "28"
+  - id: "30"
     plan_ref: "6F"
-    title: "Phase 28: E2E Testing"
+    title: "Phase 30: E2E Testing"
     status: not-started
     note: "agent-browser critical flows + Playwright CI."
     tasks:
@@ -1095,9 +1191,9 @@ phases:
         depends_on: ["6F-1"]
         description: "Playwright cross-browser; CI step agregado."
 
-  - id: "29"
+  - id: "31"
     plan_ref: "7A"
-    title: "Phase 29: Stripe + Payments"
+    title: "Phase 31: Stripe + Payments"
     status: not-started
     note: "Stripe Checkout, subscriptions, webhooks, customer portal."
     tasks:
@@ -1113,9 +1209,9 @@ phases:
         depends_on: ["7A-1"]
         description: "Unit + E2E tests con eventos webhook mockeados."
 
-  - id: "30"
+  - id: "32"
     plan_ref: "7B"
-    title: "Phase 30: AI Features"
+    title: "Phase 32: AI Features"
     status: not-started
     note: "Vercel AI SDK + OpenRouter streaming chat."
     tasks:
@@ -1131,9 +1227,9 @@ phases:
         depends_on: ["7B-1"]
         description: "Unit tests para AI route."
 
-  - id: "31"
+  - id: "33"
     plan_ref: "8C"
-    title: "Phase 31: AI-Assisted Testing"
+    title: "Phase 33: AI-Assisted Testing"
     status: not-started
     note: "TestSprite autonomous regression."
     tasks:
