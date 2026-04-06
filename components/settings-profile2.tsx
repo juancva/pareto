@@ -41,7 +41,7 @@ const SettingsProfile2 = ({
     name: "Jordan Chen",
     email: "jordan.chen@email.com",
     username: "jordanchen",
-    avatar: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/avatar/avatar3.jpg",
+    avatar: "",
     bio: "Full-stack developer passionate about building products that make a difference. Open source contributor and occasional tech blogger.",
     jobTitle: "Senior Software Engineer",
     company: "Acme Inc",

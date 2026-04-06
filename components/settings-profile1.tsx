@@ -44,7 +44,7 @@ const SettingsProfile1 = ({
     name: "Alex Morgan",
     email: "alex.morgan@email.com",
     username: "alexmorgan",
-    avatar: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/avatar/avatar8.jpg",
+    avatar: "",
     bio: "Product designer with 8+ years of experience crafting intuitive digital experiences. Currently focused on design systems and accessibility.",
   },
   className,

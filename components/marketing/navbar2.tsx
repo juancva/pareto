@@ -229,7 +229,6 @@ const Navbar2 = ({
                           width={32}
                           height={32}
                           className="max-h-8 w-auto"
-                          priority
                         />
                       ) : null}
                       <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
