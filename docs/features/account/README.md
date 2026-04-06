@@ -17,12 +17,12 @@ The account page lives at `/portal/account` and renders `AccountTabs` — a clie
 
 ## Tab structure
 
-| Tab           | Status      | Components                                        | Content                                         |
-| ------------- | ----------- | ------------------------------------------------- | ----------------------------------------------- |
-| Profile       | Implemented | `ProfileForm`, `DangerZone`                       | Personal information section + Danger Zone card |
-| Security      | Implemented | `PasswordForm`, `EmailChangeForm`, `SessionsList` | Password, email change, session management      |
-| Notifications | Stub        | `NotificationsTab`                                | Not yet implemented                             |
-| Files         | Stub        | `FilesTab`                                        | Not yet implemented                             |
+| Tab           | Status      | Components                                        | Content                                                                                  |
+| ------------- | ----------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Profile       | Implemented | `ProfileForm`, `DangerZone`                       | Personal information section + Danger Zone card                                          |
+| Security      | Implemented | `PasswordForm`, `EmailChangeForm`, `SessionsList` | Password, email change, session management                                               |
+| Notifications | Implemented | `NotificationsTab`                                | 3-category Switch UI (Activity, Updates, Account). DB persistence is a fork enhancement. |
+| Files         | Stub        | `FilesTab`                                        | Not yet implemented                                                                      |
 
 ## Layout pattern
 
@@ -36,7 +36,7 @@ The Danger Zone sits inside a `<Card className="border-destructive">` with `Card
 
 ## What is NOT implemented
 
-- **Notifications tab:** `NotificationsTab` renders a stub.
+- **Notifications tab DB persistence:** `NotificationsTab` renders a complete Switch-based preference UI but preferences are not persisted to the DB. Fork enhancement: create a `notification_preferences` table, RPC, and wire switches via `useMutation`.
 - **Files tab:** `FilesTab` renders a stub.
 - **2FA:** No TOTP or backup-codes flow implemented.
 - **Account deactivation backend:** The dialog UI exists in `DangerZone` but the RPC call (`deactivate_my_account`) is stubbed with a TODO (task 1C-2).

@@ -12,6 +12,8 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- **Account Notifications tab (shadcnblocks):** `NotificationsTab` (`components/account/notifications-tab.tsx`) replaced the empty state placeholder with a 3-category Switch-based notification preferences UI (Activity, Updates, Account — 6 items total). Sourced from shadcnblocks `settings-notifications3` block. Defaults are hardcoded; fork enhancement: wire switches to user DB preferences. `AccountTabs` wraps the tab in a Card for consistency with Profile and Security tabs. 3 shadcnblocks reference blocks registered: `settings-profile1.tsx`, `settings-profile2.tsx`, `settings-notifications3.tsx`.
+
 - **Account deactivation UX (self-service):** `DangerZone` component moved to Account > Security tab and wired to `deactivate_my_account()` RPC. On success, session is signed out and user is redirected.
 - **Login blocking screen:** `LoginForm` now detects `?reason=deactivated` (and any future blocking reason) and replaces the form with a full blocking state screen showing a support email. Magic link option is hidden via `LoginToggle` when a blocking reason is active.
 - **`lib/auth/login-reasons.ts`** (NEW): SSoT module for login blocking states. Exports `BLOCKING_REASONS` string union and `REASON_MESSAGES` map (title + description per reason). Single place to add new blocking reasons.
