@@ -121,7 +121,17 @@ export function AccountTabs({
       </TabsContent>
 
       <TabsContent value="notifications">
-        <NotificationsTab />
+        <Card>
+          <CardHeader>
+            <CardTitle>Notification preferences</CardTitle>
+            <CardDescription>
+              Manage how you receive notifications across different areas.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <NotificationsTab />
+          </CardContent>
+        </Card>
       </TabsContent>
     </Tabs>
   );
