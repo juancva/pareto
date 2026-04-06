@@ -42,11 +42,13 @@ If {email} is associated with an account, you'll receive a password reset link.
 Follow the link in the email to set a new password.
 ```
 
-**CardDescription (secondary hint):**
+**Spam hint (inline, end of body paragraph):**
 
 ```
 Check your spam folder if it doesn't arrive.
 ```
+
+This is appended to the end of the main `<p>` body, not in a separate CardDescription. Keeps the success card clean with one text block.
 
 **Code path:** `components/forgot-password-form.tsx` — `success` state block.
 
