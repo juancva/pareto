@@ -16,7 +16,10 @@ const PUBLIC_ROUTES = [
   "/legal",
 ];
 
+const PUBLIC_FILES = ["/robots.txt", "/sitemap.xml"];
+
 function isPublicRoute(pathname: string): boolean {
+  if (PUBLIC_FILES.includes(pathname)) return true;
   return PUBLIC_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 }
 
