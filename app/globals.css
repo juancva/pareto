@@ -6,6 +6,32 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Tailwind v4: the default `container` utility no longer auto-centers or auto-pads.
+   Restore v3 behavior so navbars, heroes, and marketing sections sit centered
+   inside the viewport instead of being glued to the left edge. */
+@utility container {
+  margin-inline: auto;
+  padding-inline: 1rem;
+  width: 100%;
+  @media (min-width: 640px) {
+    max-width: 640px;
+    padding-inline: 1.5rem;
+  }
+  @media (min-width: 768px) {
+    max-width: 768px;
+  }
+  @media (min-width: 1024px) {
+    max-width: 1024px;
+    padding-inline: 2rem;
+  }
+  @media (min-width: 1280px) {
+    max-width: 1280px;
+  }
+  @media (min-width: 1536px) {
+    max-width: 1536px;
+  }
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);

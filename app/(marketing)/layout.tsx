@@ -16,7 +16,7 @@ import {
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
+    <div className="flex min-h-svh flex-col">
       <Navbar2
         logo={MARKETING_LOGO}
         menu={MARKETING_PRIMARY_NAV.map((item) => ({ ...item }))}
@@ -27,7 +27,9 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         }
         trailing={<ThemeSwitcher />}
       />
-      <main id="main-content">{children}</main>
+      <main id="main-content" className="flex-1">
+        {children}
+      </main>
       <Footer7
         logo={MARKETING_LOGO}
         description={MARKETING_DESCRIPTION}
@@ -38,6 +40,6 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         copyright={`\u00a9 ${MARKETING_COPYRIGHT_YEAR} Blueprint. All rights reserved.`}
         legalLinks={MARKETING_LEGAL_LINKS.map((link) => ({ ...link }))}
       />
-    </>
+    </div>
   );
 }
