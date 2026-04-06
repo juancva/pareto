@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { FileText } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { HtmlRenderer } from "@/components/html-renderer";
 
@@ -58,9 +59,15 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
     return (
       <>
         <h1>{SLUG_META[slug].title}</h1>
-        <p className="text-muted-foreground">
-          This page has not been published yet. Please check back later.
-        </p>
+        <div className="border-border bg-muted/30 mt-6 flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-16 text-center">
+          <div className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
+            <FileText className="size-6" aria-hidden="true" />
+          </div>
+          <p className="text-foreground text-sm font-medium">Not published yet</p>
+          <p className="text-muted-foreground max-w-sm text-sm">
+            This page has not been published yet. Please check back later.
+          </p>
+        </div>
       </>
     );
   }

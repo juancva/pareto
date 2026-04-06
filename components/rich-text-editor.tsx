@@ -30,6 +30,7 @@ type RichTextEditorProps = {
   editable?: boolean;
   placeholder?: string;
   className?: string;
+  editorContentClassName?: string;
 };
 
 export function RichTextEditor({
@@ -38,6 +39,7 @@ export function RichTextEditor({
   editable = true,
   placeholder,
   className,
+  editorContentClassName = "min-h-64 p-4",
 }: RichTextEditorProps) {
   return (
     <MinimalTiptapEditor
@@ -51,6 +53,7 @@ export function RichTextEditor({
       editable={editable}
       placeholder={placeholder}
       className={className}
+      editorContentClassName={editorContentClassName}
     />
   );
 }
