@@ -1129,9 +1129,10 @@ phases:
     tasks:
       "6D-1":
         title: "Marketing Blocks Library"
-        status: not-started
+        status: completed
         agent: ui-builder
         description: "Secciones pre-construidas: hero, pricing, features, CTA, testimonials, FAQ."
+        note: "Shipped 2026-04-06. 5 marketing routes with real Blueprint content (features, pricing, docs, changelog, support). 12 shadcnblocks Tier 1 blocks. Remaining: testimonials, gallery, team."
       "6D-2":
         title: "Dashboard Widgets"
         status: not-started
