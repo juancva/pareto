@@ -232,6 +232,8 @@ global:
     description: "HTTP security headers (HSTS, CSP, X-Frame-Options, Permissions-Policy) on every response"
   server-actions-security:
     description: "3 mandatory checks (auth + validation + authorization), getUser() vs getClaims(), CSRF"
+  staff-grade-pareto:
+    description: "Canonical quality bar: Staff Engineer-level floor with Pareto effort. 4 pillars (performance, security, modularity, scalability), staff-grade vs enterprise vs junior decision criteria, when reviewers and builder should invoke it"
   tailwind-conventions:
     description: "Utility-first, shadcn as component library, cn() for class merging"
   test-data-management:

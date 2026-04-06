@@ -29,6 +29,22 @@ AI tools: use the `verification` paths in frontmatter to programmatically verify
 
 ---
 
+## Quality Bar: Staff-grade Pareto
+
+Blueprint is built to a single, explicit quality bar: **Staff-grade Pareto**.
+
+- **Staff-grade** = the level of an experienced Staff Engineer (the senior+ individual contributor ceiling in US tech, just below engineering management). Code is performant, secure, modular, and scalable by default. No weak solutions, no slop.
+- **Pareto** = cover 80% of real-world app needs with 20% of the effort. Lean scope, opinionated defaults, no enterprise ceremony.
+- **Never enterprise** (no over-engineering, no premature abstractions, no ceremony for its own sake).
+- **Never junior** (no copy-paste, no insecure defaults, no "good enough" workarounds).
+- **The floor is excellent, not the ceiling.** The minimum acceptable quality is already high; everything you fork inherits that floor.
+
+**En espanol:** calidad nivel Staff Engineer (el techo individual senior+ en la industria tech US, antes de management) aplicada con esfuerzo Pareto: cubrir el 80% de los casos con el 20% del esfuerzo, pero ese 20% es excelente. Nunca enterprise, nunca junior. El piso ya es excelente, no es el techo. Cuando forkeas Blueprint heredas ese piso por defecto.
+
+Every capability listed below is held to this bar. If a feature could not meet it, it is not in the template.
+
+---
+
 ## How to read this document
 
 Sections **1–25** below are ordered by **product value** (what the template delivers), not by priority or by stack layer.
@@ -249,8 +265,10 @@ Ships with a real landing page, not a placeholder.
 - **`(marketing)` route group:** `app/(marketing)/layout.tsx` + `app/(marketing)/page.tsx`. Public, no auth, no sidebar. Completely separate from the authenticated app shell.
 - **Three shadcnblocks components installed:** `Navbar2` (responsive nav with desktop NavigationMenu dropdowns and mobile Sheet menu), `Hero10` (headline + subheading + dual CTA + hero image), `Footer7` (multi-column link groups + social icons via `react-icons ^5.6.0` + copyright).
 - **Two new shadcn/ui primitives added:** `Accordion` (used by Navbar2 mobile FAQ-style nav) and `NavigationMenu` (used by Navbar2 desktop dropdowns).
-- **Fork path:** replace or extend `Navbar2`, `Hero10`, `Footer7` in `components/marketing/` with your brand. The layout stays; only the components change.
-- Files: `app/(marketing)/`, `components/marketing/`, `components/ui/accordion.tsx`, `components/ui/navigation-menu.tsx`
+- **`lib/marketing/site-config.ts`:** SSoT for all marketing content — nav links, footer sections, social links, legal links, copyright text. All three components read from this file; no hardcoded strings in the blocks. Forks edit one file to customize copy without touching component internals.
+- **Self-hosted brand logos:** shadcn, Vercel, Supabase, Tailwind, and Blueprint wordmarks live in `public/marketing/logos/`. Background pattern SVG in `public/marketing/patterns/`. Served via `next/image` with no CDN dependency; simplifies CSP (`imgSrc` no longer needs a third-party CDN origin).
+- **Fork path:** replace or extend `Navbar2`, `Hero10`, `Footer7` in `components/marketing/` with your brand. Update `site-config.ts` for copy. The layout stays; only the components change.
+- Files: `app/(marketing)/`, `components/marketing/`, `lib/marketing/site-config.ts`, `public/marketing/`, `components/ui/accordion.tsx`, `components/ui/navigation-menu.tsx`
 
 ## 12. Testing Foundation
 

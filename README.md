@@ -4,6 +4,10 @@
 
 Blueprint is a Next.js + Supabase starter template built for teams and solo developers who don't want to spend weeks rebuilding auth, roles, logging, and database patterns from scratch. Fork it, add your business logic, ship your product.
 
+**Quality bar: Staff-grade Pareto.** Every pattern in this template is built to a single, explicit standard: Staff Engineer-level quality (the senior+ individual contributor ceiling in US tech, just below engineering management) applied with Pareto discipline. Cover 80% of cases with 20% of effort, but make that 20% excellent. Performant, secure, modular, scalable. Never enterprise (no ceremony, no over-engineering). Never junior (no slop, no insecure defaults). The floor is excellent, not the ceiling. When you fork Blueprint, you inherit that floor.
+
+_En espanol: calidad nivel Staff Engineer aplicada con esfuerzo Pareto. El piso ya es excelente. Cuando forkeas Blueprint, lo heredas por defecto._
+
 ## The Problem
 
 Every new project starts the same way: set up authentication, create user profiles, add role-based access, configure error tracking, build an account page, write database triggers, set up a design system. By the time all of that works, you've spent weeks on infrastructure instead of your actual product.

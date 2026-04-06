@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-04-05 (marketing landing page: shadcnblocks Navbar2 + Hero10 + Footer7; Resend SMTP activated)
+> Last updated: 2026-04-06 (marketing landing page: shadcnblocks Navbar2 + Hero10 + Footer7, site-config.ts SSoT, self-hosted logos, CSP hardening; Resend SMTP activated)
 
 ## What This App Does
 

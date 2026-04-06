@@ -12,6 +12,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- **Marketing landing page (`(marketing)` route group):** `app/(marketing)/layout.tsx` (Navbar2 + Footer7 wrapper, no auth), `app/(marketing)/page.tsx` (Hero10 + OG/canonical metadata). Deleted the previous root `app/page.tsx` redirect. Three shadcnblocks blocks: `Navbar2` (desktop NavigationMenu dropdowns, mobile Sheet with SheetClose + `aria-label`, 44px touch targets), `Hero10` (headline, dual CTAs, hero image via `next/image`), `Footer7` (logo, social icons via `react-icons`, column link groups, legal links). `lib/marketing/site-config.ts` — SSoT for all marketing content (nav links, footer sections, social links, legal links, copyright text); components consume from here, no hardcoded strings.
+- **Self-hosted marketing assets:** brand logos (shadcn, Vercel, Supabase, Tailwind, Blueprint) and background pattern moved to `public/marketing/`. Removed `deifkwefumgah.cloudfront.net` from `next.config.ts` CSP `imgSrc` (CDN no longer needed). `next/image` serves all assets directly from the app.
+- **CSP hardening:** CDN entry removed from `imgSrc` after self-hosting logos. CSP surface area reduced; fewer third-party origins in the allowlist.
+
 - **Admin-editable legal pages (Settings > Legal tab):** `LegalPageEditor` component with rich text editor (Minimal Tiptap), preview dialog, and publish toggle. Content stored in `legal_pages` table with `get_legal_page`, `get_all_legal_pages`, and `upsert_legal_page` RPCs.
 - **Public `/legal/terms` and `/legal/privacy` with DB-driven content:** pages now render published content from `legal_pages` table; fall back to placeholder when no published content exists.
 - **`RichTextEditor` reusable component:** wrapper around Minimal Tiptap with dynamic import (`ssr: false`), toolbar, and controlled `content`/`onChange` API. Ready for reuse in blog posts, help articles, or email previews.
@@ -32,6 +36,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 - **`deactivate_my_account` RLS silent failure** (migration `20260405221214`): added `IF NOT FOUND` guard after UPDATE so a blocked RLS operation raises P0002 instead of silently succeeding. Also revoked `EXECUTE` on `is_last_active_admin` from `authenticated` role (SECURITY DEFINER callers run as owner and don't need the grant; the previous grant allowed any user to probe org admin structure).
 - **Sidebar scroll (BUG-001):** sidebar now stays fixed while only the main content area scrolls. SidebarProvider constrained to `h-svh overflow-hidden`, main content gets `overflow-y-auto`. `scrollToTop()` updated to target `#main-content` instead of `[data-sidebar-inset]`.
+- **`Navbar2` mobile Sheet trailing slot touch target (WCAG 2.5.8):** wrapped the trailing slot `div` in a `min-h-11` container so the mobile sheet close area meets the 44px minimum touch target requirement.
 
 ### Added
 

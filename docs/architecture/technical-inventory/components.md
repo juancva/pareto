@@ -177,11 +177,11 @@ Components that make up the authenticated app shell (sidebar layout). Live in `c
 
 Installed shadcnblocks blocks used directly in the `(marketing)` route group. These are the public-facing landing page components shipped with the boilerplate. Forks customize or replace these with their own brand.
 
-| Component | File                               | Source Block | Purpose                                                                                                                                          |
-| --------- | ---------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Navbar2   | `components/marketing/navbar2.tsx` | `navbar2`    | Responsive marketing nav: logo, desktop NavigationMenu dropdowns, mobile Sheet menu, CTA button. Uses `NavigationMenu` + `Accordion` primitives. |
-| Hero10    | `components/marketing/hero10.tsx`  | `hero10`     | Marketing hero section with headline, subheading, dual CTA buttons, and hero image.                                                              |
-| Footer7   | `components/marketing/footer7.tsx` | `footer7`    | Marketing footer with column link groups, social icons (react-icons), copyright line.                                                            |
+| Component | File                               | Source Block | Purpose                                                                                                                                                                                                                                   |
+| --------- | ---------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Navbar2   | `components/marketing/navbar2.tsx` | `navbar2`    | Responsive marketing nav: logo, desktop NavigationMenu dropdowns, mobile Sheet menu, CTA button. Uses `NavigationMenu` + `Accordion` primitives. Mobile Sheet trailing slot wrapped in `min-h-11` for WCAG 2.5.8 touch target compliance. |
+| Hero10    | `components/marketing/hero10.tsx`  | `hero10`     | Marketing hero section with headline, subheading, dual CTA buttons, and hero image.                                                                                                                                                       |
+| Footer7   | `components/marketing/footer7.tsx` | `footer7`    | Marketing footer with column link groups, social icons (react-icons), copyright line.                                                                                                                                                     |
 
 ## shadcnblocks Reference Blocks
 
