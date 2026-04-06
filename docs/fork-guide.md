@@ -62,9 +62,32 @@ This single command handles everything: copy, cleanup, migration squash, git ini
 | Phase | What                                               | Session |
 | ----- | -------------------------------------------------- | ------- |
 | B     | Project identity (CLAUDE.md, agent-os/product/)    | 1       |
-| C     | Email provider (Resend to Postmark/SendGrid/etc.)  | 1       |
+| C     | Email provider (Resend SMTP for auth emails)       | 1       |
 | D     | Domain schema (your project's tables + RLS + seed) | 1-2     |
 | E     | Hosting (Supabase remote + Vercel + domain + DNS)  | 1       |
+
+#### Phase C: Email provider setup
+
+Blueprint ships with Resend SMTP pre-configured in `supabase/config.toml`. Auth emails (signup confirmation, password reset, magic link) go through this SMTP by default.
+
+**If keeping Resend (recommended):**
+
+1. Run `/resend-setup` — asks for your domain and Resend API key, adds `mail.<domain>` via the Resend API, configures DNS records automatically (Vercel CLI) or shows a table for manual entry, and verifies the domain.
+2. Add to `.env.local`:
+   ```
+   RESEND_API_KEY=re_xxxxxxxxxxxx
+   ```
+3. Update `supabase/config.toml` `[auth.email.smtp]`: set `admin_email` and `sender_name` for your project.
+4. Update `CLAUDE.md` and `agent-os/product/tech-stack.md` to reflect your domain.
+
+**If switching providers (Postmark, SendGrid, etc.):**
+
+1. Replace `[auth.email.smtp]` in `supabase/config.toml` with your provider's SMTP credentials.
+2. Add the provider's API key or SMTP password to `.env.local`.
+3. Update `CLAUDE.md` `## PM Tool` and `tech-stack.md` to name your provider.
+4. In Supabase Dashboard (prod): Settings > Authentication > SMTP Settings — configure same values.
+
+Full SOP: `docs/operations-sop/email-resend-setup.md`.
 
 ## Post-Setup Verification
 

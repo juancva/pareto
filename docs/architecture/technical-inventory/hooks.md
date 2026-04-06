@@ -57,6 +57,19 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 | `useReactivateUser()`         | mutation | `reactivate_user`      | Admin reactivates a deactivated user; fires `logAdminAction` audit log; invalidates admin users cache                                                                                                                                                                                                    | `lib/hooks/use-admin-users.ts`      |
 | `useAdminAuditLogs(filters?)` | query    | `get_admin_audit_logs` | Fetches cursor-paginated audit log entries for platform admins; accepts user_id, action, entity_type, date_from, date_to, and cursor filters; maps flat RPC envelope `{data, has_more, next_cursor}` to camelCase `AuditLogsResponse` (`data`, `hasMore`, `nextCursor`); `CACHE_TIERS.STABLE` stale time | `lib/hooks/use-admin-audit-logs.ts` |
 
+## Legal Hooks
+
+| Hook                   | Type     | Calls                 | Description                                                                                                                            | File                           |
+| ---------------------- | -------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `useLegalPages()`      | query    | `get_all_legal_pages` | Fetches all legal pages; used by admin Legal tab to list editable pages; `CACHE_TIERS.STABLE` stale time                               | `lib/hooks/use-legal-pages.ts` |
+| `useUpsertLegalPage()` | mutation | `upsert_legal_page`   | Creates or updates a legal page (title, content, is_published); invalidates legal pages cache on success; admin-only (enforced by RPC) | `lib/hooks/use-legal-pages.ts` |
+
+### Query Key Factory
+
+| Factory     | File                           | Keys                                      |
+| ----------- | ------------------------------ | ----------------------------------------- |
+| `legalKeys` | `lib/hooks/use-legal-pages.ts` | `['legal-pages']`, `['legal-page', slug]` |
+
 ## UI / Layout Hooks
 
 | Hook                                  | Type    | Description                                                                                                                                                                                                                                                                                                                                                    | File                                   |

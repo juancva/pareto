@@ -61,6 +61,7 @@ Four client variants for different execution contexts. See `agent-os/standards/s
 | `formatDateTime(date, options?)`                                                        | `lib/utils/format-date.ts`           | Formats a Date, ISO string, or Unix timestamp to a locale date-time string (e.g. "Apr 4, 2026, 2:30 PM") via `Intl.DateTimeFormat`.                                                                                                                                                                                                             |
 | `sanitizeSearchQuery(raw)`                                                              | `lib/utils/sanitize.ts`              | Trims and escapes SQL LIKE special characters (`%`, `_`, `\`) so the string is safe to pass to `LIKE`/`ILIKE`. Returns empty string for blank input.                                                                                                                                                                                            |
 | `sanitizeFilename(raw, maxLength?)`                                                     | `lib/utils/sanitize.ts`              | URL-decodes, strips control characters and path separators, normalizes whitespace, and truncates to `maxLength` (default 255). Safe to persist or surface as a user-facing filename.                                                                                                                                                            |
+| `sanitizeHtml(html)`                                                                    | `lib/sanitize-html.ts`               | Sanitizes HTML via `isomorphic-dompurify`. Strips dangerous tags (script, iframe, object, embed) and attributes (onclick, onerror, javascript: URIs). Used by `HtmlRenderer` and legal page storage. `jsdom@25.0.1` pnpm override for Vercel ESM compatibility.                                                                                 |
 
 ## App Config
 
@@ -75,10 +76,11 @@ Central configuration toggles for fork customization. Import from here — never
 
 Reusable Zod schema helpers for common string validation patterns. Import into feature schemas rather than duplicating refinements.
 
-| Export                | File                                  | Description                                                                                                                                            |
-| --------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `trimmedString(min?)` | `lib/validation/string-validation.ts` | Zod string that trims whitespace before validation. Accepts optional minimum length (default 1). Used for name fields that must not be all-whitespace. |
-| `nonWhitespaceString` | `lib/validation/string-validation.ts` | Zod string refinement that rejects strings containing only whitespace. Companion to `trimmedString` for required field enforcement.                    |
+| Export                  | File                                  | Description                                                                                                                                            |
+| ----------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `trimmedString(min?)`   | `lib/validation/string-validation.ts` | Zod string that trims whitespace before validation. Accepts optional minimum length (default 1). Used for name fields that must not be all-whitespace. |
+| `nonWhitespaceString`   | `lib/validation/string-validation.ts` | Zod string refinement that rejects strings containing only whitespace. Companion to `trimmedString` for required field enforcement.                    |
+| `upsertLegalPageSchema` | `lib/validation/legal-page-schema.ts` | Zod schema for legal page upsert mutation input. Validates `slug`, `title`, `content` (HTML string), and `is_published` (boolean).                     |
 
 ## Admin Display Utilities
 

@@ -54,6 +54,7 @@ END $$;
 | `user_consents`    | Append-only GDPR consent audit log. Records user acceptance of terms/privacy per consent type and version with IP + user-agent. No UPDATE/DELETE. `record_consent()` and `check_user_consent()` RPCs are the only write path. `document_version` capped at 50 chars (`document_version_max_length` constraint). `FORCE ROW LEVEL SECURITY` applied (migration `20260331035653`). | P1    | Shipped |
 | `email_logs`       | Append-only log of all emails sent through the application. Tracks `to_email`, `subject`, `template`, `provider_id`, `status` (sent/delivered/opened/bounced/failed/complained), and optional `error_message`. Admin-only read. Writes via `log_email()` RPC (service_role only). Migration: `20260329033722`.                                                                   | P1    | Shipped |
 | `notifications`    | In-app notifications per user. `title`, `body`, `type` (info/success/warning/error/system), `is_read`, `read_at`, `metadata jsonb`. Realtime-enabled (`supabase_realtime` publication). Writes via `create_notification()` RPC (service_role) or direct insert from service client. Migration: `20260329034049`.                                                                 | P1    | Shipped |
+| `legal_pages`      | Admin-editable legal content pages. `slug` (unique, e.g. `terms`, `privacy`), `title`, `content` (HTML text), `is_published` (boolean, default false). Standard audit fields. Admin-only write via `upsert_legal_page()` RPC. Public read (anon + authenticated) via `get_legal_page()` and `get_all_legal_pages()` RPCs. Migration: `20260405*`.                                | P1    | Shipped |
 
 ### Two-Tier Role System
 
@@ -112,6 +113,7 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 
 | `broadcast_app_settings_change()` | AFTER UPDATE on `app_settings` | `app_settings` | SECURITY DEFINER. Broadcasts `settings_changed` Realtime event on channel `app-settings-updates` via `realtime.send()`. Consumer: `lib/hooks/use-realtime-app-settings.ts`. Migration: `20260329033458`. |
 | `set_notifications_updated_at` | BEFORE UPDATE on `notifications` | `notifications` | Reuses existing `set_updated_at()`. Migration: `20260329034049`. |
+| `set_legal_pages_updated_at` | BEFORE UPDATE on `legal_pages` | `legal_pages` | Reuses existing `set_updated_at()`. Migration: `20260405*`. |
 
 ### Pending (P1)
 
@@ -194,6 +196,14 @@ All use `app.bypass_trigger` custom GUC to bypass `protect_profile_fields()` for
 | `update_brand_settings(p_brand_settings)` | VOLATILE | **DEFINER** | Updates `organizations.brand_settings` JSONB for the caller's org; admin-only check inside function                     |
 | `get_my_brand_settings()`                 | STABLE   | **DEFINER** | Returns `brand_settings` JSONB for the caller's organization; joins profiles to organizations to resolve org membership |
 
+### Legal Pages RPCs (Shipped, Phase 20)
+
+| Function                                                        | Type     | Auth        | Purpose                                                                                |
+| --------------------------------------------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------- |
+| `get_legal_page(p_slug)`                                        | STABLE   | INVOKER     | Returns a single legal page by slug; granted to anon + authenticated (public read)     |
+| `get_all_legal_pages()`                                         | STABLE   | INVOKER     | Returns all legal pages ordered by slug; granted to anon + authenticated (public read) |
+| `upsert_legal_page(p_slug, p_title, p_content, p_is_published)` | VOLATILE | **DEFINER** | Inserts or updates a legal page; admin-only check inside function; SECURITY DEFINER    |
+
 ### Pending (P1)
 
 | Function                            | Purpose                                                       |
@@ -240,12 +250,13 @@ Business logic in an INSERT policy must also appear in the corresponding UPDATE 
 
 ### RLS policy summary
 
-| Table           | SELECT                                                                                                                                          | INSERT                       | UPDATE                         | DELETE             |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------ | ------------------ |
-| `profiles`      | Own profile OR same-org members (org must be non-NULL)                                                                                          | None (trigger-created)       | Own profile only (non-deleted) | None (soft delete) |
-| `organizations` | Own org only                                                                                                                                    | None (future feature)        | Org admins only                | None (soft delete) |
-| `app_settings`  | Two policies: `app_settings_select_public` (anon+authenticated, `is_public=true`) and `app_settings_select_admin` (authenticated, `is_admin()`) | App admin only               | App admin only                 | None (soft delete) |
-| `system_logs`   | App admin only                                                                                                                                  | None (via `log_event()` RPC) | None                           | None               |
+| Table           | SELECT                                                                                                                                          | INSERT                               | UPDATE                         | DELETE             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------ | ------------------ |
+| `profiles`      | Own profile OR same-org members (org must be non-NULL)                                                                                          | None (trigger-created)               | Own profile only (non-deleted) | None (soft delete) |
+| `organizations` | Own org only                                                                                                                                    | None (future feature)                | Org admins only                | None (soft delete) |
+| `app_settings`  | Two policies: `app_settings_select_public` (anon+authenticated, `is_public=true`) and `app_settings_select_admin` (authenticated, `is_admin()`) | App admin only                       | App admin only                 | None (soft delete) |
+| `system_logs`   | App admin only                                                                                                                                  | None (via `log_event()` RPC)         | None                           | None               |
+| `legal_pages`   | Anon + authenticated (public read)                                                                                                              | None (via `upsert_legal_page()` RPC) | None (via RPC)                 | None               |
 
 ### Soft delete in SELECT policies
 

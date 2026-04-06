@@ -138,6 +138,42 @@ curl -X POST 'https://api.resend.com/emails' \
 
 ---
 
+## Step 8: Configure Supabase auth emails
+
+Supabase auth emails (signup confirmation, password reset, magic link) are sent via SMTP. Blueprint pre-configures this in `supabase/config.toml`.
+
+**Update `supabase/config.toml`:**
+
+```toml
+[auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_API_KEY)"
+admin_email = "no-reply@mail.yourdomain.com"
+sender_name = "YourAppName"
+```
+
+Replace `mail.yourdomain.com` with your verified Resend domain and `YourAppName` with your project name.
+
+**Add `RESEND_API_KEY` to `.env.local`** (local dev):
+
+```
+RESEND_API_KEY=re_xxxxxxxxxxxx
+```
+
+**For production (Supabase Dashboard):**
+
+1. Go to Supabase Dashboard > Authentication > SMTP Settings
+2. Enable Custom SMTP
+3. Fill in: host `smtp.resend.com`, port `465`, user `resend`, password = your Resend API key
+4. Set sender email to `no-reply@mail.yourdomain.com` and sender name to your app name
+
+After this, auth emails will route through Resend instead of Supabase's default email service.
+
+---
+
 ## References
 
 - Resend docs: https://resend.com/docs
