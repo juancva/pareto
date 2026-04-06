@@ -1,6 +1,7 @@
 "use client";
 import { Book, Menu, Sunset, Trees, Zap } from "lucide-react";
-import Image from "next/image";
+import { BlueprintLogo } from "@/components/blueprint-logo";
+import Link from "next/link";
 import type React from "react";
 
 import {
@@ -28,6 +29,8 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
+const isInternalHref = (href: string) => href.startsWith("/") && !href.startsWith("//");
+
 interface MenuItem {
   title: string;
   url: string;
@@ -39,10 +42,7 @@ interface MenuItem {
 interface Navbar2Props {
   logo?: {
     url: string;
-    src?: string;
-    alt: string;
     title: string;
-    className?: string;
   };
   menu?: MenuItem[];
   auth?: {
@@ -64,10 +64,8 @@ interface Navbar2Props {
 
 const Navbar2 = ({
   logo = {
-    url: "https://www.shadcnblocks.com",
-    src: "/marketing/logos/blueprint-icon.svg",
-    alt: "Blueprint",
-    title: "Shadcnblocks.com",
+    url: "/",
+    title: "Brand",
   },
   menu = [
     { title: "Home", url: "#" },
@@ -154,19 +152,10 @@ const Navbar2 = ({
         {/* Desktop Menu */}
         <nav aria-label="Main navigation" className="hidden justify-between lg:flex">
           {/* Logo */}
-          <a href={logo.url} className="flex items-center gap-2">
-            {logo.src ? (
-              <Image
-                src={logo.src}
-                alt={logo.alt}
-                width={32}
-                height={32}
-                className="max-h-8 w-auto"
-                priority
-              />
-            ) : null}
+          <Link href={logo.url} className="flex items-center gap-2">
+            <BlueprintLogo className="size-8" />
             <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
-          </a>
+          </Link>
           <div className="flex items-center gap-6">
             <div className="flex items-center">
               <NavigationMenu viewport={false}>
@@ -180,10 +169,10 @@ const Navbar2 = ({
             {authActions ?? (
               <>
                 <Button asChild variant="outline" size="sm">
-                  <a href={auth.login.url}>{auth.login.title}</a>
+                  <Link href={auth.login.url}>{auth.login.title}</Link>
                 </Button>
                 <Button asChild size="sm">
-                  <a href={auth.signup.url}>{auth.signup.title}</a>
+                  <Link href={auth.signup.url}>{auth.signup.title}</Link>
                 </Button>
               </>
             )}
@@ -194,19 +183,10 @@ const Navbar2 = ({
         {/* Mobile Menu */}
         <div className="block lg:hidden">
           <div className="flex items-center justify-between">
-            <a href={logo.url} className="flex items-center gap-2">
-              {logo.src ? (
-                <Image
-                  src={logo.src}
-                  alt={logo.alt}
-                  width={32}
-                  height={32}
-                  className="max-h-8 w-auto"
-                  priority
-                />
-              ) : null}
+            <Link href={logo.url} className="flex items-center gap-2">
+              <BlueprintLogo className="size-8" />
               <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
-            </a>
+            </Link>
             <Sheet>
               <SheetTrigger asChild>
                 <Button
@@ -221,18 +201,10 @@ const Navbar2 = ({
               <SheetContent className="overflow-y-auto">
                 <SheetHeader>
                   <SheetTitle>
-                    <a href={logo.url} className="flex items-center gap-2">
-                      {logo.src ? (
-                        <Image
-                          src={logo.src}
-                          alt={logo.alt}
-                          width={32}
-                          height={32}
-                          className="max-h-8 w-auto"
-                        />
-                      ) : null}
+                    <Link href={logo.url} className="flex items-center gap-2">
+                      <BlueprintLogo className="size-8" />
                       <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
-                    </a>
+                    </Link>
                   </SheetTitle>
                 </SheetHeader>
                 <div className="flex flex-col gap-6 p-4">
@@ -244,10 +216,10 @@ const Navbar2 = ({
                     {authActions ?? (
                       <>
                         <Button asChild variant="outline">
-                          <a href={auth.login.url}>{auth.login.title}</a>
+                          <Link href={auth.login.url}>{auth.login.title}</Link>
                         </Button>
                         <Button asChild>
-                          <a href={auth.signup.url}>{auth.signup.title}</a>
+                          <Link href={auth.signup.url}>{auth.signup.title}</Link>
                         </Button>
                       </>
                     )}
@@ -279,13 +251,21 @@ const renderMenuItem = (item: MenuItem) => {
     );
   }
 
+  const flatClassName =
+    "group bg-background hover:bg-muted hover:text-accent-foreground inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors";
+
   return (
     <NavigationMenuItem key={item.title}>
-      <NavigationMenuLink
-        href={item.url}
-        className="group bg-background hover:bg-muted hover:text-accent-foreground inline-flex h-10 w-max items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors"
-      >
-        {item.title}
+      <NavigationMenuLink asChild>
+        {isInternalHref(item.url) ? (
+          <Link href={item.url} className={flatClassName}>
+            {item.title}
+          </Link>
+        ) : (
+          <a href={item.url} className={flatClassName}>
+            {item.title}
+          </a>
+        )}
       </NavigationMenuLink>
     </NavigationMenuItem>
   );
@@ -311,19 +291,24 @@ const renderMobileMenuItem = (item: MenuItem) => {
 
   return (
     <SheetClose asChild key={item.title}>
-      <a href={item.url} className="text-base font-semibold">
-        {item.title}
-      </a>
+      {isInternalHref(item.url) ? (
+        <Link href={item.url} className="text-base font-semibold">
+          {item.title}
+        </Link>
+      ) : (
+        <a href={item.url} className="text-base font-semibold">
+          {item.title}
+        </a>
+      )}
     </SheetClose>
   );
 };
 
 const SubMenuLink = ({ item }: { item: MenuItem }) => {
-  return (
-    <a
-      className="hover:bg-muted hover:text-accent-foreground flex flex-row gap-4 rounded-md p-3 leading-none no-underline transition-colors outline-none select-none"
-      href={item.url}
-    >
+  const className =
+    "hover:bg-muted hover:text-accent-foreground flex flex-row gap-4 rounded-md p-3 leading-none no-underline transition-colors outline-none select-none";
+  const body = (
+    <>
       <div className="text-muted-foreground">{item.icon}</div>
       <div>
         <div className="text-sm font-semibold">{item.title}</div>
@@ -331,6 +316,15 @@ const SubMenuLink = ({ item }: { item: MenuItem }) => {
           <p className="text-muted-foreground text-sm leading-snug">{item.description}</p>
         )}
       </div>
+    </>
+  );
+  return isInternalHref(item.url) ? (
+    <Link href={item.url} className={className}>
+      {body}
+    </Link>
+  ) : (
+    <a href={item.url} className={className}>
+      {body}
     </a>
   );
 };

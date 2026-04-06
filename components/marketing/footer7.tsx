@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import { FaFacebook, FaInstagram, FaLinkedin, FaTwitter } from "react-icons/fa";
 
+import { BlueprintLogo } from "@/components/blueprint-logo";
 import { cn } from "@/lib/utils";
 
 const isInternalHref = (href: string) => href.startsWith("/") && !href.startsWith("//");
@@ -9,8 +9,6 @@ const isInternalHref = (href: string) => href.startsWith("/") && !href.startsWit
 interface Footer7Props {
   logo?: {
     url: string;
-    src?: string;
-    alt: string;
     title: string;
   };
   className?: string;
@@ -23,6 +21,7 @@ interface Footer7Props {
     icon: React.ReactElement;
     href: string;
     label: string;
+    disabled?: boolean;
   }>;
   copyright?: string;
   legalLinks?: Array<{
@@ -75,20 +74,18 @@ const defaultLegalLinks = [
 
 const Footer7 = ({
   logo = {
-    url: "https://www.shadcnblocks.com",
-    src: "/marketing/logos/blueprint-icon.svg",
-    alt: "logo",
-    title: "Shadcnblocks.com",
+    url: "/",
+    title: "Brand",
   },
   sections = defaultSections,
   description = "A collection of components for your startup business or side project.",
   socialLinks = defaultSocialLinks,
-  copyright = "© 2024 Shadcnblocks.com. All rights reserved.",
+  copyright = "© 2026 Brand. All rights reserved.",
   legalLinks = defaultLegalLinks,
   className,
 }: Footer7Props) => {
   return (
-    <footer className={cn("py-20", className)}>
+    <footer className={cn("py-4", className)}>
       <div className="container">
         <div className="flex w-full flex-col justify-between gap-10 lg:flex-row lg:items-start lg:text-left">
           <div className="flex w-full flex-col justify-between gap-6 lg:items-start">
@@ -97,29 +94,30 @@ const Footer7 = ({
               href={logo.url}
               className="flex items-center gap-2 transition-colors lg:justify-start"
             >
-              {logo.src ? (
-                <Image
-                  src={logo.src}
-                  alt={logo.alt}
-                  title={logo.title}
-                  width={32}
-                  height={32}
-                  className="h-8 w-auto"
-                />
-              ) : null}
+              <BlueprintLogo className="size-8" />
               <span className="text-xl font-semibold">{logo.title}</span>
             </Link>
             <p className="text-muted-foreground max-w-sm text-sm">{description}</p>
             <ul className="text-muted-foreground flex items-center gap-2">
               {socialLinks.map((social) => (
                 <li key={social.label}>
-                  <a
-                    href={social.href}
-                    aria-label={social.label}
-                    className="hover:text-primary focus-visible:ring-ring flex min-h-11 min-w-11 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    {social.icon}
-                  </a>
+                  {social.disabled ? (
+                    <span
+                      role="img"
+                      aria-label={`${social.label} (coming soon)`}
+                      className="flex min-h-11 min-w-11 items-center justify-center rounded-md opacity-60"
+                    >
+                      {social.icon}
+                    </span>
+                  ) : (
+                    <a
+                      href={social.href}
+                      aria-label={social.label}
+                      className="hover:text-primary focus-visible:ring-ring flex min-h-11 min-w-11 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      {social.icon}
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>
