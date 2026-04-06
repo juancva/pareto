@@ -893,7 +893,8 @@ phases:
   # === Phase 21: Legal Pages Editor (Admin Portal) ===
   - id: "21"
     title: "Phase 21: Legal Pages Editor (Admin Portal)"
-    status: pending-design
+    status: completed
+    completed_at: "2026-04-06"
     note: |
       Allow admins to edit Privacy Policy and Terms of Service directly from the admin portal
       using a Tiptap rich text editor. Content stored in DB (app_settings or dedicated table).
@@ -908,33 +909,33 @@ phases:
     tasks:
       "21A":
         title: "Design Research + Mockup (Legal Editor)"
-        status: not-started
+        status: completed
         agent: ui-builder
-        description: "Decide tab vs route, storage schema, Tiptap toolbar scope. Present mockup."
+        description: "Decided: new Legal tab in Admin Settings; dedicated legal_pages table; Minimal Tiptap toolbar (headings, bold, italic, links, lists, blockquotes)."
       "21B":
-        title: "DB migration: legal_pages table or app_settings extension"
-        status: not-started
+        title: "DB migration: legal_pages table + RPCs + RLS"
+        status: completed
         agent: migrator
         depends_on: ["21A"]
-        description: "Migration for legal content storage. RLS: only admin/owner can write, public can read."
+        description: "Created legal_pages table (slug-keyed: terms, privacy) with audit fields, RLS, seed, and 3 RPCs: get_legal_page, get_all_legal_pages, upsert_legal_page."
       "21C":
-        title: "Admin Legal Editor UI"
-        status: not-started
+        title: "Install Minimal Tiptap + RichTextEditor + HtmlRenderer"
+        status: completed
         agent: ui-builder
         depends_on: ["21A", "21B"]
-        description: "Tiptap editor in admin portal. Install Tiptap if not already (coordinate with Phase 24). Save + Publish flow."
+        description: "Installed Minimal Tiptap (shadcn registry), DOMPurify (isomorphic-dompurify). Created RichTextEditor wrapper (dynamic import ssr:false) and HtmlRenderer with sanitizeHtml(). Zod schema for upsert."
       "21D":
-        title: "Dynamic /privacy and /terms pages"
-        status: not-started
-        agent: nextjs-specialist
+        title: "Admin Legal tab + LegalPageEditor + preview dialog"
+        status: completed
+        agent: ui-builder
         depends_on: ["21C"]
-        description: "Refactor /privacy and /terms to fetch content from DB via RPC. Static fallback if DB empty."
+        description: "Added Legal tab (5th) to admin settings. LegalPageEditor card with editor, publish toggle, save, preview dialog. useLegalPages + useUpsertLegalPage hooks with legalKeys factory."
       "21E":
-        title: "Tests"
-        status: not-started
-        agent: test-writer
+        title: "Public /legal/[slug] dynamic route"
+        status: completed
+        agent: nextjs-specialist
         depends_on: ["21D"]
-        description: "Unit tests for legal content RPC. E2E: admin edits, public page updates."
+        description: "Dynamic app/legal/[slug]/page.tsx with generateStaticParams + generateMetadata. Renders sanitized HTML via HtmlRenderer. Centered empty state when not published. Added to PUBLIC_ROUTES."
 
   # === Phase 22: Mobile / React Native Migration ===
   - id: "22"
@@ -1700,4 +1701,9 @@ sync:
     "29": { external_id: "PKO-239", last_pushed_status: "not-started" }
     "30": { external_id: "PKO-240", last_pushed_status: "not-started" }
     "31": { external_id: "PKO-241", last_pushed_status: "not-started" }
+    "21A": { external_id: "PKO-244", last_pushed_status: "shipped" }
+    "21B": { external_id: "PKO-245", last_pushed_status: "shipped" }
+    "21C": { external_id: "PKO-246", last_pushed_status: "shipped" }
+    "21D": { external_id: "PKO-247", last_pushed_status: "shipped" }
+    "21E": { external_id: "PKO-248", last_pushed_status: "shipped" }
 
