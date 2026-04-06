@@ -55,15 +55,9 @@ export function LoginForm({
     mode: "onChange",
   });
 
-  const email = form.watch("email");
-
-  const signUpHref = (() => {
-    const params = new URLSearchParams();
-    if (email) params.set("email", email);
-    if (rawReturn) params.set("return-url", rawReturn);
-    const q = params.toString();
-    return `/sign-up${q ? `?${q}` : ""}`;
-  })();
+  const signUpHref = rawReturn
+    ? `/sign-up?return-url=${encodeURIComponent(rawReturn)}`
+    : "/sign-up";
 
   const onSubmit = async (values: LoginValues) => {
     const supabase = createClient();
@@ -139,7 +133,7 @@ export function LoginForm({
                   <div className="flex items-center">
                     <FormLabel>Password</FormLabel>
                     <Link
-                      href={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+                      href="/forgot-password"
                       className="text-muted-foreground hover:text-foreground ml-auto inline-block text-sm underline-offset-4 hover:underline"
                     >
                       Forgot your password?
