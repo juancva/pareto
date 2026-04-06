@@ -222,14 +222,16 @@ otp_length = 6
 otp_expiry = 3600
 
 # Use a production-ready SMTP server
-# [auth.email.smtp]
-# enabled = true
-# host = "smtp.sendgrid.net"
-# port = 587
-# user = "apikey"
-# pass = "env(SENDGRID_API_KEY)"
-# admin_email = "admin@email.com"
-# sender_name = "Admin"
+# Default provider: Resend (smtp.resend.com). See docs/operations-sop/email-resend-setup.md.
+# Fork: replace with your provider (Postmark, SendGrid, etc.) and update CLAUDE.md + tech-stack.md.
+[auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_API_KEY)"
+admin_email = "no-reply@mail.findmyhome.dev"
+sender_name = "Blueprint"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

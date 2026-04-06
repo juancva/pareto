@@ -96,21 +96,48 @@ Check status. If not verified yet, wait and retry up to 3 times with 30-second g
 
 If still not verified after 3 attempts: "DNS may still be propagating. Try again in a few minutes with `/resend-setup` or run the verify command manually."
 
-### Step 5: Confirm and show env vars
+### Step 5: Configure Supabase SMTP
+
+After domain verification, show what to update in `supabase/config.toml`:
+
+```toml
+[auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_API_KEY)"
+admin_email = "no-reply@mail.<domain>"
+sender_name = "<AppName>"
+```
+
+Blueprint already has this block configured for Resend. The user only needs to:
+
+1. Set `admin_email` to `no-reply@mail.<their-domain>`
+2. Set `sender_name` to their app name
+3. Add `RESEND_API_KEY=<their-key>` to `.env.local`
+
+For production: Supabase Dashboard > Authentication > SMTP Settings — fill in the same values.
+
+### Step 6: Confirm and show env vars
 
 On success, output:
 
 ```
-Domain verified. Add to your .env.local:
+Setup complete. Summary:
+
+1. Domain verified: mail.<domain>
+2. supabase/config.toml updated: [auth.email.smtp] → smtp.resend.com
+3. Add to .env.local:
 
 RESEND_API_KEY=<their-key>
 RESEND_FROM_EMAIL=no-reply@mail.<domain>
 RESEND_FROM_NAME=<AppName>
 
-And to Vercel env vars (Settings > Environment Variables) for production.
+4. For production: Vercel env vars + Supabase Dashboard SMTP Settings.
 ```
 
-Remind: "Install the SDK: pnpm add resend"
+Remind: "Install the SDK if sending custom emails: pnpm add resend"
 
 Remind: "Rotate your API key if it was shared in this conversation."
 

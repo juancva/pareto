@@ -607,3 +607,5 @@ Steps to get a project forked from this blueprint running end-to-end:
 **Local workflow:** Author migrations as `.sql` files in `supabase/migrations/`. Run `supabase db reset` to apply from scratch. Studio at http://127.0.0.1:54323, Inbucket (email) at http://127.0.0.1:54324.
 
 **Squash-to-main workflow:** Before merging `dev` → `main`, run `supabase migration squash` to consolidate migrations, then `supabase db reset` to verify clean state. See `scripts/squash-to-main.sh` and `docs/decisions/0009-supabase-local-branch-strategy-squash.md`.
+
+**SMTP provider (auth emails):** Blueprint configures Resend SMTP in `[auth.email.smtp]` inside `config.toml`. Auth emails (signup, password reset, magic link) route through `smtp.resend.com:465`. The `RESEND_API_KEY` env var is required locally. For production, configure the same values in Supabase Dashboard > Authentication > SMTP Settings. Fork guide Phase C and `docs/operations-sop/email-resend-setup.md` cover provider swap (Postmark, SendGrid, etc.).
