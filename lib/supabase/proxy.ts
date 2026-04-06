@@ -1,7 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
+import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
 
+/**
+ * Public route prefixes. `isPublicRoute` uses prefix-match, so adding a route
+ * here makes EVERY descendant unauthenticated (e.g. `/docs` exposes
+ * `/docs/admin/secret`). When adding a new prefix, verify no future
+ * authenticated route can collide. Marketing prefixes are derived from
+ * `lib/marketing/site-config.ts` to keep both files in lockstep.
+ */
 const PUBLIC_ROUTES = [
   "/",
   "/login",
@@ -14,6 +22,7 @@ const PUBLIC_ROUTES = [
   "/callback",
   "/logout",
   "/legal",
+  ...MARKETING_PUBLIC_PREFIXES,
 ];
 
 const PUBLIC_FILES = ["/robots.txt", "/sitemap.xml"];

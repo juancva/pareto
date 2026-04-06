@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { FaFacebook, FaInstagram, FaLinkedin, FaTwitter } from "react-icons/fa";
 
 import { BlueprintLogo } from "@/components/blueprint-logo";
 import { cn } from "@/lib/utils";
@@ -60,13 +59,6 @@ const defaultSections = [
   },
 ];
 
-const defaultSocialLinks = [
-  { icon: <FaInstagram className="size-5" />, href: "#", label: "Instagram" },
-  { icon: <FaFacebook className="size-5" />, href: "#", label: "Facebook" },
-  { icon: <FaTwitter className="size-5" />, href: "#", label: "Twitter" },
-  { icon: <FaLinkedin className="size-5" />, href: "#", label: "LinkedIn" },
-];
-
 const defaultLegalLinks = [
   { name: "Terms and Conditions", href: "#" },
   { name: "Privacy Policy", href: "#" },
@@ -79,7 +71,7 @@ const Footer7 = ({
   },
   sections = defaultSections,
   description = "A collection of components for your startup business or side project.",
-  socialLinks = defaultSocialLinks,
+  socialLinks = [],
   copyright = "© 2026 Brand. All rights reserved.",
   legalLinks = defaultLegalLinks,
   className,

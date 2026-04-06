@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { AuthButton } from "@/components/auth-button";
 import { Footer7 } from "@/components/marketing/footer7";
 import { Navbar2 } from "@/components/marketing/navbar2";
+import { MarketingSocialIcon } from "@/components/marketing/social-icon";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -12,6 +13,7 @@ import {
   MARKETING_LEGAL_LINKS,
   MARKETING_LOGO,
   MARKETING_PRIMARY_NAV,
+  MARKETING_SOCIAL_LINKS,
 } from "@/lib/marketing/site-config";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
@@ -39,6 +41,12 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         }))}
         copyright={`\u00a9 ${MARKETING_COPYRIGHT_YEAR} Blueprint. All rights reserved.`}
         legalLinks={MARKETING_LEGAL_LINKS.map((link) => ({ ...link }))}
+        socialLinks={MARKETING_SOCIAL_LINKS.map((s) => ({
+          icon: <MarketingSocialIcon platform={s.platform} />,
+          href: s.href,
+          label: s.label,
+          disabled: s.disabled,
+        }))}
       />
     </div>
   );
