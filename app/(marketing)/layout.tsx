@@ -5,21 +5,21 @@ import { Footer7 } from "@/components/marketing/footer7";
 import { Navbar2 } from "@/components/marketing/navbar2";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  MARKETING_COPYRIGHT_YEAR,
+  MARKETING_DESCRIPTION,
+  MARKETING_FOOTER_SECTIONS,
+  MARKETING_LEGAL_LINKS,
+  MARKETING_LOGO,
+  MARKETING_PRIMARY_NAV,
+} from "@/lib/marketing/site-config";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Navbar2
-        logo={{
-          url: "/",
-          alt: "Blueprint logo",
-          title: "Blueprint",
-        }}
-        menu={[
-          { title: "Features", url: "#features" },
-          { title: "Pricing", url: "#pricing" },
-          { title: "Docs", url: "#docs" },
-        ]}
+        logo={MARKETING_LOGO}
+        menu={MARKETING_PRIMARY_NAV.map((item) => ({ ...item }))}
         authActions={
           <Suspense fallback={<Skeleton className="h-9 w-20" />}>
             <AuthButton />
@@ -29,42 +29,14 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       />
       <main id="main-content">{children}</main>
       <Footer7
-        logo={{
-          url: "/",
-          alt: "Blueprint logo",
-          title: "Blueprint",
-        }}
-        description="Pareto boilerplate for Next.js + Supabase apps. The 20% that covers 80% of what you need."
-        sections={[
-          {
-            title: "Product",
-            links: [
-              { name: "Features", href: "#features" },
-              { name: "Pricing", href: "#pricing" },
-              { name: "Documentation", href: "#docs" },
-            ],
-          },
-          {
-            title: "Resources",
-            links: [
-              { name: "GitHub", href: "https://github.com" },
-              { name: "Changelog", href: "#changelog" },
-              { name: "Support", href: "#support" },
-            ],
-          },
-          {
-            title: "Legal",
-            links: [
-              { name: "Privacy Policy", href: "/legal/privacy" },
-              { name: "Terms of Service", href: "/legal/terms" },
-            ],
-          },
-        ]}
-        copyright={`\u00a9 ${new Date().getFullYear()} Blueprint. All rights reserved.`}
-        legalLinks={[
-          { name: "Terms of Service", href: "/legal/terms" },
-          { name: "Privacy Policy", href: "/legal/privacy" },
-        ]}
+        logo={MARKETING_LOGO}
+        description={MARKETING_DESCRIPTION}
+        sections={MARKETING_FOOTER_SECTIONS.map((section) => ({
+          title: section.title,
+          links: section.links.map((link) => ({ ...link })),
+        }))}
+        copyright={`\u00a9 ${MARKETING_COPYRIGHT_YEAR} Blueprint. All rights reserved.`}
+        legalLinks={MARKETING_LEGAL_LINKS.map((link) => ({ ...link }))}
       />
     </>
   );

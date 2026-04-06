@@ -1,7 +1,10 @@
+import Link from "next/link";
 import React from "react";
 import { FaFacebook, FaInstagram, FaLinkedin, FaTwitter } from "react-icons/fa";
 
 import { cn } from "@/lib/utils";
+
+const isInternalHref = (href: string) => href.startsWith("/") && !href.startsWith("//");
 
 interface Footer7Props {
   logo?: {
@@ -85,24 +88,29 @@ const Footer7 = ({
   className,
 }: Footer7Props) => {
   return (
-    <section className={cn("py-32", className)}>
+    <footer className={cn("py-20", className)}>
       <div className="container">
         <div className="flex w-full flex-col justify-between gap-10 lg:flex-row lg:items-start lg:text-left">
           <div className="flex w-full flex-col justify-between gap-6 lg:items-start">
             {/* Logo */}
-            <div className="flex items-center gap-2 lg:justify-start">
-              <a href={logo.url}>
-                {logo.src ? (
-                  <img src={logo.src} alt={logo.alt} title={logo.title} className="h-8" />
-                ) : null}
-              </a>
-              <h2 className="text-xl font-semibold">{logo.title}</h2>
-            </div>
-            <p className="text-muted-foreground max-w-[70%] text-sm">{description}</p>
-            <ul className="text-muted-foreground flex items-center space-x-6">
+            <Link
+              href={logo.url}
+              className="flex items-center gap-2 transition-colors lg:justify-start"
+            >
+              {logo.src ? (
+                <img src={logo.src} alt={logo.alt} title={logo.title} className="h-8" />
+              ) : null}
+              <span className="text-xl font-semibold">{logo.title}</span>
+            </Link>
+            <p className="text-muted-foreground max-w-sm text-sm">{description}</p>
+            <ul className="text-muted-foreground flex items-center gap-2">
               {socialLinks.map((social, idx) => (
-                <li key={idx} className="hover:text-primary font-medium">
-                  <a href={social.href} aria-label={social.label}>
+                <li key={idx}>
+                  <a
+                    href={social.href}
+                    aria-label={social.label}
+                    className="hover:text-primary flex min-h-11 min-w-11 items-center justify-center transition-colors"
+                  >
                     {social.icon}
                   </a>
                 </li>
@@ -112,11 +120,19 @@ const Footer7 = ({
           <div className="grid w-full gap-6 md:grid-cols-3 lg:gap-20">
             {sections.map((section, sectionIdx) => (
               <div key={sectionIdx}>
-                <h3 className="mb-4 font-bold">{section.title}</h3>
+                <h2 className="mb-4 font-bold">{section.title}</h2>
                 <ul className="text-muted-foreground space-y-3 text-sm">
                   {section.links.map((link, linkIdx) => (
-                    <li key={linkIdx} className="hover:text-primary font-medium">
-                      <a href={link.href}>{link.name}</a>
+                    <li key={linkIdx} className="font-medium">
+                      {isInternalHref(link.href) ? (
+                        <Link href={link.href} className="hover:text-primary transition-colors">
+                          {link.name}
+                        </Link>
+                      ) : (
+                        <a href={link.href} className="hover:text-primary transition-colors">
+                          {link.name}
+                        </a>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -128,14 +144,22 @@ const Footer7 = ({
           <p className="order-2 lg:order-1">{copyright}</p>
           <ul className="order-1 flex flex-col gap-2 md:order-2 md:flex-row">
             {legalLinks.map((link, idx) => (
-              <li key={idx} className="hover:text-primary">
-                <a href={link.href}> {link.name}</a>
+              <li key={idx}>
+                {isInternalHref(link.href) ? (
+                  <Link href={link.href} className="hover:text-primary transition-colors">
+                    {link.name}
+                  </Link>
+                ) : (
+                  <a href={link.href} className="hover:text-primary transition-colors">
+                    {link.name}
+                  </a>
+                )}
               </li>
             ))}
           </ul>
         </div>
       </div>
-    </section>
+    </footer>
   );
 };
 
