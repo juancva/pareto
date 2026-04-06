@@ -30,7 +30,9 @@ export function AuthModal({ defaultView = "login", open, onOpenChange }: AuthMod
   const [currentView, setCurrentView] = useState<AuthView>(defaultView);
 
   // Sync internal view when the modal re-opens with a different defaultView.
+  // Required prop->state sync; cannot be derived during render (would override user navigation between login/sign-up tabs).
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (open) setCurrentView(defaultView);
   }, [open, defaultView]);
 

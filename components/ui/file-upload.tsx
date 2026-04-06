@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/immutability */
+/* eslint-disable react-hooks/immutability, jsx-a11y/role-supports-aria-props, @next/next/no-img-element -- vendor shadcnblocks file; do not modify logic per protect-prebuilt-code rule */
 "use client";
 
 import {

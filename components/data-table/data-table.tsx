@@ -112,6 +112,7 @@ export function DataTable<TData, TValue>({
   const isServerSideSorting = controlledSorting !== undefined && onSortingChange !== undefined;
   const sorting = isServerSideSorting ? controlledSorting : internalSorting;
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table is not React Compiler-compatible; this is the canonical usage.
   const table = useReactTable({
     data,
     columns,

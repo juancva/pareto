@@ -26,9 +26,11 @@ export function ColorPicker({ value, onChange, className }: ColorPickerProps) {
   const [inputValue, setInputValue] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Sync inputValue when parent value changes (e.g., reset to default)
+  // Sync inputValue when parent value changes (e.g., reset to default).
+  // Focus-guarded to avoid clobbering active typing. See standard: frontend/useEffect-discipline.
   useEffect(() => {
     if (document.activeElement !== inputRef.current) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setInputValue(value);
     }
   }, [value]);
