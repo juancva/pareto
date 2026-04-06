@@ -4,6 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Purpose
 
+**Quality bar: Staff-grade Pareto** (Staff Engineer-level quality applied with Pareto effort: cover 80% of cases with 20% of effort, but make that 20% excellent. Never enterprise, never junior. The floor is excellent, not the ceiling.)
+
+**Non-negotiable pillars (every change must pass):** Blueprint is a forkable boilerplate, so slop propagates. Build at senior + Product-Minded Staff Engineer level on 4 pillars at all times: (1) **Performance** (cache by default, measure TTFB/LCP, no extra round-trips, Suspense + loading.tsx, prefetch), (2) **Security** (server-side validation, RLS parity, never trust frontend, least privilege), (3) **Modularity** (SSoT, RPC-first, deps inward, margin-free composable components, no business logic in UI), (4) **Scalability** (query patterns that survive 1M+ rows, GIN-friendly, pagination + DTO tiers, stateless functions). When in doubt: correct over shippable, but make correct also fast. No weak solutions. Full rationale: `memory/feedback-template-pillars.md`.
+
 Pareto boilerplate: a personal Next.js + Supabase starter template with the 20-30% of functionality that applies to 70-80% of apps. Inspired by Bubble's built-in features and Airdev's Canvas framework. New projects fork from this base instead of starting from scratch.
 
 **Current state:** Auth-only (email/password flows, session management, route protection). Monorepo migration in progress (Turborepo + Expo mobile app).
@@ -142,7 +146,7 @@ Next.js 16 uses `proxy.ts` at the root (exports `proxy` function) instead of `mi
 - Never put the Supabase client in a global variable (Fluid compute)
 - Never run code between `createServerClient()` and `supabase.auth.getClaims()`
 - Always return the `supabaseResponse` object with its cookies intact
-- Public routes defined in `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`: `/`, `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/confirm`, `/logout`. Everything else requires authentication.
+- Public routes: `PUBLIC_ROUTES` (prefix-match) for pages/API routes, `PUBLIC_FILES` (exact-match) for Next.js file-convention outputs (`/robots.txt`, `/sitemap.xml`, `/manifest.json`). Both in `lib/supabase/proxy.ts`. Missing `PUBLIC_FILES` silently 307s SEO files to `/login`. Standard: `supabase/session-proxy-pattern`.
 
 ### Five Supabase Client Variants
 
@@ -188,7 +192,7 @@ Pattern: `/ux-patterns` > Search: `/find-ui-components` > Build: `/design-first-
 
 - **RLS INSERT/UPDATE parity:** Business logic en INSERT policy DEBE estar también en UPDATE policy. Sin esto = privilege escalation (usuario crea record con valores restringidos, luego UPDATE para bypassear)
 - **Principle of least privilege:** RLS default restrictivo; ampliar solo con justificación explícita
-- **Public routes only:** Explicit `PUBLIC_ROUTES` array in `proxy.ts` (`/`, `/login`, `/sign-up`, `/logout`, etc.). Todo lo demás requiere auth
+- **Public routes only:** `PUBLIC_ROUTES` (prefix-match) + `PUBLIC_FILES` (exact-match for `/robots.txt`, `/sitemap.xml`, etc.) in `lib/supabase/proxy.ts`. Todo lo demás requiere auth. Standard: `supabase/session-proxy-pattern`.
 - **Never trust frontend:** Toda lógica crítica de negocio en Edge Functions o RPC, nunca client-side
 - **Never commit secrets:** `.env` gitignored; nunca hardcodear keys (ni como placeholders)
 - **Redirect validation:** All redirects from user input must use `validateRedirectUrl()` from `lib/auth/redirect.ts` (URL-parser allowlist, not string checks). Canonical param: `return-url` (kebab-case). Standard: `agent-os/standards/global/redirect-security.md`. ADRs: 0041, 0043.
