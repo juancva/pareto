@@ -1,0 +1,110 @@
+---
+name: resend-setup
+aliases: [resendsetup, email-setup, emailsetup]
+description: Set up Resend transactional email for a Blueprint fork. Asks for domain and API key, adds the domain via Resend API, shows exact DNS records to paste, then verifies. Automates the entire flow except the DNS paste step (no CLI for Vercel DNS).
+model: sonnet
+---
+
+# /resend-setup
+
+Automates Resend email configuration for a new Blueprint fork.
+
+## What this skill does
+
+1. Asks for the project domain and Resend API key
+2. Calls Resend API to add `mail.<domain>` as sending domain
+3. Displays the exact DNS records to paste in your DNS provider
+4. Waits for confirmation that records are added
+5. Calls Resend API to verify the domain
+6. Confirms setup is complete
+
+**The only manual step:** pasting 3 DNS records in your DNS provider dashboard (Vercel, Cloudflare, etc.). Everything else is automated.
+
+## Steps
+
+### Step 1: Gather inputs
+
+Ask the user for:
+
+- Their domain (e.g., `myapp.com`)
+- Their Resend API key (get it from resend.com > API Keys)
+
+Warn: "Your API key will be used in curl commands in this terminal session. Do not share this conversation. Rotate the key after setup if needed."
+
+Set internally:
+
+- `EMAIL_DOMAIN = mail.<their-domain>`
+
+### Step 2: Add domain via Resend API
+
+```bash
+curl -s -X POST 'https://api.resend.com/domains' \
+  -H 'Authorization: Bearer <API_KEY>' \
+  -H 'Content-Type: application/json' \
+  -d '{"name": "<EMAIL_DOMAIN>"}'
+```
+
+Parse the `records` array from the response.
+
+If the domain already exists (error code `domain_already_exists`), call GET instead:
+
+```bash
+curl -s 'https://api.resend.com/domains' \
+  -H 'Authorization: Bearer <API_KEY>'
+```
+
+Find the domain in the list and use its records.
+
+### Step 3: Show DNS records table
+
+Present a clean table with the records:
+
+```
+Add these 3 records in your DNS provider for <domain>:
+
+| # | Type | Name | Value | TTL | Priority |
+|---|------|------|-------|-----|----------|
+| 1 | TXT  | resend._domainkey.mail | <dkim_value> | Auto | - |
+| 2 | MX   | send.mail | feedback-smtp.us-east-1.amazonses.com | 60 | 10 |
+| 3 | TXT  | send.mail | v=spf1 include:amazonses.com ~all | 60 | - |
+
+Vercel: Dashboard > Domains > <domain> > DNS Records > Add
+Cloudflare: DNS > Records > Add record
+```
+
+Ask: "Let me know when you've added all 3 records."
+
+### Step 4: Verify domain
+
+After user confirms, verify:
+
+```bash
+curl -s -X POST 'https://api.resend.com/domains/<DOMAIN_ID>/verify' \
+  -H 'Authorization: Bearer <API_KEY>'
+```
+
+Check status. If not verified yet, wait and retry up to 3 times with 30-second gaps.
+
+If still not verified after 3 attempts: "DNS may still be propagating. Try again in a few minutes with `/resend-setup` or run the verify command manually."
+
+### Step 5: Confirm and show env vars
+
+On success, output:
+
+```
+Domain verified. Add to your .env.local:
+
+RESEND_API_KEY=<their-key>
+RESEND_FROM_EMAIL=no-reply@mail.<domain>
+RESEND_FROM_NAME=<AppName>
+
+And to Vercel env vars (Settings > Environment Variables) for production.
+```
+
+Remind: "Install the SDK: pnpm add resend"
+
+Remind: "Rotate your API key if it was shared in this conversation."
+
+## Reference
+
+Full SOP with troubleshooting: `docs/operations-sop/email-resend-setup.md`
