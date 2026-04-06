@@ -1,5 +1,6 @@
 "use client";
 import { Book, Menu, Sunset, Trees, Zap } from "lucide-react";
+import Image from "next/image";
 import React from "react";
 
 import {
@@ -64,8 +65,8 @@ interface Navbar2Props {
 const Navbar2 = ({
   logo = {
     url: "https://www.shadcnblocks.com",
-    src: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/logos/shadcnblockscom-icon.svg",
-    alt: "logo",
+    src: "/marketing/logos/blueprint-icon.svg",
+    alt: "",
     title: "Shadcnblocks.com",
   },
   menu = [
@@ -151,10 +152,19 @@ const Navbar2 = ({
     <section className={cn("py-4", className)}>
       <div className="container">
         {/* Desktop Menu */}
-        <nav className="hidden justify-between lg:flex">
+        <nav aria-label="Main navigation" className="hidden justify-between lg:flex">
           {/* Logo */}
           <a href={logo.url} className="flex items-center gap-2">
-            {logo.src ? <img src={logo.src} className="max-h-8" alt={logo.alt} /> : null}
+            {logo.src ? (
+              <Image
+                src={logo.src}
+                alt={logo.alt}
+                width={32}
+                height={32}
+                className="max-h-8 w-auto"
+                priority
+              />
+            ) : null}
             <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
           </a>
           <div className="flex items-center gap-6">
@@ -185,12 +195,26 @@ const Navbar2 = ({
         <div className="block lg:hidden">
           <div className="flex items-center justify-between">
             <a href={logo.url} className="flex items-center gap-2">
-              {logo.src ? <img src={logo.src} className="max-h-8" alt={logo.alt} /> : null}
+              {logo.src ? (
+                <Image
+                  src={logo.src}
+                  alt={logo.alt}
+                  width={32}
+                  height={32}
+                  className="max-h-8 w-auto"
+                  priority
+                />
+              ) : null}
               <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
             </a>
             <Sheet>
               <SheetTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="Open navigation menu">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Open navigation menu"
+                  className="min-h-11 min-w-11"
+                >
                   <Menu className="size-4" />
                 </Button>
               </SheetTrigger>
@@ -198,7 +222,16 @@ const Navbar2 = ({
                 <SheetHeader>
                   <SheetTitle>
                     <a href={logo.url} className="flex items-center gap-2">
-                      {logo.src ? <img src={logo.src} className="max-h-8" alt={logo.alt} /> : null}
+                      {logo.src ? (
+                        <Image
+                          src={logo.src}
+                          alt={logo.alt}
+                          width={32}
+                          height={32}
+                          className="max-h-8 w-auto"
+                          priority
+                        />
+                      ) : null}
                       <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
                     </a>
                   </SheetTitle>

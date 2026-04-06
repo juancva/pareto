@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import React from "react";
 import { FaFacebook, FaInstagram, FaLinkedin, FaTwitter } from "react-icons/fa";
@@ -76,7 +77,7 @@ const defaultLegalLinks = [
 const Footer7 = ({
   logo = {
     url: "https://www.shadcnblocks.com",
-    src: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/logos/shadcnblockscom-icon.svg",
+    src: "/marketing/logos/blueprint-icon.svg",
     alt: "logo",
     title: "Shadcnblocks.com",
   },
@@ -98,7 +99,14 @@ const Footer7 = ({
               className="flex items-center gap-2 transition-colors lg:justify-start"
             >
               {logo.src ? (
-                <img src={logo.src} alt={logo.alt} title={logo.title} className="h-8" />
+                <Image
+                  src={logo.src}
+                  alt={logo.alt}
+                  title={logo.title}
+                  width={32}
+                  height={32}
+                  className="h-8 w-auto"
+                />
               ) : null}
               <span className="text-xl font-semibold">{logo.title}</span>
             </Link>
@@ -120,7 +128,7 @@ const Footer7 = ({
           <div className="grid w-full gap-6 md:grid-cols-3 lg:gap-20">
             {sections.map((section, sectionIdx) => (
               <div key={sectionIdx}>
-                <h2 className="mb-4 font-bold">{section.title}</h2>
+                <p className="text-foreground mb-4 font-bold">{section.title}</p>
                 <ul className="text-muted-foreground space-y-3 text-sm">
                   {section.links.map((link, linkIdx) => (
                     <li key={linkIdx} className="font-medium">
