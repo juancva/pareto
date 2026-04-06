@@ -107,6 +107,8 @@ frontend:
     description: "Navbar/Footer py-* ratio in marketing layouts must stay between 1:1 and 1:3. Shadcnblocks footers ship with py-20 assuming py-20 navbar; with compact py-4 navbars this creates 1:5 dead-space asymmetry. Account for inner divider row py-8 before sizing root."
   tailwind-v4-container:
     description: "Tailwind v4 removed default container auto-center. Must declare @utility container in globals.css with margin-inline:auto + max-width per breakpoint or every className=container glues to viewport left edge. Sticky-footer companion pattern for marketing layouts."
+  svg-color-inheritance:
+    description: "next/image is a CSS replaced element; currentColor does NOT propagate into it. SVG icons/logos that must adapt to Tailwind semantic tokens (text-foreground, text-background) or dark mode must be inline React components with fill=currentColor, not <Image> tags."
   typography-spacing-system:
     description: "Consistent font sizes, weights, and spacing scale across the app"
   ui-text-capitalization:
