@@ -26,7 +26,7 @@ Run `/find-ui-components` with the UI need description. The skill handles the fu
 **Tier 1 (always):** shadcn/ui blocks + primitives → Supabase UI → shadcnblocks (1429 blocks, Pro license active)
 **Tier 2 (when category matches):** Vercel AI Elements (AI) → Tremor (charts) → Magic UI (animations) → Aceternity UI (animations)
 **Tier 3 (ask user first):** Tailwind UI (paid) → 21st.dev (last resort)
-**Excluded:** COSS UI (Base UI primitives, incompatible), Origin UI (legacy/unmaintained), Preline UI (incompatible architecture)
+**Excluded:** COSS UI (Base UI primitives, incompatible), Origin UI (legacy/unmaintained), Preline UI (incompatible architecture), Radix Themes (own design system conflicts with shadcn/ui CSS vars approach)
 
 For page-level composition (landing page, dashboard, settings), pass `--page <type>` to get a per-section block recommendation table.
 
