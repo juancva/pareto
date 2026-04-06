@@ -1740,6 +1740,11 @@ files:
     priority: high
     status: stub
     tech: [nextjs, supabase]
+  - path: operations-sop/email-resend-setup.md
+    context: "Load when setting up transactional email for a new fork. Covers Resend domain setup via API, mail.<domain> subdomain pattern, DNS records for Vercel, and /resend-setup skill usage."
+    priority: high
+    status: active
+    tech: [resend, nextjs]
   - path: product/roadmap-ideas.md
     context: "Load when planning new features, prioritizing work, or understanding what the boilerplate aims to include. Not needed for day-to-day coding tasks."
     priority: medium
