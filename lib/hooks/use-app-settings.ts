@@ -7,6 +7,7 @@ import { reportError } from "@/lib/observability";
 import { appSettingsKeys } from "@/lib/query-keys/app-settings";
 import { CACHE_TIERS } from "@/lib/query-config";
 import { useRealtimeAppSettings } from "@/lib/hooks/use-realtime-app-settings";
+import { upsertAppSettingAction } from "@/lib/actions/app-settings";
 import type { Database } from "@/types/database.types";
 
 /** Narrow type matching actual RPC return (audit fields excluded). */
@@ -44,23 +45,12 @@ function useUpsertAppSetting() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({
-      key,
-      value,
-      description,
-      valueType,
-      isPublic,
-    }: UpsertAppSettingParams) => {
-      const supabase = createClient();
-      const { data, error } = await supabase.rpc("upsert_app_setting", {
-        p_key: key,
-        p_value: value as Database["public"]["Tables"]["app_settings"]["Row"]["value"],
-        p_description: description ?? null,
-        p_value_type: valueType ?? "string",
-        p_is_public: isPublic ?? false,
-      });
-      if (error) throw toAppError(error);
-      return data;
+    mutationFn: async (params: UpsertAppSettingParams) => {
+      const result = await upsertAppSettingAction(params);
+      if (!result.success) {
+        throw new Error(result.error ?? "Failed to save setting");
+      }
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: appSettingsKeys.all });

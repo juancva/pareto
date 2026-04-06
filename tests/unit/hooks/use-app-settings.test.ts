@@ -9,8 +9,9 @@ import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
-const { mockRpc } = vi.hoisted(() => ({
+const { mockRpc, mockUpsertAction } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
+  mockUpsertAction: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/client", () => ({
@@ -22,6 +23,10 @@ vi.mock("@/lib/supabase/client", () => ({
     })),
     removeChannel: vi.fn(),
   })),
+}));
+
+vi.mock("@/lib/actions/app-settings", () => ({
+  upsertAppSettingAction: mockUpsertAction,
 }));
 
 vi.mock("@/lib/supabase/errors", () => ({
@@ -165,8 +170,8 @@ describe("useUpsertAppSetting", () => {
     vi.clearAllMocks();
   });
 
-  it("calls upsert_app_setting RPC with correct params", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
+  it("calls upsertAppSettingAction with correct params", async () => {
+    mockUpsertAction.mockResolvedValue({ success: true });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpsertAppSetting(), { wrapper: Wrapper });
@@ -177,17 +182,14 @@ describe("useUpsertAppSetting", () => {
 
     await waitFor(() => result.current.isSuccess);
 
-    expect(mockRpc).toHaveBeenCalledWith("upsert_app_setting", {
-      p_key: "site_name",
-      p_value: "NewName",
-      p_description: null,
-      p_value_type: "string",
-      p_is_public: false,
+    expect(mockUpsertAction).toHaveBeenCalledWith({
+      key: "site_name",
+      value: "NewName",
     });
   });
 
   it("passes optional params when provided", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
+    mockUpsertAction.mockResolvedValue({ success: true });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpsertAppSetting(), { wrapper: Wrapper });
@@ -204,17 +206,17 @@ describe("useUpsertAppSetting", () => {
 
     await waitFor(() => result.current.isSuccess);
 
-    expect(mockRpc).toHaveBeenCalledWith("upsert_app_setting", {
-      p_key: "feature_flag",
-      p_value: true,
-      p_description: "Enable new feature",
-      p_value_type: "boolean",
-      p_is_public: true,
+    expect(mockUpsertAction).toHaveBeenCalledWith({
+      key: "feature_flag",
+      value: true,
+      description: "Enable new feature",
+      valueType: "boolean",
+      isPublic: true,
     });
   });
 
-  it("enters error state when RPC returns an error", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: { message: "Permission denied" } });
+  it("enters error state when action returns failure", async () => {
+    mockUpsertAction.mockResolvedValue({ success: false, error: "Permission denied" });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpsertAppSetting(), { wrapper: Wrapper });
