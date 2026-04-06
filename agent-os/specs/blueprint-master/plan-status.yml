@@ -4,7 +4,7 @@ plan_file: agent-os/specs/blueprint-master/plan.md
 version: 7
 created_at: "2026-03-14"
 updated_at: "2026-04-05"
-last_synced: "2026-04-04T00:00:00Z"
+last_synced: "2026-04-06T00:49:00Z"
 
 phases:
   # === COMPLETED ===
@@ -793,22 +793,26 @@ phases:
   # === Phase 18: QA Gate + Fixes (meta-phase, no plan.md equivalent) ===
   - id: "18"
     title: "Phase 18: QA Gate + Fixes"
-    status: in-progress
+    status: shipped
+    completed_at: "2026-04-05"
     depends_on: ["13", "14", "16"]
-    note: "Consolidated QA pass after phases 13 (Auth Enhancements), 14 (File Management), and 16 (Admin Portal) complete."
+    note: "QA passed clean. No bugs found. Phases 13, 14, and 16 validated."
     tasks:
       "18A":
         title: "Manual QA session"
-        status: ready-for-qa
+        status: shipped
+        completed_at: "2026-04-05"
         agent: none
         depends_on: ["13", "14", "16"]
         qa_doc: "docs/qa/2026-04-05-18A-phase18-qa-gate.md"
         description: "Test all UI changes from phases 13, 14, and 16. Both light and dark mode. Mobile and desktop. Auth flows, file uploads, admin pages."
       "18B":
         title: "Fix QA findings"
-        status: not-started
+        status: shipped
+        completed_at: "2026-04-05"
         agent: builder
         depends_on: ["18A"]
+        note: "No bugs found during QA. No fixes needed."
         description: "Fix issues discovered during QA. Tasks defined dynamically after QA."
 
   # 5B-2 (Auth Dialog), 5B-3 (Two-Panel), 5B-4 (Cookie+Legal) ya hechos como Phases 13 y 17.
@@ -816,8 +820,9 @@ phases:
   - id: "19"
     plan_ref: "5B"
     title: "Phase 19: UX Polish (remaining)"
-    status: shipped:partial
-    note: "Brand settings shipped (app name, OKLCH color picker, font selector, border radius, logo upload, live CSS preview, JSONB validation RPC). Wizard shell still pending."
+    status: shipped
+    completed_at: "2026-04-06"
+    note: "Brand settings and onboarding wizard shipped. Wizard detects first login via profiles.onboarding_completed_at, shows 3-step flow (Welcome, Brand Setup, Done) with skip option."
     tasks:
       "5B-1":
         title: "Brand Settings (admin portal)"
@@ -826,7 +831,8 @@ phases:
         description: "Brand setup in admin settings: app name, OKLCH color picker, font selector, border radius, logo upload, live CSS preview. JSONB validation migration for update_brand_settings RPC. BUG-001 sidebar scroll fix included."
       "5B-1b":
         title: "Onboarding Wizard Shell"
-        status: not-started
+        status: shipped
+        completed_at: "2026-04-06"
         agent: ui-builder
         description: "Multi-step wizard en primer login; reutiliza brand setup de 5B-1; progreso en profiles.onboarding_completed_at."
 
@@ -1680,7 +1686,7 @@ sync:
     "15A": { external_id: "PKO-226", last_pushed_status: "not-started" }
     "15B": { external_id: "PKO-227", last_pushed_status: "not-started" }
     # Phase 18-31: Not-started phases (phase-level issues)
-    "18": { external_id: "PKO-228", last_pushed_status: "not-started" }
+    "18": { external_id: "PKO-228", last_pushed_status: "shipped" }
     "19": { external_id: "PKO-229", last_pushed_status: "shipped:partial" }
     "20": { external_id: "PKO-230", last_pushed_status: "not-started" }
     "21": { external_id: "PKO-231", last_pushed_status: "not-started" }
