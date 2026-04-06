@@ -1687,7 +1687,7 @@ sync:
     "15B": { external_id: "PKO-227", last_pushed_status: "not-started" }
     # Phase 18-31: Not-started phases (phase-level issues)
     "18": { external_id: "PKO-228", last_pushed_status: "shipped" }
-    "19": { external_id: "PKO-229", last_pushed_status: "shipped:partial" }
+    "19": { external_id: "PKO-229", last_pushed_status: "shipped" }
     "20": { external_id: "PKO-230", last_pushed_status: "not-started" }
     "21": { external_id: "PKO-231", last_pushed_status: "not-started" }
     "22": { external_id: "PKO-232", last_pushed_status: "not-started" }
