@@ -1,0 +1,82 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { HtmlRenderer } from "@/components/html-renderer";
+
+const VALID_SLUGS = ["terms", "privacy"] as const;
+type LegalSlug = (typeof VALID_SLUGS)[number];
+
+const SLUG_META: Record<LegalSlug, { title: string; description: string }> = {
+  terms: {
+    title: "Terms of Service",
+    description: "Terms of service for using this application.",
+  },
+  privacy: {
+    title: "Privacy Policy",
+    description: "Learn how we collect, use, and protect your personal data.",
+  },
+};
+
+function isValidSlug(slug: string): slug is LegalSlug {
+  return (VALID_SLUGS as readonly string[]).includes(slug);
+}
+
+export async function generateStaticParams() {
+  return VALID_SLUGS.map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  if (!isValidSlug(slug)) return {};
+  const meta = SLUG_META[slug];
+  return {
+    title: meta.title,
+    description: meta.description,
+    alternates: { canonical: `/legal/${slug}` },
+  };
+}
+
+export default async function LegalPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  if (!isValidSlug(slug)) notFound();
+
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("get_legal_page", { p_slug: slug });
+
+  const page = data as {
+    slug: string;
+    title: string;
+    content_html: string;
+    updated_at: string;
+  } | null;
+
+  if (!page) {
+    return (
+      <>
+        <h1>{SLUG_META[slug].title}</h1>
+        <p className="text-muted-foreground">
+          This page has not been published yet. Please check back later.
+        </p>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <h1>{page.title}</h1>
+      <p className="text-muted-foreground text-sm">
+        Last updated:{" "}
+        {new Date(page.updated_at).toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        })}
+      </p>
+      <HtmlRenderer html={page.content_html} className="mt-6" />
+    </>
+  );
+}

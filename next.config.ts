@@ -86,6 +86,16 @@ const nextConfig: NextConfig = {
         destination: ADMIN_ROUTES.users,
         permanent: false,
       },
+      {
+        source: "/terms",
+        destination: "/legal/terms",
+        permanent: true,
+      },
+      {
+        source: "/privacy",
+        destination: "/legal/privacy",
+        permanent: true,
+      },
     ];
   },
   async headers() {
