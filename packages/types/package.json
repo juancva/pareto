@@ -1,0 +1,12 @@
+{
+  "name": "@blueprint/types",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./database": "./src/database.types.ts",
+    "./auth": "./src/auth.ts",
+    "./dto": "./src/dto-tiers.ts",
+    "./logging": "./src/logging.ts"
+  }
+}

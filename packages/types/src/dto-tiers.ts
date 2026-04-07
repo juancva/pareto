@@ -10,7 +10,7 @@
  * Each entity documents WHY it has or skips tiers per the decision flow.
  */
 
-import type { Database } from "@/types/database.types";
+import type { Database } from "./database.types";
 
 // ---------------------------------------------------------------------------
 // profiles (15+ fields, FK target, list + detail views → all 3 tiers)
