@@ -2,9 +2,9 @@ plan: ~/.claude/plans/cached-purring-badger.md
 spec: null
 schema_version: 2
 started: "2026-04-01T00:00:00Z"
-last_updated: "2026-04-01T00:00:00Z"
+last_updated: "2026-04-07T00:00:00Z"
 status: in-progress
-current_phase: 0
+current_phase: 3
 
 phases:
   "0":
@@ -134,71 +134,71 @@ phases:
         notes: "Depends on 1B"
   "2":
     name: "Shared Packages Extraction"
-    status: not-started
+    status: completed
     tasks:
       "2A":
         title: "packages/config (TS configs, design tokens)"
-        agent: "builder"
+        agent: "universal-builder"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
-        commit: null
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "b44401f"
         notes: null
       "2B":
         title: "packages/types (database.types, auth types, DTO types)"
-        agent: "builder"
+        agent: "universal-builder"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
-        commit: null
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "d1a543b"
         notes: null
       "2C":
         title: "packages/validators (Zod schemas)"
-        agent: "builder"
+        agent: "universal-builder"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
-        commit: null
-        notes: "Depends on 2B"
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "c7e76da"
+        notes: "validate-password.ts also moved; inlined in same package"
       "2D":
-        title: "packages/utils (cn, initials)"
-        agent: "builder"
+        title: "packages/utils (cn, initials, format-date, format-number, sanitize)"
+        agent: "universal-builder"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
-        commit: null
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "69fd770"
         notes: null
       "2E":
         title: "packages/db (platform-resolved Supabase client)"
-        agent: "builder"
+        agent: "universal-builder"
         boundary_tier: ask_first
-        status: not-started
-        started_at: null
-        completed_at: null
-        commit: null
-        notes: "Depends on 2A, 2B"
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "e40a665"
+        notes: "client.native.ts is a Phase 3 stub. errors.ts uses console.error instead of PostHog (portable fallback)."
       "2F":
         title: "packages/hooks (TanStack Query hooks)"
-        agent: "builder"
+        agent: "universal-builder"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
-        commit: null
-        notes: "Depends on 2E, 2B, 2D"
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "21cf341"
+        notes: "Hooks left in apps/web (not portable): use-admin-users (server action), use-app-settings (server action), use-file-upload (observability+storage), use-token-preview (culori+brand types), use-report-boundary-error (observability)."
       "2G":
         title: "Update apps/web imports to use packages"
-        agent: "builder"
+        agent: "universal-builder"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
-        commit: null
-        notes: "Depends on 2A-2F"
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "9982b4d"
+        notes: "supabase:gen:types script updated to output to packages/types/src/database.types.ts. **/.next/ added to .gitignore."
   "3":
     name: "Mobile App Bootstrap"
     status: not-started
