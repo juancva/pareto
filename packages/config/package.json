@@ -1,0 +1,10 @@
+{
+  "name": "@blueprint/config",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./tailwind/tokens": "./tailwind/tokens.ts",
+    "./typescript/base": "./typescript/base.json",
+    "./typescript/react": "./typescript/react.json"
+  }
+}
