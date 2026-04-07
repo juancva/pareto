@@ -1,3 +1,0 @@
-{
-  "/(app)/[...not-found]/page": "app/(app)/[...not-found]/page.js"
-}
