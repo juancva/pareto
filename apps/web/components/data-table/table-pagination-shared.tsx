@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 
-import { cn } from "@/lib/utils";
-import { formatNumber } from "@/lib/utils/format-number";
+import { cn } from "@blueprint/utils";
+import { formatNumber } from "@blueprint/utils";
 import {
   PaginationContent,
   PaginationEllipsis,

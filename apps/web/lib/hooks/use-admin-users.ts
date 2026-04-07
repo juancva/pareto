@@ -101,14 +101,14 @@ function useAdminUsers(params: AdminUsersParams) {
         p_page: params.page,
         p_page_size: params.pageSize,
         p_search: params.search,
-        p_role: params.role,
-        p_status: params.status,
+        p_role: params.role ?? undefined,
+        p_status: params.status ?? undefined,
         p_sort_by: params.sortBy ?? "created_at",
         p_sort_dir: params.sortDir ?? "desc",
       });
       if (error) throw toAppError(error);
 
-      const raw = data as {
+      const raw = data as unknown as {
         data: AdminUserRaw[];
         total: number;
         page: number;

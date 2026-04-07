@@ -3,7 +3,7 @@ import { AdminSettingsTabs } from "@/components/admin/admin-settings-tabs";
 import { PageShell } from "@/components/page-shell";
 import { createClient } from "@/lib/supabase/server";
 import type { BrandSettings } from "@/types/brand-settings";
-import type { LegalPage } from "@/lib/hooks/use-legal-pages";
+import type { LegalPage } from "@blueprint/hooks";
 
 export const metadata: Metadata = { title: "Settings" };
 

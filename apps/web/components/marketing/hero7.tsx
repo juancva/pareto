@@ -4,7 +4,7 @@ import React from "react";
 
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 interface Hero7Props {
   heading?: string;

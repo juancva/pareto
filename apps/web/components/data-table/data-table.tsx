@@ -29,7 +29,7 @@ import { FIXED_ADMIN_TABLE_PAGE_SIZE } from "@/components/data-table/table-pagin
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { columnMetaResponsiveHideClass } from "@/lib/data-table/column-meta";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];

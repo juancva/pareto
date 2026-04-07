@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { validatePassword, PASSWORD_RULES } from "@/lib/auth/validate-password";
+import { validatePassword, PASSWORD_RULES } from "@blueprint/validators";
 
 describe("PASSWORD_RULES", () => {
   it("has exactly 4 rules", () => {

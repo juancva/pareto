@@ -4,7 +4,7 @@ import type { Column } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 interface DataTableColumnHeaderProps<TData, TValue> extends React.ComponentPropsWithoutRef<"div"> {
   column: Column<TData, TValue>;

@@ -12,29 +12,26 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
-const { mockRpc, mockReportError, mockToAppError } = vi.hoisted(() => ({
+const mockConsoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+const { mockRpc, mockToAppError } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
-  mockReportError: vi.fn(),
   mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
-vi.mock("@/lib/supabase/client", () => ({
+vi.mock("@blueprint/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
   })),
 }));
 
-vi.mock("@/lib/supabase/errors", () => ({
+vi.mock("@blueprint/db/errors", () => ({
   toAppError: mockToAppError,
   FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));
 
-vi.mock("@/lib/observability", () => ({
-  reportError: mockReportError,
-}));
-
-import { useProfile, useUpdateProfile, useUpdateOrganizationName } from "@/lib/hooks/use-profile";
-import { profileKeys } from "@/lib/query-keys/profile";
+import { useProfile, useUpdateProfile, useUpdateOrganizationName } from "@blueprint/hooks";
+import { profileKeys } from "@blueprint/hooks";
 
 function makeWrapper() {
   const queryClient = new QueryClient({
@@ -125,17 +122,18 @@ describe("useProfile", () => {
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
-  it("calls reportError and throws FALLBACK when response fails shape guard", async () => {
+  it("calls console.error and throws FALLBACK when response fails shape guard", async () => {
     // Return data missing required fields (no email, app_role invalid)
     const malformed = { id: "user-abc", email: 123, app_role: "unknown" };
     mockRpc.mockResolvedValue({ data: malformed, error: null });
     const { Wrapper } = makeWrapper();
+    mockConsoleError.mockClear();
 
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
     await waitFor(() => result.current.isError);
-    expect(mockReportError).toHaveBeenCalledWith(
-      expect.any(Error),
+    expect(mockConsoleError).toHaveBeenCalledWith(
+      expect.stringContaining("[blueprint/hooks]"),
       expect.objectContaining({ data: malformed }),
     );
   });
@@ -256,17 +254,18 @@ describe("useUpdateOrganizationName", () => {
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
-  it("calls reportError on mutation error", async () => {
+  it("calls console.error on mutation error", async () => {
     mockRpc.mockResolvedValue({
       data: null,
       error: { code: "42501", message: "denied", details: "", hint: "" },
     });
     const { Wrapper } = makeWrapper();
+    mockConsoleError.mockClear();
 
     const { result } = renderHook(() => useUpdateOrganizationName(), { wrapper: Wrapper });
     result.current.mutate("Error Corp");
 
     await waitFor(() => result.current.isError);
-    expect(mockReportError).toHaveBeenCalled();
+    expect(mockConsoleError).toHaveBeenCalled();
   });
 });

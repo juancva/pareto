@@ -1,0 +1,29 @@
+{
+  "node": {
+    "40574815f7d3a87309a3038c52ce1a550a3b3ca210": {
+      "workers": {
+        "app/(auth)/sign-up/page": {
+          "moduleId": 73047,
+          "async": false,
+          "exportedName": "logAuthEvent",
+          "filename": "apps/web/lib/auth/server-actions.ts"
+        }
+      },
+      "exportedName": "logAuthEvent",
+      "filename": "apps/web/lib/auth/server-actions.ts"
+    },
+    "60a94cd9bb0a9df8288339c86dd3473110909d83cb": {
+      "workers": {
+        "app/(auth)/sign-up/page": {
+          "moduleId": 73047,
+          "async": false,
+          "exportedName": "recordConsent",
+          "filename": "apps/web/lib/auth/server-actions.ts"
+        }
+      },
+      "exportedName": "recordConsent",
+      "filename": "apps/web/lib/auth/server-actions.ts"
+    }
+  },
+  "edge": {}
+}

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Github } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
+import { cn } from "@blueprint/utils";
+import { createClient } from "@blueprint/db";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";

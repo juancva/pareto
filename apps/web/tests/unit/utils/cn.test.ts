@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 describe("cn", () => {
   it("returns a single class unchanged", () => {

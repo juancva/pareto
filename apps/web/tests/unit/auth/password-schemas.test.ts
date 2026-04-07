@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { passwordSchema, signUpSchema, updatePasswordSchema } from "@/lib/auth/password-schemas";
+import { passwordSchema, signUpSchema, updatePasswordSchema } from "@blueprint/validators";
 
 const VALID_PASSWORD = "Secure1Pass";
 

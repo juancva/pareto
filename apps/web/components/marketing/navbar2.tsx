@@ -27,7 +27,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 const isInternalHref = (href: string) => href.startsWith("/") && !href.startsWith("//");
 

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { handleAuthError } from "@/lib/supabase/errors";
+import { createClient } from "@blueprint/db";
+import { handleAuthError } from "@blueprint/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
-import { emailSchema } from "@/lib/auth/password-schemas";
+import { emailSchema } from "@blueprint/validators";
 import { Mail } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

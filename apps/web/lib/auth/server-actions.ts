@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod/v4";
 import { createClient } from "@/lib/supabase/server";
 import { logError, logAudit, logAnalytics } from "@/lib/logging";
-import type { ConsentDocumentType } from "@/lib/auth/types";
+import type { ConsentDocumentType } from "@blueprint/types/auth";
 
 /** Runtime validation for consent document types. SSoT: DB CHECK constraint. */
 const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"]);

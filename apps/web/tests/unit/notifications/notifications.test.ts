@@ -14,7 +14,7 @@ const { mockRpc } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
 }));
 
-vi.mock("@/lib/supabase/client", () => ({
+vi.mock("@blueprint/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
     auth: {
@@ -30,7 +30,7 @@ vi.mock("@/lib/supabase/client", () => ({
   })),
 }));
 
-vi.mock("@/lib/supabase/errors", () => ({
+vi.mock("@blueprint/db/errors", () => ({
   toAppError: vi.fn((err: unknown) => new Error(String(err))),
   FALLBACK_MESSAGE: "Something went wrong.",
 }));
@@ -40,9 +40,9 @@ vi.mock("@/lib/observability", () => ({
 }));
 
 // Import after mocks are registered
-import { notificationKeys } from "@/lib/query-keys/notifications";
-import { useNotifications, useUnreadCount, useMarkRead } from "@/lib/hooks/use-notifications";
-import { CACHE_TIERS } from "@/lib/query-config";
+import { notificationKeys } from "@blueprint/hooks";
+import { useNotifications, useUnreadCount, useMarkRead } from "@blueprint/hooks";
+import { CACHE_TIERS } from "@blueprint/hooks";
 
 // ─── Test wrapper ──────────────────────────────────────────────────────────
 

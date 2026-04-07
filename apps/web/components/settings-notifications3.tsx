@@ -1,5 +1,5 @@
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 interface NotificationItem {
   id: string;

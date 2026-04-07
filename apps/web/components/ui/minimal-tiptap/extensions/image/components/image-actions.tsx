@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,

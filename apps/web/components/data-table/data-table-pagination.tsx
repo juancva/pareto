@@ -21,7 +21,7 @@ import {
 } from "@/components/data-table/table-pagination-shared";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
-import { formatNumber } from "@/lib/utils/format-number";
+import { formatNumber } from "@blueprint/utils";
 
 /* --------------------------------------------------------------------------
  * BLUEPRINT_PAGINATION_RANGE_COPY — offset footer left (total / empty state)

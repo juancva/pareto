@@ -1,0 +1,41 @@
+{
+  "node": {
+    "7cd3c015dcd2f0b2a72c6b1736b8900187974d34f3": {
+      "workers": {
+        "app/(app)/portal/page": {
+          "moduleId": 78245,
+          "async": false,
+          "exportedName": "createUploadUrl",
+          "filename": "apps/web/lib/storage/file-actions.ts"
+        }
+      },
+      "exportedName": "createUploadUrl",
+      "filename": "apps/web/lib/storage/file-actions.ts"
+    },
+    "00aadb91cf5c13a3766c2441b307bcbb305c11d0a0": {
+      "workers": {
+        "app/(app)/portal/page": {
+          "moduleId": 78245,
+          "async": false,
+          "exportedName": "completeOnboardingAction",
+          "filename": "apps/web/lib/actions/onboarding.ts"
+        }
+      },
+      "exportedName": "completeOnboardingAction",
+      "filename": "apps/web/lib/actions/onboarding.ts"
+    },
+    "40ef0d2f54ccb90909c535da61c508bad24626d594": {
+      "workers": {
+        "app/(app)/portal/page": {
+          "moduleId": 78245,
+          "async": false,
+          "exportedName": "updateBrandSettingsAction",
+          "filename": "apps/web/lib/actions/brand-settings.ts"
+        }
+      },
+      "exportedName": "updateBrandSettingsAction",
+      "filename": "apps/web/lib/actions/brand-settings.ts"
+    }
+  },
+  "edge": {}
+}

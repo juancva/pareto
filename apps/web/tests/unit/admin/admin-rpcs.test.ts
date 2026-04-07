@@ -12,14 +12,14 @@ const { mockRpc } = vi.hoisted(() => ({
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
 }));
 
-vi.mock("@/lib/supabase/client", () => ({
+vi.mock("@blueprint/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
   })),
 }));
 
 // Import after mock is registered
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@blueprint/db";
 
 describe("deactivate_my_account RPC contract", () => {
   beforeEach(() => {

@@ -21,7 +21,7 @@
     "supabase:db:diff": "supabase db diff",
     "supabase:db:push": "supabase db push",
     "supabase:db:lint": "supabase db lint",
-    "supabase:gen:types": "supabase gen types typescript --local > apps/web/types/database.types.ts",
+    "supabase:gen:types": "supabase gen types typescript --local > packages/types/src/database.types.ts",
     "prepare": "husky"
   },
   "devDependencies": {

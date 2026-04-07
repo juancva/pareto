@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "@/components/ui/sonner";
-import { createClient } from "@/lib/supabase/client";
-import { handleAuthError } from "@/lib/supabase/errors";
+import { createClient } from "@blueprint/db";
+import { handleAuthError } from "@blueprint/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

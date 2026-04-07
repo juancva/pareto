@@ -1,7 +1,7 @@
 "use client";
 
-import { cn } from "@/lib/utils";
-import { getInitials } from "@/lib/utils/initials";
+import { cn } from "@blueprint/utils";
+import { getInitials } from "@blueprint/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const SIZE_CLASSES = {

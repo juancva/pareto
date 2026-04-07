@@ -5,11 +5,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod/v4";
 import { AlertCircle, Mail } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
-import { handleAuthError } from "@/lib/supabase/errors";
+import { cn } from "@blueprint/utils";
+import { createClient } from "@blueprint/db";
+import { handleAuthError } from "@blueprint/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
-import { emailSchema } from "@/lib/auth/password-schemas";
+import { emailSchema } from "@blueprint/validators";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {

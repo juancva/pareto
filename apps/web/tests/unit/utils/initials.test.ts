@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getInitials } from "@/lib/utils/initials";
+import { getInitials } from "@blueprint/utils";
 
 describe("getInitials", () => {
   it("should return first + last initials uppercased when both names are provided", () => {

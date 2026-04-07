@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@blueprint/db";
 import { reportError } from "@/lib/observability";
 import { createUploadUrl } from "@/lib/storage/file-actions";
 import {

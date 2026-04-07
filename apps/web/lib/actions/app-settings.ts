@@ -4,7 +4,7 @@ import { revalidateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
 import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
-import type { Database } from "@/types/database.types";
+import type { Database } from "@blueprint/types";
 
 interface ActionResult {
   success: boolean;

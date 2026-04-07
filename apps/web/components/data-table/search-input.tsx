@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 interface SearchInputProps {
   /** Debounced callback fired after 300ms of inactivity. */

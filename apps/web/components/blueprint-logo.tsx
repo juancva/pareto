@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 export function BlueprintLogo({ className }: { className?: string }) {
   return (

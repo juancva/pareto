@@ -11,13 +11,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { PostgrestError, AuthError } from "@supabase/supabase-js";
 
-const { mockReportError, mockIsAuthError } = vi.hoisted(() => ({
-  mockReportError: vi.fn(),
-  mockIsAuthError: vi.fn(),
-}));
+// errors.ts (now in @blueprint/db) uses console.error as a portable fallback instead of posthog
+const mockConsoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
-vi.mock("@/lib/observability", () => ({
-  reportError: mockReportError,
+const { mockIsAuthError } = vi.hoisted(() => ({
+  mockIsAuthError: vi.fn(),
 }));
 
 // isAuthError is imported from @supabase/supabase-js inside errors.ts — mock at module level
@@ -29,7 +27,7 @@ vi.mock("@supabase/supabase-js", async (importOriginal) => {
   };
 });
 
-import { toAppError, toAuthError, handleAuthError, FALLBACK_MESSAGE } from "@/lib/supabase/errors";
+import { toAppError, toAuthError, handleAuthError, FALLBACK_MESSAGE } from "@blueprint/db/errors";
 
 function makePostgrestError(code: string): PostgrestError {
   return { code, message: "db error", details: "detail text", hint: "", name: "PostgrestError" };
@@ -77,14 +75,17 @@ describe("toAppError", () => {
     expect(result.message).toBe(FALLBACK_MESSAGE);
   });
 
-  it("does NOT call reportError for known error codes", () => {
+  it("does NOT call console.error for known error codes", () => {
+    mockConsoleError.mockClear();
     toAppError(makePostgrestError("23505"));
-    expect(mockReportError).not.toHaveBeenCalled();
+    expect(mockConsoleError).not.toHaveBeenCalled();
   });
 
-  it("calls reportError with code and details for unknown codes", () => {
+  it("calls console.error with error and context for unknown codes", () => {
+    mockConsoleError.mockClear();
     toAppError(makePostgrestError("UNKNOWN_CODE"));
-    expect(mockReportError).toHaveBeenCalledWith(
+    expect(mockConsoleError).toHaveBeenCalledWith(
+      expect.stringContaining("[blueprint/db]"),
       expect.objectContaining({ code: "UNKNOWN_CODE" }),
       expect.objectContaining({ code: "UNKNOWN_CODE", details: "detail text" }),
     );
@@ -119,14 +120,17 @@ describe("toAuthError", () => {
     expect(result.message).toBe(FALLBACK_MESSAGE);
   });
 
-  it("does NOT call reportError for known auth codes", () => {
+  it("does NOT call console.error for known auth codes", () => {
+    mockConsoleError.mockClear();
     toAuthError(makeAuthError("invalid_credentials"));
-    expect(mockReportError).not.toHaveBeenCalled();
+    expect(mockConsoleError).not.toHaveBeenCalled();
   });
 
-  it("calls reportError with code and status for unknown auth codes", () => {
+  it("calls console.error with error and context for unknown auth codes", () => {
+    mockConsoleError.mockClear();
     toAuthError(makeAuthError("mystery_code", 422));
-    expect(mockReportError).toHaveBeenCalledWith(
+    expect(mockConsoleError).toHaveBeenCalledWith(
+      expect.stringContaining("[blueprint/db]"),
       expect.any(Error),
       expect.objectContaining({ code: "mystery_code", status: 422 }),
     );
@@ -155,23 +159,33 @@ describe("handleAuthError", () => {
     // reportError should NOT be called for known auth codes handled by toAuthError
   });
 
-  it("returns FALLBACK_MESSAGE and calls reportError for a plain Error", () => {
+  it("returns FALLBACK_MESSAGE and calls console.error for a plain Error", () => {
+    mockConsoleError.mockClear();
     mockIsAuthError.mockReturnValue(false);
     const plainErr = new Error("Network failure");
 
     const message = handleAuthError(plainErr);
 
     expect(message).toBe(FALLBACK_MESSAGE);
-    expect(mockReportError).toHaveBeenCalledWith(plainErr);
+    expect(mockConsoleError).toHaveBeenCalledWith(
+      expect.stringContaining("[blueprint/db]"),
+      plainErr,
+      undefined,
+    );
   });
 
-  it("returns FALLBACK_MESSAGE and calls reportError with wrapped Error for non-Error thrown value", () => {
+  it("returns FALLBACK_MESSAGE and calls console.error with wrapped Error for non-Error thrown value", () => {
+    mockConsoleError.mockClear();
     mockIsAuthError.mockReturnValue(false);
 
     const message = handleAuthError("string error");
 
     expect(message).toBe(FALLBACK_MESSAGE);
-    expect(mockReportError).toHaveBeenCalledWith(expect.any(Error));
+    expect(mockConsoleError).toHaveBeenCalledWith(
+      expect.stringContaining("[blueprint/db]"),
+      expect.any(Error),
+      undefined,
+    );
   });
 
   it("returns FALLBACK_MESSAGE for null", () => {

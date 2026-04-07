@@ -12,7 +12,7 @@ import type {
   AnalyticsEventPayload,
   IntegrationLogPayload,
   LogLevel,
-} from "./types";
+} from "@blueprint/types";
 
 async function callRpc(fnName: string, params: Record<string, unknown>): Promise<void> {
   try {

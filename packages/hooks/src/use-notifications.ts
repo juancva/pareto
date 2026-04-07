@@ -131,7 +131,7 @@ function useNotifications(page = 1) {
       });
       if (error) throw toAppError(error);
 
-      const raw = (data ?? {}) as {
+      const raw = (data ?? {}) as unknown as {
         data: NotificationRow[];
         total: number;
         page: number;

@@ -1,0 +1,3 @@
+module.exports=[76318,a=>{"use strict";var b=a.i(94849);async function c(){try{let a=(0,b.createClient)();await a.auth.signOut()}catch{}}a.s(["performLogout",0,c])},33773,a=>{"use strict";var b=a.i(94496),c=a.i(48765),d=a.i(72491),e=a.i(76318);a.s(["default",0,function(){let a=(0,d.useRouter)();return(0,c.useEffect)(()=>{(0,e.performLogout)().finally(()=>{a.push("/login")})},[a]),(0,b.jsx)("div",{className:"flex min-h-svh items-center justify-center",children:(0,b.jsx)("p",{className:"text-muted-foreground text-sm",role:"status",children:"Signing out..."})})}])}];
+
+//# sourceMappingURL=apps_web_0hid0b~._.js.map

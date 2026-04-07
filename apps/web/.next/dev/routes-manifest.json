@@ -1,0 +1,73 @@
+{
+  "version": 3,
+  "caseSensitive": false,
+  "basePath": "",
+  "rewrites": { "beforeFiles": [], "afterFiles": [], "fallback": [] },
+  "redirects": [
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "permanent": true,
+      "internal": true,
+      "priority": true,
+      "regex": "^(?:\\/((?:[^\\/]+?)(?:\\/(?:[^\\/]+?))*))\\/$"
+    },
+    {
+      "source": "/admin/audit-log",
+      "destination": "/admin/audit-logs",
+      "permanent": true,
+      "regex": "^(?!\\/_next)\\/admin\\/audit-log(?:\\/)?$"
+    },
+    {
+      "source": "/admin/audit-log/",
+      "destination": "/admin/audit-logs",
+      "permanent": true,
+      "regex": "^(?!\\/_next)\\/admin\\/audit-log\\/(?:\\/)?$"
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin/users",
+      "permanent": false,
+      "regex": "^(?!\\/_next)\\/admin(?:\\/)?$"
+    },
+    {
+      "source": "/terms",
+      "destination": "/legal/terms",
+      "permanent": true,
+      "regex": "^(?!\\/_next)\\/terms(?:\\/)?$"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/legal/privacy",
+      "permanent": true,
+      "regex": "^(?!\\/_next)\\/privacy(?:\\/)?$"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-DNS-Prefetch-Control", "value": "on" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), browsing-topics=()"
+        },
+        { "key": "X-XSS-Protection", "value": "0" },
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains; preload"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://us.i.posthog.com https://*.posthog.com https://*.i.posthog.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 https://us.i.posthog.com https://*.posthog.com https://*.i.posthog.com; img-src 'self' data: blob: https://*.supabase.co http://127.0.0.1:54321; font-src 'self'; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'"
+        }
+      ],
+      "regex": "^(?:\\/(.*))(?:\\/)?$"
+    }
+  ],
+  "onMatchHeaders": []
+}

@@ -106,18 +106,18 @@ export function useAdminAuditLogs(params: AuditLogParams) {
     queryFn: async (): Promise<AuditLogsResponse> => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("get_admin_audit_logs", {
-        p_cursor: filters.cursor,
+        p_cursor: filters.cursor ?? undefined,
         p_page_size: filters.pageSize,
-        p_search: filters.search,
-        p_user_id: filters.userId,
-        p_action: filters.action,
-        p_entity_type: filters.entityType,
-        p_date_from: filters.dateFrom,
-        p_date_to: filters.dateTo,
+        p_search: filters.search ?? undefined,
+        p_user_id: filters.userId ?? undefined,
+        p_action: filters.action ?? undefined,
+        p_entity_type: filters.entityType ?? undefined,
+        p_date_from: filters.dateFrom ?? undefined,
+        p_date_to: filters.dateTo ?? undefined,
       });
       if (error) throw toAppError(error);
 
-      const raw = data as {
+      const raw = data as unknown as {
         data: AuditLogEntryRaw[];
         has_more: boolean;
         next_cursor: string | null;
@@ -133,6 +133,6 @@ export function useAdminAuditLogs(params: AuditLogParams) {
     },
     staleTime: CACHE_TIERS.STABLE,
     placeholderData: (prev: AuditLogsResponse | undefined) => prev,
-    meta: { errorHandler: reportError },
+    meta: { errorHandler: (err: unknown) => console.error("[blueprint/hooks] query error", err) },
   });
 }

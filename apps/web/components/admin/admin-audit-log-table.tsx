@@ -39,12 +39,12 @@ import {
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { CursorPagination } from "@/components/data-table/cursor-pagination";
 import { columns } from "@/app/(app)/admin/audit-logs/columns";
-import { useAdminAuditLogs, type AuditLogEntry } from "@/lib/hooks/use-admin-audit-logs";
+import { useAdminAuditLogs, type AuditLogEntry } from "@blueprint/hooks";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { getActionVariant } from "@/lib/admin/utils";
-import { getInitials } from "@/lib/utils/initials";
+import { getInitials } from "@blueprint/utils";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 /* ------------------------------------------------------------------ */
 /*  Known filter options — derived from AUDIT_ACTIONS / ENTITY_TYPES   */

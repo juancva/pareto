@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { CACHE_TIERS } from "@/lib/query-config";
+import { CACHE_TIERS } from "@blueprint/hooks";
 
 const ReactQueryDevtools =
   process.env.NODE_ENV === "development"

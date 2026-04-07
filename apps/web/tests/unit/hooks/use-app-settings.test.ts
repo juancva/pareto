@@ -14,7 +14,7 @@ const { mockRpc, mockUpsertAction } = vi.hoisted(() => ({
   mockUpsertAction: vi.fn(),
 }));
 
-vi.mock("@/lib/supabase/client", () => ({
+vi.mock("@blueprint/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
     channel: vi.fn(() => ({
@@ -29,7 +29,7 @@ vi.mock("@/lib/actions/app-settings", () => ({
   upsertAppSettingAction: mockUpsertAction,
 }));
 
-vi.mock("@/lib/supabase/errors", () => ({
+vi.mock("@blueprint/db/errors", () => ({
   toAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
@@ -38,16 +38,20 @@ vi.mock("@/lib/observability", () => ({
 }));
 
 // Silence realtime side-effect — not the focus of these tests
-vi.mock("@/lib/hooks/use-realtime-app-settings", () => ({
-  useRealtimeAppSettings: vi.fn(),
-}));
+vi.mock("@blueprint/hooks", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@blueprint/hooks")>();
+  return {
+    ...original,
+    useRealtimeAppSettings: vi.fn(),
+  };
+});
 
 import {
   useAppSettings,
   usePublicAppSettings,
   useUpsertAppSetting,
 } from "@/lib/hooks/use-app-settings";
-import { appSettingsKeys } from "@/lib/query-keys/app-settings";
+import { appSettingsKeys } from "@blueprint/hooks";
 
 function makeWrapper() {
   const queryClient = new QueryClient({

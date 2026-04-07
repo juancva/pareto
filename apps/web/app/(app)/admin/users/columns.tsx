@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
 import { getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
-import { getInitials } from "@/lib/utils/initials";
+import { getInitials } from "@blueprint/utils";
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",

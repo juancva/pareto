@@ -16,11 +16,11 @@ const { mockRpc, mockToAppError } = vi.hoisted(() => ({
   mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
-vi.mock("@/lib/supabase/client", () => ({
+vi.mock("@blueprint/db", () => ({
   createClient: vi.fn(() => ({ rpc: mockRpc })),
 }));
 
-vi.mock("@/lib/supabase/errors", () => ({
+vi.mock("@blueprint/db/errors", () => ({
   toAppError: mockToAppError,
 }));
 
@@ -28,8 +28,8 @@ vi.mock("@/lib/observability", () => ({
   reportError: vi.fn(),
 }));
 
-import { useAdminAuditLogs } from "@/lib/hooks/use-admin-audit-logs";
-import { CACHE_TIERS } from "@/lib/query-config";
+import { useAdminAuditLogs } from "@blueprint/hooks";
+import { CACHE_TIERS } from "@blueprint/hooks";
 
 function makeWrapper() {
   const queryClient = new QueryClient({
@@ -80,13 +80,13 @@ describe("useAdminAuditLogs", () => {
     expect(mockRpc).toHaveBeenCalledWith(
       "get_admin_audit_logs",
       expect.objectContaining({
-        p_cursor: null,
+        p_cursor: undefined,
         p_page_size: 10,
-        p_user_id: null,
-        p_action: null,
-        p_entity_type: null,
-        p_date_from: null,
-        p_date_to: null,
+        p_user_id: undefined,
+        p_action: undefined,
+        p_entity_type: undefined,
+        p_date_from: undefined,
+        p_date_to: undefined,
       }),
     );
   });

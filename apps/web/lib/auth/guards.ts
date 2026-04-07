@@ -7,7 +7,13 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
-import type { AppRole, AuthGuardResult, JwtClaims, RequireRoleOptions, UserProfile } from "./types";
+import type {
+  AppRole,
+  AuthGuardResult,
+  JwtClaims,
+  RequireRoleOptions,
+  UserProfile,
+} from "@blueprint/types/auth";
 
 /**
  * Verifies the user is authenticated via JWT claims (no DB call).

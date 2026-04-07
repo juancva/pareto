@@ -11,7 +11,7 @@ import {
   getCursorVirtualPageCount,
   getOffsetPaginationItems,
 } from "@/lib/data-table/pagination-pages";
-import { formatNumber } from "@/lib/utils/format-number";
+import { formatNumber } from "@blueprint/utils";
 
 /* BLUEPRINT_PAGINATION_RANGE_COPY — cursor footer left (current page count only)
  * Default: `No results` | `1 result` | `{n} results`

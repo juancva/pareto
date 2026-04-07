@@ -3,8 +3,8 @@
 import * as React from "react";
 
 import { HorizontalOverflowHint } from "@/components/horizontal-overflow-hint";
-import { useHorizontalOverflow } from "@/lib/hooks/use-horizontal-overflow";
-import { cn } from "@/lib/utils";
+import { useHorizontalOverflow } from "@blueprint/hooks";
+import { cn } from "@blueprint/utils";
 
 function Table({
   className,

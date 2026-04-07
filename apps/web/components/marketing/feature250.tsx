@@ -7,7 +7,7 @@ import type { RefObject } from "react";
 import React, { useRef } from "react";
 import { useEffect, useId, useState } from "react";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 interface Feature250Props {
   className?: string;

@@ -42,8 +42,8 @@ import { AlertTriangle, Check, Info, Minus } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { BrandSettingsForm } from "@/components/admin/brand-settings-form";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
-import { useLegalPages, useUpsertLegalPage } from "@/lib/hooks/use-legal-pages";
-import type { LegalPage } from "@/lib/hooks/use-legal-pages";
+import { useLegalPages, useUpsertLegalPage } from "@blueprint/hooks";
+import type { LegalPage } from "@blueprint/hooks";
 import type { BrandSettings } from "@/types/brand-settings";
 
 const ADMIN_SETTINGS_TABS = [

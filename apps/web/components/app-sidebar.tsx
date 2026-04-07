@@ -26,7 +26,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NavUser, type NavUserProps } from "@/components/nav-user";
-import type { AppRole } from "@/lib/auth/types";
+import type { AppRole } from "@blueprint/types/auth";
 import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 
 const mainItems = [

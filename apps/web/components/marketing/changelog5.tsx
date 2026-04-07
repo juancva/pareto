@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 const changelogs = [
   {

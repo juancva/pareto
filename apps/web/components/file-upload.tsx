@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { CheckCircle, FileUp, RotateCcw, Upload, XCircle } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 import { useFileUpload } from "@/lib/hooks/use-file-upload";
 import {
   FILE_UPLOAD_MAX_SIZE_BYTES,

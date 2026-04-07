@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { BlueprintLogo } from "@/components/blueprint-logo";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 const isInternalHref = (href: string) => href.startsWith("/") && !href.startsWith("//");
 

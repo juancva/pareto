@@ -1,0 +1,17 @@
+{
+  "node": {
+    "40574815f7d3a87309a3038c52ce1a550a3b3ca210": {
+      "workers": {
+        "app/(auth)/update-password/page": {
+          "moduleId": 1083,
+          "async": false,
+          "exportedName": "logAuthEvent",
+          "filename": "apps/web/lib/auth/server-actions.ts"
+        }
+      },
+      "exportedName": "logAuthEvent",
+      "filename": "apps/web/lib/auth/server-actions.ts"
+    }
+  },
+  "edge": {}
+}

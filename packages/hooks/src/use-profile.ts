@@ -68,7 +68,7 @@ function useProfile() {
       if (error) throw toAppError(error);
       if (!data) return null;
       if (!isProfileRaw(data)) {
-        reportError(new Error("Unexpected profile shape from get_my_profile RPC"), { data });
+        console.error("[blueprint/hooks] Unexpected profile shape from get_my_profile RPC", { data });
         throw new Error(FALLBACK_MESSAGE);
       }
       return toProfile(data);
@@ -94,7 +94,8 @@ function useUpdateProfile() {
       const supabase = createClient();
       // RPC CASE logic: clear=true → NULL, value IS NOT NULL → update, value IS NULL+clear=false → keep existing.
       // undefined ?? null sends null + clear=false, which correctly falls through to "keep existing".
-      const { data, error } = await supabase.rpc("update_my_profile", {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase as any).rpc("update_my_profile", {
         p_first_name: firstName ?? null,
         p_last_name: lastName ?? null,
         p_avatar_url: avatarUrl ?? null,
@@ -127,7 +128,7 @@ function useUpdateOrganizationName() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => console.error("[blueprint/hooks] useUpdateProfile mutation error", err),
   });
 }
 

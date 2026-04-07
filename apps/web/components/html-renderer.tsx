@@ -1,7 +1,7 @@
 "use client";
 
 import { sanitizeHtml } from "@/lib/sanitize-html";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 type HtmlRendererProps = {
   html: string;

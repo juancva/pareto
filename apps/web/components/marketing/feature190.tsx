@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */ // vendor block — pre-existing lint issue, not introduced by this project
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { cn } from "@blueprint/utils";
 
 interface Feature {
   id: string;

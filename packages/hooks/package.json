@@ -5,6 +5,12 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19"
+  },
   "dependencies": {
     "@tanstack/react-query": "^5.90.21",
     "@blueprint/db": "workspace:*",

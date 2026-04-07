@@ -31,7 +31,8 @@ function useLegalPages(initialData?: LegalPage[]) {
     initialData,
     queryFn: async () => {
       const supabase = createClient();
-      const { data, error } = await supabase.rpc("get_all_legal_pages");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase as any).rpc("get_all_legal_pages");
       if (error) throw toAppError(error);
       return (data ?? []) as LegalPage[];
     },
@@ -44,7 +45,8 @@ function useUpsertLegalPage() {
   return useMutation({
     mutationFn: async (input: UpsertLegalPageInput) => {
       const supabase = createClient();
-      const { data, error } = await supabase.rpc("upsert_legal_page", {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase as any).rpc("upsert_legal_page", {
         p_slug: input.slug,
         p_title: input.title,
         p_content_html: input.content_html,
@@ -56,7 +58,7 @@ function useUpsertLegalPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: legalKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => console.error("[blueprint/hooks] mutation error", err),
   });
 }
 

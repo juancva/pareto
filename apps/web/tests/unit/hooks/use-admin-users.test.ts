@@ -19,11 +19,11 @@ const { mockRpc, mockLogAdminAction, mockToAppError, mockReportError } = vi.hois
   mockReportError: vi.fn(),
 }));
 
-vi.mock("@/lib/supabase/client", () => ({
+vi.mock("@blueprint/db", () => ({
   createClient: vi.fn(() => ({ rpc: mockRpc })),
 }));
 
-vi.mock("@/lib/supabase/errors", () => ({
+vi.mock("@blueprint/db/errors", () => ({
   toAppError: mockToAppError,
 }));
 
@@ -41,7 +41,7 @@ import {
   useDeactivateUser,
   useReactivateUser,
 } from "@/lib/hooks/use-admin-users";
-import { adminKeys } from "@/lib/query-keys/admin";
+import { adminKeys } from "@blueprint/hooks";
 
 function makeWrapper() {
   const queryClient = new QueryClient({
@@ -90,8 +90,8 @@ describe("useAdminUsers", () => {
         p_page: 1,
         p_page_size: 10,
         p_search: "",
-        p_role: null,
-        p_status: null,
+        p_role: undefined,
+        p_status: undefined,
       }),
     );
   });

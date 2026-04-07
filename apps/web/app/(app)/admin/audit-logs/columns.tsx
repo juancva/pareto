@@ -6,9 +6,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
-import type { AuditLogEntry } from "@/lib/hooks/use-admin-audit-logs";
+import type { AuditLogEntry } from "@blueprint/hooks";
 import { getActionVariant } from "@/lib/admin/utils";
-import { getInitials } from "@/lib/utils/initials";
+import { getInitials } from "@blueprint/utils";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
