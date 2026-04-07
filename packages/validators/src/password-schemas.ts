@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { PASSWORD_RULES } from "@/lib/auth/validate-password";
+import { PASSWORD_RULES } from "./validate-password";
 
 // z.string().email() is deprecated in Zod v4 but z.email().min(1) shows wrong error for empty input
 export const emailSchema = z

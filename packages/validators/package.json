@@ -1,0 +1,12 @@
+{
+  "name": "@blueprint/validators",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.3.6",
+    "@blueprint/types": "workspace:*"
+  }
+}
