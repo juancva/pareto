@@ -1,6 +1,10 @@
 import { isAuthError } from "@supabase/supabase-js";
 import type { AuthError, PostgrestError } from "@supabase/supabase-js";
-import { reportError } from "@/lib/observability";
+
+/** Portable fallback: logs unexpected errors to console. Apps can override by wrapping these functions. */
+function reportError(error: unknown, context?: Record<string, unknown>): void {
+  console.error("[blueprint/db] Unexpected error", error, context);
+}
 
 /** User-friendly messages for common Supabase/PostgREST error codes. */
 const ERROR_MESSAGES: Record<string, string> = {
