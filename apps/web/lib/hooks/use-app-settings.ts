@@ -1,14 +1,14 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
-import { toAppError } from "@/lib/supabase/errors";
+import { createClient } from "@blueprint/db";
+import { toAppError } from "@blueprint/db/errors";
 import { reportError } from "@/lib/observability";
-import { appSettingsKeys } from "@/lib/query-keys/app-settings";
-import { CACHE_TIERS } from "@/lib/query-config";
-import { useRealtimeAppSettings } from "@/lib/hooks/use-realtime-app-settings";
+import { appSettingsKeys } from "@blueprint/hooks";
+import { CACHE_TIERS } from "@blueprint/hooks";
+import { useRealtimeAppSettings } from "@blueprint/hooks";
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
-import type { Database } from "@/types/database.types";
+import type { Database } from "@blueprint/types";
 
 /** Narrow type matching actual RPC return (audit fields excluded). */
 interface AppSetting {

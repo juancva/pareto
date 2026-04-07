@@ -1,0 +1,14 @@
+{
+  "name": "@blueprint/hooks",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.90.21",
+    "@blueprint/db": "workspace:*",
+    "@blueprint/types": "workspace:*",
+    "@blueprint/utils": "workspace:*"
+  }
+}

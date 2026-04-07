@@ -1,12 +1,12 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
-import { toAppError, FALLBACK_MESSAGE } from "@/lib/supabase/errors";
-import { reportError } from "@/lib/observability";
-import { profileKeys } from "@/lib/query-keys/profile";
-import { CACHE_TIERS } from "@/lib/query-config";
-import type { AppRole, OrgRole, UserProfile as ProfileRaw } from "@/lib/auth/types";
+import { createClient } from "@blueprint/db";
+import { toAppError, FALLBACK_MESSAGE } from "@blueprint/db/errors";
+
+import { profileKeys } from "./query-keys/profile";
+import { CACHE_TIERS } from "./query-config";
+import type { AppRole, OrgRole, UserProfile as ProfileRaw } from "@blueprint/types/auth";
 
 /** CamelCase DTO for UI consumption. Equivalent to ProfileDetail tier (see lib/types/dto-tiers.ts). */
 interface Profile {

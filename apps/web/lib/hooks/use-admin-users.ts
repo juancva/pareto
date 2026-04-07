@@ -1,11 +1,11 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
-import { toAppError } from "@/lib/supabase/errors";
+import { createClient } from "@blueprint/db";
+import { toAppError } from "@blueprint/db/errors";
 import { reportError } from "@/lib/observability";
-import { adminKeys } from "@/lib/query-keys/admin";
-import { CACHE_TIERS } from "@/lib/query-config";
+import { adminKeys } from "@blueprint/hooks";
+import { CACHE_TIERS } from "@blueprint/hooks";
 import { logAdminAction } from "@/lib/admin/server-actions";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 

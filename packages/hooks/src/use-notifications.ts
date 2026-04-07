@@ -2,11 +2,11 @@
 
 import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
-import { toAppError } from "@/lib/supabase/errors";
-import { notificationKeys } from "@/lib/query-keys/notifications";
-import { CACHE_TIERS } from "@/lib/query-config";
-import type { Json } from "@/types/database.types";
+import { createClient } from "@blueprint/db";
+import { toAppError } from "@blueprint/db/errors";
+import { notificationKeys } from "./query-keys/notifications";
+import { CACHE_TIERS } from "./query-config";
+import type { Database, Json } from "@blueprint/types";
 
 // ---------------------------------------------------------------------------
 // Types

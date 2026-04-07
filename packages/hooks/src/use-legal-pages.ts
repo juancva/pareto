@@ -1,12 +1,18 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
-import { toAppError } from "@/lib/supabase/errors";
-import { reportError } from "@/lib/observability";
-import { legalKeys } from "@/lib/query-keys/legal";
-import { CACHE_TIERS } from "@/lib/query-config";
-import type { UpsertLegalPageInput } from "@/lib/schemas/legal-page";
+import { createClient } from "@blueprint/db";
+import { toAppError } from "@blueprint/db/errors";
+
+import { legalKeys } from "./query-keys/legal";
+import { CACHE_TIERS } from "./query-config";
+/** Mirrors UpsertLegalPageInput from apps/web/lib/schemas/legal-page.ts. */
+interface UpsertLegalPageInput {
+  slug: "terms" | "privacy";
+  title: string;
+  content_html: string;
+  is_published: boolean;
+}
 
 interface LegalPage {
   slug: string;

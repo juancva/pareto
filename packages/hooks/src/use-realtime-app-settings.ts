@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
-import { appSettingsKeys } from "@/lib/query-keys/app-settings";
+import { createClient } from "@blueprint/db";
+import { appSettingsKeys } from "./query-keys/app-settings";
 
 /**
  * Subscribes to Realtime broadcast on app_settings changes and invalidates
