@@ -94,42 +94,42 @@ phases:
         notes: null
   "1":
     name: "Monorepo Migration"
-    status: not-started
+    status: completed
     tasks:
       "1A":
         title: "Root scaffold (pnpm-workspace, turbo.json, root package.json)"
-        agent: "builder"
+        agent: "universal-builder"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
-        commit: null
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "0e55765"
         notes: null
       "1B":
         title: "Move web to apps/web/"
-        agent: "builder"
+        agent: "universal-builder"
         boundary_tier: ask_first
-        status: not-started
-        started_at: null
-        completed_at: null
-        commit: null
-        notes: "Depends on 1A"
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "99c26ba"
+        notes: "git mv used throughout; history preserved"
       "1C":
         title: "Verify web app builds and tests pass"
-        agent: "test-writer"
+        agent: "universal-builder"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
-        commit: null
-        notes: "Depends on 1B"
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "101ff7b"
+        notes: "376/384 tests pass; 8 pre-existing failures (avatars + pagination-pages). turbopack.root set."
       "1D":
         title: "Update tooling (husky, scripts, worktreeinclude)"
-        agent: "builder"
+        agent: "universal-builder"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
         commit: null
         notes: "Depends on 1B"
   "2":

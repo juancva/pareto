@@ -54,16 +54,18 @@ else
   echo -e "    ${GREEN}OK - ready${NC}"
 fi
 
-# 2.5. Check .env.local
+# 2.5. Check apps/web/.env.local
 echo -n "  Environment (.env.local)  "
-if [ ! -f .env.local ]; then
+if [ ! -f apps/web/.env.local ]; then
   echo -e "${YELLOW}MISSING${NC}"
-  cp .env.local.example .env.local
-  echo "    Copied .env.local.example -> .env.local"
-  echo -e "    ${YELLOW}Run 'pnpm supabase:status' and update the keys in .env.local${NC}"
-elif grep -q "your_supabase_project_url\|<run 'pnpm supabase:status'" .env.local; then
+  if [ -f .env.local.example ]; then
+    cp .env.local.example apps/web/.env.local
+    echo "    Copied .env.local.example -> apps/web/.env.local"
+  fi
+  echo -e "    ${YELLOW}Run 'pnpm supabase:status' and update the keys in apps/web/.env.local${NC}"
+elif grep -q "your_supabase_project_url\|<run 'pnpm supabase:status'" apps/web/.env.local; then
   echo -e "${YELLOW}has placeholder values${NC}"
-  echo -e "    ${YELLOW}Run 'pnpm supabase:status' and update the keys in .env.local${NC}"
+  echo -e "    ${YELLOW}Run 'pnpm supabase:status' and update the keys in apps/web/.env.local${NC}"
 else
   echo -e "${GREEN}OK${NC}"
 fi
@@ -92,4 +94,4 @@ echo "========================================="
 echo -e "  ${GREEN}Starting Next.js dev server...${NC}"
 echo "========================================="
 echo ""
-pnpm dev
+pnpm --filter @blueprint/web dev
