@@ -1,0 +1,257 @@
+/**
+ * Unit tests for the server-side logging module.
+ * Verifies that each logging function calls the correct RPC with expected parameters.
+ * CRITICAL: verifies that a failed RPC does NOT propagate — logging must never crash app flow.
+ */
+
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+// vi.hoisted ensures these are initialized before vi.mock hoisting runs
+const { mockRpc, mockReportError } = vi.hoisted(() => ({
+  mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+  mockReportError: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/service", () => ({
+  createServiceClient: vi.fn(() => ({
+    rpc: mockRpc,
+  })),
+}));
+
+vi.mock("@/lib/observability", () => ({
+  reportError: mockReportError,
+}));
+
+// Import after mock is registered
+import {
+  logError,
+  logWarn,
+  logInfo,
+  logDebug,
+  logAudit,
+  logAnalytics,
+  logIntegration,
+} from "@/lib/logging/index";
+
+describe("logError", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("calls log_event RPC with level=error and correct params", async () => {
+    await logError("auth/login", "Invalid credentials attempt", { attempt: 3 });
+
+    expect(mockRpc).toHaveBeenCalledWith("log_event", {
+      p_level: "error",
+      p_source: "auth/login",
+      p_message: "Invalid credentials attempt",
+      p_context: { attempt: 3 },
+    });
+  });
+
+  it("defaults p_context to empty object when context is omitted", async () => {
+    await logError("api/checkout", "Payment failed");
+
+    expect(mockRpc).toHaveBeenCalledWith(
+      "log_event",
+      expect.objectContaining({
+        p_context: {},
+      }),
+    );
+  });
+
+  it("does NOT throw when the RPC call fails (silent swallow)", async () => {
+    mockRpc.mockRejectedValueOnce(new Error("DB connection lost"));
+
+    // Must resolve, not reject
+    await expect(logError("system", "Crash")).resolves.toBeUndefined();
+    // Verify observability was notified
+    expect(mockReportError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("logWarn", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("calls log_event RPC with level=warn", async () => {
+    await logWarn("payments/webhook", "Retry threshold approaching");
+
+    expect(mockRpc).toHaveBeenCalledWith(
+      "log_event",
+      expect.objectContaining({
+        p_level: "warn",
+        p_source: "payments/webhook",
+      }),
+    );
+  });
+});
+
+describe("logInfo", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("calls log_event RPC with level=info and passes context", async () => {
+    await logInfo("onboarding", "User completed step 2", { step: 2, userId: "user-abc" });
+
+    expect(mockRpc).toHaveBeenCalledWith("log_event", {
+      p_level: "info",
+      p_source: "onboarding",
+      p_message: "User completed step 2",
+      p_context: { step: 2, userId: "user-abc" },
+    });
+  });
+});
+
+describe("logDebug", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("calls log_event RPC with level=debug", async () => {
+    await logDebug("cache", "Cache miss for key");
+
+    expect(mockRpc).toHaveBeenCalledWith(
+      "log_event",
+      expect.objectContaining({
+        p_level: "debug",
+      }),
+    );
+  });
+});
+
+describe("logAudit", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("calls log_audit_event RPC with correct mapped params", async () => {
+    await logAudit({
+      userId: "user-789",
+      action: "profile.update",
+      entityType: "profile",
+      entityId: "user-789",
+      beforeData: { first_name: "Old" },
+      afterData: { first_name: "New" },
+      ipAddress: "192.168.1.1",
+    });
+
+    expect(mockRpc).toHaveBeenCalledWith("log_audit_event", {
+      p_user_id: "user-789",
+      p_action: "profile.update",
+      p_entity_type: "profile",
+      p_entity_id: "user-789",
+      p_before_data: { first_name: "Old" },
+      p_after_data: { first_name: "New" },
+      p_ip_address: "192.168.1.1",
+    });
+  });
+
+  it("maps optional fields to null when omitted", async () => {
+    await logAudit({ userId: "user-789", action: "session.start" });
+
+    expect(mockRpc).toHaveBeenCalledWith(
+      "log_audit_event",
+      expect.objectContaining({
+        p_entity_type: null,
+        p_entity_id: null,
+        p_before_data: null,
+        p_after_data: null,
+        p_ip_address: null,
+      }),
+    );
+  });
+
+  it("does NOT throw when RPC fails (silent swallow)", async () => {
+    mockRpc.mockRejectedValueOnce(new Error("Network error"));
+
+    await expect(logAudit({ userId: "user-789", action: "data.delete" })).resolves.toBeUndefined();
+    expect(mockReportError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("logAnalytics", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("calls log_analytics_event RPC with correct mapped params", async () => {
+    await logAnalytics({
+      userId: "user-123",
+      eventName: "feature_used",
+      properties: { feature: "export" },
+      sessionId: "sess-abc",
+    });
+
+    expect(mockRpc).toHaveBeenCalledWith("log_analytics_event", {
+      p_user_id: "user-123",
+      p_event_name: "feature_used",
+      p_properties: { feature: "export" },
+      p_session_id: "sess-abc",
+    });
+  });
+
+  it("maps optional fields to null when omitted", async () => {
+    await logAnalytics({ eventName: "page_viewed" });
+
+    expect(mockRpc).toHaveBeenCalledWith(
+      "log_analytics_event",
+      expect.objectContaining({
+        p_user_id: null,
+        p_properties: null,
+        p_session_id: null,
+      }),
+    );
+  });
+});
+
+describe("logIntegration", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("calls log_integration_event RPC with correct mapped params", async () => {
+    await logIntegration({
+      service: "stripe",
+      direction: "outbound",
+      statusCode: 200,
+      requestSummary: "POST /v1/charges",
+      responseSummary: "charge created",
+      durationMs: 340,
+    });
+
+    expect(mockRpc).toHaveBeenCalledWith("log_integration_event", {
+      p_service: "stripe",
+      p_direction: "outbound",
+      p_status_code: 200,
+      p_request_summary: "POST /v1/charges",
+      p_response_summary: "charge created",
+      p_duration_ms: 340,
+    });
+  });
+
+  it("maps optional fields to null when omitted", async () => {
+    await logIntegration({ service: "resend", direction: "inbound" });
+
+    expect(mockRpc).toHaveBeenCalledWith(
+      "log_integration_event",
+      expect.objectContaining({
+        p_status_code: null,
+        p_request_summary: null,
+        p_response_summary: null,
+        p_duration_ms: null,
+      }),
+    );
+  });
+
+  it("does NOT throw when RPC fails (silent swallow)", async () => {
+    mockRpc.mockRejectedValueOnce(new Error("Timeout"));
+
+    await expect(
+      logIntegration({ service: "stripe", direction: "outbound" }),
+    ).resolves.toBeUndefined();
+    expect(mockReportError).toHaveBeenCalledOnce();
+  });
+});
