@@ -22,6 +22,8 @@
     "supabase:db:push": "supabase db push",
     "supabase:db:lint": "supabase db lint",
     "supabase:gen:types": "supabase gen types typescript --local > packages/types/src/database.types.ts",
+    "typecheck:mobile": "turbo run typecheck --filter=@blueprint/mobile",
+    "test:mobile": "turbo run test --filter=@blueprint/mobile",
     "prepare": "husky"
   },
   "devDependencies": {
