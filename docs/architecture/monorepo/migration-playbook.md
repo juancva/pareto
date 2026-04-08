@@ -488,4 +488,74 @@ Use these skills when building mobile features after forking:
 - `/building-native-ui`: NativeWind v4 patterns, platform-specific components, animations
 - `/native-auth-flow`: Supabase auth on mobile (expo-secure-store, PKCE, deep linking)
 - `/scaffold-native-screen`: generate new Expo Router screens with boilerplate
+
+## Phase 7: CI/CD for Mobile (~20 min)
+
+### 7A: GitHub Actions workflows
+
+Three workflow files live under `.github/workflows/`. All use `pnpm/action-setup@v4` (resolves version from `packageManager` in root `package.json`) and `actions/setup-node@v4` with `node-version-file: '.nvmrc'`.
+
+| File | Trigger | What it does |
+|------|---------|--------------|
+| `mobile-preview.yml` | Push to `dev` (paths: `apps/mobile/**`, `packages/**`) | Type-checks then runs `eas build --profile preview --platform all` |
+| `mobile-production.yml` | Push to `main` (same paths) | Type-checks, builds production, then runs `eas submit --platform all` |
+| `eas-update.yml` | `workflow_dispatch` only | Publishes an OTA JS bundle to the chosen channel (preview or production) |
+
+The type-check step uses `pnpm turbo typecheck --filter=@blueprint/mobile...` (the `...` includes transitive package dependencies).
+
+**Why `eas-update` is manual-only:** Automatic JS-change detection requires `expo-fingerprint` to diff native vs JS layer changes. Until fingerprinting is wired in (deferred to Phase 9+), all OTA pushes are intentional human decisions. Accidental OTA updates to production are worse than a missed push.
+
+#### Required GitHub Secrets
+
+Add these in GitHub repo Settings > Secrets and variables > Actions:
+
+| Secret | Where to get it | Used by |
+|--------|----------------|---------|
+| `EXPO_TOKEN` | expo.dev > Account Settings > Access Tokens | All 3 workflows |
+| `EXPO_APPLE_ID` | Your Apple ID email (used for App Store Connect auth) | `mobile-production.yml` submit step only |
+
+For Google Play submission, EAS reads credentials from the EAS project configuration (set up via `eas credentials`). No additional GitHub secret is needed beyond `EXPO_TOKEN`.
+
+### 7B: Turborepo pipeline
+
+`turbo.json` gets one addition: `@blueprint/mobile#test` as a named package task. This is a placeholder that will be filled in Phase 8B when mobile component tests (Vitest + React Native Testing Library) are added.
+
+```json
+"@blueprint/mobile#test": {
+  "dependsOn": ["^build"],
+  "outputs": []
+}
+```
+
+Root `package.json` gets two convenience scripts:
+
+```json
+"typecheck:mobile": "turbo run typecheck --filter=@blueprint/mobile",
+"test:mobile": "turbo run test --filter=@blueprint/mobile"
+```
+
+### 7C: `.nvmrc`
+
+Create `.nvmrc` at repo root with content `22` (Node.js LTS). GitHub Actions `setup-node@v4` with `node-version-file: '.nvmrc'` reads this to pin the Node version for all workflows. Update this file when upgrading the LTS baseline.
+
+### Verification
+
+```bash
+# Verify turbo task graph resolves without errors (dry run, no build)
+turbo run build --dry
+```
+
+### Phase 7 gotchas
+
+1. **`working-directory: apps/mobile`**: EAS CLI must run from the Expo project root (where `app.json` lives), not the monorepo root. Add `working-directory: apps/mobile` to every `eas` step.
+2. **`pnpm/action-setup@v4` reads `packageManager`**: No need to specify `version:` in the action config. pnpm reads the version from `"packageManager": "pnpm@x.y.z"` in root `package.json` automatically.
+3. **OTA update security**: `workflow_dispatch` requires at least write access to the repository. Only collaborators can trigger it — it is not exposed to untrusted input.
+4. **`eas submit` needs store credentials pre-configured**: Run `eas credentials` locally before the first production submit. The CI job will fail if credentials are not set up in the EAS project.
+
+### Scope mapping for findmyhome
+
+After forking, update the workflow files:
+
+1. Replace `@blueprint/mobile` with `@findmyhome/mobile` (or the fork's scope) in all `--filter` flags inside the workflow `run:` steps.
+2. No other changes needed — secrets, paths, and EAS commands are generic.
 - `/eas-deploy`: EAS build and submit workflows

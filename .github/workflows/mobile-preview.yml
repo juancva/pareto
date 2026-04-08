@@ -1,0 +1,45 @@
+name: Mobile Preview Build
+
+# Triggers on pushes to dev that touch mobile or shared packages.
+# Builds an internal-distribution preview for both iOS and Android via EAS.
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+
+jobs:
+  preview:
+    name: EAS Preview Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        # Version resolved from packageManager field in root package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Expo and EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Type-check mobile app and its package dependencies
+        run: pnpm turbo typecheck --filter=@blueprint/mobile...
+
+      - name: Build preview (iOS + Android)
+        run: eas build --platform all --profile preview --non-interactive
+        working-directory: apps/mobile
