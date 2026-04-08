@@ -942,7 +942,7 @@ phases:
     title: "Phase 22: Mobile / React Native Migration"
     status: completed
     completed_at: "2026-04-07"
-    note: "Turborepo monorepo + Expo SDK 55 (upgraded from planned 53). Phase 1 (structural) and Phase 2 (package extraction) done in prior sessions. Phase 3 (mobile bootstrap) done 2026-04-07 with full review + iterate hardening."
+    note: "Turborepo monorepo + Expo SDK 55 (upgraded from planned 53). Phases 1-3 done 2026-04-07. Wave 2 (Phases 4+7+8A: UI primitives, CI/CD, package tests) done 2026-04-08 with 2-iteration review loop hardening."
     tasks:
       "20A":
         title: "Turborepo + Monorepo Structure"
