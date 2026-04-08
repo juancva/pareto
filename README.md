@@ -2,7 +2,7 @@
 
 **The 20% of functionality that 80% of apps need.**
 
-Blueprint is a Next.js + Supabase starter template built for teams and solo developers who don't want to spend weeks rebuilding auth, roles, logging, and database patterns from scratch. Fork it, add your business logic, ship your product.
+Blueprint is a Next.js + Supabase + Expo starter template built for teams and solo developers who don't want to spend weeks rebuilding auth, roles, logging, and database patterns from scratch. Ships as a Turborepo monorepo with web and mobile from day one. Fork it, add your business logic, ship your product.
 
 **Quality bar: Staff-grade Pareto.** Every pattern in this template is built to a single, explicit standard: Staff Engineer-level quality (the senior+ individual contributor ceiling in US tech, just below engineering management) applied with Pareto discipline. Cover 80% of cases with 20% of effort, but make that 20% excellent. Performant, secure, modular, scalable. Never enterprise (no ceremony, no over-engineering). Never junior (no slop, no insecure defaults). The floor is excellent, not the ceiling. When you fork Blueprint, you inherit that floor.
 
@@ -129,20 +129,21 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 | Database triggers     | Write yourself            | Not included     | Audit, auto-create profile/org, field protection |
 | Avatar upload         | Build the flow            | Not included     | Storage + WebP compression + RLS                 |
 | Time to first feature | Weeks                     | Days             | Hours                                            |
+| Cross-platform        | Separate repos            | Not included     | Monorepo with shared packages (web + mobile)     |
 
 ## Tech Stack
 
-| Layer           | Technology                                             |
-| --------------- | ------------------------------------------------------ |
-| Framework       | Next.js 16 (App Router)                                |
-| Database & Auth | Supabase (PostgreSQL, Auth, Storage, Realtime)         |
-| UI              | React 19 + Tailwind v4 + shadcn/ui (radix-vega, OKLCH) |
-| Data Fetching   | TanStack React Query v5                                |
-| Forms           | react-hook-form + Zod                                  |
-| Observability   | PostHog (client + server)                              |
-| Testing         | Vitest + React Testing Library                         |
-| Language        | TypeScript (strict mode)                               |
-| Package Manager | pnpm                                                   |
+| Layer           | Web                                                     | Mobile                                      |
+| --------------- | ------------------------------------------------------- | ------------------------------------------- |
+| Framework       | Next.js 16 (App Router)                                 | Expo SDK 55 (Expo Router)                   |
+| Database & Auth | Supabase (PostgreSQL, Auth, Storage, Realtime)          | Same (shared)                               |
+| UI              | React 19 + Tailwind v4 + shadcn/ui (radix-vega, OKLCH) | React Native + NativeWind + RN Reusables    |
+| Data Fetching   | TanStack React Query v5                                 | Same (shared via @blueprint/hooks)          |
+| Forms           | react-hook-form + Zod                                   | Zod (shared via @blueprint/validators)      |
+| Observability   | PostHog (client + server)                               | PostHog React Native                        |
+| Testing         | Vitest + React Testing Library                          | Vitest (shared packages)                    |
+| Language        | TypeScript (strict mode)                                | Same                                        |
+| Build System    | Turborepo + pnpm workspaces                             | Same                                        |
 
 ## Quick Start
 
@@ -157,7 +158,8 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 3. **Set up environment variables**
 
    ```bash
-   cp .env.local.example .env.local
+   cp .env.example .env.local
+   cp apps/web/.env.local.example apps/web/.env.local
    # Fill in your Supabase project URL, publishable key, and service role key
    ```
 
@@ -168,48 +170,61 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
    pnpm supabase:reset    # Apply migrations + seed data
    ```
 
-5. **Start the dev server**
+5. **Start the web dev server**
 
    ```bash
-   pnpm dev
+   pnpm dev               # Next.js on http://localhost:3000
    ```
 
-   Open [http://localhost:3000](http://localhost:3000). Local Supabase Studio is at [http://127.0.0.1:54323](http://127.0.0.1:54323).
+6. **Start the mobile dev server** (optional)
 
-## Project Structure
+   ```bash
+   pnpm dev:mobile        # Expo dev server
+   ```
+
+   Scan the QR code with Expo Go (iOS/Android) or press `i` for iOS Simulator / `a` for Android Emulator.
+
+**All platforms at once:** `pnpm dev:all` starts both web and mobile dev servers.
+
+Local Supabase Studio: [http://127.0.0.1:54323](http://127.0.0.1:54323). Inbucket (email testing): [http://127.0.0.1:54324](http://127.0.0.1:54324).
+
+## Monorepo Structure
 
 ```
-lib/
-  auth/           # Auth guards (JWT, deactivation, role checks)
-  hooks/          # React Query hooks (useProfile, useUpdateOrganization)
-  logging/        # Server-side logging (7 functions wrapping RPC layer)
-  observability/  # PostHog integration (reportError, trackEvent, identifyUser)
-  storage/        # Avatar upload, compression, URL generation
-  supabase/       # Three client variants (browser, server, proxy)
-  utils/          # Helpers (getInitials, cn/classnames)
-
-components/
-  ui/             # shadcn/ui components (read-only, customize via props)
-  auth/           # Auth forms (login, signup, OAuth)
-  account/        # Account page sections (profile, email, password, sessions)
-
-supabase/
-  migrations/     # 42 SQL migration files (schema, RLS, RPCs, triggers)
-  config.toml     # Auth config, rate limits, password rules
-  seed.sql        # Idempotent seed data
-
-docs/             # DAC documentation system
-  index.yml       # Master manifest
-  architecture/   # Technical inventory, diagrams
-  product/        # App snapshot, roadmap
-  decisions/      # Architecture Decision Records (54 ADRs)
-
-agent-os/
-  standards/      # 157 coding standards (database, frontend, global, etc.)
-
-tests/
-  unit/           # 30 test files, 399 tests
+blueprint/
+  apps/
+    web/                 Next.js 16 (App Router, SSR, proxy.ts session)
+      app/               Route groups: (auth), (app), (marketing)
+      components/        UI components (shadcn/ui + custom)
+      lib/               Auth, logging, observability, supabase clients
+    mobile/              Expo SDK 55 (Expo Router, NativeWind)
+      src/app/           Route groups: (auth), (app)
+      src/components/    Mobile UI (react-native-reusables)
+      src/lib/           Auth context, env config
+  packages/
+    config/              Tailwind tokens, TypeScript base configs
+    db/                  Supabase clients (platform-split: .web.ts / .native.ts)
+    hooks/               TanStack Query hooks (universal)
+    types/               Database types, auth types, DTOs
+    utils/               cn(), formatters (universal)
+    validators/          Zod schemas (universal)
+  supabase/              Migrations, edge functions, seed (shared infra)
+  docs/                  DAC documentation system (index.yml master manifest)
+  agent-os/standards/    157 coding standards across 6 domains
 ```
+
+### Shared Packages
+
+| Package | Purpose | Consumed By |
+|---------|---------|-------------|
+| `@blueprint/config` | Tailwind design tokens, TypeScript configs | web, mobile |
+| `@blueprint/db` | Supabase clients with platform resolution | web, mobile |
+| `@blueprint/hooks` | TanStack Query hooks (useProfile, etc.) | web, mobile |
+| `@blueprint/types` | Database types, auth types, DTOs | web, mobile, all packages |
+| `@blueprint/utils` | `cn()`, formatters, helpers | web, mobile |
+| `@blueprint/validators` | Zod validation schemas | web, mobile |
+
+Platform resolution: `@blueprint/db` exports `.web.ts` (SSR cookies via `@supabase/ssr`) for Next.js and `.native.ts` (expo-secure-store) for Expo. Metro and Next.js resolve the correct file automatically.
 
 ## Current State & Roadmap
 
