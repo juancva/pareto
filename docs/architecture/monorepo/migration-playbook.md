@@ -480,6 +480,96 @@ Standards, skills, agents, and rules are user-scope: no need to recreate.
 
 9. **Phase 4 (UI Primitives):** Run `npx @react-native-reusables/cli@latest add --styling-library nativewind --path src/components/ui button text input card avatar badge separator skeleton progress` from `apps/mobile/`. Fix `@/registry/nativewind/` import paths. Verify all 31 token keys are in `tailwind.config.ts`.
 
+## Phase 8A: Package Tests
+
+Adds Vitest test suites directly to shared packages. No `turbo.json` changes needed — the existing `"test"` task picks up any package that declares a `test` script.
+
+### Vitest config per package
+
+Each package gets its own `vitest.config.ts`. The environment depends on what the package does:
+
+| Package | Environment | Why |
+|---------|-------------|-----|
+| `validators` | `node` | Pure Zod schema logic, no DOM |
+| `hooks` | `jsdom` | React hooks need a simulated DOM via `@testing-library/react` |
+
+**validators** (`packages/validators/vitest.config.ts`):
+```ts
+import { defineConfig } from "vitest/config";
+export default defineConfig({ test: { globals: true, environment: "node" } });
+```
+
+**hooks** (`packages/hooks/vitest.config.ts`):
+```ts
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+export default defineConfig({ plugins: [react()], test: { globals: true, environment: "jsdom" } });
+```
+
+Add to each package's `package.json`:
+```json
+"scripts": { "test": "vitest run", "test:watch": "vitest" }
+```
+
+Add devDeps: `vitest` to both; `@vitejs/plugin-react`, `@testing-library/react`, `jsdom` to hooks only.
+
+### Mocking Supabase client in hooks tests
+
+Hooks import `createClient` from `@blueprint/db` and `toAppError` from `@blueprint/db/errors`. Both must be mocked at the module level using `vi.hoisted` + `vi.mock` so the mock is established before the hook import resolves:
+
+```ts
+const { mockRpc, mockToAppError } = vi.hoisted(() => ({
+  mockRpc: vi.fn(),
+  mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
+}));
+
+vi.mock("@blueprint/db", () => ({ createClient: vi.fn(() => ({ rpc: mockRpc })) }));
+vi.mock("@blueprint/db/errors", () => ({ toAppError: mockToAppError, FALLBACK_MESSAGE: "..." }));
+```
+
+Import the hook *after* the `vi.mock` calls. Vitest hoists `vi.mock` regardless of position, but placing mocks before imports communicates intent clearly.
+
+### test-utils.ts pattern for TanStack Query hooks
+
+Every hook test needs a `QueryClientProvider` wrapper. Use a factory per test (not a shared singleton) to guarantee query cache isolation between tests:
+
+```ts
+function makeWrapper() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const Wrapper = ({ children }: { children: React.ReactNode }) =>
+    React.createElement(QueryClientProvider, { client: queryClient }, children);
+  return { Wrapper, queryClient };
+}
+```
+
+`retry: false` is critical: without it, Vitest waits for React Query's default 3 retries on every error-path test, making the suite slow and flaky.
+
+The shared `test-utils.ts` exports a `renderHookWithProviders` helper for simple cases. For tests that need to inspect the `queryClient` directly (e.g., verifying cache invalidation via `queryClient.getQueryData` or spying on `invalidateQueries`), use `makeWrapper()` inline so you have a reference to the client.
+
+### How Turborepo picks up package tests automatically
+
+The root `turbo.json` declares `"test": { "dependsOn": ["^build"] }`. Any package with a `"test"` script in its `package.json` is automatically included in `pnpm turbo test`. No `turbo.json` modification is needed when adding tests to a new package — just add the `test` script.
+
+Run per-package during development:
+```bash
+pnpm --filter @blueprint/validators test
+pnpm --filter @blueprint/hooks test
+```
+
+Run all packages in parallel via Turborepo (after merging `turbo.json` changes from the parallel worktree):
+```bash
+pnpm turbo test
+```
+
+### Phase 8A notes for findmyhome scope mapping
+
+1. Replace `@blueprint/validators` and `@blueprint/hooks` with `@findmyhome/*` in mock paths inside test files
+2. The `vi.mock("@blueprint/db", ...)` call must match the actual package name used in the hook source
+3. `FALLBACK_MESSAGE` string in the mock should match whatever `@{scope}/db/errors` exports
+4. `profileKeys.mine()` query key is defined in `packages/hooks/src/query-keys/profile.ts` — import it from the package, not from the source path, to catch any future key renames
+
 ### Skills for mobile development
 
 Use these skills when building mobile features after forking:
