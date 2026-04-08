@@ -96,6 +96,7 @@ function Button({ className, variant, size, ...props }: ButtonProps) {
       <Pressable
         className={cn(props.disabled && 'opacity-50', buttonVariants({ variant, size }), className)}
         role="button"
+        accessibilityRole="button"
         {...props}
       />
     </TextClassContext.Provider>

@@ -1,20 +1,45 @@
 name: Mobile Production Build
 
-# Triggers on pushes to main that touch mobile or shared packages.
+# Triggers on pushes to main that touch mobile or its consumed packages.
 # Builds store-ready binaries via EAS and submits to App Store + Google Play.
+# NOTE: bind this workflow to a GitHub "production" environment in repo settings
+# to require manual approval before store submission.
 on:
   push:
     branches: [main]
     paths:
       - 'apps/mobile/**'
-      - 'packages/**'
+      - 'packages/config/**'
+      - 'packages/db/**'
+      - 'packages/hooks/**'
+      - 'packages/types/**'
+      - 'packages/utils/**'
+      - 'packages/validators/**'
+      - '.github/workflows/mobile-production.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-production-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   production:
     name: EAS Production Build + Submit
     runs-on: ubuntu-latest
+    # environment: production  # configure in repo settings for manual approval gate
 
     steps:
+      - name: Check EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN not configured. Production builds require it."
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -33,7 +58,7 @@ jobs:
       - name: Setup Expo and EAS CLI
         uses: expo/expo-github-action@v8
         with:
-          eas-version: latest
+          eas-version: 16.0.0
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Type-check mobile app and its package dependencies
@@ -48,3 +73,4 @@ jobs:
         working-directory: apps/mobile
         env:
           EXPO_APPLE_ID: ${{ secrets.EXPO_APPLE_ID }}
+          EXPO_APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.EXPO_APPLE_APP_SPECIFIC_PASSWORD }}

@@ -3,7 +3,7 @@
   "rsc": false,
   "tsx": true,
   "aliases": {
-    "components": "~/src/components",
-    "utils": "~/src/lib/utils"
+    "components": "@/components",
+    "utils": "@/lib/utils"
   }
 }

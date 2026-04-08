@@ -8,7 +8,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "test": "echo 'no mobile tests yet' && exit 0"
   },
   "dependencies": {
     "@blueprint/config": "workspace:*",
@@ -56,6 +58,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
+    "eslint-config-expo": "~55.0.0",
     "typescript": "~5.9.2"
   }
 }

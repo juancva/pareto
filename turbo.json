@@ -18,27 +18,18 @@
       "outputs": []
     },
     "test": {
-      "dependsOn": ["^build"],
       "outputs": []
     },
     "test:critical": {
-      "dependsOn": ["^build"],
       "outputs": []
     },
     "test:pr": {
-      "dependsOn": ["^build"],
       "outputs": []
     },
     "test:ci": {
-      "dependsOn": ["^build"],
       "outputs": []
     },
     "test:all": {
-      "dependsOn": ["^build"],
-      "outputs": []
-    },
-    "@blueprint/mobile#test": {
-      "dependsOn": ["^build"],
       "outputs": []
     }
   }
