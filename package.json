@@ -35,7 +35,9 @@
     "overrides": {
       "flatted": ">=3.4.2",
       "picomatch": ">=4.0.4",
-      "jsdom": "25.0.1"
+      "jsdom": "25.0.1",
+      "react": "19.2.0",
+      "react-dom": "19.2.0"
     }
   },
   "packageManager": "pnpm@10.11.0",
