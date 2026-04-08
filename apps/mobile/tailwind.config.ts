@@ -47,9 +47,32 @@ export default {
           DEFAULT: tokens.light.warning,
           foreground: tokens.light.warningForeground,
         },
+        popover: {
+          DEFAULT: tokens.light.popover,
+          foreground: tokens.light.popoverForeground,
+        },
         border: tokens.light.border,
         input: tokens.light.input,
         ring: tokens.light.ring,
+        chart1: tokens.light.chart1,
+        chart2: tokens.light.chart2,
+        chart3: tokens.light.chart3,
+        chart4: tokens.light.chart4,
+        chart5: tokens.light.chart5,
+        sidebar: {
+          DEFAULT: tokens.light.sidebar,
+          foreground: tokens.light.sidebarForeground,
+        },
+        "sidebar-primary": {
+          DEFAULT: tokens.light.sidebarPrimary,
+          foreground: tokens.light.sidebarPrimaryForeground,
+        },
+        "sidebar-accent": {
+          DEFAULT: tokens.light.sidebarAccent,
+          foreground: tokens.light.sidebarAccentForeground,
+        },
+        "sidebar-border": tokens.light.sidebarBorder,
+        "sidebar-ring": tokens.light.sidebarRing,
       },
       borderRadius: {
         DEFAULT: tokens.radius,

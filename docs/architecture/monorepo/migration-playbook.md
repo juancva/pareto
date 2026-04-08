@@ -335,6 +335,133 @@ npx expo export --platform ios         # Metro bundles successfully
 12. **`zod` must be a direct dependency**: `env.ts` imports zod directly; getting it transitively via `@{scope}/validators` works with hoisting but breaks in strict/EAS builds.
 13. **Remove `@react-native-async-storage/async-storage`** from `packages/db` peer deps after replacing the stub with expo-secure-store. Stale peer deps confuse fork maintainers.
 
+## Phase 4: Universal UI Primitives (~20 min)
+
+### Overview
+
+Each platform owns its UI primitive layer independently:
+- **Mobile:** `apps/mobile/src/components/ui/` (react-native-reusables, shadcn philosophy)
+- **Web:** `apps/web/components/ui/` (shadcn/ui)
+- **No `packages/ui`:** A shared UI package would require bridging React DOM and React Native renderers. Each platform uses its own primitives; shared _logic_ lives in `packages/hooks` and `packages/validators`.
+
+### 4A: Install react-native-reusables
+
+The CLI `@react-native-reusables/cli` is the install mechanism (mirrors `npx shadcn@latest add`). It fetches components from a live registry at `https://reactnativereusables.com/r/nativewind/{component}.json`.
+
+**Caveat:** The CLI uses an interactive terminal UI (Ink/clack) that does not accept piped stdin. If the CLI is non-interactive (CI, scripts, or missing `components.json`), fetch registry JSON directly via Node.js:
+
+```bash
+# Interactive CLI (preferred in local dev):
+npx @react-native-reusables/cli@latest add --styling-library nativewind \
+  --path src/components/ui \
+  button text input card avatar badge separator skeleton progress
+
+# Non-interactive fallback (scripts/CI):
+node -e "
+const https = require('https');
+const fs = require('fs');
+const path = require('path');
+const components = ['button', 'text', 'input', 'card', 'avatar', 'badge', 'separator', 'skeleton', 'progress'];
+const outputDir = 'src/components/ui';
+fs.mkdirSync(outputDir, { recursive: true });
+async function fetch(comp) {
+  return new Promise((resolve) => {
+    https.get('https://reactnativereusables.com/r/nativewind/' + comp + '.json', (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => { resolve(JSON.parse(d)); });
+    });
+  });
+}
+(async () => {
+  for (const comp of components) {
+    const data = await fetch(comp);
+    for (const file of (data.files || [])) {
+      fs.writeFileSync(path.join(outputDir, path.basename(file.path)), file.content);
+    }
+  }
+})();
+"
+```
+
+After fetching, fix registry import paths (the CLI uses absolute registry paths; replace with project aliases):
+
+```bash
+# Fix @/registry/nativewind/... paths to project aliases
+sed -i 's|@/registry/nativewind/components/ui/|@/components/ui/|g' src/components/ui/*.tsx
+sed -i 's|@/registry/nativewind/lib/|@/lib/|g' src/components/ui/*.tsx
+```
+
+**npm dependencies** (install after fetching component files):
+
+```bash
+pnpm --filter @{scope}/mobile add \
+  @rn-primitives/slot \
+  @rn-primitives/avatar \
+  @rn-primitives/separator \
+  @rn-primitives/progress \
+  class-variance-authority \
+  clsx \
+  tailwind-merge
+```
+
+**Create `src/lib/utils.ts`** (required by all components):
+
+```ts
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+```
+
+### 4B: Design token validation
+
+The mobile `tailwind.config.ts` must map all 31 semantic keys from `packages/config/tailwind/tokens.ts`. Blueprint ships with all keys mapped. When forking, verify coverage:
+
+```bash
+# Count keys in tokens.ts
+grep -c '^\s\+[a-z]' packages/config/tailwind/tokens.ts
+
+# Compare against tailwind.config.ts color keys
+grep -c 'tokens.light\.' apps/mobile/tailwind.config.ts
+```
+
+**Complete token groups** (31 semantic keys in `tokens.light`):
+- Base: `background`, `foreground`
+- Card: `card`, `cardForeground`
+- Popover: `popover`, `popoverForeground`
+- Primary: `primary`, `primaryForeground`
+- Secondary: `secondary`, `secondaryForeground`
+- Muted: `muted`, `mutedForeground`
+- Accent: `accent`, `accentForeground`
+- Destructive: `destructive`, `destructiveForeground`
+- Success: `success`, `successForeground`
+- Warning: `warning`, `warningForeground`
+- Singles: `border`, `input`, `ring`
+- Charts: `chart1`, `chart2`, `chart3`, `chart4`, `chart5`
+- Sidebar: `sidebar`, `sidebarForeground`, `sidebarPrimary`, `sidebarPrimaryForeground`, `sidebarAccent`, `sidebarAccentForeground`, `sidebarBorder`, `sidebarRing`
+
+**Token drift check:** Compare `packages/config/tailwind/tokens.ts` key names against `apps/web/app/globals.css` custom properties. Any CSS var in globals.css with no matching key in tokens.ts is token drift. Fix by adding to tokens.ts and both tailwind configs.
+
+### Phase 4 gotchas
+
+1. **CLI interactive only:** `@react-native-reusables/cli` uses a terminal UI that ignores piped stdin. Use the Node.js fallback for scripted installs.
+2. **Registry import paths:** Components fetched from the registry use absolute `@/registry/nativewind/` paths. Always run the sed fix before committing.
+3. **`components.json` format:** The RNR CLI validates `components.json` against a different schema than shadcn/ui. The CLI will prompt to rewrite it on first run; answer `y`. The resulting file includes `"styling"`, `"rsc"`, `"tsx"`, and `"aliases"` fields.
+4. **`react-native-reanimated` already in Expo template:** Do not re-install; it ships with Expo SDK 55 at a version pinned to the SDK. Adding it again via pnpm will either no-op (same version) or introduce a conflict.
+5. **NativeWind CSS custom properties:** Mobile does not use CSS custom properties for color (no browser). All tokens are resolved at build time via `tailwind.config.ts`. The `--color-*` vars in `apps/web/app/globals.css` are Tailwind v4 theme vars (web-only) and have no mobile equivalent.
+6. **Sidebar tokens on mobile:** Include `sidebar-*` tokens in `tailwind.config.ts` even if the mobile app uses a Tab bar instead of a sidebar. The tokens ensure NativeWind can resolve any component that references `bg-sidebar` (e.g., a drawer menu).
+
+### Verification
+
+```bash
+cd apps/mobile && npx tsc --noEmit     # Zero new TS errors
+npx expo export --platform ios         # Metro bundles successfully
+ls src/components/ui/                  # 9 component files present
+```
+
 ## Scope mapping for findmyhome
 
 Replace `@blueprint/*` with `@findmyhome/*` (or `@pko/*` for shared scope).
@@ -350,6 +477,8 @@ Standards, skills, agents, and rules are user-scope: no need to recreate.
 6. `tailwind.config.ts` (mobile): import tokens from `@findmyhome/config/tailwind/tokens`
 7. `packages/db/src/client.native.ts`: error messages say `[blueprint/db]`; replace with `[findmyhome/db]`
 8. Tab bar: update `tabBarActiveTintColor` token if brand color differs
+
+9. **Phase 4 (UI Primitives):** Run `npx @react-native-reusables/cli@latest add --styling-library nativewind --path src/components/ui button text input card avatar badge separator skeleton progress` from `apps/mobile/`. Fix `@/registry/nativewind/` import paths. Verify all 31 token keys are in `tailwind.config.ts`.
 
 ### Skills for mobile development
 
