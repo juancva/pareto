@@ -76,6 +76,8 @@ eas update --channel preview --message "msg"    # OTA update
 
 Env vars for mobile use `EXPO_PUBLIC_*` prefix (not `NEXT_PUBLIC_*`). Each app has its own `.env.local`.
 
+**Mobile runtime:** No fixed default; choose by need. Expo Go for UI/layout iteration (zero setup). Dev Client when native modules are involved (RevenueCat, push, secure-store). Start with Go, switch when needed. Standard: `agent-os/standards/frontend/expo-dev-client-vs-go.md`.
+
 ## Development Workflow
 
 ### Branch Strategy (3 levels)

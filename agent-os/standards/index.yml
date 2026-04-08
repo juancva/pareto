@@ -149,6 +149,14 @@ frontend:
     description: "Common AI-generated UI anti-patterns: token violations, over-abstraction, missing async states, verbose markup. Deferred sections for streaming/chat UI."
   universal-component-pattern:
     description: "Cross-platform feature pattern: UI stays per-app (shadcn vs RN), hooks are universal, platform logic uses .web.ts/.native.ts split"
+  mobile-testing-strategy:
+    description: "Maestro E2E for critical flows, RNTL for unit/component, P0/P1/P2 tiers with EAS build and PR merge gates, file organization, CI script naming"
+  expo-dev-client-vs-go:
+    description: "Dev Client is default for Blueprint mobile (native modules: RevenueCat, secure-store, push). Expo Go only for UI prototyping with zero native deps. Decision matrix, setup steps, CI rule."
+  ai-seo-aeo-basics:
+    description: "AEO/GEO layer on top of seo-basics: answer-first content structure, FAQPage/HowTo/Article JSON-LD, llms.txt at site root, robots.ts AI crawler allowlist, citation-friendly content patterns"
+  aso-basics:
+    description: "App Store Optimization: iOS keyword fields (title/subtitle/100-char keyword field), Android (title+short+full desc), screenshot strategy (first 3 determine CVR), A/B testing, review prompt placement, store metadata SSoT in docs/product/aso-metadata.md"
 
 global:
   agent-model-selection:
@@ -272,6 +280,8 @@ global:
     description: "Anti-patterns and rules for parallel development with git worktrees (native and /start-wave)"
 
 integrations:
+  revenuecat-patterns:
+    description: "Server-side entitlement verification, webhook idempotency (event_id dedup), subscriptions schema (status/environment/store/audit fields), Edge Function signature verification, Dev Client requirement, sandbox testing rules"
   observability-environment:
     description: "Environment-aware observability: OFF by default in localhost, opt-in for testing, environment tagging on all events, alert rules for preview+production only"
   fintech-best-practices:
