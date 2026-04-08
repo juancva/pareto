@@ -270,6 +270,11 @@ files:
     priority: medium
     status: active
     tech: [nextjs, mobile, domain]
+  - path: decisions/0059-monorepo-structure-lock-contract.md
+    context: "Load when proposing folder structure changes, adding new packages or apps, or planning features that might affect the workspace topology. ADR 0059: Monorepo Structure Lock Contract."
+    priority: medium
+    status: active
+    tech: [nextjs, expo, domain]
   # ── Feature Registry ────────────────────────────────────────────────────────
   - path: ../features/README.md
     context: "Load when installing a feature module, deciding what belongs in the base template, or understanding the feature registry philosophy. Entry point for all installable feature modules."
@@ -327,11 +332,21 @@ files:
     priority: critical
     status: active
     tech: [nextjs, supabase]
+  - path: architecture/monorepo-topology.md
+    context: "Load when understanding workspace structure, adding new packages, or debugging cross-platform imports. Canonical reference for package purposes, dependency graph, and structure lock contract."
+    priority: high
+    status: active
+    tech: [nextjs, expo]
   - path: architecture/monorepo/migration-playbook.md
     context: "Load when working on the Turborepo monorepo, shared packages, Expo mobile app, or cross-platform code. Includes 13 gotchas from Phase 3 implementation."
     priority: high
     status: active
     tech: [nextjs, expo, domain]
+  - path: architecture/mobile/expo-architecture.md
+    context: "Load when building mobile features, debugging Metro/NativeWind issues, or understanding the mobile app structure. Covers Expo Router, NativeWind, shared packages, and dev workflow."
+    priority: high
+    status: active
+    tech: [expo]
   - path: architecture/patterns/observability-architecture.md
     context: "Load when working on error tracking, analytics, feature flags, or PostHog integration."
     priority: medium
