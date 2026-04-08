@@ -239,7 +239,7 @@ Production-grade security applied from the start.
 
 Consistent, theme-aware design system.
 
-- **shadcn/ui component library** (`radix-vega` preset, OKLCH format): 40 primitives pre-installed (alert, alert-dialog, avatar, badge, breadcrumb, button, calendar, card, chart, checkbox, command, dialog, drawer, dropdown-menu, empty, field, form, input-group, input, label, pagination, popover, progress, radio-group, scroll-area, select, separator, sheet, sidebar, skeleton, slider, sonner, spinner, switch, table, tabs, textarea, toggle-group, toggle, tooltip). Verify: `components/ui/*.tsx`
+- **shadcn/ui component library** (`radix-vega` preset, OKLCH format): 43 primitives pre-installed (accordion, alert, alert-dialog, avatar, badge, breadcrumb, button, calendar, card, chart, checkbox, command, dialog, drawer, dropdown-menu, empty, field, file-upload, form, input-group, input, label, navigation-menu, pagination, popover, progress, radio-group, scroll-area, select, separator, sheet, sidebar, skeleton, slider, sonner, spinner, switch, table, tabs, textarea, toggle-group, toggle, tooltip). Verify: `components/ui/*.tsx`
 - **Neutral palette by default:** achromatic grayscale OKLCH tokens (stone base color), no brand colors baked in. Fork and replace values in `globals.css`. Preset code for forks: `b1Z5tkzpI` (blue accent default), `bIkeymG` (neutral gray alternative).
 - **Brand settings (admin portal):** app name, primary color (react-colorful hex picker in Popover), font family selector (5 options with live preview), border radius slider (0-16px), logo upload. Live CSS preview via `useTokenPreview` hook (modifies `--primary`, `--radius`, `fontFamily`; restores originals on unmount). Persists to `organizations.brand_settings` JSONB column via SECURITY DEFINER RPCs.
 - **Semantic design tokens only:** `bg-background`, `text-foreground`, `border-border`. No hardcoded colors anywhere
@@ -490,6 +490,21 @@ Standards defined, implementation pending.
 - **Standards defined:** `agent-os/standards/global/monitoring-health-checks.md` (health endpoints, uptime monitoring, alerting), `agent-os/standards/global/correlation-ids.md` (request tracing across services)
 - **Environment gating shipped:** observability layer tags all events with `environment` property; alert rules only fire for preview + production
 - **Implementation pending:** `/api/health` endpoint, uptime monitoring integration, correlation ID middleware, structured logging with request IDs. Add when deploying to production.
+
+## 27. Cross-Platform (Monorepo + Mobile)
+
+Turborepo monorepo with shared packages and Expo mobile scaffold.
+
+- **Turborepo + pnpm workspaces:** `apps/web/` (Next.js), `apps/mobile/` (Expo), `packages/*` (6 shared packages). Build, lint, typecheck orchestrated via turbo.json
+- **6 shared packages:** `@blueprint/config` (TS configs, design tokens), `@blueprint/types` (database.types.ts, DTOs), `@blueprint/validators` (Zod schemas), `@blueprint/utils` (cn, formatters), `@blueprint/db` (platform-resolved Supabase client), `@blueprint/hooks` (TanStack Query hooks, CACHE_TIERS)
+- **Platform resolution:** `packages/db` uses `package.json` exports field (`react-native` condition routes to `client.native.ts` with expo-secure-store; `browser`/`default` routes to `client.web.ts` with @supabase/ssr cookies)
+- **Expo mobile scaffold** (`apps/mobile/`): SDK 55, React Native 0.83, NativeWind v4 (Tailwind CSS v3), TanStack Query, expo-secure-store for encrypted auth tokens
+- **Mobile auth:** `AuthProvider` context with `onAuthStateChange`, `AppState` listener (start/stop auto-refresh gated on session), `getSession()` with `.catch` error handling, try/catch `signOut` with Alert. `AuthGate` returns null while loading (prevents route flash). `createContext<T | null>(null)` for proper null guard
+- **Zod env validation:** `env.ts` imported as side-effect in `_layout.tsx` for fail-fast startup. `zod` is a direct dependency (not transitive)
+- **EAS configuration:** 3 profiles (development/simulator, preview/internal, production/store). Template infrastructure; forks create their own Expo account
+- **Migration playbook** (`docs/architecture/monorepo/migration-playbook.md`): 3-phase step-by-step guide tested on Blueprint, reusable for forks. Phase 3 includes 13 gotchas from real implementation
+- **ADRs:** 0050 (React Native adoption), 0051 (monorepo with Turborepo), 0052 (universal code sharing strategy)
+- Files: `apps/mobile/`, `packages/`, `turbo.json`, `pnpm-workspace.yaml`
 
 ---
 

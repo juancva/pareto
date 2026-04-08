@@ -151,6 +151,8 @@ frontend:
     description: "Cross-platform feature pattern: UI stays per-app (shadcn vs RN), hooks are universal, platform logic uses .web.ts/.native.ts split"
 
 global:
+  agent-model-selection:
+    description: "Heuristic for choosing Opus/Sonnet/Haiku when creating Claude Code sub-agents. Decision matrix, trade-offs, post-hoc monitoring via auto-health Trigger F"
   ai-loop-safety-patterns:
     description: "5 patterns for iterative AI loops: scope pin, goal anchor, adaptive focus rotation, smart re-reads, objective exit gate -- prevents rubber-stamping and scope creep"
   api-null-response:

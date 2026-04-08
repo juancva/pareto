@@ -64,7 +64,7 @@ Production apps need more than `console.log`. Blueprint ships with a logging sys
 
 A consistent, theme-aware design system out of the box.
 
-- **30 shadcn/ui components** pre-installed (radix-vega preset, OKLCH): buttons, forms, dialogs, tables, cards, dropdowns, toasts, Accordion, NavigationMenu, and more. The upstream Supabase starter ships 7; Blueprint is a superset.
+- **43 shadcn/ui components** pre-installed (radix-vega preset, OKLCH): buttons, forms, dialogs, tables, cards, dropdowns, toasts, Accordion, NavigationMenu, FileUpload, and more. The upstream Supabase starter ships 7; Blueprint is a superset.
 - **Stone palette by default.** All CSS tokens are standard shadcn/ui defaults (neutral grayscale). No brand colors baked in. Fork it and replace the OKLCH values in `globals.css` to match your brand; every semantic token updates automatically.
 - **Semantic design tokens only.** No hardcoded colors anywhere. `bg-background`, `text-foreground`, `border-border`. Dark mode works automatically because every color is a CSS variable.
 - **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; all theme customization lives in `globals.css` via `@theme inline {}`)
@@ -80,6 +80,8 @@ Ships with a real landing page, not a blank placeholder.
 - **Shadcnblocks Navbar2:** responsive navigation with desktop dropdown menus (shadcn NavigationMenu) and a mobile slide-out Sheet. Customizable logo, links, and CTA.
 - **Shadcnblocks Hero10:** headline, subheading, dual CTA buttons, and a hero image slot. Ready to replace with your value proposition.
 - **Shadcnblocks Footer7:** multi-column link groups, social icons (react-icons), and copyright line.
+- **5 inner marketing routes with real Blueprint content:** `/features` (animated hero + pillar grid + differentiators + CTA), `/pricing` (3-tier table + FAQ), `/docs` (hero + 6-card navigation grid), `/changelog` (versioned release history), `/support` (channel cards + FAQ + contact form stub). All `robots: noindex` until personalized. 13 shadcnblocks blocks total across the marketing section.
+- **`lib/marketing/site-config.ts` SSoT:** single file drives nav links, footer sections, social icons, legal links, support channels, and the proxy allowlist. Fork it to customize copy without touching component internals.
 - **`(marketing)` route group:** clean separation from the authenticated app shell. Public routes under `/` use their own layout with no sidebar, no auth overhead.
 
 ### Testing Foundation
@@ -120,7 +122,7 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 | Role system           | Build it                  | Not included     | Two-tier (app + org level)                       |
 | Observability         | Set up yourself           | Not included     | Centralized layer + 4-table logging              |
 | Security hardening    | Hope you catch everything | Basic            | 20+ fixes applied, documented in 54 ADRs         |
-| Design system         | Install + configure       | Minimal          | 40 components, dark mode, semantic tokens        |
+| Design system         | Install + configure       | Minimal          | 43 components, dark mode, semantic tokens        |
 | Testing               | Set up yourself           | Not included     | 399 tests running, patterns ready                |
 | Documentation         | Write from scratch        | README only      | DAC system + 157 standards                       |
 | Error handling        | Build it                  | Raw SDK errors   | User-friendly messages + reporting               |

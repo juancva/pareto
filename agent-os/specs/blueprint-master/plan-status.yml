@@ -4,7 +4,7 @@ plan_file: agent-os/specs/blueprint-master/plan.md
 version: 7
 created_at: "2026-03-14"
 updated_at: "2026-04-05"
-last_synced: "2026-04-06T00:49:00Z"
+last_synced: "2026-04-06T23:29:00Z"
 
 phases:
   # === COMPLETED ===
@@ -1691,7 +1691,7 @@ sync:
     "18": { external_id: "PKO-228", last_pushed_status: "shipped" }
     "19": { external_id: "PKO-229", last_pushed_status: "shipped" }
     "20": { external_id: "PKO-230", last_pushed_status: "not-started" }
-    "21": { external_id: "PKO-231", last_pushed_status: "not-started" }
+    "21": { external_id: "PKO-231", last_pushed_status: "shipped" }
     "22": { external_id: "PKO-232", last_pushed_status: "not-started" }
     "23": { external_id: "PKO-233", last_pushed_status: "not-started" }
     "24": { external_id: "PKO-234", last_pushed_status: "not-started" }

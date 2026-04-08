@@ -327,6 +327,11 @@ files:
     priority: critical
     status: active
     tech: [nextjs, supabase]
+  - path: architecture/monorepo/migration-playbook.md
+    context: "Load when working on the Turborepo monorepo, shared packages, Expo mobile app, or cross-platform code. Includes 13 gotchas from Phase 3 implementation."
+    priority: high
+    status: active
+    tech: [nextjs, expo, domain]
   - path: architecture/patterns/observability-architecture.md
     context: "Load when working on error tracking, analytics, feature flags, or PostHog integration."
     priority: medium
