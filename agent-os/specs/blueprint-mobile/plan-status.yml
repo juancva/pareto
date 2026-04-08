@@ -201,68 +201,68 @@ phases:
         notes: "supabase:gen:types script updated to output to packages/types/src/database.types.ts. **/.next/ added to .gitignore."
   "3":
     name: "Mobile App Bootstrap"
-    status: not-started
+    status: completed
     tasks:
       "3A":
-        title: "Expo scaffold (apps/mobile with SDK 53)"
-        agent: "mobile-builder"
+        title: "Expo scaffold (apps/mobile with SDK 55)"
+        agent: "main-thread"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
         commit: null
-        notes: null
+        notes: "SDK 55 (latest stable, upgraded from planned SDK 53). create-expo-app + Blueprint adaptations: @blueprint/mobile name, auth/app route groups, placeholders for fork checklist."
       "3B":
         title: "Metro monorepo config"
-        agent: "mobile-builder"
+        agent: "main-thread"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
         commit: null
-        notes: "Depends on 3A"
+        notes: "unstable_enablePackageExports=true for @blueprint/db platform split. watchFolders + nodeModulesPaths for monorepo. withNativeWind wrapper."
       "3C":
         title: "NativeWind v4 setup with shared tokens"
-        agent: "mobile-builder"
+        agent: "main-thread"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
         commit: null
-        notes: "Depends on 3A"
+        notes: "NativeWind v4 + Tailwind CSS v3 (NativeWind requires TW3, not TW4). Babel preset with jsxImportSource. Tokens imported from @blueprint/config. nativewind-env.d.ts for className types."
       "3D":
         title: "Supabase auth on mobile (expo-secure-store)"
-        agent: "mobile-builder"
+        agent: "main-thread"
         boundary_tier: ask_first
-        status: not-started
-        started_at: null
-        completed_at: null
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
         commit: null
-        notes: "Depends on 3A"
+        notes: "Replaced stub with real implementation. ExpoSecureStoreAdapter, singleton pattern, detectSessionInUrl=false. AuthProvider with onAuthStateChange + AppState refresh. AuthGate in root layout."
       "3E":
         title: "TanStack Query setup on mobile"
-        agent: "mobile-builder"
+        agent: "main-thread"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
         commit: null
-        notes: "Depends on 3A"
+        notes: "QueryClient in lib/query-client.ts, QueryClientProvider in root layout. refetchOnWindowFocus=false (mobile uses AppState)."
       "3F":
-        title: "EAS configuration (account + build profiles)"
-        agent: "mobile-builder"
+        title: "EAS configuration (build profiles, no account)"
+        agent: "main-thread"
         boundary_tier: ask_first
-        status: not-started
-        started_at: null
-        completed_at: null
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
         commit: null
-        notes: "Depends on 3A"
+        notes: "Template-only: eas.json with 3 profiles (dev/preview/production). No real Expo account. app.json owner=blueprint-owner as placeholder."
       "3G":
         title: "Mobile dev workflow documentation"
-        agent: "doc-manager"
+        agent: "main-thread"
         boundary_tier: always
-        status: not-started
-        started_at: null
-        completed_at: null
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
         commit: null
-        notes: "Depends on 3A-3F"
+        notes: "migration-playbook.md updated with Phase 3 steps + 8 gotchas. .env.example created."

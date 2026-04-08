@@ -1,0 +1,329 @@
+---
+TITLE: Monorepo Migration Playbook
+AI_CONTEXT: Step-by-step replicable guide for converting a single-package Next.js + Supabase project to Turborepo monorepo. Used by AI agents to migrate other projects (e.g., findmyhome). Read fully before starting migration.
+DEPENDENCIES:
+  - docs/architecture/monorepo/shared-code-inventory.md
+  - docs/architecture/monorepo/web-only-inventory.md
+  - docs/decisions/0051-monorepo-turborepo-pnpm-workspaces.md
+TECH: [nextjs, supabase, turborepo]
+---
+
+# Monorepo Migration Playbook
+
+Replicable guide for converting any Next.js + Supabase single-package project into a Turborepo monorepo with shared packages. Tested on Blueprint (2026-04-07).
+
+## Pre-conditions
+
+- Project uses pnpm
+- Project uses Next.js 15+ with App Router
+- Project uses Supabase (auth, DB)
+- TypeScript strict mode
+
+## Phase 1: Structural Migration (~30 min)
+
+### 1A: Root scaffold
+
+```bash
+# 1. Workspace definition
+cat > pnpm-workspace.yaml << 'EOF'
+packages:
+  - "apps/*"
+  - "packages/*"
+EOF
+
+# 2. turbo.json
+cat > turbo.json << 'EOF'
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": [".next/**", "dist/**"] },
+    "dev": { "cache": false, "persistent": true },
+    "lint": {},
+    "test": { "dependsOn": ["^build"] },
+    "typecheck": { "dependsOn": ["^build"] }
+  }
+}
+EOF
+
+# 3. Root package.json (devDeps only)
+# Keep: turbo, husky, lint-staged (if used)
+# Move everything else to apps/web/package.json
+```
+
+### 1B: Move web to apps/web/
+
+```bash
+mkdir -p apps/web
+
+# Move with git mv (preserves history)
+git mv app apps/web/app
+git mv components apps/web/components
+git mv hooks apps/web/hooks
+git mv lib apps/web/lib
+git mv public apps/web/public
+git mv types apps/web/types
+git mv features apps/web/features        # if exists
+git mv tests apps/web/tests              # if exists
+git mv __tests__ apps/web/__tests__      # if exists
+git mv proxy.ts apps/web/proxy.ts
+git mv next.config.ts apps/web/next.config.ts
+git mv next-env.d.ts apps/web/next-env.d.ts
+git mv tsconfig.json apps/web/tsconfig.json
+git mv eslint.config.mjs apps/web/eslint.config.mjs
+git mv postcss.config.mjs apps/web/postcss.config.mjs
+git mv components.json apps/web/components.json
+git mv vitest.config.ts apps/web/vitest.config.ts    # if exists
+git mv vitest.setup.ts apps/web/vitest.setup.ts      # if exists
+git mv .env.local apps/web/.env.local
+git mv .env.example apps/web/.env.example             # copy stays at root too
+
+# Create apps/web/package.json
+# name: @{scope}/web
+# Move ALL deps/devDeps from root package.json here
+```
+
+**Stays at root:** supabase/, agent-os/, docs/, .claude/, .cursor/, .github/, .husky/, scripts/, CLAUDE.md, MEMORY.md, README.md, CHANGELOG.md, .gitignore, .prettierrc
+
+**Delete (not moved):** .next/, node_modules/, tsconfig.tsbuildinfo, .DS_Store
+
+### 1C: Verify
+
+```bash
+pnpm install
+pnpm --filter @{scope}/web build
+pnpm --filter @{scope}/web lint
+pnpm --filter @{scope}/web dev  # manual check: starts OK
+```
+
+### 1D: Tooling updates
+
+- `.husky/pre-commit`: change lint-staged to `pnpm --filter @{scope}/web exec lint-staged`
+- `scripts/dev-start.sh`: update paths to `apps/web/.env.local`, use `--filter` for dev
+- `.worktreeinclude`: update to `apps/web/.env.local`
+- `next.config.ts`: add `turbopack.root: "../.."` if Turbopack warns about workspace root
+
+## Phase 2: Package Extraction (~1 hour)
+
+Create packages in dependency order (no circular deps):
+
+### Dependency graph (one-way)
+
+```
+config  <- no deps
+types   <- no deps
+validators <- types
+utils   <- (clsx, tailwind-merge)
+db      <- types, config
+hooks   <- db, types, utils
+```
+
+### 2A: packages/config
+
+```
+packages/config/
+  package.json          # @{scope}/config
+  typescript/base.json  # strict base tsconfig
+  typescript/react.json # extends base, adds JSX + dom
+  tailwind/tokens.ts    # design token SSoT (extract from globals.css)
+```
+
+### 2B: packages/types
+
+Move with `git mv`:
+- `types/database.types.ts` (Supabase generated)
+- `lib/types/*.ts` (DTO types)
+- `lib/auth/types.ts` (TS interfaces only, NOT Zod schemas)
+- `lib/logging/types.ts`
+
+### 2C: packages/validators
+
+Move Zod schemas only:
+- `lib/auth/password-schemas.ts`
+- Any shared form validation schemas
+
+### 2D: packages/utils
+
+Move pure utilities (no framework deps):
+- `lib/utils.ts` (cn function)
+- `lib/utils/initials.ts`, `format-*.ts`, `sanitize.ts`
+
+### 2E: packages/db (CRITICAL)
+
+Platform-resolved Supabase client:
+- `src/client.web.ts`: browser client (from @supabase/ssr)
+- `src/client.native.ts`: stub until mobile exists (expo-secure-store)
+- `src/client.ts`: shared types
+- `src/errors.ts`: error mapping (no observability deps)
+
+package.json exports field:
+```json
+{
+  ".": {
+    "react-native": "./src/client.native.ts",
+    "browser": "./src/client.web.ts",
+    "default": "./src/client.web.ts"
+  },
+  "./errors": "./src/errors.ts"
+}
+```
+
+**DO NOT move:** server.ts, proxy.ts, service.ts (Next.js SSR-only, stays in apps/web/)
+
+### 2F: packages/hooks
+
+Move client-side hooks only. Leave hooks that import:
+- Server Actions (`"use server"`)
+- `next/headers`, `cookies()`
+- PostHog/observability directly
+- Web-only APIs (culori, browser-image-compression)
+
+Swap imports in each moved hook: `@/lib/supabase/client` to `@{scope}/db`
+
+### 2G: Update apps/web imports
+
+Global find-replace:
+```
+@/lib/hooks/use-X      -> @{scope}/hooks
+@/types/database.types -> @{scope}/types
+@/lib/auth/types       -> @{scope}/types
+@/lib/auth/password-*  -> @{scope}/validators
+@/lib/utils            -> @{scope}/utils
+@/lib/supabase/client  -> @{scope}/db
+@/lib/supabase/errors  -> @{scope}/db/errors
+```
+
+Add workspace deps to apps/web/package.json: `"@{scope}/hooks": "workspace:*"`, etc.
+
+### Per-package tsconfig.json
+
+Every package needs:
+```json
+{
+  "extends": "../config/typescript/base.json",
+  "compilerOptions": { "outDir": "./dist" },
+  "include": ["src/**/*.ts"]
+}
+```
+React packages use `../config/typescript/react.json` instead.
+
+## Verification checklist
+
+After each phase:
+- [ ] `pnpm install` succeeds
+- [ ] `pnpm --filter @{scope}/web build` succeeds
+- [ ] `pnpm --filter @{scope}/web lint` has 0 new errors
+- [ ] Tests: same pass count as before migration
+- [ ] Dev server starts and loads correctly
+
+## Common gotchas
+
+1. **tsconfig extends**: TS doesn't resolve package.json exports for `extends`. Use relative paths (`../config/typescript/base.json`).
+2. **Turbopack workspace root**: Next.js warns if turbopack.root doesn't point to monorepo root. Add `turbopack: { root: "../.." }` to next.config.ts.
+3. **lint-staged in monorepo**: must be scoped to the web package via `--filter`.
+4. **supabase gen types output**: update script to output to `packages/types/src/database.types.ts`.
+5. **.env.local**: stays per-app (apps/web/.env.local, apps/mobile/.env.local). No root .env.local.
+6. **Hooks with Server Actions**: cannot move to packages/ (Next.js-only). Leave in apps/web/.
+7. **errors.ts observability**: use console.error in packages/ (portable). Apps layer PostHog/Sentry on top.
+
+## Phase 3: Mobile App Bootstrap (~45 min)
+
+Adds `apps/mobile/` with Expo, Supabase auth (expo-secure-store), NativeWind, and TanStack Query. All `@{scope}/*` packages resolve via Metro.
+
+### Prerequisites
+
+- EAS CLI installed globally: `npm install -g eas-cli`
+- No Expo account needed at template time (each fork creates its own)
+
+### 3A: Expo scaffold
+
+```bash
+pnpm create expo-app --template default@sdk-55 apps/mobile
+```
+
+Then adapt:
+1. Rename package to `@{scope}/mobile` in `package.json`
+2. Add workspace deps: `@{scope}/config`, `@{scope}/db`, `@{scope}/hooks`, `@{scope}/types`, `@{scope}/utils`, `@{scope}/validators`
+3. Add deps: `@supabase/supabase-js`, `@tanstack/react-query`, `expo-secure-store`, `expo-auth-session`, `nativewind`, `tailwindcss` (v3, not v4)
+4. Remove example files: `src/components/`, `src/constants/`, `src/hooks/`, `.vscode/`, `scripts/`
+5. Update `app.json`: name, slug, scheme (`{project}://`), owner (placeholder), bundleIdentifier, package
+6. Restructure routes: `src/app/(auth)/` (login, sign-up) + `src/app/(app)/` (tabs: home, account)
+
+### 3B: Metro monorepo config
+
+Create `metro.config.js`:
+```js
+const { getDefaultConfig } = require("expo/metro-config");
+const { withNativeWind } = require("nativewind/metro");
+const path = require("path");
+
+const config = getDefaultConfig(__dirname);
+config.resolver.unstable_enablePackageExports = true; // CRITICAL for @{scope}/db
+const monorepoRoot = path.resolve(__dirname, "../..");
+config.watchFolders = [monorepoRoot];
+config.resolver.nodeModulesPaths = [
+  path.resolve(__dirname, "node_modules"),
+  path.resolve(monorepoRoot, "node_modules"),
+];
+module.exports = withNativeWind(config, { input: "./src/global.css" });
+```
+
+### 3C: NativeWind v4 setup
+
+1. `babel.config.js`: presets `["babel-preset-expo", { jsxImportSource: "nativewind" }]` + `"nativewind/babel"`
+2. `tailwind.config.ts`: import tokens from `@{scope}/config/tailwind/tokens`, use `nativewind/preset`
+3. `src/global.css`: standard `@tailwind base/components/utilities`
+4. `nativewind-env.d.ts`: `/// <reference types="nativewind/types" />`
+5. Add `nativewind-env.d.ts` to `tsconfig.json` include array
+
+### 3D: Supabase auth on mobile
+
+Replace `packages/db/src/client.native.ts` stub with real implementation:
+- `ExpoSecureStoreAdapter` wrapping `expo-secure-store` (getItemAsync, setItemAsync, deleteItemAsync)
+- Singleton pattern (safe on mobile, no Fluid Compute)
+- `detectSessionInUrl: false` (deep linking handles OAuth)
+- `autoRefreshToken: true`, `persistSession: true`
+
+Create `src/lib/auth-context.tsx`:
+- `AuthProvider` with `onAuthStateChange` driving session state
+- `AppState` listener: `startAutoRefresh()` on active, `stopAutoRefresh()` on background
+- `AuthGate` component in root layout: redirects to `(auth)/login` or `(app)/` based on session
+
+### 3E: TanStack Query
+
+Create `src/lib/query-client.ts` with `refetchOnWindowFocus: false` (mobile uses AppState, not window focus).
+Wrap root layout with `QueryClientProvider`.
+
+### 3F: EAS configuration
+
+Create `eas.json` with 3 profiles: `development` (dev client, internal, simulator), `preview` (internal distribution), `production` (store builds).
+No real Expo account needed. app.json `owner` is a placeholder.
+
+### 3G: Environment
+
+Create `.env.example` with `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+Create `src/lib/env.ts` with Zod validation (not t3-env, which is Next.js-only).
+
+### Verification
+
+```bash
+pnpm install
+pnpm --filter @{scope}/web build      # Web still works
+cd apps/mobile && npx tsc --noEmit     # Zero TS errors
+npx expo export --platform ios         # Metro bundles successfully
+```
+
+### Phase 3 gotchas
+
+1. **NativeWind v4 requires Tailwind CSS v3** (not v4). The web app uses TW4; mobile uses TW3 via a separate `tailwind.config.ts`. This is expected and documented by NativeWind.
+2. **`unstable_enablePackageExports`** is required in metro.config.js for `@{scope}/db` platform resolution to work. Without it, Metro ignores the `exports` field and `client.native.ts` is never resolved.
+3. **`expo export --platform web`** resolves `@{scope}/db` to `client.web.ts` (browser condition), not `client.native.ts`. Only iOS/Android exports use the `react-native` condition. This is correct behavior.
+4. **NativeWind className types**: TypeScript does not recognize `className` on RN components until `nativewind-env.d.ts` is included in tsconfig.json.
+5. **SDK version**: Plan said SDK 53, but SDK 55 was latest stable at execution time. Always use the latest stable SDK when bootstrapping a template.
+6. **expo-secure-store vs AsyncStorage**: use expo-secure-store for auth tokens (encrypted on device). AsyncStorage is unencrypted and inappropriate for session tokens.
+7. **Singleton client on mobile**: safe because there is no Fluid Compute (request-level isolation). Web must create a new client per request; mobile reuses one.
+8. **No `"use client"` on mobile**: Expo has no RSC/SSR split. All components are client components by default. Do not add `"use client"` directives.
+
+## Scope mapping for findmyhome
+
+Replace `@blueprint/*` with `@findmyhome/*` (or `@pko/*` for shared scope).
+Standards, skills, agents, and rules are user-scope: no need to recreate.
