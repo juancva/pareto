@@ -5,11 +5,19 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
   "peerDependencies": {
     "react": ">=18.0.0"
   },
   "devDependencies": {
-    "@types/react": "^19"
+    "@types/react": "^19",
+    "@vitejs/plugin-react": "^4.0.0",
+    "@testing-library/react": "^16.0.0",
+    "jsdom": "^26.0.0",
+    "vitest": "^4.1.0"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.90.21",

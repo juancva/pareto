@@ -5,8 +5,15 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
   "dependencies": {
     "zod": "^4.3.6",
     "@blueprint/types": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.0"
   }
 }

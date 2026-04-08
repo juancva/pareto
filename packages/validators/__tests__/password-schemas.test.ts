@@ -1,0 +1,297 @@
+/**
+ * Unit tests for Zod password schemas in @blueprint/validators.
+ * P0 — schema validation guards auth RPCs; failures here mean bad data reaches the server.
+ *
+ * Zod v4 is used (import from "zod/v4" in source).
+ * passwordSchema enforces: min 8 chars, uppercase, lowercase, digit, max 128.
+ * signUpSchema and updatePasswordSchema add cross-field confirmPassword matching.
+ * emailSchema is tested via loginSchema and signUpSchema (both include it).
+ */
+
+import { describe, it, expect } from "vitest";
+import {
+  emailSchema,
+  passwordSchema,
+  loginSchema,
+  signUpSchema,
+  forgotPasswordSchema,
+  updatePasswordSchema,
+} from "../src/index";
+
+const VALID_PASSWORD = "Secure1Pass";
+const VALID_EMAIL = "maria.garcia@example.com";
+
+// ─── emailSchema ─────────────────────────────────────────────────────────────
+
+describe("emailSchema", () => {
+  it("accepts a valid email address", () => {
+    expect(emailSchema.safeParse(VALID_EMAIL).success).toBe(true);
+  });
+
+  it("accepts email with subdomain", () => {
+    expect(emailSchema.safeParse("user@mail.example.co.uk").success).toBe(true);
+  });
+
+  it("rejects an empty string", () => {
+    const result = emailSchema.safeParse("");
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects a string without @ sign", () => {
+    expect(emailSchema.safeParse("notanemail").success).toBe(false);
+  });
+
+  it("rejects a string missing the domain part", () => {
+    expect(emailSchema.safeParse("user@").success).toBe(false);
+  });
+
+  it("rejects a whitespace-only string", () => {
+    expect(emailSchema.safeParse("   ").success).toBe(false);
+  });
+});
+
+// ─── passwordSchema ──────────────────────────────────────────────────────────
+
+describe("passwordSchema", () => {
+  it("accepts a valid strong password", () => {
+    expect(passwordSchema.safeParse(VALID_PASSWORD).success).toBe(true);
+  });
+
+  it("accepts a password at exactly 8 characters (boundary: min)", () => {
+    expect(passwordSchema.safeParse("Abcde1fg").success).toBe(true);
+  });
+
+  it("accepts a password at exactly 128 characters (boundary: max)", () => {
+    const long = "Aa1" + "x".repeat(125);
+    expect(passwordSchema.safeParse(long).success).toBe(true);
+  });
+
+  it("rejects an empty string", () => {
+    expect(passwordSchema.safeParse("").success).toBe(false);
+  });
+
+  it("rejects a password shorter than 8 characters", () => {
+    expect(passwordSchema.safeParse("Ab1cDe").success).toBe(false);
+  });
+
+  it("rejects a password at 7 characters (boundary: just under min)", () => {
+    expect(passwordSchema.safeParse("Secure1").success).toBe(false);
+  });
+
+  it("rejects a password longer than 128 characters (boundary: over max)", () => {
+    const tooLong = "Aa1" + "x".repeat(126);
+    expect(passwordSchema.safeParse(tooLong).success).toBe(false);
+  });
+
+  it("rejects a password missing an uppercase letter", () => {
+    expect(passwordSchema.safeParse("secure1pass").success).toBe(false);
+  });
+
+  it("rejects a password missing a lowercase letter", () => {
+    expect(passwordSchema.safeParse("SECURE1PASS").success).toBe(false);
+  });
+
+  it("rejects a password missing a digit", () => {
+    expect(passwordSchema.safeParse("SecurePass").success).toBe(false);
+  });
+
+  it("rejects a whitespace-only string", () => {
+    expect(passwordSchema.safeParse("        ").success).toBe(false);
+  });
+
+  it("rejects a password that meets length but not character rules", () => {
+    expect(passwordSchema.safeParse("alllowercase").success).toBe(false);
+  });
+
+  it("accepts a password with special characters alongside required chars", () => {
+    expect(passwordSchema.safeParse("Secure1P@ss!").success).toBe(true);
+  });
+});
+
+// ─── loginSchema ─────────────────────────────────────────────────────────────
+
+describe("loginSchema", () => {
+  it("passes with valid email and any non-empty password", () => {
+    const result = loginSchema.safeParse({
+      email: VALID_EMAIL,
+      password: "anypassword",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("does NOT enforce password strength rules (login only checks non-empty)", () => {
+    // loginSchema uses z.string().min(1) for password — not passwordSchema
+    const result = loginSchema.safeParse({
+      email: VALID_EMAIL,
+      password: "weak",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("fails when email is empty", () => {
+    const result = loginSchema.safeParse({ email: "", password: "anypassword" });
+    expect(result.success).toBe(false);
+  });
+
+  it("fails when password is empty", () => {
+    const result = loginSchema.safeParse({ email: VALID_EMAIL, password: "" });
+    expect(result.success).toBe(false);
+  });
+
+  it("fails when email is invalid", () => {
+    const result = loginSchema.safeParse({ email: "not-an-email", password: "anypassword" });
+    expect(result.success).toBe(false);
+  });
+});
+
+// ─── signUpSchema ─────────────────────────────────────────────────────────────
+
+describe("signUpSchema", () => {
+  it("passes when email, password, and confirmPassword are all valid and match", () => {
+    const result = signUpSchema.safeParse({
+      email: VALID_EMAIL,
+      password: VALID_PASSWORD,
+      confirmPassword: VALID_PASSWORD,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("fails when passwords do not match", () => {
+    const result = signUpSchema.safeParse({
+      email: VALID_EMAIL,
+      password: VALID_PASSWORD,
+      confirmPassword: "WrongPass9",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join("."));
+      expect(paths).toContain("confirmPassword");
+    }
+  });
+
+  it("fails when password is weak even if confirmPassword matches", () => {
+    const result = signUpSchema.safeParse({
+      email: VALID_EMAIL,
+      password: "weak",
+      confirmPassword: "weak",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("fails when email is missing", () => {
+    const result = signUpSchema.safeParse({
+      email: "",
+      password: VALID_PASSWORD,
+      confirmPassword: VALID_PASSWORD,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("fails when email is invalid", () => {
+    const result = signUpSchema.safeParse({
+      email: "not-an-email",
+      password: VALID_PASSWORD,
+      confirmPassword: VALID_PASSWORD,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("fails when confirmPassword is empty", () => {
+    const result = signUpSchema.safeParse({
+      email: VALID_EMAIL,
+      password: VALID_PASSWORD,
+      confirmPassword: "",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("error path is on confirmPassword (not root) for mismatch", () => {
+    const result = signUpSchema.safeParse({
+      email: VALID_EMAIL,
+      password: VALID_PASSWORD,
+      confirmPassword: "Different9X",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join("."));
+      expect(paths).toContain("confirmPassword");
+      expect(paths).not.toContain("password");
+    }
+  });
+});
+
+// ─── forgotPasswordSchema ────────────────────────────────────────────────────
+
+describe("forgotPasswordSchema", () => {
+  it("passes with a valid email", () => {
+    expect(forgotPasswordSchema.safeParse({ email: VALID_EMAIL }).success).toBe(true);
+  });
+
+  it("fails with an empty email", () => {
+    expect(forgotPasswordSchema.safeParse({ email: "" }).success).toBe(false);
+  });
+
+  it("fails with an invalid email format", () => {
+    expect(forgotPasswordSchema.safeParse({ email: "not-an-email" }).success).toBe(false);
+  });
+});
+
+// ─── updatePasswordSchema ─────────────────────────────────────────────────────
+
+describe("updatePasswordSchema", () => {
+  it("passes when password and confirmPassword are valid and match", () => {
+    const result = updatePasswordSchema.safeParse({
+      password: VALID_PASSWORD,
+      confirmPassword: VALID_PASSWORD,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("fails when passwords do not match", () => {
+    const result = updatePasswordSchema.safeParse({
+      password: VALID_PASSWORD,
+      confirmPassword: "DifferentPass9",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join("."));
+      expect(paths).toContain("confirmPassword");
+    }
+  });
+
+  it("fails when password is too short", () => {
+    const result = updatePasswordSchema.safeParse({
+      password: "Ab1",
+      confirmPassword: "Ab1",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("fails when confirmPassword is empty", () => {
+    const result = updatePasswordSchema.safeParse({
+      password: VALID_PASSWORD,
+      confirmPassword: "",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("fails when password is missing a digit", () => {
+    const result = updatePasswordSchema.safeParse({
+      password: "SecurePass",
+      confirmPassword: "SecurePass",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("error path is on confirmPassword for mismatch", () => {
+    const result = updatePasswordSchema.safeParse({
+      password: VALID_PASSWORD,
+      confirmPassword: "WrongPass9",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join("."));
+      expect(paths).toContain("confirmPassword");
+    }
+  });
+});
