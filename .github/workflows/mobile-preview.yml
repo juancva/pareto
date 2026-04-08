@@ -28,46 +28,44 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check EXPO_TOKEN
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          if [ -z "$EXPO_TOKEN" ]; then
-            echo "::warning::EXPO_TOKEN not configured. Skipping EAS build (expected for fresh forks)."
-            echo "skip=true" >> "$GITHUB_ENV"
-          fi
-
       - name: Checkout repository
-        if: env.skip != 'true'
         uses: actions/checkout@v4
 
       - name: Setup pnpm
-        if: env.skip != 'true'
         uses: pnpm/action-setup@v4
 
       - name: Setup Node.js
-        if: env.skip != 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
 
       - name: Install dependencies
-        if: env.skip != 'true'
         run: pnpm install --frozen-lockfile
 
+      - name: Type-check mobile app and its package dependencies
+        # Runs unconditionally: typecheck has no EAS dependency and should
+        # always gate forks/PRs even without EXPO_TOKEN configured.
+        run: pnpm turbo typecheck --filter=@blueprint/mobile...
+
+      - name: Check EXPO_TOKEN
+        id: expo_token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::warning::EXPO_TOKEN not configured. Skipping EAS build (expected for fresh forks)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Setup Expo and EAS CLI
-        if: env.skip != 'true'
+        if: steps.expo_token.outputs.skip != 'true'
         uses: expo/expo-github-action@v8
         with:
           eas-version: 16.0.0
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Type-check mobile app and its package dependencies
-        if: env.skip != 'true'
-        run: pnpm turbo typecheck --filter=@blueprint/mobile...
-
       - name: Build preview (iOS + Android)
-        if: env.skip != 'true'
+        if: steps.expo_token.outputs.skip != 'true'
         run: eas build --platform all --profile preview --non-interactive
         working-directory: apps/mobile

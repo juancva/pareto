@@ -569,6 +569,7 @@ pnpm turbo test
 2. The `vi.mock("@blueprint/db", ...)` call must match the actual package name used in the hook source
 3. `FALLBACK_MESSAGE` string in the mock should match whatever `@{scope}/db/errors` exports
 4. `profileKeys.mine()` query key is defined in `packages/hooks/src/query-keys/profile.ts` — import it from the package, not from the source path, to catch any future key renames
+5. `packages/hooks/package.json` ships `typecheck`, `test`, and `test:watch` scripts; the Turborepo `typecheck` and `test` tasks resolve the package without extra wiring. Mirror the same 3 scripts in any fork-renamed hooks package.
 
 ### Skills for mobile development
 
@@ -587,11 +588,19 @@ Three workflow files live under `.github/workflows/`. All use `pnpm/action-setup
 
 | File | Trigger | What it does |
 |------|---------|--------------|
-| `mobile-preview.yml` | Push to `dev` (paths: `apps/mobile/**`, `packages/**`) | Type-checks then runs `eas build --profile preview --platform all` |
-| `mobile-production.yml` | Push to `main` (same paths) | Type-checks, builds production, then runs `eas submit --platform all` |
-| `eas-update.yml` | `workflow_dispatch` only | Publishes an OTA JS bundle to the chosen channel (preview or production) |
+| `mobile-preview.yml` | Push to `dev` (narrowed paths: `apps/mobile/**`, `packages/db/**`, `packages/hooks/**`, `packages/types/**`, `packages/utils/**`, `packages/validators/**`, `packages/config/**`, `pnpm-lock.yaml`, the workflow file itself) | Runs `pnpm turbo typecheck --filter=@blueprint/mobile...` **unconditionally**, then (only if `EXPO_TOKEN` is present) runs `eas build --profile preview --platform all` |
+| `mobile-production.yml` | Push to `main` (same narrowed paths) | Type-checks, builds production, then runs `eas submit --platform all`. Env `EXPO_APPLE_APP_SPECIFIC_PASSWORD` exposed to submit step for App Store Connect |
+| `eas-update.yml` | `workflow_dispatch` only | Publishes an OTA JS bundle to the chosen channel (preview or production). Inputs passed via env vars, not interpolated into shell |
 
-The type-check step uses `pnpm turbo typecheck --filter=@blueprint/mobile...` (the `...` includes transitive package dependencies).
+All 3 workflows declare:
+- `permissions: contents: read` (least privilege)
+- `concurrency:` guard (per-ref for builds, per-channel for OTA) with `cancel-in-progress: false`
+- A `Check EXPO_TOKEN` step that either hard-fails (production / OTA) or gracefully skips EAS steps (preview) when the secret is missing
+- Pinned `eas-version: 16.0.0` in `expo/expo-github-action@v8`
+
+Security notes:
+- `eas-update.yml` passes `workflow_dispatch` inputs via `env:` (UPDATE_CHANNEL, UPDATE_MESSAGE) to avoid shell-injection through user-supplied messages.
+- Typecheck runs **before** the EXPO_TOKEN gate in `mobile-preview.yml` so branches without the secret (forks, first-time PRs) still get a type-safety signal.
 
 **Why `eas-update` is manual-only:** Automatic JS-change detection requires `expo-fingerprint` to diff native vs JS layer changes. Until fingerprinting is wired in (deferred to Phase 9+), all OTA pushes are intentional human decisions. Accidental OTA updates to production are worse than a missed push.
 
@@ -608,14 +617,11 @@ For Google Play submission, EAS reads credentials from the EAS project configura
 
 ### 7B: Turborepo pipeline
 
-`turbo.json` gets one addition: `@blueprint/mobile#test` as a named package task. This is a placeholder that will be filled in Phase 8B when mobile component tests (Vitest + React Native Testing Library) are added.
+`turbo.json` test tasks (`test`, `test:critical`, `test:pr`, `test:ci`, `test:all`) **do not** declare `"dependsOn": ["^build"]`. The packages we test (`@blueprint/validators`, `@blueprint/hooks`) are pure TS consumed via `exports: "./src/index.ts"` with no build step — coupling tests to upstream builds would only add latency. Add `^build` back only when a tested package gains a real build output.
 
-```json
-"@blueprint/mobile#test": {
-  "dependsOn": ["^build"],
-  "outputs": []
-}
-```
+No `@blueprint/mobile#test` override is needed: `apps/mobile` declares its own no-op `"test": "echo 'no mobile tests yet' && exit 0"` script which Turborepo picks up via the global `test` task. Remove both the script and this note when real Vitest + React Native Testing Library coverage lands (Phase 8B).
+
+`apps/mobile/package.json` also declares `"typecheck": "tsc --noEmit"` so the Turborepo `typecheck` task resolves the mobile app without special-casing.
 
 Root `package.json` gets two convenience scripts:
 
@@ -647,5 +653,8 @@ turbo run build --dry
 After forking, update the workflow files:
 
 1. Replace `@blueprint/mobile` with `@findmyhome/mobile` (or the fork's scope) in all `--filter` flags inside the workflow `run:` steps.
-2. No other changes needed — secrets, paths, and EAS commands are generic.
+2. Review the narrowed `paths:` trigger list — if the fork adds new mobile-consumed packages, append them so CI still fires on relevant diffs.
+3. Keep the `permissions:`, `concurrency:`, `Check EXPO_TOKEN`, and pinned `eas-version` blocks as-is; they are generic hardening.
+4. For `eas-update.yml`, keep the `UPDATE_CHANNEL` / `UPDATE_MESSAGE` env indirection — never inline `${{ inputs.* }}` into shell `run:` strings.
+5. `turbo.json` test tasks must NOT re-introduce `"dependsOn": ["^build"]` unless the fork adds packages that emit real build outputs.
 - `/eas-deploy`: EAS build and submit workflows
