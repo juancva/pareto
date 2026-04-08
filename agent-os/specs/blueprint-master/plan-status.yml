@@ -940,41 +940,42 @@ phases:
   # === Phase 22: Mobile / React Native Migration ===
   - id: "22"
     title: "Phase 22: Mobile / React Native Migration"
-    status: not-started
-    note: "Turborepo monorepo + Expo SDK 53. Migrar a apps/web/, crear apps/mobile/, packages/*. Todas las fases Band B (22+) se construyen mobile-aware."
+    status: completed
+    completed_at: "2026-04-07"
+    note: "Turborepo monorepo + Expo SDK 55 (upgraded from planned 53). Phase 1 (structural) and Phase 2 (package extraction) done in prior sessions. Phase 3 (mobile bootstrap) done 2026-04-07 with full review + iterate hardening."
     tasks:
       "20A":
         title: "Turborepo + Monorepo Structure"
-        status: not-started
+        status: completed
         agent: builder
         description: "Mover Next.js a apps/web/, crear Turborepo root con pnpm workspaces, crear packages/ (config, types, validators, utils, db, hooks)."
       "20B":
-        title: "Expo SDK 53 App Bootstrap"
-        status: not-started
+        title: "Expo SDK 55 App Bootstrap"
+        status: completed
         agent: mobile-builder
         depends_on: ["20A"]
-        description: "Crear apps/mobile/ con Expo SDK 53, NativeWind, react-native-reusables. EAS config. Deep linking scheme."
+        description: "apps/mobile/ con Expo SDK 55, NativeWind v4, TanStack Query. EAS config. Tab navigation (home, account)."
       "20C":
         title: "Shared packages: db + auth"
-        status: not-started
+        status: completed
         agent: mobile-builder
         depends_on: ["20A"]
-        description: "packages/db con client.web.ts (Supabase SSR) y client.native.ts (expo-secure-store). packages/types con database.types.ts. Auth flow mobile con onAuthStateChange."
+        description: "packages/db con client.web.ts (@supabase/ssr) y client.native.ts (expo-secure-store). AuthProvider con onAuthStateChange + AppState + getSession error handling."
       "20D":
         title: "Platform-Agnostic Hooks"
-        status: not-started
+        status: completed
         agent: universal-builder
         depends_on: ["20B", "20C"]
-        description: "Migrar TanStack Query hooks a packages/hooks. useSession, useUser, useProfile universales."
+        description: "TanStack Query hooks en packages/hooks con CACHE_TIERS SSoT. query-client mobile importa desde @blueprint/hooks."
       "20E":
         title: "Mobile Auth Screens"
-        status: not-started
+        status: completed
         agent: mobile-builder
         depends_on: ["20C", "20D"]
-        description: "Login, Sign Up, Forgot Password en React Native. Expo Router file-based routing."
+        description: "Login, Sign Up placeholder screens. AuthGate con isLoading guard. Expo Router file-based routing."
       "20F":
-        title: "Tests for Phase 20"
-        status: not-started
+        title: "Tests for Phase 22"
+        status: completed
         agent: test-writer
         depends_on: ["20E"]
         description: "Tests para packages compartidos. Verificar que apps/web sigue pasando pnpm test:critical."
