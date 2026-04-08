@@ -278,19 +278,24 @@ module.exports = withNativeWind(config, { input: "./src/global.css" });
 ### 3D: Supabase auth on mobile
 
 Replace `packages/db/src/client.native.ts` stub with real implementation:
-- `ExpoSecureStoreAdapter` wrapping `expo-secure-store` (getItemAsync, setItemAsync, deleteItemAsync)
+- `ExpoSecureStoreAdapter` wrapping `expo-secure-store` with try/catch per method (Keychain can fail on locked device or Android work profiles; return null on failure, never crash)
 - Singleton pattern (safe on mobile, no Fluid Compute)
 - `detectSessionInUrl: false` (deep linking handles OAuth)
 - `autoRefreshToken: true`, `persistSession: true`
 
 Create `src/lib/auth-context.tsx`:
+- `createContext<AuthContextValue | null>(null)` (NOT a default object; the null check in `useAuth()` must actually work)
 - `AuthProvider` with `onAuthStateChange` driving session state
-- `AppState` listener: `startAutoRefresh()` on active, `stopAutoRefresh()` on background
-- `AuthGate` component in root layout: redirects to `(auth)/login` or `(app)/` based on session
+- `getSession()` MUST have `.catch(() => setSession(null)).finally(() => setIsLoading(false))` (without catch, a corrupt SecureStore hangs the app on splash forever)
+- `AppState` listener: `startAutoRefresh()` on active, `stopAutoRefresh()` on background. Gate on `session !== null` (no refresh when not signed in)
+- `signOut` wrapped in try/catch with `Alert.alert` on failure (network offline)
+- Do NOT export the raw `supabase` client; consumers use `createClient()` from `@{scope}/db`
+- `AuthGate` in root layout: `if (isLoading) return null` (prevents flash of wrong route), then redirect logic, then `SplashScreen.hideAsync()`
 
 ### 3E: TanStack Query
 
-Create `src/lib/query-client.ts` with `refetchOnWindowFocus: false` (mobile uses AppState, not window focus).
+Create `src/lib/query-client.ts` importing `CACHE_TIERS` from `@{scope}/hooks` (SSoT; never hardcode cache durations).
+Set `refetchOnWindowFocus: false` (mobile uses AppState, not window focus).
 Wrap root layout with `QueryClientProvider`.
 
 ### 3F: EAS configuration
@@ -302,6 +307,8 @@ No real Expo account needed. app.json `owner` is a placeholder.
 
 Create `.env.example` with `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 Create `src/lib/env.ts` with Zod validation (not t3-env, which is Next.js-only).
+Add `import "@/lib/env"` as side-effect import in `_layout.tsx` so validation runs at startup (without this, env.ts is dead code).
+Add `zod` to `apps/mobile/package.json` dependencies (transitive from `@{scope}/validators` is not enough for strict/EAS installs).
 
 ### Verification
 
@@ -322,6 +329,11 @@ npx expo export --platform ios         # Metro bundles successfully
 6. **expo-secure-store vs AsyncStorage**: use expo-secure-store for auth tokens (encrypted on device). AsyncStorage is unencrypted and inappropriate for session tokens.
 7. **Singleton client on mobile**: safe because there is no Fluid Compute (request-level isolation). Web must create a new client per request; mobile reuses one.
 8. **No `"use client"` on mobile**: Expo has no RSC/SSR split. All components are client components by default. Do not add `"use client"` directives.
+9. **`getSession()` needs error handling**: without `.catch()`, a corrupt SecureStore or unreachable Supabase URL leaves `isLoading=true` forever (stuck splash screen). Always add `.catch(() => setSession(null)).finally(() => setIsLoading(false))`.
+10. **`createContext` default must be null**: using a default object `{ session: null, isLoading: true, signOut: async () => {} }` makes the `useAuth()` null guard dead code. Use `createContext<T | null>(null)`.
+11. **Tab bar colors from tokens**: import `tokens` from `@{scope}/config/tailwind/tokens` for `tabBarActiveTintColor`. `app.json` colors are static JSON (cannot use tokens); document in `_fork_checklist`.
+12. **`zod` must be a direct dependency**: `env.ts` imports zod directly; getting it transitively via `@{scope}/validators` works with hoisting but breaks in strict/EAS builds.
+13. **Remove `@react-native-async-storage/async-storage`** from `packages/db` peer deps after replacing the stub with expo-secure-store. Stale peer deps confuse fork maintainers.
 
 ## Scope mapping for findmyhome
 

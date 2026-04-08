@@ -5,7 +5,7 @@
  * Singleton pattern is safe on mobile (no Fluid Compute concerns).
  *
  * Env vars: EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
- * (validated by apps/mobile/src/lib/env.ts at startup).
+ * (validated by apps/mobile/src/lib/env.ts at app startup via side-effect import).
  */
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";

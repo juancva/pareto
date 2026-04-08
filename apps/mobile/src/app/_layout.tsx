@@ -12,6 +12,7 @@ import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
 
 import { AuthProvider, useAuth } from "@/lib/auth-context";
+import "@/lib/env"; // Validate EXPO_PUBLIC_* env vars at startup (fail-fast)
 import { queryClient } from "@/lib/query-client";
 
 // Keep splash screen visible while we check auth
