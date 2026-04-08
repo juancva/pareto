@@ -339,3 +339,24 @@ npx expo export --platform ios         # Metro bundles successfully
 
 Replace `@blueprint/*` with `@findmyhome/*` (or `@pko/*` for shared scope).
 Standards, skills, agents, and rules are user-scope: no need to recreate.
+
+### Checklist
+
+1. Global find-replace `@blueprint/` to `@findmyhome/` in all `package.json`, imports, and tsconfig paths
+2. `app.json`: change `name`, `slug`, `scheme`, `owner`, `bundleIdentifier`, `package`, brand color (`#208AEF`)
+3. `eas.json`: no changes needed (profile structure is generic)
+4. `.env.example` and `.env.local`: update `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to findmyhome's Supabase project
+5. `metro.config.js`: no changes needed (resolves `@{scope}/db` via package.json exports)
+6. `tailwind.config.ts` (mobile): import tokens from `@findmyhome/config/tailwind/tokens`
+7. `packages/db/src/client.native.ts`: error messages say `[blueprint/db]`; replace with `[findmyhome/db]`
+8. Tab bar: update `tabBarActiveTintColor` token if brand color differs
+
+### Skills for mobile development
+
+Use these skills when building mobile features after forking:
+- `/react-native-best-practices`: performance measurement workflow (FPS, TTI, bundle, memory)
+- `/native-data-fetching`: TanStack Query patterns for Expo (offline, optimistic, prefetch)
+- `/building-native-ui`: NativeWind v4 patterns, platform-specific components, animations
+- `/native-auth-flow`: Supabase auth on mobile (expo-secure-store, PKCE, deep linking)
+- `/scaffold-native-screen`: generate new Expo Router screens with boilerplate
+- `/eas-deploy`: EAS build and submit workflows
