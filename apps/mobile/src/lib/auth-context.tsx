@@ -13,7 +13,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import { AppState } from "react-native";
+import { Alert, AppState } from "react-native";
 
 import { createClient } from "@blueprint/db";
 
@@ -25,11 +25,7 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
 };
 
-const AuthContext = createContext<AuthContextValue>({
-  session: null,
-  isLoading: true,
-  signOut: async () => {},
-});
+const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -37,10 +33,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // Get initial session
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      setSession(s);
-      setIsLoading(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data: { session: s } }) => {
+        setSession(s);
+      })
+      .catch(() => {
+        // SecureStore corrupted, network unreachable, etc.
+        setSession(null);
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
 
     // Listen for auth changes
     const {
@@ -52,9 +56,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Refresh token when app comes back from background
+  // Refresh token when app comes back from background (only if signed in)
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
+      if (!session) return;
       if (state === "active") {
         supabase.auth.startAutoRefresh();
       } else {
@@ -63,10 +68,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => subscription.remove();
-  }, []);
+  }, [session]);
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      Alert.alert("Sign out failed", "Check your connection and try again.");
+    }
   }, []);
 
   return (
@@ -83,5 +92,3 @@ export function useAuth() {
   }
   return context;
 }
-
-export { supabase };

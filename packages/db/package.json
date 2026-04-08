@@ -17,7 +17,6 @@
   "peerDependencies": {
     "@supabase/supabase-js": ">=2.0.0",
     "@supabase/ssr": ">=0.1.0",
-    "@react-native-async-storage/async-storage": "*",
     "expo-secure-store": "*"
   },
   "devDependencies": {
@@ -28,7 +27,6 @@
   "peerDependenciesMeta": {
     "@supabase/supabase-js": { "optional": false },
     "@supabase/ssr": { "optional": true },
-    "@react-native-async-storage/async-storage": { "optional": true },
     "expo-secure-store": { "optional": true }
   }
 }

@@ -44,7 +44,7 @@
       "reactCompiler": true
     },
     "extra": {
-      "_fork_checklist": "Change: owner, slug, scheme, bundleIdentifier, package, name"
+      "_fork_checklist": "Change: owner, slug, scheme, bundleIdentifier, package, name, brand color (#208AEF in backgroundColor fields above)"
     }
   }
 }

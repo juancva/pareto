@@ -5,6 +5,7 @@
  * - Home (dashboard)
  * - Account (profile/settings)
  */
+import { tokens } from "@blueprint/config/tailwind/tokens";
 import { Tabs } from "expo-router";
 import React from "react";
 
@@ -13,7 +14,7 @@ export default function AppLayout() {
     <Tabs
       screenOptions={{
         headerShown: true,
-        tabBarActiveTintColor: "#208AEF",
+        tabBarActiveTintColor: tokens.light.primary,
       }}
     >
       <Tabs.Screen

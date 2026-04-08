@@ -28,15 +28,17 @@ function AuthGate() {
     const inAuthGroup = segments[0] === "(auth)";
 
     if (!session && !inAuthGroup) {
-      // Not signed in, redirect to login
       router.replace("/(auth)/login");
     } else if (session && inAuthGroup) {
-      // Signed in, redirect to app
       router.replace("/(app)");
     }
 
+    // Hide splash after navigation decision (not before)
     SplashScreen.hideAsync();
   }, [session, isLoading, segments, router]);
+
+  // Render nothing while loading to prevent flash of wrong route
+  if (isLoading) return null;
 
   return <Slot />;
 }

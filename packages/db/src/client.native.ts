@@ -13,14 +13,27 @@ import * as SecureStore from "expo-secure-store";
 import type { Database } from "@blueprint/types/database";
 
 const ExpoSecureStoreAdapter = {
-  getItem(key: string) {
-    return SecureStore.getItemAsync(key);
+  async getItem(key: string) {
+    try {
+      return await SecureStore.getItemAsync(key);
+    } catch {
+      console.error(`[blueprint/db] SecureStore.getItem failed for key: ${key}`);
+      return null;
+    }
   },
-  setItem(key: string, value: string) {
-    return SecureStore.setItemAsync(key, value);
+  async setItem(key: string, value: string) {
+    try {
+      await SecureStore.setItemAsync(key, value);
+    } catch {
+      console.error(`[blueprint/db] SecureStore.setItem failed for key: ${key}`);
+    }
   },
-  removeItem(key: string) {
-    return SecureStore.deleteItemAsync(key);
+  async removeItem(key: string) {
+    try {
+      await SecureStore.deleteItemAsync(key);
+    } catch {
+      console.error(`[blueprint/db] SecureStore.removeItem failed for key: ${key}`);
+    }
   },
 };
 

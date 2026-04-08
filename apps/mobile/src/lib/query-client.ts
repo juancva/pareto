@@ -1,15 +1,16 @@
 /**
  * TanStack Query client for Blueprint mobile.
  *
- * Reuses CACHE_TIERS from @blueprint/hooks for consistent cache behavior.
+ * Uses CACHE_TIERS from @blueprint/hooks for consistent cache behavior across platforms.
  */
 import { QueryClient } from "@tanstack/react-query";
+import { CACHE_TIERS } from "@blueprint/hooks";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 5 * 60 * 1000, // 5 minutes
-      gcTime: 30 * 60 * 1000, // 30 minutes
+      staleTime: CACHE_TIERS.STABLE,
+      gcTime: CACHE_TIERS.GC,
       retry: 2,
       refetchOnWindowFocus: false, // Mobile uses AppState, not window focus
     },
