@@ -95,3 +95,4 @@ supabase/.temp
 
 trees/
 .claude/worktrees/
+.turbo/

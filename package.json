@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "turbo run dev --filter=@blueprint/web",
+    "dev:mobile": "turbo run dev --filter=@blueprint/mobile",
+    "dev:all": "turbo run dev",
     "dev:start": "./scripts/dev-start.sh",
     "build": "turbo run build",
     "start": "turbo run start --filter=@blueprint/web",
@@ -39,6 +41,9 @@
       "react": "19.2.0",
       "react-dom": "19.2.0"
     }
+  },
+  "engines": {
+    "node": ">=22"
   },
   "packageManager": "pnpm@10.11.0",
   "lint-staged": {
