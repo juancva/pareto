@@ -4,18 +4,15 @@
  * Server-to-server only. Inserts notification rows then batches to Expo Push API.
  *
  * Auth: requires Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>.
- * User JWTs are explicitly rejected — this function is only callable from
- * trusted server-side code (another Edge Function, a cron job, or the send-email
- * function). It writes directly to the notifications table via service_role,
- * which bypasses RLS.
+ * User JWTs are explicitly rejected.
  *
  * Flow:
- *   1. Validate service-role bearer token
- *   2. Validate and parse request body
- *   3. INSERT notification rows for all user_ids (service_role, bypasses RLS)
- *   4. SELECT push tokens for those users
- *   5. Batch POST to Expo Push API (chunks of 100)
- *   6. Clean up DeviceNotRegistered tokens
+ *   1. Validate service-role bearer token (constant-time compare)
+ *   2. Validate and parse request body (dedup + cap user_ids)
+ *   3. bulk_insert_notifications RPC (returns user_id:notification_id mapping)
+ *   4. get_push_tokens_for_users RPC
+ *   5. Batch POST to Expo Push API (chunks of 100, parallel per chunk)
+ *   6. delete_stale_push_tokens RPC (scoped by user_id+token pairs)
  *   7. Audit log (best-effort)
  *   8. Return { data: { notification_ids, recipient_count, sent_count }, error: null }
  */
@@ -24,6 +21,8 @@ import { createServiceClient } from "../_shared/supabase-client.ts";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_CHUNK_SIZE = 100;
+const EXPO_FETCH_TIMEOUT_MS = 10_000;
+const MAX_USER_IDS = 1000;
 
 type NotificationType = "info" | "success" | "warning" | "error" | "system";
 
@@ -52,9 +51,9 @@ interface ExpoResponse {
   data: ExpoTicket[];
 }
 
-// UUID v4 regex for basic validation
+// UUID regex (v1-v7 compatible)
 const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const VALID_TYPES: NotificationType[] = [
   "info",
@@ -63,6 +62,25 @@ const VALID_TYPES: NotificationType[] = [
   "error",
   "system",
 ];
+
+/** Constant-time string comparison to prevent timing attacks on service key */
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  const encoder = new TextEncoder();
+  const bufA = encoder.encode(a);
+  const bufB = encoder.encode(b);
+  // Deno supports crypto.subtle.timingSafeEqual
+  if (typeof crypto !== "undefined" && crypto.subtle && "timingSafeEqual" in crypto.subtle) {
+    return (crypto.subtle as unknown as { timingSafeEqual(a: BufferSource, b: BufferSource): boolean })
+      .timingSafeEqual(bufA, bufB);
+  }
+  // Fallback: XOR compare (still constant-time for equal lengths)
+  let diff = 0;
+  for (let i = 0; i < bufA.length; i++) {
+    diff |= bufA[i] ^ bufB[i];
+  }
+  return diff === 0;
+}
 
 function jsonError(
   code: string,
@@ -88,17 +106,32 @@ function jsonOk(data: unknown): Response {
   );
 }
 
+/** Best-effort log_error RPC call. Never throws. */
+async function logError(
+  serviceClient: ReturnType<typeof createServiceClient>,
+  source: string,
+  message: string,
+  context?: Record<string, unknown>,
+): Promise<void> {
+  try {
+    await serviceClient.rpc("log_error", {
+      p_source: source,
+      p_message: message.slice(0, 500),
+      p_context: context ?? {},
+    });
+  } catch {
+    // Last-resort: console only
+    console.error(`[log_error fallback] ${source}: ${message}`);
+  }
+}
+
 Deno.serve(async (req) => {
-  // Method guard (no CORS preflight — server-to-server only)
   if (req.method !== "POST") {
     return jsonError("VAL_001", "Method not allowed", 405);
   }
 
   // ----------------------------------------------------------------
-  // Auth: service-role only. Validate that the bearer token matches
-  // SUPABASE_SERVICE_ROLE_KEY. User JWTs are rejected here — they are
-  // shorter and structurally different but we compare the raw value to
-  // the known service_role key for simplicity and security.
+  // Auth: service-role only (constant-time compare)
   // ----------------------------------------------------------------
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!serviceRoleKey) {
@@ -108,7 +141,7 @@ Deno.serve(async (req) => {
 
   const authHeader = req.headers.get("Authorization") ?? "";
   const bearer = authHeader.replace(/^Bearer\s+/i, "").trim();
-  if (!bearer || bearer !== serviceRoleKey) {
+  if (!bearer || !timingSafeEqual(bearer, serviceRoleKey)) {
     return jsonError("AUTH_001", "Unauthorized", 401);
   }
 
@@ -122,7 +155,8 @@ Deno.serve(async (req) => {
     return jsonError("VAL_001", "Invalid JSON body", 400);
   }
 
-  const { user_ids, title, body, type = "info" } = payload;
+  const { title, body, type = "info" } = payload;
+  let { user_ids } = payload;
 
   if (!Array.isArray(user_ids) || user_ids.length === 0) {
     return jsonError("VAL_002", "user_ids must be a non-empty array", 400);
@@ -141,11 +175,14 @@ Deno.serve(async (req) => {
     );
   }
 
+  // Dedup and cap (S11)
+  user_ids = [...new Set(user_ids)].slice(0, MAX_USER_IDS);
+
   const serviceClient = createServiceClient();
 
   // ----------------------------------------------------------------
-  // Step 1: INSERT notification rows first (before push delivery)
-  // If push delivery fails, the notifications are still persisted.
+  // Step 1: bulk_insert_notifications RPC (C2: RPC-first)
+  // Returns {data: [{id, user_id}], error: null}
   // ----------------------------------------------------------------
   const notificationRows = user_ids.map((user_id) => ({
     user_id,
@@ -155,34 +192,44 @@ Deno.serve(async (req) => {
     metadata: {},
   }));
 
-  const { data: insertedRows, error: insertError } = await serviceClient
-    .from("notifications")
-    .insert(notificationRows)
-    .select("id");
+  const { data: insertResult, error: insertError } = await serviceClient
+    .rpc("bulk_insert_notifications", { p_rows: notificationRows });
 
-  if (insertError || !insertedRows) {
+  if (insertError || !insertResult) {
     console.error("[send-push] Failed to insert notifications:", insertError);
+    await logError(serviceClient, "send-push", "bulk_insert_notifications failed", {
+      error: insertError?.message,
+      user_count: user_ids.length,
+    });
     return jsonError("DB_001", "Failed to create notification records", 500);
   }
 
-  const notification_ids = insertedRows.map((r: { id: number }) => r.id);
+  // Build user_id -> notification_id map (C1: correct mapping)
+  const inserted: Array<{ id: number; user_id: string }> = insertResult.data ?? [];
+  const idByUser = new Map<string, number>();
+  for (const row of inserted) {
+    idByUser.set(row.user_id, row.id);
+  }
+  const notification_ids = inserted.map((r) => r.id);
 
   // ----------------------------------------------------------------
-  // Step 2: SELECT push tokens for the target users
+  // Step 2: get_push_tokens_for_users RPC (C2: RPC-first)
   // ----------------------------------------------------------------
   let tokenRows: Array<{ token: string; platform: string; user_id: string }> =
     [];
   try {
-    const { data: tokens, error: tokenError } = await serviceClient
-      .from("push_tokens")
-      .select("token, platform, user_id")
-      .in("user_id", user_ids);
+    const { data: tokenResult, error: tokenError } = await serviceClient
+      .rpc("get_push_tokens_for_users", { p_user_ids: user_ids });
 
     if (tokenError) throw tokenError;
-    tokenRows = tokens ?? [];
+    tokenRows = tokenResult?.data ?? [];
   } catch (err) {
     console.error("[send-push] Failed to fetch push tokens:", err);
-    // Notifications already inserted — return partial success
+    await logError(serviceClient, "send-push", "get_push_tokens_for_users failed", {
+      error: err instanceof Error ? err.message : String(err),
+      user_count: user_ids.length,
+    });
+    // Notifications already inserted; return partial success
     return jsonOk({
       notification_ids,
       recipient_count: user_ids.length,
@@ -191,7 +238,7 @@ Deno.serve(async (req) => {
   }
 
   // ----------------------------------------------------------------
-  // Step 3: No tokens → return early with sent_count 0
+  // Step 3: No tokens -> return early
   // ----------------------------------------------------------------
   if (tokenRows.length === 0) {
     return jsonOk({
@@ -202,13 +249,13 @@ Deno.serve(async (req) => {
   }
 
   // ----------------------------------------------------------------
-  // Step 4: Build Expo messages and batch POST in chunks of 100
+  // Step 4: Build Expo messages with correct user_id->notification_id mapping (C1)
   // ----------------------------------------------------------------
-  const messages: ExpoMessage[] = tokenRows.map((row, i) => ({
+  const messages: ExpoMessage[] = tokenRows.map((row) => ({
     to: row.token,
     title: title.trim(),
     ...(body ? { body: body.trim() } : {}),
-    data: { type, notification_id: notification_ids[i] ?? null },
+    data: { type, notification_id: idByUser.get(row.user_id) ?? null },
   }));
 
   const chunks: ExpoMessage[][] = [];
@@ -217,72 +264,99 @@ Deno.serve(async (req) => {
   }
 
   let totalSent = 0;
-  const staleTokens: string[] = [];
+  const stalePairs: Array<{ user_id: string; token: string }> = [];
 
-  for (const chunk of chunks) {
-    try {
-      const res = await fetch(EXPO_PUSH_URL, {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(chunk),
-      });
+  // Parallel chunk dispatch with timeout (S8 + S9)
+  const chunkResults = await Promise.allSettled(
+    chunks.map(async (chunk, chunkIdx) => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), EXPO_FETCH_TIMEOUT_MS);
+      try {
+        const res = await fetch(EXPO_PUSH_URL, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(chunk),
+          signal: controller.signal,
+        });
 
-      if (!res.ok) {
-        const text = await res.text();
-        console.error(
-          `[send-push] Expo API error ${res.status}: ${text.slice(0, 200)}`,
-        );
-        continue;
-      }
-
-      const expoBody = (await res.json()) as ExpoResponse;
-      const tickets = expoBody.data ?? [];
-
-      tickets.forEach((ticket, idx) => {
-        if (ticket.status === "ok") {
-          totalSent++;
-        } else if (
-          ticket.status === "error" &&
-          ticket.details?.error === "DeviceNotRegistered"
-        ) {
-          staleTokens.push(chunk[idx].to);
-        } else {
-          console.warn(
-            `[send-push] Ticket error for token ${chunk[idx].to}:`,
-            ticket.message,
+        if (!res.ok) {
+          const text = await res.text();
+          console.error(
+            `[send-push] Expo API error ${res.status}: ${text.slice(0, 200)}`,
           );
+          return { sent: 0 };
         }
+
+        const expoBody = (await res.json()) as ExpoResponse;
+        const tickets = expoBody.data ?? [];
+        let chunkSent = 0;
+
+        // Map chunk messages back to tokenRows for user_id lookup
+        const chunkStartIdx = chunkIdx * EXPO_CHUNK_SIZE;
+
+        tickets.forEach((ticket, idx) => {
+          if (ticket.status === "ok") {
+            chunkSent++;
+          } else if (
+            ticket.status === "error" &&
+            ticket.details?.error === "DeviceNotRegistered"
+          ) {
+            const tokenRow = tokenRows[chunkStartIdx + idx];
+            if (tokenRow) {
+              stalePairs.push({ user_id: tokenRow.user_id, token: tokenRow.token });
+            }
+          } else {
+            console.warn(
+              `[send-push] Ticket error for token ${chunk[idx].to}:`,
+              ticket.message,
+            );
+          }
+        });
+
+        return { sent: chunkSent };
+      } finally {
+        clearTimeout(timeout);
+      }
+    }),
+  );
+
+  for (const result of chunkResults) {
+    if (result.status === "fulfilled") {
+      totalSent += result.value.sent;
+    } else {
+      console.error("[send-push] Expo POST failed for chunk:", result.reason);
+      await logError(serviceClient, "send-push", "Expo chunk failed", {
+        error: result.reason instanceof Error ? result.reason.message : String(result.reason),
       });
-    } catch (err) {
-      console.error("[send-push] Expo POST failed for chunk:", err);
     }
   }
 
   // ----------------------------------------------------------------
-  // Step 5: Clean up DeviceNotRegistered tokens
+  // Step 5: delete_stale_push_tokens RPC scoped by (user_id, token) (S4 + C2)
   // ----------------------------------------------------------------
-  if (staleTokens.length > 0) {
+  if (stalePairs.length > 0) {
     try {
-      await serviceClient
-        .from("push_tokens")
-        .delete()
-        .in("token", staleTokens);
+      await serviceClient.rpc("delete_stale_push_tokens", {
+        p_pairs: stalePairs,
+      });
     } catch (err) {
       console.error("[send-push] Failed to delete stale tokens:", err);
+      await logError(serviceClient, "send-push", "delete_stale_push_tokens failed", {
+        error: err instanceof Error ? err.message : String(err),
+        pair_count: stalePairs.length,
+      });
     }
   }
 
   // ----------------------------------------------------------------
-  // Step 6: Audit log (best-effort — log_audit_event RPC exists in this repo)
-  // Signature: log_audit_event(p_user_id, p_action, p_entity_type?,
-  //            p_entity_id?, p_before_data?, p_after_data?, p_ip_address?)
+  // Step 6: Audit log (best-effort)
   // ----------------------------------------------------------------
   try {
     await serviceClient.rpc("log_audit_event", {
-      p_user_id: null, // system/server-initiated — no calling user
+      p_user_id: null,
       p_action: "push_notification_sent",
       p_entity_type: "notifications",
       p_entity_id: null,
@@ -294,7 +368,6 @@ Deno.serve(async (req) => {
       },
     });
   } catch (err) {
-    // Non-blocking — audit failure must never break the delivery response
     console.warn("[send-push] Audit log failed (non-blocking):", err);
   }
 
