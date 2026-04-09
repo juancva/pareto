@@ -6,6 +6,7 @@
  */
 import { createClient } from "@blueprint/db";
 import { forgotPasswordSchema, type ForgotPasswordInput } from "@blueprint/validators";
+import { friendlyAuthError } from "@/lib/auth/error-messages";
 import * as Linking from "expo-linking";
 import { Link } from "expo-router";
 import React, { useState } from "react";
@@ -50,7 +51,7 @@ export default function ForgotPasswordScreen() {
         redirectTo,
       });
       if (error) {
-        setFormError(error.message);
+        setFormError(friendlyAuthError(error.message));
         reportError(error, { scope: "forgot-password" });
         return;
       }
@@ -99,6 +100,8 @@ export default function ForgotPasswordScreen() {
                     autoComplete="email"
                     keyboardType="email-address"
                     textContentType="emailAddress"
+                    returnKeyType="done"
+                    onSubmitEditing={handleSubmit}
                     editable={!isPending}
                     invalid={!!fieldErrors.email}
                   />
@@ -109,7 +112,7 @@ export default function ForgotPasswordScreen() {
 
                 <Button onPress={handleSubmit} disabled={isPending}>
                   {isPending ? (
-                    <ActivityIndicator />
+                    <ActivityIndicator color="white" />
                   ) : (
                     <Text className="text-primary-foreground">Send reset link</Text>
                   )}

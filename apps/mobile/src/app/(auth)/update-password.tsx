@@ -2,14 +2,15 @@
  * Update password screen (Blueprint mobile).
  *
  * Caught via deep link blueprint://update-password after the user taps the
- * reset email. By the time this screen renders, Supabase has already
- * exchanged the recovery token for a session (handled by detectSessionInUrl
- * in the native client + expo-linking in app/_layout.tsx).
+ * reset email. Supabase fires a PASSWORD_RECOVERY auth event when the
+ * recovery token is exchanged. We MUST wait for that event before allowing
+ * the password to change: otherwise, if user A taps a reset link on a phone
+ * where user B is signed in, the form would silently overwrite B's password.
  */
 import { createClient } from "@blueprint/db";
 import { updatePasswordSchema, type UpdatePasswordInput } from "@blueprint/validators";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -18,6 +19,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { friendlyAuthError } from "@/lib/auth/error-messages";
 import { reportError, trackEvent } from "@/lib/observability";
 
 const supabase = createClient();
@@ -31,8 +33,25 @@ export default function UpdatePasswordScreen() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
+  const [isRecoverySession, setIsRecoverySession] = useState(false);
+
+  useEffect(() => {
+    // Only allow password change after Supabase confirms a PASSWORD_RECOVERY
+    // event for this session. Without this guard, an unrelated signed-in
+    // user could have their password overwritten.
+    const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setIsRecoverySession(true);
+    });
+    return () => {
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
 
   const handleSubmit = async () => {
+    if (!isRecoverySession) {
+      setFormError("This link is no longer valid. Please request a new password reset.");
+      return;
+    }
     setFormError(null);
     const parsed = updatePasswordSchema.safeParse({ password, confirmPassword });
     if (!parsed.success) {
@@ -49,7 +68,7 @@ export default function UpdatePasswordScreen() {
     try {
       const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
       if (error) {
-        setFormError(error.message);
+        setFormError(friendlyAuthError(error.message));
         reportError(error, { scope: "update-password" });
         return;
       }
@@ -74,7 +93,9 @@ export default function UpdatePasswordScreen() {
             <View className="flex flex-col gap-2">
               <Text className="text-2xl font-bold text-foreground">Set new password</Text>
               <Text className="text-muted-foreground">
-                Choose a strong password you haven&apos;t used before.
+                {isRecoverySession
+                  ? "Choose a strong password you haven't used before."
+                  : "Waiting for the recovery link to be confirmed..."}
               </Text>
             </View>
 
@@ -87,8 +108,9 @@ export default function UpdatePasswordScreen() {
                   secureTextEntry
                   autoComplete="new-password"
                   textContentType="newPassword"
-                  editable={!isPending}
+                  editable={!isPending && isRecoverySession}
                   invalid={!!fieldErrors.password}
+                  returnKeyType="next"
                 />
                 <FormError message={fieldErrors.password} />
               </FormField>
@@ -101,17 +123,19 @@ export default function UpdatePasswordScreen() {
                   secureTextEntry
                   autoComplete="new-password"
                   textContentType="newPassword"
-                  editable={!isPending}
+                  editable={!isPending && isRecoverySession}
                   invalid={!!fieldErrors.confirmPassword}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSubmit}
                 />
                 <FormError message={fieldErrors.confirmPassword} />
               </FormField>
 
               <FormError message={formError} />
 
-              <Button onPress={handleSubmit} disabled={isPending}>
+              <Button onPress={handleSubmit} disabled={isPending || !isRecoverySession}>
                 {isPending ? (
-                  <ActivityIndicator />
+                  <ActivityIndicator color="white" />
                 ) : (
                   <Text className="text-primary-foreground">Update password</Text>
                 )}

@@ -11,7 +11,7 @@
  */
 import { useProfile, useUpdateProfile } from "@blueprint/hooks";
 import { Image } from "expo-image";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -26,7 +26,7 @@ import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
 
 export default function AccountScreen() {
   const { session, signOut } = useAuth();
-  const { data: profile, isLoading, error: profileError } = useProfile();
+  const { data: profile, isLoading, error: profileError, refetch } = useProfile();
   const updateProfile = useUpdateProfile();
 
   const [firstName, setFirstName] = useState("");
@@ -35,10 +35,12 @@ export default function AccountScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [avatarPending, setAvatarPending] = useState(false);
-  const [avatarUrlOverride, setAvatarUrlOverride] = useState<string | null>(null);
+
+  // Guard: don't overwrite in-progress edits when the profile query refetches.
+  const isEditingRef = useRef(false);
 
   useEffect(() => {
-    if (profile) {
+    if (profile && !isEditingRef.current) {
       setFirstName(profile.firstName ?? "");
       setLastName(profile.lastName ?? "");
       setTimezone(profile.timezone ?? "");
@@ -54,6 +56,7 @@ export default function AccountScreen() {
         lastName: lastName.trim() || null,
         timezone: timezone.trim() || null,
       });
+      isEditingRef.current = false;
       trackEvent("profile_updated");
       setSaved(true);
     } catch (err) {
@@ -73,8 +76,9 @@ export default function AccountScreen() {
         if (!result.cancelled) setFormError(result.error);
         return;
       }
+      // mutate persists the URL; invalidation causes useProfile to refetch,
+      // so profile.avatarUrl will update automatically — no local override needed.
       await updateProfile.mutateAsync({ avatarUrl: result.url });
-      setAvatarUrlOverride(result.url);
       trackEvent("avatar_updated");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not update avatar.";
@@ -85,7 +89,6 @@ export default function AccountScreen() {
     }
   };
 
-  const displayedAvatar = avatarUrlOverride ?? profile?.avatarUrl ?? null;
   const isSaving = updateProfile.isPending;
 
   if (isLoading) {
@@ -101,8 +104,11 @@ export default function AccountScreen() {
   if (profileError) {
     return (
       <SafeAreaView className="flex-1 bg-background">
-        <View className="flex-1 items-center justify-center px-6">
+        <View className="flex-1 items-center justify-center gap-4 px-6">
           <Text className="text-destructive">Could not load your profile.</Text>
+          <Button variant="outline" onPress={() => refetch()}>
+            <Text>Retry</Text>
+          </Button>
         </View>
       </SafeAreaView>
     );
@@ -126,16 +132,16 @@ export default function AccountScreen() {
 
             <View className="flex flex-col items-center gap-3">
               <View className="h-24 w-24 overflow-hidden rounded-full bg-muted">
-                {displayedAvatar ? (
+                {profile?.avatarUrl ? (
                   <Image
-                    source={{ uri: displayedAvatar }}
+                    source={{ uri: profile.avatarUrl }}
                     style={{ width: 96, height: 96 }}
                     contentFit="cover"
                   />
                 ) : (
                   <View className="h-full w-full items-center justify-center">
                     <Text className="text-xl text-muted-foreground">
-                      {(firstName[0] ?? session?.user?.email?.[0] ?? "?").toUpperCase()}
+                      {(profile?.firstName?.[0] ?? session?.user?.email?.[0] ?? "?").toUpperCase()}
                     </Text>
                   </View>
                 )}
@@ -150,6 +156,7 @@ export default function AccountScreen() {
                 <FormInput
                   value={firstName}
                   onChangeText={setFirstName}
+                  onFocus={() => { isEditingRef.current = true; }}
                   placeholder="Ada"
                   autoCapitalize="words"
                   editable={!isSaving}
@@ -160,6 +167,7 @@ export default function AccountScreen() {
                 <FormInput
                   value={lastName}
                   onChangeText={setLastName}
+                  onFocus={() => { isEditingRef.current = true; }}
                   placeholder="Lovelace"
                   autoCapitalize="words"
                   editable={!isSaving}
@@ -170,6 +178,7 @@ export default function AccountScreen() {
                 <FormInput
                   value={timezone}
                   onChangeText={setTimezone}
+                  onFocus={() => { isEditingRef.current = true; }}
                   placeholder="America/New_York"
                   autoCapitalize="none"
                   editable={!isSaving}
@@ -180,7 +189,7 @@ export default function AccountScreen() {
               {saved ? <Text className="text-sm text-muted-foreground">Saved.</Text> : null}
 
               <Button onPress={handleSave} disabled={isSaving}>
-                {isSaving ? <ActivityIndicator /> : <Text className="text-primary-foreground">Save changes</Text>}
+                {isSaving ? <ActivityIndicator color="white" /> : <Text className="text-primary-foreground">Save changes</Text>}
               </Button>
             </View>
 

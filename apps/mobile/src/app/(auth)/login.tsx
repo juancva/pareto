@@ -17,6 +17,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { friendlyAuthError } from "@/lib/auth/error-messages";
 import { signInWithOAuth, type OAuthProvider } from "@/lib/auth/oauth";
 import { reportError, trackEvent } from "@/lib/observability";
 
@@ -41,7 +42,7 @@ export default function LoginScreen() {
     if (result.ok) {
       router.replace("/(app)");
     } else if (!result.cancelled) {
-      setFormError(result.error);
+      setFormError(friendlyAuthError(result.error));
     }
   };
 
@@ -62,7 +63,7 @@ export default function LoginScreen() {
     try {
       const { error } = await supabase.auth.signInWithPassword(parsed.data);
       if (error) {
-        setFormError(error.message);
+        setFormError(friendlyAuthError(error.message));
         reportError(error, { scope: "login" });
         return;
       }
@@ -101,6 +102,7 @@ export default function LoginScreen() {
                   textContentType="emailAddress"
                   editable={!isPending}
                   invalid={!!fieldErrors.email}
+                  returnKeyType="next"
                 />
                 <FormError message={fieldErrors.email} />
               </FormField>
@@ -115,6 +117,8 @@ export default function LoginScreen() {
                   textContentType="password"
                   editable={!isPending}
                   invalid={!!fieldErrors.password}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSubmit}
                 />
                 <FormError message={fieldErrors.password} />
               </FormField>
@@ -123,7 +127,7 @@ export default function LoginScreen() {
 
               <Button onPress={handleSubmit} disabled={isPending || !!oauthPending}>
                 {isPending ? (
-                  <ActivityIndicator />
+                  <ActivityIndicator color="white" />
                 ) : (
                   <Text className="text-primary-foreground">Sign in</Text>
                 )}
@@ -143,7 +147,7 @@ export default function LoginScreen() {
                 disabled={isPending || !!oauthPending}
               >
                 {oauthPending === "apple" ? (
-                  <ActivityIndicator />
+                  <ActivityIndicator color="white" />
                 ) : (
                   <Text>Continue with Apple</Text>
                 )}
@@ -155,7 +159,7 @@ export default function LoginScreen() {
                 disabled={isPending || !!oauthPending}
               >
                 {oauthPending === "github" ? (
-                  <ActivityIndicator />
+                  <ActivityIndicator color="white" />
                 ) : (
                   <Text>Continue with GitHub</Text>
                 )}

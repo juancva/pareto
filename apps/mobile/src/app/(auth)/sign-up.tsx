@@ -10,6 +10,7 @@ import { signUpSchema, type SignUpInput } from "@blueprint/validators";
 import { Link, useRouter } from "expo-router";
 import React, { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { friendlyAuthError } from "@/lib/auth/error-messages";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FormError } from "@/components/forms/form-error";
@@ -52,8 +53,14 @@ export default function SignUpScreen() {
         password: parsed.data.password,
       });
       if (error) {
-        setFormError(error.message);
+        setFormError(friendlyAuthError(error.message));
         reportError(error, { scope: "sign-up" });
+        return;
+      }
+      // Detect "email already exists" silent path: Supabase returns success but
+      // identities is empty when the address is already registered.
+      if (data.user && data.user.identities && data.user.identities.length === 0) {
+        setFormError(friendlyAuthError("User already registered"));
         return;
       }
       trackEvent("auth_signup_success");
@@ -97,6 +104,7 @@ export default function SignUpScreen() {
                   autoComplete="email"
                   keyboardType="email-address"
                   textContentType="emailAddress"
+                  returnKeyType="next"
                   editable={!isPending}
                   invalid={!!fieldErrors.email}
                 />
@@ -111,6 +119,7 @@ export default function SignUpScreen() {
                   secureTextEntry
                   autoComplete="new-password"
                   textContentType="newPassword"
+                  returnKeyType="next"
                   editable={!isPending}
                   invalid={!!fieldErrors.password}
                 />
@@ -125,6 +134,8 @@ export default function SignUpScreen() {
                   secureTextEntry
                   autoComplete="new-password"
                   textContentType="newPassword"
+                  returnKeyType="done"
+                  onSubmitEditing={handleSubmit}
                   editable={!isPending}
                   invalid={!!fieldErrors.confirmPassword}
                 />
@@ -135,7 +146,7 @@ export default function SignUpScreen() {
 
               <Button onPress={handleSubmit} disabled={isPending}>
                 {isPending ? (
-                  <ActivityIndicator />
+                  <ActivityIndicator color="white" />
                 ) : (
                   <Text className="text-primary-foreground">Create account</Text>
                 )}

@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 
 type FormFieldProps = {
   label: string;
-  htmlFor?: string;
   children: React.ReactNode;
   className?: string;
 };
