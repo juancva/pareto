@@ -41,18 +41,19 @@ This single command handles everything: copy, cleanup, migration squash, git ini
 
 | File                             | What to change                                            |
 | -------------------------------- | --------------------------------------------------------- |
-| `CLAUDE.md`                      | Project name, description, stack (email provider), domain |
-| `package.json`                   | Description (name already set by script)                  |
-| `supabase/config.toml`           | Verify project_id (already set by script)                 |
-| `agent-os/product/mission.md`    | Your project's mission                                    |
-| `agent-os/product/tech-stack.md` | Your actual stack (e.g., Postmark instead of Resend)      |
-| `agent-os/product/roadmap.md`    | Your project's roadmap                                    |
+| `CLAUDE.md`                                  | Project name, description, stack (email provider), domain              |
+| `package.json`                               | Description (name already set by script)                               |
+| `supabase/config.toml`                       | Verify project_id (already set by script)                              |
+| `.claude/rules/supabase-project.md`          | Fill in preview and prod Supabase project refs and anon keys (use `<FILL_IN>` until you create the projects in supabase.com/dashboard) |
+| `agent-os/product/mission.md`                | Your project's mission                                                 |
+| `agent-os/product/tech-stack.md`             | Your actual stack (e.g., Postmark instead of Resend)                   |
+| `agent-os/product/roadmap.md`                | Your project's roadmap                                                 |
 
 ### Do NOT modify
 
 | Path                    | Why                                              |
 | ----------------------- | ------------------------------------------------ |
-| `.claude/rules/`        | Generic enforcement rules, work for all projects |
+| `.claude/rules/`        | Generic enforcement rules, work for all projects — **except** `.claude/rules/supabase-project.md` (fill that in) |
 | `.claude/settings.json` | Auto-approve permissions, shared across projects |
 | `agent-os/standards/`   | Cross-project coding standards (157 files)       |
 | `components/ui/`        | shadcn/ui primitives (read-only by convention)   |
