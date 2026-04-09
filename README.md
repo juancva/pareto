@@ -111,6 +111,16 @@ A ready-to-use API layer between your app and the database.
 - **Settings:** get app settings, get public settings, create or update settings
 - **Logging:** write system events, audit events, analytics events, integration events (service-role only)
 
+### Backend Layer Strategy
+
+A clear decision matrix for where business logic lives, so forks don't drift into coupling mobile to the web deploy.
+
+- **Hierarchy:** RPC > Edge Function > Route Handler > Server Action (use simplest that fits)
+- **Webhooks** (Stripe, Resend, RevenueCat) live in Edge Functions, surviving Vercel rollbacks
+- **AI streaming** uses Route Handlers with Vercel AI SDK + AI Gateway (multi-provider fallback)
+- **Server Actions** only when the flow passes the 2-year web-only test
+- Full matrix, anti-patterns, and cost analysis: `agent-os/standards/global/backend-layer-selection.md` (ADR-0062)
+
 ### Documentation System
 
 Blueprint includes a structured documentation system (DAC) designed to keep AI tools and developers aligned as the project grows.

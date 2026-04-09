@@ -175,6 +175,8 @@ frontend:
     description: "App Store Optimization: iOS keyword fields (title/subtitle/100-char keyword field), Android (title+short+full desc), screenshot strategy (first 3 determine CVR), A/B testing, review prompt placement, store metadata SSoT in docs/product/aso-metadata.md"
 
 global:
+  backend-layer-selection:
+    description: "Hierarchy RPC > Edge Function > Route Handler > Server Action. Use simplest layer; webhooks to Edge Functions, AI streaming to Route Handlers, Server Actions only if passes 2-year web-only test. always-on"
   ai-loop-safety-patterns:
     description: "5 patterns for iterative AI loops: scope pin, goal anchor, adaptive focus rotation, smart re-reads, objective exit gate -- prevents rubber-stamping and scope creep"
   api-null-response:

@@ -16,6 +16,21 @@ Pareto boilerplate: a personal Next.js + Supabase starter template with the 20-3
 
 **Roadmap ideas:** See [`docs/product/roadmap-ideas.md`](docs/product/roadmap-ideas.md) for the full feature backlog (27+ features prioritized by importance + cross-app-type coverage across 23 app types). Feature specs in `docs/features/`.
 
+## Backend Layer Selection
+
+Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Use the simplest layer that meets the requirements. Replaces the older "RPC-first" phrasing.
+
+| Case | Layer |
+|---|---|
+| SQL-expressible CRUD/logic | RPC |
+| Cross-platform business logic (web + mobile), not SQL-pure | Edge Function |
+| Webhooks (Stripe, Resend, RevenueCat, Twilio) | Edge Function (rollback-safe) |
+| AI streaming, tool calls, agents | Route Handler + Vercel AI SDK + Gateway |
+| Heavy Node SDK (Puppeteer, Sharp) | Route Handler (Fluid Compute) |
+| Web-only form, zero mobile plan | Server Action (passes 2-year test) |
+
+Never put webhooks in `apps/web/app/api/` if mobile exists (Vercel rollback kills billing). Never put SQL-pure logic in Route Handlers or Server Actions (loses RLS as enforcement). Server Actions require ≥95% certainty of web-only for 2 years. Full matrix, code patterns, anti-patterns, cost table: `agent-os/standards/global/backend-layer-selection.md`. ADR: `docs/decisions/0062-backend-layer-selection.md`.
+
 ## Commands
 
 ```bash

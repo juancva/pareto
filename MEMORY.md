@@ -2,6 +2,10 @@
 
 Short-lived facts and reminders that are easy to miss when skills are long or session context is thin.
 
+## Backend Layer Selection
+
+Hierarchy: RPC > Edge Function > Route Handler > Server Action. Webhooks always in Edge Functions (rollback-safe). AI streaming in Route Handlers (Vercel AI SDK + Gateway). Server Actions only if they pass the 2-year web-only test. Full: `agent-os/standards/global/backend-layer-selection.md`, ADR: `docs/decisions/0062-backend-layer-selection.md`.
+
 ## `/thread-end` and `/session-end` vs documentation
 
 - These flows **do not** spell out every doc file. When they say run **`/update-docs`**, that skill is the full checklist (inventory, app-snapshot, CHANGELOG, etc.).
