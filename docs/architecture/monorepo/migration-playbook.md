@@ -773,3 +773,80 @@ After forking, update the workflow files:
 4. For `eas-update.yml`, keep the `UPDATE_CHANNEL` / `UPDATE_MESSAGE` env indirection — never inline `${{ inputs.* }}` into shell `run:` strings.
 5. `turbo.json` test tasks must NOT re-introduce `"dependsOn": ["^build"]` unless the fork adds packages that emit real build outputs.
 - `/eas-deploy`: EAS build and submit workflows
+
+---
+
+## Phase 8B/C: Mobile Testing Infrastructure
+
+Added in Wave 3 (2026-04-09). Provides Jest + RNTL unit/component tests and Maestro E2E flows for `apps/mobile`.
+
+### What was added
+
+| Layer | Tool | Location |
+|-------|------|----------|
+| Unit/component tests | jest-expo + @testing-library/react-native | `apps/mobile/__tests__/` |
+| Centralized mocks | Jest `__mocks__/` auto-resolution | `apps/mobile/__mocks__/` |
+| E2E flows | Maestro YAML | `apps/mobile/e2e/` |
+| CI workflow | GitHub Actions (nightly + manual) | `.github/workflows/mobile-e2e.yml` |
+
+### Commands
+
+```bash
+# Unit/component tests
+pnpm --filter @blueprint/mobile test          # Run all tests
+pnpm --filter @blueprint/mobile test:watch    # Watch mode
+pnpm --filter @blueprint/mobile test:ci       # CI mode with coverage
+
+# Maestro E2E (requires Maestro CLI + running app)
+curl -Ls "https://get.maestro.mobile.dev" | bash   # Install Maestro
+maestro test apps/mobile/e2e/login.yaml             # Single flow
+maestro test apps/mobile/e2e/                       # All flows
+```
+
+### Jest configuration
+
+- Preset: `jest-expo/ios` (single-platform, avoids web project failures)
+- Custom matchers: loaded via `setupFilesAfterFramework` (RNTL extend-expect)
+- Module aliases: `@/*` resolves to `src/*`
+- Transform allowlist: includes all RN ecosystem packages (@rn-primitives, nativewind, @blueprint/*)
+
+### Centralized mocks (`__mocks__/`)
+
+Each native module has one mock file (SSoT). Tests import normally; Jest resolves mocks automatically.
+
+| Mock | What it provides |
+|------|-----------------|
+| `@blueprint/db` | Supabase client with auth methods, from(), rpc() |
+| `expo-secure-store` | In-memory key-value store |
+| `expo-notifications` | Permission and token stubs |
+| `expo-router` | useRouter, Link, Stack, Redirect |
+| `expo-auth-session` | useAuthRequest, makeRedirectUri |
+| `expo-web-browser` | maybeCompleteAuthSession, openAuthSessionAsync |
+| `expo-linking` | createURL, parse |
+| `expo-constants` | expoConfig with EAS projectId |
+| `expo-device` | isDevice, modelId |
+
+### Maestro E2E flows
+
+Flows use env var injection for credentials: `${MAESTRO_TEST_EMAIL:-admin@test.com}`.
+
+| Flow | What it tests |
+|------|--------------|
+| `login.yaml` | Email/password login, dashboard navigation |
+| `signup.yaml` | New account creation with unique email |
+| `account-update.yaml` | Profile name edit and save |
+| `logout.yaml` | Sign out and return to login screen |
+
+### Turbo caching
+
+`turbo.json` includes a workspace override for `@blueprint/mobile#test` with explicit `inputs` (src, tests, mocks, config) and `outputs` (coverage). Cached by Turborepo.
+
+### Findmyhome fork notes
+
+When forking Blueprint for a new project:
+
+1. Update `apps/mobile/e2e/config.yaml` `appId` to match your `app.json` bundle identifier
+2. Update `.github/workflows/mobile-e2e.yml` `MAESTRO_APP_ID` env var
+3. Replace `@blueprint/mobile` with your scope in `pnpm --filter` commands
+4. Seed users in `supabase/seed.sql` must match Maestro test credentials
+5. Add project-specific E2E flows for new screens in `apps/mobile/e2e/`

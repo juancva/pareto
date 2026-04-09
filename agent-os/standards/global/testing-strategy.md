@@ -251,32 +251,63 @@ reportError(new Error("test-error"), { source: "manual-test" });
 
 ## Mobile Testing
 
-### Component tests
+### Priority tiers
 
-Use `@testing-library/react-native` for React Native component tests. Same philosophy as web: test behavior, not implementation.
+| Tier | Domain | Gate | Examples |
+|------|--------|------|----------|
+| P0 (deploy gate) | Auth flows, push registration | CI blocks deploy | login, sign-up, forgot-password, OAuth PKCE, push token register |
+| P1 (PR gate) | Account management, business logic | PR blocks merge | profile edit, notification bell, form validation |
+| P2 (periodic) | UI states, edge cases | Nightly/manual | loading skeletons, error boundaries, empty states |
+
+### Component tests (RNTL)
+
+Use `@testing-library/react-native` with `jest-expo/ios` preset. Same philosophy as web: test behavior, not implementation.
 
 ```bash
-pnpm add -D @testing-library/react-native
+# Install
+pnpm add -D jest-expo @testing-library/react-native react-test-renderer @types/jest
+
+# Run
+pnpm --filter @blueprint/mobile test        # All tests
+pnpm --filter @blueprint/mobile test:ci     # CI mode with coverage
 ```
+
+**Test location:** `apps/mobile/__tests__/{feature}/` (folder-per-feature tree). Drop-in scalable: add new features as new folders.
+
+**Centralized mocks:** `apps/mobile/__mocks__/` (one file per native module). Jest auto-resolves. Tests never duplicate mock boilerplate.
+
+**Accessing mock internals:** Use `(createClient as jest.Mock)()` pattern to get mock return values at runtime. Avoid exporting named mock objects (`__mockAuth`) that conflict with real type definitions.
+
+**Key gotchas:**
+- `jest-expo/ios` (single platform) avoids web project failures from `jest-expo/universal`
+- RNTL extend-expect loads via `setupFilesAfterFramework` (needs `expect` global)
+- `transformIgnorePatterns` must allowlist all RN ecosystem packages (@rn-primitives, nativewind, cva, clsx)
+- `react-test-renderer` version must exactly match React version
+- Components with `isEditingRef` guards need explicit `fireEvent(input, "focus")` before `changeText`
 
 ### E2E tests (Maestro)
 
-Maestro uses declarative YAML flows for mobile E2E testing. No Playwright equivalent needed.
+Maestro uses declarative YAML flows for mobile E2E testing. Runs nightly in CI (not per-PR, for performance).
 
 ```yaml
 # e2e/login.yaml
-appId: com.myapp
+appId: ${MAESTRO_APP_ID:-com.blueprint.mobile}
 ---
 - launchApp
-- tapOn: "Email"
-- inputText: "user@example.com"
-- tapOn: "Password"
-- inputText: "secret123"
-- tapOn: "Sign In"
-- assertVisible: "Dashboard"
+- assertVisible: "Welcome back"
+- tapOn: "you@example.com"
+- inputText: ${MAESTRO_TEST_EMAIL:-admin@test.com}
+- tapOn: "Your password"
+- inputText: ${MAESTRO_TEST_PASSWORD:-testpass123}
+- tapOn: "Sign in"
+- assertVisible:
+    text: "Dashboard"
+    timeout: 10000
 ```
 
-Install: `brew install maestro`. Run: `maestro test e2e/login.yaml`.
+Install: `curl -Ls "https://get.maestro.mobile.dev" | bash`. Run: `maestro test apps/mobile/e2e/login.yaml`.
+
+**Env var injection:** Credentials via `${VAR:-default}`. CI injects secrets; local dev uses defaults matching `supabase/seed.sql` users.
 
 ### Shared package tests
 
@@ -286,7 +317,14 @@ Packages in `packages/` (hooks, validators, utils) are tested with Vitest, same 
 
 ```json
 {
-  "test:mobile": "pnpm --filter mobile test",
-  "test:mobile:e2e": "maestro test apps/mobile/e2e/"
+  "test": "jest",
+  "test:watch": "jest --watch",
+  "test:ci": "jest --ci --coverage"
 }
 ```
+
+### CI strategy
+
+- **Unit/component tests:** Run in `mobile-e2e.yml` as first step (fast fail before Maestro)
+- **Maestro E2E:** Nightly + manual dispatch (expensive: macOS runner + iOS simulator build)
+- **Turbo caching:** `@blueprint/mobile#test` has explicit inputs/outputs for cache correctness
