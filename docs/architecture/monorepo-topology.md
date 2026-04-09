@@ -42,6 +42,7 @@ pnpm-workspace.yaml patterns: `apps/*` and `packages/*`. Node linker: hoisted.
 | `@blueprint/hooks` | TanStack Query hooks wrapping RPC calls; universal, no renderer deps | Any | Both apps |
 | `@blueprint/utils` | `cn()`, `initials()`, date/string formatters | Any | Both apps, other packages |
 | `@blueprint/validators` | Zod schemas for shared validation (forms, RPC params) | Any | Both apps, `@blueprint/hooks` |
+| `@blueprint/ui` | UI component strategy stub. Web uses shadcn/ui, mobile uses react-native-reusables; shared design tokens flow via `@blueprint/config`. No exports yet. | Any (stub) | — |
 
 ---
 

@@ -290,7 +290,7 @@ Tests that run, not just a framework installed.
 One command to start, many scripts to manage.
 
 - **`pnpm dev:start`:** one command that checks Docker, starts Supabase, frees port 3000, and launches the dev server
-- **26 pnpm scripts:** `dev`, `dev:start`, `build`, `start`, `lint`, `supabase:start`, `supabase:stop`, `supabase:status`, `supabase:reset`, `supabase:migration:new`, `supabase:migration:up`, `supabase:db:diff`, `supabase:db:push`, `supabase:db:lint`, `supabase:gen:types`, `test:unit`, `test:unit:watch`, `test:unit:coverage`, `test:critical`, `test:pr`, `test:ci`, `test:all`, `prepare`, and others
+- **28 pnpm scripts:** `dev`, `dev:start`, `dev:mobile`, `dev:all`, `build`, `start`, `lint`, `supabase:start`, `supabase:stop`, `supabase:status`, `supabase:reset`, `supabase:migration:new`, `supabase:migration:up`, `supabase:db:diff`, `supabase:db:push`, `supabase:db:lint`, `supabase:gen:types`, `test:unit`, `test:unit:watch`, `test:unit:coverage`, `test:critical`, `test:pr`, `test:ci`, `test:all`, `prepare`, and others
 - **Tiered test scripts:** `test:critical` (P0 auth — deploy gate), `test:pr` (all unit — pre-PR), `test:ci` (auth + rpcs + logging — CI gate), `test:all` (full suite). Naming follows agent-os standard `global/test-scripts`.
 - **`prepare` hook:** runs `husky` on `pnpm install` — pre-commit hooks activate for all developers without manual setup.
 - **Test user seeding:** `admin@test.com` (admin/owner) and `member@test.com` (standard/member) auto-seeded on `supabase:reset`. Idempotent, data-preserving
@@ -307,7 +307,7 @@ Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **57 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
+- **60 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation
@@ -495,8 +495,9 @@ Standards defined, implementation pending.
 
 Turborepo monorepo with shared packages and Expo mobile scaffold.
 
-- **Turborepo + pnpm workspaces:** `apps/web/` (Next.js), `apps/mobile/` (Expo), `packages/*` (6 shared packages). Build, lint, typecheck orchestrated via turbo.json
-- **6 shared packages:** `@blueprint/config` (TS configs, design tokens), `@blueprint/types` (database.types.ts, DTOs), `@blueprint/validators` (Zod schemas), `@blueprint/utils` (cn, formatters), `@blueprint/db` (platform-resolved Supabase client), `@blueprint/hooks` (TanStack Query hooks, CACHE_TIERS)
+- **Turborepo + pnpm workspaces:** `apps/web/` (Next.js), `apps/mobile/` (Expo), `packages/*` (7 shared packages). Build, lint, typecheck orchestrated via turbo.json
+- **7 shared packages:** `@blueprint/config` (TS configs, design tokens), `@blueprint/types` (database.types.ts, DTOs), `@blueprint/validators` (Zod schemas), `@blueprint/utils` (cn, formatters), `@blueprint/db` (platform-resolved Supabase client), `@blueprint/hooks` (TanStack Query hooks, CACHE_TIERS), `@blueprint/ui` (component strategy stub; web=shadcn/ui, mobile=react-native-reusables, tokens from config)
+- **Structure Lock Contract (ADR-0059):** workspace topology is frozen. Renaming or adding apps/packages requires explicit proposal + team review + ADR update. Prevents accidental restructuring during active multi-platform development.
 - **Platform resolution:** `packages/db` uses `package.json` exports field (`react-native` condition routes to `client.native.ts` with expo-secure-store; `browser`/`default` routes to `client.web.ts` with @supabase/ssr cookies)
 - **Expo mobile scaffold** (`apps/mobile/`): SDK 55, React Native 0.83, NativeWind v4 (Tailwind CSS v3), TanStack Query, expo-secure-store for encrypted auth tokens
 - **Mobile auth:** `AuthProvider` context with `onAuthStateChange`, `AppState` listener (start/stop auto-refresh gated on session), `getSession()` with `.catch` error handling, try/catch `signOut` with Alert. `AuthGate` returns null while loading (prevents route flash). `createContext<T | null>(null)` for proper null guard
