@@ -111,7 +111,7 @@ main (ultra-clean, forkable)  ←── squash ──  dev (functional features)
 
 ### Supabase Local Development
 
-`pnpm supabase:start` / `:reset` / `:status` / `:stop`. Studio: `127.0.0.1:54323`. Inbucket (email): `127.0.0.1:54324`. Update `.env.local` with local URLs.
+`pnpm supabase:start` / `:reset` / `:status` / `:stop`. Studio: `127.0.0.1:54323`. Inbucket (email): `127.0.0.1:54324`. Update **`apps/web/.env.local`** (and `apps/mobile/.env.local` if using Expo) with local URLs and keys from `pnpm supabase:status`.
 
 ### Squash-to-Main Workflow
 
@@ -177,6 +177,8 @@ Auth forms: client components (`useState` + `createClient()` from `lib/supabase/
 ### UI/UX Pipeline
 
 Pattern: `/ux-patterns` > Search: `/find-ui-components` > Build: `/design-first-ui` > Review: `/frontend-review` + `design-reviewer` > Visual: `/visual-qa` (single-pass) · `/visual-qa-loop` (fix+revalidate) > Metrics: `/web-qa`. Single-screen deep audit: `/visual-design-audit` (screenshot/URL to design scoring, UX audit, component research, auto-fix loop, verified clean). Whole-app audit: `/ui-ux-review-loop`. Enforcement: `design-system-enforcement` rule (20 checks on .tsx/.jsx/.css writes). Ecosystem map: `~/.claude/docs/design-system-ecosystem.md`.
+
+**All UI/UX skills are platform-aware (2026-04-09):** every skill listed above detects web/mobile/both automatically before running. Mobile files (`apps/mobile/`, `.native.tsx`) route to native checklists (SSoT: `react-native-review-checklist.md`). `/visual-qa` and `/web-qa` redirect to `/mobile-testing` for pure Expo apps. Mobile platform: react-native-reusables (not shadcn), NativeWind className (not CSS), SafeAreaView, expo-router. For mobile-specific UI: `/building-native-ui` skill, `mobile-reviewer` agent. Mobile visual QA: `/mobile-visual-qa` (xcrun screenshot + Claude multimodal; iOS Simulator; dark mode toggle; optional `--loop` fix cycle).
 
 **Self-validate visual changes (CRITICAL):** never tell the user a CSS/layout/UI fix is "done" / "listo" without first capturing a screenshot via `agent-browser` (headless, preferred) or `/visual-qa`, then Reading the PNG multimodally. If validation shows the fix did not work, iterate up to 2 more attempts before bouncing to the user. Skipping = wasted user roundtrips. **Marketing/landing pages use sticky-footer wrapper by default** (`<div className="flex min-h-svh flex-col">` + `<main className="flex-1">`) so the footer stays at the viewport bottom on short pages. **Marketing layout rhythm:** Navbar/Footer `py-*` ratio 1:1 to 1:3 max. Shadcnblocks footers ship `py-20` assuming `py-20` navbar; with compact `py-4` navbars = 1:5 dead space. Footer root `py-*` should equal navbar `py-*` when the footer has an inner divider row (the row's `py-8` already provides breathing). Standard: `frontend/marketing-layout-rhythm`. Enforced by design-system-enforcement Check 29. **Tailwind v4 container gotcha:** the default `container` utility no longer auto-centers; `app/globals.css` must declare `@utility container { margin-inline: auto; width: 100%; max-width: ... per breakpoint }` or navbar/hero will glue to the left edge. Standard: `frontend/tailwind-v4-container`.
 

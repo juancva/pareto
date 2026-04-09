@@ -74,3 +74,10 @@ Blueprint has completed this migration (preset code `b1Z5tkzpI`). The project no
 | [migration-notes.md](./migration-notes.md)                   | HSL to OKLCH, preset adoption, new components, downstream updates               |
 | [onboarding-brand-setup.md](./onboarding-brand-setup.md)     | Fork customization guide: colors, fonts, logo                                   |
 | [third-party-registries.md](./third-party-registries.md)     | Evaluation of shadcnblocks, Magic UI, ReUI, Aceternity, Cult UI, Origin UI      |
+
+## Visual QA
+
+| Platform | Skill | What it does |
+|----------|-------|-------------|
+| Web | `/visual-qa` + `/visual-qa-loop` + `/audit-ui-ux` | Headless browser screenshots at 3 viewports; 7-dimension scoring; iterative fix loop |
+| Mobile | `/mobile-visual-qa` | iOS Simulator screenshots via `xcrun simctl` + Claude multimodal; 7 mobile dimensions; optional `--loop` NativeWind fix cycle |
