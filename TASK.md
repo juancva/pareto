@@ -1,100 +1,119 @@
-# Wave 3 — Phase 5: Auth Parity (TDD critical)
+# Wave 3 — Phase 6: Push Notifications
 
-> **Pre-verified (do not rediscover):**
-> - All 4 schemas ALREADY EXIST in `packages/validators/src/password-schemas.ts`: `loginSchema`, `signUpSchema`, `forgotPasswordSchema`, `updatePasswordSchema`. Import via `@blueprint/validators`. Do NOT recreate. Task 5.0 (schemas + web refactor) is SKIPPED; start at 5A.
-> - **Mobile infra from Phase 3 already in place (verify, do not rebuild):** `@blueprint/db` resolves to `packages/db/src/client.native.ts` with expo-secure-store; auth-context provider wired in `apps/mobile/src/app/_layout.tsx`; `EXPO_PUBLIC_SUPABASE_*` env vars in `apps/mobile/.env.local`; `app.json` scheme configured for deep linking; `eas.json` has `development` profile. If any is missing, STOP and flag before coding.
-> - **Merge order: this worktree merges to dev FIRST, then wave3-push. Phase 8B/C runs after both.** Expect additive `apps/mobile/package.json` conflict on the second merge (wave3-push rebases). Worktree safety: `agent-os/standards/global/worktree-safety.md`.
+> **Pre-verified contracts (do not rediscover):**
+> - `packages/hooks/src/use-notifications.ts` ALREADY EXISTS. It calls RPC **`get_my_notifications`** (NOT `get_user_notifications`) with arg `p_page`, PAGE_SIZE=20. Row shape expected by mapper: `{ id, title, body, type, is_read, read_at, metadata, created_at }`. Envelope expected: whatever wraps into `{ notifications: Notification[], totalCount, totalPages }` on the client. Phase 6A migration MUST match this contract verbatim. Read the hook before writing the RPC.
+> - Realtime subscription already wired on `public.notifications` filtered by `user_id=eq.{uid}`. Ensure RLS allows the authenticated user to SELECT own rows so realtime delivers.
+> - **Mobile infra from Phase 3 already in place (verify, do not rebuild):** `@blueprint/db` resolves to `packages/db/src/client.native.ts` with expo-secure-store; auth-context provider wired in `apps/mobile/src/app/_layout.tsx`; `EXPO_PUBLIC_SUPABASE_*` env vars in `apps/mobile/.env.local`; `app.json` scheme configured; `eas.json` has `development` profile. If any is missing, STOP and flag before coding.
+> - **Merge order: worktree A (auth) merges to dev FIRST, then this worktree. Phase 8B/C runs after both.** Expect an additive `apps/mobile/package.json` conflict when rebasing on dev post-A-merge; resolve by keeping both dep sets. Worktree safety: `agent-os/standards/global/worktree-safety.md`.
 > - Project `CLAUDE.md` auto-loads in this worktree and already covers: monorepo structure, 5 Supabase client variants, mobile env prefix, runtime decision matrix, quality gates. Read it, do not duplicate.
 
-**Plan:** `~/.claude/plans/binary-snacking-eich.md` (Worktree A section)
-**Branch:** `feat/wave3-phase5-auth`
-**Agent:** `mobile-builder` (opus if available)
-**Runtime target:** Expo Dev Client (auth + expo-secure-store + OAuth PKCE require native keychain)
-**SDK baseline:** Expo SDK 55.0.12 (already installed; no bump)
-**Review tier:** `heavy` (auth forced per interleaved-verification rule)
+**Branch:** `feat/wave3-phase6-push`
+**Agent:** `builder` (delegate mobile portion to `mobile-builder`, migration to `migrator`)
+**Runtime target:** Dev Client (push requires native APNs/FCM registration)
+**SDK baseline:** Expo SDK 55.0.12
+**Review tier:** heavy (migration + RLS + edge function)
+**Plan:** `~/.claude/plans/binary-snacking-eich.md` — read "Worktree B — Phase 6" before coding.
 
-## First actions (in order)
+## First actions
 
-1. `/agent-os:inject-standards` — load: `frontend/react-native-patterns`, `frontend/nativewind-conventions`, `frontend/expo-router-patterns`, `frontend/expo-dev-client-vs-go`, `supabase/client-selection`, `global/logging-observability`, `global/worktree-safety`, `global/cross-platform-development`
-2. Read the plan section for Phase 5 at `~/.claude/plans/binary-snacking-eich.md` (Worktree A — tasks 5A, 5B, 5C, 5D)
-3. Execute tasks in order. One commit per task via `/senior-commit`.
+/agent-os:inject-standards
 
-## Skills to load
+## Skills to use
 
-- `native-auth-flow` (5A primary)
-- `scaffold-native-screen` (5A)
-- `building-native-ui` (5A forms) — apply Blueprint override: NativeWind + react-native-reusables, margin-free composable
-- `native-data-fetching` (5C profile) — override: `@blueprint/hooks` + `CACHE_TIERS`, `toAppError`, `reportError`
-- `react-native-best-practices` — atomic state UI-only; shared state in React Query
-- `upgrading-expo` (SDK 55 reference only, no bump)
-- `expo-dev-client` (verify `eas.json` development profile)
+- `native-data-fetching`, `building-native-ui`, `react-native-best-practices`, `expo-dev-client`
+- Standards: `supabase/rls-insert-update-parity`, `supabase/response-envelope`, `supabase/audit-log-rpc`, `supabase/client-selection`, `database/migration-safety`, `global/logging-observability`
 
 ## Tasks
 
-### 5A: Email/password screens (TDD)
-Files under `apps/mobile/src/app/(auth)/`:
-- `login.tsx` — real impl, `react-hook-form` + `@blueprint/validators#loginSchema`, `@blueprint/db` client, `supabase.auth.signInWithPassword`. Loading/error/disabled states. `Pressable` not `TouchableOpacity`.
-- `sign-up.tsx` — `signUpSchema`, `supabase.auth.signUp`, email-confirmation-disabled path matches web.
-- `forgot-password.tsx` — NEW, `resetPasswordForEmail` with deep-link `blueprint://update-password`.
-- `update-password.tsx` — NEW, catches deep link, `supabase.auth.updateUser({ password })`.
-- `apps/mobile/src/components/forms/{form-field,form-input,form-error}.tsx` — shared primitives on react-native-reusables + NativeWind. Margin-free.
-- `apps/mobile/src/lib/observability/index.ts` — NEW, minimal `reportError`/`trackEvent` (console.error initially; PostHog later).
+### 6A — Backend
 
-**TDD prereq (do FIRST):** install `@testing-library/react-native`, `jest-expo`, `react-test-renderer` as devDeps in `apps/mobile`. Add minimal `jest.config.js` extending `jest-expo/universal`. Write tests BEFORE impl.
+Single migration `supabase/migrations/<ts>_push_notifications.sql`:
 
-**Tests (colocated `*.test.tsx`):** email+password validation, submit success, submit error, disabled during pending, token persisted to `expo-secure-store` (mocked).
+- **`push_tokens`:** `id uuid pk default gen_random_uuid()`, `user_id uuid not null references auth.users on delete cascade`, `token text not null`, `platform text not null check (platform in ('ios','android'))`, `device_id text`, `last_seen_at timestamptz default now()`, `created_at`, `updated_at`, `unique(user_id, token)`.
+- **`notification_type` enum:** `info, success, warning, error, system`.
+- **`notifications`:** `id bigint generated always as identity pk`, `user_id uuid not null references auth.users on delete cascade`, `title text not null`, `body text`, `type notification_type not null default 'info'`, `is_read boolean not null default false`, `read_at timestamptz`, `metadata jsonb not null default '{}'`, `created_at timestamptz not null default now()`.
+- **Indexes:** `push_tokens(user_id)`, `push_tokens(token)`, `notifications(user_id, is_read)`, `notifications(user_id, created_at desc)`.
+- **Trigger:** `touch_updated_at` on `push_tokens`.
+- **RLS (INSERT/UPDATE parity mandatory):**
+  - `push_tokens`: owner SELECT/INSERT/UPDATE/DELETE own (`user_id = auth.uid()` in USING + WITH CHECK). service_role full.
+  - `notifications`: owner SELECT own, owner UPDATE own (toggle `is_read` only), NO DELETE, INSERT restricted to service_role.
+- **RPCs (all `{ data, error }` envelope):**
+  - `register_push_token(p_token, p_platform, p_device_id)` — upsert on `(user_id, token)`.
+  - `get_user_notifications(p_page, p_page_size)` — flat snake_case envelope: `{ data, total, page, page_size, total_pages, unread_count }`. Must match `@blueprint/hooks#useNotifications` contract.
+  - `mark_notification_read(p_notification_id)` — owner-bound.
+  - `mark_all_notifications_read()` — owner bulk.
 
-**Rule enforcement:** `mobile-auth-pattern` (no `@supabase/ssr`, no `next/headers`, no `localStorage`). `monorepo-import-guard`. `expo-env-prefix`.
+Edge Function `supabase/functions/send-push/index.ts`:
 
-### 5B: OAuth PKCE (Apple + GitHub)
-- `apps/mobile/src/lib/auth/oauth.ts` — PKCE helper wrapping `expo-auth-session` + `expo-web-browser`. `signInWithApple()`, `signInWithGitHub()`.
-- Install `expo-crypto` via `npx expo install expo-crypto`. `expo-auth-session ~55.0.5` and `expo-web-browser ~55.0.13` already present.
-- Security: `codeChallengeMethod = S256`, validate `state`, never log tokens, errors → `reportError`.
-- Tests: mock `expo-auth-session`, verify PKCE params, state mismatch rejected, cancel path.
+- Service-role client. Payload `{ user_ids: uuid[], title, body?, type? }`.
+- **Insert `notifications` rows FIRST** (audit trail survives send failures), then read `push_tokens`, batch to Expo Push API (max 100 tokens/request).
+- Handle `DeviceNotRegistered` → delete stale token.
+- `logError` on failure; `logAudit('push_notification_sent', { recipient_count, notification_ids })` on success.
+- Never trust caller `user_id`; re-derive tokens server-side.
 
-### 5C: Profile management
-- `apps/mobile/src/app/(app)/account.tsx` — replace placeholder with real form using `useProfile()` + `useUpdateProfile()` from `@blueprint/hooks`. Optimistic update semantics match web.
-- `apps/mobile/src/lib/storage/avatar.native.ts` — NEW, `expo-image-picker` upload to Supabase Storage. Install via `npx expo install expo-image-picker`.
-- Verify `AppState` token refresh already wired in auth-context from Phase 3; extend if not.
+### 6B — Mobile wiring
 
-### 5D: Phase-close
-- One commit per task via `/senior-commit`.
-- Smoke checkpoint: `pnpm --filter @blueprint/mobile tsc && pnpm --filter @blueprint/mobile test && pnpm --filter @blueprint/validators test`. Manual: Dev Client login iOS sim.
-- `review_tier: heavy` → run `/full-review-loop` on the diff.
-- Update `docs/architecture/monorepo/migration-playbook.md` → Phase 5 section + findmyhome scope-mapping notes.
+Install: `cd apps/mobile && npx expo install expo-notifications expo-device`.
+
+- `apps/mobile/src/lib/notifications/register.ts` — request permissions (iOS+Android), fetch Expo push token, call `register_push_token` on login + `AppState` resume. Errors via `reportError`.
+- `apps/mobile/src/components/notification-bell.tsx` — bell + unread badge via `useNotifications()` from `@blueprint/hooks`. Tap opens list; mark-as-read on tap.
+- `apps/mobile/src/app/(app)/_layout.tsx` — wire `<NotificationBell />` into tab header (right side). ONLY the bell.
+- `Notifications.setNotificationHandler` — foreground in-app toast.
+- Deep-link handling for notification tap → typed `expo-router` route.
+
+### 6C — Phase-close
+
+- `/senior-commit` per task.
+- Smoke checkpoint (must pass before complete):
+  ```
+  pnpm --filter @blueprint/mobile tsc
+  supabase db reset
+  supabase functions serve send-push
+  ```
+  Manual: register token on sim, invoke edge function, verify notification + `notifications` row.
+- Update `docs/architecture/monorepo/migration-playbook.md` (Phase 6 section + findmyhome scope-mapping notes; flag collision if findmyhome already has notifications).
+- Update `docs/database/supabase-foundation.md` (new tables, RPCs, RLS) — enforced by `supabase-foundation-sync` rule.
 - Update `docs/product/app-snapshot.md` capabilities.
-- Update `docs/product/template-capabilities.md` (mobile auth: email/password, OAuth PKCE, profile management, avatar upload). Verify counts.
-- Update root `README.md` "What You Get" section if mobile auth crosses a milestone.
+- Update `docs/product/template-capabilities.md` (push notifications: `push_tokens` + `notifications` tables, `register_push_token`/`get_my_notifications`/`mark_notification_read`/`mark_all_notifications_read` RPCs, `send-push` edge function, `NotificationBell` mobile component). Verify counts.
+- Update root `README.md` "What You Get" section if push notifications cross a milestone (new mobile capability + backend integration).
 
 ## Files to read first
 
-1. `~/.claude/plans/binary-snacking-eich.md` (Worktree A full section)
-2. `apps/mobile/src/app/(auth)/login.tsx` (current placeholder)
-3. `packages/db/src/client.native.ts`
-4. `packages/validators/src/password-schemas.ts` (schemas + type aliases already present)
-5. `apps/web/app/(auth)/login/page.tsx` (web parity reference)
+1. `~/.claude/plans/binary-snacking-eich.md` — Phase 6 section
+2. `supabase/migrations/` — latest migration for SQL style
+3. `supabase/functions/send-email/index.ts` — Edge Function reference
+4. `supabase/functions/_shared/` — log-error, response helpers
+5. `packages/hooks/src/use-notifications.ts` — the hook contract this migration must satisfy
 
-## Key decisions
+## Key decisions already made
 
-- Dev Client mandatory (not Expo Go) — decision matrix: auth flow + secure-store.
-- Forms on react-native-reusables + NativeWind, margin-free, composable via parent `flex-col gap-*`.
-- TDD for all auth logic (tests before impl).
-- PKCE S256 for OAuth, never log tokens.
-- `@blueprint/db` client (platform-resolved, uses expo-secure-store on native).
-- No business logic in UI; hooks from `@blueprint/hooks` handle state.
+- Single migration for both tables
+- `notifications` INSERT = service_role only
+- RLS INSERT/UPDATE parity non-negotiable
+- Insert `notifications` rows BEFORE Expo Push send
+- Expo Push: max 100 tokens/request
+- Dev Client runtime mandatory (push needs native registration)
 
 ## Constraints
 
-- DO NOT touch `supabase/migrations/**` or `supabase/functions/**` (worktree B owns).
-- DO NOT touch `apps/mobile/src/app/(app)/_layout.tsx` (worktree B wires the bell).
-- Both worktrees will modify `apps/mobile/package.json`. First to merge wins; this worktree rebases if needed.
-- Quality gates before merge: `npx tsc --noEmit`, `pnpm lint`, `pnpm --filter @blueprint/mobile test`, `pnpm --filter @blueprint/validators test`, then `/full-review-loop` tier heavy.
-- Commit-per-task. No batching.
+- **DO NOT touch `packages/validators/**`** (worktree A owns)
+- **DO NOT touch `apps/mobile/src/app/(auth)/**`** (worktree A)
+- **DO NOT touch `apps/mobile/src/components/forms/**`** (worktree A)
+- MAY touch `apps/mobile/src/app/(app)/_layout.tsx` (bell wiring only)
+- MAY touch `apps/mobile/package.json` (additive deps only)
+- One commit per task
+- Flat snake_case envelopes on RPCs (standard: `supabase/response-envelope`)
+- Never trust frontend for `user_id`
+- All errors via `logError` / `reportError`
 
 ## Success criteria
 
-- `apps/mobile` tsc + lint pass with 0 new errors.
-- All new tests green (auth screens, OAuth helper, account).
-- Manual: Dev Client login + signup + forgot-password round-trip on iOS sim.
-- `mobile-auth-pattern` rule: 0 violations.
-- Migration playbook updated with Phase 5 + findmyhome notes.
+1. `supabase db reset` applies migration cleanly
+2. RLS blocks cross-user SELECT/UPDATE of `push_tokens` and `notifications`
+3. `register_push_token` returns `{ data, error }` and upserts correctly
+4. `get_user_notifications` returns the exact shape `useNotifications` expects
+5. `send-push` creates `notifications` rows AND batches to Expo Push
+6. `DeviceNotRegistered` deletes stale token
+7. Mobile bell renders, shows unread badge, opens list, marks as read
+8. `pnpm --filter @blueprint/mobile tsc` passes; smoke checkpoint green
+9. Phase-close docs updated

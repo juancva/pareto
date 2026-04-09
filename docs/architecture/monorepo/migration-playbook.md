@@ -511,6 +511,47 @@ These were caught during two review iterations after Phase 5 shipped and are man
 12. **Invalidate other sessions after password change.** Calling `supabase.auth.updateUser({ password })` changes the password but does not revoke other active sessions (JWTs are stateless). Call `supabase.auth.signOut({ scope: 'others' })` immediately after a successful password change to kick all other devices. Wrap both calls in separate try/catch so a signOut failure does not mask a successful password update.
 
 13. **Separate try/catch for avatar upload vs. profile save.** An early version wrapped the image-picker result, the Storage upload, and the profile `update_my_profile` RPC call in a single try/catch. A Storage 413 (file too large) would then suppress the profile name save. Split into two independent try/catch blocks: one for `uploadAvatar()` (avatar-specific error toast on failure, non-blocking) and one for `updateProfile()` (profile error toast). This way the user can save their name even if avatar upload fails.
+## Phase 6: Push Notifications (Wave 3)
+
+Adds cross-platform push notifications: Supabase-backed token registry, audit-first notifications table, Expo Push batching via edge function, and a mobile bell + list screen.
+
+### Backend (`supabase/migrations/20260409004028_push_notifications.sql`)
+
+- `push_tokens` (uuid pk, `user_id`, `token`, `platform`, `device_id`, `last_seen_at`, audit fields, unique `(user_id, token)`)
+- `notification_type` enum (`info`, `success`, `warning`, `error`, `system`) and `notifications` table (bigint id, `user_id`, `title`, `body`, `type`, `is_read`, `read_at`, `metadata`, `created_at`)
+- Indexes: `push_tokens(user_id)`, `push_tokens(token)`, `notifications(user_id, is_read)`, `notifications(user_id, created_at desc)`
+- Trigger: reuses `set_updated_at()` on `push_tokens`
+- RLS (INSERT/UPDATE parity): owner-only for `push_tokens` (all CRUD); owner SELECT/UPDATE for `notifications`; NO DELETE, NO INSERT for authenticated (service_role only)
+- RPCs (all SECURITY DEFINER, flat snake_case envelopes, REVOKE FROM PUBLIC): `register_push_token`, `get_my_notifications`, `get_unread_notification_count`, `mark_notification_read`, `mark_all_notifications_read`, `bulk_insert_notifications` (service_role), `get_push_tokens_for_users` (service_role), `delete_stale_push_tokens` (service_role)
+- **Contract note:** the hook `packages/hooks/src/use-notifications.ts` is the frozen source of truth. `get_my_notifications` returns the envelope as top-level keys (`data`, `total`, `page`, `page_size`, `total_pages`), NOT wrapped in `{ data, error }`. Unread count lives in a separate scalar RPC.
+
+### Edge Function (`supabase/functions/send-push/index.ts`)
+
+- Service-role only (reject user JWTs). Payload `{ user_ids, title, body?, type? }`.
+- Inserts `notifications` rows FIRST (audit trail survives send failures).
+- Reads `push_tokens` for the targeted users, batches to `https://exp.host/--/api/v2/push/send` in chunks of 100.
+- Handles `DeviceNotRegistered` by deleting the stale token row.
+- Logs via `log_audit_event` (`push_notification_sent`) on success; `console.error` + best-effort `log_error` on failure.
+
+### Mobile wiring (`apps/mobile/`)
+
+- Deps: `expo-notifications`, `expo-device` (additive via `npx expo install`)
+- `src/lib/notifications/handler.ts`: foreground `setNotificationHandler` config
+- `src/lib/notifications/register.ts`: `registerForPushNotificationsAsync()` + `usePushRegistration()` hook (mount + `AppState` resume, errors via `reportError`)
+- `src/components/notification-bell.tsx`: bell icon + unread badge, wired to `useUnreadCount()`
+- `src/app/(app)/notifications.tsx`: FlatList screen using `useNotifications()`, tap marks read via `useMarkRead()`, header "Mark all read" via `useMarkAllRead()`, registered with `href: null` so it is reachable only via bell / deep link
+- `src/app/(app)/_layout.tsx`: mounts `<NotificationBell />` in header right, calls `usePushRegistration()`, installs `Notifications.addNotificationResponseReceivedListener` for deep-link routing through `metadata.route`
+- Runtime: **Dev Client mandatory** (APNs / FCM registration requires native modules)
+
+### Phase 6 gotchas
+
+1. **Hook contract is frozen.** Do not rename RPCs or nest envelopes. The hook expects `get_my_notifications` with top-level `data`/`total`/`page`/`page_size`/`total_pages`.
+2. **`notifications` table already existed** in earlier migrations. Phase 6A ADDED the enum + `push_tokens` and DROPPED/CREATED the notification RPCs to upgrade return types from `void` to `json`.
+3. **Service-role bypass in edge function:** `supabase.from()` is acceptable in `send-push` because the caller is trusted server-to-server and bypasses RLS. Application code (including other edge functions) must still prefer RPCs.
+4. **INSERT `notifications` FIRST, then send.** This preserves the audit trail even if Expo Push fails or the process crashes mid-batch.
+5. **`DeviceNotRegistered` cleanup** must delete by `token` (not `user_id`) so a user with multiple devices only loses the stale one.
+6. **`notifications` screen route hidden from tabs:** use `<Tabs.Screen name="notifications" options={{ href: null }} />` so Expo Router recognizes the file while keeping it off the tab bar.
+7. **findmyhome scope-mapping collision warning:** if findmyhome already has a `notifications` table or RPCs of the same name, resolve the collision by namespacing the Blueprint tables (e.g., `blueprint_notifications`) or by merging the schemas before porting. Verify before running the migration against a findmyhome database.
 
 ### Verification
 
@@ -519,7 +560,12 @@ pnpm --filter @blueprint/mobile typecheck   # 0 errors
 pnpm --filter @blueprint/mobile lint        # 0 warnings
 pnpm --filter @blueprint/validators test    # 56 passing
 pnpm lint                                   # web + mobile turbo lint
+supabase db reset --local                   # Phase 6 migration applies clean
+supabase db lint --local --level warning    # Zero new warnings
+supabase functions serve send-push          # Smoke test edge function
 ```
+
+Phase 6 manual: register a token from a Dev Client build, invoke `send-push` with `{ user_ids: [uid], title, body }`, verify (a) notification delivered, (b) row appears in `notifications`, (c) `useUnreadCount()` updates in realtime.
 
 ### findmyhome scope mapping
 
