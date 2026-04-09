@@ -1,10 +1,36 @@
 # Fork Checklist: Mobile App
 
-Fields that must be changed when forking Blueprint's mobile app. Each item is unique to the fork -- leaving Blueprint defaults causes app store rejections and broken deep links.
+Update every field in this checklist before the first EAS build. Shipping with Blueprint defaults (`com.blueprint.mobile`, `blueprint://`) causes App Store rejection, Play Store conflicts, and broken OAuth deep links.
 
 ## The fork checklist
 
 Update all of these in `apps/mobile/app.json`:
+
+```jsonc
+// BAD: Blueprint defaults left in place — App Store will reject, deep links will break
+{
+  "expo": {
+    "name": "Blueprint",
+    "slug": "blueprint-mobile",
+    "scheme": "blueprint",
+    "ios": { "bundleIdentifier": "com.blueprint.mobile" },
+    "android": { "package": "com.blueprint.mobile" }
+  }
+}
+```
+
+```jsonc
+// GOOD: all identifiers changed to match your product
+{
+  "expo": {
+    "name": "My App",
+    "slug": "my-app",
+    "scheme": "myapp",
+    "ios": { "bundleIdentifier": "com.mycompany.myapp" },
+    "android": { "package": "com.mycompany.myapp" }
+  }
+}
+```
 
 | Field | Blueprint default | Where |
 |-------|-----------------|-------|
@@ -43,15 +69,20 @@ After updating `app.json`:
 4. Replace placeholder assets in `assets/images/` (icon, splash, adaptive icon)
 5. Register the new bundle identifier / package name in Apple Developer + Google Play Console
 
-## Related
+## When NOT to apply
 
-- Web fork checklist: `docs/product/fork-checklist-ui-copy.md`
-- EAS build profiles: `frontend/expo-dev-client-vs-go`
-- Deep linking config: `frontend/expo-router-patterns` (Deep linking section)
+- Internal test builds (Expo Go, local dev) do not need a unique bundle identifier. Only pre-production EAS builds and store submissions require all fields updated.
 
 ## Rules
 
-- Never ship with `com.blueprint.mobile` as bundle identifier -- App Store will reject it
-- `slug` must be unique per EAS project -- duplicate slugs cause build conflicts
+- Never ship with `com.blueprint.mobile` as bundle identifier: App Store will reject it
+- `slug` must be unique per EAS project: duplicate slugs cause build conflicts
 - `scheme` must match the OAuth redirect URI registered in Supabase Auth settings for deep link sign-in
 - Update brand color in ALL three places: `adaptiveIcon.backgroundColor`, splash `backgroundColor` (Android), and any hardcoded icon assets
+
+## See also
+
+- `frontend/expo-dev-client-vs-go` (EAS build profiles and runtime selection)
+- `frontend/expo-router-patterns` (deep linking config and OAuth callback)
+- `frontend/expo-app-src-layout` (src/ layout convention the fork must preserve)
+- `docs/product/fork-checklist-ui-copy.md` (web counterpart: UI copy and nav labels)

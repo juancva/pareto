@@ -1,6 +1,25 @@
 # Push Notifications: Expo + Supabase
 
-Contract for push notification infrastructure in Blueprint. This standard defines the schema, Edge Function interface, and RLS policies. Implementation lives in the `wave3-push` worktree.
+**Rule:** Register push tokens via the `push_tokens` table (upsert on `user_id, device_id`). Send notifications only through the `send-push` Edge Function with a required `idempotency_key`. Never expose tokens or call `send-push` from client code.
+
+## GOOD / BAD
+
+```ts
+// BAD: token sent to client and called directly from the app
+const token = await getExpoPushToken();
+await fetch("https://exp.host/--/api/v2/push/send", {
+  body: JSON.stringify({ to: token, title: "Hello", body: "World" }),
+});
+
+// GOOD: token stored server-side; sends go through the Edge Function with idempotency
+await supabase.from("push_tokens").upsert({ user_id, token, platform, device_id },
+  { onConflict: "user_id,device_id" });
+// Sending from a server context:
+await supabase.functions.invoke("send-push", {
+  body: { user_ids: [userId], title: "Hello", body: "World",
+          idempotency_key: crypto.randomUUID() },
+});
+```
 
 ## Database schema
 
@@ -10,7 +29,7 @@ CREATE TABLE push_tokens (
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   token TEXT NOT NULL,
   platform TEXT NOT NULL CHECK (platform IN ('ios', 'android')),
-  device_id TEXT NOT NULL,  -- vendor-specific device identifier
+  device_id TEXT NOT NULL,  -- vendor-specific device identifier (osBuildId or deviceName)
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   revoked_at TIMESTAMPTZ,   -- NULL = active, set to revoke without deleting
   UNIQUE (user_id, device_id)  -- one token per user per device
@@ -63,7 +82,7 @@ async function registerPushToken(userId: string) {
 
 ## Edge Function: send-push
 
-The `send-push` Edge Function sends push notifications via the Expo Push API. Service role only -- never callable from the client.
+The `send-push` Edge Function sends push notifications via the Expo Push API. Service role only; never callable from the client.
 
 ```ts
 // supabase/functions/send-push/index.ts (contract)
@@ -73,7 +92,7 @@ interface SendPushInput {
   title: string;
   body: string;
   data?: Record<string, unknown>;
-  idempotency_key: string; // required -- prevents duplicate sends
+  idempotency_key: string; // required; prevents duplicate sends
 }
 
 // Output:
@@ -94,7 +113,7 @@ The function:
 
 - Max 1 push per user per 60 seconds for the same `data.type`
 - Enforced at the Edge Function level via a Supabase RPC check
-- Never call `send-push` in a tight loop -- batch by `user_ids` array
+- Never call `send-push` in a tight loop; batch by `user_ids` array
 
 ## Expo push notification setup
 
@@ -114,12 +133,18 @@ Required `app.json` config:
 }
 ```
 
-`expo-notifications` requires a Dev Client build -- it will not work in Expo Go.
+`expo-notifications` requires a Dev Client build; it will not work in Expo Go.
 
 ## Rules
 
-- Never send push tokens to the client -- they are internal service credentials
-- `idempotency_key` is required for every `send-push` call -- use `crypto.randomUUID()` at the call site
-- Always check `revoked_at IS NULL` when fetching tokens -- do not send to revoked tokens
-- Permission request must show before registration -- check `status === "granted"`
-- Never use `expo-notifications` in Expo Go for production testing -- always Dev Client
+- Never send push tokens to the client; they are internal service credentials
+- `idempotency_key` is required for every `send-push` call; use `crypto.randomUUID()` at the call site
+- Always check `revoked_at IS NULL` when fetching tokens; do not send to revoked tokens
+- Permission request must show before registration; check `status === "granted"`
+- Never use `expo-notifications` in Expo Go for production testing; always use Dev Client
+
+## See also
+
+- `agent-os/standards/frontend/expo-dev-client-vs-go.md` — why Dev Client is required for push notifications
+- `agent-os/standards/frontend/mobile-auth-flow.md` — token registration should happen after auth session established
+- `agent-os/standards/frontend/mobile-testing-strategy.md` — P0 test coverage for push permission flow

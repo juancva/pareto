@@ -1,6 +1,30 @@
 # React Query Mobile Query Client
 
-Mobile query client configuration differs from web. Window focus does not exist in React Native, stale times should be longer (battery), and refetch triggers come from AppState and NetInfo.
+**Rule:** Set `refetchOnWindowFocus: false` in the mobile `QueryClient`. Replace window-focus behavior with `AppState` + `focusManager`. Use `NetInfo` + `onlineManager` for offline detection. Default stale times must be longer than web equivalents.
+
+## GOOD / BAD
+
+```ts
+// BAD: web defaults copied to mobile — window focus listener fires no-ops; stale times too short
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 0,
+      refetchOnWindowFocus: true, // window doesn't exist in RN
+    },
+  },
+});
+
+// GOOD: window focus disabled; stale times conservative for battery
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: CACHE_TIERS.STABLE, // 5+ minutes
+      refetchOnWindowFocus: false,   // mandatory for React Native
+    },
+  },
+});
+```
 
 ## Configuration
 
@@ -15,7 +39,7 @@ export const queryClient = new QueryClient({
       staleTime: CACHE_TIERS.STABLE,        // 5 minutes (conservative for mobile)
       gcTime: CACHE_TIERS.GC,               // garbage collection time
       retry: 2,
-      refetchOnWindowFocus: false,          // MUST be false -- window focus does not exist in RN
+      refetchOnWindowFocus: false,          // MUST be false; window focus does not exist in RN
     },
   },
 });
@@ -87,4 +111,10 @@ Override per-query with longer values on mobile when needed.
 - Use `focusManager.setFocused()` with `AppState` as the focus replacement
 - Use `onlineManager.setOnline()` with `NetInfo` for offline detection
 - Default `staleTime` should use `CACHE_TIERS.STABLE` or longer (not `0`)
-- The query client is a singleton (`export const queryClient = new QueryClient(...)`) -- safe on mobile
+- The query client is a singleton (`export const queryClient = new QueryClient(...)`); safe on mobile (no Fluid Compute)
+
+## See also
+
+- `agent-os/standards/frontend/mobile-offline-sync.md` — NetInfo + MMKV cache persistence setup
+- `agent-os/standards/frontend/mobile-auth-flow.md` — AppState handling paired with focusManager
+- `agent-os/standards/frontend/mobile-testing-strategy.md` — P2 tests for offline/reconnect behavior

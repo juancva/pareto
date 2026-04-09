@@ -118,7 +118,22 @@ Create this file? (yes / edit: [your changes] / skip)
 ```
 
 4. Create or update the file in `agent-os/standards/[folder]/`
-5. **Then repeat Steps 3-4 for the next selected standard**
+
+### Step 4.5: Quality Gate (mandatory per standard)
+
+After creating each standard file, score it against the standard rubric (`~/.claude/docs/artifact-quality-rubrics.md`). Hard floor: 90+.
+
+**Pre-write checklist (verify before writing):**
+- Lines 1-2 after H1 state the RULE directly (imperative, actionable, not descriptive prose)
+- At least one code block pair labeled GOOD/BAD (or CORRECT/WRONG)
+- `## See also` section with 2+ cross-references to related standards
+- `## Rules` section present
+- No `--` as em-dash substitutes (use colons, semicolons, parentheses)
+- Under 200 lines total
+
+**If any item fails:** fix before proceeding to the next standard. Do not batch fixes.
+
+5. **Then repeat Steps 3-4.5 for the next selected standard**
 
 ### Step 5: Update the Index
 
@@ -167,7 +182,7 @@ Index file: `agent-os/standards/index.yml`
 
 Standards will be injected into AI context windows. Every word costs tokens. Follow these rules:
 
-- **Lead with the rule** — State what to do first, explain why second (if needed)
+- **Lead with the rule** — Lines 1-2 after H1 must be an imperative rule, not a description. State what to do first, explain why second (if needed)
 - **Use code examples** — Show, don't tell
 - **Skip the obvious** — Don't document what the code already makes clear
 - **One standard per concept** — Don't combine unrelated patterns

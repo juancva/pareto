@@ -1,6 +1,27 @@
 # Expo Router Error Boundaries
 
-Expo Router v4 supports a named `ErrorBoundary` export in every layout file. This is the mobile equivalent of Next.js `error.tsx`.
+**Rule:** Export a named `ErrorBoundary` function from every layout file in `apps/mobile/src/app/`. Root and authenticated layouts MUST have one; report every caught error via `reportError()` from `@/lib/observability`.
+
+## GOOD / BAD
+
+```tsx
+// BAD: no ErrorBoundary export — errors crash the whole app silently
+// apps/mobile/src/app/(app)/_layout.tsx
+export default function AppLayout() {
+  return <Slot />;
+}
+
+// GOOD: ErrorBoundary exported alongside layout — catches errors in this segment
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
+  React.useEffect(() => {
+    reportError(error, { boundary: "(app)" });
+  }, [error]);
+  return <FallbackUI onRetry={retry} />;
+}
+export default function AppLayout() {
+  return <Slot />;
+}
+```
 
 ## Basic pattern
 
@@ -96,6 +117,12 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 
 - Root layout (`_layout.tsx`) and authenticated layout (`(app)/_layout.tsx`) MUST export `ErrorBoundary`
 - Always call `reportError()` inside the boundary (errors are otherwise invisible in production)
-- Always provide a `retry` button -- never show a dead-end error screen
+- Always provide a `retry` button; never show a dead-end error screen
 - Never show raw `error.message` to users in production (log it, show a generic message)
-- Use `useEffect` to call `reportError` -- do not call it during render
+- Use `useEffect` to call `reportError`; do not call it during render
+
+## See also
+
+- `agent-os/standards/frontend/mobile-observability.md` — observability wrapper (`reportError` implementation)
+- `agent-os/standards/frontend/mobile-testing-strategy.md` — P0 test requirements for error boundary screens
+- `agent-os/standards/frontend/expo-router-patterns.md` — layout and routing conventions

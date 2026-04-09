@@ -1,6 +1,39 @@
 # Mobile Testing Strategy
 
-Three-tier test pyramid for React Native / Expo: Maestro E2E for critical flows, React Native Testing Library for components and hooks, P0/P1/P2 priority gates for CI.
+**Rule:** Use a three-tier test pyramid for React Native / Expo. P0 (Maestro + RNTL) blocks EAS builds, P1 (RNTL + Jest) blocks PR merge, and P2 (Maestro + RNTL) runs in weekly CI. Never ship with failing P0 tests.
+
+## GOOD / BAD
+
+```yaml
+# BAD: test file placed at project root with no domain organization
+# test-login.yml
+
+# GOOD: Maestro flow organized by domain under .maestro/flows/
+# .maestro/flows/auth/auth-sign-in.yml
+appId: com.blueprint.app
+---
+- launchApp
+- tapOn: "Email"
+- inputText: "test@example.com"
+- tapOn: "Password"
+- inputText: "password123"
+- tapOn: "Sign In"
+- assertVisible: "Dashboard"
+```
+
+```tsx
+// BAD: inline mock data over 5 lines pollutes test readability
+test('renders profile', () => {
+  const user = { id: '1', name: 'Alice', email: 'alice@example.com', role: 'admin', ... };
+  render(<ProfileCard user={user} />);
+});
+
+// GOOD: fixtures in __tests__/fixtures/ keep tests readable
+import { mockUser } from '@/__tests__/fixtures/users';
+test('renders profile', () => {
+  render(<ProfileCard user={mockUser} />);
+});
+```
 
 ## Test Tiers
 
@@ -103,4 +136,10 @@ Colocation rule: unit tests live in `__tests__/` adjacent to source; E2E flows i
 - P1 tests block PR merge; always fix before requesting review
 - Maestro flows must run on both iOS and Android simulators before P0 promotion
 - No `console.log` in test files — use `debug()` from RNTL
-- Fixtures in `__tests__/fixtures/` — no inline mock data > 5 lines
+- Fixtures in `__tests__/fixtures/`; no inline mock data over 5 lines
+
+## See also
+
+- `agent-os/standards/frontend/expo-router-error-boundaries.md` — error boundary screens require P0 Maestro flows
+- `agent-os/standards/frontend/mobile-offline-sync.md` — P2 offline behavior tests
+- `agent-os/standards/integrations/push-notifications-expo.md` — push notification test coverage (sandbox receipts)
