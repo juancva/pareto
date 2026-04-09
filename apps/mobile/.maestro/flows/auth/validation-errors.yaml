@@ -1,0 +1,13 @@
+# Verify client-side validation errors on login form.
+appId: com.blueprint.mobile
+---
+- launchApp
+- assertVisible: "Welcome back"
+# Submit empty form
+- tapOn: "Sign in"
+- assertVisible: "Invalid email"
+# Enter invalid email
+- tapOn: "you@example.com"
+- inputText: "not-an-email"
+- tapOn: "Sign in"
+- assertVisible: "Invalid email"

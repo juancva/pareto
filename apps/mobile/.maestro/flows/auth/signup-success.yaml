@@ -1,0 +1,20 @@
+# Sign up with a new email and verify navigation.
+# Uses timestamp to avoid duplicate-email conflicts.
+appId: com.blueprint.mobile
+---
+- launchApp
+- assertVisible: "Welcome back"
+- tapOn: "Sign up"
+- assertVisible: "Create your account"
+- tapOn:
+    text: "you@example.com"
+    index: 0
+- inputText: "e2e-${Date.now()}@blueprint.dev"
+- tapOn: "At least 8 characters"
+- inputText: "Test1234!"
+- tapOn: "Re-enter your password"
+- inputText: "Test1234!"
+- tapOn: "Create account"
+- assertVisible:
+    text: "Account"
+    timeout: 10000
