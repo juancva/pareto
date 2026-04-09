@@ -7,36 +7,19 @@
 -- 20260329034049_notifications.sql and aligned in
 -- 20260403193625_align_notifications_rpc_response_envelope.sql.
 -- This migration:
---   1. Adds notification_type enum (for future migration of type col)
---   2. Adds push_tokens table (new)
---   3. Replaces get_my_notifications, get_unread_notification_count,
+--   1. Adds push_tokens table (new)
+--   2. Replaces get_my_notifications, get_unread_notification_count,
 --      mark_notification_read, mark_all_notifications_read with
 --      SECURITY DEFINER versions + correct auth guards
---   4. Adds register_push_token RPC (new)
+--   3. Adds register_push_token RPC (new)
+--   4. Adds 3 internal RPCs for send-push Edge Function (service_role only)
 --
 -- Risk: SAFE (additive table + DROP+CREATE RPCs, same signatures)
 -- Consumer: packages/hooks/src/use-notifications.ts
 -- ============================================================
 
 -- ============================================================
--- 1. notification_type enum
--- The notifications.type column currently uses text + CHECK.
--- We add the enum here for use by send-push edge function and
--- future schema alignment.
--- ============================================================
-CREATE TYPE public.notification_type AS ENUM (
-  'info',
-  'success',
-  'warning',
-  'error',
-  'system'
-);
-
-COMMENT ON TYPE public.notification_type IS
-  'Notification severity/category. Mirrors the CHECK constraint on notifications.type.';
-
--- ============================================================
--- 2. Table: push_tokens
+-- 1. Table: push_tokens
 -- ============================================================
 CREATE TABLE public.push_tokens (
   id             uuid          PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -72,7 +55,7 @@ CREATE TRIGGER set_updated_at
   EXECUTE FUNCTION set_updated_at();
 
 -- ============================================================
--- 3. RLS: push_tokens
+-- 2. RLS: push_tokens
 -- INSERT/UPDATE parity: both enforce user_id = auth.uid().
 -- service_role bypasses RLS natively (no explicit policy needed).
 -- Uses (SELECT auth.uid()) subquery per rls_select_auth_uid_wrap standard.
@@ -97,7 +80,7 @@ CREATE POLICY push_tokens_delete_own ON public.push_tokens
   USING (user_id = (SELECT auth.uid()));
 
 -- ============================================================
--- 4. RPCs — replace existing notification RPCs with SECURITY DEFINER
+-- 3. RPCs — replace existing notification RPCs with SECURITY DEFINER
 -- versions that:
 --   a) Use (SELECT auth.uid()) per rls_select_auth_uid_wrap standard
 --   b) Match the hook contract for return shapes
@@ -176,6 +159,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.get_my_notifications(int, int) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_my_notifications(int, int) TO authenticated;
 
 COMMENT ON FUNCTION public.get_my_notifications(int, int) IS
@@ -208,6 +192,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.get_unread_notification_count() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_unread_notification_count() TO authenticated;
 
 COMMENT ON FUNCTION public.get_unread_notification_count() IS
@@ -252,6 +237,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.mark_notification_read(bigint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.mark_notification_read(bigint) TO authenticated;
 
 COMMENT ON FUNCTION public.mark_notification_read(bigint) IS
@@ -294,6 +280,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.mark_all_notifications_read() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.mark_all_notifications_read() TO authenticated;
 
 COMMENT ON FUNCTION public.mark_all_notifications_read() IS
@@ -332,6 +319,10 @@ BEGIN
     RAISE EXCEPTION 'Token must not be empty' USING ERRCODE = '22023';
   END IF;
 
+  IF length(p_token) > 512 THEN
+    RAISE EXCEPTION 'Token exceeds maximum length (512)' USING ERRCODE = '22023';
+  END IF;
+
   INSERT INTO public.push_tokens (user_id, token, platform, device_id, last_seen_at, updated_at)
   VALUES (v_user_id, p_token, p_platform, p_device_id, now(), now())
   ON CONFLICT (user_id, token) DO UPDATE
@@ -341,23 +332,156 @@ BEGIN
         updated_at   = now()
   RETURNING id INTO v_id;
 
+  -- Prune: keep only the 10 most recent tokens per user
+  DELETE FROM public.push_tokens
+   WHERE user_id = v_user_id
+     AND id NOT IN (
+       SELECT pt.id FROM public.push_tokens pt
+        WHERE pt.user_id = v_user_id
+        ORDER BY pt.last_seen_at DESC
+        LIMIT 10
+     );
+
   RETURN json_build_object('data', json_build_object('id', v_id), 'error', null);
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.register_push_token(text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.register_push_token(text, text, text) TO authenticated;
 
 COMMENT ON FUNCTION public.register_push_token(text, text, text) IS
   'Upsert a device push token for the calling user. Consumer: packages/hooks/src/use-notifications.ts';
 
 -- ============================================================
--- Drop statements (rollback reference — manual only)
+-- 4. Internal RPCs for send-push Edge Function (service_role only)
+-- These are NOT called by the mobile hooks; only by the Edge Function
+-- via service-role client (bypasses RLS).
 -- ============================================================
--- DROP TRIGGER IF EXISTS set_updated_at ON public.push_tokens;
--- DROP TABLE IF EXISTS public.push_tokens;
--- DROP TYPE IF EXISTS public.notification_type;
+
+-- ----------------------------------------------------------
+-- 4.1 bulk_insert_notifications — batch insert, returns json array of {user_id, id}
+-- ----------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.bulk_insert_notifications(
+  p_rows jsonb
+)
+RETURNS json
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_result json;
+BEGIN
+  -- p_rows: [{user_id, title, body, type, metadata}]
+  WITH inserted AS (
+    INSERT INTO public.notifications (user_id, title, body, type, metadata)
+    SELECT
+      (r->>'user_id')::uuid,
+      r->>'title',
+      r->>'body',
+      COALESCE(r->>'type', 'info'),
+      COALESCE(r->'metadata', '{}'::jsonb)
+    FROM jsonb_array_elements(p_rows) AS r
+    RETURNING id, user_id
+  )
+  SELECT coalesce(
+    json_agg(json_build_object('id', i.id, 'user_id', i.user_id)),
+    '[]'::json
+  ) INTO v_result
+  FROM inserted i;
+
+  RETURN json_build_object('data', v_result, 'error', null);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.bulk_insert_notifications(jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.bulk_insert_notifications(jsonb) TO service_role;
+
+COMMENT ON FUNCTION public.bulk_insert_notifications(jsonb) IS
+  'Batch insert notifications. Internal: called by send-push Edge Function only.';
+
+-- ----------------------------------------------------------
+-- 4.2 get_push_tokens_for_users — returns tokens for a list of user IDs
+-- ----------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.get_push_tokens_for_users(
+  p_user_ids uuid[]
+)
+RETURNS json
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_result json;
+BEGIN
+  SELECT coalesce(
+    json_agg(json_build_object(
+      'user_id', pt.user_id,
+      'token', pt.token,
+      'platform', pt.platform
+    )),
+    '[]'::json
+  ) INTO v_result
+  FROM public.push_tokens pt
+  WHERE pt.user_id = ANY(p_user_ids);
+
+  RETURN json_build_object('data', v_result, 'error', null);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_push_tokens_for_users(uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_push_tokens_for_users(uuid[]) TO service_role;
+
+COMMENT ON FUNCTION public.get_push_tokens_for_users(uuid[]) IS
+  'Fetch push tokens for given user IDs. Internal: called by send-push Edge Function only.';
+
+-- ----------------------------------------------------------
+-- 4.3 delete_stale_push_tokens — scoped delete by (user_id, token) pairs
+-- ----------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.delete_stale_push_tokens(
+  p_pairs jsonb
+)
+RETURNS int
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_deleted int;
+BEGIN
+  -- p_pairs: [{user_id, token}]
+  DELETE FROM public.push_tokens pt
+  USING (
+    SELECT (r->>'user_id')::uuid AS uid, r->>'token' AS tkn
+    FROM jsonb_array_elements(p_pairs) AS r
+  ) pairs
+  WHERE pt.user_id = pairs.uid
+    AND pt.token   = pairs.tkn;
+
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  RETURN v_deleted;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_stale_push_tokens(jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_stale_push_tokens(jsonb) TO service_role;
+
+COMMENT ON FUNCTION public.delete_stale_push_tokens(jsonb) IS
+  'Delete stale push tokens by (user_id, token) pairs. Internal: called by send-push Edge Function only.';
+
+-- ============================================================
+-- Drop statements (rollback reference; manual only)
+-- ============================================================
+-- DROP FUNCTION IF EXISTS public.delete_stale_push_tokens(jsonb);
+-- DROP FUNCTION IF EXISTS public.get_push_tokens_for_users(uuid[]);
+-- DROP FUNCTION IF EXISTS public.bulk_insert_notifications(jsonb);
 -- DROP FUNCTION IF EXISTS public.register_push_token(text, text, text);
 -- DROP FUNCTION IF EXISTS public.mark_all_notifications_read();
 -- DROP FUNCTION IF EXISTS public.mark_notification_read(bigint);
 -- DROP FUNCTION IF EXISTS public.get_unread_notification_count();
 -- DROP FUNCTION IF EXISTS public.get_my_notifications(int, int);
+-- DROP TRIGGER IF EXISTS set_updated_at ON public.push_tokens;
+-- DROP TABLE IF EXISTS public.push_tokens;
