@@ -596,12 +596,12 @@ Steps to get a project forked from this blueprint running end-to-end:
 3. Link or start Supabase:
    - Local: `pnpm supabase:start` (Docker required)
    - Hosted: `supabase link --project-ref <ref>`
-4. Copy `.env.example` to `.env.local` and fill in values from `supabase status`
+4. Env files: copy `.env.local.example` to **`apps/web/.env.local`** and fill URL + keys from `pnpm supabase:status`. For Expo, copy `apps/mobile/.env.example` to **`apps/mobile/.env.local`** with the same URL and anon (publishable) key (`EXPO_PUBLIC_*`). Root `.env.example` is the full catalog of optional vars.
 5. Reset DB with migrations + seed: `pnpm supabase:reset`
 6. Test users are auto-seeded (3 users): `admin@test.com` / `Password123!` (app_role: admin, org_role: owner, Northwind), `owner@test.com` / `Password123!` (app_role: standard, org_role: owner, Acme), `member@test.com` / `Password123!` (app_role: standard, org_role: member, Northwind). Seed also inserts ~1000 `audit_logs` rows (`entity_id` prefix `seed-audit-bulk-`) for local admin audit log pagination and filter QA.
-7. Generate TypeScript types: `pnpm supabase gen types typescript --local > types/supabase.ts`
+7. Generate TypeScript types: `pnpm supabase:gen:types` (writes `packages/types/src/database.types.ts`)
 8. Configure auth URLs in Supabase dashboard: Site URL + Redirect URLs for your env
-9. _(Optional)_ Configure PostHog: add `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` to `.env.local`. Not required to run the app; DB logging works without it. See [ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md).
+9. _(Optional)_ Configure PostHog: add `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` to **`apps/web/.env.local`**. Not required to run the app; DB logging works without it. See [ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md).
 10. Start dev server: `pnpm dev`
 
 ---
@@ -615,6 +615,8 @@ Steps to get a project forked from this blueprint running end-to-end:
 | Production  | Hosted (prod project)     | Live traffic                                         | Never reset — run additive migrations only           |
 
 **Local workflow:** Author migrations as `.sql` files in `supabase/migrations/`. Run `supabase db reset` to apply from scratch. Studio at http://127.0.0.1:54323, Inbucket (email) at http://127.0.0.1:54324.
+
+**Expo (mobile) client env:** Put Supabase URL and the public (anon / publishable) key in `apps/mobile/.env.local`, not the repo root. Required names in this template: `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (validated in `apps/mobile/src/lib/env.ts` and `packages/db/src/client.native.ts`). The Supabase dashboard “Connect” snippet for Expo may label the key as `EXPO_PUBLIC_SUPABASE_KEY`; use the same string value here under `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` so it stays aligned with web (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Hosted projects may show the newer `sb_publishable_…` key shape; local CLI usually prints a JWT-style anon key. Both work as the client key for `supabase-js` as long as the role is the public key. For local Docker, copy **Project URL** and **anon key** from `pnpm supabase status` (or Studio Settings > API).
 
 **Squash-to-main workflow:** Before merging `dev` → `main`, run `supabase migration squash` to consolidate migrations, then `supabase db reset` to verify clean state. See `scripts/squash-to-main.sh` and `docs/decisions/0009-supabase-local-branch-strategy-squash.md`.
 

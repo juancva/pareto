@@ -59,8 +59,8 @@ main (forkable) <-- squash -- dev (functional) <-- merge -- feat/*
 - Semantic tokens only: `bg-background`, `text-foreground` (never hardcoded colors)
 - Named exports for all components (no `export default`)
 - Dark mode: CSS variables + `next-themes`. Use `dark:` variants.
-- Env vars web: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- Env vars mobile: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- Env vars web: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in **`apps/web/.env.local`**
+- Env vars mobile: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in **`apps/mobile/.env.local`**
 - Observability: `lib/observability/` only (`reportError`, `trackEvent`, `identifyUser`)
 - Components: `components/ui/` is read-only (shadcn). Custom in `components/` with named exports.
 

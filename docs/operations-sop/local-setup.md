@@ -18,16 +18,26 @@ TECH:
 
 ## Environment Variables
 
-Create `.env.local` with:
+**Monorepo:** the Next.js app lives under `apps/web/`. Create **`apps/web/.env.local`** (Next only loads env files from that directory unless you change `envDir`). For a minimal local template, copy from the repo root:
+
+```bash
+cp .env.local.example apps/web/.env.local
+```
+
+Then set:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=[your-supabase-project-url]
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=[your-supabase-publishable-or-anon-key]
 ```
 
-Both values are in [Supabase Dashboard > Project Settings > API](https://supabase.com/dashboard/project/_?showConnect=true).
+Hosted values: [Supabase Dashboard > Project Settings > API](https://supabase.com/dashboard/project/_?showConnect=true). Local values: output of `pnpm supabase:status`.
+
+**Expo:** use `apps/mobile/.env.local` from `apps/mobile/.env.example`. See `docs/database/supabase-foundation.md` (Environment Strategy) for dashboard naming (`EXPO_PUBLIC_SUPABASE_KEY` vs this template’s `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
 
 Note: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the new name for the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Both work during the transition period. See `agent-os/standards/supabase/env-variables.md`.
+
+Root `.env.example` lists all optional variables (PostHog, Resend, OAuth, and so on) across apps.
 
 ## Commands
 
@@ -60,8 +70,8 @@ Do NOT create a `middleware.ts` file -- it would conflict with `proxy.ts`.
 # 1. Start local Supabase (requires Docker)
 pnpm supabase:start
 
-# 2. Copy local env template and fill in keys from the output above
-cp .env.local.example .env.local
+# 2. Copy local env template into the web app and fill keys from `pnpm supabase:status`
+cp .env.local.example apps/web/.env.local
 
 # 3. Start Next.js dev server
 pnpm dev

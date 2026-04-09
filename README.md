@@ -164,20 +164,26 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
    pnpm install
    ```
 
-3. **Set up environment variables**
-
-   ```bash
-   cp .env.example .env.local
-   cp apps/web/.env.local.example apps/web/.env.local
-   # Fill in your Supabase project URL, publishable key, and service role key
-   ```
-
-4. **Start Supabase locally** (requires Docker)
+3. **Start Supabase locally** (requires Docker)
 
    ```bash
    pnpm supabase:start    # Start local containers
    pnpm supabase:reset    # Apply migrations + seed data
    ```
+
+4. **Set up environment variables**
+
+   Next.js reads env files from `apps/web/`, not the repo root. Expo reads from `apps/mobile/`.
+
+   ```bash
+   cp .env.local.example apps/web/.env.local
+   pnpm supabase:status   # Copy API URL, anon key, and service_role into apps/web/.env.local
+
+   cp apps/mobile/.env.example apps/mobile/.env.local
+   # Same Supabase URL + anon (publishable) key as web, under EXPO_PUBLIC_* names
+   ```
+
+   `pnpm dev:start` copies `.env.local.example` to `apps/web/.env.local` if missing. Root `.env.example` is the full variable catalog (web + mobile + optional integrations).
 
 5. **Start the web dev server**
 
@@ -185,7 +191,7 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
    pnpm dev               # Next.js on http://localhost:3000
    ```
 
-6. **Start the mobile dev server** (optional)
+6. **Start the mobile dev server** (optional; requires `apps/mobile/.env.local` from step 4)
 
    ```bash
    pnpm dev:mobile        # Expo dev server
@@ -249,7 +255,15 @@ See [roadmap-ideas.md](docs/product/roadmap-ideas.md) for the full feature backl
 
 ## Deploy to Vercel
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&project-name=nextjs-with-supabase&repository-name=nextjs-with-supabase&demo-title=nextjs-with-supabase&demo-description=This+starter+configures+Supabase+Auth+to+use+cookies%2C+making+the+user%27s+session+available+throughout+the+entire+Next.js+app+-+Client+Components%2C+Server+Components%2C+Route+Handlers%2C+Server+Actions+and+Middleware.&demo-url=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2F&external-id=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&demo-image=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2Fopengraph-image.png)
+This repo is a **pnpm + Turborepo monorepo**, not the single-app Vercel template. Import your own GitHub fork in the [Vercel dashboard](https://vercel.com/new), then:
+
+| Setting | Value |
+| ------- | ----- |
+| **Root Directory** | `apps/web` |
+| **Install Command** | `cd ../.. && pnpm install --frozen-lockfile` |
+| **Build Command** | `next build` (default for that root) |
+
+Copy environment variables from local **`apps/web/.env.local`** into the Vercel project (or use the [Supabase Vercel integration](https://vercel.com/integrations/supabase) for URL and keys). Full checklist: [`docs/operations-sop/deployment.md`](docs/operations-sop/deployment.md).
 
 ## Built On
 

@@ -63,9 +63,13 @@ pnpm install
 # Start local Supabase
 pnpm supabase:start
 
-# Create .env.local from the output above
-cp .env.example .env.local
-# Edit .env.local with local Supabase URLs and keys from `supabase status`
+# Web: Next.js loads env from apps/web/ (not repo root)
+cp .env.local.example apps/web/.env.local
+# Edit apps/web/.env.local with values from `pnpm supabase:status`
+
+# Mobile (optional): Expo
+cp apps/mobile/.env.example apps/mobile/.env.local
+# Same URL + anon key as web; variable names are EXPO_PUBLIC_*
 ```
 
 ## 5. Verify Everything Works

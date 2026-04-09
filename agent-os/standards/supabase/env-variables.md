@@ -21,10 +21,14 @@ Never add `NEXT_PUBLIC_` to secrets like:
 - Stripe secret key
 - Any API key labeled "secret"
 
-## File setup
+## File setup (Blueprint monorepo)
 
-Copy `.env.local.example` to `.env.local` and fill in values. Never commit `.env.local` to git.
+- **Web (`apps/web`):** copy repo root `.env.local.example` to **`apps/web/.env.local`** and fill in values. Next.js resolves env files from the app directory.
+- **Mobile (`apps/mobile`):** copy **`apps/mobile/.env.example`** to **`apps/mobile/.env.local`**. Use `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (same values as web; Supabase’s Expo snippet may call the key `EXPO_PUBLIC_SUPABASE_KEY`).
+- **Reference:** root **`.env.example`** documents every variable (optional integrations, Edge Functions, and so on).
+
+Never commit `.env.local` files to git.
 
 ## Env validation at startup
 
-The project uses `lib/env.ts` with `@t3-oss/env-nextjs` + Zod. Required vars are validated at import time; the app fails fast if they are missing. No runtime guards needed for required vars.
+Web: `apps/web/lib/env.ts` with `@t3-oss/env-nextjs` + Zod. Mobile: `apps/mobile/src/lib/env.ts` with Zod. Required vars are validated at startup; the app fails fast if they are missing.

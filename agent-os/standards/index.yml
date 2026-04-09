@@ -169,16 +169,12 @@ frontend:
     description: "Maestro E2E for critical flows, RNTL for unit/component, P0/P1/P2 tiers with EAS build and PR merge gates, file organization, CI script naming"
   react-native-review-checklist:
     description: "Canonical 6-category review checklist for Expo/RN code (component quality, NativeWind, performance, auth/security, a11y, UX states). SSoT for mobile-reviewer agent and RN sections in code-review/security-review/edge-cases-review skills."
-  expo-dev-client-vs-go:
-    description: "Dev Client is default for Blueprint mobile (native modules: RevenueCat, secure-store, push). Expo Go only for UI prototyping with zero native deps. Decision matrix, setup steps, CI rule."
   ai-seo-aeo-basics:
     description: "AEO/GEO layer on top of seo-basics: answer-first content structure, FAQPage/HowTo/Article JSON-LD, llms.txt at site root, robots.ts AI crawler allowlist, citation-friendly content patterns"
   aso-basics:
     description: "App Store Optimization: iOS keyword fields (title/subtitle/100-char keyword field), Android (title+short+full desc), screenshot strategy (first 3 determine CVR), A/B testing, review prompt placement, store metadata SSoT in docs/product/aso-metadata.md"
 
 global:
-  agent-model-selection:
-    description: "Heuristic for choosing Opus/Sonnet/Haiku when creating Claude Code sub-agents. Decision matrix, trade-offs, post-hoc monitoring via auto-health Trigger F"
   ai-loop-safety-patterns:
     description: "5 patterns for iterative AI loops: scope pin, goal anchor, adaptive focus rotation, smart re-reads, objective exit gate -- prevents rubber-stamping and scope creep"
   api-null-response:
@@ -278,10 +274,6 @@ global:
     description: "Colocate unit tests, __tests__/ for integration, tests/e2e/ for Playwright, naming conventions"
   pareto-testing:
     description: "P0/P1/P2 test tiers: auth/payments (P0), business logic/state (P1), edge cases/perf (P2). Decision tree and AI heuristic"
-  test-scripts:
-    description: "Script naming conventions for test commands: test:critical (P0 deploy gate), test:pr (all unit), test:ci (P0+key P1), test:all (full suite)"
-  test-file-conventions:
-    description: "Mandatory file header metadata (priority, domain, coverage target), test block naming, and assertion depth by P0/P1/P2 tier"
   smoke-test-post-deploy:
     description: "3-5 critical path checks post-build/deploy: health, auth, core CRUD, stack-specific checks"
   tech-stack-upgrade-sync:
@@ -349,7 +341,7 @@ supabase:
   edge-function-organization:
     description: "Shared code, utilities, and types across Supabase Edge Functions"
   env-variables:
-    description: "Required Supabase env vars, NEXT_PUBLIC_ rules, PUBLISHABLE_KEY vs ANON_KEY naming"
+    description: "Supabase env vars, NEXT_PUBLIC_ rules, PUBLISHABLE_KEY vs ANON_KEY; monorepo paths apps/web/.env.local and apps/mobile/.env.local"
   payment-security:
     description: "NEVER trust client-provided prices — server-side amount verification, webhook validation"
   rate-limiting-tiers:
@@ -364,8 +356,6 @@ supabase:
     description: "PostgREST returns 200 with 0 rows when RLS blocks UPDATE/DELETE — always .select().single() and check !data"
   sdk-type-guards:
     description: "Use SDK-exported type guards (isAuthError) — never manual property checks or unsafe casts"
-  vitest-config:
-    description: "Vitest setup for Next.js + Supabase: jsdom environment, path aliases, module mocks, coverage thresholds, and test directory structure"
   audit-log-rpc:
     description: "Append-only log table RPCs must use SECURITY DEFINER + REVOKE authenticated — writes via service_role only, never from browser client"
   service-role-client:

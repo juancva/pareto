@@ -10,6 +10,11 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Documentation
+
+- **Template onboarding and Vercel:** README, SOPs, `supabase-foundation` checklist, `fork-guide`, `template-capabilities`, `app-snapshot`, `CLAUDE.md`, and `AGENTS.md` now consistently use **`apps/web/.env.local`** and **`apps/mobile/.env.local`**. Replaced the README "Deploy with Vercel" one-click link (it targeted Vercel's minimal Next.js + Supabase example, not this monorepo) with a Root Directory + Install Command table. Extended `docs/operations-sop/deployment.md` with a **Vercel (monorepo)** section. `agent-os/standards/supabase/env-variables.md` and `index.yml` entry describe per-app env file locations.
+- **`agent-os/standards/index.yml`:** Reconciled with all `*.md` files under `agent-os/standards/` (182 entries). Removed four stale index keys whose files no longer exist (`global/agent-model-selection`, `global/test-scripts`, `global/test-file-conventions`, `supabase/vitest-config`) and one duplicate `frontend/expo-dev-client-vs-go` block.
+
 ### Added
 
 - **Mobile unit tests + Maestro E2E (Wave 3 Phase 8B/C):** Jest + RNTL infrastructure (`jest-expo/ios` preset, `__mocks__/` centralized per module, `jest.setup.ts` + `jest.setup.matchers.ts` split). 36 tests across 7 suites: auth screens (login, sign-up, forgot-password, OAuth PKCE), account/profile, notifications (register + bell). Coverage: double-submit prevention, network rejection, PKCE edge cases (browser throw, missing code param), push registration permission-denied path. 4 Maestro E2E YAML flows (`login`, `signup`, `account-update`, `logout`) with `runFlow:` DRY reuse. Nightly CI workflow (`.github/workflows/mobile-e2e.yml`) with `supabase db reset`, seed env var injection, and `maestro test apps/mobile/e2e/`. Turborepo `@blueprint/mobile#test` override with `dependsOn: ["^build"]` for build cache. Docs: migration playbook Phase 8B/C section, `testing-strategy.md` Mobile Testing expansion (P0/P1/P2 tier table, gotchas, Maestro conventions), `apps/mobile/__tests__/README.md` contributor guide.

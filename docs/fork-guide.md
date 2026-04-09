@@ -97,12 +97,16 @@ After running the script, verify everything works:
 cd ~/code/<project-name>
 pnpm install
 supabase start
+cp .env.local.example apps/web/.env.local
+# paste API URL + anon + service_role from `pnpm supabase:status` into apps/web/.env.local
 supabase db reset        # applies 3 squashed migrations + seed
 npx tsc --noEmit         # TypeScript compiles
 pnpm lint                # ESLint clean
 pnpm vitest run          # tests pass
 pnpm dev                 # app runs on localhost:3000
 ```
+
+Optional mobile: `cp apps/mobile/.env.example apps/mobile/.env.local` with the same Supabase URL and anon key.
 
 **Check in browser:**
 

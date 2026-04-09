@@ -102,7 +102,7 @@ Complete auth flows, not just a login form.
 - **Auth guards:** `requireAuth()` (JWT check), `requireActiveUser()` (deactivation check), `requireRole()` (role-based access)
 - **Guard caching strategy:** `requireActiveUser()` is wrapped in React `cache()` — multiple Server Components in one render tree share a single DB call. `requireAuth()` is intentionally uncached (JWT-only, zero network overhead). `requireRole()` delegates to `requireActiveUser()` and inherits its cache.
 - **Centralized error-mapping API** (`lib/supabase/errors.ts`): `toAppError()` maps PostgREST error codes (23505 unique violation, 23503 FK violation, 42501 RLS, PGRST116 not found, etc.) to user-friendly strings; `toAuthError()` covers Auth error codes; `handleAuthError()` handles unknown catch-block throws. Unexpected codes forward to PostHog via `reportError()`.
-- **Consent feature-flag config** (`lib/auth/consent-config.ts`): `CONSENT_CONFIG` is the SSoT for enabling the consent gate (`NEXT_PUBLIC_TERMS_VERSION` presence), version strings, and legal URLs. Set `NEXT_PUBLIC_TERMS_VERSION` in `.env.local` to activate the T&C checkbox on sign-up.
+- **Consent feature-flag config** (`lib/auth/consent-config.ts`): `CONSENT_CONFIG` is the SSoT for enabling the consent gate (`NEXT_PUBLIC_TERMS_VERSION` presence), version strings, and legal URLs. Set `NEXT_PUBLIC_TERMS_VERSION` in **`apps/web/.env.local`** to activate the T&C checkbox on sign-up.
 - **`logAuthEvent()` server action** (`lib/auth/server-actions.ts`): records 8 auth lifecycle events (login, signup, password_reset_requested/completed, password_changed, email_change_requested, sessions_revoked, magic_link_request) to `audit_logs`; login and signup also write to `analytics_events`. `userId` resolved server-side from session cookie — not spoofable from client.
 - **Logout page** (`/logout`) with shared `performLogout()` helper
 - Files: `lib/auth/`, `lib/supabase/`, `components/`, `app/(auth)/`, `app/legal/`
@@ -376,7 +376,7 @@ Modular feature system and established patterns.
 Ready-to-use project configuration.
 
 - **Supabase `config.toml`:** auth config (email confirmation disabled, 8-char password minimum, uppercase+lowercase+digit requirement), rate limits, storage buckets. `max_rows = 1000` API guard prevents accidental large payloads. `schemas` array controls which schemas are exposed via the REST API — forks adding a new schema must append it here.
-- **Environment variables:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, PostHog (opt-in), observability toggle
+- **Environment variables:** web in **`apps/web/.env.local`** (`NEXT_PUBLIC_*`, `SUPABASE_SERVICE_ROLE_KEY` for server/Edge); mobile in **`apps/mobile/.env.local`** (`EXPO_PUBLIC_*`). Root **`.env.example`** catalogs all vars; **`.env.local.example`** is the minimal web local template copied by `pnpm dev:start` into `apps/web/.env.local`.
 - **`.env.example`:** template with all required and optional vars, auto-synced via hook
 - **`next.config.ts`:** TypeScript strict config, App Router
 - **TypeScript:** strict mode with `noUncheckedIndexedAccess`
