@@ -12,7 +12,7 @@ import "./handler"; // configure foreground handler at module load
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
 import { createClient } from "@blueprint/db";
@@ -86,22 +86,40 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
 // Hook
 // ---------------------------------------------------------------------------
 
+const THROTTLE_MS = 24 * 60 * 60 * 1000; // 24 hours
+
 export function usePushRegistration(): void {
   const { session } = useAuth();
+  const userId = session?.user?.id;
+  const lastRegistered = useRef<number>(0);
+  const isMounted = useRef(true);
 
   useEffect(() => {
-    if (!session) return;
+    isMounted.current = true;
+    return () => { isMounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    const tryRegister = () => {
+      if (!isMounted.current) return;
+      const now = Date.now();
+      if (now - lastRegistered.current < THROTTLE_MS) return;
+      lastRegistered.current = now;
+      registerForPushNotificationsAsync();
+    };
 
     // Register on mount
-    registerForPushNotificationsAsync();
+    tryRegister();
 
     // Re-register when app returns to foreground (token may rotate)
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active" && session) {
-        registerForPushNotificationsAsync();
+      if (state === "active") {
+        tryRegister();
       }
     });
 
     return () => subscription.remove();
-  }, [session]);
+  }, [userId]);
 }

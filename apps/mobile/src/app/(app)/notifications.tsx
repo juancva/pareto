@@ -23,6 +23,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Notification } from "@blueprint/hooks";
 
+import { safeRouteFromPayload } from "@/lib/notifications/route-allowlist";
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -51,10 +53,16 @@ function NotificationRow({ item, onPress }: NotificationRowProps) {
   return (
     <Pressable
       onPress={() => onPress(item)}
-      className="flex-row items-start gap-3 border-b border-border px-4 py-3"
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}${item.isRead ? "" : ", unread"}`}
+      accessibilityHint="Tap to view notification"
+      className="min-h-11 flex-row items-start gap-3 border-b border-border px-4 py-3"
     >
       {/* Unread dot */}
-      <View className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary opacity-0" style={item.isRead ? undefined : { opacity: 1 }} />
+      {!item.isRead && (
+        <View className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
+      )}
+      {item.isRead && <View className="mt-1.5 h-2 w-2 shrink-0" />}
 
       <View className="min-w-0 flex-1">
         <Text
@@ -92,11 +100,10 @@ export default function NotificationsScreen() {
     if (!item.isRead) {
       markRead.mutate(item.id);
     }
-    const route =
-      item.metadata && typeof item.metadata === "object" && !Array.isArray(item.metadata)
-        ? (item.metadata as Record<string, unknown>).route
-        : undefined;
-    if (typeof route === "string") {
+    const route = safeRouteFromPayload(
+      item.metadata as Record<string, unknown> | undefined,
+    );
+    if (route) {
       router.push(route as never);
     }
   }
@@ -111,6 +118,7 @@ export default function NotificationsScreen() {
           disabled={markAllRead.isPending}
           accessibilityRole="button"
           accessibilityLabel="Mark all notifications as read"
+          className="min-h-11 justify-center"
         >
           <Text className="text-sm font-medium text-primary">
             {markAllRead.isPending ? "Marking…" : "Mark all read"}
@@ -149,7 +157,7 @@ export default function NotificationsScreen() {
             No notifications yet
           </Text>
           <Text className="mt-1 text-sm text-muted-foreground">
-            You're all caught up!
+            {"You're all caught up!"}
           </Text>
         </View>
       )}

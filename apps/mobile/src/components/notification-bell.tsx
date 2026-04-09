@@ -28,14 +28,14 @@ export function NotificationBell() {
           : "Notifications"
       }
       accessibilityRole="button"
-      className="relative mr-2 h-10 w-10 items-center justify-center"
+      className="relative mr-2 h-11 w-11 items-center justify-center"
     >
-      {/* Bell icon via emoji — lucide-react-native is not installed */}
+      {/* Bell icon via emoji (lucide-react-native not installed) */}
       <Text className="text-2xl text-foreground">🔔</Text>
 
       {showBadge && (
-        <View className="absolute right-0 top-0 min-w-5 items-center justify-center rounded-full bg-destructive px-1">
-          <Text className="text-xs font-bold text-destructive-foreground">
+        <View className="absolute right-0 top-0 h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1">
+          <Text className="text-xs font-bold text-primary-foreground">
             {badgeLabel}
           </Text>
         </View>

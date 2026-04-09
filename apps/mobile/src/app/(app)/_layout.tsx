@@ -11,13 +11,13 @@
  * - NotificationBell in the header right slot
  */
 import { tokens } from "@blueprint/config/tailwind/tokens";
-import { useRouter } from "expo-router";
 import * as Notifications from "expo-notifications";
-import { Tabs } from "expo-router";
-import React, { useEffect } from "react";
+import { Tabs, useRouter } from "expo-router";
+import React, { useEffect, useRef } from "react";
 
 import { NotificationBell } from "@/components/notification-bell";
 import { usePushRegistration } from "@/lib/notifications/register";
+import { safeRouteFromPayload } from "@/lib/notifications/route-allowlist";
 
 // ---------------------------------------------------------------------------
 // Deep-link handler hook
@@ -25,20 +25,23 @@ import { usePushRegistration } from "@/lib/notifications/register";
 
 function useNotificationDeepLink(): void {
   const router = useRouter();
+  const routerRef = useRef(router);
+  routerRef.current = router;
 
   useEffect(() => {
     const subscription = Notifications.addNotificationResponseReceivedListener(
       (response) => {
-        const route =
-          response.notification.request.content.data?.route;
-        if (typeof route === "string") {
-          router.push(route as never);
+        const route = safeRouteFromPayload(
+          response.notification.request.content.data as Record<string, unknown> | undefined,
+        );
+        if (route) {
+          routerRef.current.push(route as never);
         }
       },
     );
 
     return () => subscription.remove();
-  }, [router]);
+  }, []);
 }
 
 // ---------------------------------------------------------------------------
