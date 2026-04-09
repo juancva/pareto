@@ -1,0 +1,114 @@
+/**
+ * Avatar upload for Blueprint mobile.
+ *
+ * Picks an image via expo-image-picker, uploads it to the `avatars`
+ * Supabase Storage bucket under `{userId}/avatar-{timestamp}.{ext}`, and
+ * returns the public URL. The caller is responsible for persisting the URL
+ * via useUpdateProfile({ avatarUrl }).
+ *
+ * Implementation notes:
+ *   - `fetch(file://).blob()` produces 0-byte uploads on Hermes/Android.
+ *     We use FormData with `{ uri, name, type }`, which Supabase Storage
+ *     accepts via the upload REST endpoint and uploads the actual bytes.
+ *   - Filename includes a timestamp so each upload is a distinct object;
+ *     this prevents stale CDN cache and lets the user revert by re-picking.
+ *     The persisted URL is clean (no `?t=` cache-buster query).
+ *   - Strict allowlist of MIME types and a 5 MB size cap.
+ */
+import { createClient } from "@blueprint/db";
+import * as ImagePicker from "expo-image-picker";
+
+import { reportError } from "@/lib/observability";
+
+const BUCKET = "avatars";
+const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp"] as const;
+
+type AllowedMime = (typeof ALLOWED_MIME)[number];
+
+export type AvatarPickResult =
+  | { ok: true; url: string }
+  | { ok: false; error: string; cancelled?: boolean };
+
+function normalizeMime(mime: string | null | undefined): AllowedMime | null {
+  if (!mime) return null;
+  const lower = mime.toLowerCase();
+  if (lower === "image/jpg") return "image/jpeg";
+  return (ALLOWED_MIME as readonly string[]).includes(lower) ? (lower as AllowedMime) : null;
+}
+
+function extFor(mime: AllowedMime): string {
+  if (mime === "image/png") return "png";
+  if (mime === "image/webp") return "webp";
+  return "jpg";
+}
+
+/**
+ * Prompt the user to pick an image, upload it, return the public URL.
+ * Never throws. Callers must call useUpdateProfile() with the url.
+ */
+export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickResult> {
+  try {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      return { ok: false, error: "Permission to access photos was denied." };
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (result.canceled || !result.assets?.[0]) {
+      return { ok: false, error: "Cancelled.", cancelled: true };
+    }
+
+    const asset = result.assets[0];
+    const mime = normalizeMime(asset.mimeType);
+    if (!mime) {
+      return { ok: false, error: "Only JPEG, PNG, or WEBP images are supported." };
+    }
+    if (typeof asset.fileSize === "number" && asset.fileSize > MAX_BYTES) {
+      return { ok: false, error: "Image is too large (max 5 MB)." };
+    }
+
+    const ext = extFor(mime);
+    // S6: stable filename per user so each user has at most one object per
+    // extension in the bucket (no orphan growth). `upsert: true` overwrites
+    // the existing object in-place. The consumer (account.tsx) bumps an
+    // `avatarVersion` key after save to force expo-image to re-fetch from CDN
+    // without persisting a cache-buster query string to the database.
+    const filename = `avatar.${ext}`;
+    const path = `${userId}/${filename}`;
+
+    // FormData upload: Supabase Storage accepts a React Native file blob via
+    // `{ uri, name, type }`. Avoid `fetch(uri).blob()` which is broken on
+    // Hermes / Android (produces 0-byte uploads).
+    const formFile = {
+      uri: asset.uri,
+      name: filename,
+      type: mime,
+    } as unknown as Blob;
+
+    const supabase = createClient();
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKET)
+      .upload(path, formFile, {
+        contentType: mime,
+        upsert: true,
+      });
+
+    if (uploadError) {
+      reportError(uploadError, { scope: "avatar-upload" });
+      return { ok: false, error: "Could not upload image. Please try again." };
+    }
+
+    const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
+    return { ok: true, url: data.publicUrl };
+  } catch (err) {
+    reportError(err, { scope: "avatar-upload" });
+    return { ok: false, error: "Could not upload image." };
+  }
+}

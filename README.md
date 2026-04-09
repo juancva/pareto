@@ -92,6 +92,15 @@ Tests that actually run, not just a testing framework installed.
 - **399 tests across 30 files:** auth (guards, password, redirects, server actions, callback/confirm, logout), admin (RPCs, hooks, pagination), consent, email, error mapping, hooks (profile, settings, overflow), logging, notifications, observability, RPCs, storage, utilities, data-table
 - **Test patterns** ready to extend as you add features
 
+### Mobile Auth Parity
+
+The same auth flows work on web and on iOS/Android. No separate mobile auth system to maintain.
+
+- **Email/password auth on mobile:** login, sign-up, forgot password, and update-password screens. Zod validation from `@blueprint/validators` (shared with web). `friendlyAuthError()` maps Supabase error codes to user-readable messages.
+- **OAuth PKCE (Apple + GitHub) on mobile:** `supabase-js` owns the PKCE verifier. `openAuthSessionAsync` + `exchangeCodeForSession` complete the flow without manual crypto. Never logs token, code, or verifier.
+- **Profile management on mobile:** same `get_my_profile` / `update_my_profile` RPCs and `useProfile` / `useUpdateProfile` hooks as the web app. Avatar upload via `expo-image-picker` to the shared `avatars` Supabase Storage bucket.
+- **Deep-link routing:** `blueprint://update-password` and `blueprint://auth/callback` handle email deep-links and OAuth callbacks.
+
 ### 27 Database Functions (RPCs)
 
 A ready-to-use API layer between your app and the database.
@@ -129,7 +138,7 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 | Database triggers     | Write yourself            | Not included     | Audit, auto-create profile/org, field protection |
 | Avatar upload         | Build the flow            | Not included     | Storage + WebP compression + RLS                 |
 | Time to first feature | Weeks                     | Days             | Hours                                            |
-| Cross-platform        | Separate repos            | Not included     | Monorepo with shared packages (web + mobile)     |
+| Cross-platform        | Separate repos            | Not included     | Monorepo + auth parity (email/password + OAuth PKCE on web and mobile)     |
 
 ## Tech Stack
 

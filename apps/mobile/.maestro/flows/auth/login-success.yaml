@@ -1,0 +1,14 @@
+# Login with valid credentials and verify navigation to app.
+# Prereq: Supabase local running, test user exists (seed).
+appId: com.blueprint.mobile
+---
+- launchApp
+- assertVisible: "Welcome back"
+- tapOn: "you@example.com"
+- inputText: "test@blueprint.dev"
+- tapOn: "Your password"
+- inputText: "password123"
+- tapOn: "Sign in"
+- assertVisible:
+    text: "Account"
+    timeout: 10000

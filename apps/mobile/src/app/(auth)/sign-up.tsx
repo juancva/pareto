@@ -1,28 +1,167 @@
 /**
- * Sign-up screen placeholder.
+ * Sign-up screen (Blueprint mobile).
  *
- * Phase 5 implements full auth forms with react-hook-form + @blueprint/validators.
+ * Parity with web: email/password/confirmPassword via supabase.auth.signUp.
+ * Email confirmation is disabled in this template, so success routes into (app).
+ * If projects re-enable confirmation, branch on `data.session == null`.
  */
-import { Link } from "expo-router";
-import React from "react";
-import { Text, View } from "react-native";
+import { createClient } from "@blueprint/db";
+import { signUpSchema, type SignUpInput } from "@blueprint/validators";
+import { Link, useRouter } from "expo-router";
+import React, { useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { friendlyAuthError } from "@/lib/auth/error-messages";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { FormError } from "@/components/forms/form-error";
+import { FormField } from "@/components/forms/form-field";
+import { FormInput } from "@/components/forms/form-input";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
+import { reportError, trackEvent } from "@/lib/observability";
+
+const supabase = createClient();
+
+type FieldErrors = Partial<Record<keyof SignUpInput, string>>;
 
 export default function SignUpScreen() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isPending, setIsPending] = useState(false);
+
+  const handleSubmit = async () => {
+    setFormError(null);
+    const parsed = signUpSchema.safeParse({ email, password, confirmPassword });
+    if (!parsed.success) {
+      const errors: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as keyof SignUpInput | undefined;
+        if (key && !errors[key]) errors[key] = issue.message;
+      }
+      setFieldErrors(errors);
+      return;
+    }
+    setFieldErrors({});
+    setIsPending(true);
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: parsed.data.email,
+        password: parsed.data.password,
+      });
+      if (error) {
+        setFormError(friendlyAuthError(error.message));
+        reportError(error, { scope: "sign-up" });
+        return;
+      }
+      // Detect "email already exists" silent path: Supabase returns success but
+      // identities is empty when the address is already registered.
+      if (data.user && data.user.identities && data.user.identities.length === 0) {
+        setFormError(friendlyAuthError("User already registered"));
+        return;
+      }
+      trackEvent("auth_signup_success");
+      // Email confirmation disabled in Blueprint template: session is present immediately.
+      if (data.session) {
+        router.replace("/(app)");
+      } else {
+        router.replace("/(auth)/login");
+      }
+    } catch (err) {
+      setFormError("Something went wrong. Please try again.");
+      reportError(err, { scope: "sign-up" });
+    } finally {
+      setIsPending(false);
+    }
+  };
+
   return (
-    <View className="flex-1 items-center justify-center bg-background p-6">
-      <Text className="mb-2 text-2xl font-bold text-foreground">
-        Create Account
-      </Text>
-      <Text className="mb-8 text-muted-foreground">
-        Sign up for Blueprint
-      </Text>
-      {/* Phase 5: Replace with registration form */}
-      <Text className="text-sm text-muted-foreground">
-        Registration form is implemented in Phase 5.
-      </Text>
-      <Link href="/(auth)/login" className="mt-4">
-        <Text className="text-primary">Already have an account? Sign in</Text>
-      </Link>
-    </View>
+    <SafeAreaView className="flex-1 bg-background">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        className="flex-1"
+      >
+        <ScrollView
+          contentContainerClassName="grow justify-center px-6 py-8"
+          keyboardShouldPersistTaps="handled"
+        >
+          <View className="flex flex-col gap-6">
+            <View className="flex flex-col gap-2">
+              <Text className="text-2xl font-bold text-foreground">Create account</Text>
+              <Text className="text-muted-foreground">Sign up to get started with Blueprint</Text>
+            </View>
+
+            <View className="flex flex-col gap-4">
+              <FormField label="Email">
+                <FormInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="you@example.com"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  textContentType="emailAddress"
+                  returnKeyType="next"
+                  editable={!isPending}
+                  invalid={!!fieldErrors.email}
+                />
+                <FormError message={fieldErrors.email} />
+              </FormField>
+
+              <FormField label="Password">
+                <FormInput
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Create a strong password"
+                  secureTextEntry
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  returnKeyType="next"
+                  editable={!isPending}
+                  invalid={!!fieldErrors.password}
+                />
+                <FormError message={fieldErrors.password} />
+              </FormField>
+
+              <FormField label="Confirm password">
+                <FormInput
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  placeholder="Re-enter your password"
+                  secureTextEntry
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  returnKeyType="done"
+                  onSubmitEditing={handleSubmit}
+                  editable={!isPending}
+                  invalid={!!fieldErrors.confirmPassword}
+                />
+                <FormError message={fieldErrors.confirmPassword} />
+              </FormField>
+
+              <FormError message={formError} />
+
+              <Button onPress={handleSubmit} disabled={isPending}>
+                {isPending ? (
+                  <ActivityIndicator color="white" />
+                ) : (
+                  <Text className="text-primary-foreground">Create account</Text>
+                )}
+              </Button>
+            </View>
+
+            <Link href="/(auth)/login">
+              <Text className="text-sm text-muted-foreground">
+                Already have an account?{" "}
+                <Text className="text-primary">Sign in</Text>
+              </Text>
+            </Link>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }

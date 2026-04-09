@@ -942,7 +942,7 @@ phases:
     title: "Phase 22: Mobile / React Native Migration"
     status: completed
     completed_at: "2026-04-07"
-    note: "Turborepo monorepo + Expo SDK 55 (upgraded from planned 53). Phases 1-3 done 2026-04-07. Wave 2 (Phases 4+7+8A: UI primitives, CI/CD, package tests) done 2026-04-08 with 2-iteration review loop hardening."
+    note: "Turborepo monorepo + Expo SDK 55 (upgraded from planned 53). Phases 1-3 done 2026-04-07. Wave 2 (Phases 4+7+8A) done 2026-04-08. Wave 3 Phase 5 (auth parity) done 2026-04-08 with 2-iteration review loop."
     tasks:
       "20A":
         title: "Turborepo + Monorepo Structure"
@@ -979,6 +979,34 @@ phases:
         agent: test-writer
         depends_on: ["20E"]
         description: "Tests para packages compartidos. Verificar que apps/web sigue pasando pnpm test:critical."
+      "5A-auth":
+        title: "Wave 3 Phase 5A: Email/password auth screens"
+        status: completed
+        completed_at: "2026-04-08"
+        agent: mobile-builder
+        commit: "d1e7219"
+        description: "login, sign-up, forgot-password, update-password screens with @blueprint/validators, friendlyAuthError, form components, observability shim."
+      "5B-auth":
+        title: "Wave 3 Phase 5B: OAuth PKCE (Apple + GitHub)"
+        status: completed
+        completed_at: "2026-04-08"
+        agent: mobile-builder
+        commit: "c1ad957"
+        description: "supabase-js owns PKCE verifier, expo-web-browser auth session, fragment+query code parsing for GitHub."
+      "5C-auth":
+        title: "Wave 3 Phase 5C: Profile management + avatar upload"
+        status: completed
+        completed_at: "2026-04-08"
+        agent: mobile-builder
+        commit: "f4ded70"
+        description: "Account screen with @blueprint/hooks, FormData upload (Hermes workaround), stable filename with upsert, avatarVersion cache-bump."
+      "5D-auth":
+        title: "Wave 3 Phase 5D: Docs sync + Maestro E2E flows"
+        status: completed
+        completed_at: "2026-04-08"
+        agent: doc-manager
+        commit: "ef8dacf, 60e8fbe"
+        description: "Migration playbook (7 gotchas), app-snapshot, template-capabilities, CHANGELOG, README. 5 Maestro auth flows."
 
   # 5A-1 (File Uploads) y 5A-2 (Image Opt) ya hechos como Phase 14.
   - id: "23"

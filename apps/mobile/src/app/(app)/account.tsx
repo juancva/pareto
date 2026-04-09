@@ -1,32 +1,215 @@
 /**
- * Account screen (authenticated).
+ * Account screen (authenticated) -- profile management.
  *
- * Equivalent to /portal/account on web.
- * Phase 5 adds full profile management with useProfile() from @blueprint/hooks.
+ * Parity with /portal/account on web:
+ * - Edit first name, last name, timezone
+ * - Upload avatar to Supabase Storage
+ * - Sign out
+ *
+ * Uses @blueprint/hooks useProfile + useUpdateProfile which talk to the
+ * same get_my_profile / update_my_profile RPCs the web app uses.
  */
-import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { useProfile, useUpdateProfile } from "@blueprint/hooks";
+import { Image } from "expo-image";
+import React, { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
+import { FormError } from "@/components/forms/form-error";
+import { FormField } from "@/components/forms/form-field";
+import { FormInput } from "@/components/forms/form-input";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
 import { useAuth } from "@/lib/auth-context";
+import { reportError, trackEvent } from "@/lib/observability";
+import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
 
 export default function AccountScreen() {
   const { session, signOut } = useAuth();
+  const { data: profile, isLoading, error: profileError, refetch } = useProfile();
+  const updateProfile = useUpdateProfile();
+
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [timezone, setTimezone] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [avatarPending, setAvatarPending] = useState(false);
+  // S6: bumped after each successful avatar save to force expo-image to
+  // re-fetch from CDN even though the stable URL hasn't changed.
+  const [avatarVersion, setAvatarVersion] = useState(0);
+
+  // Guard: don't overwrite in-progress edits when the profile query refetches.
+  const isEditingRef = useRef(false);
+
+  useEffect(() => {
+    if (profile && !isEditingRef.current) {
+      setFirstName(profile.firstName ?? "");
+      setLastName(profile.lastName ?? "");
+      setTimezone(profile.timezone ?? "");
+    }
+  }, [profile]);
+
+  const handleSave = async () => {
+    setFormError(null);
+    setSaved(false);
+    try {
+      await updateProfile.mutateAsync({
+        firstName: firstName.trim() || null,
+        lastName: lastName.trim() || null,
+        timezone: timezone.trim() || null,
+      });
+      isEditingRef.current = false;
+      trackEvent("profile_updated");
+      setSaved(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not save changes.";
+      setFormError(message);
+      reportError(err, { scope: "account-save" });
+    }
+  };
+
+  const handleAvatarUpload = async () => {
+    if (!session?.user?.id) return;
+    setFormError(null);
+    setAvatarPending(true);
+    try {
+      const result = await pickAndUploadAvatar(session.user.id);
+      if (!result.ok) {
+        if (!result.cancelled) setFormError(result.error);
+        return;
+      }
+      // S5: wrap profile save separately so an upload success + save failure
+      // surfaces a clear, actionable error instead of a generic catch message.
+      try {
+        await updateProfile.mutateAsync({ avatarUrl: result.url });
+        trackEvent("avatar_updated");
+        setAvatarVersion((v) => v + 1);
+      } catch (saveErr) {
+        setFormError("Image uploaded but could not save profile. Please try again.");
+        reportError(saveErr, { scope: "account-avatar-save" });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not update avatar.";
+      setFormError(message);
+      reportError(err, { scope: "account-avatar" });
+    } finally {
+      setAvatarPending(false);
+    }
+  };
+
+  const isSaving = updateProfile.isPending;
+
+  if (isLoading) {
+    return (
+      <SafeAreaView className="flex-1 bg-background">
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (profileError) {
+    return (
+      <SafeAreaView className="flex-1 bg-background">
+        <View className="flex-1 items-center justify-center gap-4 px-6">
+          <Text className="text-destructive">Could not load your profile.</Text>
+          <Button variant="outline" onPress={() => refetch()}>
+            <Text>Retry</Text>
+          </Button>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
-    <View className="flex-1 bg-background p-6">
-      <Text className="text-lg font-semibold text-foreground">Account</Text>
-      <Text className="mt-2 text-muted-foreground">
-        {session?.user?.email ?? "Not signed in"}
-      </Text>
-
-      <Pressable
-        onPress={signOut}
-        className="mt-8 rounded-md bg-destructive px-4 py-3"
+    <SafeAreaView className="flex-1 bg-background">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        className="flex-1"
       >
-        <Text className="text-center font-medium text-destructive-foreground">
-          Sign Out
-        </Text>
-      </Pressable>
-    </View>
+        <ScrollView
+          contentContainerClassName="grow px-6 py-8"
+          keyboardShouldPersistTaps="handled"
+        >
+          <View className="flex flex-col gap-6">
+            <View className="flex flex-col gap-2">
+              <Text className="text-2xl font-bold text-foreground">Account</Text>
+              <Text className="text-muted-foreground">{session?.user?.email ?? ""}</Text>
+            </View>
+
+            <View className="flex flex-col items-center gap-3">
+              <View className="h-24 w-24 overflow-hidden rounded-full bg-muted">
+                {profile?.avatarUrl ? (
+                  <Image
+                    key={avatarVersion}
+                    source={{ uri: profile.avatarUrl }}
+                    style={{ width: 96, height: 96 }}
+                    contentFit="cover"
+                    cachePolicy="none"
+                  />
+                ) : (
+                  <View className="h-full w-full items-center justify-center">
+                    <Text className="text-xl text-muted-foreground">
+                      {(profile?.firstName?.[0] ?? session?.user?.email?.[0] ?? "?").toUpperCase()}
+                    </Text>
+                  </View>
+                )}
+              </View>
+              <Button variant="outline" onPress={handleAvatarUpload} disabled={avatarPending || isSaving}>
+                {avatarPending ? <ActivityIndicator /> : <Text>Change photo</Text>}
+              </Button>
+            </View>
+
+            <View className="flex flex-col gap-4">
+              <FormField label="First name">
+                <FormInput
+                  value={firstName}
+                  onChangeText={setFirstName}
+                  onFocus={() => { isEditingRef.current = true; }}
+                  placeholder="Ada"
+                  autoCapitalize="words"
+                  editable={!isSaving}
+                />
+              </FormField>
+
+              <FormField label="Last name">
+                <FormInput
+                  value={lastName}
+                  onChangeText={setLastName}
+                  onFocus={() => { isEditingRef.current = true; }}
+                  placeholder="Lovelace"
+                  autoCapitalize="words"
+                  editable={!isSaving}
+                />
+              </FormField>
+
+              <FormField label="Timezone">
+                <FormInput
+                  value={timezone}
+                  onChangeText={setTimezone}
+                  onFocus={() => { isEditingRef.current = true; }}
+                  placeholder="America/New_York"
+                  autoCapitalize="none"
+                  editable={!isSaving}
+                />
+              </FormField>
+
+              <FormError message={formError} />
+              {saved ? <Text className="text-sm text-muted-foreground">Saved.</Text> : null}
+
+              <Button onPress={handleSave} disabled={isSaving}>
+                {isSaving ? <ActivityIndicator color="white" /> : <Text className="text-primary-foreground">Save changes</Text>}
+              </Button>
+            </View>
+
+            <Button variant="destructive" onPress={signOut}>
+              <Text className="text-destructive-foreground">Sign out</Text>
+            </Button>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
