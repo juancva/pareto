@@ -151,6 +151,8 @@ frontend:
     description: "Cross-platform feature pattern: UI stays per-app (shadcn vs RN), hooks are universal, platform logic uses .web.ts/.native.ts split"
   mobile-testing-strategy:
     description: "Maestro E2E for critical flows, RNTL for unit/component, P0/P1/P2 tiers with EAS build and PR merge gates, file organization, CI script naming"
+  react-native-review-checklist:
+    description: "Canonical 6-category review checklist for Expo/RN code (component quality, NativeWind, performance, auth/security, a11y, UX states). SSoT for mobile-reviewer agent and RN sections in code-review/security-review/edge-cases-review skills."
   expo-dev-client-vs-go:
     description: "Dev Client is default for Blueprint mobile (native modules: RevenueCat, secure-store, push). Expo Go only for UI prototyping with zero native deps. Decision matrix, setup steps, CI rule."
   ai-seo-aeo-basics:
