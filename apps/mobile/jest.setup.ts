@@ -1,6 +1,6 @@
 // Centralized mocks for native modules and workspace packages.
 // Individual mock implementations live in __mocks__/ (auto-resolved by Jest).
-// Note: extend-expect is loaded via jest.config.js setupFilesAfterEnv.
+// Note: extend-expect is loaded via setupFilesAfterEnv in jest.config.js.
 jest.mock("@blueprint/db");
 jest.mock("expo-secure-store");
 jest.mock("expo-notifications");

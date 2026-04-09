@@ -2,7 +2,7 @@
 module.exports = {
   preset: "jest-expo/ios",
   setupFiles: ["<rootDir>/jest.setup.ts"],
-  setupFilesAfterFramework: ["<rootDir>/jest.setup.matchers.ts"],
+  setupFilesAfterEnv: ["<rootDir>/jest.setup.matchers.ts"],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
     "^@/assets/(.*)$": "<rootDir>/assets/$1",

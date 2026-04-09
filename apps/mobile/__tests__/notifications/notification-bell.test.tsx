@@ -1,17 +1,12 @@
 /**
  * @priority P1
  * @domain notifications
- * @covers NotificationBell: badge display, cap at 99+, navigation on press
+ * @covers NotificationBell: badge display, cap at 99+, navigation on press, undefined count
  */
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import React from "react";
 
 const mockPush = jest.fn();
-(require("expo-router").useRouter as jest.Mock).mockReturnValue({
-  push: mockPush,
-  replace: jest.fn(),
-  back: jest.fn(),
-});
 
 jest.mock("@blueprint/hooks", () => ({
   useUnreadCount: jest.fn(() => ({ data: 5 })),
@@ -21,6 +16,11 @@ import { NotificationBell } from "@/components/notification-bell";
 
 beforeEach(() => {
   jest.clearAllMocks();
+  (require("expo-router").useRouter as jest.Mock).mockReturnValue({
+    push: mockPush,
+    replace: jest.fn(),
+    back: jest.fn(),
+  });
 });
 
 describe("NotificationBell", () => {
@@ -44,6 +44,15 @@ describe("NotificationBell", () => {
 
     render(<NotificationBell />);
     expect(screen.queryByText("0")).not.toBeOnTheScreen();
+    expect(screen.getByLabelText("Notifications")).toBeOnTheScreen();
+  });
+
+  it("hides badge when count is undefined (loading/error)", () => {
+    const { useUnreadCount } = require("@blueprint/hooks");
+    (useUnreadCount as jest.Mock).mockReturnValueOnce({ data: undefined });
+
+    render(<NotificationBell />);
+    expect(screen.queryByText("undefined")).toBeNull();
     expect(screen.getByLabelText("Notifications")).toBeOnTheScreen();
   });
 

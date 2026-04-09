@@ -2,9 +2,6 @@ appId: ${MAESTRO_APP_ID:-com.blueprint.mobile}
 ---
 - launchApp
 - assertVisible: "Welcome back"
-- tapOn:
-    id: "email-input"
-    optional: true
 - tapOn: "you@example.com"
 - inputText: ${MAESTRO_TEST_EMAIL:-admin@test.com}
 - tapOn: "Your password"

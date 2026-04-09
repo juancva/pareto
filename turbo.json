@@ -21,6 +21,7 @@
       "outputs": []
     },
     "@blueprint/mobile#test": {
+      "dependsOn": ["^build"],
       "inputs": ["src/**", "__tests__/**", "__mocks__/**", "jest.config.js", "jest.setup.ts", "package.json"],
       "outputs": ["coverage/**"],
       "cache": true

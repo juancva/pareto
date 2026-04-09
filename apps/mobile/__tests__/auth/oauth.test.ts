@@ -1,7 +1,7 @@
 /**
  * @priority P0
  * @domain auth
- * @covers OAuth PKCE flow: browser open, code extraction, session exchange, cancel
+ * @covers OAuth PKCE flow: browser open, code extraction, session exchange, cancel, browser throw, missing code
  */
 import { createClient } from "@blueprint/db";
 import * as WebBrowser from "expo-web-browser";
@@ -73,5 +73,28 @@ describe("signInWithOAuth", () => {
     expect(result).toEqual(
       expect.objectContaining({ ok: false, error: expect.any(String) })
     );
+  });
+
+  it("handles browser throw (iOS interruption, system dialog)", async () => {
+    (WebBrowser.openAuthSessionAsync as jest.Mock).mockRejectedValueOnce(
+      new Error("Interrupted by system dialog")
+    );
+
+    const result = await signInWithOAuth("github");
+
+    expect(result).toEqual(expect.objectContaining({ ok: false }));
+    expect(mockExchangeCode).not.toHaveBeenCalled();
+  });
+
+  it("handles callback URL without code param (access_denied)", async () => {
+    (WebBrowser.openAuthSessionAsync as jest.Mock).mockResolvedValueOnce({
+      type: "success",
+      url: "blueprint://auth/callback?error=access_denied",
+    });
+
+    const result = await signInWithOAuth("github");
+
+    expect(result).toEqual(expect.objectContaining({ ok: false }));
+    expect(mockExchangeCode).not.toHaveBeenCalled();
   });
 });

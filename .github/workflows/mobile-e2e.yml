@@ -51,7 +51,8 @@ jobs:
           xcodebuild -workspace ios/*.xcworkspace -scheme Blueprint -sdk iphonesimulator -configuration Debug -derivedDataPath build
         env:
           EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
-          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
+          # Local Supabase anon key (public, ships with supabase init; not a secret)
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0
 
       - name: Boot iOS simulator
         run: |
@@ -59,7 +60,7 @@ jobs:
           xcrun simctl install booted apps/mobile/build/Build/Products/Debug-iphonesimulator/*.app
 
       - name: Run Maestro E2E
-        run: maestro test apps/mobile/e2e/login.yaml
+        run: maestro test apps/mobile/e2e/
 
       - name: Upload Maestro artifacts
         if: failure()

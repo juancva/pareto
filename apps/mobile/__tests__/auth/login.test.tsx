@@ -1,7 +1,7 @@
 /**
  * @priority P0
  * @domain auth
- * @covers LoginScreen: validation, submit, error display, navigation
+ * @covers LoginScreen: validation, submit, error display, navigation, double-submit, network error
  */
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import React from "react";
@@ -14,15 +14,15 @@ const supabase = (createClient as jest.Mock)();
 const mockSignIn = supabase.auth.signInWithPassword as jest.Mock;
 
 const mockReplace = jest.fn();
-(require("expo-router").useRouter as jest.Mock).mockReturnValue({
-  push: jest.fn(),
-  replace: mockReplace,
-  back: jest.fn(),
-  canGoBack: jest.fn(() => false),
-});
 
 beforeEach(() => {
   jest.clearAllMocks();
+  (require("expo-router").useRouter as jest.Mock).mockReturnValue({
+    push: jest.fn(),
+    replace: mockReplace,
+    back: jest.fn(),
+    canGoBack: jest.fn(() => false),
+  });
   mockSignIn.mockResolvedValue({
     data: { session: { user: { id: "u1" } } },
     error: null,
@@ -76,6 +76,49 @@ describe("LoginScreen", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/invalid|wrong|incorrect/i)).toBeOnTheScreen();
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("disables button during auth call (prevents double-submit)", async () => {
+    let resolveSignIn: (value: unknown) => void;
+    mockSignIn.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveSignIn = resolve; })
+    );
+
+    render(<LoginScreen />);
+    fireEvent.changeText(screen.getByPlaceholderText("you@example.com"), "test@example.com");
+    fireEvent.changeText(screen.getByPlaceholderText("Your password"), "ValidPass1!");
+
+    // Tap sign in
+    fireEvent.press(screen.getByText("Sign in"));
+
+    // Button should now be disabled (shows ActivityIndicator, no "Sign in" text)
+    await waitFor(() => {
+      expect(screen.queryByText("Sign in")).toBeNull();
+    });
+    expect(mockSignIn).toHaveBeenCalledTimes(1);
+
+    // Resolve the pending call
+    resolveSignIn!({
+      data: { session: { user: { id: "u1" } } },
+      error: null,
+    });
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("handles network rejection (promise throw, not Supabase error shape)", async () => {
+    mockSignIn.mockRejectedValueOnce(new Error("Network request failed"));
+
+    render(<LoginScreen />);
+    fireEvent.changeText(screen.getByPlaceholderText("you@example.com"), "test@example.com");
+    fireEvent.changeText(screen.getByPlaceholderText("Your password"), "ValidPass1!");
+    fireEvent.press(screen.getByText("Sign in"));
+
+    await waitFor(() => {
+      expect(screen.getByText(/network|error|went wrong/i)).toBeOnTheScreen();
     });
     expect(mockReplace).not.toHaveBeenCalled();
   });

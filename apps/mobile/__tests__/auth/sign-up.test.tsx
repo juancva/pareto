@@ -1,7 +1,7 @@
 /**
  * @priority P0
  * @domain auth
- * @covers SignUpScreen: validation, password match, submit, duplicate detection
+ * @covers SignUpScreen: validation, password match, submit, duplicate detection, network error
  */
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import React from "react";
@@ -14,15 +14,15 @@ const supabase = (createClient as jest.Mock)();
 const mockSignUp = supabase.auth.signUp as jest.Mock;
 
 const mockReplace = jest.fn();
-(require("expo-router").useRouter as jest.Mock).mockReturnValue({
-  push: jest.fn(),
-  replace: mockReplace,
-  back: jest.fn(),
-  canGoBack: jest.fn(() => false),
-});
 
 beforeEach(() => {
   jest.clearAllMocks();
+  (require("expo-router").useRouter as jest.Mock).mockReturnValue({
+    push: jest.fn(),
+    replace: mockReplace,
+    back: jest.fn(),
+    canGoBack: jest.fn(() => false),
+  });
   mockSignUp.mockResolvedValue({
     data: {
       user: { id: "u1", identities: [{ id: "1" }] },
@@ -84,5 +84,20 @@ describe("SignUpScreen", () => {
     await waitFor(() => {
       expect(screen.getByText(/already|registered|exists/i)).toBeOnTheScreen();
     });
+  });
+
+  it("handles network rejection (promise throw)", async () => {
+    mockSignUp.mockRejectedValueOnce(new Error("Network request failed"));
+
+    render(<SignUpScreen />);
+    fireEvent.changeText(screen.getByPlaceholderText("you@example.com"), "new@test.com");
+    fireEvent.changeText(screen.getByPlaceholderText("Create a strong password"), "ValidPass1!");
+    fireEvent.changeText(screen.getByPlaceholderText("Re-enter your password"), "ValidPass1!");
+    fireEvent.press(screen.getByRole("button", { name: /create account/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/network|error|went wrong/i)).toBeOnTheScreen();
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });

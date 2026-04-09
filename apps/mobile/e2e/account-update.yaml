@@ -1,20 +1,10 @@
 appId: ${MAESTRO_APP_ID:-com.blueprint.mobile}
 ---
-# Pre-condition: user must be logged in (run login.yaml first or chain)
-- launchApp
-- assertVisible: "Welcome back"
-- tapOn: "you@example.com"
-- inputText: ${MAESTRO_TEST_EMAIL:-admin@test.com}
-- tapOn: "Your password"
-- inputText: ${MAESTRO_TEST_PASSWORD:-testpass123}
-- tapOn: "Sign in"
-- assertVisible:
-    text: "Dashboard"
-    timeout: 10000
-# Navigate to account
+- runFlow: login.yaml
+# Navigate to account and edit name
 - tapOn: "Account"
 - assertVisible: "Account"
-- clearText: "Ada"
+- clearText
 - inputText: "MaestroTest"
 - tapOn: "Save changes"
 - assertVisible:

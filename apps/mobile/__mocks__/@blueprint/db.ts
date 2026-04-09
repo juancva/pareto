@@ -28,6 +28,4 @@ const mockClient = {
 
 export const createClient = jest.fn(() => mockClient);
 
-/** Access mock internals for assertions in tests. */
-export const __mockClient = mockClient;
-export const __mockAuth = mockAuth;
+// Access mock internals via (createClient as jest.Mock)() in tests.
