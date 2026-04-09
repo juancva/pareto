@@ -21,6 +21,7 @@
     "@blueprint/types": "workspace:*",
     "@blueprint/utils": "workspace:*",
     "@blueprint/validators": "workspace:*",
+    "@react-native-community/netinfo": "^12.0.1",
     "@react-navigation/bottom-tabs": "^7.15.5",
     "@react-navigation/elements": "^2.9.10",
     "@react-navigation/native": "^7.1.33",
