@@ -473,7 +473,7 @@ Adds cross-platform push notifications: Supabase-backed token registry, audit-fi
 - Indexes: `push_tokens(user_id)`, `push_tokens(token)`, `notifications(user_id, is_read)`, `notifications(user_id, created_at desc)`
 - Trigger: reuses `set_updated_at()` on `push_tokens`
 - RLS (INSERT/UPDATE parity): owner-only for `push_tokens` (all CRUD); owner SELECT/UPDATE for `notifications`; NO DELETE, NO INSERT for authenticated (service_role only)
-- RPCs (all SECURITY DEFINER, flat snake_case envelopes): `register_push_token`, `get_my_notifications`, `get_unread_notification_count`, `mark_notification_read`, `mark_all_notifications_read`
+- RPCs (all SECURITY DEFINER, flat snake_case envelopes, REVOKE FROM PUBLIC): `register_push_token`, `get_my_notifications`, `get_unread_notification_count`, `mark_notification_read`, `mark_all_notifications_read`, `bulk_insert_notifications` (service_role), `get_push_tokens_for_users` (service_role), `delete_stale_push_tokens` (service_role)
 - **Contract note:** the hook `packages/hooks/src/use-notifications.ts` is the frozen source of truth. `get_my_notifications` returns the envelope as top-level keys (`data`, `total`, `page`, `page_size`, `total_pages`), NOT wrapped in `{ data, error }`. Unread count lives in a separate scalar RPC.
 
 ### Edge Function (`supabase/functions/send-push/index.ts`)
