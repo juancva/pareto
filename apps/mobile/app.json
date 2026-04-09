@@ -46,7 +46,7 @@
       "reactCompiler": true
     },
     "extra": {
-      "_fork_checklist": "Change: owner, slug, scheme, bundleIdentifier, package, name, brand color (#208AEF in backgroundColor fields above). Install lucide-react-native and replace emoji icons in NotificationBell + add tabBarIcon to Tabs.Screen entries when building real screens."
+      "_fork_checklist": "Change: owner, slug, scheme, bundleIdentifier, package, name, brand color (#208AEF in backgroundColor fields above). Install lucide-react-native and replace emoji icons in NotificationBell + add tabBarIcon to Tabs.Screen entries when building real screens. Before shipping, verify every native dependency supports React Native New Architecture (newArchEnabled: true); some legacy modules still require turning it off."
     }
   }
 }
