@@ -45,6 +45,40 @@ Use the `dark:` prefix, same as web Tailwind. NativeWind detects the OS theme au
 
 Prefer semantic tokens (`bg-background`, `text-foreground`) over raw colors. The `dark:` prefix is for cases where semantic tokens are not sufficient.
 
+### Dark mode gotcha: `darkMode: "class"` is a silent no-op in React Native
+
+**WRONG — do NOT add `darkMode: "class"` to `tailwind.config.ts` in Expo projects:**
+
+```ts
+// BAD: no-op in React Native (no DOM, no CSS class toggling)
+export default {
+  darkMode: "class",
+  presets: [require("nativewind/preset")],
+  // ...
+} satisfies Config;
+```
+
+NativeWind v4 does not use Tailwind's `darkMode: "class"` strategy. There is no DOM in React Native, so no CSS class is ever toggled on a root element. Adding this line produces zero errors but also zero dark mode behavior — a silent failure.
+
+**Correct approach for dark mode in NativeWind v4:**
+
+1. Do NOT set `darkMode` in `tailwind.config.ts`
+2. Map dark token values in `packages/config/tailwind/tokens.ts` (add a `dark` key alongside `light`)
+3. Wire `useColorScheme()` from NativeWind (or React Native's `Appearance` API) at app startup to drive `dark:` variant rendering
+
+```ts
+// GOOD: no darkMode key in tailwind.config.ts
+// Dark tokens are driven by the OS color scheme automatically via NativeWind preset
+export default {
+  presets: [require("nativewind/preset")],
+  theme: {
+    extend: { colors: tokens.light },
+  },
+} satisfies Config;
+```
+
+The `dark:` prefix in `className` still works correctly — NativeWind handles it via the Appearance API, not via a CSS class. The `darkMode: "class"` key is a web-only Tailwind setting that NativeWind ignores.
+
 ## Design tokens
 
 Import shared tokens from the config package. Never hardcode color hex values.

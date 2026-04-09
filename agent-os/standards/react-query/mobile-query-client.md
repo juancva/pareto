@@ -63,6 +63,49 @@ AppState.addEventListener("change", (status) => {
 
 `focusManager.setFocused(true)` triggers React Query's refetch-on-focus behavior when the app becomes active. This is the official TanStack recommendation for React Native.
 
+## HMR / Fast Refresh idempotency
+
+Module-level side effects in `query-client.ts` execute on EVERY Fast Refresh cycle during development. `AppState.addEventListener` and `NetInfo.addEventListener` do not auto-unsubscribe, so reloads accumulate duplicate listeners that fire `focusManager.setFocused()` and `onlineManager.setOnline()` multiple times per event.
+
+**Pattern: extract bridges into an idempotent setup function with a module-level flag:**
+
+```ts
+// apps/mobile/src/lib/query-client.ts
+let bridgesInstalled = false;
+
+export function setupQueryClientBridges(): void {
+  if (bridgesInstalled) return;
+  bridgesInstalled = true;
+
+  AppState.addEventListener("change", (status) => {
+    focusManager.setFocused(status === "active");
+  });
+
+  NetInfo.fetch()
+    .then((state) => {
+      onlineManager.setOnline(state.isConnected !== false);
+    })
+    .catch(() => {
+      onlineManager.setOnline(true); // assume online on error
+    });
+
+  NetInfo.addEventListener((state) => {
+    onlineManager.setOnline(state.isConnected !== false);
+  });
+}
+```
+
+Call `setupQueryClientBridges()` from the root layout's `useEffect` (not from the module level):
+
+```tsx
+// apps/mobile/src/app/_layout.tsx
+useEffect(() => {
+  setupQueryClientBridges();
+}, []);
+```
+
+This ensures bridges install once per process lifetime (not per HMR cycle) while keeping the root layout as the explicit lifecycle owner.
+
 ## Stale time guidance
 
 | Data type | Web staleTime | Mobile staleTime | Reason |
@@ -84,11 +127,43 @@ import { onlineManager } from "@tanstack/react-query";
 
 // Subscribe once at app startup
 NetInfo.addEventListener((state) => {
-  onlineManager.setOnline(state.isConnected ?? true);
+  onlineManager.setOnline(state.isConnected !== false);
 });
 ```
 
 `onlineManager.setOnline(false)` pauses all queries. When connectivity returns, queries refetch automatically.
+
+### NetInfo cold-start seeding
+
+The first `NetInfo.addEventListener` emission can be `null` (unknown connectivity state) — for example, before the OS has finished evaluating the network on cold start. Without seeding, React Query starts in the default "online" state, which is correct, but the first listener event may flip it to `null`-online-unknown before the real state arrives.
+
+**Seed the initial state explicitly before subscribing:**
+
+```ts
+// Seed initial online state (catches the cold-start null window)
+NetInfo.fetch()
+  .then((state) => {
+    onlineManager.setOnline(state.isConnected !== false);
+  })
+  .catch(() => {
+    onlineManager.setOnline(true); // network API unavailable — assume online
+  });
+
+// Then subscribe to live changes
+NetInfo.addEventListener((state) => {
+  onlineManager.setOnline(state.isConnected !== false);
+});
+```
+
+**Use `isConnected !== false` (not `=== true` or `?? true`):**
+
+| Value | `=== true` | `!== false` | `?? true` |
+|-------|-----------|------------|----------|
+| `true` (connected) | ✅ online | ✅ online | ✅ online |
+| `false` (disconnected) | ❌ offline | ✅ offline | ❌ online (bug) |
+| `null` (unknown) | ❌ offline | ✅ online (safe default) | ✅ online |
+
+`=== true` treats `null` as offline, blocking all queries during the cold-start window. `!== false` is the correct idiom: only treat explicitly `false` as offline; unknown state defaults to online.
 
 ## CACHE_TIERS from @blueprint/hooks
 
@@ -112,6 +187,10 @@ Override per-query with longer values on mobile when needed.
 - Use `onlineManager.setOnline()` with `NetInfo` for offline detection
 - Default `staleTime` should use `CACHE_TIERS.STABLE` or longer (not `0`)
 - The query client is a singleton (`export const queryClient = new QueryClient(...)`); safe on mobile (no Fluid Compute)
+- Extract `AppState` + `NetInfo` wiring into `setupQueryClientBridges()` with a `bridgesInstalled` flag to prevent Fast Refresh double-subscription
+- Call `setupQueryClientBridges()` from the root layout's `useEffect`, not from module level
+- Seed initial online state with `NetInfo.fetch()` before subscribing to avoid the cold-start `null` window
+- Use `isConnected !== false` (not `=== true` or `?? true`) so unknown state defaults to online, not offline
 
 ## See also
 

@@ -1,6 +1,6 @@
 # Expo Router Error Boundaries
 
-**Rule:** Export a named `ErrorBoundary` function from every layout file in `apps/mobile/src/app/`. Root and authenticated layouts MUST have one; report every caught error via `reportError()` from `@/lib/observability`.
+**Rule:** Export a named `ErrorBoundary` function from every layout file in `apps/mobile/src/app/`. Root and authenticated layouts MUST have one; report every caught error via `reportError()` from `@/lib/observability`. Use a shared `ErrorBoundaryScreen` component to avoid duplicating the fallback UI across layouts.
 
 ## GOOD / BAD
 
@@ -11,48 +11,106 @@ export default function AppLayout() {
   return <Slot />;
 }
 
-// GOOD: ErrorBoundary exported alongside layout — catches errors in this segment
-export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
-  React.useEffect(() => {
-    reportError(error, { boundary: "(app)" });
-  }, [error]);
-  return <FallbackUI onRetry={retry} />;
+// GOOD: shared ErrorBoundaryScreen component — DRY across root + (app) layouts
+export function ErrorBoundary(props: Omit<ErrorBoundaryScreenProps, "boundary">) {
+  return <ErrorBoundaryScreen {...props} boundary="(app)" />;
 }
 export default function AppLayout() {
-  return <Slot />;
+  return <Tabs />;
 }
 ```
 
-## Basic pattern
+## Shared ErrorBoundaryScreen component
 
-Export `ErrorBoundary` from any layout file to catch errors in that route segment:
+Extract the fallback UI into a single shared component to avoid duplicating error boundary logic across layout files:
 
 ```tsx
-// apps/mobile/src/app/(app)/_layout.tsx
-import { ErrorBoundary } from "expo-router";
-import { View, Text, Pressable } from "react-native";
+// apps/mobile/src/components/error-boundary-screen.tsx
+import { Link } from "expo-router";
+import React, { useEffect } from "react";
+import { Pressable, Text, View } from "react-native";
 import { reportError } from "@/lib/observability";
 
-export { ErrorBoundary }; // re-export to activate
+const MAX_RETRIES = 3;
 
-// OR: custom fallback UI
-export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
-  // Report to observability on mount
-  reportError(error, { boundary: "(app)" });
+export interface ErrorBoundaryScreenProps {
+  error: unknown;   // unknown, not Error — Expo Router can throw non-Error values
+  retry: () => void;
+  boundary: string; // e.g., "root", "(app)"
+}
+
+function normalizeError(error: unknown): Error {
+  if (error instanceof Error) return error;
+  return new Error(String(error));
+}
+
+export function ErrorBoundaryScreen({ error, retry, boundary }: ErrorBoundaryScreenProps) {
+  const normalized = normalizeError(error);
+  const [retryCount, setRetryCount] = React.useState(0);
+  const canRetry = retryCount < MAX_RETRIES;
+
+  useEffect(() => {
+    reportError(normalized, { boundary });
+  }, [normalized.message, boundary]);
 
   return (
-    <View className="bg-background flex-1 items-center justify-center gap-4 p-6">
-      <Text className="text-foreground text-lg font-semibold">Something went wrong</Text>
-      <Text className="text-muted-foreground text-sm text-center">{error.message}</Text>
-      <Pressable
-        onPress={retry}
-        className="bg-primary rounded-md px-4 py-2"
-      >
-        <Text className="text-primary-foreground font-medium">Try again</Text>
-      </Pressable>
+    <View
+      className="flex-1 items-center justify-center bg-background px-6 gap-4"
+      accessibilityRole="alert"
+    >
+      <Text className="text-foreground text-lg font-semibold text-center">
+        Something went wrong
+      </Text>
+      {__DEV__ && (
+        <Text className="text-muted-foreground text-xs text-center font-mono">
+          {normalized.message}
+        </Text>
+      )}
+      {canRetry && (
+        <Pressable
+          onPress={() => { setRetryCount((c) => c + 1); retry(); }}
+          className="bg-primary rounded-md px-4 py-2"
+          accessibilityRole="button"
+          accessibilityLabel="Try again"
+        >
+          <Text className="text-primary-foreground font-medium">Try again</Text>
+        </Pressable>
+      )}
+      <Link href="/" className="text-muted-foreground text-sm">
+        Go to home
+      </Link>
     </View>
   );
 }
+```
+
+**Each layout delegates to the shared component:**
+
+```tsx
+// apps/mobile/src/app/_layout.tsx (root)
+export function ErrorBoundary(props: Omit<ErrorBoundaryScreenProps, "boundary">) {
+  return <ErrorBoundaryScreen {...props} boundary="root" />;
+}
+
+// apps/mobile/src/app/(app)/_layout.tsx (authenticated)
+export function ErrorBoundary(props: Omit<ErrorBoundaryScreenProps, "boundary">) {
+  return <ErrorBoundaryScreen {...props} boundary="(app)" />;
+}
+```
+
+## Design decisions captured from Blueprint audit
+
+| Decision | Wrong | Correct | Why |
+|----------|-------|---------|-----|
+| Error type | `error: Error` | `error: unknown` | Expo Router can throw non-Error values; normalizeError() handles both |
+| Retry cap | Unlimited | `MAX_RETRIES = 3` | Prevents infinite retry loop on unrecoverable errors |
+| Raw message in prod | Shown to user | `__DEV__` gate only | Never expose stack/message to production users |
+| A11y | Missing | `accessibilityRole="button/alert"` | Required for screen readers |
+| Navigation link | `href="/(app)"` | `href="/"` | `/(app)` requires auth; logged-out users get an auth loop |
+
+## Basic pattern (single layout, without shared component)
+
+Export `ErrorBoundary` from any layout file to catch errors in that route segment:
 ```
 
 ## Placement strategy
@@ -116,10 +174,13 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 ## Rules
 
 - Root layout (`_layout.tsx`) and authenticated layout (`(app)/_layout.tsx`) MUST export `ErrorBoundary`
-- Always call `reportError()` inside the boundary (errors are otherwise invisible in production)
-- Always provide a `retry` button; never show a dead-end error screen
-- Never show raw `error.message` to users in production (log it, show a generic message)
-- Use `useEffect` to call `reportError`; do not call it during render
+- Use a shared `ErrorBoundaryScreen` component across layouts; never duplicate the fallback UI
+- Type the `error` parameter as `unknown` (not `Error`); use `normalizeError()` to convert
+- Cap retries with `MAX_RETRIES = 3`; hide the retry button after the cap is reached
+- Gate `error.message` behind `__DEV__`; never expose raw error messages to production users
+- Always call `reportError()` inside a `useEffect` keyed on `[error.message, boundary]`
+- Navigation fallback must use `href="/"` (not `/(app)/` or a route-group path) to avoid auth loops for logged-out users
+- Add `accessibilityRole="button"` on the retry Pressable and `accessibilityRole="alert"` on the root View
 
 ## See also
 
