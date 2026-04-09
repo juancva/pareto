@@ -12,14 +12,16 @@
  */
 import { tokens } from "@blueprint/config/tailwind/tokens";
 import * as Notifications from "expo-notifications";
-import { Link, Tabs, useRouter } from "expo-router";
+import { Tabs, useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
-import { Pressable, Text, View } from "react-native";
 
+import {
+  ErrorBoundaryScreen,
+  type ErrorBoundaryScreenProps,
+} from "@/components/error-boundary-screen";
 import { NotificationBell } from "@/components/notification-bell";
 import { usePushRegistration } from "@/lib/notifications/register";
 import { safeRouteFromPayload } from "@/lib/notifications/route-allowlist";
-import { reportError } from "@/lib/observability";
 
 // ---------------------------------------------------------------------------
 // Fork checklist: install `lucide-react-native` and replace emoji icons in
@@ -32,38 +34,10 @@ import { reportError } from "@/lib/observability";
  * ErrorBoundary for the authenticated app group.
  * Required by the expo-router-error-boundaries standard.
  */
-export function ErrorBoundary({
-  error,
-  retry,
-}: {
-  error: Error;
-  retry: () => void;
-}) {
-  useEffect(() => {
-    reportError(error, { boundary: "(app)" });
-  }, [error]);
-
-  return (
-    <View className="flex-1 items-center justify-center bg-background px-6">
-      <Text className="mb-2 text-2xl font-semibold text-foreground">
-        Something went wrong
-      </Text>
-      <Text className="mb-6 text-center text-base text-muted-foreground">
-        {error.message}
-      </Text>
-      <Pressable
-        onPress={retry}
-        className="mb-4 rounded-md bg-primary px-6 py-3"
-      >
-        <Text className="text-base font-medium text-primary-foreground">
-          Try again
-        </Text>
-      </Pressable>
-      <Link href="/(app)" className="text-base font-medium text-primary">
-        Go to home screen
-      </Link>
-    </View>
-  );
+export function ErrorBoundary(
+  props: Omit<ErrorBoundaryScreenProps, "boundary">,
+) {
+  return <ErrorBoundaryScreen {...props} boundary="(app)" />;
 }
 
 // ---------------------------------------------------------------------------
