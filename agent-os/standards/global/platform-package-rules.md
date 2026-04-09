@@ -69,6 +69,31 @@ These dependencies must NEVER appear in `packages/*/package.json`:
 - **packages/db:** Supabase client factory with platform resolution (.web.ts / .native.ts). Direct dep on `@supabase/supabase-js`, peer deps for platform adapters.
 - **packages/hooks:** TanStack Query hooks consuming `@blueprint/db`. No platform imports.
 
+## peerDependenciesMeta: Avoiding Phantom Peer Warnings
+
+When a package needs platform-specific adapters, declare them as optional peers. This prevents pnpm from warning web devs about a missing `expo-secure-store` and mobile devs about a missing `@supabase/ssr`.
+
+```jsonc
+// packages/db/package.json -- canonical example
+{
+  "peerDependencies": {
+    "@supabase/supabase-js": ">=2.0.0",
+    "@supabase/ssr": ">=0.1.0",
+    "expo-secure-store": "*"
+  },
+  "peerDependenciesMeta": {
+    "@supabase/supabase-js": { "optional": false }, // required by all consumers
+    "@supabase/ssr": { "optional": true },          // web only
+    "expo-secure-store": { "optional": true }       // mobile only
+  }
+}
+```
+
+Rules:
+- `optional: false` = required by every consumer (still declare as peer so the app controls the version)
+- `optional: true` = installed only by the platform that needs it
+- Never install optional peers as `devDependencies` in the package itself -- that installs them globally and defeats the point
+
 ## New Package Checklist
 
 1. Check if the functionality belongs in an existing package first.

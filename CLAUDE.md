@@ -78,6 +78,8 @@ Env vars for mobile use `EXPO_PUBLIC_*` prefix (not `NEXT_PUBLIC_*`). Each app h
 
 **Mobile runtime:** No fixed default; choose by need. Expo Go for UI/layout iteration (zero setup). Dev Client when native modules are involved (RevenueCat, push, secure-store). Start with Go, switch when needed. Standard: `agent-os/standards/frontend/expo-dev-client-vs-go.md`.
 
+**Mobile standards (key):** Auth pattern (3-part: getSession+onAuthStateChange+AppState): `frontend/mobile-auth-flow`. Design tokens sync (3-file contract: globals.css+tokens.ts+tailwind.config.ts): `frontend/design-tokens-sync`. Monorepo src/ layout: `frontend/expo-app-src-layout`. React Query on mobile (no windowFocus): `react-query/mobile-query-client`. Push notifications contract: `integrations/push-notifications-expo`. Offline/sync (NetInfo+MMKV): `frontend/mobile-offline-sync`. Observability wrapper: `frontend/mobile-observability`. Error boundaries: `frontend/expo-router-error-boundaries`. Testing strategy (Maestro+RNTL): `frontend/mobile-testing-strategy`. ADR-0060: `packages/ui` stub is intentional (web=shadcn/ui, mobile=react-native-reusables, SSoT=`packages/config/tailwind/tokens.ts`).
+
 ## Development Workflow
 
 ### Branch Strategy (3 levels)

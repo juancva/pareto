@@ -205,6 +205,14 @@ Installed shadcnblocks blocks used directly in the `(marketing)` route group. Th
 | MarketingPlaceholder | `components/marketing/marketing-placeholder.tsx` | (custom) | (removed) | Legacy placeholder shell used before real content shipped. Kept for reference; no longer rendered.                                                                                                                          |
 | MarketingSocialIcon | `components/marketing/social-icon.tsx` | (custom)   | All marketing         | Client Component resolving social platform icons from the `SocialPlatform` union. Exhaustive switch prevents missing icon TypeScript errors.                                                                                               |
 
+## Mobile Components (Expo — `apps/mobile/src/components/`)
+
+React Native components used only in the mobile app. Platform: `[expo]`.
+
+| Component | File | Description |
+| --------- | ---- | ----------- |
+| `NotificationBell` | `apps/mobile/src/components/notification-bell.tsx` | Bell icon with unread badge in the tab header. Wired to `useUnreadCount()`. Tap navigates to `/(app)/notifications`. WCAG 2.5.8: 44dp touch target. |
+
 ## shadcnblocks Reference Blocks
 
 Installed shadcnblocks blocks used as implementation reference or directly adapted. Not consumed directly — logic is extracted into project components.

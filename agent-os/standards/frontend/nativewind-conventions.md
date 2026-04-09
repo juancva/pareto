@@ -86,13 +86,11 @@ presets: [],
 The `content` array must include every directory that uses `className`:
 
 ```ts
-content: [
-  "./app/**/*.{ts,tsx}",
-  "./components/**/*.{ts,tsx}",
-  // Include consumed packages that use className
-  "../../packages/ui-mobile/**/*.{ts,tsx}",
-],
+// Blueprint uses src/ directory layout
+content: ["./src/**/*.{ts,tsx}"],
 ```
+
+Note: Blueprint mobile uses `src/` as the source root (not `app/` at the package root). See `frontend/expo-app-src-layout` for the full directory structure.
 
 Missing a path means classes in that directory are purged and silently fail.
 
@@ -119,7 +117,7 @@ const { withNativeWind } = require("nativewind/metro");
 
 const config = getDefaultConfig(__dirname);
 
-module.exports = withNativeWind(config, { input: "./global.css" });
+module.exports = withNativeWind(config, { input: "./src/global.css" }); // Blueprint: CSS entry in src/
 ```
 
 Without this wrapper, `className` props are ignored at runtime.

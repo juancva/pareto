@@ -40,18 +40,32 @@ eas build --platform ios --profile development
 eas build --platform android --profile development
 ```
 
-`eas.json` development profile:
+`eas.json` exact build profiles in Blueprint:
 
-```json
+```jsonc
+// apps/mobile/eas.json
 {
+  "cli": { "version": ">= 18.0.0" },
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
-    }
-  }
+      "distribution": "internal",
+      "ios": { "simulator": true }  // iOS Simulator -- no device signing needed
+    },
+    "preview": {
+      "distribution": "internal"    // real device, TestFlight / internal track
+    },
+    "production": {}                 // App Store / Play Store
+  },
+  "submit": { "production": {} }
 }
 ```
+
+| Profile | Simulator | Distribution | Use |
+|---------|-----------|--------------|-----|
+| `development` | iOS only | Internal | Daily dev with native modules |
+| `preview` | No | Internal | Stakeholder / QA testing |
+| `production` | No | Store | App store submission |
 
 ## RevenueCat in Expo Go
 

@@ -300,13 +300,13 @@ files:
   - path: architecture/technical-inventory/db-functions.md
     context: "DRY Guard -- check before creating any new RPC or database function."
     priority: critical
-    status: stub
+    status: active
     tech: [supabase, nextjs]
   - path: architecture/technical-inventory/edge-functions.md
     context: "DRY Guard -- check before creating any new Edge Function."
     priority: critical
-    status: stub
-    tech: [supabase, nextjs]
+    status: active
+    tech: [supabase, nextjs, expo]
   - path: architecture/technical-inventory/hooks.md
     context: "DRY Guard -- check before creating any new React hook."
     priority: critical

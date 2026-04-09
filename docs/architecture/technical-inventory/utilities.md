@@ -83,6 +83,20 @@ Reusable Zod schema helpers for common string validation patterns. Import into f
 | `nonWhitespaceString`   | `lib/validation/string-validation.ts` | Zod string refinement that rejects strings containing only whitespace. Companion to `trimmedString` for required field enforcement.                    |
 | `upsertLegalPageSchema` | `lib/validation/legal-page-schema.ts` | Zod schema for legal page upsert mutation input. Validates `slug`, `title`, `content` (HTML string), and `is_published` (boolean).                     |
 
+## Shared Validators Package (`packages/validators/src/`)
+
+Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mobile/`). Consumed via `@blueprint/validators` workspace import.
+
+| Export | File | Description |
+| ------ | ---- | ----------- |
+| `loginSchema` / `LoginInput` | `packages/validators/src/auth-schemas.ts` | Email + password login fields. Used by mobile `(auth)/login.tsx` via `safeParse`. |
+| `signUpSchema` / `SignUpInput` | `packages/validators/src/auth-schemas.ts` | Email + password + confirmPassword. Includes `.refine()` equality check. Used by mobile `(auth)/sign-up.tsx`. |
+| `forgotPasswordSchema` / `ForgotPasswordInput` | `packages/validators/src/auth-schemas.ts` | Email-only. Used by mobile `(auth)/forgot-password.tsx`. |
+| `updatePasswordSchema` / `UpdatePasswordInput` | `packages/validators/src/auth-schemas.ts` | Password + confirmPassword with refine equality check. Used by mobile `(auth)/update-password.tsx`. |
+| `passwordSchema` / `signUpPasswordSchema` / `updatePasswordSchema` | `packages/validators/src/password-schemas.ts` | Web auth form password fields. See web utilities section above. |
+
+**Note:** `auth-schemas.ts` is imported by mobile auth screens but is not yet present in `packages/validators/src/`. The schemas are referenced by mobile code (`loginSchema`, `signUpSchema`, etc.). This file needs to be created and re-exported from `packages/validators/src/index.ts`. [doc-critical: missing file]
+
 ## Admin Display Utilities
 
 Shared display helpers for admin portal tables. Centralized in one file to keep badge variant logic SSoT. Standard: `frontend/admin-ui-patterns` (badge color strategy: "color = exception, neutral = expected state").
@@ -204,6 +218,17 @@ Centralized logging API — all server code uses these functions to write to the
 | `logIntegration(payload: IntegrationLogPayload)` | `lib/logging/index.ts` | Records an inbound/outbound third-party API call into `integration_logs` via `log_integration_event()` RPC. |
 
 All functions swallow errors silently — logging must never crash app flow. In development (`NODE_ENV === "development"`), failures also emit `console.error` for visibility. Types defined in `lib/logging/types.ts`.
+
+## Mobile Utilities (Expo — `apps/mobile/src/lib/`)
+
+Mobile-only utilities. Platform: `[expo]`.
+
+| Function / Export | File | Description |
+| ----------------- | ---- | ----------- |
+| `reportError(error, context?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed observability shim. Calls `console.error`. Phase 6+ will swap for `posthog-react-native` without changing callers. |
+| `trackEvent(name, properties?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed event tracking shim. Calls `console.log`. |
+| `uploadAvatar(fileUri, userId)` | `apps/mobile/src/lib/storage/avatar.native.ts` | Uploads avatar via `expo-image-picker` result URI to `avatars/{userId}/avatar.{ext}` in Supabase Storage. Uses `FormData {uri, name, type}` pattern (Hermes-compatible — do NOT use `blob()`). `upsert: true` with stable filename prevents orphaned objects. Cache-bust via `?t=` on display URL. |
+| `friendlyAuthError(error)` | `apps/mobile/src/lib/auth/error-messages.ts` | Maps Supabase auth error codes to user-readable strings. Mobile equivalent of web `toAuthError()`. |
 
 ## Related Standards
 

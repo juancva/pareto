@@ -240,6 +240,12 @@ router.back();
 
 Use `router` from `expo-router` for imperative navigation. Never use React Navigation's `navigation` object directly.
 
+## Related Standards
+
+- **Auth flow detail:** `frontend/mobile-auth-flow` -- the 3-part pattern (getSession + onAuthStateChange + AppState) and the AuthGate component used in Blueprint's actual root layout
+- **Source layout:** `frontend/expo-app-src-layout` -- Blueprint uses `src/` directory (routes live at `src/app/`, not `app/`)
+- **Error boundaries:** `frontend/expo-router-error-boundaries` -- ErrorBoundary export pattern per layout
+
 ## Rules
 
 - **Route groups** mirror web: `(auth)` for public, `(app)` for authenticated

@@ -25,5 +25,6 @@ Editing files matching `apps/mobile/**/auth*`, `apps/mobile/**/login*`, `apps/mo
 
 ## Reference
 
+- `agent-os/standards/frontend/mobile-auth-flow.md` (3-part pattern: getSession + onAuthStateChange + AppState)
 - `agent-os/standards/frontend/expo-router-patterns.md`
 - `docs/architecture/mobile/native-auth-flow.md`

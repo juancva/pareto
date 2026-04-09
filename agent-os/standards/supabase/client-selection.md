@@ -83,6 +83,52 @@ Key differences from web:
 | `detectSessionInUrl` | true (default)                      | false (no browser URL bar)                    |
 | Token refresh        | Automatic via proxy.ts              | Automatic via AppState listener               |
 
+### Mobile client contract
+
+The mobile client in `packages/db` exports via platform resolution:
+
+```jsonc
+// packages/db/package.json
+{
+  "exports": {
+    ".": {
+      "react-native": "./src/client.native.ts",  // SecureStore singleton
+      "browser": "./src/client.web.ts",           // cookie-based, new per request
+      "default": "./src/client.web.ts"
+    },
+    "./errors": "./src/errors.ts",
+    "./types": "./src/client.ts"
+  }
+}
+```
+
+Metro picks `react-native` condition automatically. Next.js webpack picks `browser` or `default`.
+
+The native client uses a **singleton with a null-guard**:
+
+```ts
+let client: ReturnType<typeof createSupabaseClient<Database>> | null = null;
+
+export function createClient() {
+  if (client) return client;
+  // ... create and assign
+  return client;
+}
+```
+
+Singleton is safe on mobile because there is no Fluid Compute -- a single JS context runs for the app lifetime. On web, always create a new client per request.
+
+The `@blueprint/db` package uses `peerDependenciesMeta` to avoid phantom peer warnings:
+
+```jsonc
+"peerDependenciesMeta": {
+  "@supabase/ssr": { "optional": true },      // web only
+  "expo-secure-store": { "optional": true }   // mobile only
+}
+```
+
+Web apps install `@supabase/ssr`; mobile apps install `expo-secure-store`. Neither gets a warning for the missing peer.
+
 ### AppState token refresh
 
 ```ts

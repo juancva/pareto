@@ -92,6 +92,49 @@ Every package needs three files:
 export type { User, Profile } from "./user";
 ```
 
+## Config Packages with Raw TypeScript Exports
+
+`packages/config` exports `.ts` files directly without a build step:
+
+```jsonc
+// packages/config/package.json
+{
+  "exports": {
+    "./tailwind/tokens": "./tailwind/tokens.ts",   // raw TS, no dist/
+    "./typescript/base": "./typescript/base.json",
+    "./typescript/react": "./typescript/react.json"
+  }
+}
+```
+
+Consumers must have TypeScript transform capability:
+
+| Consumer | Can import raw .ts? | Notes |
+|----------|-------------------|-------|
+| Next.js (`apps/web`) | Yes | Next.js transpiles workspace packages |
+| Metro (`apps/mobile`) | Yes | Metro handles .ts natively |
+| Vite apps | Yes | Vite handles .ts natively |
+| Jest (without jest-expo or ts-jest) | No | Requires `transform` config |
+| Vitest | Yes | Handles .ts natively |
+
+If adding a new test runner that fails to import from `packages/config`, add a transform config. Do not add a build step to `packages/config` -- it would break the simplicity that makes it useful.
+
+## Stub Packages
+
+Some packages are intentionally empty stubs. A stub package:
+- Has a valid `package.json` and `README.md`
+- Contains no source code (or minimal placeholder code)
+- Exists to reserve the namespace and communicate intent
+- Documents WHY it is empty and what should go there eventually
+
+`packages/ui` is the canonical Blueprint stub example. It exists to communicate the token-sharing strategy (design tokens are shared via `packages/config`, but components are platform-specific). See ADR-0060.
+
+When creating a stub package:
+1. Write a `README.md` that clearly states it is intentional, not WIP
+2. Reference the ADR that explains the decision
+3. Document what would live here if the decision changes
+4. Add it to `pnpm-workspace.yaml` so workspace tooling sees it
+
 ## Environment Variables
 
 Each app owns its own `.env.local`:

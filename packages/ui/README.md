@@ -23,6 +23,10 @@ Web components use DOM elements (`<div>`, `<button>`, `<input>`) that do not exi
 - **Mobile:** `apps/mobile/src/components/` (react-native-reusables in `components/ui/`)
 - **Shared tokens:** `packages/config/tailwind/tokens.ts`
 
-## Future
+## Status: Intentional Stub
 
-This package is a placeholder. If a use case emerges for truly shared UI primitives (e.g., a headless component library), this is where they would go. Until then, keep components platform-specific.
+This package is an **intentional stub** -- it is not WIP or forgotten. The decision to keep it empty is recorded in ADR-0060 (`docs/decisions/0060-packages-ui-stub-vs-real.md`).
+
+The stub reserves the `@blueprint/ui` namespace for future use. If a viable cross-platform primitive layer emerges (e.g., Tamagui v2 with full RN + DOM parity, or react-native-web maturing), components would move here. Until then, keep components platform-specific and share only tokens and logic.
+
+See also: `agent-os/standards/global/monorepo-conventions.md` (Stub Packages section).

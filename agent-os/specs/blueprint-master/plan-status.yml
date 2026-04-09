@@ -1736,4 +1736,16 @@ sync:
     "21C": { external_id: "PKO-246", last_pushed_status: "shipped" }
     "21D": { external_id: "PKO-247", last_pushed_status: "shipped" }
     "21E": { external_id: "PKO-248", last_pushed_status: "shipped" }
+    # Wave 3 Phase 5: Mobile auth parity (completed 2026-04-08)
+    "5A-auth": { external_id: "PKO-249", last_pushed_status: "completed" }
+    "5B-auth": { external_id: "PKO-250", last_pushed_status: "completed" }
+    "5C-auth": { external_id: "PKO-251", last_pushed_status: "completed" }
+    "5D-auth": { external_id: "PKO-252", last_pushed_status: "completed" }
+    # Wave 3 Phase 6: Push notifications (completed 2026-04-08, tracked in blueprint-mobile plan)
+    "22-6A": { external_id: "PKO-253", last_pushed_status: "completed" }
+    "22-6B": { external_id: "PKO-254", last_pushed_status: "completed" }
+    "22-6C": { external_id: "PKO-255", last_pushed_status: "completed" }
+    "22-6D": { external_id: "PKO-256", last_pushed_status: "completed" }
+    "22-6E": { external_id: "PKO-257", last_pushed_status: "completed" }
+  last_synced: "2026-04-09T01:57:00Z"
 

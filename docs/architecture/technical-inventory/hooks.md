@@ -78,6 +78,24 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 | `useHorizontalOverflow(ref, enabled)` | utility | Client-only. `true` when `scrollWidth` exceeds `clientWidth` by more than **8px** (meaningful overflow). Subscribes via `ResizeObserver` (element + first child) and `window.resize`. Used by `Table` when `horizontalOverflowHint` is set.                                                                                                                    | `lib/hooks/use-horizontal-overflow.ts` |
 | `useTokenPreview(settings)`           | utility | Applies brand settings (`primaryColor`, `borderRadius`, `fontFamily`) to CSS custom properties for live preview. Converts hex colors to OKLCH via `culori` (`parse` + `converter("oklch")`) and derives `--primary-foreground` using a perceptual lightness threshold (0.6). Saves original values on mount, restores on unmount. Used by `BrandSettingsForm`. | `lib/hooks/use-token-preview.ts`       |
 
+## Mobile Hooks (Expo — `apps/mobile/src/`)
+
+These are React Native hooks used only in the mobile app. They are NOT in `packages/hooks` because they depend on Expo native modules.
+
+| Hook | Type | Calls / Module | Description | File |
+| ---- | ---- | -------------- | ----------- | ---- |
+| `usePushRegistration()` | side-effect | `register_push_token` RPC + `expo-notifications` | Requests push permission on mount and on `AppState` resume (24h throttle). Fetches `ExpoPushToken`, calls `register_push_token` RPC. Errors via `reportError`. Returns void. Dev Client mandatory (APNs/FCM requires native modules). | `apps/mobile/src/lib/notifications/register.ts` |
+
+## Mobile Form Primitives (`apps/mobile/src/components/forms/`)
+
+Margin-free form UI primitives for React Native. Parent composes via `flex flex-col gap-*` (standard: `frontend/component-patterns`).
+
+| Component | Description | File |
+| --------- | ----------- | ---- |
+| `FormField` | Label + input + error layout wrapper. Accepts `label`, `error`, and `children`. | `apps/mobile/src/components/forms/form-field.tsx` |
+| `FormInput` | NativeWind-styled text input with RN TextInput semantics. Forwards all TextInput props. | `apps/mobile/src/components/forms/form-input.tsx` |
+| `FormError` | Error message display. Hidden when error is falsy. | `apps/mobile/src/components/forms/form-error.tsx` |
+
 ## Related Standards
 
 - See `agent-os/standards/react-query/query-key-factory.md`
