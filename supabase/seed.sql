@@ -18,8 +18,9 @@ ON CONFLICT (slug) DO NOTHING;
 INSERT INTO app_settings (key, value, description, value_type, is_public)
 VALUES
   ('app_name',      '"Blueprint"'::jsonb,          'Application display name',  'string', true),
-  ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', true)
-ON CONFLICT (key) DO NOTHING;
+  ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', true),
+  ('alert_email',   '"juancamilovasquezardila@gmail.com"'::jsonb, 'Internal recipient for pipeline/system alerts (local dev)', 'string', false)
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description;
 
 -- ===== 3. TEST USERS =====
 -- WARNING: Direct auth.users inserts depend on Supabase internal schema.
