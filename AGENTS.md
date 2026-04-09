@@ -61,6 +61,7 @@ main (forkable) <-- squash -- dev (functional) <-- merge -- feat/*
 - Dark mode: CSS variables + `next-themes`. Use `dark:` variants.
 - Env vars web: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in **`apps/web/.env.local`**
 - Env vars mobile: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in **`apps/mobile/.env.local`**
+- **`pnpm sync-env:mobile`:** copies web Supabase URL + publishable key into `apps/mobile/.env.local` (ADR-0061)
 - Observability: `lib/observability/` only (`reportError`, `trackEvent`, `identifyUser`)
 - Components: `components/ui/` is read-only (shadcn). Custom in `components/` with named exports.
 

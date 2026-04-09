@@ -275,6 +275,11 @@ files:
     priority: medium
     status: active
     tech: [nextjs, expo, domain]
+  - path: decisions/0061-web-mobile-supabase-env-split.md
+    context: "Load when configuring Supabase env for Next.js and Expo, syncing keys between apps, or debugging mobile connectivity to local Supabase. ADR 0061: Web and Mobile Supabase Env Split With Shared Project."
+    priority: medium
+    status: active
+    tech: [nextjs, expo, supabase]
   # ── Feature Registry ────────────────────────────────────────────────────────
   - path: ../features/README.md
     context: "Load when installing a feature module, deciding what belongs in the base template, or understanding the feature registry philosophy. Entry point for all installable feature modules."

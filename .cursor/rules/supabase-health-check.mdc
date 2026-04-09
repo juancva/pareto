@@ -12,6 +12,7 @@ After creating or modifying Supabase database schema, **run the health check pro
 ## Trigger
 
 You just created or modified files that are one of:
+
 - SQL migration files (`supabase/migrations/**`)
 - Edge Functions (`supabase/functions/**`)
 - Database functions, triggers, or RLS policies (via any tool)
@@ -42,6 +43,7 @@ supabase inspect db vacuum-stats --local
 ```
 
 Also check tables without RLS via Docker psql:
+
 ```bash
 docker exec <supabase_db_container> psql -U postgres -d postgres -c "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND rowsecurity = false ORDER BY tablename;"
 ```

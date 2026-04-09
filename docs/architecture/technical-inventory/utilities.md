@@ -28,6 +28,12 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 | ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `env` (validated env object) | `lib/env.ts` | t3-env schema for all env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_OBSERVABILITY_ENABLED`, server keys). Throws at startup if required vars are missing. |
 
+## Monorepo DX scripts (repo root)
+
+| Entry point | File | Description |
+| ----------- | ---- | ----------- |
+| `pnpm sync-env:mobile` | `scripts/sync-mobile-env.mjs` | Reads `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from `apps/web/.env.local` and writes `apps/mobile/.env.local` with `EXPO_PUBLIC_*` equivalents. Run after rotating web keys. ADR-0061. |
+
 ## Routes (pathname SSoT)
 
 | Export                                                       | File            | Description                                                                                                                                                                                                                          |

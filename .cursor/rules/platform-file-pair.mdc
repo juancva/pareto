@@ -10,6 +10,7 @@ When creating a `.native.ts(x)` or `.web.ts(x)` file in `packages/` or `lib/`, e
 ## Trigger
 
 You just created or are about to create a file matching:
+
 - `packages/**/*.native.ts(x)`
 - `packages/**/*.web.ts(x)`
 - `apps/*/lib/**/*.native.ts(x)`

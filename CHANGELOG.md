@@ -12,10 +12,14 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Documentation
 
+- **ADR-0061 (web + mobile Supabase env):** `docs/decisions/0061-web-mobile-supabase-env-split.md` records the two-file env model, `pnpm sync-env:mobile`, and physical-device vs `127.0.0.1` guidance. `docs/index.yml` updated. Related updates: `docs/database/supabase-foundation.md`, `docs/operations-sop/local-setup.md`, `docs/architecture/mobile/expo-architecture.md`, `agent-os/standards/supabase/client-selection.md`, `.cursor/rules/supabase.mdc` (mobile globs), `docs/product/template-capabilities.md`, `README.md`.
+
 - **Template onboarding and Vercel:** README, SOPs, `supabase-foundation` checklist, `fork-guide`, `template-capabilities`, `app-snapshot`, `CLAUDE.md`, and `AGENTS.md` now consistently use **`apps/web/.env.local`** and **`apps/mobile/.env.local`**. Replaced the README "Deploy with Vercel" one-click link (it targeted Vercel's minimal Next.js + Supabase example, not this monorepo) with a Root Directory + Install Command table. Extended `docs/operations-sop/deployment.md` with a **Vercel (monorepo)** section. `agent-os/standards/supabase/env-variables.md` and `index.yml` entry describe per-app env file locations.
 - **`agent-os/standards/index.yml`:** Reconciled with all `*.md` files under `agent-os/standards/` (182 entries). Removed four stale index keys whose files no longer exist (`global/agent-model-selection`, `global/test-scripts`, `global/test-file-conventions`, `supabase/vitest-config`) and one duplicate `frontend/expo-dev-client-vs-go` block.
 
 ### Added
+
+- **`pnpm sync-env:mobile`:** `scripts/sync-mobile-env.mjs` copies `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from `apps/web/.env.local` into `apps/mobile/.env.local` as `EXPO_PUBLIC_*`.
 
 - **Mobile unit tests + Maestro E2E (Wave 3 Phase 8B/C):** Jest + RNTL infrastructure (`jest-expo/ios` preset, `__mocks__/` centralized per module, `jest.setup.ts` + `jest.setup.matchers.ts` split). 36 tests across 7 suites: auth screens (login, sign-up, forgot-password, OAuth PKCE), account/profile, notifications (register + bell). Coverage: double-submit prevention, network rejection, PKCE edge cases (browser throw, missing code param), push registration permission-denied path. 4 Maestro E2E YAML flows (`login`, `signup`, `account-update`, `logout`) with `runFlow:` DRY reuse. Nightly CI workflow (`.github/workflows/mobile-e2e.yml`) with `supabase db reset`, seed env var injection, and `maestro test apps/mobile/e2e/`. Turborepo `@blueprint/mobile#test` override with `dependsOn: ["^build"]` for build cache. Docs: migration playbook Phase 8B/C section, `testing-strategy.md` Mobile Testing expansion (P0/P1/P2 tier table, gotchas, Maestro conventions), `apps/mobile/__tests__/README.md` contributor guide.
 

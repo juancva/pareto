@@ -46,33 +46,11 @@ If the file has no directive (or `"use server"`) → use `@/lib/supabase/server`
 
 ## Mobile Client
 
-On React Native (Expo), the Supabase client uses `@supabase/supabase-js` with `expo-secure-store` for secure token storage.
+On React Native (Expo), import `createClient` from **`@blueprint/db`**. Metro resolves `packages/db/src/client.native.ts`: it uses `@supabase/supabase-js` with an **expo-secure-store adapter** and a **singleton** (safe on mobile; never do this on Next.js server).
 
-```ts
-// packages/db/client.native.ts
-import { createClient } from "@supabase/supabase-js";
-import * as SecureStore from "expo-secure-store";
-import { env } from "@/env";
+Env vars are read from **`process.env`** inside the package (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). The mobile app validates them at startup in `apps/mobile/src/lib/env.ts` (Zod). Do not use `@/env` inside `packages/db` (no Next.js alias there).
 
-const supabase = createClient(
-  env.EXPO_PUBLIC_SUPABASE_URL,
-  env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  {
-    auth: {
-      storage: {
-        getItem: SecureStore.getItemAsync,
-        setItem: SecureStore.setItemAsync,
-        removeItem: SecureStore.deleteItemAsync,
-      },
-      autoRefreshToken: true,
-      persistSession: true,
-      detectSessionInUrl: false, // no URL-based auth on mobile
-    },
-  },
-);
-
-export { supabase };
-```
+Canonical implementation: `packages/db/src/client.native.ts` (export `createClient()`, not a module-level client).
 
 Key differences from web:
 

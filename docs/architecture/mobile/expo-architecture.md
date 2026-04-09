@@ -116,5 +116,16 @@ Defined in `eas.json`. These are stubs — no real Expo account is configured fo
 | Routing | Next.js App Router file conventions | Expo Router file conventions |
 | Styling engine | Tailwind CSS v4 | NativeWind (Tailwind CSS v3) |
 
+## Environment variables (shared Supabase project)
+
+Web and mobile use **the same Supabase project URL and publishable (anon) key**, stored in **separate** files because Next.js and Expo each load env from their app directory:
+
+- `apps/web/.env.local` → `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `apps/mobile/.env.local` → `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+After updating web keys, run **`pnpm sync-env:mobile`** at the repo root to rewrite the mobile file from web (see `scripts/sync-mobile-env.mjs`).
+
+**Local API on a physical device:** `http://127.0.0.1:54321` does not reach the host from a phone. Use the computer’s **LAN IP** in both env files for device testing, or use hosted Supabase. Simulators on the same machine can keep `127.0.0.1`.
+
 ❌ Never import `next/headers`, `next/cookies`, or `"use server"` in `apps/mobile/` or `packages/`.
 ❌ Never use `localStorage` — use expo-secure-store via `@blueprint/db`.

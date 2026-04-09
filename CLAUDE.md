@@ -74,7 +74,7 @@ eas build --platform android --profile preview  # Internal Android build
 eas update --channel preview --message "msg"    # OTA update
 ```
 
-Env vars for mobile use `EXPO_PUBLIC_*` prefix (not `NEXT_PUBLIC_*`). Each app has its own `.env.local`.
+Env vars for mobile use `EXPO_PUBLIC_*` prefix (not `NEXT_PUBLIC_*`). Each app has its own `.env.local`. After changing `apps/web/.env.local`, run **`pnpm sync-env:mobile`** to rewrite `apps/mobile/.env.local` from the web file (ADR-0061). Physical devices need the host LAN IP (not `127.0.0.1`) to reach local Supabase; see `docs/database/supabase-foundation.md` §12.
 
 **Mobile runtime:** No fixed default; choose by need. Expo Go for UI/layout iteration (zero setup). Dev Client when native modules are involved (RevenueCat, push, secure-store). Start with Go, switch when needed. Standard: `agent-os/standards/frontend/expo-dev-client-vs-go.md`.
 

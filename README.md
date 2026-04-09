@@ -179,8 +179,11 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
    cp .env.local.example apps/web/.env.local
    pnpm supabase:status   # Copy API URL, anon key, and service_role into apps/web/.env.local
 
-   cp apps/mobile/.env.example apps/mobile/.env.local
-   # Same Supabase URL + anon (publishable) key as web, under EXPO_PUBLIC_* names
+   pnpm sync-env:mobile
+   # Writes apps/mobile/.env.local from apps/web/.env.local (same URL + publishable key, EXPO_PUBLIC_* names).
+   # Or copy apps/mobile/.env.example to apps/mobile/.env.local and paste manually.
+
+   Physical phones cannot reach the host at 127.0.0.1; use your machine LAN IP in both env files for device testing, or a hosted Supabase project. Simulators on the same computer can use 127.0.0.1.
    ```
 
    `pnpm dev:start` copies `.env.local.example` to `apps/web/.env.local` if missing. Root `.env.example` is the full variable catalog (web + mobile + optional integrations).

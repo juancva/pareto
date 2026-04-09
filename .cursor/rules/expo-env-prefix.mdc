@@ -10,6 +10,7 @@ When editing files in `apps/mobile/**`, environment variables must use `EXPO_PUB
 ## Check
 
 Flag if any of these appear in `apps/mobile/**`:
+
 - `process.env.NEXT_PUBLIC_*` (wrong prefix for Expo)
 - `import.meta.env.*` (Vite syntax, not Expo)
 
@@ -17,12 +18,12 @@ Correct prefix: `process.env.EXPO_PUBLIC_*`
 
 ## Mapping
 
-| Web (apps/web) | Mobile (apps/mobile) |
-|----------------|---------------------|
-| `NEXT_PUBLIC_SUPABASE_URL` | `EXPO_PUBLIC_SUPABASE_URL` |
+| Web (apps/web)                         | Mobile (apps/mobile)                   |
+| -------------------------------------- | -------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | `EXPO_PUBLIC_SUPABASE_URL`             |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
-| `NEXT_PUBLIC_POSTHOG_KEY` | `EXPO_PUBLIC_POSTHOG_KEY` |
-| `NEXT_PUBLIC_POSTHOG_HOST` | `EXPO_PUBLIC_POSTHOG_HOST` |
+| `NEXT_PUBLIC_POSTHOG_KEY`              | `EXPO_PUBLIC_POSTHOG_KEY`              |
+| `NEXT_PUBLIC_POSTHOG_HOST`             | `EXPO_PUBLIC_POSTHOG_HOST`             |
 
 ## Why
 

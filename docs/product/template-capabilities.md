@@ -297,8 +297,9 @@ Tests that run, not just a framework installed.
 One command to start, many scripts to manage.
 
 - **`pnpm dev:start`:** one command that checks Docker, starts Supabase, frees port 3000, and launches the dev server
-- **28 pnpm scripts:** `dev`, `dev:start`, `dev:mobile`, `dev:all`, `build`, `start`, `lint`, `supabase:start`, `supabase:stop`, `supabase:status`, `supabase:reset`, `supabase:migration:new`, `supabase:migration:up`, `supabase:db:diff`, `supabase:db:push`, `supabase:db:lint`, `supabase:gen:types`, `test:unit`, `test:unit:watch`, `test:unit:coverage`, `test:critical`, `test:pr`, `test:ci`, `test:all`, `prepare`, and others
-- **Tiered test scripts:** `test:critical` (P0 auth — deploy gate), `test:pr` (all unit — pre-PR), `test:ci` (auth + rpcs + logging — CI gate), `test:all` (full suite). Naming follows agent-os standard `global/test-scripts`.
+- **`pnpm sync-env:mobile`:** regenerates `apps/mobile/.env.local` from `apps/web/.env.local` (`NEXT_PUBLIC_SUPABASE_*` → `EXPO_PUBLIC_*`) so rotating web keys does not leave mobile stale. Script: `scripts/sync-mobile-env.mjs`.
+- **29 root pnpm scripts:** includes `dev`, `dev:start`, `dev:mobile`, `dev:all`, `sync-env:mobile`, `build`, `start`, `lint`, `test`, `test:critical`, `test:pr`, `test:ci`, `test:all`, `typecheck:mobile`, `test:mobile`, Supabase CLI wrappers, `supabase:gen:types`, `prepare`. Full list: root `package.json`.
+- **Tiered test scripts:** `test:critical` (P0 auth — deploy gate), `test:pr` (all unit — pre-PR), `test:ci` (auth + rpcs + logging — CI gate), `test:all` (full suite). Names and gates are documented in `CLAUDE.md` and root `package.json`.
 - **`prepare` hook:** runs `husky` on `pnpm install` — pre-commit hooks activate for all developers without manual setup.
 - **Test user seeding:** `admin@test.com` (admin/owner) and `member@test.com` (standard/member) auto-seeded on `supabase:reset`. Idempotent, data-preserving
 - **Data-preserving restarts:** `pnpm dev:start` preserves existing local data (no implicit reset)
@@ -306,7 +307,7 @@ One command to start, many scripts to manage.
 - **`proxy.ts` session pattern:** Next.js 16 pattern (replaces `middleware.ts`), refreshes session via `getClaims()` (JWT-only, no network call)
 - **Type generation:** `pnpm supabase:gen:types` generates TypeScript types from local schema
 - **squash-to-main workflow:** `scripts/squash-to-main.sh` automates migration squash + merge
-- Files: `scripts/`, `package.json`, `proxy.ts`, `supabase/seed.sql`
+- Files: `scripts/`, `scripts/sync-mobile-env.mjs`, `package.json`, `proxy.ts`, `supabase/seed.sql`
 
 ## 14. Documentation System (DAC)
 
@@ -314,7 +315,7 @@ Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **60 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
+- **62 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation
@@ -326,7 +327,7 @@ Documentation-as-Context designed for AI consumption.
 
 Cross-project conventions that enforce consistency.
 
-- **167 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
+- **182 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
   - **database (20):** audit fields, naming, migrations, soft deletes, primary keys, function security, triggers, pagination, validation
   - **frontend (53):** accessibility, async UI states, forms, responsive design, SEO, state management, component patterns, dark mode, design-first workflow, route protection patterns, content-area-layout, modal-sheet-drawer-patterns, overlay consistency, UI text capitalization, horizontal overflow prevention, admin-ui-patterns, data-table interactivity, touch targets, Expo/React Native patterns, navigation patterns, marketing-layout-rhythm, tailwind-v4-container
   - **global (56):** code quality, testing strategy, git workflow, error handling, logging, security, deployment, documentation structure, user state verification, cross-platform development, platform package rules, monorepo/RN standards, worktree safety
