@@ -288,6 +288,9 @@ Tests that run, not just a framework installed.
 - **Progressive testing strategy (ADR-0019):** P0 (unit, auth/payments) in Phase 1, P1 (integration) in Phase 2, P2 (E2E with Playwright) in Phase 3
 - **`server-only` mock shim** (`tests/__mocks__/server-only.ts`): stub that satisfies Next.js `import 'server-only'` in jsdom, enabling unit tests for server utilities without a full Next.js runtime. `passWithNoTests: true` set so empty suites never fail (safe for forks that haven't added tests yet).
 - Files: `tests/unit/`, `tests/__mocks__/`, `vitest.config.ts`
+- **Mobile: Jest + RNTL** (`jest-expo/ios` preset, `setupFiles`/`setupFilesAfterEnv` split, `__mocks__/` centralized): 36 tests / 7 suites covering auth screens (login, sign-up, forgot-password, OAuth PKCE), account profile, push notification registration and bell. Patterns: double-submit prevention, network rejection, PKCE edge cases. `__resetStore()` sentinel in `expo-secure-store` mock prevents inter-test state leaks.
+- **Mobile: Maestro E2E flows** (4 YAML files in `apps/mobile/e2e/`): `login`, `signup` (`${random}` unique email), `account-update`, `logout`. DRY `runFlow: login.yaml` reuse. Nightly CI workflow with `supabase db reset` + seed env var injection + `maestro test apps/mobile/e2e/`.
+- Files: `apps/mobile/__tests__/`, `apps/mobile/__mocks__/`, `apps/mobile/jest.config.js`, `apps/mobile/e2e/`, `.github/workflows/mobile-e2e.yml`
 
 ## 13. Developer Experience
 
