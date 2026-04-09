@@ -42,8 +42,30 @@ export default function UpdatePasswordScreen() {
     const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") setIsRecoverySession(true);
     });
+
+    // Race fix: if Supabase already processed the deep link before this screen
+    // mounted, the PASSWORD_RECOVERY event is gone. Any active session at mount
+    // time IS the recovery session (the user arrived via the reset email).
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) setIsRecoverySession(true);
+    });
+
+    // Fallback: if neither the event nor a session appears within 5 s, the
+    // link is expired or was already used.
+    const fallbackTimer = setTimeout(() => {
+      setIsRecoverySession((prev) => {
+        if (!prev) {
+          setFormError(
+            "This recovery link is no longer valid. Please request a new password reset."
+          );
+        }
+        return prev;
+      });
+    }, 5000);
+
     return () => {
       subscription.subscription.unsubscribe();
+      clearTimeout(fallbackTimer);
     };
   }, []);
 
@@ -71,6 +93,13 @@ export default function UpdatePasswordScreen() {
         setFormError(friendlyAuthError(error.message));
         reportError(error, { scope: "update-password" });
         return;
+      }
+      // S8: invalidate other active sessions after password change (security best
+      // practice). Failure is non-blocking — the local session is already valid.
+      try {
+        await supabase.auth.signOut({ scope: "others" });
+      } catch {
+        // non-blocking
       }
       trackEvent("auth_password_updated");
       router.replace("/(app)");

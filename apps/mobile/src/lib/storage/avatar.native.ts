@@ -75,7 +75,12 @@ export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickRes
     }
 
     const ext = extFor(mime);
-    const filename = `avatar-${Date.now()}.${ext}`;
+    // S6: stable filename per user so each user has at most one object per
+    // extension in the bucket (no orphan growth). `upsert: true` overwrites
+    // the existing object in-place. The consumer (account.tsx) bumps an
+    // `avatarVersion` key after save to force expo-image to re-fetch from CDN
+    // without persisting a cache-buster query string to the database.
+    const filename = `avatar.${ext}`;
     const path = `${userId}/${filename}`;
 
     // FormData upload: Supabase Storage accepts a React Native file blob via
@@ -92,7 +97,7 @@ export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickRes
       .from(BUCKET)
       .upload(path, formFile, {
         contentType: mime,
-        upsert: false,
+        upsert: true,
       });
 
     if (uploadError) {

@@ -68,7 +68,18 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<OAuthRes
 
     const parsed = Linking.parse(result.url);
     const params = (parsed.queryParams ?? {}) as Record<string, string | undefined>;
-    const code = params.code;
+    // S3: some providers (GitHub) return the code in the URL fragment (#code=…)
+    // rather than the query string. Extract from both locations.
+    const fragmentParams = (() => {
+      const hash = result.url.match(/#(.*)/)?.[1] ?? "";
+      const out: Record<string, string> = {};
+      for (const pair of hash.split("&")) {
+        const [k, v] = pair.split("=");
+        if (k && v !== undefined) out[decodeURIComponent(k)] = decodeURIComponent(v);
+      }
+      return out;
+    })();
+    const code = params.code ?? fragmentParams.code;
 
     if (!code) {
       return { ok: false, error: "Sign-in failed." };

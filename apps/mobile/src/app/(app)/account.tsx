@@ -35,6 +35,9 @@ export default function AccountScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [avatarPending, setAvatarPending] = useState(false);
+  // S6: bumped after each successful avatar save to force expo-image to
+  // re-fetch from CDN even though the stable URL hasn't changed.
+  const [avatarVersion, setAvatarVersion] = useState(0);
 
   // Guard: don't overwrite in-progress edits when the profile query refetches.
   const isEditingRef = useRef(false);
@@ -76,10 +79,16 @@ export default function AccountScreen() {
         if (!result.cancelled) setFormError(result.error);
         return;
       }
-      // mutate persists the URL; invalidation causes useProfile to refetch,
-      // so profile.avatarUrl will update automatically — no local override needed.
-      await updateProfile.mutateAsync({ avatarUrl: result.url });
-      trackEvent("avatar_updated");
+      // S5: wrap profile save separately so an upload success + save failure
+      // surfaces a clear, actionable error instead of a generic catch message.
+      try {
+        await updateProfile.mutateAsync({ avatarUrl: result.url });
+        trackEvent("avatar_updated");
+        setAvatarVersion((v) => v + 1);
+      } catch (saveErr) {
+        setFormError("Image uploaded but could not save profile. Please try again.");
+        reportError(saveErr, { scope: "account-avatar-save" });
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not update avatar.";
       setFormError(message);
@@ -134,9 +143,11 @@ export default function AccountScreen() {
               <View className="h-24 w-24 overflow-hidden rounded-full bg-muted">
                 {profile?.avatarUrl ? (
                   <Image
+                    key={avatarVersion}
                     source={{ uri: profile.avatarUrl }}
                     style={{ width: 96, height: 96 }}
                     contentFit="cover"
+                    cachePolicy="none"
                   />
                 ) : (
                   <View className="h-full w-full items-center justify-center">
