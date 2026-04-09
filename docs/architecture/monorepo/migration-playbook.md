@@ -462,6 +462,51 @@ npx expo export --platform ios         # Metro bundles successfully
 ls src/components/ui/                  # 9 component files present
 ```
 
+## Phase 5: Native Auth (~60 min)
+
+Replaces placeholder auth screens with production email/password + OAuth flows and real profile management. Reuses shared `@blueprint/db`, `@blueprint/validators`, and `@blueprint/hooks` contracts unchanged.
+
+### What ships
+
+1. **Email/password forms** via plain `useState` + `schema.safeParse()` from `@blueprint/validators` (loginSchema, signUpSchema, forgotPasswordSchema, updatePasswordSchema). No `react-hook-form` (avoided to skip an extra dep).
+2. **Form primitives** (`src/components/forms/`): `FormField`, `FormInput`, `FormError`. Margin-free; parent composes via `flex flex-col gap-*`.
+3. **OAuth PKCE (Apple + GitHub)** via `expo-crypto` (S256 code challenge) + `expo-web-browser` (`openAuthSessionAsync`). State generated locally, validated on return, code exchanged via `supabase.auth.exchangeCodeForSession`. Never logs tokens, code, or verifier.
+4. **Profile management** (`(app)/account.tsx`): real form backed by `useProfile` + `useUpdateProfile` from `@blueprint/hooks`. Same `get_my_profile` / `update_my_profile` RPCs the web app uses.
+5. **Avatar upload** (`src/lib/storage/avatar.native.ts`): `expo-image-picker` -> Supabase Storage `avatars` bucket at `{userId}/avatar.{ext}`. RLS shipped in earlier migrations.
+6. **Observability shim** (`src/lib/observability/index.ts`): console-backed `reportError` + `trackEvent`. Phase 6 swaps for `posthog-react-native` without touching callers.
+
+### Deps added
+
+```bash
+npx expo install expo-crypto expo-image-picker
+```
+
+### Deep links
+
+Scheme `blueprint://` already declared in `app.json`. Password reset uses `Linking.createURL("/update-password")`, OAuth callback uses `Linking.createURL("/auth/callback")`. A `(auth)/auth/callback.tsx` route exists as a cold-start fallback.
+
+### Phase 5 gotchas
+
+1. **`react-hook-form` not installed:** Plain `useState` + Zod `safeParse` is simpler and avoids an extra dep. Only adopt RHF if forms grow past 5-6 fields with complex conditional logic.
+2. **No colocated tests:** Jest + RNTL setup was deferred (React 19 peer risk with `jest-expo` in SDK 55). Blocker documented in `apps/mobile/jest.config.js.TODO.md`. Validators + hooks still covered by Vitest; auth screens are uncovered until follow-up.
+3. **OAuth state generation:** `expo-crypto.getRandomBytes(16)` is sufficient for CSRF state. The `verifier` is 32 bytes base64url-encoded.
+4. **Avatar cache busting:** Supabase public URLs are permanently cached by CDN. Append `?t=${Date.now()}` so the new image shows immediately after upload.
+5. **Next.js validator false positives:** The PostToolUse hook flags "use client" directive suggestions on `app/**/*.tsx`. Ignore for Expo; React Native has no RSC boundary.
+6. **AppState refresh:** Already wired in `src/lib/auth-context.tsx` from Wave 2. No additional work needed in Phase 5.
+
+### Verification
+
+```bash
+pnpm --filter @blueprint/mobile typecheck   # 0 errors
+pnpm --filter @blueprint/mobile lint        # 0 warnings
+pnpm --filter @blueprint/validators test    # 56 passing
+pnpm lint                                   # web + mobile turbo lint
+```
+
+### findmyhome scope mapping
+
+9. **Phase 5 (Native Auth):** No provider-specific config beyond renaming scheme (`findmyhome://`) in `app.json` and redirect URLs. OAuth providers (Apple, GitHub) must be enabled in the findmyhome Supabase project and redirect URLs registered as `findmyhome://auth/callback`. The `avatars` bucket must exist with the same RLS policies.
+
 ## Scope mapping for findmyhome
 
 Replace `@blueprint/*` with `@findmyhome/*` (or `@pko/*` for shared scope).
