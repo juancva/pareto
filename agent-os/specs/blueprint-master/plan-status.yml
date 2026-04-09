@@ -1748,12 +1748,8 @@ sync:
     "22-6D": { external_id: "PKO-256", last_pushed_status: "shipped" }
     "22-6E": { external_id: "PKO-257", last_pushed_status: "shipped" }
     # Wave 3 Phase 8B/C: Mobile unit tests + Maestro E2E (shipped 2026-04-09)
-    "8B-infra": { last_pushed_status: "shipped" }
-    "8B-mocks": { last_pushed_status: "shipped" }
-    "8B-auth-tests": { last_pushed_status: "shipped" }
-    "8B-notif-tests": { last_pushed_status: "shipped" }
-    "8C-e2e": { last_pushed_status: "shipped" }
-    "8C-ci": { last_pushed_status: "shipped" }
-    "8C-docs": { last_pushed_status: "shipped" }
+    "8B-infra": { external_id: "PKO-258", last_pushed_status: "shipped" }
+    "8B-auth-tests": { external_id: "PKO-259", last_pushed_status: "shipped" }
+    "8C-e2e": { external_id: "PKO-260", last_pushed_status: "shipped" }
   last_synced: "2026-04-09T18:00:00Z"
 
