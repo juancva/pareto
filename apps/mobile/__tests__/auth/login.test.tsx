@@ -81,7 +81,9 @@ describe("LoginScreen", () => {
   });
 
   it("disables button during auth call (prevents double-submit)", async () => {
-    let resolveSignIn: (value: unknown) => void;
+    let resolveSignIn: (value: unknown) => void = () => {
+      throw new Error("resolveSignIn was never assigned: mockSignIn was not called");
+    };
     mockSignIn.mockImplementationOnce(
       () => new Promise((resolve) => { resolveSignIn = resolve; })
     );
