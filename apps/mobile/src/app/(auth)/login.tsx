@@ -17,6 +17,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { signInWithOAuth, type OAuthProvider } from "@/lib/auth/oauth";
 import { reportError, trackEvent } from "@/lib/observability";
 
 const supabase = createClient();
@@ -30,6 +31,19 @@ export default function LoginScreen() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
+  const [oauthPending, setOauthPending] = useState<OAuthProvider | null>(null);
+
+  const handleOAuth = async (provider: OAuthProvider) => {
+    setFormError(null);
+    setOauthPending(provider);
+    const result = await signInWithOAuth(provider);
+    setOauthPending(null);
+    if (result.ok) {
+      router.replace("/(app)");
+    } else if (!result.cancelled) {
+      setFormError(result.error);
+    }
+  };
 
   const handleSubmit = async () => {
     setFormError(null);
@@ -107,11 +121,43 @@ export default function LoginScreen() {
 
               <FormError message={formError} />
 
-              <Button onPress={handleSubmit} disabled={isPending}>
+              <Button onPress={handleSubmit} disabled={isPending || !!oauthPending}>
                 {isPending ? (
                   <ActivityIndicator />
                 ) : (
                   <Text className="text-primary-foreground">Sign in</Text>
+                )}
+              </Button>
+            </View>
+
+            <View className="flex flex-col gap-3">
+              <View className="flex flex-row items-center gap-3">
+                <View className="h-px flex-1 bg-border" />
+                <Text className="text-xs text-muted-foreground">OR</Text>
+                <View className="h-px flex-1 bg-border" />
+              </View>
+
+              <Button
+                variant="outline"
+                onPress={() => handleOAuth("apple")}
+                disabled={isPending || !!oauthPending}
+              >
+                {oauthPending === "apple" ? (
+                  <ActivityIndicator />
+                ) : (
+                  <Text>Continue with Apple</Text>
+                )}
+              </Button>
+
+              <Button
+                variant="outline"
+                onPress={() => handleOAuth("github")}
+                disabled={isPending || !!oauthPending}
+              >
+                {oauthPending === "github" ? (
+                  <ActivityIndicator />
+                ) : (
+                  <Text>Continue with GitHub</Text>
                 )}
               </Button>
             </View>
