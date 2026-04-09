@@ -352,6 +352,21 @@ files:
     priority: high
     status: active
     tech: [expo]
+  - path: architecture/mobile/native-auth-flow.md
+    context: "Load when implementing or debugging mobile auth. Covers the 3-part pattern (getSession + onAuthStateChange + AppState), expo-secure-store persistence, and PKCE OAuth via expo-web-browser."
+    priority: high
+    status: active
+    tech: [expo, supabase]
+  - path: architecture/mobile/eas-build-strategy.md
+    context: "Load when configuring EAS builds, dev client vs Expo Go, or setting up CI/CD for mobile. Covers build profiles, channels, and OTA updates."
+    priority: medium
+    status: active
+    tech: [expo]
+  - path: architecture/mobile/expo-router-structure.md
+    context: "Load when adding routes, route groups, or layouts in apps/mobile. Covers the (app)/(auth) group split, +not-found, and ErrorBoundary conventions."
+    priority: medium
+    status: active
+    tech: [expo]
   - path: architecture/patterns/observability-architecture.md
     context: "Load when working on error tracking, analytics, feature flags, or PostHog integration."
     priority: medium
