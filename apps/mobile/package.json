@@ -10,7 +10,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "echo 'no mobile tests yet' && exit 0"
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:ci": "jest --ci --coverage"
   },
   "dependencies": {
     "@blueprint/config": "workspace:*",
@@ -60,8 +62,13 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^13.3.3",
+    "@types/jest": "^30.0.0",
     "@types/react": "~19.2.2",
+    "@types/react-test-renderer": "^19.1.0",
     "eslint-config-expo": "~55.0.0",
+    "jest-expo": "^55.0.15",
+    "react-test-renderer": "^19.2.5",
     "typescript": "~5.9.2"
   }
 }
