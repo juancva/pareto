@@ -68,7 +68,7 @@
     "@types/react-test-renderer": "^19.1.0",
     "eslint-config-expo": "~55.0.0",
     "jest-expo": "^55.0.15",
-    "react-test-renderer": "^19.2.5",
+    "react-test-renderer": "^19.2.0",
     "typescript": "~5.9.2"
   }
 }

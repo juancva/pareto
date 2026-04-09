@@ -1,7 +1,6 @@
-import "@testing-library/react-native/extend-expect";
-
 // Centralized mocks for native modules and workspace packages.
 // Individual mock implementations live in __mocks__/ (auto-resolved by Jest).
+// Note: extend-expect is loaded via jest.config.js setupFilesAfterEnv.
 jest.mock("@blueprint/db");
 jest.mock("expo-secure-store");
 jest.mock("expo-notifications");
