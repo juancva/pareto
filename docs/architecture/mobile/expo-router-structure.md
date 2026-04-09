@@ -12,22 +12,24 @@ Expo Router uses file-based routing similar to Next.js App Router. The native ap
 ## Route Groups
 
 ```
-apps/mobile/app/
-  _layout.tsx          # Root layout (auth provider, theme, fonts)
+apps/mobile/src/app/
+  _layout.tsx          # Root layout (auth provider, theme, fonts, ErrorBoundary export)
+  +not-found.tsx       # Catch-all for unmatched routes
   (auth)/
     _layout.tsx        # Stack navigator, no header
     login.tsx
     sign-up.tsx
+    sign-up-success.tsx
     forgot-password.tsx
+    update-password.tsx
   (app)/
-    _layout.tsx        # Tab navigator (replaces web sidebar)
-    portal/
-      dashboard.tsx
-      account.tsx
-    admin/
-      users.tsx
-      settings.tsx
+    _layout.tsx        # Tab navigator, ErrorBoundary export
+    index.tsx          # Home / dashboard
+    account.tsx
+    notifications.tsx
 ```
+
+The current scaffold uses a flat structure inside `(app)/` (no nested `portal/` or `admin/` subtrees). Forkers can add nested groups per their own IA needs.
 
 ## Key Differences from Web
 
