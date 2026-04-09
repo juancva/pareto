@@ -494,6 +494,24 @@ Scheme `blueprint://` already declared in `app.json`. Password reset uses `Linki
 5. **Next.js validator false positives:** The PostToolUse hook flags "use client" directive suggestions on `app/**/*.tsx`. Ignore for Expo; React Native has no RSC boundary.
 6. **AppState refresh:** Already wired in `src/lib/auth-context.tsx` from Wave 2. No additional work needed in Phase 5.
 
+### Phase 5 critical gotchas (iter-1 + iter-2 fixes)
+
+These were caught during two review iterations after Phase 5 shipped and are mandatory knowledge for any fork.
+
+7. **Do NOT generate the PKCE verifier manually.** An early draft called `expo-crypto.getRandomBytes(32)` and did a manual base64url encode for the OAuth `code_verifier`. This is wrong: `supabase-js` owns the PKCE verifier internally when you call `supabase.auth.signInWithOAuth({ ... })`. The correct pattern is to call `signInWithOAuth` to get the `url` and let the SDK manage the verifier; you only need to supply a `codeChallenge` and `codeChallengeMethod: 'S256'` if you are using a completely custom OAuth flow (not using the Supabase JS SDK). For Blueprint's flow, do not pass `codeVerifier` to `exchangeCodeForSession`; the SDK retrieves it from the session store.
+
+8. **PASSWORD_RECOVERY event race guard.** When the app deep-links back from a password-reset email, the `onAuthStateChange` listener may fire `PASSWORD_RECOVERY` before `getSession()` completes in `AuthProvider`. Without a mount-time guard, users land on `update-password` but the session is momentarily null, causing a premature redirect to login. Fix: in `update-password.tsx`, call `supabase.auth.getSession()` on mount and check for `session.user` before relying on `onAuthStateChange`. Only redirect when both are confirmed absent.
+
+9. **Hermes does not support `blob()` on `fetch` responses.** The avatar upload originally used `const blob = await (await fetch(fileUri)).blob()`. This crashes on Android with Hermes JS engine. Use the `FormData` pattern instead: `formData.append('file', { uri: fileUri, name: 'avatar.jpg', type: 'image/jpeg' } as any)`. React Native's `fetch` understands this object shape and converts it correctly. The `as any` cast is required because TypeScript's `FormData.append` expects a `Blob`, but React Native's runtime accepts the `{uri, name, type}` object.
+
+10. **OAuth code may arrive in the URL fragment for some providers (GitHub).** After `openAuthSessionAsync` resolves, parse both `result.url` query params and fragment. GitHub's OAuth PKCE callback may put `code` in the hash fragment depending on the registered redirect URI and Supabase project settings. Safe pattern: parse with `new URL(result.url)`, then check `searchParams.get('code') ?? new URLSearchParams(url.hash.slice(1)).get('code')`.
+
+11. **Stable avatar filename prevents RLS path-ownership drift.** The original upload used a timestamp filename (`{userId}/avatar-${Date.now()}.jpg`). RLS policies on `storage.objects` use `(storage.foldername(name))[1]` to check ownership. A new filename on every upload leaves orphaned objects that the user technically still owns but that accumulate. Use a stable filename (`{userId}/avatar.jpg`) and pass `upsert: true` to the Storage upload. The cache-bust is handled by appending `?t=${Date.now()}` to the display URL, not by changing the file path.
+
+12. **Invalidate other sessions after password change.** Calling `supabase.auth.updateUser({ password })` changes the password but does not revoke other active sessions (JWTs are stateless). Call `supabase.auth.signOut({ scope: 'others' })` immediately after a successful password change to kick all other devices. Wrap both calls in separate try/catch so a signOut failure does not mask a successful password update.
+
+13. **Separate try/catch for avatar upload vs. profile save.** An early version wrapped the image-picker result, the Storage upload, and the profile `update_my_profile` RPC call in a single try/catch. A Storage 413 (file too large) would then suppress the profile name save. Split into two independent try/catch blocks: one for `uploadAvatar()` (avatar-specific error toast on failure, non-blocking) and one for `updateProfile()` (profile error toast). This way the user can save their name even if avatar upload fails.
+
 ### Verification
 
 ```bash
@@ -506,6 +524,12 @@ pnpm lint                                   # web + mobile turbo lint
 ### findmyhome scope mapping
 
 9. **Phase 5 (Native Auth):** No provider-specific config beyond renaming scheme (`findmyhome://`) in `app.json` and redirect URLs. OAuth providers (Apple, GitHub) must be enabled in the findmyhome Supabase project and redirect URLs registered as `findmyhome://auth/callback`. The `avatars` bucket must exist with the same RLS policies.
+
+**findmyhome substitution points for Phase 5:**
+- `avatars` bucket name: Blueprint uses `avatars`. Confirm findmyhome Supabase project uses the same name; if renamed, update `src/lib/storage/avatar.native.ts` bucket reference.
+- Profile hooks: Blueprint uses `useProfile` + `useUpdateProfile` from `@blueprint/hooks` backed by `get_my_profile` / `update_my_profile` RPCs. findmyhome may use different hook names or a different profile RPC shape. Verify before wiring `(app)/account.tsx`.
+- Avatar stable filename path: Blueprint stores at `{userId}/avatar.{ext}`. findmyhome RLS `storage.objects` policies must allow the same path pattern. Check the `foldername` expression in both projects' RLS INSERT/UPDATE policies.
+- `friendlyAuthError` map (`src/lib/auth/error-messages.ts`): error codes are Supabase-generic, but any custom auth error messages may differ per project. Review and adapt.
 
 ## Scope mapping for findmyhome
 
