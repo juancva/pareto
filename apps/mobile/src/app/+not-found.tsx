@@ -19,7 +19,7 @@ export default function NotFoundScreen() {
         <Text className="mb-6 text-center text-base text-muted-foreground">
           The page you were looking for could not be found.
         </Text>
-        <Link href="/(app)" className="text-base font-medium text-primary">
+        <Link href="/" className="text-base font-medium text-primary">
           Go to home screen
         </Link>
       </View>
