@@ -74,6 +74,12 @@ echo "=== Step 2: Cleaning blueprint-specific content ==="
 # Clear files that should exist but be empty in new projects
 : > "$TARGET_DIR/MEMORY.md"
 
+# Rename CLAUDE.md.template to CLAUDE.md (Blueprint's CLAUDE.md is excluded)
+if [[ -f "$TARGET_DIR/CLAUDE.md.template" ]]; then
+  mv "$TARGET_DIR/CLAUDE.md.template" "$TARGET_DIR/CLAUDE.md"
+  echo "Created CLAUDE.md from template."
+fi
+
 # Remove dogfood-output if it survived (belt and suspenders)
 rm -rf "$TARGET_DIR/dogfood-output"
 
@@ -260,8 +266,8 @@ echo "  supabase db reset"
 echo "  pnpm dev"
 echo ""
 echo "Then customize:"
-echo "  1. CLAUDE.md (project identity, stack description)"
-echo "  2. agent-os/product/ (mission, roadmap, tech-stack)"
+echo "  1. CLAUDE.md (fill in <FILL_IN> placeholders: project purpose, routes, PM tool)"
+echo "  2. .claude/rules/supabase-project.md (fill in preview/prod Supabase refs)"
 echo "  3. Email provider (if not using Resend)"
 echo "  4. Domain schema (your project's tables)"
 echo "  5. Supabase remote + Vercel + domain"

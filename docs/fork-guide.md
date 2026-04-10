@@ -25,6 +25,8 @@ This single command handles everything: copy, cleanup, migration squash, git ini
 | GitHub CLI     | `gh auth status`     | `brew install gh`                    |
 | pnpm           | `pnpm --version`     | `npm install -g pnpm`                |
 | jq (optional)  | `jq --version`       | `brew install jq`                    |
+| stripe-cli (optional) | `stripe --version` | `brew install stripe/stripe-cli/stripe` |
+| cloudflared (optional) | `cloudflared --version` | `brew install cloudflared` |
 
 ## What the Script Does
 
@@ -41,28 +43,22 @@ This single command handles everything: copy, cleanup, migration squash, git ini
 
 | File                             | What to change                                            |
 | -------------------------------- | --------------------------------------------------------- |
-| `CLAUDE.md`                                  | Project name, description, stack (email provider), domain              |
+| `CLAUDE.md`                                  | Fill in `<FILL_IN>` placeholders (project purpose, routes, PM tool). Auto-generated from template by the script. |
 | `package.json`                               | Description (name already set by script)                               |
 | `supabase/config.toml`                       | Verify project_id (already set by script)                              |
-| `.claude/rules/supabase-project.md`          | Fill in preview and prod Supabase project refs and anon keys (use `<FILL_IN>` until you create the projects in supabase.com/dashboard) |
-| `agent-os/product/mission.md`                | Your project's mission                                                 |
-| `agent-os/product/tech-stack.md`             | Your actual stack (e.g., Postmark instead of Resend)                   |
-| `agent-os/product/roadmap.md`                | Your project's roadmap                                                 |
 
 ### Do NOT modify
 
 | Path                    | Why                                              |
 | ----------------------- | ------------------------------------------------ |
-| `.claude/rules/`        | Generic enforcement rules, work for all projects — **except** `.claude/rules/supabase-project.md` (fill that in) |
-| `.claude/settings.json` | Auto-approve permissions, shared across projects |
-| `agent-os/standards/`   | Cross-project coding standards (157 files)       |
 | `components/ui/`        | shadcn/ui primitives (read-only by convention)   |
+| `docs/decisions/`       | Architecture Decision Records (50 template-relevant ADRs included) |
 
 ### Typical customization phases
 
 | Phase | What                                               | Session |
 | ----- | -------------------------------------------------- | ------- |
-| B     | Project identity (CLAUDE.md, agent-os/product/)    | 1       |
+| B     | Project identity (CLAUDE.md placeholders)           | 1       |
 | C     | Email provider (Resend SMTP for auth emails)       | 1       |
 | D     | Domain schema (your project's tables + RLS + seed) | 1-2     |
 | E     | Hosting (Supabase remote + Vercel + domain + DNS)  | 1       |
@@ -89,6 +85,15 @@ Blueprint ships with Resend SMTP pre-configured in `supabase/config.toml`. Auth 
 4. In Supabase Dashboard (prod): Settings > Authentication > SMTP Settings — configure same values.
 
 Full SOP: `docs/operations-sop/email-resend-setup.md`.
+
+#### Phase D+: Webhook Dev Tools
+
+If your project will receive webhooks (payments, notifications, email events, RevenueCat), install dev tools for local testing:
+
+- **Stripe:** `stripe-cli` handles HMAC automatically. Use instead of a tunnel.
+- **Everything else:** `cloudflared tunnel --url http://localhost:PORT` generates a public HTTPS URL.
+
+Run `/local-tunnel` for guided per-service setup. Full setup: `docs/operations-sop/machine-setup.md` section 6.
 
 ## Post-Setup Verification
 

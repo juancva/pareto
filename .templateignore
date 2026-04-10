@@ -16,10 +16,8 @@ node_modules
 # Supabase local state
 supabase/.temp
 
-# Machine-specific Claude Code config
-.claude/settings.local.json
-.claude/agent-memory
-.claude/worktrees
+# Blueprint-specific CLAUDE.md (forkers get CLAUDE.md.template renamed)
+CLAUDE.md
 
 # Blueprint-specific content (not part of the template)
 dogfood-output
@@ -28,6 +26,38 @@ MEMORY.md
 AGENTS.md
 skills-lock.json
 .worktreeinclude
+CHANGELOG.md
 
-# Hookify local files (machine-specific)
+# Agent OS (Blueprint-specific standards corpus)
+agent-os
+
+# Cursor IDE rules (Blueprint-specific)
+.cursor
+
+# QA reports (Blueprint-internal)
+docs/qa
+
+# Claude Code config (Blueprint-specific automation)
+# Forkers get a clean .claude/ with only settings.json (permissions)
+.claude/rules
+.claude/skills
+.claude/commands
 .claude/hookify.*.local.md
+.claude/settings.local.json
+.claude/agent-memory
+.claude/worktrees
+
+# Blueprint-internal ADRs (process/tooling, not template architecture)
+docs/decisions/0002-testing-in-phase-one.md
+docs/decisions/0004-phase-one-scope-user-location-sms-impersonation.md
+docs/decisions/0006-builder-specialization.md
+docs/decisions/0007-ai-build-loop-v3-review-enhancement.md
+docs/decisions/0008-re-scope-phase-one-pareto-filter.md
+docs/decisions/0013-two-tier-role-system.md
+docs/decisions/0015-role-hierarchy-owner-only-escalation.md
+docs/decisions/0016-revoke-role-owner-only-parity.md
+docs/decisions/0021-qa-tool-hierarchy.md
+docs/decisions/0039-planning-id-schema-v2.md
+docs/decisions/0040-shadcn-skills-user-level.md
+docs/decisions/0058-mobile-migration-before-band-b.md
+docs/decisions/0063-monorepo-structure-audit-cleanup.md
