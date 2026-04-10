@@ -44,7 +44,7 @@ After completing the Turborepo monorepo migration (Phases 1-3 of blueprint-mobil
 - Adding `tooling/*` workspace group (when ESLint/Prettier shared configs are needed)
 - Adding new `apps/*` (e.g., `apps/admin/`, `apps/docs/`)
 - Files within existing apps/packages (internal refactors)
-- New root config files (`.nvmrc`, `.env.example`)
+- New root config files (`.nvmrc`, `.npmrc`)
 
 ### Consequences
 

@@ -75,7 +75,7 @@ git mv components.json apps/web/components.json
 git mv vitest.config.ts apps/web/vitest.config.ts    # if exists
 git mv vitest.setup.ts apps/web/vitest.setup.ts      # if exists
 git mv .env.local apps/web/.env.local
-git mv .env.example apps/web/.env.example             # copy stays at root too
+git mv .env.example apps/web/.env.example             # each app owns its own (ADR-0063)
 
 # Create apps/web/package.json
 # name: @{scope}/web
