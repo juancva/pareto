@@ -385,7 +385,7 @@ Ready-to-use project configuration.
 - **`.mcp.json`:** shadcn MCP server for real-time component search across registries
 - **`supabase/seed.sql`:** idempotent seed data with test users
 - **Package manager:** pnpm with lockfile enforced
-- Files: `supabase/config.toml`, `.env.example`, `next.config.ts`, `tsconfig.json`, `.eslintrc.json`, `.mcp.json`, `package.json`
+- Files: `supabase/config.toml`, `apps/web/.env.example`, `apps/mobile/.env.example`, `next.config.ts`, `tsconfig.json`, `.eslintrc.json`, `.mcp.json`, `package.json`
 
 ---
 
