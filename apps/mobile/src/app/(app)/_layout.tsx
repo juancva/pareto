@@ -13,6 +13,7 @@
 import { tokens } from "@blueprint/config/tailwind/tokens";
 import * as Notifications from "expo-notifications";
 import { Tabs, useRouter } from "expo-router";
+import { House, User } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
 
 import {
@@ -23,12 +24,6 @@ import { NotificationBell } from "@/components/notification-bell";
 import { usePushRegistration } from "@/lib/notifications/register";
 import { safeRouteFromPayload } from "@/lib/notifications/route-allowlist";
 
-// ---------------------------------------------------------------------------
-// Fork checklist: install `lucide-react-native` and replace emoji icons in
-// NotificationBell with lucide icons when building real screens. Also add
-// tabBarIcon to each Tabs.Screen using lucide icons.
-// See: agent-os/standards/frontend/fork-checklist-mobile.md
-// ---------------------------------------------------------------------------
 
 /**
  * ErrorBoundary for the authenticated app group.
@@ -86,6 +81,7 @@ export default function AppLayout() {
         options={{
           title: "Home",
           tabBarLabel: "Home",
+          tabBarIcon: ({ color, size }) => <House size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -93,6 +89,7 @@ export default function AppLayout() {
         options={{
           title: "Account",
           tabBarLabel: "Account",
+          tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
         }}
       />
       <Tabs.Screen

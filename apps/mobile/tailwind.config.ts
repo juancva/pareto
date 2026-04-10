@@ -10,12 +10,7 @@ import { tokens } from "@blueprint/config/tailwind/tokens";
 export default {
   content: ["./src/**/*.{ts,tsx}"],
   presets: [require("nativewind/preset")],
-  // TODO(fork): dark mode. NativeWind v4 does NOT use Tailwind's `darkMode:
-  // "class"` strategy (no DOM in React Native). Instead, map dark token values
-  // in packages/config/tailwind/tokens.ts (currently only `light` is defined)
-  // and drive `dark:` variants via NativeWind's useColorScheme() + the React
-  // Native Appearance API at app startup. See ADR-0060 and
-  // agent-os/standards/frontend/design-tokens-sync.md.
+  darkMode: "class",
   theme: {
     extend: {
       colors: {

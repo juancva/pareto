@@ -8,6 +8,7 @@
  */
 import { useUnreadCount } from "@blueprint/hooks";
 import { useRouter } from "expo-router";
+import { Bell } from "lucide-react-native";
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -30,8 +31,7 @@ export function NotificationBell() {
       accessibilityRole="button"
       className="relative mr-2 h-11 w-11 items-center justify-center"
     >
-      {/* Bell icon via emoji (lucide-react-native not installed) */}
-      <Text className="text-2xl text-foreground">🔔</Text>
+      <Bell size={24} className="text-foreground" />
 
       {showBadge && (
         <View className="absolute right-0 top-0 h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1">
