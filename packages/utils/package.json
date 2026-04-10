@@ -5,6 +5,13 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.0"
+  },
   "dependencies": {
     "clsx": "^2.1.1",
     "tailwind-merge": "^3.3.0"

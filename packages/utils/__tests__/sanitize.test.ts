@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { sanitizeSearchQuery, sanitizeFilename } from "@blueprint/utils";
+import { sanitizeSearchQuery, sanitizeFilename } from "../src/index";
 
 // ---------------------------------------------------------------------------
 // sanitizeSearchQuery
