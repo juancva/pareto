@@ -25,6 +25,8 @@ supabase/.temp
 dogfood-output
 MEMORY.md
 AGENTS.md
+skills-lock.json
+.worktreeinclude
 
 # Hookify local files (machine-specific)
 .claude/hookify.*.local.md
