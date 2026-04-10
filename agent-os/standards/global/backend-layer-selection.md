@@ -28,7 +28,11 @@ This replaces the older "RPC-first" phrasing. RPC wins for SQL-pure logic becaus
 | Web-only form with no mobile plan | **Server Action** | Max DX, only if passes the 2-year test |
 | Mobile-only proxy to external API | **Expo Router API Route** | Rare edge case; use only when Edge Function does not apply |
 
-**Mental model:** If it fits in SQL, it's an RPC. If it's Node/TS code consumed by both web and mobile, it's an Edge Function. If it's AI streaming or a heavy Node SDK, it's a Route Handler. Server Actions only for flows you can swear will never be mobile.
+**Mental model:**
+- SQL-expressible: RPC.
+- Node/TS code consumed by web AND mobile: Edge Function.
+- AI streaming or heavy Node SDK: Route Handler.
+- 100% web-only for 2 years: Server Action.
 
 ## The 2-Year Test for Server Actions
 

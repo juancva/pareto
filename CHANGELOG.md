@@ -10,6 +10,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added
+
+- **Backend layer selection strategy (ADR-0062):** `agent-os/standards/global/backend-layer-selection.md` documents the 4-layer hierarchy (RPC > Edge Function > Route Handler > Server Action), decision matrix, anti-patterns, and 4 code scaffolds (`supabase/functions/_examples/`, `apps/web/app/api/ai/chat/route.ts`, `apps/web/app/(app)/portal/_examples/server-action-form.tsx`). `docs/decisions/0062-backend-layer-selection.md` records the rationale. Rule `~/.claude/rules/backend-layer-selection.md` enforces the hierarchy across agent workflows. 4 builder/specialist agents updated to reference the standard.
+
 ### Documentation
 
 - **ADR-0061 (web + mobile Supabase env):** `docs/decisions/0061-web-mobile-supabase-env-split.md` records the two-file env model, `pnpm sync-env:mobile`, and physical-device vs `127.0.0.1` guidance. `docs/index.yml` updated. Related updates: `docs/database/supabase-foundation.md`, `docs/operations-sop/local-setup.md`, `docs/architecture/mobile/expo-architecture.md`, `agent-os/standards/supabase/client-selection.md`, `.cursor/rules/supabase.mdc` (mobile globs), `docs/product/template-capabilities.md`, `README.md`.
