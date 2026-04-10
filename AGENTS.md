@@ -11,7 +11,7 @@ Distilled from `CLAUDE.md`. Full details there.
 
 ## Stack
 
-- Next.js 16 (App Router) + Expo SDK 53 (React Native) + Supabase + React 19
+- Next.js 16 (App Router) + Expo SDK 55 (React Native) + Supabase + React 19
 - Tailwind + shadcn/ui (web) | NativeWind + react-native-reusables (mobile)
 - TypeScript strict | pnpm (lockfile enforced) | Turborepo monorepo (in progress)
 
