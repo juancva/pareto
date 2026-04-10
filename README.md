@@ -140,10 +140,10 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 | Multi-tenant          | Retrofit later            | Not included     | Ready from day one (9 tables, RLS)               |
 | Role system           | Build it                  | Not included     | Two-tier (app + org level)                       |
 | Observability         | Set up yourself           | Not included     | Centralized layer + 4-table logging              |
-| Security hardening    | Hope you catch everything | Basic            | 20+ fixes applied, documented in 54 ADRs         |
+| Security hardening    | Hope you catch everything | Basic            | 20+ fixes applied, documented in 63 ADRs         |
 | Design system         | Install + configure       | Minimal          | 43 components, dark mode, semantic tokens        |
 | Testing               | Set up yourself           | Not included     | 399 tests running, patterns ready                |
-| Documentation         | Write from scratch        | README only      | DAC system + 157 standards                       |
+| Documentation         | Write from scratch        | README only      | DAC system + 184 standards                       |
 | Error handling        | Build it                  | Raw SDK errors   | User-friendly messages + reporting               |
 | Database triggers     | Write yourself            | Not included     | Audit, auto-create profile/org, field protection |
 | Avatar upload         | Build the flow            | Not included     | Storage + WebP compression + RLS                 |

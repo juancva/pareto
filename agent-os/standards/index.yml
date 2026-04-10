@@ -45,6 +45,8 @@ database:
 frontend:
   accessibility-baseline:
     description: "Semantic HTML, ARIA labels, keyboard navigation, color contrast, form a11y"
+  accessibility-wcag-22:
+    description: "Comprehensive WCAG 2.2 compliance: POUR principles, new SCs (2.4.11-2.5.8), contrast ratios (4.5:1/3:1/3:1), tiered checklist (A/AA required, AAA aspirational), mobile a11y (touch targets, zoom, screen reader), ARIA patterns. SSoT for a11y-enforcement rule and mobile-reviewer."
   async-ui-states:
     description: "Every async operation needs 4 states: loading, error, empty, success"
   client-rate-limiting:

@@ -13,6 +13,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 ### Added
 
 - **Backend layer selection strategy (ADR-0062):** `agent-os/standards/global/backend-layer-selection.md` documents the 4-layer hierarchy (RPC > Edge Function > Route Handler > Server Action), decision matrix, anti-patterns, and 4 code scaffolds (`supabase/functions/_examples/`, `apps/web/app/api/ai/chat/route.ts`, `apps/web/app/(app)/portal/_examples/server-action-form.tsx`). `docs/decisions/0062-backend-layer-selection.md` records the rationale. Rule `~/.claude/rules/backend-layer-selection.md` enforces the hierarchy across agent workflows. 4 builder/specialist agents updated to reference the standard.
+- **Stripe webhook idempotency scaffold** (`supabase/migrations/20260409233649_stripe_webhook_events.sql`): `stripe_webhook_events` table + `check_and_record_webhook_event(stripe_event_id, event_type)` SECURITY DEFINER RPC. Atomic `INSERT ON CONFLICT DO NOTHING` returns `true` (new, process) or `false` (duplicate, skip). service_role only; REVOKE from public/authenticated/anon. Demonstrates backend-layer-selection standard: SQL-pure idempotency belongs at the RPC layer, not in the Edge Function body.
+- **4 vendor skills installed** (`accessibility`, `nodejs-best-practices`, `expo-api-routes`, `use-dom`): absorbed into `~/.claude/skills/` with Blueprint Project Overrides. All scored 93.7 A post-fix via vendor-skill-fix-template.
+- **3 new mobile standards** (`frontend/nativewind-conventions`, `frontend/expo-router-error-boundaries`, `react-query/mobile-query-client`): captured from Wave 3 mobile audit learnings. Registered in `agent-os/standards/index.yml`.
+- **`frontend/accessibility-wcag-22` standard**: comprehensive WCAG 2.2 standard (POUR principles, new SCs, contrast tables, tiered checklist A/AA/AAA). Complements `frontend/accessibility-baseline` (quick Pareto). Elevated mobile a11y testing P2 to P1 in `mobile-testing-strategy`.
 
 ### Documentation
 

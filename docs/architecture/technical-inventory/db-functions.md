@@ -118,6 +118,16 @@ No functions in the base template. When a feature ships as an installable module
 
 ---
 
+## Stripe idempotency layer
+
+> These functions support the backend-layer scaffold examples. Not required for base auth/tenancy forks.
+
+| Function | Description | Inputs | Returns | Auth | File |
+| -------- | ----------- | ------ | ------- | ---- | ---- |
+| `check_and_record_webhook_event(p_stripe_event_id, p_event_type)` | Atomic idempotency claim for Stripe webhook events. Attempts to INSERT into `stripe_webhook_events`; returns `true` if newly recorded (process the event) or `false` if already processed (skip). Uses `ON CONFLICT DO NOTHING`. service_role only; REVOKE FROM public, authenticated, anon. SECURITY DEFINER. | `p_stripe_event_id text`, `p_event_type text` | `boolean` | service_role only (SECURITY DEFINER) | `supabase/migrations/20260409233649_stripe_webhook_events.sql` |
+
+---
+
 ## Related standards
 
 - See `agent-os/standards/supabase/rpc-first.md`
