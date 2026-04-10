@@ -34,8 +34,10 @@ Never put webhooks in `apps/web/app/api/` if mobile exists (Vercel rollback kill
 ## Commands
 
 ```bash
-pnpm dev:start    # Full startup: Docker + Supabase + kill port 3000 + dev server
-pnpm dev          # Start dev server only (assumes Supabase already running)
+pnpm dev:start    # Full startup: Docker + Supabase + kill port 3000 + web dev server
+pnpm dev          # Start web dev server only (assumes Supabase already running)
+pnpm dev:mobile   # Start Expo dev server (mobile, separate terminal)
+pnpm dev:all      # Start web + mobile in parallel via Turbo
 pnpm build        # Production build
 pnpm start        # Start production server
 pnpm lint         # ESLint

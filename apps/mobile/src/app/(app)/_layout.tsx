@@ -11,7 +11,6 @@
  * - NotificationBell in the header right slot
  */
 import { tokens } from "@blueprint/config/tailwind/tokens";
-import * as Notifications from "expo-notifications";
 import { Tabs, useRouter } from "expo-router";
 import { House, User } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
@@ -21,8 +20,29 @@ import {
   type ErrorBoundaryScreenProps,
 } from "@/components/error-boundary-screen";
 import { NotificationBell } from "@/components/notification-bell";
-import { usePushRegistration } from "@/lib/notifications/register";
-import { safeRouteFromPayload } from "@/lib/notifications/route-allowlist";
+
+// expo-notifications is not available in Expo Go (removed in SDK 53).
+// These imports are wrapped so the layout loads even in Expo Go.
+let Notifications: typeof import("expo-notifications") | null = null;
+try {
+  Notifications = require("expo-notifications");
+} catch {
+  // Expo Go: notifications unavailable, deep-link handler will be a no-op
+}
+
+let usePushRegistration: () => void = () => {};
+try {
+  usePushRegistration = require("@/lib/notifications/register").usePushRegistration;
+} catch {
+  // Expo Go fallback
+}
+
+let safeRouteFromPayload: ((data: Record<string, unknown> | undefined) => string | null) | null = null;
+try {
+  safeRouteFromPayload = require("@/lib/notifications/route-allowlist").safeRouteFromPayload;
+} catch {
+  // Expo Go fallback
+}
 
 
 /**
@@ -45,7 +65,9 @@ function useNotificationDeepLink(): void {
   routerRef.current = router;
 
   useEffect(() => {
-    const subscription = Notifications.addNotificationResponseReceivedListener(
+    if (!Notifications || !safeRouteFromPayload) return;
+
+    const subscription = Notifications!.addNotificationResponseReceivedListener(
       (response) => {
         const route = safeRouteFromPayload(
           response.notification.request.content.data as Record<string, unknown> | undefined,
@@ -98,6 +120,14 @@ export default function AppLayout() {
           // Hidden from tab bar; accessible via bell icon and deep links
           href: null,
           title: "Notifications",
+        }}
+      />
+      <Tabs.Screen
+        name="admin"
+        options={{
+          // Hidden from tab bar; accessible via Account screen (role-gated)
+          href: null,
+          title: "Admin",
         }}
       />
     </Tabs>
