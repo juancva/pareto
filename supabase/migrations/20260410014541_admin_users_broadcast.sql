@@ -9,7 +9,7 @@ CREATE OR REPLACE FUNCTION public.broadcast_admin_users_change()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, realtime
+SET search_path = ''
 AS $$
 BEGIN
   PERFORM realtime.send(
@@ -24,6 +24,9 @@ BEGIN
   RETURN COALESCE(NEW, OLD);
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.broadcast_admin_users_change() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.broadcast_admin_users_change() FROM anon, authenticated, service_role;
 
 COMMENT ON FUNCTION public.broadcast_admin_users_change() IS
   'Broadcasts Realtime event on admin-relevant profiles changes. Consumer: apps/web/lib/hooks/use-realtime-admin-users.ts';

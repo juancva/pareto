@@ -8,7 +8,7 @@ CREATE OR REPLACE FUNCTION public.broadcast_legal_pages_change()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, realtime
+SET search_path = ''
 AS $$
 BEGIN
   PERFORM realtime.send(
@@ -23,6 +23,9 @@ BEGIN
   RETURN COALESCE(NEW, OLD);
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.broadcast_legal_pages_change() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.broadcast_legal_pages_change() FROM anon, authenticated, service_role;
 
 COMMENT ON FUNCTION public.broadcast_legal_pages_change() IS
   'Broadcasts Realtime event on legal_pages changes. Consumer: packages/hooks/src/use-realtime-legal-pages.ts';

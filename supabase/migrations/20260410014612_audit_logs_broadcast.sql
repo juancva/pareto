@@ -8,7 +8,7 @@ CREATE OR REPLACE FUNCTION public.broadcast_audit_log_insert()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, realtime
+SET search_path = ''
 AS $$
 BEGIN
   PERFORM realtime.send(
@@ -24,6 +24,9 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.broadcast_audit_log_insert() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.broadcast_audit_log_insert() FROM anon, authenticated, service_role;
 
 COMMENT ON FUNCTION public.broadcast_audit_log_insert() IS
   'Broadcasts Realtime event on audit_logs INSERT. Consumer: packages/hooks/src/use-realtime-admin-audit-logs.ts';
