@@ -327,10 +327,10 @@ Documentation-as-Context designed for AI consumption.
 
 Cross-project conventions that enforce consistency.
 
-- **182 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
+- **184 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
   - **database (20):** audit fields, naming, migrations, soft deletes, primary keys, function security, triggers, pagination, validation
   - **frontend (53):** accessibility, async UI states, forms, responsive design, SEO, state management, component patterns, dark mode, design-first workflow, route protection patterns, content-area-layout, modal-sheet-drawer-patterns, overlay consistency, UI text capitalization, horizontal overflow prevention, admin-ui-patterns, data-table interactivity, touch targets, Expo/React Native patterns, navigation patterns, marketing-layout-rhythm, tailwind-v4-container
-  - **global (56):** code quality, testing strategy, git workflow, error handling, logging, security, deployment, documentation structure, user state verification, cross-platform development, platform package rules, monorepo/RN standards, worktree safety
+  - **global (57):** backend layer selection (ADR-0062), code quality, testing strategy, git workflow, error handling, logging, security, deployment, documentation structure, user state verification, cross-platform development, platform package rules, monorepo/RN standards, worktree safety
   - **integrations (5):** observability environment, fintech, AI provider, Stripe, email
   - **react-query (6):** mutation validation, optimistic updates, query key factory, request dedup, staletime tiers, devtools production gating
   - **supabase (27):** auth flow, RLS patterns, storage, Edge Functions, webhooks, type generation, session proxy, response envelope, security definer trigger bypass
