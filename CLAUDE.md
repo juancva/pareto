@@ -134,23 +134,37 @@ main (ultra-clean, forkable)  ←── squash ──  dev (functional features)
 
 ## Architecture
 
-**Stack:** Next.js 16 (App Router) · Expo SDK 53 (React Native) · Supabase (auth, DB) · React 19 · Tailwind + shadcn/ui (web) · NativeWind + react-native-reusables (mobile) · TypeScript strict
+**Stack:** Next.js 16 (App Router) · Expo SDK 55 (React Native) · Supabase (auth, DB) · React 19 · Tailwind + shadcn/ui (web) · NativeWind + react-native-reusables (mobile) · TypeScript strict
 
-### Monorepo Structure (target)
+### Monorepo Structure (audited)
 
 ```
-apps/web/        -- Next.js 16 (current code, moved from root)
-apps/mobile/     -- Expo SDK 53 (new)
-packages/config/ -- TS configs, design tokens (SSoT)
-packages/types/  -- database.types.ts, auth types, DTO types
+apps/web/           -- Next.js 16 (App Router, proxy.ts session)
+apps/mobile/        -- Expo SDK 55 (src/ wrapper, NativeWind, expo-router)
+packages/config/    -- TS configs (base, react, nextjs), design tokens (SSoT)
+packages/types/     -- database.types.ts, auth types, DTO types
 packages/validators/ -- Zod v4 schemas
-packages/utils/  -- cn(), initials, format helpers
-packages/db/     -- Supabase client (.web.ts/.native.ts platform resolution)
-packages/hooks/  -- TanStack Query hooks (universal)
-supabase/        -- Migrations, seed, edge functions (shared, at root)
+packages/utils/     -- cn(), initials, format helpers (own vitest runner)
+packages/db/        -- Supabase client (.web.ts/.native.ts platform resolution)
+packages/hooks/     -- TanStack Query hooks (universal, own vitest runner)
+packages/ui/        -- Loud-fail stub (ADR-0060: web=shadcn/ui, mobile=reusables)
+supabase/           -- Migrations, seed, edge functions (shared, at root)
 ```
 
-ADRs: 0050 (RN adoption), 0051 (monorepo), 0052 (universal code sharing). Inventories: `docs/architecture/monorepo/`.
+ADRs: 0050 (RN adoption), 0051 (monorepo), 0052 (universal code sharing), 0059 (structure lock contract). Inventories: `docs/architecture/monorepo/`.
+
+### Structure Contract (ADR-0059, amended 2026-04-09)
+
+1. Tests live with the code: `packages/{pkg}/__tests__/` or `apps/{app}/tests/unit/`. Never both.
+2. `.env.example` lives in `apps/{app}/` (never root). Each app owns its own.
+3. `.npmrc` at root owns `node-linker`. `pnpm-workspace.yaml` ONLY declares `packages:`.
+4. Every tsconfig in packages/apps MUST extend `@blueprint/config/typescript/*`.
+5. `turbo.json` test tasks MUST have explicit `inputs` per app (cache correctness).
+6. Dual test runner (Jest mobile + Vitest web) is intentional and canonical.
+7. No dir can exist as empty (delete it, don't leave as placeholder).
+8. `proxy.ts` in apps/web is intentional (Next.js 16 convention, not middleware.ts).
+9. `src/` wrapper in apps/mobile is intentional (NativeWind + Metro monorepo resolution).
+10. `packages/ui` stub is intentional loud-fail (ADR-0060).
 
 ### Route Structure
 
@@ -205,6 +219,7 @@ Pattern: `/ux-patterns` > Search: `/find-ui-components` > Build: `/design-first-
 - **Named exports** for all components (no `export default`)
 - **Env vars (web):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
 - **Env vars (mobile):** `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_POSTHOG_KEY`, `EXPO_PUBLIC_POSTHOG_HOST`
+- **Realtime by default (MANDATORY):** Every UI displaying mutable data must use Supabase Realtime. Skipping requires a valid reason + explicit human authorization logged as `// realtime: skipped — {reason} — authorized by {name} on {date}`. Rule: `~/.claude/rules/realtime-by-default.md`. Standard: `agent-os/standards/supabase/realtime-by-default.md`.
 - **Observability (opt-in):** PostHog via `lib/observability/` only (never import directly). Functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`. OFF in localhost; set `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022. Standard: `integrations/observability-environment`.
 - **shadcn MCP (project-level):** Configured in `.mcp.json`. Use for real-time component search across registries. Complements `/find-ui-components` (which covers Supabase UI, Vercel AI Elements, and mockup generation that the MCP does not).
 - **PostHog MCP (user-level):** Configured in `~/.claude.json`. ALWAYS delegate to `debugger` or `error-fixer` agent.
