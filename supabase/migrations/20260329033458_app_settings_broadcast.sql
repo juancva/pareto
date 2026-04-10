@@ -8,7 +8,7 @@ CREATE OR REPLACE FUNCTION public.broadcast_app_settings_change()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, realtime
+SET search_path = ''
 AS $$
 BEGIN
   PERFORM realtime.send(
@@ -24,6 +24,9 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.broadcast_app_settings_change() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.broadcast_app_settings_change() FROM anon, authenticated, service_role;
 
 COMMENT ON FUNCTION public.broadcast_app_settings_change() IS
   'Broadcasts Realtime event on app_settings UPDATE. Consumer: lib/hooks/use-realtime-app-settings.ts';
