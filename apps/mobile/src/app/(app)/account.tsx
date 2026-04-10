@@ -27,27 +27,13 @@ import { useAuth } from "@/lib/auth-context";
 import { reportError, trackEvent } from "@/lib/observability";
 import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
 
-/** Resolve a storage path to a signed URL (bucket is private). */
-function useAvatarUrl(path: string | null | undefined, version: number): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!path) { setUrl(null); return; }
-    // Already a full URL (legacy data): use as-is
-    if (path.includes("://")) { setUrl(path); return; }
-
-    let cancelled = false;
-    const supabase = createClient();
-    supabase.storage
-      .from("avatars")
-      .createSignedUrl(path, 3600)
-      .then(({ data, error }) => {
-        if (!cancelled && !error && data) setUrl(data.signedUrl);
-      });
-    return () => { cancelled = true; };
-  }, [path, version]);
-
-  return url;
+/** Resolve a storage path (e.g. "uuid/avatar.webp") to a public URL. */
+function resolveAvatarUrl(path: string | null | undefined, cacheBust?: number): string | null {
+  if (!path) return null;
+  if (path.includes("://")) return path;
+  const supabase = createClient();
+  const { data } = supabase.storage.from("avatars").getPublicUrl(path);
+  return cacheBust ? `${data.publicUrl}?v=${cacheBust}` : data.publicUrl;
 }
 
 export default function AccountScreen() {
@@ -65,7 +51,7 @@ export default function AccountScreen() {
   // S6: bumped after each successful avatar save to force expo-image to
   // re-fetch from CDN even though the stable URL hasn't changed.
   const [avatarVersion, setAvatarVersion] = useState(0);
-  const avatarUrl = useAvatarUrl(profile?.avatarUrl, avatarVersion);
+  const avatarUrl = resolveAvatarUrl(profile?.avatarUrl, avatarVersion);
 
   // Guard: don't overwrite in-progress edits when the profile query refetches.
   const isEditingRef = useRef(false);
