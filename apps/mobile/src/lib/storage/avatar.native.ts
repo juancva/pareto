@@ -105,8 +105,10 @@ export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickRes
       return { ok: false, error: "Could not upload image. Please try again." };
     }
 
-    const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
-    return { ok: true, url: data.publicUrl };
+    // Return the storage path, not the full public URL.
+    // The RPC validates that avatar_url is a path (e.g., "uuid/avatar.webp"),
+    // not a URL with protocol. The web app resolves the full URL at render time.
+    return { ok: true, url: path };
   } catch (err) {
     reportError(err, { scope: "avatar-upload" });
     return { ok: false, error: "Could not upload image." };

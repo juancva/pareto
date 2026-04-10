@@ -9,6 +9,7 @@
  * Uses @blueprint/hooks useProfile + useUpdateProfile which talk to the
  * same get_my_profile / update_my_profile RPCs the web app uses.
  */
+import { createClient } from "@blueprint/db";
 import { useProfile, useUpdateProfile } from "@blueprint/hooks";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -25,6 +26,16 @@ import { Text } from "@/components/ui/text";
 import { useAuth } from "@/lib/auth-context";
 import { reportError, trackEvent } from "@/lib/observability";
 import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
+
+/** Resolve a storage path (e.g. "uuid/avatar.webp") to a public URL. */
+function resolveAvatarUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  // Already a full URL (legacy data): use as-is
+  if (path.includes("://")) return path;
+  const supabase = createClient();
+  const { data } = supabase.storage.from("avatars").getPublicUrl(path);
+  return data.publicUrl;
+}
 
 export default function AccountScreen() {
   const router = useRouter();
@@ -147,7 +158,7 @@ export default function AccountScreen() {
                 {profile?.avatarUrl ? (
                   <Image
                     key={avatarVersion}
-                    source={{ uri: profile.avatarUrl }}
+                    source={{ uri: resolveAvatarUrl(profile.avatarUrl)! }}
                     style={{ width: 96, height: 96 }}
                     contentFit="cover"
                     cachePolicy="none"
