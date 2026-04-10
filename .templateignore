@@ -24,7 +24,6 @@ supabase/.temp
 # Blueprint-specific content (not part of the template)
 dogfood-output
 MEMORY.md
-TASK.md
 AGENTS.md
 
 # Hookify local files (machine-specific)

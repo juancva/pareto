@@ -73,7 +73,6 @@ echo "=== Step 2: Cleaning blueprint-specific content ==="
 
 # Clear files that should exist but be empty in new projects
 : > "$TARGET_DIR/MEMORY.md"
-: > "$TARGET_DIR/TASK.md"
 
 # Remove dogfood-output if it survived (belt and suspenders)
 rm -rf "$TARGET_DIR/dogfood-output"

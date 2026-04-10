@@ -96,3 +96,6 @@ supabase/.temp
 trees/
 .claude/worktrees/
 .turbo/
+
+# Expo export artifacts
+apps/mobile/dist/
