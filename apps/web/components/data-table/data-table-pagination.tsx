@@ -19,7 +19,7 @@ import {
   TablePaginationShell,
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
 import { formatNumber } from "@blueprint/utils";
 
