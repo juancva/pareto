@@ -79,27 +79,31 @@ function useRealtimeNotifications(): void {
     let cancelled = false;
 
     const setup = async () => {
-      const { data } = await supabase.auth.getClaims();
-      const userId = data?.claims?.sub;
-      if (!userId || cancelled) return;
+      try {
+        const { data } = await supabase.auth.getClaims();
+        const userId = data?.claims?.sub;
+        if (!userId || cancelled) return;
 
-      channel = supabase
-        .channel(`user-notifications:${userId}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "notifications",
-            filter: `user_id=eq.${userId}`,
-          },
-          () => {
-            queryClient.invalidateQueries({
-              queryKey: notificationKeys.all,
-            });
-          },
-        )
-        .subscribe();
+        channel = supabase
+          .channel(`user-notifications:${userId}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "notifications",
+              filter: `user_id=eq.${userId}`,
+            },
+            () => {
+              queryClient.invalidateQueries({
+                queryKey: notificationKeys.all,
+              });
+            },
+          )
+          .subscribe();
+      } catch {
+        // Realtime may fail in local dev or Expo Go; degrade gracefully
+      }
     };
 
     setup();
