@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
-import { Faq1 } from "@/components/marketing/faq1";
-import { Pricing28 } from "@/components/marketing/pricing28";
+import { FaqSection, PricingSection } from "@/components/marketing";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -13,8 +12,8 @@ export const metadata: Metadata = {
 export default function PricingPage() {
   return (
     <>
-      <Pricing28 />
-      <Faq1
+      <PricingSection />
+      <FaqSection
         heading="Pricing FAQ"
         items={[
           {

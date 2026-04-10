@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import Link from "next/link";
 
-import { Hero7 } from "@/components/marketing/hero7";
+import { HeroAnimated } from "@/components/marketing";
 import { Card, CardContent } from "@/components/ui/card";
 
 export const metadata: Metadata = {
@@ -47,7 +47,7 @@ const DOC_SECTIONS = [
 export default function DocsPage() {
   return (
     <>
-      <Hero7
+      <HeroAnimated
         heading="Blueprint documentation"
         description="Everything you need to fork, customize, and ship your app with Blueprint."
         button={{

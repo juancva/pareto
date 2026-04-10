@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 
 import { ExternalLink, MessageSquare } from "lucide-react";
 
-import { Faq10 } from "@/components/marketing/faq10";
-import { Help1 } from "@/components/marketing/help1";
-import { SupportForm } from "@/components/marketing/support-form";
+import { FaqAccordion, HelpCards, SupportForm } from "@/components/marketing";
 import { MARKETING_SUPPORT_CHANNELS } from "@/lib/marketing/site-config";
 
 export const metadata: Metadata = {
@@ -16,7 +14,7 @@ export const metadata: Metadata = {
 export default function SupportPage() {
   return (
     <>
-      <Help1
+      <HelpCards
         title="Support"
         description="Browse community channels, find answers in the FAQ, or submit a request below."
         categories={[
@@ -48,7 +46,7 @@ export default function SupportPage() {
           { title: "Fork checklist", href: "/docs/getting-started" },
         ]}
       />
-      <Faq10 />
+      <FaqAccordion />
       <SupportForm />
     </>
   );

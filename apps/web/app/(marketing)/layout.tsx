@@ -1,9 +1,7 @@
 import { Suspense } from "react";
 
 import { AuthButton } from "@/components/auth-button";
-import { Footer7 } from "@/components/marketing/footer7";
-import { Navbar2 } from "@/components/marketing/navbar2";
-import { MarketingSocialIcon } from "@/components/marketing/social-icon";
+import { Footer, Navbar, MarketingSocialIcon } from "@/components/marketing";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -19,7 +17,7 @@ import {
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col">
-      <Navbar2
+      <Navbar
         logo={MARKETING_LOGO}
         menu={MARKETING_PRIMARY_NAV.map((item) => ({ ...item }))}
         authActions={
@@ -32,7 +30,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <main id="main-content" className="flex-1">
         {children}
       </main>
-      <Footer7
+      <Footer
         logo={MARKETING_LOGO}
         description={MARKETING_DESCRIPTION}
         sections={MARKETING_FOOTER_SECTIONS.map((section) => ({

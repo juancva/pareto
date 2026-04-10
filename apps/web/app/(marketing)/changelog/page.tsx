@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { Changelog5 } from "@/components/marketing/changelog5";
+import { ChangelogSection } from "@/components/marketing";
 
 export const metadata: Metadata = {
   title: "Changelog",
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function ChangelogPage() {
-  return <Changelog5 />;
+  return <ChangelogSection />;
 }

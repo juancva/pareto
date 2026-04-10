@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { Hero10 } from "@/components/marketing/hero10";
+import { HeroMain } from "@/components/marketing";
 
 const TITLE = "Blueprint: ship your SaaS faster";
 const DESCRIPTION =
@@ -21,5 +21,5 @@ export const metadata: Metadata = {
 };
 
 export default function Home() {
-  return <Hero10 />;
+  return <HeroMain />;
 }
