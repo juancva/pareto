@@ -29,7 +29,7 @@ This single command handles everything: copy, cleanup, migration squash, git ini
 ## What the Script Does
 
 1. **Copies blueprint** using rsync with exclusions from `.templateignore`
-2. **Cleans blueprint-specific files** (dogfood-output, MEMORY.md, TASK.md)
+2. **Cleans blueprint-specific files** (dogfood-output, MEMORY.md)
 3. **Updates project identity** (package.json name, supabase config.toml project_id)
 4. **Squashes migrations** (57 iterative files into 3 clean domain-organized files)
 5. **Initializes git** with a clean commit on main
@@ -127,7 +127,6 @@ rsync -a --exclude-from=.templateignore ~/code/blueprint/ ~/code/<project-name>/
 cd ~/code/<project-name>
 rm -rf dogfood-output
 : > MEMORY.md
-: > TASK.md
 
 # 3. Update identity
 # Edit package.json name, supabase/config.toml project_id
@@ -155,4 +154,4 @@ Current exclusions:
 - `.git`, `node_modules`, `.next`, `.turbo` (build/cache)
 - `.env.local` (secrets)
 - `.claude/settings.local.json`, `.claude/agent-memory`, `.claude/worktrees` (machine-specific)
-- `dogfood-output`, `MEMORY.md`, `TASK.md`, `AGENTS.md` (blueprint-specific content)
+- `dogfood-output`, `MEMORY.md`, `AGENTS.md` (blueprint-specific content)
