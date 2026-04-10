@@ -155,6 +155,8 @@ ADRs: 0050 (RN adoption), 0051 (monorepo), 0052 (universal code sharing), 0059 (
 
 ### Structure Contract (ADR-0059, amended 2026-04-09)
 
+**First-impression test:** a Staff Engineer cloning this repo should see only canonical files at root and think "this is well-structured". No ghost build artifacts, no legacy files, no confusion. Structure IS quality in a forkable template.
+
 1. Tests live with the code: `packages/{pkg}/__tests__/` or `apps/{app}/tests/unit/`. Never both.
 2. `.env.example` lives in `apps/{app}/` (never root). Each app owns its own.
 3. `.npmrc` at root owns `node-linker`. `pnpm-workspace.yaml` ONLY declares `packages:`.
@@ -165,6 +167,7 @@ ADRs: 0050 (RN adoption), 0051 (monorepo), 0052 (universal code sharing), 0059 (
 8. `proxy.ts` in apps/web is intentional (Next.js 16 convention, not middleware.ts).
 9. `src/` wrapper in apps/mobile is intentional (NativeWind + Metro monorepo resolution).
 10. `packages/ui` stub is intentional loud-fail (ADR-0060).
+11. Root stays clean: only canonical monorepo files (`apps/`, `packages/`, `supabase/`, `scripts/`, `docs/`, config files). No ghost build outputs (`.next/` at root), no legacy single-app artifacts, no orphan config. `.templateignore` must cover all Blueprint-internal files that forkers should not receive.
 
 ### Route Structure
 

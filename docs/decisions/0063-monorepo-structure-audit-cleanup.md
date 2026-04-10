@@ -36,6 +36,7 @@ Execute a 5-phase cleanup (Phase 6 is this documentation) with the following rul
 8. **Package test runners:** Every package with tests has its own vitest config and `test`/`test:watch` scripts.
 9. **packages/ui is a loud-fail stub:** Importing `@blueprint/ui` throws with a message pointing to the correct per-platform paths (ADR-0060).
 10. **Hooks consolidated:** `apps/web/lib/hooks/` is the canonical location (layered: domain hooks alongside `lib/supabase/`, `lib/auth/`). No `apps/web/hooks/` dir.
+11. **Root stays clean (first-impression test):** A Staff Engineer cloning this repo should see only canonical monorepo files at root (`apps/`, `packages/`, `supabase/`, `scripts/`, `docs/`, config files). No ghost build outputs, no legacy single-app artifacts, no orphan config. `.templateignore` must cover all Blueprint-internal files that forkers should not receive.
 
 ### What Was Cleaned
 
