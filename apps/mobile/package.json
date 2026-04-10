@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:watch": "jest --watch",
-    "test:ci": "jest --ci --coverage"
+    "test:ci": "jest --ci --coverage",
+    "test:critical": "jest --testPathPattern='(auth|session)'",
+    "test:pr": "jest"
   },
   "dependencies": {
     "@blueprint/config": "workspace:*",
