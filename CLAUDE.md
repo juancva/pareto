@@ -204,6 +204,8 @@ Auth forms: client components (`useState` + `createClient()` from `lib/supabase/
 
 **Search order:** shadcn/ui (radix-vega, OKLCH) > Supabase UI > Vercel AI Elements > AI SDK hooks > Magic UI > Custom (last resort, ask first). Install via CLI, never copy-paste. `components/ui/` read-only. For forks: `pnpm dlx shadcn@latest init --preset b1Z5tkzpI` (blue) or `bIkeymG` (neutral). COSS UI incompatible (Base UI, not Radix; ADR-0036).
 
+**Marketing blocks:** keep shadcnblocks registry file names for easy re-install; semantic aliases exported from `components/marketing/index.ts` (e.g., `Navbar` from `navbar2`). Import aliases, not numeric names.
+
 **Rules:** Semantic tokens only. Design-first workflow enforced by `~/.claude/rules/design-first-workflow.md`. Sidebar for global nav, Tabs for section nav, sub-items for data lists only. Full reference: `~/.claude/docs/design-system-ecosystem.md`. **Spacing:** 8px grid, `PageShell` for page layout, gap over space-y for composition wrappers. Standards: `frontend/spacing-scale`, `frontend/content-area-layout` (tabs, forms, cards, overlays, density zones). **UI copy:** Sentence case for visible English (nav, `h1`, buttons); standard `frontend/ui-text-capitalization`, fork checklist `docs/product/fork-checklist-ui-copy.md`.
 
 ### UI/UX Pipeline
