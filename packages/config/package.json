@@ -5,6 +5,7 @@
   "exports": {
     "./tailwind/tokens": "./tailwind/tokens.ts",
     "./typescript/base": "./typescript/base.json",
-    "./typescript/react": "./typescript/react.json"
+    "./typescript/react": "./typescript/react.json",
+    "./typescript/nextjs": "./typescript/nextjs.json"
   }
 }
