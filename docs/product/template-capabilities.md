@@ -520,7 +520,7 @@ Turborepo monorepo with shared packages and Expo mobile scaffold.
 - **Zod env validation:** `env.ts` imported as side-effect in `_layout.tsx` for fail-fast startup. `zod` is a direct dependency (not transitive)
 - **EAS configuration:** 3 profiles (development/simulator, preview/internal, production/store). Template infrastructure; forks create their own Expo account
 - **Migration playbook** (`docs/architecture/monorepo/migration-playbook.md`): 5-phase step-by-step guide tested on Blueprint, reusable for forks. Phase 5 includes 13 gotchas covering PKCE ownership, race guards, Hermes FormData workaround, and stable avatar filenames
-- **Structure Audit (ADR-0063, 2026-04-09):** 33 findings cleaned. Tests consolidated per package (own vitest runners for hooks + utils). `.npmrc` owns pnpm config. All tsconfigs extend shared base. Marketing blocks have semantic aliases. packages/ui is a loud-fail stub. 10-rule structure contract enforced.
+- **Structure Audit (ADR-0063, 2026-04-09):** 33 findings cleaned. Tests consolidated per package (own vitest runners for hooks + utils). `.npmrc` owns pnpm config. All tsconfigs extend shared base. Marketing blocks have semantic aliases. packages/ui is a loud-fail stub. 11-rule structure contract enforced (including root cleanliness first-impression test).
 - **ADRs:** 0050 (React Native adoption), 0051 (monorepo with Turborepo), 0052 (universal code sharing strategy), 0059 (structure lock contract), 0063 (structure audit cleanup)
 - Files: `apps/mobile/`, `packages/`, `turbo.json`, `pnpm-workspace.yaml`, `.npmrc`
 
