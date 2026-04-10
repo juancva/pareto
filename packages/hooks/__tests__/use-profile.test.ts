@@ -29,6 +29,11 @@ vi.mock("@blueprint/db/errors", () => ({
   FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));
 
+// Silence realtime side-effect — not the focus of these tests
+vi.mock("../src/use-realtime-profile", () => ({
+  useRealtimeProfile: vi.fn(),
+}));
+
 import { useProfile, useUpdateProfile, useUpdateOrganizationName } from "../src/index";
 import { profileKeys } from "../src/index";
 
