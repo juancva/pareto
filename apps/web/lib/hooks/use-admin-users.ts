@@ -6,6 +6,7 @@ import { toAppError } from "@blueprint/db/errors";
 import { reportError } from "@/lib/observability";
 import { adminKeys } from "@blueprint/hooks";
 import { CACHE_TIERS } from "@blueprint/hooks";
+import { useRealtimeAdminUsers } from "./use-realtime-admin-users";
 import { logAdminAction } from "@/lib/admin/server-actions";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
@@ -83,6 +84,8 @@ function toAdminUser(raw: AdminUserRaw): AdminUser {
 /* ------------------------------------------------------------------ */
 
 function useAdminUsers(params: AdminUsersParams) {
+  useRealtimeAdminUsers();
+
   const filters = {
     page: params.page,
     pageSize: params.pageSize,
