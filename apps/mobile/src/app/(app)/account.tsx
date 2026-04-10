@@ -11,8 +11,10 @@
  */
 import { useProfile, useUpdateProfile } from "@blueprint/hooks";
 import { Image } from "expo-image";
+import { useRouter } from "expo-router";
+import { Settings, Shield } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FormError } from "@/components/forms/form-error";
@@ -25,6 +27,7 @@ import { reportError, trackEvent } from "@/lib/observability";
 import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
 
 export default function AccountScreen() {
+  const router = useRouter();
   const { session, signOut } = useAuth();
   const { data: profile, isLoading, error: profileError, refetch } = useProfile();
   const updateProfile = useUpdateProfile();
@@ -203,6 +206,30 @@ export default function AccountScreen() {
                 {isSaving ? <ActivityIndicator color="white" /> : <Text className="text-primary-foreground">Save changes</Text>}
               </Button>
             </View>
+
+            {profile?.appRole === "admin" && (
+              <View className="flex flex-col gap-2">
+                <Text className="text-sm font-medium text-muted-foreground">Admin</Text>
+                <Pressable
+                  onPress={() => router.push("/(app)/admin/users")}
+                  className="flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
+                  accessibilityRole="button"
+                  accessibilityLabel="Manage users"
+                >
+                  <Shield size={18} className="text-muted-foreground" />
+                  <Text className="flex-1 font-medium text-card-foreground">Manage users</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push("/(app)/admin/settings")}
+                  className="flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
+                  accessibilityRole="button"
+                  accessibilityLabel="App settings"
+                >
+                  <Settings size={18} className="text-muted-foreground" />
+                  <Text className="flex-1 font-medium text-card-foreground">App settings</Text>
+                </Pressable>
+              </View>
+            )}
 
             <Button variant="destructive" onPress={signOut}>
               <Text className="text-destructive-foreground">Sign out</Text>

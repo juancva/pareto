@@ -9,6 +9,7 @@ export * from "./query-keys/notifications";
 export * from "./query-keys/profile";
 
 // Hooks
+export * from "./use-admin-users";
 export * from "./use-admin-audit-logs";
 export * from "./use-horizontal-overflow";
 export * from "./use-legal-pages";
