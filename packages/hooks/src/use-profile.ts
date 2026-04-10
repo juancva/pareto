@@ -6,6 +6,7 @@ import { toAppError, FALLBACK_MESSAGE } from "@blueprint/db/errors";
 
 import { profileKeys } from "./query-keys/profile";
 import { CACHE_TIERS } from "./query-config";
+import { useRealtimeProfile } from "./use-realtime-profile";
 import type { AppRole, OrgRole, UserProfile as ProfileRaw } from "@blueprint/types/auth";
 
 /** CamelCase DTO for UI consumption. Equivalent to ProfileDetail tier (see lib/types/dto-tiers.ts). */
@@ -60,6 +61,8 @@ function toProfile(raw: ProfileRaw): Profile {
 
 /** Fetches the current user's profile with app and org-level role. */
 function useProfile() {
+  useRealtimeProfile();
+
   return useQuery({
     queryKey: profileKeys.mine(),
     queryFn: async () => {
