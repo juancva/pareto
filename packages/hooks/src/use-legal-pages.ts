@@ -6,6 +6,7 @@ import { toAppError } from "@blueprint/db/errors";
 
 import { legalKeys } from "./query-keys/legal";
 import { CACHE_TIERS } from "./query-config";
+import { useRealtimeLegalPages } from "./use-realtime-legal-pages";
 /** Mirrors UpsertLegalPageInput from apps/web/lib/schemas/legal-page.ts. */
 interface UpsertLegalPageInput {
   slug: "terms" | "privacy";
@@ -25,6 +26,8 @@ interface LegalPage {
 }
 
 function useLegalPages(initialData?: LegalPage[]) {
+  useRealtimeLegalPages();
+
   return useQuery({
     queryKey: legalKeys.all,
     staleTime: CACHE_TIERS.STABLE,
