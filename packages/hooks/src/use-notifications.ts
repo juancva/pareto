@@ -149,6 +149,10 @@ function useNotifications(page = 1) {
 }
 
 function useUnreadCount() {
+  // Ensure realtime subscription is active even when useNotifications is not mounted
+  // (e.g., notification-bell in collapsed state only mounts useUnreadCount)
+  useRealtimeNotifications();
+
   return useQuery<number>({
     queryKey: notificationKeys.unreadCount,
     staleTime: CACHE_TIERS.FRESH,
