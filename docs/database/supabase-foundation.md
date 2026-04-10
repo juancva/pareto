@@ -113,10 +113,14 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 
 **Naming convention:** See `agent-os/standards/database/trigger-naming.md` for trigger naming patterns and taxonomy.
 
-| `broadcast_app_settings_change()` | AFTER UPDATE on `app_settings` | `app_settings` | SECURITY DEFINER. Broadcasts `settings_changed` Realtime event on channel `app-settings-updates` via `realtime.send()`. Consumer: `lib/hooks/use-realtime-app-settings.ts`. Migration: `20260329033458`. |
+| `broadcast_app_settings_change()` | AFTER UPDATE on `app_settings` | `app_settings` | SECURITY DEFINER, `SET search_path = ''`, REVOKE from all roles. Broadcasts `settings_changed` Realtime event on channel `app-settings-updates` via `realtime.send()`. Consumer: `lib/hooks/use-realtime-app-settings.ts`. Migration: `20260329033458`. |
 | `set_notifications_updated_at` | BEFORE UPDATE on `notifications` | `notifications` | Reuses existing `set_updated_at()`. Migration: `20260329034049`. |
 | `set_updated_at` on `push_tokens` | BEFORE UPDATE on `push_tokens` | `push_tokens` | Reuses existing `set_updated_at()`. Migration: `20260409004028`. |
 | `set_legal_pages_updated_at` | BEFORE UPDATE on `legal_pages` | `legal_pages` | Reuses existing `set_updated_at()`. Migration: `20260405*`. |
+| `broadcast_profile_change()` | AFTER UPDATE on `profiles` | `profiles` | SECURITY DEFINER, `SET search_path = ''`, REVOKE from all roles. Broadcasts `profile_updated` to user-scoped channel `user:{id}:profile`. Consumer: `packages/hooks/src/use-realtime-profile.ts`. Migration: `20260410014505`. |
+| `broadcast_admin_users_change()` | AFTER INSERT OR UPDATE OF app_role, is_active, deactivated_at OR DELETE on `profiles` | `profiles` | SECURITY DEFINER, `SET search_path = ''`, REVOKE from all roles. Broadcasts `user_updated` to `admin-users-updates` channel on admin-relevant changes only. Consumer: `apps/web/lib/hooks/use-realtime-admin-users.ts`. Migration: `20260410014541`. |
+| `broadcast_audit_log_insert()` | AFTER INSERT on `audit_logs` | `audit_logs` | SECURITY DEFINER, `SET search_path = ''`, REVOKE from all roles. Broadcasts `audit_log_created` to `admin-audit-logs-updates` channel. INSERT-only (append-only table). Consumer: `packages/hooks/src/use-realtime-admin-audit-logs.ts`. Migration: `20260410014612`. |
+| `broadcast_legal_pages_change()` | AFTER INSERT OR UPDATE OR DELETE on `legal_pages` | `legal_pages` | SECURITY DEFINER, `SET search_path = ''`, REVOKE from all roles. Broadcasts `legal_page_changed` to `legal-pages-updates` channel. Consumer: `packages/hooks/src/use-realtime-legal-pages.ts`. Migration: `20260410014641`. |
 
 ### Pending (P1)
 
