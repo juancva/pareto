@@ -23,6 +23,7 @@ supabase/.temp
 
 # Blueprint-specific content (not part of the template)
 dogfood-output
+memory
 MEMORY.md
 AGENTS.md
 skills-lock.json
