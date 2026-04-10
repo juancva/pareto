@@ -1,0 +1,16 @@
+appId: com.blueprint.app
+name: Notification Bell
+tags:
+  - notifications
+  - P1
+---
+# Verify bell icon is in header
+- assertVisible:
+    id: "Notifications"
+
+# Tap notification bell
+- tapOn:
+    id: "Notifications"
+
+# Should navigate to notifications screen
+- assertVisible: "Notifications"

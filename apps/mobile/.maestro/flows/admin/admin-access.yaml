@@ -1,0 +1,23 @@
+appId: com.blueprint.app
+name: Admin Access
+tags:
+  - admin
+  - P1
+---
+# Navigate to Account tab
+- tapOn: "Account"
+
+# Verify admin section is visible (only for admin users)
+- assertVisible: "Manage users"
+- assertVisible: "App settings"
+
+# Tap Manage users
+- tapOn: "Manage users"
+- assertVisible: "Users"
+
+# Go back
+- back
+
+# Tap App settings
+- tapOn: "App settings"
+- assertVisible: "Settings"
