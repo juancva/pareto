@@ -26,6 +26,16 @@
       "outputs": ["coverage/**"],
       "cache": true
     },
+    "@blueprint/web#test": {
+      "inputs": ["app/**", "components/**", "lib/**", "hooks/**", "features/**", "tests/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
+      "outputs": ["coverage/**"],
+      "cache": true
+    },
+    "@blueprint/utils#test": {
+      "inputs": ["src/**", "__tests__/**", "vitest.config.ts", "package.json"],
+      "outputs": ["coverage/**"],
+      "cache": true
+    },
     "test:critical": {
       "outputs": []
     },
