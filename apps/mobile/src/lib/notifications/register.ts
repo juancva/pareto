@@ -26,7 +26,7 @@ import { useAuth } from "@/lib/auth-context";
 export async function registerForPushNotificationsAsync(): Promise<string | null> {
   // Push tokens are not available in simulators (except Android emulator with FCM)
   if (!Device.isDevice && Platform.OS === "ios") {
-    console.error("[push:register] Push notifications require a physical device on iOS.");
+    console.warn("[push:register] Push notifications require a physical device on iOS.");
     return null;
   }
 
