@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import React from "react";
 
-import { useHorizontalOverflow } from "@blueprint/hooks";
+import { useHorizontalOverflow } from "../src/index";
 
 describe("useHorizontalOverflow", () => {
   const roCallbacks: Array<() => void> = [];

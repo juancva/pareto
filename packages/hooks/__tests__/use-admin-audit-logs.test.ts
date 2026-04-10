@@ -24,12 +24,12 @@ vi.mock("@blueprint/db/errors", () => ({
   toAppError: mockToAppError,
 }));
 
-vi.mock("@/lib/observability", () => ({
-  reportError: vi.fn(),
+// Silence realtime side-effect — not the focus of these tests
+vi.mock("../src/use-realtime-admin-audit-logs", () => ({
+  useRealtimeAdminAuditLogs: vi.fn(),
 }));
 
-import { useAdminAuditLogs } from "@blueprint/hooks";
-import { CACHE_TIERS } from "@blueprint/hooks";
+import { useAdminAuditLogs, CACHE_TIERS } from "../src/index";
 
 function makeWrapper() {
   const queryClient = new QueryClient({
