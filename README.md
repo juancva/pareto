@@ -47,7 +47,7 @@ These are the kind of fixes that only surface after security reviews, production
 - **OAuth redirect protection.** The callback handler only redirects to a whitelist of allowed paths, preventing open redirect attacks.
 - **Password validation on both sides.** The same rules (8+ characters, uppercase, lowercase, digit) are enforced in the frontend forms and the database config.
 - **Input validation on all database functions.** Length limits, URL format checks, type validation. Defense in depth, not just one layer.
-- **20 Architecture Decision Records** documenting every security choice with context and reasoning.
+- **63+ Architecture Decision Records** documenting every security, architecture, and design choice with context and reasoning.
 
 ### Observability & Logging
 
@@ -127,8 +127,9 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 
 - **`docs/index.yml`** serves as a master manifest. AI tools and developers check it first to find any document.
 - **Technical inventory** registers every component, hook, endpoint, and database function. Check it before creating something new to avoid duplication.
-- **157 coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations). These are enforced during code review.
+- **184 coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations). These are enforced during code review.
 - **Feature docs, domain rules, and operations SOPs** for onboarding and maintenance.
+- **Monorepo structure contract** ([ADR-0063](docs/decisions/0063-monorepo-structure-audit-cleanup.md)): 10 codified rules for test placement, config hygiene, tsconfig chain, and workspace layout. Enforced by review.
 
 > For the complete inventory of every capability, pattern, and tool included, see [Template Capabilities](docs/product/template-capabilities.md).
 
@@ -140,10 +141,10 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 | Multi-tenant          | Retrofit later            | Not included     | Ready from day one (9 tables, RLS)               |
 | Role system           | Build it                  | Not included     | Two-tier (app + org level)                       |
 | Observability         | Set up yourself           | Not included     | Centralized layer + 4-table logging              |
-| Security hardening    | Hope you catch everything | Basic            | 20+ fixes applied, documented in 63 ADRs         |
+| Security hardening    | Hope you catch everything | Basic            | 63+ ADRs, production-grade defaults              |
 | Design system         | Install + configure       | Minimal          | 43 components, dark mode, semantic tokens        |
 | Testing               | Set up yourself           | Not included     | 399 tests running, patterns ready                |
-| Documentation         | Write from scratch        | README only      | DAC system + 184 standards                       |
+| Documentation         | Write from scratch        | README only      | DAC system + 184 standards + structure contract   |
 | Error handling        | Build it                  | Raw SDK errors   | User-friendly messages + reporting               |
 | Database triggers     | Write yourself            | Not included     | Audit, auto-create profile/org, field protection |
 | Avatar upload         | Build the flow            | Not included     | Storage + WebP compression + RLS                 |
@@ -196,7 +197,7 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
    Physical phones cannot reach the host at 127.0.0.1; use your machine LAN IP in both env files for device testing, or a hosted Supabase project. Simulators on the same computer can use 127.0.0.1.
    ```
 
-   `pnpm dev:start` copies `.env.local.example` to `apps/web/.env.local` if missing. Root `.env.example` is the full variable catalog (web + mobile + optional integrations).
+   `pnpm dev:start` copies `.env.local.example` to `apps/web/.env.local` if missing. `apps/web/.env.example` is the full variable catalog (web + mobile + optional integrations).
 
 5. **Start the web dev server**
 
@@ -238,7 +239,7 @@ blueprint/
     validators/          Zod schemas (universal)
   supabase/              Migrations, edge functions, seed (shared infra)
   docs/                  DAC documentation system (index.yml master manifest)
-  agent-os/standards/    157 coding standards across 6 domains
+  agent-os/standards/    184 coding standards across 6 domains
 ```
 
 ### Shared Packages
@@ -281,8 +282,6 @@ Copy environment variables from local **`apps/web/.env.local`** into the Vercel 
 ## Built On
 
 Blueprint is built on top of the [Next.js and Supabase Starter Kit](https://github.com/vercel/next.js/tree/canary/examples/with-supabase) by Vercel. The original template provides the Supabase client setup and basic auth flow. Blueprint extends it with multi-tenancy, security hardening, observability, testing, and the full account management layer documented above.
-
-See [`README.original.md`](README.original.md) for the original Supabase Starter Kit documentation.
 
 ## Claude Code (local)
 
