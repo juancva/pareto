@@ -28,7 +28,7 @@ function parseEnvFile(content) {
 
 if (!fs.existsSync(webEnvPath)) {
   console.error(
-    "sync-mobile-env: missing apps/web/.env.local — copy .env.local.example there first.",
+    "sync-mobile-env: missing apps/web/.env.local — copy apps/web/.env.example there first.",
   );
   process.exit(1);
 }

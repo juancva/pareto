@@ -378,7 +378,7 @@ Modular feature system and established patterns.
 Ready-to-use project configuration.
 
 - **Supabase `config.toml`:** auth config (email confirmation disabled, 8-char password minimum, uppercase+lowercase+digit requirement), rate limits, storage buckets. `max_rows = 1000` API guard prevents accidental large payloads. `schemas` array controls which schemas are exposed via the REST API — forks adding a new schema must append it here.
-- **Environment variables:** web in **`apps/web/.env.local`** (`NEXT_PUBLIC_*`, `SUPABASE_SERVICE_ROLE_KEY` for server/Edge); mobile in **`apps/mobile/.env.local`** (`EXPO_PUBLIC_*`). Root **`.env.example`** catalogs all vars; **`.env.local.example`** is the minimal web local template copied by `pnpm dev:start` into `apps/web/.env.local`.
+- **Environment variables:** web in **`apps/web/.env.local`** (`NEXT_PUBLIC_*`, `SUPABASE_SERVICE_ROLE_KEY` for server/Edge); mobile in **`apps/mobile/.env.local`** (`EXPO_PUBLIC_*`). **`apps/web/.env.example`** catalogs all vars and is auto-copied by `pnpm dev:start` into `apps/web/.env.local` when missing.
 - **`.env.example`:** template with all required and optional vars, auto-synced via hook
 - **`next.config.ts`:** TypeScript strict config, App Router
 - **TypeScript:** strict mode with `noUncheckedIndexedAccess`

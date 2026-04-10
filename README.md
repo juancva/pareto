@@ -187,7 +187,7 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
    Next.js reads env files from `apps/web/`, not the repo root. Expo reads from `apps/mobile/`.
 
    ```bash
-   cp .env.local.example apps/web/.env.local
+   cp apps/web/.env.example apps/web/.env.local
    pnpm supabase:status   # Copy API URL, anon key, and service_role into apps/web/.env.local
 
    pnpm sync-env:mobile
@@ -197,7 +197,7 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
    Physical phones cannot reach the host at 127.0.0.1; use your machine LAN IP in both env files for device testing, or a hosted Supabase project. Simulators on the same computer can use 127.0.0.1.
    ```
 
-   `pnpm dev:start` copies `.env.local.example` to `apps/web/.env.local` if missing. `apps/web/.env.example` is the full variable catalog (web + mobile + optional integrations).
+   `pnpm dev:start` copies `apps/web/.env.example` to `apps/web/.env.local` if missing. `apps/web/.env.example` is the full variable catalog (web + mobile + optional integrations).
 
 5. **Start the web dev server**
 

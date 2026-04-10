@@ -98,7 +98,7 @@ After running the script, verify everything works:
 cd ~/code/<project-name>
 pnpm install
 supabase start
-cp .env.local.example apps/web/.env.local
+cp apps/web/.env.example apps/web/.env.local
 # paste API URL + anon + service_role from `pnpm supabase:status` into apps/web/.env.local
 supabase db reset        # applies 3 squashed migrations + seed
 npx tsc --noEmit         # TypeScript compiles

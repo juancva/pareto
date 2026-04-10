@@ -23,7 +23,7 @@ Never add `NEXT_PUBLIC_` to secrets like:
 
 ## File setup (Blueprint monorepo)
 
-- **Web (`apps/web`):** copy repo root `.env.local.example` to **`apps/web/.env.local`** and fill in values. Next.js resolves env files from the app directory.
+- **Web (`apps/web`):** copy **`apps/web/.env.example`** to **`apps/web/.env.local`** and fill in values. Next.js resolves env files from the app directory.
 - **Mobile (`apps/mobile`):** copy **`apps/mobile/.env.example`** to **`apps/mobile/.env.local`**. Use `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (same values as web; Supabase’s Expo snippet may call the key `EXPO_PUBLIC_SUPABASE_KEY`).
 - **Reference:** root **`.env.example`** documents every variable (optional integrations, Edge Functions, and so on).
 

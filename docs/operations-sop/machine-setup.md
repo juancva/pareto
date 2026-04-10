@@ -64,7 +64,7 @@ pnpm install
 pnpm supabase:start
 
 # Web: Next.js loads env from apps/web/ (not repo root)
-cp .env.local.example apps/web/.env.local
+cp apps/web/.env.example apps/web/.env.local
 # Edit apps/web/.env.local with values from `pnpm supabase:status`
 
 # Mobile (optional): Expo

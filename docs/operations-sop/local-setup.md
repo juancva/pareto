@@ -21,7 +21,7 @@ TECH:
 **Monorepo:** the Next.js app lives under `apps/web/`. Create **`apps/web/.env.local`** (Next only loads env files from that directory unless you change `envDir`). For a minimal local template, copy from the repo root:
 
 ```bash
-cp .env.local.example apps/web/.env.local
+cp apps/web/.env.example apps/web/.env.local
 ```
 
 Then set:
@@ -72,8 +72,8 @@ Do NOT create a `middleware.ts` file -- it would conflict with `proxy.ts`.
 # 1. Start local Supabase (requires Docker)
 pnpm supabase:start
 
-# 2. Copy local env template into the web app and fill keys from `pnpm supabase:status`
-cp .env.local.example apps/web/.env.local
+# 2. Copy env template into the web app and fill keys from `pnpm supabase:status`
+cp apps/web/.env.example apps/web/.env.local
 
 # 3. Start Next.js dev server
 pnpm dev

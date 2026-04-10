@@ -609,7 +609,7 @@ Steps to get a project forked from this blueprint running end-to-end:
 3. Link or start Supabase:
    - Local: `pnpm supabase:start` (Docker required)
    - Hosted: `supabase link --project-ref <ref>`
-4. Env files: copy `.env.local.example` to **`apps/web/.env.local`** and fill URL + keys from `pnpm supabase:status`. For Expo, copy `apps/mobile/.env.example` to **`apps/mobile/.env.local`** with the same URL and anon (publishable) key (`EXPO_PUBLIC_*`). Root `.env.example` is the full catalog of optional vars.
+4. Env files: copy `apps/web/.env.example` to **`apps/web/.env.local`** and fill URL + keys from `pnpm supabase:status`. For Expo, copy `apps/mobile/.env.example` to **`apps/mobile/.env.local`** with the same URL and anon (publishable) key (`EXPO_PUBLIC_*`).
 5. Reset DB with migrations + seed: `pnpm supabase:reset`
 6. Test users are auto-seeded (3 users): `admin@test.com` / `Password123!` (app_role: admin, org_role: owner, Northwind), `owner@test.com` / `Password123!` (app_role: standard, org_role: owner, Acme), `member@test.com` / `Password123!` (app_role: standard, org_role: member, Northwind). Seed also inserts ~1000 `audit_logs` rows (`entity_id` prefix `seed-audit-bulk-`) for local admin audit log pagination and filter QA.
 7. Generate TypeScript types: `pnpm supabase:gen:types` (writes `packages/types/src/database.types.ts`)

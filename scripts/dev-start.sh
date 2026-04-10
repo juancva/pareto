@@ -58,12 +58,12 @@ fi
 echo -n "  Environment (.env.local)  "
 if [ ! -f apps/web/.env.local ]; then
   echo -e "${YELLOW}MISSING${NC}"
-  if [ -f .env.local.example ]; then
-    cp .env.local.example apps/web/.env.local
-    echo "    Copied .env.local.example -> apps/web/.env.local"
+  if [ -f apps/web/.env.example ]; then
+    cp apps/web/.env.example apps/web/.env.local
+    echo "    Copied apps/web/.env.example -> apps/web/.env.local"
   fi
   echo -e "    ${YELLOW}Run 'pnpm supabase:status' and update the keys in apps/web/.env.local${NC}"
-elif grep -q "your_supabase_project_url\|<run 'pnpm supabase:status'" apps/web/.env.local; then
+elif grep -q "your_supabase_project_url\|<run 'pnpm supabase:status'\|your-anon-key\|your-service-role-key" apps/web/.env.local; then
   echo -e "${YELLOW}has placeholder values${NC}"
   echo -e "    ${YELLOW}Run 'pnpm supabase:status' and update the keys in apps/web/.env.local${NC}"
 else
