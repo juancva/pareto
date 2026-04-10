@@ -34,6 +34,9 @@ agent-os
 # Cursor IDE rules (Blueprint-specific)
 .cursor
 
+# MCP server config (contains API keys and Blueprint-specific servers)
+.mcp.json
+
 # QA reports (Blueprint-internal)
 docs/qa
 

@@ -350,6 +350,8 @@ supabase:
     description: "NEVER trust client-provided prices — server-side amount verification, webhook validation"
   rate-limiting-tiers:
     description: "Progressive rate limiting: start simple, upgrade as traffic grows"
+  realtime-by-default:
+    description: "Mandatory policy: every mutable-data UI must use Supabase Realtime. Valid skip reasons, authorization format, severity tiers"
   realtime-cleanup:
     description: "Subscribe/unsubscribe pattern, cleanup on unmount, channel naming conventions"
   response-envelope:

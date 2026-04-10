@@ -2,8 +2,8 @@
 TITLE: Observability Architecture
 AI_CONTEXT: Load when working on error tracking, analytics, feature flags, or PostHog integration
 DEPENDENCIES:
-  - ../technical-inventory/functions.md
-  - ../../decisions/adr-0005-posthog-phase1-sentry-phase2.md
+  - ../technical-inventory/db-functions.md
+  - ../../decisions/0005-posthog-first-sentry-phase-two.md
 TECH: [posthog, nextjs]
 STATUS: active
 ---

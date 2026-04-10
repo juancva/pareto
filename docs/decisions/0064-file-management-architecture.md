@@ -1,4 +1,4 @@
-# ADR-0048: File Management Architecture
+# ADR-0064: File Management Architecture
 
 **Status:** Accepted
 **Date:** 2026-03-30
