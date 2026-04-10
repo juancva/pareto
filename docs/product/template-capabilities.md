@@ -316,7 +316,7 @@ Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **63 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
+- **64 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation
@@ -349,6 +349,7 @@ Comprehensive AI tooling for development, review, and operations.
 - **`capture-capability` project skill** (`.claude/skills/capture-capability/`): project-local skill for documenting newly shipped capabilities into `template-capabilities.md` — with tier detection, count verification, and a comprehensive catalog of what AI tends to miss. The self-documentation loop for the boilerplate itself.
 - **`AGENTS.md` cross-tool convention file:** lean (~100 line) subset of `CLAUDE.md` — same stack, commands, architecture, security rules, and DB conventions, stripped of Claude Code-specific syntax (`/commands`, skills, MCPs, `~/.claude/` references). Consumed by Codex, Cursor, OpenCode, Windsurf, and any AI tool that respects the AGENTS.md open standard (backed by Anthropic/OpenAI/Google/AWS). Kept in sync with `CLAUDE.md` via `/agents-md` skill + `agents-md-sync.sh` hook.
 - **Hooks:** `.env.example` sync, pre-commit validation, `agents-md-sync.sh` (detects CLAUDE.md staleness)
+- **`/local-tunnel` webhook dev skill** (`~/.claude/skills/local-tunnel/`): guided workflow for exposing localhost to the internet during webhook development. Covers Stripe (stripe-cli native alt), n8n, Supabase Edge Functions, RevenueCat, Resend, GitHub, Twilio, Shopify, and OAuth. Handles HMAC signature warnings, tool detection (cloudflared + ngrok + localtunnel + serveo), service-specific dashboard instructions, health check diagnostics, and cleanup protocol. Installed tools: `stripe-cli` + `cloudflared`. See `docs/operations-sop/machine-setup.md` section 6 and `docs/fork-guide.md` phase D+.
 - **Planning pipeline:** `/plan-product` to `/product-discovery` to `/intake-spec` to `/shape-spec` to `/audit-plan` to `/execute-plan`
 - **QA tools:** `/generate-qa-tests` (E2E scripts), `/visual-qa` (5 viewports), `/web-qa` (Lighthouse), `/smoke-test` (critical paths), `/dogfood` (exploratory)
 - **Browser automation:** agent-browser (headless E2E), claude --chrome (real session), Chrome DevTools MCP (debugging)

@@ -7,8 +7,8 @@ import {
   ResponsiveDialogTitle,
 } from "@/components/responsive-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { LoginForm } from "@/components/login-form";
-import { SignUpForm } from "@/components/sign-up-form";
+import { LoginForm } from "@/components/auth/login-form";
+import { SignUpForm } from "@/components/auth/sign-up-form";
 
 type AuthView = "login" | "sign-up";
 

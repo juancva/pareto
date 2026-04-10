@@ -1,5 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { AuthSplitLayout } from "@/components/auth-split-layout";
+import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 
 /**
  * Instant loading shell for all (auth) routes.

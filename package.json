@@ -24,6 +24,8 @@
     "supabase:db:push": "supabase db push",
     "supabase:db:lint": "supabase db lint",
     "supabase:gen:types": "supabase gen types typescript --local > packages/types/src/database.types.ts",
+    "typecheck": "turbo run typecheck",
+    "typecheck:web": "turbo run typecheck --filter=@blueprint/web",
     "typecheck:mobile": "turbo run typecheck --filter=@blueprint/mobile",
     "test:mobile": "turbo run test --filter=@blueprint/mobile",
     "sync-env:mobile": "node scripts/sync-mobile-env.mjs",

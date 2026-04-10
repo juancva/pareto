@@ -81,6 +81,46 @@ pnpm dev             # Start dev server at http://localhost:3000
 
 Test: open http://localhost:3000, sign up with any email, check Inbucket at http://127.0.0.1:54324 for confirmation email.
 
+## 6. Webhook Dev Tools (optional but recommended)
+
+Tools for receiving webhooks from external services (Stripe, n8n, RevenueCat, GitHub, Resend, etc.) on localhost.
+
+### stripe-cli (Stripe only)
+
+Best option for Stripe webhooks: no tunnel needed, handles HMAC automatically.
+
+```bash
+brew install stripe/stripe-cli/stripe
+stripe login                    # one-time browser auth
+```
+
+Verify: `stripe --version`
+
+### cloudflared (any service)
+
+For any other webhook service. Zero-config quick tunnels, no account required.
+
+```bash
+brew install cloudflared
+cloudflared --version           # verify install
+```
+
+**Usage:** `cloudflared tunnel --url http://localhost:3000`
+
+Generates a random public HTTPS URL. Copy it into the service's dashboard.
+
+**Optional (named tunnel for fixed URL):** Run once if you need a stable URL across restarts (required for HMAC-strict services like RevenueCat, GitHub):
+
+```bash
+cloudflared tunnel login        # browser auth (free Cloudflare account)
+cloudflared tunnel create dev   # stored in ~/.cloudflared/
+# Usage: cloudflared tunnel run --url http://localhost:3000 dev
+```
+
+**Per-project?** No. Tool and named tunnel config live at machine level (`~/.cloudflared/`). No project config needed.
+
+**In-session usage:** run `/local-tunnel` skill for guided step-by-step per service.
+
 ## Notes
 
 - Docker Desktop must be running before `supabase start`

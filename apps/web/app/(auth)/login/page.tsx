@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { AuthSplitLayout } from "@/components/auth-split-layout";
-import { LoginToggle } from "@/components/login-toggle";
+import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
+import { LoginToggle } from "@/components/auth/login-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 

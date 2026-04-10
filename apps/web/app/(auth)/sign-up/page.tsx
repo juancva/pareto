@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { SignUpForm } from "@/components/sign-up-form";
-import { AuthFormSkeleton } from "@/components/auth-form-skeleton";
-import { AuthSplitLayout } from "@/components/auth-split-layout";
+import { SignUpForm } from "@/components/auth/sign-up-form";
+import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
+import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 
 export const metadata: Metadata = { title: "Sign up" };
 

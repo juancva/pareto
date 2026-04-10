@@ -16,8 +16,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Form } from "@/components/ui/form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { PasswordInput } from "@/components/password-input";
-import { PasswordFieldGroup } from "@/components/password-field-group";
+import { PasswordInput } from "@/components/auth/password-input";
+import { PasswordFieldGroup } from "@/components/auth/password-field-group";
 import { useState, useEffect, useRef } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 

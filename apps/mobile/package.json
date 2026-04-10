@@ -14,7 +14,8 @@
     "test:watch": "jest --watch",
     "test:ci": "jest --ci --coverage",
     "test:critical": "jest --testPathPattern='(auth|session)'",
-    "test:pr": "jest"
+    "test:pr": "jest",
+    "test:all": "jest"
   },
   "dependencies": {
     "@blueprint/config": "workspace:*",

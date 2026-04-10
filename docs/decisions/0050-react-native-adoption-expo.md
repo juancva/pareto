@@ -12,6 +12,8 @@ TECH: [react-native, expo]
 
 # ADR-0050: React Native Adoption and Technology Choices
 
+> **Amendment (2026-04-10):** Originally written for SDK 53. Blueprint upgraded to SDK 55. See AGENTS.md.
+
 ## Status
 
 Accepted (2026-04-01)

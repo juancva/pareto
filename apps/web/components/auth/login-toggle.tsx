@@ -2,9 +2,9 @@
 
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { LoginForm } from "@/components/login-form";
-import { MagicLinkForm } from "@/components/magic-link-form";
-import { AuthFormSkeleton } from "@/components/auth-form-skeleton";
+import { LoginForm } from "@/components/auth/login-form";
+import { MagicLinkForm } from "@/components/auth/magic-link-form";
+import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { BLOCKING_REASONS } from "@/lib/auth/login-reasons";
 
 type AuthMethod = "password" | "magic-link";

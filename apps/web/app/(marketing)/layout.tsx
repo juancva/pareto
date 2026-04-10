@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { AuthButton } from "@/components/auth-button";
+import { AuthButton } from "@/components/auth/auth-button";
 import { Footer, Navbar, MarketingSocialIcon } from "@/components/marketing";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Skeleton } from "@/components/ui/skeleton";

@@ -11,7 +11,7 @@ import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { PasswordFieldGroup } from "@/components/password-field-group";
+import { PasswordFieldGroup } from "@/components/auth/password-field-group";
 
 export function PasswordForm() {
   const form = useForm<UpdatePasswordValues>({

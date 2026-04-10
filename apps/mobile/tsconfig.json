@@ -1,7 +1,6 @@
 {
-  "extends": "expo/tsconfig.base",
+  "extends": "@blueprint/config/typescript/expo",
   "compilerOptions": {
-    "strict": true,
     "paths": {
       "@/*": [
         "./src/*"

@@ -259,11 +259,11 @@ Platform resolution: `@blueprint/db` exports `.web.ts` (SSR cookies via `@supaba
 
 Blueprint's auth foundation is complete and production-hardened. Here is what is coming next:
 
-- **Email & Notifications:** React Email templates + Resend, in-app notification bell with Realtime delivery
-- **Search & File Uploads:** Full-text search (PostgreSQL), multi-file uploader with Supabase Storage
-- **Admin Portal:** User management, app settings UI, feature flags, email preview
-- **Payments:** Stripe integration (checkout, subscriptions, webhooks with signature verification)
-- **Advanced Features:** Chat (Realtime), AI features (Vercel AI SDK + OpenRouter), onboarding wizard, data export
+- **Email & Notifications** (planned): React Email templates + Resend, in-app notification bell with Realtime delivery
+- **Search & File Uploads** (planned): Full-text search (PostgreSQL), multi-file uploader with Supabase Storage
+- **Admin Portal** (planned): User management, app settings UI, feature flags, email preview
+- **Payments** (planned): Stripe integration (checkout, subscriptions, webhooks with signature verification)
+- **Advanced Features** (planned): Chat (Realtime), AI features (Vercel AI SDK + OpenRouter), onboarding wizard, data export
 
 See [roadmap-ideas.md](docs/product/roadmap-ideas.md) for the full feature backlog with priorities.
 

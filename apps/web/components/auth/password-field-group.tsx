@@ -4,9 +4,9 @@ import { useState } from "react";
 import type { Control, ControllerRenderProps, FieldValues, Path } from "react-hook-form";
 import { cn } from "@blueprint/utils";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { PasswordInput } from "@/components/password-input";
-import { PasswordStrengthMeter } from "@/components/password-strength-meter";
-import { PasswordRequirementsChecklist } from "@/components/password-requirements-checklist";
+import { PasswordInput } from "@/components/auth/password-input";
+import { PasswordStrengthMeter } from "@/components/auth/password-strength-meter";
+import { PasswordRequirementsChecklist } from "@/components/auth/password-requirements-checklist";
 
 /** Renders a password field with strength meter, requirements checklist, and focus-driven visibility. */
 export function PasswordFieldGroup<T extends FieldValues>({
