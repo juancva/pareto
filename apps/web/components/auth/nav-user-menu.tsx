@@ -48,8 +48,8 @@ export function NavUserMenu({ user, role }: NavUserMenuProps) {
   const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   const isOnPortal = pathname === "/portal" || pathname.startsWith("/portal/");
   const showAdminLink = role === "admin" && !isOnAdmin;
-  // All roles can navigate to the portal when not already there
-  const showPortalLink = !isOnPortal;
+  // Standard users can navigate to the portal; admins use Admin Portal instead
+  const showPortalLink = role !== "admin" && !isOnPortal;
 
   const displayName =
     user.firstName && user.lastName

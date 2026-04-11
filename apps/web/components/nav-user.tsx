@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { PORTAL_ROUTES, AUTH_ROUTES } from "@/lib/routes";
+import { usePathname } from "next/navigation";
+import { PORTAL_ROUTES, ADMIN_ROUTES, AUTH_ROUTES } from "@/lib/routes";
+import type { AppRole } from "@blueprint/types";
 import {
   LogOutIcon,
   SunIcon,
@@ -9,6 +11,8 @@ import {
   MonitorIcon,
   EllipsisVerticalIcon,
   UserIcon,
+  ShieldIcon,
+  LayoutDashboardIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 
@@ -38,11 +42,18 @@ export interface NavUserProps {
     email: string;
     avatarUrl: string | null;
   };
+  appRole: AppRole;
 }
 
-export function NavUser({ user }: NavUserProps) {
+export function NavUser({ user, appRole }: NavUserProps) {
   const { isMobile, setOpenMobile } = useSidebar();
   const { setTheme, theme } = useTheme();
+  const pathname = usePathname();
+
+  const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isOnPortal = pathname === "/portal" || pathname.startsWith("/portal/");
+  const showAdminLink = appRole === "admin" && !isOnAdmin;
+  const showPortalLink = appRole === "admin" && !isOnPortal;
 
   const displayName =
     user.firstName && user.lastName
@@ -111,10 +122,41 @@ export function NavUser({ user }: NavUserProps) {
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
+            {(showAdminLink || showPortalLink) && (
+              <>
+                <DropdownMenuSeparator />
+                {showAdminLink && (
+                  <DropdownMenuItem asChild>
+                    <Link
+                      href={ADMIN_ROUTES.users}
+                      onClick={() => {
+                        setOpenMobile(false);
+                      }}
+                    >
+                      <ShieldIcon aria-hidden="true" />
+                      Admin Portal
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                {showPortalLink && (
+                  <DropdownMenuItem asChild>
+                    <Link
+                      href={PORTAL_ROUTES.dashboard}
+                      onClick={() => {
+                        setOpenMobile(false);
+                      }}
+                    >
+                      <LayoutDashboardIcon aria-hidden="true" />
+                      Portal
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link
-                href={PORTAL_ROUTES.account}
+                href={appRole === "admin" ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}
                 onClick={() => {
                   setOpenMobile(false);
                 }}

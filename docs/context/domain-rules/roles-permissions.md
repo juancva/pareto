@@ -42,6 +42,7 @@ Checked via `is_org_admin(p_org_id)` RLS helper (returns true for `owner` or `ad
 
 ## Key Design Decisions
 
+- Onboarding wizard (`OnboardingFlow`) is shown only to users with `app_role = 'admin'`. Standard members skip it entirely and are routed directly to the portal on first login.
 - A user can be a `standard` app user but still be an `owner`/`admin` within their organization
 - `profiles.app_role` and `profiles.org_role` are both protected by `protect_profile_fields()` trigger — cannot be changed via direct PostgREST UPDATE
 - Org-level roles are stored directly on `profiles.org_role` (no junction table). Role changes go through `update_member_role()` RPC (org-admin-only).

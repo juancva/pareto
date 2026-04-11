@@ -38,7 +38,8 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
 
 export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
   const pathname = usePathname();
-  const isAdmin = appRole === "admin";
+  const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const showAdminSection = appRole === "admin" && isOnAdmin;
   const { setOpenMobile } = useSidebar();
 
   const closeMobileSidebar = React.useCallback(() => {
@@ -77,7 +78,7 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        {isAdmin && (
+        {showAdminSection && (
           <SidebarGroup>
             <SidebarGroupLabel>Admin</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -102,7 +103,7 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
         )}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={user} />
+        <NavUser user={user} appRole={appRole} />
       </SidebarFooter>
     </Sidebar>
   );
