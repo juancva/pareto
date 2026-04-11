@@ -7,7 +7,8 @@ import { requireActiveUser } from "@/lib/auth/guards";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { profile } = await requireActiveUser();
-  const needsOnboarding = profile.onboarding_completed_at === null;
+  // Brand/admin setup wizard — standard members use portal only; skip modal for them.
+  const needsOnboarding = profile.app_role === "admin" && profile.onboarding_completed_at === null;
 
   const navUser = {
     firstName: profile.first_name,
