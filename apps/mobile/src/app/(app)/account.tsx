@@ -9,7 +9,6 @@
  * Uses @blueprint/hooks useProfile + useUpdateProfile which talk to the
  * same get_my_profile / update_my_profile RPCs the web app uses.
  */
-import { createClient } from "@blueprint/db";
 import { useProfile, useUpdateProfile } from "@blueprint/hooks";
 import { useRouter } from "expo-router";
 import { Settings, Shield } from "lucide-react-native";
@@ -30,9 +29,10 @@ import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
 function resolveAvatarUrl(path: string | null | undefined, cacheBust?: number): string | null {
   if (!path) return null;
   if (path.includes("://")) return path;
-  const supabase = createClient();
-  const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-  return cacheBust ? `${data.publicUrl}?v=${cacheBust}` : data.publicUrl;
+  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  if (!supabaseUrl) return null;
+  const publicUrl = `${supabaseUrl}/storage/v1/object/public/avatars/${path}`;
+  return cacheBust ? `${publicUrl}?v=${cacheBust}` : publicUrl;
 }
 
 export default function AccountScreen() {
@@ -99,6 +99,7 @@ export default function AccountScreen() {
       try {
         await updateProfile.mutateAsync({ avatarUrl: result.url });
         trackEvent("avatar_updated");
+        isEditingRef.current = false;
         setAvatarLoadError(false);
         setAvatarVersion((v) => v + 1);
       } catch (saveErr) {
@@ -131,7 +132,7 @@ export default function AccountScreen() {
       <SafeAreaView className="flex-1 bg-background">
         <View className="flex-1 items-center justify-center gap-4 px-6">
           <Text className="text-destructive">Could not load your profile.</Text>
-          <Button variant="outline" onPress={() => refetch()}>
+          <Button variant="outline" onPress={() => refetch()} accessibilityLabel="Retry loading profile">
             <Text>Retry</Text>
           </Button>
         </View>
@@ -161,7 +162,7 @@ export default function AccountScreen() {
                   <RNImage
                     key={avatarVersion}
                     source={{ uri: avatarUrl, cache: "reload" }}
-                    style={{ width: 96, height: 96 }}
+                    className="h-24 w-24"
                     resizeMode="cover"
                     onError={() => setAvatarLoadError(true)}
                   />
@@ -173,7 +174,7 @@ export default function AccountScreen() {
                   </View>
                 )}
               </View>
-              <Button variant="outline" onPress={handleAvatarUpload} disabled={avatarPending || isSaving}>
+              <Button variant="outline" onPress={handleAvatarUpload} disabled={avatarPending || isSaving} accessibilityLabel="Change profile photo">
                 {avatarPending ? <ActivityIndicator /> : <Text>Change photo</Text>}
               </Button>
             </View>
@@ -215,7 +216,7 @@ export default function AccountScreen() {
               <FormError message={formError} />
               {saved ? <Text className="text-sm text-muted-foreground">Saved.</Text> : null}
 
-              <Button onPress={handleSave} disabled={isSaving}>
+              <Button onPress={handleSave} disabled={isSaving || avatarPending}>
                 {isSaving ? <ActivityIndicator color="white" /> : <Text className="text-primary-foreground">Save changes</Text>}
               </Button>
             </View>
@@ -244,7 +245,7 @@ export default function AccountScreen() {
               </View>
             )}
 
-            <Button variant="destructive" onPress={signOut}>
+            <Button variant="destructive" onPress={signOut} accessibilityLabel="Sign out">
               <Text className="text-destructive-foreground">Sign out</Text>
             </Button>
           </View>

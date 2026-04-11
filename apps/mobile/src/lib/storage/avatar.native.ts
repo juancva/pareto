@@ -69,7 +69,12 @@ export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickRes
     if (!mime) {
       return { ok: false, error: "Only JPEG, PNG, or WEBP images are supported." };
     }
-    if (typeof asset.fileSize === "number" && asset.fileSize > MAX_BYTES) {
+    if (asset.fileSize == null) {
+      // iCloud-optimized photos may omit fileSize; allow but warn
+      reportError(new Error("fileSize undefined; skipping client-side size check"), {
+        scope: "avatar-upload",
+      });
+    } else if (asset.fileSize > MAX_BYTES) {
       return { ok: false, error: "Image is too large (max 5 MB)." };
     }
 
@@ -86,11 +91,17 @@ export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickRes
     // as a fake Blob serializes as JSON instead of sending file bytes.
     // Use the Storage REST API with FormData directly, which React Native's
     // fetch correctly handles as a multipart upload with real file bytes.
-    const supabase = createClient();
     const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-    const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (!supabaseUrl) {
+      return { ok: false, error: "Supabase URL not configured." };
+    }
+
+    const supabase = createClient();
     const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData?.session?.access_token ?? supabaseKey;
+    const accessToken = sessionData?.session?.access_token;
+    if (!accessToken) {
+      return { ok: false, error: "You must be signed in to upload an avatar." };
+    }
 
     const formData = new FormData();
     formData.append("", {
