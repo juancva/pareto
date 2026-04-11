@@ -99,3 +99,12 @@ trees/
 
 # Expo export artifacts
 apps/mobile/dist/
+
+# Expo local cache
+.expo/
+
+# Plan status (local SSoT, PM tools are projections)
+plan-status.yml
+
+# Visual QA baselines (local machine state)
+docs/qa/screenshots/mobile-baseline/
