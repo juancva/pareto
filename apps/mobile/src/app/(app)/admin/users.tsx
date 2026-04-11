@@ -62,7 +62,7 @@ export default function AdminUsersScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView className="flex-1 bg-background">
+      <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator
             accessibilityLabel="Loading users"
@@ -75,7 +75,7 @@ export default function AdminUsersScreen() {
 
   if (error) {
     return (
-      <SafeAreaView className="flex-1 bg-background">
+      <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
         <View className="flex-1 items-center justify-center gap-4 px-6">
           <Text className="text-destructive">Could not load users.</Text>
           <Pressable
@@ -93,7 +93,7 @@ export default function AdminUsersScreen() {
 
   if (users.length === 0) {
     return (
-      <SafeAreaView className="flex-1 bg-background">
+      <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
         <View className="flex-1 items-center justify-center px-6">
           <Text className="text-muted-foreground">No users found.</Text>
         </View>

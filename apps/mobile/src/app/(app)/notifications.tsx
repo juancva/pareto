@@ -11,6 +11,7 @@ import {
   useNotifications,
 } from "@blueprint/hooks";
 import { useRouter } from "expo-router";
+import { Bell } from "lucide-react-native";
 import React from "react";
 import {
   ActivityIndicator,
@@ -25,8 +26,6 @@ import type { Notification } from "@blueprint/hooks";
 
 import { Text } from "@/components/ui/text";
 import { safeRouteFromPayload } from "@/lib/notifications/route-allowlist";
-
-const LIST_CONTENT_STYLE = { paddingBottom: 16 } as const;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -93,7 +92,7 @@ const NotificationRow = React.memo(function NotificationRow({ item, onPress }: N
 
 export default function NotificationsScreen() {
   const router = useRouter();
-  const { data, isLoading, isError, refetch } = useNotifications(1);
+  const { data, isLoading, isError, isRefetching, refetch } = useNotifications(1);
   const markRead = useMarkRead();
   const markAllRead = useMarkAllRead();
 
@@ -156,7 +155,7 @@ export default function NotificationsScreen() {
       {/* Empty */}
       {!isLoading && !isError && notifications.length === 0 && (
         <View className="flex-1 items-center justify-center p-6">
-          <Text className="text-4xl">🔔</Text>
+          <Bell size={40} className="text-muted-foreground" />
           <Text className="mt-4 text-base font-medium text-foreground">
             No notifications yet
           </Text>
@@ -174,9 +173,9 @@ export default function NotificationsScreen() {
           renderItem={({ item }) => (
             <NotificationRow item={item} onPress={handleRowPress} />
           )}
-          contentContainerStyle={LIST_CONTENT_STYLE}
+          contentContainerClassName="pb-4"
           refreshControl={
-            <RefreshControl refreshing={false} onRefresh={() => refetch()} />
+            <RefreshControl refreshing={isRefetching} onRefresh={() => refetch()} />
           }
         />
       )}

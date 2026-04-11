@@ -10,7 +10,7 @@
 import { createClient } from "@blueprint/db";
 import { updatePasswordSchema, type UpdatePasswordInput } from "@blueprint/validators";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -34,33 +34,40 @@ export default function UpdatePasswordScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
   const [isRecoverySession, setIsRecoverySession] = useState(false);
+  const hasRecoveryRef = useRef(false);
 
   useEffect(() => {
+    const markRecovery = () => {
+      hasRecoveryRef.current = true;
+      setIsRecoverySession(true);
+      // Clear any stale "link invalid" error surfaced by the fallback timer
+      // racing a late-resolving getSession().
+      setFormError(null);
+    };
+
     // Only allow password change after Supabase confirms a PASSWORD_RECOVERY
     // event for this session. Without this guard, an unrelated signed-in
     // user could have their password overwritten.
     const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setIsRecoverySession(true);
+      if (event === "PASSWORD_RECOVERY") markRecovery();
     });
 
     // Race fix: if Supabase already processed the deep link before this screen
     // mounted, the PASSWORD_RECOVERY event is gone. Any active session at mount
     // time IS the recovery session (the user arrived via the reset email).
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) setIsRecoverySession(true);
+      if (session) markRecovery();
     });
 
     // Fallback: if neither the event nor a session appears within 5 s, the
-    // link is expired or was already used.
+    // link is expired or was already used. Use a ref instead of reading state
+    // in an updater to avoid side-effect-in-setter hazards under StrictMode.
     const fallbackTimer = setTimeout(() => {
-      setIsRecoverySession((prev) => {
-        if (!prev) {
-          setFormError(
-            "This recovery link is no longer valid. Please request a new password reset."
-          );
-        }
-        return prev;
-      });
+      if (!hasRecoveryRef.current) {
+        setFormError(
+          "This recovery link is no longer valid. Please request a new password reset."
+        );
+      }
     }, 5000);
 
     return () => {

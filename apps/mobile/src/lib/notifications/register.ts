@@ -35,10 +35,14 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
 
   // Android channel (required for Android 8+)
   if (Platform.OS === "android") {
-    await Notifications.setNotificationChannelAsync("default", {
-      name: "default",
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
+    try {
+      await Notifications.setNotificationChannelAsync("default", {
+        name: "default",
+        importance: Notifications.AndroidImportance.DEFAULT,
+      });
+    } catch (err) {
+      reportError(err, { scope: "push:register", step: "setNotificationChannelAsync" });
+    }
   }
 
   // Request permission if not already granted
@@ -93,18 +97,23 @@ export function usePushRegistration(): void {
   const { session } = useAuth();
   const userId = session?.user?.id;
   const lastRegistered = useRef<number>(0);
-  const isMounted = useRef(true);
+  const lastUserId = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    isMounted.current = true;
-    return () => { isMounted.current = false; };
-  }, []);
+    if (!userId) {
+      lastUserId.current = undefined;
+      lastRegistered.current = 0;
+      return;
+    }
 
-  useEffect(() => {
-    if (!userId) return;
+    // Reset throttle when the signed-in user changes so user B registers
+    // even if user A registered within the 24h window on the same device.
+    if (lastUserId.current !== userId) {
+      lastUserId.current = userId;
+      lastRegistered.current = 0;
+    }
 
     const tryRegister = () => {
-      if (!isMounted.current) return;
       const now = Date.now();
       if (now - lastRegistered.current < THROTTLE_MS) return;
       lastRegistered.current = now;

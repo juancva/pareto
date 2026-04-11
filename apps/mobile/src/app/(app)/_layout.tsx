@@ -14,6 +14,7 @@ import { tokens } from "@blueprint/config/tailwind/tokens";
 import { Tabs, useRouter } from "expo-router";
 import { House, User } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
+import { useColorScheme } from "react-native";
 
 import {
   ErrorBoundaryScreen,
@@ -82,6 +83,8 @@ function useNotificationDeepLink(): void {
     );
 
     return () => subscription.remove();
+    // Module-level Notifications/safeRouteFromPayload are stable; routerRef
+    // captures the latest router without re-subscribing the listener.
   }, []);
 }
 
@@ -92,12 +95,14 @@ function useNotificationDeepLink(): void {
 export default function AppLayout() {
   usePushRegistration();
   useNotificationDeepLink();
+  const colorScheme = useColorScheme();
+  const themeTokens = colorScheme === "dark" ? tokens.dark : tokens.light;
 
   return (
     <Tabs
       screenOptions={{
         headerShown: true,
-        tabBarActiveTintColor: tokens.light.primary,
+        tabBarActiveTintColor: themeTokens.primary,
         headerRight: () => <NotificationBell />,
       }}
     >

@@ -9,6 +9,7 @@
  * Uses @blueprint/hooks useProfile + useUpdateProfile which talk to the
  * same get_my_profile / update_my_profile RPCs the web app uses.
  */
+import { createClient } from "@blueprint/db";
 import { useProfile, useUpdateProfile } from "@blueprint/hooks";
 import { useRouter } from "expo-router";
 import { Settings, Shield } from "lucide-react-native";
@@ -23,15 +24,20 @@ import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useAuth } from "@/lib/auth-context";
-import { env } from "@/lib/env";
 import { reportError, trackEvent } from "@/lib/observability";
 import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
 
-/** Resolve a storage path (e.g. "uuid/avatar.webp") to a public URL. */
+const supabase = createClient();
+
+/**
+ * Resolve a storage path (e.g. "uuid/avatar.webp") to a public URL via the
+ * Supabase SDK. Pass-through for already-absolute URLs.
+ */
 function resolveAvatarUrl(path: string | null | undefined, cacheBust?: number): string | null {
   if (!path) return null;
   if (path.includes("://")) return path;
-  const publicUrl = `${env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${path}`;
+  const { data } = supabase.storage.from("avatars").getPublicUrl(path);
+  const publicUrl = data.publicUrl;
   return cacheBust ? `${publicUrl}?v=${cacheBust}` : publicUrl;
 }
 
@@ -177,7 +183,12 @@ export default function AccountScreen() {
                 ) : (
                   <View className="h-full w-full items-center justify-center">
                     <Text className="text-xl text-muted-foreground">
-                      {(profile?.firstName?.[0] ?? session?.user?.email?.[0] ?? "?").toUpperCase()}
+                      {(
+                        (profile?.firstName?.[0] ?? "") +
+                          (profile?.lastName?.[0] ?? "") ||
+                        session?.user?.email?.[0] ||
+                        "?"
+                      ).toUpperCase()}
                     </Text>
                   </View>
                 )}
@@ -193,6 +204,7 @@ export default function AccountScreen() {
                   value={firstName}
                   onChangeText={setFirstName}
                   onFocus={() => { isEditingRef.current = true; }}
+                  onBlur={() => { isEditingRef.current = false; }}
                   placeholder="Ada"
                   autoCapitalize="words"
                   editable={!isSaving}
@@ -204,6 +216,7 @@ export default function AccountScreen() {
                   value={lastName}
                   onChangeText={setLastName}
                   onFocus={() => { isEditingRef.current = true; }}
+                  onBlur={() => { isEditingRef.current = false; }}
                   placeholder="Lovelace"
                   autoCapitalize="words"
                   editable={!isSaving}
@@ -215,6 +228,7 @@ export default function AccountScreen() {
                   value={timezone}
                   onChangeText={setTimezone}
                   onFocus={() => { isEditingRef.current = true; }}
+                  onBlur={() => { isEditingRef.current = false; }}
                   placeholder="America/New_York"
                   autoCapitalize="none"
                   editable={!isSaving}

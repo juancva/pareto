@@ -10,7 +10,6 @@ import { signUpSchema, type SignUpInput } from "@blueprint/validators";
 import { Link, useRouter } from "expo-router";
 import React, { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
-import { friendlyAuthError } from "@/lib/auth/error-messages";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FormError } from "@/components/forms/form-error";
@@ -18,6 +17,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { friendlyAuthError } from "@/lib/auth/error-messages";
 import { reportError, trackEvent } from "@/lib/observability";
 
 const supabase = createClient();

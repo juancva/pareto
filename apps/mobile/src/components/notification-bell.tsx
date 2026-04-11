@@ -22,15 +22,13 @@ export function NotificationBell() {
   // (which would misinform the user that they have no unread notifications).
   const count = isError ? null : (unreadCount ?? 0);
   const showBadge = count !== null && count > 0;
-  const badgeLabel = count !== null && count > 99 ? "99+" : String(count ?? 0);
+  const badgeLabel = showBadge ? (count > 99 ? "99+" : String(count)) : null;
 
   return (
     <Pressable
       onPress={() => router.push("/(app)/notifications")}
       accessibilityLabel={
-        showBadge
-          ? `Notifications, ${badgeLabel} unread`
-          : "Notifications"
+        badgeLabel ? `Notifications, ${badgeLabel} unread` : "Notifications"
       }
       accessibilityRole="button"
       className="relative mr-2 h-11 w-11 items-center justify-center"

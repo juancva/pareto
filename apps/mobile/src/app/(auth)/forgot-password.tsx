@@ -6,7 +6,6 @@
  */
 import { createClient } from "@blueprint/db";
 import { forgotPasswordSchema, type ForgotPasswordInput } from "@blueprint/validators";
-import { friendlyAuthError } from "@/lib/auth/error-messages";
 import * as Linking from "expo-linking";
 import { Link } from "expo-router";
 import React, { useState } from "react";
@@ -18,6 +17,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { friendlyAuthError } from "@/lib/auth/error-messages";
 import { reportError, trackEvent } from "@/lib/observability";
 
 const supabase = createClient();

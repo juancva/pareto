@@ -23,6 +23,20 @@ export function safeRouteFromPayload(
   // Block protocol-relative URLs and external URLs
   if (!route.startsWith("/") || route.startsWith("//")) return null;
 
+  // Block control chars (newlines, tabs, nulls)
+  if (/[\x00-\x1f\x7f]/.test(route)) return null;
+
+  // Block path traversal (literal and percent-encoded)
+  const lower = route.toLowerCase();
+  if (
+    route.includes("..") ||
+    lower.includes("%2e%2e") ||
+    lower.includes("%2f") ||
+    lower.includes("%5c")
+  ) {
+    return null;
+  }
+
   // Must match a known prefix (exact match or prefix + "/" to prevent
   // "/(app)/notifications-evil" from matching "/(app)/notifications")
   const isAllowed = SAFE_ROUTES.some(
