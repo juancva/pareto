@@ -28,38 +28,12 @@ interface Hero7Props {
 const Hero7 = ({
   heading = "A Collection of Components Built With Shadcn & Tailwind",
   description = "Finely crafted components built with React, Tailwind and Shadcn UI. Developers can copy and paste these blocks directly into their project.",
-  button = {
-    text: "Discover all components",
-    url: "https://www.shadcnblocks.com",
-  },
-  reviews = {
-    count: 200,
-    rating: 5.0,
-    avatars: [
-      {
-        src: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/avatar-1.webp",
-        alt: "Avatar 1",
-      },
-      {
-        src: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/avatar-2.webp",
-        alt: "Avatar 2",
-      },
-      {
-        src: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/avatar-3.webp",
-        alt: "Avatar 3",
-      },
-      {
-        src: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/avatar-4.webp",
-        alt: "Avatar 4",
-      },
-      {
-        src: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/avatar-5.webp",
-        alt: "Avatar 5",
-      },
-    ],
-  },
+  button,
+  reviews,
   className,
 }: Hero7Props) => {
+  const showReviews = reviews != null && reviews.count > 0 && reviews.avatars.length > 0;
+
   return (
     <section className={cn("py-32", className)}>
       <div className="container text-center">
@@ -67,29 +41,35 @@ const Hero7 = ({
           <h1 className="text-3xl font-semibold lg:text-6xl">{heading}</h1>
           <p className="text-muted-foreground text-balance lg:text-lg">{description}</p>
         </div>
-        <Button asChild size="lg" className="mt-10">
-          <a href={button.url}>{button.text}</a>
-        </Button>
-        <div className="mx-auto mt-10 flex w-fit flex-col items-center gap-4 sm:flex-row">
-          <span className="mx-4 inline-flex items-center -space-x-4">
-            {reviews.avatars.map((avatar, index) => (
-              <Avatar key={index} className="size-14 border">
-                <AvatarImage src={avatar.src} alt={avatar.alt} />
-              </Avatar>
-            ))}
-          </span>
-          <div>
-            <div className="flex items-center gap-1">
-              {[...Array(5)].map((_, index) => (
-                <Star key={index} className="size-5 fill-yellow-400 text-yellow-400" />
+        {button != null ? (
+          <Button asChild size="lg" className="mt-10 min-h-11 min-w-36 px-6">
+            <a href={button.url} className={button.className}>
+              {button.text}
+            </a>
+          </Button>
+        ) : null}
+        {showReviews ? (
+          <div className="mx-auto mt-10 flex w-full max-w-xl flex-col items-center justify-center gap-4 sm:flex-row sm:gap-6">
+            <span className="inline-flex items-center justify-center -space-x-4">
+              {reviews.avatars.map((avatar, index) => (
+                <Avatar key={index} className="size-14 border">
+                  <AvatarImage src={avatar.src} alt={avatar.alt} />
+                </Avatar>
               ))}
-              <span className="mr-1 font-semibold">{reviews.rating?.toFixed(1)}</span>
+            </span>
+            <div className="flex flex-col items-center text-center">
+              <div className="flex items-center justify-center gap-1">
+                {[...Array(5)].map((_, index) => (
+                  <Star key={index} className="size-5 fill-yellow-400 text-yellow-400" />
+                ))}
+                <span className="ml-1 font-semibold">{reviews.rating?.toFixed(1)}</span>
+              </div>
+              <p className="text-muted-foreground mt-1 text-center font-medium">
+                from {reviews.count}+ reviews
+              </p>
             </div>
-            <p className="text-muted-foreground text-left font-medium">
-              from {reviews.count}+ reviews
-            </p>
           </div>
-        </div>
+        ) : null}
       </div>
     </section>
   );

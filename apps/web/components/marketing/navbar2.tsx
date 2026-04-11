@@ -145,10 +145,10 @@ const Navbar2 = ({
                   <div className="flex flex-col gap-3">
                     {authActions ?? (
                       <>
-                        <Button asChild variant="outline">
+                        <Button asChild variant="outline" className="min-h-11">
                           <Link href={auth.login.url}>{auth.login.title}</Link>
                         </Button>
-                        <Button asChild>
+                        <Button asChild className="min-h-11">
                           <Link href={auth.signup.url}>{auth.signup.title}</Link>
                         </Button>
                       </>

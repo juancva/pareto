@@ -34,7 +34,13 @@ const Cta11 = ({
             <div className="shrink-0">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 {buttons.map((btn) => (
-                  <Button key={btn.href} asChild variant={btn.variant ?? "default"} size="lg">
+                  <Button
+                    key={btn.href}
+                    asChild
+                    variant={btn.variant ?? "default"}
+                    size="lg"
+                    className="min-h-11 min-w-36 px-6"
+                  >
                     <Link href={btn.href}>{btn.text}</Link>
                   </Button>
                 ))}

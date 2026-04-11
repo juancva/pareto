@@ -141,7 +141,9 @@ const Pricing28 = ({ className }: Pricing28Props) => {
                     <span className="text-5xl font-semibold">{pkg.price}</span>
                   </div>
                   <p className="text-muted-foreground text-sm">{pkg.description}</p>
-                  <Button className="mt-6 w-full rounded-full">{pkg.cta}</Button>
+                  <Button type="button" className="mt-6 min-h-11 w-full rounded-full">
+                    {pkg.cta}
+                  </Button>
                   <div className="mt-6">
                     {pkg.features.map((feature, i) => (
                       <div key={i} className="mb-6">

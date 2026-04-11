@@ -46,10 +46,10 @@ const Hero10 = ({
             </div>
 
             <div className="mt-6 flex items-center gap-4">
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" size="lg" className="min-h-11 min-w-36 px-6">
                 <Link href={secondaryCta.href}>{secondaryCta.label}</Link>
               </Button>
-              <Button asChild>
+              <Button asChild size="lg" className="min-h-11 min-w-36 px-6">
                 <Link href={primaryCta.href}>{primaryCta.label}</Link>
               </Button>
             </div>
