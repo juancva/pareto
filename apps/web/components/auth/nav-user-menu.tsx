@@ -60,7 +60,11 @@ export function NavUserMenu({ user }: NavUserMenuProps) {
           />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="min-w-56 rounded-lg" align="end" sideOffset={8}>
+      <DropdownMenuContent
+        className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+        align="end"
+        sideOffset={4}
+      >
         <DropdownMenuLabel className="p-0 font-normal">
           <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
             <UserAvatar
@@ -79,17 +83,17 @@ export function NavUserMenu({ user }: NavUserMenuProps) {
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuLabel>Theme</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+          <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
             <DropdownMenuRadioItem value="light">
-              <SunIcon />
+              <SunIcon aria-hidden="true" />
               Light
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="dark">
-              <MoonIcon />
+              <MoonIcon aria-hidden="true" />
               Dark
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="system">
-              <MonitorIcon />
+              <MonitorIcon aria-hidden="true" />
               System
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
@@ -97,13 +101,13 @@ export function NavUserMenu({ user }: NavUserMenuProps) {
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href={PORTAL_ROUTES.account}>
-            <UserIcon />
+            <UserIcon aria-hidden="true" />
             Account
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={handleLogout}>
-          <LogOutIcon />
+          <LogOutIcon aria-hidden="true" />
           Log out
         </DropdownMenuItem>
       </DropdownMenuContent>
