@@ -10,6 +10,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Changed
+
+- **Mobile avatar security hardening and a11y (commits 5b9efb9 + f620b4d):** `pickAndUploadAvatar()` (renamed from `uploadAvatar`) now accepts `accessToken` from the caller instead of silently falling back to the anon key — eliminates an unauthenticated upload path. Added `EXPO_PUBLIC_SUPABASE_URL` env guard (returns `{ok: false}` instead of crashing). 401 response now surfaces "Session expired. Please sign in again." rather than a generic error. Stable filename pattern (`avatar.{ext}` with `upsert: true`) replaces timestamp filenames; consumer bumps `avatarVersion` to force CDN re-fetch without persisting a cache-buster query string to the DB. `account.tsx` a11y improvements: `aria-label` on the avatar upload `Pressable`, NativeWind `className` replaces inline style on `<Image>`, `avatarLoadError` flicker fix. Storage standard (`agent-os/standards/supabase/storage-and-images.md`) documents the full React Native upload pattern: FormData REST API, expo-image-picker, ATS gotcha, stable path strategy, and 6 RN-specific rules.
+
 ### Added
 
 - **Realtime by Default (5 hooks):** broadcast triggers + React Query cache invalidation for profiles (user-scoped channel), admin users (role/status changes only), audit logs (INSERT-only), and legal pages (global). `useUnreadCount` fixed to mount its own realtime subscription. 4 new SQL migrations with SECURITY DEFINER + `SET search_path = ''` + REVOKE from all roles. 4 new hooks (`useRealtimeProfile`, `useRealtimeAdminUsers`, `useRealtimeAdminAuditLogs`, `useRealtimeLegalPages`). All broadcasts use minimal payload (`{event, id, updated_at}`, no PII); refetch goes through RPC with RLS.

@@ -233,7 +233,7 @@ Mobile-only utilities. Platform: `[expo]`.
 | ----------------- | ---- | ----------- |
 | `reportError(error, context?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed observability shim. Calls `console.error`. Phase 6+ will swap for `posthog-react-native` without changing callers. |
 | `trackEvent(name, properties?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed event tracking shim. Calls `console.log`. |
-| `uploadAvatar(fileUri, userId)` | `apps/mobile/src/lib/storage/avatar.native.ts` | Uploads avatar via `expo-image-picker` result URI to `avatars/{userId}/avatar.{ext}` in Supabase Storage. Uses `FormData {uri, name, type}` pattern (Hermes-compatible — do NOT use `blob()`). `upsert: true` with stable filename prevents orphaned objects. Cache-bust via `?t=` on display URL. |
+| `pickAndUploadAvatar(userId, accessToken)` | `apps/mobile/src/lib/storage/avatar.native.ts` | Prompts the user to pick an image via `expo-image-picker`, validates MIME type (JPEG/PNG/WebP) and 5 MB cap, then uploads to `avatars/{userId}/avatar.{ext}` via Supabase Storage REST API with `FormData {uri, name, type}` (Hermes-compatible — do NOT use `.upload()` or `blob()`). `upsert: true` with stable filename per extension prevents orphaned objects. Returns storage path (not full URL); caller bumps `avatarVersion` key to force image re-fetch without persisting a cache-buster query string. Handles 401 with session-expired message. Never throws — all paths return `AvatarPickResult`. |
 | `friendlyAuthError(error)` | `apps/mobile/src/lib/auth/error-messages.ts` | Maps Supabase auth error codes to user-readable strings. Mobile equivalent of web `toAuthError()`. |
 
 ## Related Standards
