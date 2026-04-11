@@ -45,7 +45,7 @@ const Feature108 = ({
         description:
           "Discover new web trends that help you craft sleek, highly functional sites that drive traffic and convert leads into customers.",
         buttonText: "See Plans",
-        imageSrc: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/placeholder-dark-1.svg",
+        imageSrc: "/marketing/patterns/grid1.svg#tab-1.svg",
         imageAlt: "placeholder",
       },
     },
@@ -59,7 +59,7 @@ const Feature108 = ({
         description:
           "Use stellar design to easily engage users and strengthen their loyalty. Create a seamless experience that keeps them coming back for more.",
         buttonText: "See Tools",
-        imageSrc: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/placeholder-dark-2.svg",
+        imageSrc: "/marketing/patterns/grid1.svg#tab-2.svg",
         imageAlt: "placeholder",
       },
     },
@@ -73,7 +73,7 @@ const Feature108 = ({
         description:
           "Lift your brand with modern tech that grabs attention and drives action. Create a digital experience that stands out from the crowd.",
         buttonText: "See Options",
-        imageSrc: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/placeholder-dark-3.svg",
+        imageSrc: "/marketing/patterns/grid1.svg#tab-3.svg",
         imageAlt: "placeholder",
       },
     },
@@ -112,7 +112,11 @@ const Feature108 = ({
                     </Badge>
                     <h3 className="text-3xl font-semibold lg:text-5xl">{tab.content.title}</h3>
                     <p className="text-muted-foreground lg:text-lg">{tab.content.description}</p>
-                    <Button className="mt-2.5 w-fit gap-2" size="lg">
+                    <Button
+                      type="button"
+                      className="mt-2.5 min-h-11 w-fit min-w-36 gap-2 px-6"
+                      size="lg"
+                    >
                       {tab.content.buttonText}
                     </Button>
                   </div>

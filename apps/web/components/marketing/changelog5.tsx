@@ -1,10 +1,9 @@
-/* eslint-disable @next/next/no-img-element */ // vendor block — pre-existing lint issues, not introduced by this project
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Blocks } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Avatar, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@blueprint/utils";
 
@@ -15,8 +14,7 @@ const changelogs = [
     date: "Apr 6, 2026",
     author: "Blueprint",
     role: "Template",
-    avatar: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/avatar-1.webp",
-    image: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/placeholder-1.svg",
+    image: null,
     description: (
       <div className="prose dark:prose-invert">
         <p>
@@ -39,8 +37,7 @@ const changelogs = [
     date: "Mar 20, 2026",
     author: "Blueprint",
     role: "Template",
-    avatar: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/avatar-2.webp",
-    image: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/placeholder-2.svg",
+    image: null,
     description: (
       <div className="prose dark:prose-invert">
         <p>
@@ -62,8 +59,7 @@ const changelogs = [
     date: "Mar 1, 2026",
     author: "Blueprint",
     role: "Template",
-    avatar: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/avatar-3.webp",
-    image: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/placeholder-3.svg",
+    image: null,
     description: (
       <div className="prose dark:prose-invert">
         <p>
@@ -139,15 +135,21 @@ const Changelog5 = ({ className }: Changelog5Props) => {
                 Latest features and enhancements <br />{" "}
                 <span className="text-muted-foreground">Pixiol</span>
               </h2>
-              <div className="mt-10 flex items-center gap-4 text-sm">
-                <a href="#" className="group flex items-center gap-1 underline">
+              <div className="mt-10 flex flex-wrap items-center gap-4 text-sm">
+                <span className="text-muted-foreground group hover:text-foreground flex cursor-pointer items-center gap-1 underline transition-colors">
                   Subscribe to updates
-                  <ArrowUpRight className="size-4 transition-all group-hover:rotate-45" />
-                </a>
-                <a href="#" className="group flex items-center gap-1 underline">
+                  <ArrowUpRight
+                    className="size-4 transition-all group-hover:rotate-45"
+                    aria-hidden
+                  />
+                </span>
+                <span className="text-muted-foreground group hover:text-foreground flex cursor-pointer items-center gap-1 underline transition-colors">
                   Follow on Twitter
-                  <ArrowUpRight className="size-4 transition-all group-hover:rotate-45" />
-                </a>
+                  <ArrowUpRight
+                    className="size-4 transition-all group-hover:rotate-45"
+                    aria-hidden
+                  />
+                </span>
               </div>
             </div>
           </div>
@@ -188,11 +190,13 @@ const Changelog5 = ({ className }: Changelog5Props) => {
                 ref={(ref) => addSectionRef(`section-${idx + 1}`, ref)}
                 className="scroll-m-20"
               >
-                <img
-                  src={changelog.image}
-                  alt={changelog.title}
-                  className="mb-8 aspect-video w-full object-cover"
-                />
+                {changelog.image && (
+                  <img
+                    src={changelog.image}
+                    alt={changelog.title}
+                    className="mb-8 aspect-video w-full object-cover"
+                  />
+                )}
                 <span className="flex items-center gap-2">
                   <span className="border-muted-foreground size-2 shrink-0 rounded-full border" />
                   <p className="text-muted-foreground text-sm">{changelog.category}</p>
@@ -202,7 +206,9 @@ const Changelog5 = ({ className }: Changelog5Props) => {
                 <div className="border-border mt-6 flex items-end justify-between border-b pb-4">
                   <div className="flex items-center gap-4">
                     <Avatar className="border-border size-10 border">
-                      <AvatarImage src={changelog.avatar} />
+                      <AvatarFallback>
+                        <Blocks className="size-4" />
+                      </AvatarFallback>
                     </Avatar>
                     <div className="flex flex-col">
                       <p className="text-sm font-medium">{changelog.author}</p>

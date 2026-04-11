@@ -1,7 +1,7 @@
-/* eslint-disable @next/next/no-img-element, @typescript-eslint/no-unused-vars */ // vendor block — pre-existing lint issues, not introduced by this project
+/* eslint-disable @typescript-eslint/no-unused-vars */ // vendor block — pre-existing lint issues, not introduced by this project
 "use client";
 
-import { Cpu, Zap } from "lucide-react";
+import { Blocks, Cpu, Zap } from "lucide-react";
 import { motion } from "motion/react";
 import type { RefObject } from "react";
 import React, { useRef } from "react";
@@ -105,11 +105,7 @@ function AnimatedBeamIllustration() {
           ref={div6Ref}
           className="bg-muted z-10 flex size-32 items-center justify-center rounded-3xl border lg:size-42"
         >
-          <img
-            src="https://deifkwefumgah.cloudfront.net/shadcnblocks/block/block-1.svg"
-            className="size-14 lg:size-18 dark:invert"
-            alt=""
-          />
+          <Blocks className="size-14 lg:size-18" />
         </div>
         <div
           ref={div7Ref}
