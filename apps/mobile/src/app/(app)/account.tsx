@@ -55,14 +55,18 @@ export default function AccountScreen() {
   // Guard: don't overwrite in-progress edits when the profile query refetches.
   const isEditingRef = useRef(false);
 
+  const prevAvatarUrlRef = useRef(profile?.avatarUrl);
   useEffect(() => {
     if (profile && !isEditingRef.current) {
       setFirstName(profile.firstName ?? "");
       setLastName(profile.lastName ?? "");
       setTimezone(profile.timezone ?? "");
     }
-    // Reset image error when profile data changes (new avatar URL)
-    setAvatarLoadError(false);
+    // Only reset image error when the avatar URL actually changes
+    if (profile?.avatarUrl !== prevAvatarUrlRef.current) {
+      prevAvatarUrlRef.current = profile?.avatarUrl;
+      setAvatarLoadError(false);
+    }
   }, [profile]);
 
   const handleSave = async () => {
@@ -85,11 +89,13 @@ export default function AccountScreen() {
   };
 
   const handleAvatarUpload = async () => {
-    if (!session?.user?.id) return;
+    const userId = session?.user?.id;
+    const accessToken = session?.access_token;
+    if (!userId || !accessToken) return;
     setFormError(null);
     setAvatarPending(true);
     try {
-      const result = await pickAndUploadAvatar(session.user.id);
+      const result = await pickAndUploadAvatar(userId, accessToken);
       if (!result.ok) {
         if (!result.cancelled) setFormError(result.error);
         return;

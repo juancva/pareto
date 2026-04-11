@@ -15,7 +15,6 @@
  *     The persisted URL is clean (no `?t=` cache-buster query).
  *   - Strict allowlist of MIME types and a 5 MB size cap.
  */
-import { createClient } from "@blueprint/db";
 import * as ImagePicker from "expo-image-picker";
 
 import { reportError } from "@/lib/observability";
@@ -46,7 +45,7 @@ function extFor(mime: AllowedMime): string {
  * Prompt the user to pick an image, upload it, return the public URL.
  * Never throws. Callers must call useUpdateProfile() with the url.
  */
-export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickResult> {
+export async function pickAndUploadAvatar(userId: string, accessToken: string): Promise<AvatarPickResult> {
   try {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
@@ -96,12 +95,7 @@ export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickRes
       return { ok: false, error: "Supabase URL not configured." };
     }
 
-    const supabase = createClient();
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData?.session?.access_token;
-    if (!accessToken) {
-      return { ok: false, error: "You must be signed in to upload an avatar." };
-    }
+    // accessToken is provided by the caller from useAuth().session
 
     const formData = new FormData();
     formData.append("", {
@@ -122,9 +116,11 @@ export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickRes
       },
     );
 
-    const uploadError = uploadRes.ok ? null : await uploadRes.json().catch(() => ({ message: "Upload failed" }));
-
-    if (uploadError) {
+    if (!uploadRes.ok) {
+      if (uploadRes.status === 401) {
+        return { ok: false, error: "Session expired. Please sign in again." };
+      }
+      const uploadError = await uploadRes.json().catch(() => ({ message: "Upload failed" }));
       reportError(uploadError, { scope: "avatar-upload" });
       return { ok: false, error: "Could not upload image. Please try again." };
     }
