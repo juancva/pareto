@@ -10,6 +10,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added
+
+- **Marketing navbar avatar dropdown for authenticated users (commits 25f8794, 0e71ccc):** `NavUserMenu` client component renders in the marketing `Navbar2` when a session exists. Shows user avatar with initials fallback, account link, inline `ThemeSwitcher`, and logout. `AuthButton` (server) delegates to `NavUserMenu` when authenticated instead of a plain email+logout button. Components: `components/auth/nav-user-menu.tsx` (new), `components/auth-button.tsx` (updated).
+
 ### Fixed
 
 - **Marketing components CDN image replacement (5 components):** Replaced broken `deifkwefumgah.cloudfront.net` shadcnblocks CDN image URLs in `changelog5.tsx`, `feature108.tsx`, `feature158.tsx`, `feature190.tsx`, and `feature250.tsx` with Lucide icons and shadcn `AvatarFallback` components. CDN was returning 404s, breaking image display on `/features` and `/changelog` routes. New global rule `~/.claude/rules/shadcnblocks-cdn-images.md` prevents recurrence.
