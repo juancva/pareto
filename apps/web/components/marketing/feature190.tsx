@@ -2,7 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import { Eye, FileText, Lock, Palette, Shield, UserCog } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { cn } from "@blueprint/utils";
 
 interface Feature {
@@ -73,25 +72,25 @@ const Feature190 = ({ className }: Feature190Props) => {
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {DATA.map((feature) => (
-            <Card
+            <div
               key={feature.id}
-              className="border-muted mt-6 flex items-center rounded-none border-0 border-b pb-6 shadow-none"
+              className="border-border bg-card flex flex-col gap-4 rounded-lg border p-6"
             >
-              <div className="bg-muted mr-4 flex h-16 w-16 shrink-0 items-center justify-center rounded-md">
-                <feature.icon className="text-foreground size-8" />
+              <div className="bg-muted flex size-12 shrink-0 items-center justify-center rounded-md">
+                <feature.icon className="text-foreground size-6" />
               </div>
-              <div className="min-w-0 grow">
-                <h3 className="text-md font-semibold">{feature.title}</h3>
-                <p className="text-muted-foreground mt-1 text-xs">{feature.description}</p>
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold">{feature.title}</h3>
+                <p className="text-muted-foreground mt-1.5 text-sm">{feature.description}</p>
               </div>
-            </Card>
+            </div>
           ))}
         </div>
 
         <div className="mt-12 text-center">
-          <Button type="button" variant="secondary" size="lg" className="min-h-11 min-w-36 px-6">
+          <Button type="button" size="lg" className="min-h-11 min-w-36 px-6">
             Explore all features
           </Button>
         </div>
