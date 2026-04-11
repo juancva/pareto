@@ -40,12 +40,16 @@ export interface NavUserMenuProps {
 
 export function NavUserMenu({ user, role }: NavUserMenuProps) {
   const { setTheme, theme } = useTheme();
-  const pathname = usePathname();
+  // null guard: usePathname() can be null during certain transition states
+  const pathname = usePathname() ?? "";
 
-  const isOnAdmin = pathname.startsWith("/admin");
-  const isOnPortal = pathname.startsWith("/portal");
+  // Use segment-boundary check to avoid false positives on future routes
+  // e.g. "/administrator" or "/portal-settings" should not match
+  const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isOnPortal = pathname === "/portal" || pathname.startsWith("/portal/");
   const showAdminLink = role === "admin" && !isOnAdmin;
-  const showPortalLink = role !== "admin" && !isOnPortal;
+  // All roles can navigate to the portal when not already there
+  const showPortalLink = !isOnPortal;
 
   const displayName =
     user.firstName && user.lastName
@@ -108,22 +112,27 @@ export function NavUserMenu({ user, role }: NavUserMenuProps) {
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        {showAdminLink ? (
-          <DropdownMenuItem asChild>
-            <Link href={ADMIN_ROUTES.users}>
-              <ShieldIcon aria-hidden="true" />
-              Admin Portal
-            </Link>
-          </DropdownMenuItem>
+        {showAdminLink || showPortalLink ? (
+          <DropdownMenuGroup>
+            {showAdminLink ? (
+              <DropdownMenuItem asChild>
+                <Link href={ADMIN_ROUTES.users}>
+                  <ShieldIcon aria-hidden="true" />
+                  Admin Portal
+                </Link>
+              </DropdownMenuItem>
+            ) : null}
+            {showPortalLink ? (
+              <DropdownMenuItem asChild>
+                <Link href={PORTAL_ROUTES.dashboard}>
+                  <LayoutDashboardIcon aria-hidden="true" />
+                  Portal
+                </Link>
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuGroup>
         ) : null}
-        {showPortalLink ? (
-          <DropdownMenuItem asChild>
-            <Link href={PORTAL_ROUTES.dashboard}>
-              <LayoutDashboardIcon aria-hidden="true" />
-              Portal
-            </Link>
-          </DropdownMenuItem>
-        ) : null}
+        {showAdminLink || showPortalLink ? <DropdownMenuSeparator /> : null}
         <DropdownMenuItem asChild>
           <Link href={PORTAL_ROUTES.account}>
             <UserIcon aria-hidden="true" />

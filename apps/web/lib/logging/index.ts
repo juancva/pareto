@@ -108,3 +108,30 @@ export function logIntegration(payload: IntegrationLogPayload): Promise<void> {
     p_duration_ms: payload.durationMs ?? null,
   });
 }
+
+export interface AIUsagePayload {
+  featureName: string;
+  userId: string | null;
+  model: string;
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+  finishReason?: string;
+}
+
+/**
+ * Log a completed LLM call to ai_usage_logs.
+ * Non-blocking — errors are swallowed so logging never breaks AI responses.
+ * TODO: add migration for log_ai_usage_event RPC (agent-os/standards/integrations/ai-cost-tracking.md)
+ */
+export function logAIUsage(payload: AIUsagePayload): Promise<void> {
+  return callRpc("log_ai_usage_event", {
+    p_feature_name: payload.featureName,
+    p_user_id: payload.userId ?? null,
+    p_model: payload.model,
+    p_prompt_tokens: payload.promptTokens ?? null,
+    p_completion_tokens: payload.completionTokens ?? null,
+    p_total_tokens: payload.totalTokens ?? null,
+    p_finish_reason: payload.finishReason ?? null,
+  });
+}

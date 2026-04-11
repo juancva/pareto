@@ -117,7 +117,16 @@ export function usePushRegistration(): void {
       const now = Date.now();
       if (now - lastRegistered.current < THROTTLE_MS) return;
       lastRegistered.current = now;
-      registerForPushNotificationsAsync();
+      registerForPushNotificationsAsync()
+        .then((token) => {
+          // If registration produced no token (permission denied, RPC failure,
+          // simulator), clear the throttle so the next foreground attempt can retry.
+          if (!token) lastRegistered.current = 0;
+        })
+        .catch((err) => {
+          lastRegistered.current = 0;
+          reportError(err, { scope: "push:register", step: "tryRegister" });
+        });
     };
 
     // Register on mount

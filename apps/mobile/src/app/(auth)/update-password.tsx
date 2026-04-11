@@ -37,7 +37,10 @@ export default function UpdatePasswordScreen() {
   const hasRecoveryRef = useRef(false);
 
   useEffect(() => {
+    let cancelled = false;
+
     const markRecovery = () => {
+      if (cancelled) return;
       hasRecoveryRef.current = true;
       setIsRecoverySession(true);
       // Clear any stale "link invalid" error surfaced by the fallback timer
@@ -55,15 +58,20 @@ export default function UpdatePasswordScreen() {
     // Race fix: if Supabase already processed the deep link before this screen
     // mounted, the PASSWORD_RECOVERY event is gone. Any active session at mount
     // time IS the recovery session (the user arrived via the reset email).
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) markRecovery();
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        if (session) markRecovery();
+      })
+      .catch((err) => {
+        reportError(err, { scope: "update-password.getSession" });
+      });
 
     // Fallback: if neither the event nor a session appears within 5 s, the
     // link is expired or was already used. Use a ref instead of reading state
     // in an updater to avoid side-effect-in-setter hazards under StrictMode.
     const fallbackTimer = setTimeout(() => {
-      if (!hasRecoveryRef.current) {
+      if (!hasRecoveryRef.current && !cancelled) {
         setFormError(
           "This recovery link is no longer valid. Please request a new password reset."
         );
@@ -71,6 +79,7 @@ export default function UpdatePasswordScreen() {
     }, 5000);
 
     return () => {
+      cancelled = true;
       subscription.subscription.unsubscribe();
       clearTimeout(fallbackTimer);
     };

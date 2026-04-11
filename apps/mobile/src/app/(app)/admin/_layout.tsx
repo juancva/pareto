@@ -3,9 +3,9 @@ import { Stack, useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import { ActivityIndicator, View } from "react-native";
 
-import { ErrorBoundaryScreen } from "@/components/error-boundary-screen";
+import { ErrorBoundaryScreen, type ErrorBoundaryScreenProps } from "@/components/error-boundary-screen";
 
-export function ErrorBoundary(props: { error: Error; retry: () => void }) {
+export function ErrorBoundary(props: Pick<ErrorBoundaryScreenProps, "error" | "retry">) {
   return <ErrorBoundaryScreen {...props} boundary="admin" />;
 }
 

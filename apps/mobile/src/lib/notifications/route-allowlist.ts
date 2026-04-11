@@ -4,7 +4,8 @@
  */
 
 const SAFE_ROUTES = [
-  "/(app)/portal/",
+  "/(app)",
+  "/(app)/account",
   "/(app)/admin/",
   "/(app)/notifications",
 ] as const;

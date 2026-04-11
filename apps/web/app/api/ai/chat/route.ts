@@ -12,7 +12,7 @@
 //   - You need raw body access: Route Handlers buffer the body by default
 
 import { createClient } from "@/lib/supabase/server";
-import { logError } from "@/lib/logging";
+import { logError, logAIUsage } from "@/lib/logging";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { streamText } from "ai";
 
@@ -94,22 +94,15 @@ export async function POST(req: Request) {
     messages,
     onFinish: async ({ usage, finishReason }) => {
       // 5. Log AI usage (non-blocking, never breaks the stream)
-      try {
-        // logAIUsage is the project wrapper around ai_usage_logs RPC
-        // Replace with your actual logging utility
-        const { logAIUsage } = await import("@/lib/logging/ai-usage");
-        await logAIUsage(supabase, {
-          featureName: "chat",
-          userId,
-          model: "anthropic/claude-sonnet-4",
-          promptTokens: usage.promptTokens,
-          completionTokens: usage.completionTokens,
-          totalTokens: usage.totalTokens,
-          finishReason,
-        });
-      } catch {
-        // Non-blocking: a logging failure must never break the AI response
-      }
+      void logAIUsage({
+        featureName: "chat",
+        userId,
+        model: "anthropic/claude-sonnet-4",
+        promptTokens: usage.inputTokens,
+        completionTokens: usage.outputTokens,
+        totalTokens: usage.totalTokens,
+        finishReason,
+      });
 
       // Optional: persist messages to DB
       // await supabase.rpc('save_message', {

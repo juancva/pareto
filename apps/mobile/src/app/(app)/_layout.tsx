@@ -22,31 +22,36 @@ import {
 } from "@/components/error-boundary-screen";
 import { NotificationBell } from "@/components/notification-bell";
 
-// expo-notifications is not available in Expo Go (removed in SDK 53).
-// These imports are wrapped so the layout loads even in Expo Go.
-let Notifications: typeof import("expo-notifications") | null = null;
-try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  Notifications = require("expo-notifications");
-} catch {
-  // Expo Go: notifications unavailable, deep-link handler will be a no-op
+// expo-notifications and related modules are not available in Expo Go
+// (removed in SDK 53). safeRequire swallows resolution errors so the layout
+// loads in Expo Go with no-op fallbacks.
+function safeRequire<T>(loader: () => T, fallback: T): T {
+  try {
+    return loader();
+  } catch {
+    return fallback;
+  }
 }
 
-let usePushRegistration: () => void = () => {};
-try {
+const Notifications = safeRequire<typeof import("expo-notifications") | null>(
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  usePushRegistration = require("@/lib/notifications/register").usePushRegistration;
-} catch {
-  // Expo Go fallback
-}
+  () => require("expo-notifications"),
+  null,
+);
 
-let safeRouteFromPayload: ((data: Record<string, unknown> | undefined) => string | null) | null = null;
-try {
+const usePushRegistration = safeRequire<() => void>(
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  safeRouteFromPayload = require("@/lib/notifications/route-allowlist").safeRouteFromPayload;
-} catch {
-  // Expo Go fallback
-}
+  () => require("@/lib/notifications/register").usePushRegistration,
+  () => {},
+);
+
+const safeRouteFromPayload = safeRequire<
+  ((data: Record<string, unknown> | undefined) => string | null) | null
+>(
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  () => require("@/lib/notifications/route-allowlist").safeRouteFromPayload,
+  null,
+);
 
 
 /**

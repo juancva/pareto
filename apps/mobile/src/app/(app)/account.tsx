@@ -14,7 +14,7 @@ import { useProfile, useUpdateProfile } from "@blueprint/hooks";
 import { useRouter } from "expo-router";
 import { Settings, Shield } from "lucide-react-native";
 import { Image } from "expo-image";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -57,9 +57,20 @@ export default function AccountScreen() {
   // re-fetch from CDN even though the stable URL hasn't changed.
   const [avatarVersion, setAvatarVersion] = useState(0);
   const [avatarLoadError, setAvatarLoadError] = useState(false);
-  const avatarUrl = resolveAvatarUrl(profile?.avatarUrl, avatarVersion);
+  const avatarUrl = useMemo(
+    () => resolveAvatarUrl(profile?.avatarUrl, avatarVersion),
+    [profile?.avatarUrl, avatarVersion],
+  );
   // Guard: don't overwrite in-progress edits when the profile query refetches.
   const isEditingRef = useRef(false);
+  // Guard: avoid setState after unmount for async handlers.
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const prevAvatarUrlRef = useRef(profile?.avatarUrl);
   useEffect(() => {
@@ -78,16 +89,25 @@ export default function AccountScreen() {
   const handleSave = async () => {
     setFormError(null);
     setSaved(false);
+    const trimmedFirst = firstName.trim();
+    const trimmedLast = lastName.trim();
+    const trimmedTz = timezone.trim();
     try {
       await updateProfile.mutateAsync({
-        firstName: firstName.trim() || null,
-        lastName: lastName.trim() || null,
-        timezone: timezone.trim() || null,
+        firstName: trimmedFirst || null,
+        lastName: trimmedLast || null,
+        timezone: trimmedTz || null,
       });
+      if (!isMountedRef.current) return;
+      // Reflect trimmed values locally so the UI matches what was persisted.
+      setFirstName(trimmedFirst);
+      setLastName(trimmedLast);
+      setTimezone(trimmedTz);
       isEditingRef.current = false;
       trackEvent("profile_updated");
       setSaved(true);
     } catch (err) {
+      if (!isMountedRef.current) return;
       const message = err instanceof Error ? err.message : "Could not save changes.";
       setFormError(message);
       reportError(err, { scope: "account-save" });
@@ -97,11 +117,15 @@ export default function AccountScreen() {
   const handleAvatarUpload = async () => {
     const userId = session?.user?.id;
     const accessToken = session?.access_token;
-    if (!userId || !accessToken) return;
+    if (!userId || !accessToken) {
+      setFormError("You must be signed in to change your photo.");
+      return;
+    }
     setFormError(null);
     setAvatarPending(true);
     try {
       const result = await pickAndUploadAvatar(userId, accessToken);
+      if (!isMountedRef.current) return;
       if (!result.ok) {
         if (!result.cancelled) setFormError(result.error);
         return;
@@ -110,20 +134,23 @@ export default function AccountScreen() {
       // surfaces a clear, actionable error instead of a generic catch message.
       try {
         await updateProfile.mutateAsync({ avatarUrl: result.url });
+        if (!isMountedRef.current) return;
         trackEvent("avatar_updated");
         isEditingRef.current = false;
         setAvatarLoadError(false);
         setAvatarVersion((v) => v + 1);
       } catch (saveErr) {
+        if (!isMountedRef.current) return;
         setFormError("Image uploaded but could not save profile. Please try again.");
         reportError(saveErr, { scope: "account-avatar-save" });
       }
     } catch (err) {
+      if (!isMountedRef.current) return;
       const message = err instanceof Error ? err.message : "Could not update avatar.";
       setFormError(message);
       reportError(err, { scope: "account-avatar" });
     } finally {
-      setAvatarPending(false);
+      if (isMountedRef.current) setAvatarPending(false);
     }
   };
 

@@ -10,9 +10,9 @@ import {
   useMarkRead,
   useNotifications,
 } from "@blueprint/hooks";
-import { useRouter } from "expo-router";
+import { useNavigation, useRouter } from "expo-router";
 import { Bell } from "lucide-react-native";
-import React from "react";
+import React, { useLayoutEffect } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -32,7 +32,10 @@ import { safeRouteFromPayload } from "@/lib/notifications/route-allowlist";
 // ---------------------------------------------------------------------------
 
 function relativeTime(isoDate: string): string {
-  const diff = Date.now() - new Date(isoDate).getTime();
+  const timestamp = new Date(isoDate).getTime();
+  if (Number.isNaN(timestamp)) return "";
+  const diff = Date.now() - timestamp;
+  if (diff < 0) return "just now";
   const minutes = Math.floor(diff / 60_000);
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${minutes}m ago`;
@@ -92,11 +95,34 @@ const NotificationRow = React.memo(function NotificationRow({ item, onPress }: N
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const { data, isLoading, isError, isRefetching, refetch } = useNotifications(1);
   const markRead = useMarkRead();
   const markAllRead = useMarkAllRead();
 
   const notifications = data?.notifications ?? [];
+  const markAllPending = markAllRead.isPending;
+  const markAllMutate = markAllRead.mutate;
+
+  // Move the "Mark all read" action into the native Tabs header so the screen
+  // does not render a second inline header below the navigation bar.
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable
+          onPress={() => markAllMutate()}
+          disabled={markAllPending}
+          accessibilityRole="button"
+          accessibilityLabel="Mark all notifications as read"
+          className="min-h-11 justify-center px-4"
+        >
+          <Text className="text-sm font-medium text-primary">
+            {markAllPending ? "Marking…" : "Mark all read"}
+          </Text>
+        </Pressable>
+      ),
+    });
+  }, [navigation, markAllPending, markAllMutate]);
 
   function handleRowPress(item: Notification) {
     if (!item.isRead) {
@@ -112,22 +138,6 @@ export default function NotificationsScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
-      {/* Header */}
-      <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-        <Text className="text-lg font-semibold text-foreground">Notifications</Text>
-        <Pressable
-          onPress={() => markAllRead.mutate()}
-          disabled={markAllRead.isPending}
-          accessibilityRole="button"
-          accessibilityLabel="Mark all notifications as read"
-          className="min-h-11 justify-center"
-        >
-          <Text className="text-sm font-medium text-primary">
-            {markAllRead.isPending ? "Marking…" : "Mark all read"}
-          </Text>
-        </Pressable>
-      </View>
-
       {/* Loading */}
       {isLoading && (
         <View className="flex-1 items-center justify-center">

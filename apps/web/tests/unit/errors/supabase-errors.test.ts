@@ -30,7 +30,22 @@ vi.mock("@supabase/supabase-js", async (importOriginal) => {
 import { toAppError, toAuthError, handleAuthError, FALLBACK_MESSAGE } from "@blueprint/db/errors";
 
 function makePostgrestError(code: string): PostgrestError {
-  return { code, message: "db error", details: "detail text", hint: "", name: "PostgrestError" };
+  return {
+    code,
+    message: "db error",
+    details: "detail text",
+    hint: "",
+    name: "PostgrestError",
+    toJSON() {
+      return {
+        name: "PostgrestError",
+        code: this.code,
+        message: this.message,
+        details: this.details,
+        hint: this.hint,
+      };
+    },
+  };
 }
 
 function makeAuthError(code: string, status = 400): AuthError {

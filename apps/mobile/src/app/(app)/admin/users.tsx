@@ -23,13 +23,27 @@ type AdminUser = {
 
 const ItemSeparator = () => <View className="h-2" />;
 
+// Unicode-safe first glyph (handles surrogate pairs for emoji names).
+function firstGlyph(source: string): string {
+  const iter = source[Symbol.iterator]();
+  const first = iter.next();
+  return first.done ? "" : first.value;
+}
+
+const JOINED_DATE_FORMAT: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+};
+
 interface UserRowProps {
   item: AdminUser;
 }
 
 const UserRow = React.memo(function UserRow({ item }: UserRowProps) {
-  const initial = (item.firstName?.[0] ?? item.email[0] ?? "?").toUpperCase();
-  const joined = new Date(item.createdAt).toLocaleDateString();
+  const initial = (firstGlyph(item.firstName ?? "") || firstGlyph(item.email) || "?").toUpperCase();
+  // Explicit "en-US" avoids server/client drift and keeps joined dates consistent across devices.
+  const joined = new Date(item.createdAt).toLocaleDateString("en-US", JOINED_DATE_FORMAT);
   return (
     <View
       className="flex flex-row items-center gap-3 rounded-xl bg-card p-4"
