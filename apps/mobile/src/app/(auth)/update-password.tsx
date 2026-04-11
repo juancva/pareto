@@ -39,44 +39,34 @@ export default function UpdatePasswordScreen() {
   useEffect(() => {
     let cancelled = false;
 
-    const markRecovery = () => {
-      if (cancelled) return;
-      hasRecoveryRef.current = true;
-      setIsRecoverySession(true);
-      // Clear any stale "link invalid" error surfaced by the fallback timer
-      // racing a late-resolving getSession().
-      setFormError(null);
-    };
-
-    // Only allow password change after Supabase confirms a PASSWORD_RECOVERY
-    // event for this session. Without this guard, an unrelated signed-in
-    // user could have their password overwritten.
+    // SECURITY: we rely EXCLUSIVELY on the PASSWORD_RECOVERY auth event.
+    // A prior implementation fell back to getSession() when the event was
+    // missed, but ANY active session at mount time would then be marked as
+    // a recovery session, enabling account takeover on shared devices:
+    // if user B is signed in and user A taps their reset link, getSession()
+    // returns B's session, and A's new password overwrites B's credentials.
+    // If the event is missed (rare), the user must request a new link —
+    // security outweighs this edge case.
     const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") markRecovery();
+      if (cancelled) return;
+      if (event === "PASSWORD_RECOVERY") {
+        hasRecoveryRef.current = true;
+        setIsRecoverySession(true);
+        setFormError(null);
+      }
     });
 
-    // Race fix: if Supabase already processed the deep link before this screen
-    // mounted, the PASSWORD_RECOVERY event is gone. Any active session at mount
-    // time IS the recovery session (the user arrived via the reset email).
-    supabase.auth
-      .getSession()
-      .then(({ data: { session } }) => {
-        if (session) markRecovery();
-      })
-      .catch((err) => {
-        reportError(err, { scope: "update-password.getSession" });
-      });
-
-    // Fallback: if neither the event nor a session appears within 5 s, the
-    // link is expired or was already used. Use a ref instead of reading state
-    // in an updater to avoid side-effect-in-setter hazards under StrictMode.
+    // Fallback: if the event does not appear within 15 s (allowing for slow
+    // networks and cold deep-link resolution), the link is expired or was
+    // already used. Use a ref instead of reading state in an updater to
+    // avoid side-effect-in-setter hazards under StrictMode.
     const fallbackTimer = setTimeout(() => {
       if (!hasRecoveryRef.current && !cancelled) {
         setFormError(
           "This recovery link is no longer valid. Please request a new password reset."
         );
       }
-    }, 5000);
+    }, 15000);
 
     return () => {
       cancelled = true;
