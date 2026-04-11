@@ -320,6 +320,94 @@ const uppy = new Uppy().use(Tus, {
 });
 ```
 
+## React Native Uploads (Expo / Hermes)
+
+### Critical Gotcha: supabase-js `.upload()` Does Not Work on React Native
+
+`supabase.storage.from('bucket').upload(path, blob)` expects a web `File` or `Blob`. On Hermes (React Native runtime), passing `{ uri, name, type } as Blob` serializes as JSON text (the object literal), not file bytes. The uploaded file will be a small JSON document instead of the actual image.
+
+**Correct pattern:** Use `fetch()` with `FormData` directly to the Storage REST API:
+
+```ts
+const formData = new FormData();
+formData.append("", {
+  uri: asset.uri,       // file:///path/to/image.jpg
+  name: "avatar.jpg",
+  type: "image/jpeg",
+} as unknown as Blob);  // RN's fetch knows how to handle this shape
+
+const response = await fetch(
+  `${supabaseUrl}/storage/v1/object/${bucket}/${path}`,
+  {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "x-upsert": "true",  // overwrite existing
+    },
+    body: formData,
+  },
+);
+```
+
+React Native's `fetch` implementation correctly serializes `{ uri, name, type }` objects in `FormData` as multipart file uploads. This is unique to RN; web `fetch` would reject this shape.
+
+### expo-image-picker Integration
+
+```ts
+import * as ImagePicker from "expo-image-picker";
+
+const result = await ImagePicker.launchImageLibraryAsync({
+  mediaTypes: ["images"],
+  allowsEditing: true,
+  aspect: [1, 1],
+  quality: 0.8,
+});
+
+if (!result.canceled && result.assets?.[0]) {
+  const asset = result.assets[0];
+  // asset.uri = file:///path, asset.mimeType, asset.fileSize
+}
+```
+
+### Image Display on iOS (ATS)
+
+iOS App Transport Security (ATS) blocks HTTP image loads. During local development with Supabase (`http://127.0.0.1:54321`):
+
+- `expo-image` fails silently (no visible error, shows nothing)
+- React Native `Image` with `onError` callback is more reliable for detecting failures
+- Add `NSAllowsLocalNetworking: true` in `app.json` `expo.ios.infoPlist.NSAppTransportSecurity` (works in Dev Client builds; Expo Go uses its own Info.plist)
+
+### Avatar Pattern (Stable Path + Version Bump)
+
+For user avatars, use a stable path (`{userId}/avatar.{ext}`) with upsert instead of timestamped filenames. This prevents orphan growth in the bucket. The consumer bumps a local `avatarVersion` counter after save to force the image component to re-fetch from CDN without persisting a cache-buster to the database.
+
+```tsx
+const [avatarVersion, setAvatarVersion] = useState(0);
+const [avatarLoadError, setAvatarLoadError] = useState(false);
+
+// After successful upload + profile save:
+setAvatarLoadError(false);
+setAvatarVersion((v) => v + 1);
+
+// Display with error fallback:
+<Image
+  key={avatarVersion}
+  source={{ uri: avatarUrl, cache: "reload" }}
+  style={{ width: 96, height: 96 }}
+  resizeMode="cover"
+  onError={() => setAvatarLoadError(true)}
+/>
+```
+
+### Rules (React Native specific)
+
+- **Never use `supabase.storage.upload()` on React Native** (serializes as JSON, not bytes)
+- **Use `fetch()` + `FormData` to the Storage REST API** (RN's fetch handles `{ uri, name, type }` correctly)
+- **Validate MIME type and file size client-side** before upload (expo-image-picker provides both)
+- **Return storage path from upload, not full URL** (let the consumer resolve via `getPublicUrl()` or `createSignedUrl()`)
+- **Use RN `Image` with `onError` over `expo-image`** for local dev (ATS silent failures)
+- **Reset error state on profile refetch** (hot reload preserves React state; stale `avatarLoadError` shows fallback forever)
+
 ## Lazy Loading & Fallbacks (Next.js)
 
 ```tsx

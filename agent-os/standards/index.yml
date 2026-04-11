@@ -375,7 +375,7 @@ supabase:
   session-proxy-pattern:
     description: "proxy.ts vs middleware.ts, getClaims() vs getUser(), adding public routes"
   storage-and-images:
-    description: "Bucket strategy (public/private), two-layer image optimization, signed URLs for private files, resumable uploads (TUS) for large files, RLS patterns for storage.objects"
+    description: "Bucket strategy, image optimization, signed URLs, resumable uploads (TUS), RLS for storage.objects, React Native upload via FormData REST API (supabase-js .upload() broken on Hermes)"
   type-generation:
     description: "supabase gen types workflow, Database types in clients, regenerate after schema changes"
   type-safe-rpc:
