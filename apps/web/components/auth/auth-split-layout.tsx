@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { BlueprintLogo } from "@/components/blueprint-logo";
+import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 
 export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -9,12 +10,12 @@ export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
       <div className="bg-foreground relative hidden flex-col justify-between p-10 lg:flex">
         {/* Top: clickable wordmark */}
         <Link
-          href="/"
+          href={MARKETING_LOGO.url}
           aria-label="Go to homepage"
           className="text-background relative z-10 flex w-fit items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           <BlueprintLogo />
-          <span className="text-sm font-semibold tracking-tight">Blueprint</span>
+          <span className="text-sm font-semibold tracking-tight">{MARKETING_LOGO.title}</span>
         </Link>
 
         {/* Center: decorative dot grid */}
@@ -40,12 +41,12 @@ export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
       <div className="flex flex-col items-center justify-center p-6 md:p-10">
         {/* Mobile brand header */}
         <Link
-          href="/"
+          href={MARKETING_LOGO.url}
           aria-label="Go to homepage"
           className="text-foreground mb-8 inline-flex min-h-11 items-center gap-2 rounded-sm px-2 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none lg:hidden"
         >
           <BlueprintLogo />
-          <span className="text-sm font-semibold tracking-tight">Blueprint</span>
+          <span className="text-sm font-semibold tracking-tight">{MARKETING_LOGO.title}</span>
         </Link>
 
         <div className="w-full max-w-sm">{children}</div>

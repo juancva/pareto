@@ -3,14 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  CommandIcon,
-  HomeIcon,
-  UsersIcon,
-  ScrollTextIcon,
-  SettingsIcon,
-  UserCircleIcon,
-} from "lucide-react";
+import { CommandIcon, HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
 
 import {
   Sidebar,
@@ -27,12 +20,10 @@ import {
 } from "@/components/ui/sidebar";
 import { NavUser, type NavUserProps } from "@/components/nav-user";
 import type { AppRole } from "@blueprint/types/auth";
+import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 
-const mainItems = [
-  { title: "Dashboard", url: PORTAL_ROUTES.dashboard, icon: HomeIcon },
-  { title: "Account", url: PORTAL_ROUTES.account, icon: UserCircleIcon },
-];
+const mainItems = [{ title: "Dashboard", url: PORTAL_ROUTES.dashboard, icon: HomeIcon }];
 
 const adminItems = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
@@ -60,9 +51,9 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
-              <Link href={PORTAL_ROUTES.dashboard} onClick={closeMobileSidebar}>
+              <Link href={MARKETING_LOGO.url} onClick={closeMobileSidebar}>
                 <CommandIcon className="size-5!" />
-                <span className="text-base font-semibold">Blueprint</span>
+                <span className="text-base font-semibold">{MARKETING_LOGO.title}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

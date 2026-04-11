@@ -12,6 +12,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { ADMIN_BREADCRUMB_SEGMENTS } from "@/lib/routes";
 
 const ROUTE_LABELS: Record<string, string> = {
@@ -31,10 +32,13 @@ interface Crumb {
 
 function buildCrumbs(pathname: string): Crumb[] {
   const segments = pathname.split("/").filter(Boolean);
-  return segments.map((seg, i) => ({
-    label: ROUTE_LABELS[seg] ?? seg,
-    href: "/" + segments.slice(0, i + 1).join("/"),
-  }));
+  return segments.map((seg, i) => {
+    const isAppAreaRoot = i === 0 && (seg === "portal" || seg === "admin");
+    return {
+      label: ROUTE_LABELS[seg] ?? seg,
+      href: isAppAreaRoot ? MARKETING_LOGO.url : `/${segments.slice(0, i + 1).join("/")}`,
+    };
+  });
 }
 
 export function SiteHeader() {
