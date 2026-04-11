@@ -110,14 +110,22 @@ export async function registerForPushNotificationsAsync(): Promise<RegistrationO
   }
 
   // Resolve a stable device id from secure storage (UUID, per-install).
+  // SecureStore may fail on locked/corrupt keychains. We cannot send `undefined`
+  // as p_device_id because Supabase JS drops undefined keys from the JSON
+  // payload entirely, which would route the call to a different RPC overload
+  // signature (or fail with "No function matches the given name and argument
+  // types"). Fail fast instead so usePushRegistration retries on next foreground.
   const deviceId = await getOrCreateDeviceId();
+  if (!deviceId) {
+    return { kind: "error" };
+  }
 
   // Register token server-side
   try {
     const { error } = await supabase.rpc("register_push_token", {
       p_token: token,
       p_platform: Platform.OS,
-      p_device_id: deviceId ?? undefined,
+      p_device_id: deviceId,
     });
     if (error) {
       reportError(error, { scope: "push:register", rpc: "register_push_token" });
@@ -136,17 +144,22 @@ export async function registerForPushNotificationsAsync(): Promise<RegistrationO
 // ---------------------------------------------------------------------------
 
 const THROTTLE_MS = 24 * 60 * 60 * 1000; // 24 hours
+// Cap consecutive error retries so a persistent failure (e.g. missing RPC,
+// network down) does not hammer the server on every foreground resume.
+const MAX_ERROR_RETRIES = 3;
 
 export function usePushRegistration(): void {
   const { session } = useAuth();
   const userId = session?.user?.id;
   const lastRegistered = useRef<number>(0);
   const lastUserId = useRef<string | undefined>(undefined);
+  const errorRetries = useRef<number>(0);
 
   useEffect(() => {
     if (!userId) {
       lastUserId.current = undefined;
       lastRegistered.current = 0;
+      errorRetries.current = 0;
       return;
     }
 
@@ -155,20 +168,36 @@ export function usePushRegistration(): void {
     if (lastUserId.current !== userId) {
       lastUserId.current = userId;
       lastRegistered.current = 0;
+      errorRetries.current = 0;
     }
+
+    // Cancellation flag: if the userId changes (user signs out or switches
+    // accounts) before a registration call completes, ignore the result.
+    // Without this, a stale registration could reset the throttle for the
+    // wrong user.
+    let cancelled = false;
 
     const tryRegister = () => {
       const now = Date.now();
       if (now - lastRegistered.current < THROTTLE_MS) return;
+      if (errorRetries.current >= MAX_ERROR_RETRIES) return;
       lastRegistered.current = now;
       registerForPushNotificationsAsync()
         .then((outcome) => {
-          // Retry on transient errors only. Keep throttle on denied/unsupported
-          // so we don't hammer permission prompts on every foreground (Sentry spam).
-          if (outcome.kind === "error") lastRegistered.current = 0;
+          if (cancelled) return;
+          if (outcome.kind === "error") {
+            // Retry on transient errors, but cap consecutive failures.
+            lastRegistered.current = 0;
+            errorRetries.current += 1;
+          } else {
+            // Success or non-retryable (denied/unsupported): reset counter.
+            errorRetries.current = 0;
+          }
         })
         .catch((err) => {
+          if (cancelled) return;
           lastRegistered.current = 0;
+          errorRetries.current += 1;
           reportError(err, { scope: "push:register", step: "tryRegister" });
         });
     };
@@ -183,6 +212,9 @@ export function usePushRegistration(): void {
       }
     });
 
-    return () => subscription.remove();
+    return () => {
+      cancelled = true;
+      subscription.remove();
+    };
   }, [userId]);
 }

@@ -35,6 +35,7 @@ export default function UpdatePasswordScreen() {
   const [isPending, setIsPending] = useState(false);
   const [isRecoverySession, setIsRecoverySession] = useState(false);
   const hasRecoveryRef = useRef(false);
+  const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,6 +52,14 @@ export default function UpdatePasswordScreen() {
       if (cancelled) return;
       if (event === "PASSWORD_RECOVERY") {
         hasRecoveryRef.current = true;
+        // Cancel the fallback timer as soon as the recovery event arrives.
+        // Otherwise the timer could fire AFTER the user opened the form (valid
+        // recovery session) but BEFORE they tap "Update password", surfacing
+        // a stale "link no longer valid" error on a form the user can still use.
+        if (fallbackTimerRef.current) {
+          clearTimeout(fallbackTimerRef.current);
+          fallbackTimerRef.current = null;
+        }
         setIsRecoverySession(true);
         setFormError(null);
       }
@@ -60,7 +69,7 @@ export default function UpdatePasswordScreen() {
     // networks and cold deep-link resolution), the link is expired or was
     // already used. Use a ref instead of reading state in an updater to
     // avoid side-effect-in-setter hazards under StrictMode.
-    const fallbackTimer = setTimeout(() => {
+    fallbackTimerRef.current = setTimeout(() => {
       if (!hasRecoveryRef.current && !cancelled) {
         setFormError(
           "This recovery link is no longer valid. Please request a new password reset."
@@ -71,7 +80,10 @@ export default function UpdatePasswordScreen() {
     return () => {
       cancelled = true;
       subscription.subscription.unsubscribe();
-      clearTimeout(fallbackTimer);
+      if (fallbackTimerRef.current) {
+        clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -180,7 +192,7 @@ export default function UpdatePasswordScreen() {
 
               <FormError message={formError} />
 
-              <Button onPress={handleSubmit} disabled={isPending || !isRecoverySession}>
+              <Button onPress={handleSubmit} disabled={isPending || !isRecoverySession} accessibilityLabel="Update password">
                 {isPending ? (
                   <ActivityIndicator className="text-primary-foreground" />
                 ) : (

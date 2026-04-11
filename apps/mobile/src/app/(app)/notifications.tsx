@@ -12,7 +12,7 @@ import {
 } from "@blueprint/hooks";
 import { useNavigation, useRouter } from "expo-router";
 import { Bell } from "lucide-react-native";
-import React, { useCallback, useLayoutEffect, useRef } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -67,11 +67,8 @@ const NotificationRow = React.memo(function NotificationRow({ item, onPress }: N
       accessibilityHint="Tap to view notification"
       className="min-h-11 flex-row items-start gap-3 border-b border-border px-4 py-3"
     >
-      {/* Unread dot */}
-      {!item.isRead && (
-        <View className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
-      )}
-      {item.isRead && <View className="mt-1.5 h-2 w-2 shrink-0" />}
+      {/* Unread dot (transparent when read to preserve alignment) */}
+      <View className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.isRead ? "bg-transparent" : "bg-primary"}`} />
 
       <View className="min-w-0 flex-1">
         <Text
@@ -107,6 +104,7 @@ export default function NotificationsScreen() {
   // first push is still mid-transition. useRef instead of useState so setting
   // the flag doesn't trigger a re-render mid-tap.
   const navigatingRef = useRef(false);
+  const navigateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const notifications = data?.notifications ?? [];
   const markAllPending = markAllRead.isPending;
@@ -131,8 +129,11 @@ export default function NotificationsScreen() {
         navigatingRef.current = true;
         router.push(route as never);
         // Release shortly after so returning to the list allows a fresh tap.
-        setTimeout(() => {
+        // Store in ref so unmount cleanup can cancel the timer (prevents
+        // setting state on an unmounted component during fast navigation).
+        navigateTimerRef.current = setTimeout(() => {
           navigatingRef.current = false;
+          navigateTimerRef.current = null;
         }, 500);
       }
     },
@@ -145,6 +146,17 @@ export default function NotificationsScreen() {
     ),
     [handleRowPress],
   );
+
+  // Cancel the navigate-release timer on unmount to avoid setting refs on
+  // an unmounted component (fast back-navigation while timer is pending).
+  useEffect(() => {
+    return () => {
+      if (navigateTimerRef.current) {
+        clearTimeout(navigateTimerRef.current);
+        navigateTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const hasUnread = notifications.some((n) => !n.isRead);
 
@@ -162,7 +174,7 @@ export default function NotificationsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Mark all notifications as read"
             accessibilityState={{ disabled }}
-            className="min-h-11 justify-center px-4"
+            className="min-h-11 min-w-11 justify-center px-4"
           >
             <Text
               className={`text-sm font-medium ${disabled ? "text-muted-foreground" : "text-primary"}`}
@@ -194,7 +206,7 @@ export default function NotificationsScreen() {
             onPress={() => refetch()}
             accessibilityRole="button"
             accessibilityLabel="Retry loading notifications"
-            className="rounded-md bg-primary px-4 py-2"
+            className="min-h-11 min-w-11 rounded-md bg-primary px-4 py-2"
           >
             <Text className="font-medium text-primary-foreground">Retry</Text>
           </Pressable>

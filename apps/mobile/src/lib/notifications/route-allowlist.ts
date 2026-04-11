@@ -3,10 +3,12 @@
  * Prevents open-redirect attacks via crafted metadata.route payloads.
  */
 
+// SECURITY: do NOT include "/(app)/admin" here. A push payload is untrusted
+// input; allowing it would let any notification deep-link a non-admin user to
+// admin routes. Admin users still reach admin via the sidebar, not push.
 const SAFE_ROUTES = [
   "/(app)",
   "/(app)/account",
-  "/(app)/admin",
   "/(app)/notifications",
 ] as const;
 
@@ -20,9 +22,20 @@ export function safeRouteFromPayload(
   if (!data || typeof data.route !== "string") return null;
 
   const route = data.route.trim();
+  if (!route) return null;
 
   // Block protocol-relative URLs and external URLs
   if (!route.startsWith("/") || route.startsWith("//")) return null;
+
+  // Reject any route carrying a query or fragment. The allowlist only
+  // authorizes clean paths; query params could be used to smuggle redirect
+  // hints or tracking payloads past a downstream router.
+  if (route.includes("?") || route.includes("#")) return null;
+
+  // Block literal backslash: on Android, some URL parsers treat \ as /,
+  // which could bypass prefix checks. Encoded variants (%5c, %255c) are
+  // caught below in the path-traversal section.
+  if (route.includes("\\")) return null;
 
   // Block control chars (newlines, tabs, nulls) and unicode line/paragraph
   // separators + zero-width space that can smuggle intent past naive checks.
@@ -44,10 +57,11 @@ export function safeRouteFromPayload(
     return null;
   }
 
-  // Must match a known prefix (exact match or prefix + "/" to prevent
-  // "/(app)/notifications-evil" from matching "/(app)/notifications")
+  // Must match a known prefix exactly, or as a prefix followed by "/"
+  // (prevents "/(app)/notifications-evil" from matching "/(app)/notifications").
+  // SAFE_ROUTES never have a trailing slash, so the check is simple.
   const isAllowed = SAFE_ROUTES.some(
-    (prefix) => route === prefix || route.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`),
+    (prefix) => route === prefix || route.startsWith(`${prefix}/`),
   );
   return isAllowed ? route : null;
 }

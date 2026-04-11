@@ -23,8 +23,8 @@ jest.mock("@blueprint/hooks", () => ({
       ],
       total: 1,
       page: 1,
-      page_size: 20,
-      total_pages: 1,
+      pageSize: 20,
+      totalPages: 1,
     },
     isLoading: false,
     error: null,
@@ -77,7 +77,7 @@ describe("AdminUsersScreen", () => {
   it("renders empty state when no users", () => {
     const { useAdminUsers } = require("@blueprint/hooks");
     (useAdminUsers as jest.Mock).mockReturnValueOnce({
-      data: { data: [], total: 0, page: 1, page_size: 20, total_pages: 0 },
+      data: { data: [], total: 0, page: 1, pageSize: 20, totalPages: 0 },
       isLoading: false,
       error: null,
       refetch: jest.fn(),
@@ -119,8 +119,8 @@ describe("AdminUsersScreen", () => {
         ],
         total: 1,
         page: 1,
-        page_size: 20,
-        total_pages: 1,
+        pageSize: 20,
+        totalPages: 1,
       },
       isLoading: false,
       error: null,

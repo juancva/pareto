@@ -90,7 +90,7 @@ export default function AdminUsersScreen() {
           <Text className="text-destructive">Could not load users.</Text>
           <Pressable
             onPress={() => refetch()}
-            className="min-h-11 items-center justify-center rounded-lg bg-primary px-4 py-2"
+            className="min-h-11 min-w-11 items-center justify-center rounded-lg bg-primary px-4 py-2"
             accessibilityRole="button"
             accessibilityLabel="Retry loading users"
           >

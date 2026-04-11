@@ -101,7 +101,8 @@ export default function AccountScreen() {
     }
     // Narrow deps to specific fields (not the whole profile object) so
     // unrelated refetches don't re-run this effect.
-  }, [profile?.firstName, profile?.lastName, profile?.timezone, profile?.avatarUrl, profile]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.firstName, profile?.lastName, profile?.timezone, profile?.avatarUrl]);
 
   const handleSave = async () => {
     setFormError(null);
@@ -188,7 +189,7 @@ export default function AccountScreen() {
       <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
         <View className="flex-1 items-center justify-center gap-4 px-6">
           <Text className="text-destructive">Could not load your profile.</Text>
-          <Button variant="outline" onPress={() => refetch()} accessibilityLabel="Retry loading profile">
+          <Button variant="outline" size="lg" onPress={() => refetch()} accessibilityLabel="Retry loading profile">
             <Text>Retry</Text>
           </Button>
         </View>
@@ -242,7 +243,7 @@ export default function AccountScreen() {
                   </View>
                 )}
               </View>
-              <Button variant="outline" onPress={handleAvatarUpload} disabled={avatarPending || isSaving} accessibilityLabel="Change profile photo">
+              <Button variant="outline" size="lg" onPress={handleAvatarUpload} disabled={avatarPending || isSaving} accessibilityLabel="Change profile photo">
                 {avatarPending ? <ActivityIndicator /> : <Text>Change photo</Text>}
               </Button>
             </View>
@@ -308,7 +309,7 @@ export default function AccountScreen() {
                 <Text className="text-sm font-medium text-muted-foreground">Admin</Text>
                 <Pressable
                   onPress={() => router.push("/(app)/admin/users")}
-                  className="flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
+                  className="min-h-11 flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
                   accessibilityRole="button"
                   accessibilityLabel="Manage users"
                 >
@@ -317,7 +318,7 @@ export default function AccountScreen() {
                 </Pressable>
                 <Pressable
                   onPress={() => router.push("/(app)/admin/settings")}
-                  className="flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
+                  className="min-h-11 flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
                   accessibilityRole="button"
                   accessibilityLabel="App settings"
                 >
