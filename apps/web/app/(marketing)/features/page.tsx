@@ -18,14 +18,6 @@ export default function FeaturesPage() {
       <CtaSection
         heading="Fork Blueprint and ship your idea"
         description="A production-ready Next.js + Supabase boilerplate. Fork it, customize it, and launch your next project without starting from scratch."
-        buttons={[
-          {
-            text: "Fork on GitHub",
-            href: "https://github.com/your-org/blueprint",
-            variant: "default",
-          },
-          { text: "Read the docs", href: "/docs", variant: "outline" },
-        ]}
       />
     </>
   );

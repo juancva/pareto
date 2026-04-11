@@ -2,7 +2,6 @@ import { Suspense } from "react";
 
 import { AuthButton } from "@/components/auth/auth-button";
 import { Footer, Navbar, MarketingSocialIcon } from "@/components/marketing";
-import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   MARKETING_COPYRIGHT_YEAR,
@@ -25,7 +24,6 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
             <AuthButton />
           </Suspense>
         }
-        trailing={<ThemeSwitcher />}
       />
       <main id="main-content" className="flex-1">
         {children}

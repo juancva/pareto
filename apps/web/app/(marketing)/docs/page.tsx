@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 
-import Link from "next/link";
+import { ChevronRight, FileText } from "lucide-react";
 
-import { HeroAnimated } from "@/components/marketing";
 import { Card, CardContent } from "@/components/ui/card";
 
 export const metadata: Metadata = {
@@ -13,32 +12,26 @@ export const metadata: Metadata = {
 
 const DOC_SECTIONS = [
   {
-    href: "/docs/getting-started",
     title: "Getting started",
     description: "Fork the repo, configure Supabase, and run your first local build.",
   },
   {
-    href: "/docs/architecture",
     title: "Architecture",
     description: "App Router structure, route groups, monorepo layout, and data flow.",
   },
   {
-    href: "/docs/auth",
     title: "Auth & RLS",
     description: "Session proxy, protected routes, RLS policies, and INSERT/UPDATE parity.",
   },
   {
-    href: "/docs/recipes",
     title: "Recipes",
     description: "Common patterns: paginated tables, file uploads, webhooks, and admin pages.",
   },
   {
-    href: "/docs/deployment",
     title: "Deployment",
     description: "Deploy to Vercel, configure secrets, and set up your Supabase project.",
   },
   {
-    href: "/docs/contributing",
     title: "Contributing",
     description: "Branch strategy, quality gates, commit conventions, and how to open a PR.",
   },
@@ -47,29 +40,41 @@ const DOC_SECTIONS = [
 export default function DocsPage() {
   return (
     <>
-      <HeroAnimated
-        heading="Blueprint documentation"
-        description="Everything you need to fork, customize, and ship your app with Blueprint."
-        button={{
-          text: "Getting started",
-          url: "/docs/getting-started",
-        }}
-        reviews={{
-          count: 0,
-          avatars: [],
-        }}
-      />
+      <section className="py-32">
+        <div className="container text-center">
+          <div className="mx-auto flex max-w-5xl flex-col gap-6">
+            <h1 className="text-3xl font-semibold lg:text-6xl">Blueprint documentation</h1>
+            <p className="text-muted-foreground text-balance lg:text-lg">
+              Everything you need to fork, customize, and ship your app with Blueprint.
+            </p>
+          </div>
+        </div>
+      </section>
       <section className="container py-16">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {DOC_SECTIONS.map((section) => (
-            <Link key={section.href} href={section.href} className="group">
-              <Card className="hover:border-primary/50 h-full py-0 transition-colors">
-                <CardContent className="p-6">
-                  <h3 className="group-hover:text-primary mb-2 font-semibold">{section.title}</h3>
-                  <p className="text-muted-foreground text-sm">{section.description}</p>
-                </CardContent>
-              </Card>
-            </Link>
+            <Card
+              key={section.title}
+              className="group hover:bg-muted/50 h-full cursor-pointer gap-0 p-0 transition-colors"
+            >
+              <CardContent className="p-4">
+                <div className="flex items-start gap-3">
+                  <div className="text-muted-foreground shrink-0">
+                    <FileText className="size-5" aria-hidden />
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-medium">{section.title}</h3>
+                      <ChevronRight
+                        className="text-muted-foreground size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                        aria-hidden
+                      />
+                    </div>
+                    <p className="text-muted-foreground mt-1 text-sm">{section.description}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           ))}
         </div>
       </section>

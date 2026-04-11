@@ -38,12 +38,12 @@ export default function SupportPage() {
           },
         ]}
         popularTopics={[
-          { title: "Getting started guide", href: "/docs/getting-started" },
-          { title: "How to configure Supabase locally", href: "/docs/getting-started" },
-          { title: "Understanding RLS policies", href: "/docs/auth" },
-          { title: "Deploy to Vercel", href: "/docs/deployment" },
-          { title: "Customize the design system", href: "/docs/architecture" },
-          { title: "Fork checklist", href: "/docs/getting-started" },
+          { title: "Getting started guide" },
+          { title: "How to configure Supabase locally" },
+          { title: "Understanding RLS policies" },
+          { title: "Deploy to Vercel" },
+          { title: "Customize the design system" },
+          { title: "Fork checklist" },
         ]}
       />
       <FaqAccordion />

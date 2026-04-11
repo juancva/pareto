@@ -122,7 +122,7 @@ frontend:
   component-composition:
     description: "When to split components: >150 lines, >3 responsibilities, >5 primitive props, prop drilling 3+ levels"
   nextjs-not-found-route-groups:
-    description: "Route group not-found.tsx needs catch-all page.tsx that calls notFound(). Passive 404 only works at root level."
+    description: "Route group missing pages: (1) not-found needs catch-all + notFound(), (2) index needs page.tsx with redirect() or landing. Both cause invalid response."
   turbopack-cache-gotchas:
     description: "Turbopack may 404 on new routes until .next cache cleared and dev server restarted"
   radix-portal-gotchas:
