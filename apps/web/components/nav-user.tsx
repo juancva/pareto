@@ -65,7 +65,7 @@ export function NavUser({ user }: NavUserProps) {
                 email={user.email}
                 size="sm"
               />
-              <div className="grid flex-1 text-left text-sm leading-tight">
+              <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{displayName}</span>
                 <span className="text-muted-foreground truncate text-xs">{user.email}</span>
               </div>
@@ -87,7 +87,7 @@ export function NavUser({ user }: NavUserProps) {
                   email={user.email}
                   size="sm"
                 />
-                <div className="grid flex-1 text-left text-sm leading-tight">
+                <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{displayName}</span>
                   <span className="text-muted-foreground truncate text-xs">{user.email}</span>
                 </div>
@@ -96,17 +96,17 @@ export function NavUser({ user }: NavUserProps) {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuLabel>Theme</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+              <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
                 <DropdownMenuRadioItem value="light">
-                  <SunIcon />
+                  <SunIcon aria-hidden="true" />
                   Light
                 </DropdownMenuRadioItem>
                 <DropdownMenuRadioItem value="dark">
-                  <MoonIcon />
+                  <MoonIcon aria-hidden="true" />
                   Dark
                 </DropdownMenuRadioItem>
                 <DropdownMenuRadioItem value="system">
-                  <MonitorIcon />
+                  <MonitorIcon aria-hidden="true" />
                   System
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
@@ -119,19 +119,19 @@ export function NavUser({ user }: NavUserProps) {
                   setOpenMobile(false);
                 }}
               >
-                <UserIcon />
+                <UserIcon aria-hidden="true" />
                 Account
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
+            <DropdownMenuItem asChild className="text-destructive focus:text-destructive">
               <Link
                 href={AUTH_ROUTES.logout}
                 onClick={() => {
                   setOpenMobile(false);
                 }}
               >
-                <LogOutIcon />
+                <LogOutIcon aria-hidden="true" />
                 Log out
               </Link>
             </DropdownMenuItem>

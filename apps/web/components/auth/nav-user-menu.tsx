@@ -1,9 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { PORTAL_ROUTES, AUTH_ROUTES } from "@/lib/routes";
-import { LogOutIcon, SunIcon, MoonIcon, MonitorIcon, UserIcon } from "lucide-react";
+import { usePathname } from "next/navigation";
+import type { AppRole } from "@blueprint/types";
+import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
+import {
+  LayoutDashboardIcon,
+  LogOutIcon,
+  MonitorIcon,
+  MoonIcon,
+  ShieldIcon,
+  SunIcon,
+  UserIcon,
+} from "lucide-react";
 import { useTheme } from "next-themes";
 
 import {
@@ -18,7 +27,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/user-avatar";
-import { performLogout } from "@/lib/auth/logout";
 
 export interface NavUserMenuProps {
   user: {
@@ -27,28 +35,29 @@ export interface NavUserMenuProps {
     email: string;
     avatarUrl: string | null;
   };
+  role: AppRole;
 }
 
-export function NavUserMenu({ user }: NavUserMenuProps) {
+export function NavUserMenu({ user, role }: NavUserMenuProps) {
   const { setTheme, theme } = useTheme();
-  const router = useRouter();
+  const pathname = usePathname();
+
+  const isOnAdmin = pathname.startsWith("/admin");
+  const isOnPortal = pathname.startsWith("/portal");
+  const showAdminLink = role === "admin" && !isOnAdmin;
+  const showPortalLink = role !== "admin" && !isOnPortal;
 
   const displayName =
     user.firstName && user.lastName
       ? `${user.firstName} ${user.lastName}`
       : (user.firstName ?? user.email);
 
-  const handleLogout = async () => {
-    await performLogout();
-    router.push(AUTH_ROUTES.logout);
-  };
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="focus-visible:ring-ring rounded-full focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:ring-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
           aria-label={`Open user menu for ${displayName}`}
         >
           <UserAvatar
@@ -99,6 +108,22 @@ export function NavUserMenu({ user }: NavUserMenuProps) {
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        {showAdminLink ? (
+          <DropdownMenuItem asChild>
+            <Link href={ADMIN_ROUTES.users}>
+              <ShieldIcon aria-hidden="true" />
+              Admin Portal
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
+        {showPortalLink ? (
+          <DropdownMenuItem asChild>
+            <Link href={PORTAL_ROUTES.dashboard}>
+              <LayoutDashboardIcon aria-hidden="true" />
+              Portal
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem asChild>
           <Link href={PORTAL_ROUTES.account}>
             <UserIcon aria-hidden="true" />
@@ -106,9 +131,11 @@ export function NavUserMenu({ user }: NavUserMenuProps) {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={handleLogout}>
-          <LogOutIcon aria-hidden="true" />
-          Log out
+        <DropdownMenuItem asChild className="text-destructive focus:text-destructive">
+          <Link href={AUTH_ROUTES.logout}>
+            <LogOutIcon aria-hidden="true" />
+            Log out
+          </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
