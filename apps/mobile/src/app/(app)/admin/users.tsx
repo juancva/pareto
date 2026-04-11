@@ -1,8 +1,9 @@
-import { useAdminUsers } from "@blueprint/hooks";
-import React from "react";
+import { useAdminUsers, type AdminUser } from "@blueprint/hooks";
+import React, { useCallback } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  type ListRenderItem,
   Pressable,
   RefreshControl,
   View,
@@ -10,16 +11,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text } from "@/components/ui/text";
-
-type AdminUser = {
-  id: string;
-  email: string;
-  firstName: string | null;
-  lastName: string | null;
-  appRole: string;
-  avatarUrl: string | null;
-  createdAt: string;
-};
 
 const ItemSeparator = () => <View className="h-2" />;
 
@@ -74,6 +65,11 @@ export default function AdminUsersScreen() {
   const { data, isLoading, isRefetching, error, refetch } = useAdminUsers();
   const users = data?.data ?? [];
 
+  const renderItem = useCallback<ListRenderItem<AdminUser>>(
+    ({ item }) => <UserRow item={item} />,
+    [],
+  );
+
   if (isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
@@ -122,7 +118,9 @@ export default function AdminUsersScreen() {
         keyExtractor={(item) => item.id}
         contentContainerClassName="px-4 py-4"
         ItemSeparatorComponent={ItemSeparator}
-        renderItem={({ item }) => <UserRow item={item} />}
+        renderItem={renderItem}
+        initialNumToRender={15}
+        removeClippedSubviews
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}

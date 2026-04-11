@@ -10,8 +10,10 @@
 import "./handler"; // configure foreground handler at module load
 
 import Constants from "expo-constants";
+import * as Crypto from "expo-crypto";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
+import * as SecureStore from "expo-secure-store";
 import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
@@ -23,14 +25,43 @@ import { reportError } from "@/lib/observability";
 const supabase = createClient();
 
 // ---------------------------------------------------------------------------
+// Device ID (persistent, install-scoped UUID)
+// ---------------------------------------------------------------------------
+
+// Device.modelId is the iPhone hardware model (e.g. "iPhone15,2"), which is
+// identical across millions of devices: useless for uniquely identifying a
+// push-token holder. We persist a UUID in secure storage instead so the
+// same device/install consistently presents one id to the backend.
+const DEVICE_ID_KEY = "blueprint.push.device_id";
+
+async function getOrCreateDeviceId(): Promise<string | null> {
+  try {
+    const existing = await SecureStore.getItemAsync(DEVICE_ID_KEY);
+    if (existing) return existing;
+    const fresh = Crypto.randomUUID();
+    await SecureStore.setItemAsync(DEVICE_ID_KEY, fresh);
+    return fresh;
+  } catch (err) {
+    reportError(err, { scope: "push:register", step: "getOrCreateDeviceId" });
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Token registration
 // ---------------------------------------------------------------------------
 
-export async function registerForPushNotificationsAsync(): Promise<string | null> {
+export type RegistrationOutcome =
+  | { kind: "ok"; token: string }
+  | { kind: "denied" }
+  | { kind: "unsupported" }
+  | { kind: "error" };
+
+export async function registerForPushNotificationsAsync(): Promise<RegistrationOutcome> {
   // Push tokens are not available in simulators (except Android emulator with FCM)
   if (!Device.isDevice && Platform.OS === "ios") {
     console.warn("[push:register] Push notifications require a physical device on iOS.");
-    return null;
+    return { kind: "unsupported" };
   }
 
   // Android channel (required for Android 8+)
@@ -45,17 +76,25 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
     }
   }
 
-  // Request permission if not already granted
-  const { status: existingStatus } = await Notifications.getPermissionsAsync();
-  let finalStatus = existingStatus;
+  // Request permission if not already granted. Wrap both calls because
+  // Notifications.* can throw on OS edge cases (e.g. Android policy changes,
+  // locked device at boot) and we never want that to crash the auth layout.
+  let finalStatus: Notifications.PermissionStatus;
+  try {
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    finalStatus = existingStatus;
 
-  if (existingStatus !== "granted") {
-    const { status } = await Notifications.requestPermissionsAsync();
-    finalStatus = status;
+    if (existingStatus !== "granted") {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+  } catch (err) {
+    reportError(err, { scope: "push:register", step: "permissions" });
+    return { kind: "error" };
   }
 
   if (finalStatus !== "granted") {
-    return null;
+    return { kind: "denied" };
   }
 
   // Retrieve Expo push token
@@ -67,24 +106,29 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
     token = tokenResult.data;
   } catch (err) {
     reportError(err, { scope: "push:register", step: "getExpoPushTokenAsync" });
-    return null;
+    return { kind: "error" };
   }
+
+  // Resolve a stable device id from secure storage (UUID, per-install).
+  const deviceId = await getOrCreateDeviceId();
 
   // Register token server-side
   try {
     const { error } = await supabase.rpc("register_push_token", {
       p_token: token,
       p_platform: Platform.OS,
-      p_device_id: Device.modelId ?? null,
+      p_device_id: deviceId ?? undefined,
     });
     if (error) {
       reportError(error, { scope: "push:register", rpc: "register_push_token" });
+      return { kind: "error" };
     }
   } catch (err) {
     reportError(err, { scope: "push:register", step: "rpc" });
+    return { kind: "error" };
   }
 
-  return token;
+  return { kind: "ok", token };
 }
 
 // ---------------------------------------------------------------------------
@@ -118,10 +162,10 @@ export function usePushRegistration(): void {
       if (now - lastRegistered.current < THROTTLE_MS) return;
       lastRegistered.current = now;
       registerForPushNotificationsAsync()
-        .then((token) => {
-          // If registration produced no token (permission denied, RPC failure,
-          // simulator), clear the throttle so the next foreground attempt can retry.
-          if (!token) lastRegistered.current = 0;
+        .then((outcome) => {
+          // Retry on transient errors only. Keep throttle on denied/unsupported
+          // so we don't hammer permission prompts on every foreground (Sentry spam).
+          if (outcome.kind === "error") lastRegistered.current = 0;
         })
         .catch((err) => {
           lastRegistered.current = 0;

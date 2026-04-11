@@ -32,13 +32,28 @@ const supabase = createClient();
 /**
  * Resolve a storage path (e.g. "uuid/avatar.webp") to a public URL via the
  * Supabase SDK. Pass-through for already-absolute URLs.
+ *
+ * The URL is stable across uploads (no `?v=` cache-buster). Fresh CDN fetches
+ * are forced via the consumer bumping `avatarVersion` + `key={avatarVersion}`
+ * on the <Image> + `cachePolicy="none"`, so the persisted avatar_url stays
+ * clean (no query string written to the DB).
  */
-function resolveAvatarUrl(path: string | null | undefined, cacheBust?: number): string | null {
+function resolveAvatarUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   if (path.includes("://")) return path;
   const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-  const publicUrl = data.publicUrl;
-  return cacheBust ? `${publicUrl}?v=${cacheBust}` : publicUrl;
+  return data.publicUrl;
+}
+
+/**
+ * First visible glyph of a string (handles surrogate pairs, emoji).
+ * Kept in sync with admin/users.tsx for consistent initials rendering.
+ */
+function firstGlyph(input: string | null | undefined): string {
+  if (!input) return "";
+  const iterator = input[Symbol.iterator]();
+  const first = iterator.next();
+  return first.done ? "" : first.value;
 }
 
 export default function AccountScreen() {
@@ -58,8 +73,8 @@ export default function AccountScreen() {
   const [avatarVersion, setAvatarVersion] = useState(0);
   const [avatarLoadError, setAvatarLoadError] = useState(false);
   const avatarUrl = useMemo(
-    () => resolveAvatarUrl(profile?.avatarUrl, avatarVersion),
-    [profile?.avatarUrl, avatarVersion],
+    () => resolveAvatarUrl(profile?.avatarUrl),
+    [profile?.avatarUrl],
   );
   // Guard: don't overwrite in-progress edits when the profile query refetches.
   const isEditingRef = useRef(false);
@@ -84,7 +99,9 @@ export default function AccountScreen() {
       prevAvatarUrlRef.current = profile?.avatarUrl;
       setAvatarLoadError(false);
     }
-  }, [profile]);
+    // Narrow deps to specific fields (not the whole profile object) so
+    // unrelated refetches don't re-run this effect.
+  }, [profile?.firstName, profile?.lastName, profile?.timezone, profile?.avatarUrl, profile]);
 
   const handleSave = async () => {
     setFormError(null);
@@ -158,9 +175,9 @@ export default function AccountScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView className="flex-1 bg-background">
+      <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator />
+          <ActivityIndicator accessibilityLabel="Loading profile" />
         </View>
       </SafeAreaView>
     );
@@ -168,7 +185,7 @@ export default function AccountScreen() {
 
   if (profileError) {
     return (
-      <SafeAreaView className="flex-1 bg-background">
+      <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
         <View className="flex-1 items-center justify-center gap-4 px-6">
           <Text className="text-destructive">Could not load your profile.</Text>
           <Button variant="outline" onPress={() => refetch()} accessibilityLabel="Retry loading profile">
@@ -180,7 +197,7 @@ export default function AccountScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
@@ -188,6 +205,7 @@ export default function AccountScreen() {
         <ScrollView
           contentContainerClassName="grow px-6 py-8"
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         >
           <View className="flex flex-col gap-6">
             <View className="flex flex-col gap-2">
@@ -196,7 +214,11 @@ export default function AccountScreen() {
             </View>
 
             <View className="flex flex-col items-center gap-3">
-              <View className="h-24 w-24 overflow-hidden rounded-full bg-muted">
+              <View
+                className="h-24 w-24 overflow-hidden rounded-full bg-muted"
+                accessibilityRole="image"
+                accessibilityLabel="Profile photo"
+              >
                 {avatarUrl && !avatarLoadError ? (
                   <Image
                     key={avatarVersion}
@@ -211,9 +233,9 @@ export default function AccountScreen() {
                   <View className="h-full w-full items-center justify-center">
                     <Text className="text-xl text-muted-foreground">
                       {(
-                        (profile?.firstName?.[0] ?? "") +
-                          (profile?.lastName?.[0] ?? "") ||
-                        session?.user?.email?.[0] ||
+                        firstGlyph(profile?.firstName) +
+                          firstGlyph(profile?.lastName) ||
+                        firstGlyph(session?.user?.email) ||
                         "?"
                       ).toUpperCase()}
                     </Text>
@@ -263,10 +285,21 @@ export default function AccountScreen() {
               </FormField>
 
               <FormError message={formError} />
-              {saved ? <Text className="text-sm text-muted-foreground">Saved.</Text> : null}
+              {saved ? (
+                <Text
+                  className="text-sm text-muted-foreground"
+                  accessibilityLiveRegion="polite"
+                >
+                  Saved.
+                </Text>
+              ) : null}
 
-              <Button onPress={handleSave} disabled={isSaving || avatarPending}>
-                {isSaving ? <ActivityIndicator className="text-primary-foreground" /> : <Text className="text-primary-foreground">Save changes</Text>}
+              <Button onPress={handleSave} disabled={isSaving || avatarPending} accessibilityLabel="Save profile changes">
+                {isSaving ? (
+                  <ActivityIndicator className="text-primary-foreground" accessibilityLabel="Saving" />
+                ) : (
+                  <Text className="text-primary-foreground">Save changes</Text>
+                )}
               </Button>
             </View>
 

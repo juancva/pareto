@@ -5,7 +5,7 @@ import { toAppError } from "@blueprint/db/errors";
 import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
 
-type AdminUser = {
+export type AdminUser = {
   id: string;
   email: string;
   firstName: string | null;
@@ -15,7 +15,7 @@ type AdminUser = {
   createdAt: string;
 };
 
-type AdminUsersResponse = {
+export type AdminUsersResponse = {
   data: AdminUser[];
   total: number;
   page: number;

@@ -12,7 +12,7 @@ import {
 } from "@blueprint/hooks";
 import { useNavigation, useRouter } from "expo-router";
 import { Bell } from "lucide-react-native";
-import React, { useCallback, useLayoutEffect } from "react";
+import React, { useCallback, useLayoutEffect, useRef } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -103,6 +103,10 @@ export default function NotificationsScreen() {
   const { data, isLoading, isError, isRefetching, refetch } = useNotifications(1);
   const markRead = useMarkRead();
   const markAllRead = useMarkAllRead();
+  // Imperative lock prevents double-tap from stacking navigations while the
+  // first push is still mid-transition. useRef instead of useState so setting
+  // the flag doesn't trigger a re-render mid-tap.
+  const navigatingRef = useRef(false);
 
   const notifications = data?.notifications ?? [];
   const markAllPending = markAllRead.isPending;
@@ -112,6 +116,10 @@ export default function NotificationsScreen() {
   const markReadPending = markRead.isPending;
   const handleRowPress = useCallback(
     (item: Notification) => {
+      // Block while a navigation from a previous tap is still in flight.
+      // markReadPending alone is not enough: mark-read is fire-and-forget and
+      // resolves quickly, so a fast second tap can race the router.push.
+      if (navigatingRef.current) return;
       if (markReadPending) return;
       if (!item.isRead) {
         markReadMutate(item.id);
@@ -120,7 +128,12 @@ export default function NotificationsScreen() {
         item.metadata as Record<string, unknown> | undefined,
       );
       if (route) {
+        navigatingRef.current = true;
         router.push(route as never);
+        // Release shortly after so returning to the list allows a fresh tap.
+        setTimeout(() => {
+          navigatingRef.current = false;
+        }, 500);
       }
     },
     [markReadMutate, markReadPending, router],
