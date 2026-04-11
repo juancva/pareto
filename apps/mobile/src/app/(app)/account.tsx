@@ -11,11 +11,10 @@
  */
 import { createClient } from "@blueprint/db";
 import { useProfile, useUpdateProfile } from "@blueprint/hooks";
-import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { Settings, Shield } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Image as RNImage, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FormError } from "@/components/forms/form-error";
@@ -51,8 +50,8 @@ export default function AccountScreen() {
   // S6: bumped after each successful avatar save to force expo-image to
   // re-fetch from CDN even though the stable URL hasn't changed.
   const [avatarVersion, setAvatarVersion] = useState(0);
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
   const avatarUrl = resolveAvatarUrl(profile?.avatarUrl, avatarVersion);
-
   // Guard: don't overwrite in-progress edits when the profile query refetches.
   const isEditingRef = useRef(false);
 
@@ -62,6 +61,8 @@ export default function AccountScreen() {
       setLastName(profile.lastName ?? "");
       setTimezone(profile.timezone ?? "");
     }
+    // Reset image error when profile data changes (new avatar URL)
+    setAvatarLoadError(false);
   }, [profile]);
 
   const handleSave = async () => {
@@ -98,6 +99,7 @@ export default function AccountScreen() {
       try {
         await updateProfile.mutateAsync({ avatarUrl: result.url });
         trackEvent("avatar_updated");
+        setAvatarLoadError(false);
         setAvatarVersion((v) => v + 1);
       } catch (saveErr) {
         setFormError("Image uploaded but could not save profile. Please try again.");
@@ -155,13 +157,13 @@ export default function AccountScreen() {
 
             <View className="flex flex-col items-center gap-3">
               <View className="h-24 w-24 overflow-hidden rounded-full bg-muted">
-                {avatarUrl ? (
-                  <Image
+                {avatarUrl && !avatarLoadError ? (
+                  <RNImage
                     key={avatarVersion}
-                    source={{ uri: avatarUrl }}
+                    source={{ uri: avatarUrl, cache: "reload" }}
                     style={{ width: 96, height: 96 }}
-                    contentFit="cover"
-                    cachePolicy="none"
+                    resizeMode="cover"
+                    onError={() => setAvatarLoadError(true)}
                   />
                 ) : (
                   <View className="h-full w-full items-center justify-center">

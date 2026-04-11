@@ -11,7 +11,12 @@
     "owner": "blueprint-owner",
     "ios": {
       "bundleIdentifier": "com.blueprint.mobile",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
     },
     "android": {
       "edgeToEdgeEnabled": true,

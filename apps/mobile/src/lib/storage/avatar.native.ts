@@ -20,7 +20,6 @@ import * as ImagePicker from "expo-image-picker";
 
 import { reportError } from "@/lib/observability";
 
-const BUCKET = "avatars";
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp"] as const;
 
@@ -83,22 +82,36 @@ export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickRes
     const filename = `avatar.${ext}`;
     const path = `${userId}/${filename}`;
 
-    // FormData upload: Supabase Storage accepts a React Native file blob via
-    // `{ uri, name, type }`. Avoid `fetch(uri).blob()` which is broken on
-    // Hermes / Android (produces 0-byte uploads).
-    const formFile = {
+    // React Native upload: supabase-js `.upload()` with `{ uri, name, type }`
+    // as a fake Blob serializes as JSON instead of sending file bytes.
+    // Use the Storage REST API with FormData directly, which React Native's
+    // fetch correctly handles as a multipart upload with real file bytes.
+    const supabase = createClient();
+    const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData?.session?.access_token ?? supabaseKey;
+
+    const formData = new FormData();
+    formData.append("", {
       uri: asset.uri,
       name: filename,
       type: mime,
-    } as unknown as Blob;
+    } as unknown as Blob);
 
-    const supabase = createClient();
-    const { error: uploadError } = await supabase.storage
-      .from(BUCKET)
-      .upload(path, formFile, {
-        contentType: mime,
-        upsert: true,
-      });
+    const uploadRes = await fetch(
+      `${supabaseUrl}/storage/v1/object/avatars/${path}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "x-upsert": "true",
+        },
+        body: formData,
+      },
+    );
+
+    const uploadError = uploadRes.ok ? null : await uploadRes.json().catch(() => ({ message: "Upload failed" }));
 
     if (uploadError) {
       reportError(uploadError, { scope: "avatar-upload" });
