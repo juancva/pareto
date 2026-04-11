@@ -162,26 +162,29 @@ export function AdminSettingsTabs({
         }
       }}
     >
-      <TabsList
-        className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
-        aria-label="Admin settings"
-      >
-        <TabsTrigger className="flex-none" value="general">
-          General
-        </TabsTrigger>
-        <TabsTrigger className="flex-none" value="auth-security">
-          Auth & security
-        </TabsTrigger>
-        <TabsTrigger className="flex-none" value="notifications">
-          Notifications
-        </TabsTrigger>
-        <TabsTrigger className="flex-none" value="roles-permissions">
-          Roles & permissions
-        </TabsTrigger>
-        <TabsTrigger className="flex-none" value="legal">
-          Legal
-        </TabsTrigger>
-      </TabsList>
+      {/* Sticky tab bar: stays visible while scrolling tab content */}
+      <div className="border-border/40 bg-background sticky top-0 z-10 border-b pb-4">
+        <TabsList
+          className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
+          aria-label="Admin settings"
+        >
+          <TabsTrigger className="flex-none" value="general">
+            General
+          </TabsTrigger>
+          <TabsTrigger className="flex-none" value="auth-security">
+            Auth & security
+          </TabsTrigger>
+          <TabsTrigger className="flex-none" value="notifications">
+            Notifications
+          </TabsTrigger>
+          <TabsTrigger className="flex-none" value="roles-permissions">
+            Roles & permissions
+          </TabsTrigger>
+          <TabsTrigger className="flex-none" value="legal">
+            Legal
+          </TabsTrigger>
+        </TabsList>
+      </div>
 
       {/* ---- General ---- */}
       <TabsContent value="general" className="flex flex-col gap-6">

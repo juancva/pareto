@@ -365,6 +365,11 @@ files:
     priority: medium
     status: active
     tech: [nextjs]
+  - path: decisions/0066-sticky-toolbar-pattern.md
+    context: "Load when implementing sticky toolbars, filter bars, or tab bars in sidebar-layout pages. ADR 0066: stick filters/tabs, let title scroll away (breadcrumb provides wayfinding)."
+    priority: medium
+    status: active
+    tech: [frontend, nextjs]
   # ── Feature Registry ────────────────────────────────────────────────────────
   - path: ../features/README.md
     context: "Load when installing a feature module, deciding what belongs in the base template, or understanding the feature registry philosophy. Entry point for all installable feature modules."

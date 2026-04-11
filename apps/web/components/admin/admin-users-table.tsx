@@ -267,8 +267,8 @@ export function AdminUsersTable() {
 
   return (
     <>
-      <div className="flex min-w-0 flex-col gap-4">
-        {/* Toolbar: stack on narrow viewports so fixed-width selects do not overflow */}
+      {/* Sticky toolbar: stays visible while scrolling the table */}
+      <div className="border-border/40 bg-background sticky top-0 z-10 border-b pb-4">
         <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
           <SearchInput
             onChange={handleSearchChange}
@@ -313,14 +313,16 @@ export function AdminUsersTable() {
             </Button>
           )}
         </div>
+      </div>
 
-        {/* ARIA live region for no-results announcement */}
-        <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-          {!isLoading && data && data.users.length === 0 && hasActiveFilters
-            ? "No users match your search."
-            : ""}
-        </div>
+      {/* ARIA live region for no-results announcement */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {!isLoading && data && data.users.length === 0 && hasActiveFilters
+          ? "No users match your search."
+          : ""}
+      </div>
 
+      <div className="flex min-w-0 flex-col gap-4">
         <DataTable
           columns={columnsWithActions}
           data={data?.users ?? []}

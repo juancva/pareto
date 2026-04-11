@@ -42,20 +42,23 @@ export function AccountTabs({
         }
       }}
     >
-      <TabsList
-        className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
-        aria-label="Account settings"
-      >
-        <TabsTrigger className="flex-none" value="profile">
-          Profile
-        </TabsTrigger>
-        <TabsTrigger className="flex-none" value="security">
-          Security
-        </TabsTrigger>
-        <TabsTrigger className="flex-none" value="notifications">
-          Notifications
-        </TabsTrigger>
-      </TabsList>
+      {/* Sticky tab bar: stays visible while scrolling tab content */}
+      <div className="border-border/40 bg-background sticky top-0 z-10 border-b pb-4">
+        <TabsList
+          className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
+          aria-label="Account settings"
+        >
+          <TabsTrigger className="flex-none" value="profile">
+            Profile
+          </TabsTrigger>
+          <TabsTrigger className="flex-none" value="security">
+            Security
+          </TabsTrigger>
+          <TabsTrigger className="flex-none" value="notifications">
+            Notifications
+          </TabsTrigger>
+        </TabsList>
+      </div>
 
       <TabsContent value="profile" className="flex flex-col gap-6">
         <Card>
