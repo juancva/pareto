@@ -12,7 +12,7 @@ import {
 } from "@blueprint/hooks";
 import { useNavigation, useRouter } from "expo-router";
 import { Bell } from "lucide-react-native";
-import React, { useLayoutEffect } from "react";
+import React, { useCallback, useLayoutEffect } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -42,7 +42,11 @@ function relativeTime(isoDate: string): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+  if (days < 30) return `${days}d ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months}mo ago`;
+  const years = Math.floor(days / 365);
+  return `${years}y ago`;
 }
 
 // ---------------------------------------------------------------------------
@@ -104,37 +108,59 @@ export default function NotificationsScreen() {
   const markAllPending = markAllRead.isPending;
   const markAllMutate = markAllRead.mutate;
 
+  const markReadMutate = markRead.mutate;
+  const markReadPending = markRead.isPending;
+  const handleRowPress = useCallback(
+    (item: Notification) => {
+      if (markReadPending) return;
+      if (!item.isRead) {
+        markReadMutate(item.id);
+      }
+      const route = safeRouteFromPayload(
+        item.metadata as Record<string, unknown> | undefined,
+      );
+      if (route) {
+        router.push(route as never);
+      }
+    },
+    [markReadMutate, markReadPending, router],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: Notification }) => (
+      <NotificationRow item={item} onPress={handleRowPress} />
+    ),
+    [handleRowPress],
+  );
+
+  const hasUnread = notifications.some((n) => !n.isRead);
+
   // Move the "Mark all read" action into the native Tabs header so the screen
-  // does not render a second inline header below the navigation bar.
+  // does not render a second inline header below the navigation bar. Disabled
+  // when there are no unread notifications to prevent wasted RPC calls.
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerRight: () => (
-        <Pressable
-          onPress={() => markAllMutate()}
-          disabled={markAllPending}
-          accessibilityRole="button"
-          accessibilityLabel="Mark all notifications as read"
-          className="min-h-11 justify-center px-4"
-        >
-          <Text className="text-sm font-medium text-primary">
-            {markAllPending ? "Marking…" : "Mark all read"}
-          </Text>
-        </Pressable>
-      ),
+      headerRight: () => {
+        const disabled = markAllPending || !hasUnread;
+        return (
+          <Pressable
+            onPress={() => markAllMutate()}
+            disabled={disabled}
+            accessibilityRole="button"
+            accessibilityLabel="Mark all notifications as read"
+            accessibilityState={{ disabled }}
+            className="min-h-11 justify-center px-4"
+          >
+            <Text
+              className={`text-sm font-medium ${disabled ? "text-muted-foreground" : "text-primary"}`}
+            >
+              {markAllPending ? "Marking…" : "Mark all read"}
+            </Text>
+          </Pressable>
+        );
+      },
     });
-  }, [navigation, markAllPending, markAllMutate]);
-
-  function handleRowPress(item: Notification) {
-    if (!item.isRead) {
-      markRead.mutate(item.id);
-    }
-    const route = safeRouteFromPayload(
-      item.metadata as Record<string, unknown> | undefined,
-    );
-    if (route) {
-      router.push(route as never);
-    }
-  }
+  }, [navigation, markAllPending, markAllMutate, hasUnread]);
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
@@ -180,9 +206,9 @@ export default function NotificationsScreen() {
         <FlatList
           data={notifications}
           keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => (
-            <NotificationRow item={item} onPress={handleRowPress} />
-          )}
+          renderItem={renderItem}
+          initialNumToRender={15}
+          removeClippedSubviews
           contentContainerClassName="pb-4"
           refreshControl={
             <RefreshControl refreshing={isRefetching} onRefresh={() => refetch()} />

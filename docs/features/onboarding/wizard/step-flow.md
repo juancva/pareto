@@ -13,7 +13,7 @@ STATUS: active
 
 ## Implementation
 
-`OnboardingFlow` is a Dialog modal component that conditionally renders in `app/(app)/layout.tsx` when the server detects `profiles.onboarding_completed_at IS NULL`.
+`OnboardingFlow` is a Dialog modal component that conditionally renders in `app/(app)/layout.tsx` when the server detects **both** `profiles.app_role === "admin"` AND `profiles.onboarding_completed_at IS NULL`. Standard members (app_role = "standard") are sent directly to the portal without seeing the wizard; the brand/admin setup is admin-only by design.
 
 `StepWizard` is a generic multi-step shell: accepts `steps` array (title, description, content, optional `onNext` async handler), renders a progress bar, step counter (`Step N of M`), and a footer with Back / Next / Skip buttons. Skip is shown on all steps except the final one.
 

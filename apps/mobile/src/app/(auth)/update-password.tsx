@@ -101,11 +101,12 @@ export default function UpdatePasswordScreen() {
         return;
       }
       // S8: invalidate other active sessions after password change (security best
-      // practice). Failure is non-blocking — the local session is already valid.
+      // practice). Failure is non-blocking (the local session is already valid)
+      // but we still report so we notice if the API starts rejecting the call.
       try {
         await supabase.auth.signOut({ scope: "others" });
-      } catch {
-        // non-blocking
+      } catch (signOutErr) {
+        reportError(signOutErr, { scope: "update-password-signout-others" });
       }
       trackEvent("auth_password_updated");
       router.replace("/(app)");
