@@ -10,8 +10,13 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Fixed
+
+- **Marketing components CDN image replacement (5 components):** Replaced broken `deifkwefumgah.cloudfront.net` shadcnblocks CDN image URLs in `changelog5.tsx`, `feature108.tsx`, `feature158.tsx`, `feature190.tsx`, and `feature250.tsx` with Lucide icons and shadcn `AvatarFallback` components. CDN was returning 404s, breaking image display on `/features` and `/changelog` routes. New global rule `~/.claude/rules/shadcnblocks-cdn-images.md` prevents recurrence.
+
 ### Changed
 
+- **Sticky toolbar pattern for admin data tables and tabbed settings (ADR-0066):** Filter bars on `AdminUsersTable` and `AdminAuditLogTable`, plus tab bars on `AdminSettingsTabs` and `AccountTabs`, now use `sticky top-0 z-10 border-b border-border/40 bg-background pb-4`. Page title + description scroll away; the breadcrumb in `SiteHeader` provides persistent wayfinding (matches Supabase/Vercel/Linear convention). `top-0` is relative to `<main id="main-content">` (per `sidebar-scroll-containment`), not the viewport. Standards updated: `frontend/modular-layout` (Position Conventions table + Sticky Toolbar Pattern block) and `frontend/content-area-layout` (new Sticky tab bar subsection under Section 2).
 - **Mobile avatar security hardening and a11y (commits 5b9efb9 + f620b4d):** `pickAndUploadAvatar()` (renamed from `uploadAvatar`) now accepts `accessToken` from the caller instead of silently falling back to the anon key — eliminates an unauthenticated upload path. Added `EXPO_PUBLIC_SUPABASE_URL` env guard (returns `{ok: false}` instead of crashing). 401 response now surfaces "Session expired. Please sign in again." rather than a generic error. Stable filename pattern (`avatar.{ext}` with `upsert: true`) replaces timestamp filenames; consumer bumps `avatarVersion` to force CDN re-fetch without persisting a cache-buster query string to the DB. `account.tsx` a11y improvements: `aria-label` on the avatar upload `Pressable`, NativeWind `className` replaces inline style on `<Image>`, `avatarLoadError` flicker fix. Storage standard (`agent-os/standards/supabase/storage-and-images.md`) documents the full React Native upload pattern: FormData REST API, expo-image-picker, ATS gotcha, stable path strategy, and 6 RN-specific rules.
 
 ### Added
