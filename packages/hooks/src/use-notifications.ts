@@ -6,7 +6,7 @@ import { createClient } from "@blueprint/db";
 import { toAppError } from "@blueprint/db/errors";
 import { notificationKeys } from "./query-keys/notifications";
 import { CACHE_TIERS } from "./query-config";
-import type { Database, Json } from "@blueprint/types";
+import type { Json } from "@blueprint/types";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -160,6 +160,9 @@ function useUnreadCount() {
   return useQuery<number>({
     queryKey: notificationKeys.unreadCount,
     staleTime: CACHE_TIERS.FRESH,
+    // Keep the prior count visible during refetches so the badge never flickers
+    // to "hidden" (which would briefly misinform the user that they have no unread).
+    placeholderData: (prev) => prev,
     queryFn: async () => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("get_unread_notification_count");
