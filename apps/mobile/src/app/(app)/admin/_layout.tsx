@@ -1,7 +1,41 @@
-import { Stack } from "expo-router";
-import React from "react";
+import { useProfile } from "@blueprint/hooks";
+import { Stack, useRouter } from "expo-router";
+import React, { useEffect } from "react";
+import { ActivityIndicator, View } from "react-native";
+
+import { ErrorBoundaryScreen } from "@/components/error-boundary-screen";
+
+export function ErrorBoundary(props: { error: Error; retry: () => void }) {
+  return <ErrorBoundaryScreen {...props} boundary="admin" />;
+}
 
 export default function AdminLayout() {
+  const router = useRouter();
+  const { data: profile, isLoading, isError } = useProfile();
+  const isAdmin = profile?.appRole === "admin";
+
+  // Server-side RLS already blocks non-admins from admin RPCs, but we also gate
+  // the UI client-side so non-admins never see admin screens (avoids flashes
+  // and reduces wasted network calls). On error, fail closed and bounce home.
+  useEffect(() => {
+    if (isLoading) return;
+    if (isError || !isAdmin) {
+      router.replace("/(app)");
+    }
+  }, [isLoading, isError, isAdmin, router]);
+
+  if (isLoading || !isAdmin) {
+    return (
+      <View
+        className="flex-1 items-center justify-center bg-background"
+        accessibilityRole="progressbar"
+        accessibilityLabel="Checking admin access"
+      >
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
   return (
     <Stack
       screenOptions={{

@@ -112,7 +112,7 @@ export default function ForgotPasswordScreen() {
 
                 <Button onPress={handleSubmit} disabled={isPending}>
                   {isPending ? (
-                    <ActivityIndicator color="white" />
+                    <ActivityIndicator className="text-primary-foreground" />
                   ) : (
                     <Text className="text-primary-foreground">Send reset link</Text>
                   )}

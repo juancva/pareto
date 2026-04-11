@@ -12,7 +12,12 @@ type StatCardProps = {
 
 export function DashboardStatCard({ title, value, icon: Icon }: StatCardProps) {
   return (
-    <View className="flex-1 rounded-xl bg-card p-4">
+    <View
+      className="flex-1 rounded-xl bg-card p-4"
+      accessible
+      accessibilityRole="summary"
+      accessibilityLabel={`${title}: ${value}`}
+    >
       <View className="mb-2 h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
         <Icon size={18} className="text-primary" />
       </View>

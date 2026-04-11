@@ -3,7 +3,7 @@
  * Prevents open-redirect attacks via crafted metadata.route payloads.
  */
 
-const SAFE_PREFIXES = [
+const SAFE_ROUTES = [
   "/(app)/portal/",
   "/(app)/admin/",
   "/(app)/notifications",
@@ -23,7 +23,10 @@ export function safeRouteFromPayload(
   // Block protocol-relative URLs and external URLs
   if (!route.startsWith("/") || route.startsWith("//")) return null;
 
-  // Must match a known prefix
-  const isAllowed = SAFE_PREFIXES.some((prefix) => route.startsWith(prefix));
+  // Must match a known prefix (exact match or prefix + "/" to prevent
+  // "/(app)/notifications-evil" from matching "/(app)/notifications")
+  const isAllowed = SAFE_ROUTES.some(
+    (prefix) => route === prefix || route.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`),
+  );
   return isAllowed ? route : null;
 }

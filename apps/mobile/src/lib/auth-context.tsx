@@ -11,6 +11,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { Alert, AppState } from "react-native";
@@ -56,10 +57,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Refresh token when app comes back from background (only if signed in)
+  // Refresh token when app comes back from background (only if signed in).
+  // Use a ref to avoid stale closure: the AppState listener captures `session`
+  // at subscription time, so without a ref, sign-in sets session but the
+  // existing listener still sees null and skips startAutoRefresh.
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      if (!session) return;
+      if (!sessionRef.current) return;
       if (state === "active") {
         supabase.auth.startAutoRefresh();
       } else {
@@ -68,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => subscription.remove();
-  }, [session]);
+  }, []);
 
   const signOut = useCallback(async () => {
     try {

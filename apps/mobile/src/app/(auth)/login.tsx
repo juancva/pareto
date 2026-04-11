@@ -127,7 +127,7 @@ export default function LoginScreen() {
 
               <Button onPress={handleSubmit} disabled={isPending || !!oauthPending}>
                 {isPending ? (
-                  <ActivityIndicator color="white" />
+                  <ActivityIndicator className="text-primary-foreground" />
                 ) : (
                   <Text className="text-primary-foreground">Sign in</Text>
                 )}
@@ -147,7 +147,7 @@ export default function LoginScreen() {
                 disabled={isPending || !!oauthPending}
               >
                 {oauthPending === "apple" ? (
-                  <ActivityIndicator color="white" />
+                  <ActivityIndicator className="text-primary-foreground" />
                 ) : (
                   <Text>Continue with Apple</Text>
                 )}
@@ -159,7 +159,7 @@ export default function LoginScreen() {
                 disabled={isPending || !!oauthPending}
               >
                 {oauthPending === "github" ? (
-                  <ActivityIndicator color="white" />
+                  <ActivityIndicator className="text-primary-foreground" />
                 ) : (
                   <Text>Continue with GitHub</Text>
                 )}

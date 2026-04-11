@@ -10,15 +10,19 @@ import { useUnreadCount } from "@blueprint/hooks";
 import { useRouter } from "expo-router";
 import { Bell } from "lucide-react-native";
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+
+import { Text } from "@/components/ui/text";
 
 export function NotificationBell() {
   const router = useRouter();
-  const { data: unreadCount } = useUnreadCount();
+  const { data: unreadCount, isError } = useUnreadCount();
 
-  const count = unreadCount ?? 0;
-  const badgeLabel = count > 99 ? "99+" : String(count);
-  const showBadge = count > 0;
+  // On hook error, hide the badge entirely instead of silently showing 0
+  // (which would misinform the user that they have no unread notifications).
+  const count = isError ? null : (unreadCount ?? 0);
+  const showBadge = count !== null && count > 0;
+  const badgeLabel = count !== null && count > 99 ? "99+" : String(count ?? 0);
 
   return (
     <Pressable

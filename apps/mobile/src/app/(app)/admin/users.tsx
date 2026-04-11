@@ -1,19 +1,73 @@
 import { useAdminUsers } from "@blueprint/hooks";
 import React from "react";
-import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text } from "@/components/ui/text";
 
+type AdminUser = {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  appRole: string;
+  avatarUrl: string | null;
+  createdAt: string;
+};
+
+const ItemSeparator = () => <View className="h-2" />;
+
+interface UserRowProps {
+  item: AdminUser;
+}
+
+const UserRow = React.memo(function UserRow({ item }: UserRowProps) {
+  const initial = (item.firstName?.[0] ?? item.email[0] ?? "?").toUpperCase();
+  const joined = new Date(item.createdAt).toLocaleDateString();
+  return (
+    <View
+      className="flex flex-row items-center gap-3 rounded-xl bg-card p-4"
+      accessibilityRole="summary"
+      accessibilityLabel={`${item.email}, role ${item.appRole}, joined ${joined}`}
+    >
+      <View className="h-10 w-10 items-center justify-center rounded-full bg-muted">
+        <Text className="text-sm font-semibold text-muted-foreground">
+          {initial}
+        </Text>
+      </View>
+      <View className="min-w-0 flex-1">
+        <Text className="font-medium text-card-foreground" numberOfLines={1}>
+          {item.email}
+        </Text>
+        <Text className="text-xs text-muted-foreground">
+          {item.appRole} · Joined {joined}
+        </Text>
+      </View>
+      <View className="rounded-full bg-primary/10 px-2 py-1">
+        <Text className="text-xs font-medium text-primary">{item.appRole}</Text>
+      </View>
+    </View>
+  );
+});
+
 export default function AdminUsersScreen() {
-  const { data, isLoading, error, refetch } = useAdminUsers();
+  const { data, isLoading, isRefetching, error, refetch } = useAdminUsers();
   const users = data?.data ?? [];
 
   if (isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-background">
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator />
+          <ActivityIndicator
+            accessibilityLabel="Loading users"
+            accessibilityRole="progressbar"
+          />
         </View>
       </SafeAreaView>
     );
@@ -26,7 +80,7 @@ export default function AdminUsersScreen() {
           <Text className="text-destructive">Could not load users.</Text>
           <Pressable
             onPress={() => refetch()}
-            className="rounded-lg bg-primary px-4 py-2"
+            className="min-h-11 items-center justify-center rounded-lg bg-primary px-4 py-2"
             accessibilityRole="button"
             accessibilityLabel="Retry loading users"
           >
@@ -53,27 +107,14 @@ export default function AdminUsersScreen() {
         data={users}
         keyExtractor={(item) => item.id}
         contentContainerClassName="px-4 py-4"
-        ItemSeparatorComponent={() => <View className="h-2" />}
-        renderItem={({ item }) => (
-          <View className="flex flex-row items-center gap-3 rounded-xl bg-card p-4">
-            <View className="h-10 w-10 items-center justify-center rounded-full bg-muted">
-              <Text className="text-sm font-semibold text-muted-foreground">
-                {(item.firstName?.[0] ?? item.email[0] ?? "?").toUpperCase()}
-              </Text>
-            </View>
-            <View className="min-w-0 flex-1">
-              <Text className="font-medium text-card-foreground" numberOfLines={1}>
-                {item.email}
-              </Text>
-              <Text className="text-xs text-muted-foreground">
-                {item.appRole} · Joined {new Date(item.createdAt).toLocaleDateString()}
-              </Text>
-            </View>
-            <View className="rounded-full bg-primary/10 px-2 py-1">
-              <Text className="text-xs font-medium text-primary">{item.appRole}</Text>
-            </View>
-          </View>
-        )}
+        ItemSeparatorComponent={ItemSeparator}
+        renderItem={({ item }) => <UserRow item={item} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => refetch()}
+          />
+        }
       />
     </SafeAreaView>
   );

@@ -17,6 +17,7 @@
  */
 import * as ImagePicker from "expo-image-picker";
 
+import { env } from "@/lib/env";
 import { reportError } from "@/lib/observability";
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -90,10 +91,7 @@ export async function pickAndUploadAvatar(userId: string, accessToken: string): 
     // as a fake Blob serializes as JSON instead of sending file bytes.
     // Use the Storage REST API with FormData directly, which React Native's
     // fetch correctly handles as a multipart upload with real file bytes.
-    const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-    if (!supabaseUrl) {
-      return { ok: false, error: "Supabase URL not configured." };
-    }
+    const supabaseUrl = env.EXPO_PUBLIC_SUPABASE_URL;
 
     // accessToken is provided by the caller from useAuth().session
 

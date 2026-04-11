@@ -25,6 +25,7 @@ import { NotificationBell } from "@/components/notification-bell";
 // These imports are wrapped so the layout loads even in Expo Go.
 let Notifications: typeof import("expo-notifications") | null = null;
 try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   Notifications = require("expo-notifications");
 } catch {
   // Expo Go: notifications unavailable, deep-link handler will be a no-op
@@ -32,6 +33,7 @@ try {
 
 let usePushRegistration: () => void = () => {};
 try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   usePushRegistration = require("@/lib/notifications/register").usePushRegistration;
 } catch {
   // Expo Go fallback
@@ -39,6 +41,7 @@ try {
 
 let safeRouteFromPayload: ((data: Record<string, unknown> | undefined) => string | null) | null = null;
 try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   safeRouteFromPayload = require("@/lib/notifications/route-allowlist").safeRouteFromPayload;
 } catch {
   // Expo Go fallback

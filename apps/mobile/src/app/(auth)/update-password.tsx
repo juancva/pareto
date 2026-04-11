@@ -121,11 +121,22 @@ export default function UpdatePasswordScreen() {
           <View className="flex flex-col gap-6">
             <View className="flex flex-col gap-2">
               <Text className="text-2xl font-bold text-foreground">Set new password</Text>
-              <Text className="text-muted-foreground">
-                {isRecoverySession
-                  ? "Choose a strong password you haven't used before."
-                  : "Waiting for the recovery link to be confirmed..."}
-              </Text>
+              {isRecoverySession ? (
+                <Text className="text-muted-foreground">
+                  Choose a strong password you haven&apos;t used before.
+                </Text>
+              ) : (
+                <View
+                  className="flex-row items-center gap-2"
+                  accessibilityRole="progressbar"
+                  accessibilityLabel="Waiting for recovery link to be confirmed"
+                >
+                  <ActivityIndicator />
+                  <Text className="text-muted-foreground">
+                    Waiting for the recovery link to be confirmed...
+                  </Text>
+                </View>
+              )}
             </View>
 
             <View className="flex flex-col gap-4">
@@ -164,7 +175,7 @@ export default function UpdatePasswordScreen() {
 
               <Button onPress={handleSubmit} disabled={isPending || !isRecoverySession}>
                 {isPending ? (
-                  <ActivityIndicator color="white" />
+                  <ActivityIndicator className="text-primary-foreground" />
                 ) : (
                   <Text className="text-primary-foreground">Update password</Text>
                 )}

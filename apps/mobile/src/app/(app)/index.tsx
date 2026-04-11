@@ -22,7 +22,7 @@ import { DashboardWelcomeCard } from "@/components/dashboard/welcome-card";
 import { Text } from "@/components/ui/text";
 
 export default function DashboardScreen() {
-  const { data: profile, isLoading, error, refetch } = useProfile();
+  const { isLoading, error, refetch } = useProfile();
   const router = useRouter();
   const [refreshing, setRefreshing] = React.useState(false);
 

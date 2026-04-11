@@ -146,7 +146,7 @@ export default function SignUpScreen() {
 
               <Button onPress={handleSubmit} disabled={isPending}>
                 {isPending ? (
-                  <ActivityIndicator color="white" />
+                  <ActivityIndicator className="text-primary-foreground" />
                 ) : (
                   <Text className="text-primary-foreground">Create account</Text>
                 )}

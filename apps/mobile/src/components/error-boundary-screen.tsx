@@ -12,8 +12,9 @@
  */
 import { Link } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 
+import { Text } from "@/components/ui/text";
 import { reportError } from "@/lib/observability";
 
 const MAX_RETRIES = 3;

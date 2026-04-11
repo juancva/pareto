@@ -12,7 +12,7 @@ const MESSAGE_MAP: Record<string, string> = {
   "Invalid login credentials": "The email or password is incorrect.",
   "Email not confirmed": "Please confirm your email before signing in.",
   "User already registered": "An account with this email already exists.",
-  "Password should be at least 6 characters.": "Password must be at least 8 characters.",
+  "Password should be at least 6 characters.": "Password must be at least 6 characters.",
   "New password should be different from the old password.":
     "Choose a password different from your current one.",
   "For security purposes, you can only request this after 60 seconds.":

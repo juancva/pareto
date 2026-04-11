@@ -41,10 +41,12 @@ function AuthGate() {
     if (isLoading) return;
 
     const inAuthGroup = segments[0] === "(auth)";
+    const isCallback = segments[1] === "callback";
 
     if (!session && !inAuthGroup) {
       router.replace("/(auth)/login");
-    } else if (session && inAuthGroup) {
+    } else if (session && inAuthGroup && !isCallback) {
+      // Skip redirect during OAuth callback to avoid racing with code exchange
       router.replace("/(app)");
     }
 

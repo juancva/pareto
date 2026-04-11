@@ -16,14 +16,17 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
-  Text,
+  RefreshControl,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Notification } from "@blueprint/hooks";
 
+import { Text } from "@/components/ui/text";
 import { safeRouteFromPayload } from "@/lib/notifications/route-allowlist";
+
+const LIST_CONTENT_STYLE = { paddingBottom: 16 } as const;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -49,7 +52,7 @@ interface NotificationRowProps {
   onPress: (item: Notification) => void;
 }
 
-function NotificationRow({ item, onPress }: NotificationRowProps) {
+const NotificationRow = React.memo(function NotificationRow({ item, onPress }: NotificationRowProps) {
   return (
     <Pressable
       onPress={() => onPress(item)}
@@ -82,7 +85,7 @@ function NotificationRow({ item, onPress }: NotificationRowProps) {
       </View>
     </Pressable>
   );
-}
+});
 
 // ---------------------------------------------------------------------------
 // Screen
@@ -142,6 +145,7 @@ export default function NotificationsScreen() {
           <Pressable
             onPress={() => refetch()}
             accessibilityRole="button"
+            accessibilityLabel="Retry loading notifications"
             className="rounded-md bg-primary px-4 py-2"
           >
             <Text className="font-medium text-primary-foreground">Retry</Text>
@@ -170,7 +174,10 @@ export default function NotificationsScreen() {
           renderItem={({ item }) => (
             <NotificationRow item={item} onPress={handleRowPress} />
           )}
-          contentContainerStyle={{ paddingBottom: 16 }}
+          contentContainerStyle={LIST_CONTENT_STYLE}
+          refreshControl={
+            <RefreshControl refreshing={false} onRefresh={() => refetch()} />
+          }
         />
       )}
     </SafeAreaView>

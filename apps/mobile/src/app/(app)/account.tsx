@@ -12,8 +12,9 @@
 import { useProfile, useUpdateProfile } from "@blueprint/hooks";
 import { useRouter } from "expo-router";
 import { Settings, Shield } from "lucide-react-native";
+import { Image } from "expo-image";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image as RNImage, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FormError } from "@/components/forms/form-error";
@@ -22,6 +23,7 @@ import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useAuth } from "@/lib/auth-context";
+import { env } from "@/lib/env";
 import { reportError, trackEvent } from "@/lib/observability";
 import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
 
@@ -29,9 +31,7 @@ import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
 function resolveAvatarUrl(path: string | null | undefined, cacheBust?: number): string | null {
   if (!path) return null;
   if (path.includes("://")) return path;
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  if (!supabaseUrl) return null;
-  const publicUrl = `${supabaseUrl}/storage/v1/object/public/avatars/${path}`;
+  const publicUrl = `${env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${path}`;
   return cacheBust ? `${publicUrl}?v=${cacheBust}` : publicUrl;
 }
 
@@ -165,12 +165,14 @@ export default function AccountScreen() {
             <View className="flex flex-col items-center gap-3">
               <View className="h-24 w-24 overflow-hidden rounded-full bg-muted">
                 {avatarUrl && !avatarLoadError ? (
-                  <RNImage
+                  <Image
                     key={avatarVersion}
-                    source={{ uri: avatarUrl, cache: "reload" }}
+                    source={{ uri: avatarUrl }}
                     className="h-24 w-24"
-                    resizeMode="cover"
+                    contentFit="cover"
+                    cachePolicy="none"
                     onError={() => setAvatarLoadError(true)}
+                    accessibilityLabel="Profile photo"
                   />
                 ) : (
                   <View className="h-full w-full items-center justify-center">
@@ -223,7 +225,7 @@ export default function AccountScreen() {
               {saved ? <Text className="text-sm text-muted-foreground">Saved.</Text> : null}
 
               <Button onPress={handleSave} disabled={isSaving || avatarPending}>
-                {isSaving ? <ActivityIndicator color="white" /> : <Text className="text-primary-foreground">Save changes</Text>}
+                {isSaving ? <ActivityIndicator className="text-primary-foreground" /> : <Text className="text-primary-foreground">Save changes</Text>}
               </Button>
             </View>
 

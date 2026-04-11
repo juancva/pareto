@@ -18,6 +18,9 @@ import { AppState, Platform } from "react-native";
 import { createClient } from "@blueprint/db";
 
 import { useAuth } from "@/lib/auth-context";
+import { reportError } from "@/lib/observability";
+
+const supabase = createClient();
 
 // ---------------------------------------------------------------------------
 // Token registration
@@ -48,7 +51,6 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
   }
 
   if (finalStatus !== "granted") {
-    console.error("[push:register] Push notification permission not granted.");
     return null;
   }
 
@@ -60,23 +62,22 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
     const tokenResult = await Notifications.getExpoPushTokenAsync({ projectId });
     token = tokenResult.data;
   } catch (err) {
-    console.error("[push:register] Failed to get Expo push token:", err);
+    reportError(err, { scope: "push:register", step: "getExpoPushTokenAsync" });
     return null;
   }
 
   // Register token server-side
   try {
-    const supabase = createClient();
     const { error } = await supabase.rpc("register_push_token", {
       p_token: token,
       p_platform: Platform.OS,
       p_device_id: Device.modelId ?? null,
     });
     if (error) {
-      console.error("[push:register] RPC register_push_token failed:", error.message);
+      reportError(error, { scope: "push:register", rpc: "register_push_token" });
     }
   } catch (err) {
-    console.error("[push:register] Unexpected error registering push token:", err);
+    reportError(err, { scope: "push:register", step: "rpc" });
   }
 
   return token;
