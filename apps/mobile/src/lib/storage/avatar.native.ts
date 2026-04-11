@@ -69,6 +69,9 @@ export async function pickAndUploadAvatar(userId: string, accessToken: string): 
     if (!mime) {
       return { ok: false, error: "Only JPEG, PNG, or WEBP images are supported." };
     }
+    if (asset.fileSize === 0) {
+      return { ok: false, error: "Image is empty." };
+    }
     if (asset.fileSize == null) {
       // iCloud-optimized photos may omit fileSize; allow but warn
       reportError(new Error("fileSize undefined; skipping client-side size check"), {
@@ -96,7 +99,9 @@ export async function pickAndUploadAvatar(userId: string, accessToken: string): 
     // accessToken is provided by the caller from useAuth().session
 
     const formData = new FormData();
-    formData.append("", {
+    // Supabase Storage REST accepts any field name; using "file" (not "")
+    // avoids edge cases where RN FormData boundaries drop empty-name parts.
+    formData.append("file", {
       uri: asset.uri,
       name: filename,
       type: mime,
@@ -115,12 +120,35 @@ export async function pickAndUploadAvatar(userId: string, accessToken: string): 
     );
 
     if (!uploadRes.ok) {
-      if (uploadRes.status === 401) {
-        return { ok: false, error: "Session expired. Please sign in again." };
+      const uploadError = await uploadRes
+        .json()
+        .catch(() => ({ message: "Upload failed" }));
+      reportError(uploadError, {
+        scope: "avatar-upload",
+        status: uploadRes.status,
+      });
+      switch (uploadRes.status) {
+        case 401:
+          return { ok: false, error: "Session expired. Please sign in again." };
+        case 413:
+          return { ok: false, error: "Image is too large (max 5 MB)." };
+        case 415:
+          return {
+            ok: false,
+            error: "Only JPEG, PNG, or WEBP images are supported.",
+          };
+        default:
+          if (uploadRes.status >= 500) {
+            return {
+              ok: false,
+              error: "Upload service is temporarily unavailable. Try again.",
+            };
+          }
+          return {
+            ok: false,
+            error: "Could not upload image. Please try again.",
+          };
       }
-      const uploadError = await uploadRes.json().catch(() => ({ message: "Upload failed" }));
-      reportError(uploadError, { scope: "avatar-upload" });
-      return { ok: false, error: "Could not upload image. Please try again." };
     }
 
     // Return the storage path, not the full public URL.

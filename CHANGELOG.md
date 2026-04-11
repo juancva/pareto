@@ -12,6 +12,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- **Nav user menu: Portal/Admin Portal link and role-aware Account routing:** `NavUserMenu` now shows a contextual quick-nav link based on role and current path. Admin users outside `/admin/*` see "Admin Portal" (→ `/admin/users`); standard users outside `/portal/*` see "Portal" (→ `/portal/dashboard`). The Account link is also role-aware: admins route to `/admin/account` (new redirect page → `/portal/account`); standard users route directly to `/portal/account`. New `ADMIN_ROUTES.account` constant. See ADR-0067.
 - **Marketing navbar avatar dropdown for authenticated users (commits 25f8794, 0e71ccc):** `NavUserMenu` client component renders in the marketing `Navbar2` when a session exists. Shows user avatar with initials fallback, account link, inline `ThemeSwitcher`, and logout. `AuthButton` (server) delegates to `NavUserMenu` when authenticated instead of a plain email+logout button. Components: `components/auth/nav-user-menu.tsx` (new), `components/auth-button.tsx` (updated).
 
 ### Fixed

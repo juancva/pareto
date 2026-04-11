@@ -316,7 +316,7 @@ Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **64 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
+- **67 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation
@@ -522,7 +522,7 @@ Turborepo monorepo with shared packages and Expo mobile scaffold.
 - **EAS configuration:** 3 profiles (development/simulator, preview/internal, production/store). Template infrastructure; forks create their own Expo account
 - **Migration playbook** (`docs/architecture/monorepo/migration-playbook.md`): 5-phase step-by-step guide tested on Blueprint, reusable for forks. Phase 5 includes 13 gotchas covering PKCE ownership, race guards, Hermes FormData workaround, and stable avatar filenames
 - **Structure Audit (ADR-0063, 2026-04-09):** 33 findings cleaned. Tests consolidated per package (own vitest runners for hooks + utils). `.npmrc` owns pnpm config. All tsconfigs extend shared base. Marketing blocks have semantic aliases. packages/ui is a loud-fail stub. 11-rule structure contract enforced (including root cleanliness first-impression test).
-- **ADRs:** 0050 (React Native adoption), 0051 (monorepo with Turborepo), 0052 (universal code sharing strategy), 0059 (structure lock contract), 0063 (structure audit cleanup)
+- **ADRs:** 0050 (React Native adoption), 0051 (monorepo with Turborepo), 0052 (universal code sharing strategy), 0059 (structure lock contract), 0063 (structure audit cleanup), 0065 (route group index page convention)
 - Files: `apps/mobile/`, `packages/`, `turbo.json`, `pnpm-workspace.yaml`, `.npmrc`
 
 ---

@@ -76,7 +76,7 @@ function useNotificationDeepLink(): void {
   useEffect(() => {
     if (!Notifications || !safeRouteFromPayload) return;
 
-    const subscription = Notifications!.addNotificationResponseReceivedListener(
+    const subscription = Notifications.addNotificationResponseReceivedListener(
       (response) => {
         const route = safeRouteFromPayload(
           response.notification.request.content.data as Record<string, unknown> | undefined,

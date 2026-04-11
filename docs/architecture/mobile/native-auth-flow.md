@@ -31,6 +31,21 @@ createClient(url, key, {
 3. On `SIGNED_OUT` or expired refresh token: redirect to `(auth)/login`
 4. On `SIGNED_IN`: redirect to `(app)/portal/dashboard`
 
+## Password Recovery Deep Link
+
+The `apps/mobile/src/app/(auth)/update-password.tsx` screen handles the `blueprint://update-password` deep link fired after a password reset email is tapped.
+
+**Security rule (implemented 2026-04-10):** The screen relies EXCLUSIVELY on the `PASSWORD_RECOVERY` auth event to gate the password-update form. It does NOT fall back to `getSession()`.
+
+The previous `getSession()` fallback was removed because it enabled account takeover on shared devices: if user B is signed in when user A taps their reset link, `getSession()` returns B's active session. The fallback incorrectly marks that session as a valid recovery context, allowing A's new password to overwrite B's credentials.
+
+**Current behavior:**
+- Wait for `PASSWORD_RECOVERY` event from `onAuthStateChange`
+- If the event does not arrive within 15 seconds (extended from the prior 5s to allow for slow networks and cold deep-link resolution), show an error: "This recovery link is no longer valid. Please request a new password reset."
+- If the event is missed (rare: user must request a new link), security is prioritized over convenience — this is the correct trade-off.
+
+Do not reintroduce a `getSession()` fallback on this screen.
+
 ## OAuth Deep Linking
 
 For Google/Apple sign-in, configure universal links so the OAuth callback returns to the app.
