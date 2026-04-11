@@ -44,7 +44,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
       title: "Free",
       price: "$0",
       description: "Get started at no cost",
-      cta: "Fork Blueprint",
+      cta: "Get started",
       features: [
         {
           title: "Access",
@@ -67,7 +67,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
     {
       title: "Pro",
       price: "\u2014",
-      description: "Set your own price when forking",
+      description: "For growing teams that need more",
       cta: "Get Pro",
       isPopular: true,
       features: [
@@ -102,7 +102,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
             { icon: Check, text: "SSO / SAML" },
             { icon: ShieldCheck, text: "Custom SLA" },
             { icon: UserCog, text: "Dedicated onboarding" },
-            { icon: Lock, text: "Private fork support" },
+            { icon: Lock, text: "Private deployment options" },
             { icon: Star, text: "Custom integrations" },
           ],
         },
@@ -123,7 +123,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
         <div className="mx-auto max-w-3xl text-center">
           <h2 className="mb-3 text-4xl font-semibold lg:text-5xl">Pricing</h2>
           <p className="text-muted-foreground mb-4 lg:text-lg">
-            Replace these placeholder tiers with your own pricing when forking.
+            Simple plans that scale with your team. Switch or cancel anytime.
           </p>
         </div>
 
@@ -165,10 +165,6 @@ const Pricing28 = ({ className }: Pricing28Props) => {
               </div>
             </div>
           ))}
-        </div>
-        <div className="text-muted-foreground mt-8 flex items-center justify-center gap-2">
-          <Lock className="size-4" />
-          <span className="text-sm">Replace these tiers with your own pricing when forking.</span>
         </div>
       </div>
     </section>

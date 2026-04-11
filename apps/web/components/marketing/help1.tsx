@@ -22,7 +22,6 @@ interface HelpCategory {
 
 interface PopularTopic {
   title: string;
-  href: string;
 }
 
 interface Help1Props {
@@ -73,12 +72,12 @@ const DEFAULT_CATEGORIES: HelpCategory[] = [
 ];
 
 const DEFAULT_TOPICS: PopularTopic[] = [
-  { title: "Where is my order?", href: "#" },
-  { title: "How to return an item", href: "#" },
-  { title: "Forgot my password", href: "#" },
-  { title: "Payment not going through", href: "#" },
-  { title: "Size guide", href: "#" },
-  { title: "Shipping to my country", href: "#" },
+  { title: "Where is my order?" },
+  { title: "How to return an item" },
+  { title: "Forgot my password" },
+  { title: "Payment not going through" },
+  { title: "Size guide" },
+  { title: "Shipping to my country" },
 ];
 
 const Help1 = ({
@@ -125,14 +124,13 @@ const Help1 = ({
           <h2 className="mb-3 text-lg font-medium">Popular Topics</h2>
           <div className="-mx-2 grid sm:grid-cols-2 lg:grid-cols-3">
             {popularTopics.map((topic, index) => (
-              <a
+              <div
                 key={index}
-                href={topic.href}
-                className="hover:bg-background flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors"
+                className="hover:bg-background flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors"
               >
-                <ChevronRight className="text-muted-foreground size-4" />
+                <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
                 {topic.title}
-              </a>
+              </div>
             ))}
           </div>
         </div>
@@ -141,7 +139,9 @@ const Help1 = ({
           <p className="text-muted-foreground text-sm">
             Can&apos;t find what you&apos;re looking for?
           </p>
-          <Button className="mt-3">Contact Support</Button>
+          <Button type="button" className="mt-3">
+            Contact Support
+          </Button>
         </div>
       </div>
     </section>
