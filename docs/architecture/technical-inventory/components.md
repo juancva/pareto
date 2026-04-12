@@ -137,6 +137,7 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 | RichTextEditor      | `components/rich-text-editor.tsx`        | Client | Reusable wrapper around Minimal Tiptap. Dynamic import with `ssr: false`. Accepts `content`, `onChange`, `placeholder`, `editorContentClassName` (default `min-h-64 p-4`) props. Feature-agnostic; usable for blog posts, help articles, etc.                                                   |
 | HtmlRenderer        | `components/html-renderer.tsx`           | Shared | Renders sanitized HTML content via `sanitizeHtml()` (DOMPurify). Accepts `html` string prop. Used by public legal pages and preview dialogs.                                                                                                                                                    |
 | LegalNav            | `app/legal/legal-nav.tsx`                | Client | Route-scoped tab nav for `/legal/terms` and `/legal/privacy`. Uses `usePathname()` to highlight the active tab with an underline indicator. Colocated with the legal layout (not in `components/`) because it is exclusive to this route group.                                                   |
+| LegalRealtimeWatcher | `app/legal/legal-realtime-watcher.tsx`  | Client | Side-effect-only component (renders null). Subscribes to `legal-pages-updates` broadcast channel and calls `router.refresh()` on `legal_page_changed` events so public visitors see admin content updates without manual reload. Mounted once in `app/legal/layout.tsx`. |
 
 ## Provider Components
 

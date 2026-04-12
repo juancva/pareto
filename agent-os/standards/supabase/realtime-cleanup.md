@@ -32,6 +32,75 @@ export function useRealtimeResource(resourceId: string) {
 }
 ```
 
+## Async Setup Race Condition (Fast Unmount Leak)
+
+When `setup()` is async (contains `await` before calling `.subscribe()`), the `useEffect` cleanup can execute **before** `setup()` assigns the channel to the outer ref. The result: a subscription that is never removed because the cleanup function sees `channel = null` and skips `removeChannel`.
+
+**The trap:**
+
+```ts
+useEffect(() => {
+  let channel: RealtimeChannel | null = null;
+  let cancelled = false;
+
+  async function setup() {
+    const userId = await getUserId(); // <-- cleanup can fire HERE
+
+    // If cancelled is already true at this point, the next line creates
+    // a channel that will NEVER be cleaned up:
+    channel = supabase.channel(`user-notifications:${userId}`).on(...).subscribe();
+  }
+
+  setup();
+
+  return () => {
+    cancelled = true;
+    if (channel) supabase.removeChannel(channel); // channel is still null — leak!
+  };
+}, []);
+```
+
+**Correct pattern — assign to local first, check before promoting:**
+
+```ts
+useEffect(() => {
+  let channel: RealtimeChannel | null = null;
+  let cancelled = false;
+
+  async function setup() {
+    const userId = await getUserId();
+    if (cancelled) return; // guard after every await
+
+    // Assign to LOCAL variable first
+    const ch = supabase
+      .channel(`user-notifications:${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        () => queryClient.invalidateQueries({ queryKey: notificationKeys.list(userId) })
+      )
+      .subscribe();
+
+    // Check again BEFORE promoting to outer ref
+    if (cancelled) {
+      supabase.removeChannel(ch); // cleanup the just-created channel
+      return;
+    }
+
+    channel = ch; // safe to promote now
+  }
+
+  setup();
+
+  return () => {
+    cancelled = true;
+    if (channel) supabase.removeChannel(channel);
+  };
+}, [userId, queryClient]);
+```
+
+**Rule:** Always assign `.subscribe()` to a **local** `ch` variable, then check `cancelled` before assigning to the outer `channel` ref. If already cancelled, call `removeChannel(ch)` immediately.
+
+Reference implementation: `packages/hooks/src/use-notifications.ts` — `useRealtimeNotifications`.
+
 ## Channel Naming Convention
 
 | Scope | Format | Example |
