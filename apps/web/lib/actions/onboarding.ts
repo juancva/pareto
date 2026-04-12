@@ -2,11 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
-
-interface ActionResult {
-  success: boolean;
-  error?: string;
-}
+import type { ActionResult } from "./types";
 
 /**
  * Mark the current user's onboarding as complete via complete_onboarding RPC.

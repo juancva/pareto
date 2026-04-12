@@ -3,11 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
 import type { BrandSettings } from "@/types/brand-settings";
-
-interface ActionResult {
-  success: boolean;
-  error?: string;
-}
+import type { ActionResult } from "./types";
 
 /**
  * Server action to persist brand settings via update_brand_settings RPC.
