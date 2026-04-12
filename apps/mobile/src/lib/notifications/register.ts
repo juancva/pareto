@@ -58,10 +58,10 @@ export type RegistrationOutcome =
 export async function registerForPushNotificationsAsync(): Promise<RegistrationOutcome> {
   // Push tokens are not available in simulators
   if (!Device.isDevice) {
-    reportError(
-      new Error(`Push notifications require a physical device (${Platform.OS} simulator detected).`),
-      { scope: "push:register", step: "deviceCheck" },
-    );
+    // Expected in dev: do not pollute error dashboards with a non-error.
+    if (__DEV__) {
+      console.info(`[push:register] Skipped: ${Platform.OS} simulator`);
+    }
     return { kind: "unsupported" };
   }
 

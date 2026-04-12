@@ -131,7 +131,7 @@ export default function AccountScreen() {
     }
   }, [firstName, lastName, timezone, updateProfile]);
 
-  const handleAvatarUpload = async () => {
+  const handleAvatarUpload = useCallback(async () => {
     const userId = session?.user?.id;
     const accessToken = session?.access_token;
     if (!userId || !accessToken) {
@@ -167,7 +167,7 @@ export default function AccountScreen() {
     } finally {
       if (isMountedRef.current) setAvatarPending(false);
     }
-  };
+  }, [session, updateProfile]);
 
   const isSaving = updateProfile.isPending;
 
@@ -197,7 +197,7 @@ export default function AccountScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1"
       >
         <ScrollView
@@ -225,7 +225,7 @@ export default function AccountScreen() {
                     contentFit="cover"
                     cachePolicy="none"
                     onError={() => setAvatarLoadError(true)}
-                    accessibilityLabel="Profile photo"
+                    accessible={false}
                   />
                 ) : (
                   <View className="h-full w-full items-center justify-center">

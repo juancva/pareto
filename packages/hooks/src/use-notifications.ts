@@ -84,7 +84,7 @@ function useRealtimeNotifications(): void {
         const userId = data?.claims?.sub;
         if (!userId || cancelled) return;
 
-        channel = supabase
+        const ch = supabase
           .channel(`user-notifications:${userId}`)
           .on(
             "postgres_changes",
@@ -101,6 +101,14 @@ function useRealtimeNotifications(): void {
             },
           )
           .subscribe();
+
+        // If cleanup ran while setup was in flight, remove the channel
+        // immediately to prevent leaked subscriptions.
+        if (cancelled) {
+          supabase.removeChannel(ch);
+          return;
+        }
+        channel = ch;
       } catch {
         // Realtime may fail in local dev or Expo Go; degrade gracefully
       }
