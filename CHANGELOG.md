@@ -10,6 +10,29 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security
+
+- **search_path hardening on 10 SECURITY DEFINER functions (`20260412204401`):** `bulk_insert_notifications`, `delete_stale_push_tokens`, `get_my_notifications`, `get_push_tokens_for_users`, `get_unread_notification_count`, `mark_all_notifications_read`, `mark_notification_read`, `register_push_token`, `get_alert_email`, and `get_legal_page` upgraded from `SET search_path = pg_temp, pg_catalog, public` to `SET search_path = ''` (empty — eliminates public schema from function lookup path entirely). All internal object references audited to use explicit schema qualification.
+- **RPC-first enforcement across proxy.ts, auth forms, and server actions:** All remaining direct `supabase.from()` calls in `apps/web/lib/supabase/proxy.ts`, legal page routes, and server actions replaced with typed RPC wrappers (`get_brand_settings`, `get_my_profile`, `complete_onboarding`, `update_brand_settings`, `get_legal_page`). Prevents bypassing RLS-enforced RPC layer.
+- **Edge invoker `edge.ts` hardcoded service-role fallback removed:** `apps/web/lib/supabase/edge.ts` previously fell back to `SERVICE_ROLE_KEY` when no auth header was present — anonymous callers could silently invoke Edge Functions with elevated privileges. Removed the fallback; unauthenticated invocations now fail explicitly.
+
+### Added
+
+- **Role-based post-login redirect in `login-form.tsx`:** After successful authentication, admin users (`app_role === "admin"`) are redirected to `/admin/users` instead of the default authenticated route. Standard users continue to `DEFAULT_AUTHENTICATED_ROUTE` (`/portal/dashboard`). Resolved via `get_my_profile` RPC call after sign-in; fallback to default route on RPC error.
+- **`ActionResult<T>` shared type SSoT (`lib/actions/types.ts`):** Common `{ data: T | null; error: string | null }` interface extracted from three Server Actions (`brand-settings.ts`, `app-settings.ts`, `onboarding.ts`) that previously each defined a local copy. Prevents interface drift across action files.
+
+### Fixed
+
+- **A11y: `OnboardingFlow` dialog accessible title (`VisuallyHidden` + `DialogTitle`):** Radix `Dialog` requires every dialog to have an accessible title or Radix throws a console warning and screen readers lack context. `OnboardingFlow` now wraps `DialogTitle` in `VisuallyHidden` ("Onboarding setup") satisfying the a11y requirement without a visible heading.
+- **A11y: `NotificationBell` touch target (`min-h-11 min-w-11`):** Icon-only button was below the WCAG 2.5.8 44×44px minimum. Added `min-h-11 min-w-11` classes per the touch-target-minimum standard.
+- **Marketing components: semantic tokens replace hardcoded colors (9 files):** `components/marketing/*.tsx` — `text-gray-*`, `bg-white`, `text-black` and similar palette literals replaced with semantic tokens (`text-foreground`, `text-muted-foreground`, `bg-background`, `bg-muted`). Affects `changelog5`, `cta11`, `feature108`, `feature158`, `feature190`, `feature250`, `footer7`, `hero10`, `navbar2` (and others). Dark mode correctness restored on all marketing pages.
+- **Marketing components: heading hierarchy corrected (H2 not H1 in section components):** Several shadcnblocks section components used `<h1>` inside page-level section blocks where an `<h2>` is correct (only one `<h1>` per page, at the hero). Fixed across impacted marketing components.
+- **Marketing components: arbitrary Tailwind values replaced with scale equivalents:** `text-[14px]` → `text-sm`, `gap-[12px]` → `gap-3`, etc. Improves design token consistency and reduces bundle specificity weight.
+- **`use-admin-users.ts` (web): `placeholderData` added to prevent SearchInput focus loss:** React Query without `placeholderData` causes a brief unmount/remount of the table on filter change, resetting DOM focus and clearing the active `SearchInput`. Added `placeholderData: (prev) => prev` to maintain stale data during refetch. Matching fix already applied to the mobile hook.
+- **Duplicate `packages/hooks/src/use-admin-users.ts` removed:** This hook belonged at the app layer (web-only, uses `next/navigation`) per ADR-0052 (no web-specific imports in shared packages). The canonical version lives at `apps/web/lib/hooks/use-admin-users.ts`. `packages/hooks/src/index.ts` exports updated.
+- **`seed.sql` legal pages upsert: `is_published` now included in `ON CONFLICT DO UPDATE`:** Re-seeding (`supabase db reset`) no longer silently reverts `is_published` to `false` for published legal pages.
+- **`.claude/rules/supabase.md` paths corrected for monorepo:** RPC-first rule trigger paths updated to include `apps/web/**/*.ts` and `apps/web/**/*.tsx` so the rule fires on files inside the monorepo app directory, not just `lib/**`.
+
 ### Fixed
 
 - **A11y: Slider `aria-label` forwarded to Thumb:** `components/ui/slider.tsx` — `aria-label` and `aria-labelledby` props now pass to both `SliderPrimitive.Root` and each `SliderPrimitive.Thumb`. Previously the Root received the label but the interactive Thumb (the actual focusable DOM node) did not, breaking WCAG SC 1.3.1 for screen readers.

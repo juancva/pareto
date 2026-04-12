@@ -141,6 +141,12 @@ Cached helpers for reading app settings from Server Components and Server Action
 | `getPublicAppSettings()`  | `lib/settings/get-public-app-settings.ts` | Server-only. Fetches `app_settings` rows where `is_public = true` via `get_public_app_settings` RPC. Wrapped in `unstable_cache` with tag `"public-app-settings"` and a 5-minute TTL. Safe to call in unauthenticated Server Components (login page, marketing). |
 | `PUBLIC_APP_SETTINGS_TAG` | `lib/settings/get-public-app-settings.ts` | Exported cache tag constant (`"public-app-settings"`). Pass to `revalidateTag()` wherever `app_settings` with `is_public = true` are mutated (e.g., `upsertAppSettingAction`).                                                                                   |
 
+## Shared Action Types
+
+| Export          | File                    | Description                                                                                                                                        |
+| --------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ActionResult<T>` | `lib/actions/types.ts` | Generic Server Action return type: `{ data: T \| null; error: string \| null }`. SSoT for all Server Actions — import from here, never redefine locally. |
+
 ## App Settings Server Actions
 
 | Export                          | File                          | Description                                                                                                                                                                                                                                                          |
