@@ -114,8 +114,8 @@ const createExtensions = ({
         }),
       );
     },
-    onImageRemoved({ id, src }) {
-      console.log("Image removed", { id, src });
+    onImageRemoved() {
+      // Intentionally empty: image cleanup handled by storage lifecycle
     },
     onValidationError(errors) {
       errors.forEach((error) => {
