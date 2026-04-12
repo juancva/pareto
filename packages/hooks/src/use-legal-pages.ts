@@ -11,11 +11,12 @@ import { useRealtimeLegalPages } from "./use-realtime-legal-pages";
 interface UpsertLegalPageInput {
   slug: "terms" | "privacy";
   title: string;
-  content_html: string;
-  is_published: boolean;
+  contentHtml: string;
+  isPublished: boolean;
 }
 
-interface LegalPage {
+/** Raw shape from get_all_legal_pages RPC (snake_case). */
+interface LegalPageRaw {
   slug: string;
   title: string;
   content_html: string;
@@ -23,8 +24,31 @@ interface LegalPage {
   published_at: string | null;
   updated_at: string;
   updated_by: string | null;
-  /** Display name or email from profiles (RPC `get_all_legal_pages`). */
   updated_by_name?: string | null;
+}
+
+interface LegalPage {
+  slug: string;
+  title: string;
+  contentHtml: string;
+  isPublished: boolean;
+  publishedAt: string | null;
+  updatedAt: string;
+  updatedBy: string | null;
+  updatedByName?: string | null;
+}
+
+function toLegalPage(raw: LegalPageRaw): LegalPage {
+  return {
+    slug: raw.slug,
+    title: raw.title,
+    contentHtml: raw.content_html,
+    isPublished: raw.is_published,
+    publishedAt: raw.published_at,
+    updatedAt: raw.updated_at,
+    updatedBy: raw.updated_by,
+    updatedByName: raw.updated_by_name,
+  };
 }
 
 function useLegalPages(initialData?: LegalPage[]) {
@@ -39,7 +63,7 @@ function useLegalPages(initialData?: LegalPage[]) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).rpc("get_all_legal_pages");
       if (error) throw toAppError(error);
-      return (data ?? []) as LegalPage[];
+      return ((data ?? []) as LegalPageRaw[]).map(toLegalPage);
     },
   });
 }
@@ -54,8 +78,8 @@ function useUpsertLegalPage() {
       const { data, error } = await (supabase as any).rpc("upsert_legal_page", {
         p_slug: input.slug,
         p_title: input.title,
-        p_content_html: input.content_html,
-        p_is_published: input.is_published,
+        p_content_html: input.contentHtml,
+        p_is_published: input.isPublished,
       });
       if (error) throw toAppError(error);
       return data;
@@ -63,7 +87,9 @@ function useUpsertLegalPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: legalKeys.all });
     },
-    onError: (err) => console.error("[blueprint/hooks] mutation error", err),
+    onError: () => {
+      // Error propagates to the caller via the mutation result.
+    },
   });
 }
 

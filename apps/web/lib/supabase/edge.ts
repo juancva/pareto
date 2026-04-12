@@ -1,22 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-
-/* ------------------------------------------------------------------ */
-/*  Error class                                                        */
-/* ------------------------------------------------------------------ */
-
-export class EdgeFunctionError extends Error {
-  constructor(
-    public readonly functionName: string,
-    public readonly status: number,
-    public readonly code: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = "EdgeFunctionError";
-  }
-}
+import { logError } from "@/lib/logging";
 
 /* ------------------------------------------------------------------ */
 /*  Typed invoker                                                      */
@@ -35,6 +20,11 @@ interface EdgeFunctionResponse<T> {
  *
  * Returns a RORO envelope: { data, error }. Never throws.
  *
+ * NOTE: This is a Server Action that proxies to Edge Functions.
+ * For mobile-compatible flows, call Edge Functions directly from
+ * the client via supabase.functions.invoke(). This wrapper exists
+ * for web-only admin/server flows where the server client is needed.
+ *
  * @example
  * const { data, error } = await invokeEdgeFunction<{ url: string }>(
  *   "generate-upload-url",
@@ -52,7 +42,10 @@ export async function invokeEdgeFunction<T>(
   });
 
   if (error) {
-    console.error(`[EdgeFunction] ${functionName} failed:`, error.message, error.context?.status);
+    logError("invokeEdgeFunction", error.message, {
+      functionName,
+      status: error.context?.status,
+    });
     return {
       data: null,
       error: {
@@ -62,6 +55,10 @@ export async function invokeEdgeFunction<T>(
     };
   }
 
-  const response = data as EdgeFunctionResponse<T>;
-  return response;
+  // Runtime shape check: Edge Functions may return unwrapped data
+  if (!data || typeof data !== "object" || !("data" in data)) {
+    return { data: data as T, error: null };
+  }
+
+  return data as EdgeFunctionResponse<T>;
 }

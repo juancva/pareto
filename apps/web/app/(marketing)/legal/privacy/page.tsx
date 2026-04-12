@@ -9,15 +9,12 @@ export const metadata: Metadata = {
 
 export default async function PrivacyPage() {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("legal_pages")
-    .select("title, content_html, updated_at")
-    .eq("slug", "privacy")
-    .eq("is_published", true)
-    .maybeSingle();
+  const { data } = await supabase.rpc("get_legal_page", { p_slug: "privacy" });
 
-  return data?.content_html ? (
-    <HtmlRenderer html={data.content_html} />
+  const page = data as { title: string; content_html: string; updated_at: string } | null;
+
+  return page?.content_html ? (
+    <HtmlRenderer html={page.content_html} />
   ) : (
     <div className="text-muted-foreground py-24 text-center text-sm">
       Privacy Policy not published yet.

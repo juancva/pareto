@@ -9,15 +9,12 @@ export const metadata: Metadata = {
 
 export default async function TermsPage() {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("legal_pages")
-    .select("title, content_html, updated_at")
-    .eq("slug", "terms")
-    .eq("is_published", true)
-    .maybeSingle();
+  const { data } = await supabase.rpc("get_legal_page", { p_slug: "terms" });
 
-  return data?.content_html ? (
-    <HtmlRenderer html={data.content_html} />
+  const page = data as { title: string; content_html: string; updated_at: string } | null;
+
+  return page?.content_html ? (
+    <HtmlRenderer html={page.content_html} />
   ) : (
     <div className="text-muted-foreground py-24 text-center text-sm">
       Terms of Service not published yet.

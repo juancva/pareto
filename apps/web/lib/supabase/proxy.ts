@@ -25,11 +25,13 @@ const PUBLIC_ROUTES = [
   ...MARKETING_PUBLIC_PREFIXES,
 ];
 
-const PUBLIC_FILES = ["/robots.txt", "/sitemap.xml"];
+const PUBLIC_FILES = ["/robots.txt", "/sitemap.xml", "/manifest.json"];
 
 function isPublicRoute(pathname: string): boolean {
   if (PUBLIC_FILES.includes(pathname)) return true;
-  return PUBLIC_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  return PUBLIC_ROUTES.some((route) =>
+    route === "/" ? pathname === "/" : pathname === route || pathname.startsWith(`${route}/`),
+  );
 }
 
 export async function updateSession(request: NextRequest) {
