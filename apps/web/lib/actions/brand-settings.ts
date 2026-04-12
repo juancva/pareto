@@ -12,6 +12,11 @@ import type { ActionResult } from "./types";
 export async function updateBrandSettingsAction(settings: BrandSettings): Promise<ActionResult> {
   const supabase = await createClient();
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: "Authentication required." };
+
   const { error } = await supabase.rpc("update_brand_settings", {
     p_brand_settings: settings as unknown as Record<string, unknown>,
   });

@@ -201,7 +201,7 @@ export async function confirmFileUpload(
       return fail("invalid_entity_id", "Invalid entity ID format.");
     }
 
-    const { error: updateError } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from("user_files")
       .update({
         is_confirmed: true,
@@ -210,10 +210,14 @@ export async function confirmFileUpload(
         confirmed_at: new Date().toISOString(),
         updated_by: user.id,
       })
-      .eq("id", fileId);
+      .eq("id", fileId)
+      .select("id")
+      .single();
 
-    if (updateError) {
-      logError("storage.confirm_file", updateError.message, { fileId });
+    if (updateError || !updated) {
+      logError("storage.confirm_file", updateError?.message ?? "RLS blocked or row not found", {
+        fileId,
+      });
       return fail("update_failed", "Could not confirm the file. Please try again.");
     }
 
@@ -273,15 +277,17 @@ export async function deleteFile(
       return fail("storage_delete_failed", "Could not delete the file from storage.");
     }
 
-    const { error: dbError } = await supabase
+    const { data: softDeleted, error: dbError } = await supabase
       .from("user_files")
       .update({
         deleted_at: new Date().toISOString(),
         deleted_by: user.id,
       })
-      .eq("id", fileId);
+      .eq("id", fileId)
+      .select("id")
+      .single();
 
-    if (dbError) {
+    if (dbError || !softDeleted) {
       logError("storage.delete_file_row", dbError.message, { fileId });
       return {
         data: { deleted: true, rowCleanupPending: true },

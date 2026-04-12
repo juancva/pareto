@@ -17,7 +17,7 @@ const ExpoSecureStoreAdapter = {
     try {
       return await SecureStore.getItemAsync(key);
     } catch {
-      console.error(`[blueprint/db] SecureStore.getItem failed for key: ${key}`);
+      console.error("[blueprint/db] SecureStore.getItem failed");
       return null;
     }
   },
@@ -25,14 +25,14 @@ const ExpoSecureStoreAdapter = {
     try {
       await SecureStore.setItemAsync(key, value);
     } catch {
-      console.error(`[blueprint/db] SecureStore.setItem failed for key: ${key}`);
+      console.error("[blueprint/db] SecureStore.setItem failed");
     }
   },
   async removeItem(key: string) {
     try {
       await SecureStore.deleteItemAsync(key);
     } catch {
-      console.error(`[blueprint/db] SecureStore.removeItem failed for key: ${key}`);
+      console.error("[blueprint/db] SecureStore.removeItem failed");
     }
   },
 };

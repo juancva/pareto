@@ -23,6 +23,11 @@ interface UpsertAppSettingInput {
 export async function upsertAppSettingAction(input: UpsertAppSettingInput): Promise<ActionResult> {
   const supabase = await createClient();
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: "Authentication required." };
+
   const { error } = await supabase.rpc("upsert_app_setting", {
     p_key: input.key,
     p_value: input.value as Database["public"]["Tables"]["app_settings"]["Row"]["value"],
