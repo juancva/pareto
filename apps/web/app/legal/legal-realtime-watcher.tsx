@@ -16,7 +16,7 @@ export function LegalRealtimeWatcher() {
     const supabase = createClient();
 
     const channel = supabase
-      .channel("legal-pages-public")
+      .channel("legal-pages-updates")
       .on("broadcast", { event: "legal_page_changed" }, () => {
         router.refresh();
       })

@@ -16,15 +16,11 @@ export default async function TermsPage() {
     .eq("is_published", true)
     .maybeSingle();
 
-  return (
-    <div className="mx-auto max-w-3xl px-6 py-16">
-      {data?.content_html ? (
-        <HtmlRenderer html={data.content_html} />
-      ) : (
-        <div className="text-muted-foreground py-24 text-center text-sm">
-          Terms of Service not published yet.
-        </div>
-      )}
+  return data?.content_html ? (
+    <HtmlRenderer html={data.content_html} />
+  ) : (
+    <div className="text-muted-foreground py-24 text-center text-sm">
+      Terms of Service not published yet.
     </div>
   );
 }
