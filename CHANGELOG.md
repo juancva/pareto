@@ -12,11 +12,13 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
-- **Nav user menu: Portal/Admin Portal link and role-aware Account routing:** `NavUserMenu` now shows a contextual quick-nav link based on role and current path. Admin users outside `/admin/*` see "Admin Portal" (→ `/admin/users`); standard users outside `/portal/*` see "Portal" (→ `/portal/dashboard`). The Account link is also role-aware: admins route to `/admin/account` (new redirect page → `/portal/account`); standard users route directly to `/portal/account`. New `ADMIN_ROUTES.account` constant. See ADR-0067.
+- **Nav user menu: Portal/Admin Portal link and role-aware Account routing:** `NavUserMenu` (marketing navbar) and `NavUser` (sidebar footer dropdown) both show contextual quick-nav links based on role and current path. Admin users outside `/admin/*` see "Admin Portal" (to `/admin/users`); on admin routes they see "Portal" (to `/portal/dashboard`). Marketing navbar: admins see only "Admin Portal", standard users see only "Portal" (no duplicate links). Sidebar admin section (Users, Audit logs, Settings) only renders on admin routes, keeping portal identical for all roles. The Account link is role-aware: admins route to `/admin/account`, standard users to `/portal/account`. See ADR-0067.
 - **Marketing navbar avatar dropdown for authenticated users (commits 25f8794, 0e71ccc):** `NavUserMenu` client component renders in the marketing `Navbar2` when a session exists. Shows user avatar with initials fallback, account link, inline `ThemeSwitcher`, and logout. `AuthButton` (server) delegates to `NavUserMenu` when authenticated instead of a plain email+logout button. Components: `components/auth/nav-user-menu.tsx` (new), `components/auth-button.tsx` (updated).
 
 ### Fixed
 
+- **Mobile review loop fixes (push, auth, a11y, hooks):** Fallback timer ref in update-password prevents race condition on unmount. Push registration guards null deviceId. Route allowlist removes `/admin` from safe routes and blocks query/fragment injection. Admin users hook maps snake_case to camelCase with singleton client. Admin query keys get typed filters interface.
+- **Sidebar footer dropdown missing navigation links:** `NavUser` (sidebar footer) had no Portal/Admin Portal links; admin users on portal could not navigate to admin area and vice versa. Added `appRole` prop, pathname-based logic, and conditional links matching the marketing navbar pattern.
 - **Marketing components CDN image replacement (5 components):** Replaced broken `deifkwefumgah.cloudfront.net` shadcnblocks CDN image URLs in `changelog5.tsx`, `feature108.tsx`, `feature158.tsx`, `feature190.tsx`, and `feature250.tsx` with Lucide icons and shadcn `AvatarFallback` components. CDN was returning 404s, breaking image display on `/features` and `/changelog` routes. New global rule `~/.claude/rules/shadcnblocks-cdn-images.md` prevents recurrence.
 
 ### Changed
