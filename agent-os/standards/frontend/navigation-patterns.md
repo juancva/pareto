@@ -208,6 +208,7 @@ Settings or configuration opens as a modal overlay with its own sidebar navigati
 - Secondary sidebar only when section count exceeds 8-10 categories
 - Dialog navigation only when the content is infrequent and does not need URL routing
 - When in doubt between Tabs and sub-items, ask: "Are these items data records or configuration sections?" Records = sub-items. Sections = Tabs.
+- Secondary (nested) tabs within a tab panel: use `variant="line"` on `TabsList` with `flex-none` + `data-active:border-transparent data-active:bg-transparent` on each trigger. See `content-area-layout.md` Section 2 "Secondary tabs" for full implementation.
 - See also: `modal-sheet-drawer-patterns` for overlay navigation decisions
 - See also: `responsive-design-patterns` for mobile sidebar collapse behavior
 - See also: `state-management` for URL-as-state patterns with `useSearchParams`

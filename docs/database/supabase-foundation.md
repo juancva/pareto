@@ -213,9 +213,9 @@ Phase 6A (migration `20260409004028`) replaced the INVOKER notification RPCs wit
 
 | Function                                                        | Type     | Auth        | Purpose                                                                                |
 | --------------------------------------------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------- |
-| `get_legal_page(p_slug)`                                        | STABLE   | INVOKER     | Returns a single legal page by slug; granted to anon + authenticated (public read)     |
-| `get_all_legal_pages()`                                         | STABLE   | INVOKER     | Returns all legal pages ordered by slug; granted to anon + authenticated (public read) |
-| `upsert_legal_page(p_slug, p_title, p_content, p_is_published)` | VOLATILE | **DEFINER** | Inserts or updates a legal page; admin-only check inside function; SECURITY DEFINER    |
+| `get_legal_page(p_slug)`                                        | STABLE   | INVOKER     | Returns a single published legal page by slug; granted to anon + authenticated       |
+| `get_all_legal_pages()`                                         | STABLE   | **DEFINER** | Admin-only; returns all non-deleted rows as JSON array with `updated_by_name` (profiles: full name or email). Migration: `20260412120000`. |
+| `upsert_legal_page(p_slug, p_title, p_content, p_is_published)` | VOLATILE | **DEFINER** | Admin-only upsert; returns row JSON including `updated_by_name`                        |
 
 ### Stripe Idempotency RPC (Shipped, backend-layer scaffold)
 

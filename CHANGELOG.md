@@ -10,8 +10,13 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Changed
+
+- **Removed sticky toolbar pattern (ADR-0066 superseded):** Filter bars on admin data tables (Users, Audit logs) and tab bars on Settings and Account pages no longer stick to the top when scrolling. All toolbar wrappers reverted from `sticky top-0 z-10 border-b border-border/40 bg-background pb-4` to `border-border/40 border-b pb-6`. Sidebar nav provides persistent wayfinding.
+
 ### Added
 
+- **Legal pages header/footer consistency:** `/legal/terms` and `/legal/privacy` now render the full marketing `Navbar` and `Footer` (matching the landing page). The custom mini-nav ("← Back to home" + inline legal links) was replaced by `LegalNav`, a route-scoped client component that renders underline-style tabs with active state detection via `usePathname()`. Layout: `app/legal/layout.tsx`, nav component: `app/legal/legal-nav.tsx`.
 - **Nav user menu: Portal/Admin Portal link and role-aware Account routing:** `NavUserMenu` (marketing navbar) and `NavUser` (sidebar footer dropdown) both show contextual quick-nav links based on role and current path. Admin users outside `/admin/*` see "Admin Portal" (to `/admin/users`); on admin routes they see "Portal" (to `/portal/dashboard`). Marketing navbar: admins see only "Admin Portal", standard users see only "Portal" (no duplicate links). Sidebar admin section (Users, Audit logs, Settings) only renders on admin routes, keeping portal identical for all roles. The Account link is role-aware: admins route to `/admin/account`, standard users to `/portal/account`. See ADR-0067.
 - **Marketing navbar avatar dropdown for authenticated users (commits 25f8794, 0e71ccc):** `NavUserMenu` client component renders in the marketing `Navbar2` when a session exists. Shows user avatar with initials fallback, account link, inline `ThemeSwitcher`, and logout. `AuthButton` (server) delegates to `NavUserMenu` when authenticated instead of a plain email+logout button. Components: `components/auth/nav-user-menu.tsx` (new), `components/auth-button.tsx` (updated).
 

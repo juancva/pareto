@@ -1,15 +1,7 @@
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { RichTextEditor } from "@/components/rich-text-editor";
-import { HtmlRenderer } from "@/components/html-renderer";
 import { toast } from "@/components/ui/sonner";
 import { Eye, Loader2 } from "lucide-react";
 import { LastUpdatedCaption } from "@/components/last-updated-caption";
@@ -94,20 +86,14 @@ export function LegalPageEditor({
           />
 
           <div className="flex gap-2">
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                  <Eye className="mr-1.5 size-4" />
-                  Preview
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-h-[70vh] max-w-2xl overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>Preview: {label?.title}</DialogTitle>
-                </DialogHeader>
-                <HtmlRenderer html={content} />
-              </DialogContent>
-            </Dialog>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.open(`/legal/${slug}`, "_blank")}
+            >
+              <Eye className="mr-1.5 size-4" />
+              Preview
+            </Button>
 
             <Button size="sm" onClick={handleSave} disabled={isSaving}>
               {isSaving && <Loader2 className="mr-1.5 size-4 animate-spin" />}

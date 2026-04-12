@@ -19,9 +19,20 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-US", {
   hour12: true,
 });
 
+const longDateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
+
 /** Format a date as "Jan 5, 2026". Accepts Date, ISO string, or timestamp. */
 export function formatDate(value: Date | string | number): string {
   return shortDateFormatter.format(toDate(value));
+}
+
+/** Format a date as "January 5, 2026" (long month). Accepts Date, ISO string, or timestamp. */
+export function formatDateLong(value: Date | string | number): string {
+  return longDateFormatter.format(toDate(value));
 }
 
 /** Format a time as "10:30 AM". Accepts Date, ISO string, or timestamp. */

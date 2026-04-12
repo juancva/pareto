@@ -58,6 +58,46 @@ On tabbed settings surfaces (account, admin settings), the tab bar scrolls with 
 </Tabs>
 ```
 
+### Secondary tabs (two-level navigation)
+
+When a tab panel needs to navigate between 2-5 sub-sections (e.g., Legal > Terms / Privacy), nest a second `<Tabs>` inside `<TabsContent>` using the built-in `variant="line"`:
+
+```tsx
+<TabsContent value="legal">
+  <Tabs value={subtab} onValueChange={...} className="gap-6">
+    <TabsList variant="line" className="w-full justify-start border-b">
+      <TabsTrigger value="terms" className="flex-none data-active:border-transparent data-active:bg-transparent">
+        Terms of Service
+      </TabsTrigger>
+      <TabsTrigger value="privacy" className="flex-none data-active:border-transparent data-active:bg-transparent">
+        Privacy Policy
+      </TabsTrigger>
+    </TabsList>
+    <TabsContent value="terms">{/* editor */}</TabsContent>
+    <TabsContent value="privacy">{/* editor */}</TabsContent>
+  </Tabs>
+</TabsContent>
+```
+
+**Why these overrides:**
+- `variant="line"`: built-in underline style with `after:` pseudo-element indicator. Do NOT manually override TabsList bg/border (that's what caused the pill/box style in an earlier attempt).
+- `flex-none` on each trigger: removes the default `flex-1` that stretches triggers to equal widths. Without it, two triggers each fill 50% of the container — looks like a segmented control, not a tab nav.
+- `data-active:border-transparent data-active:bg-transparent`: the `TabsTrigger` base styles set `data-active:bg-background data-active:border-input` in light mode. These are not overridden by `variant="line"` for light mode, so the active trigger shows a visible box. These overrides keep only the underline indicator visible.
+- `w-full justify-start border-b` on `TabsList`: full width with left-aligned triggers and a bottom border matching the underline indicator position.
+
+**URL state:** Use a secondary nuqs param with `clearOnDefault: true` so the default value never appears in the URL:
+
+```tsx
+const [subtab, setSubtab] = useQueryState(
+  "subtab",
+  parseAsStringLiteral(["terms", "privacy"] as const)
+    .withDefault("terms")
+    .withOptions({ clearOnDefault: true })
+);
+```
+
+**Reference implementation:** `apps/web/components/admin/admin-settings-tabs.tsx` `LegalTabContent`
+
 ### Tab state
 
 Always URL-driven via nuqs `parseAsStringLiteral`. Never `useState` for tab selection. Tab values use kebab-case.

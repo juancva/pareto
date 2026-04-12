@@ -23,6 +23,8 @@ interface LegalPage {
   published_at: string | null;
   updated_at: string;
   updated_by: string | null;
+  /** Display name or email from profiles (RPC `get_all_legal_pages`). */
+  updated_by_name?: string | null;
 }
 
 function useLegalPages(initialData?: LegalPage[]) {

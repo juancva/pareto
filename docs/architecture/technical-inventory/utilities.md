@@ -28,6 +28,14 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 | ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `env` (validated env object) | `lib/env.ts` | t3-env schema for all env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_OBSERVABILITY_ENABLED`, server keys). Throws at startup if required vars are missing. |
 
+## Shared utils package (`packages/utils/src/`)
+
+| Export | File | Description |
+| ------ | ---- | ----------- |
+| `formatDateLong` | `packages/utils/src/format-date.ts` | Long month date string (e.g. "January 5, 2026") via `Intl`, `en-US`. |
+| `formatRelativeTime` | `packages/utils/src/format-updated-at.ts` | Relative phrase (e.g. "2 hours ago") via `Intl.RelativeTimeFormat`, `en-US`. |
+| `formatUpdatedAtPhrase` | `packages/utils/src/format-updated-at.ts` | Full "Last updated …" sentence for `layout: "admin"` \| `"public"`; supports optional editor name, absolute/relative/auto, and `dateLong` preset for public legal pages. |
+
 ## Monorepo DX scripts (repo root)
 
 | Entry point | File | Description |

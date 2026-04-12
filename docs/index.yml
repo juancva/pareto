@@ -375,6 +375,11 @@ files:
     priority: medium
     status: active
     tech: [frontend, nextjs]
+  - path: decisions/0068-legal-pages-default-content-and-publish-behavior.md
+    context: "Load when working on legal pages (terms, privacy), the LegalPageEditor component, or the is_published field on legal_pages table. ADR 0068: generic ToS/Privacy content seeded by migration; Published toggle removed; always saves as is_published: true."
+    priority: medium
+    status: active
+    tech: [supabase, frontend]
   # ── Feature Registry ────────────────────────────────────────────────────────
   - path: ../features/README.md
     context: "Load when installing a feature module, deciding what belongs in the base template, or understanding the feature registry philosophy. Entry point for all installable feature modules."

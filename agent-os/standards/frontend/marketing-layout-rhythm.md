@@ -86,6 +86,49 @@ Add `{/* ds-exception: rhythm intentional */}` on the Footer JSX root if the asy
 
 2026-04-06 Blueprint landing page incident: footer was `py-20` while navbar was `py-4` (1:5 ratio). User identified ~80px dead space below the footer at viewport 1512x788. Intermediate fix `py-10` (1:2.5) was still too much because the inner divider row already adds `py-8`. Final fix: `py-4` (1:1 ratio), letting the inner row handle internal breathing. See `feedback-visual-qa-must-read-screenshots.md`.
 
+## Navbar-to-content gap (double-padding gotcha)
+
+The Navbar component already has internal vertical padding (`py-4` = 16px top + 16px bottom). When the `<main>` element below it also uses `py-*`, the visible gap between the Navbar bottom edge and the first content element is the **sum** of both:
+
+```
+Visible gap = Navbar bottom py + main top py
+
+Example: Navbar py-4 (16px bottom) + main py-8 (32px top) = 48px gap
+Example: Navbar py-4 (16px bottom) + main py-10 (40px top) = 56px gap  <-- too much
+```
+
+**Rule: never use `py-*` on `<main>` in layouts with a Navbar. Use split padding instead.**
+
+```tsx
+// WRONG: py-8 produces 16px (navbar bottom) + 32px (main top) = 48px gap
+// AND also adds 32px between main content and footer (double bottom waste)
+<main className="flex-1 mx-auto max-w-2xl px-6 py-8">
+
+// CORRECT: control top and bottom independently
+<main className="flex-1 mx-auto max-w-2xl px-6 pt-8 pb-16">
+//                                                   ^^^^^   ^^^^^^
+//                                                   top     bottom (footer breathing room)
+```
+
+### Recommended values for reading-page layouts (`max-w-2xl`, `max-w-prose`)
+
+| Navbar py | Recommended main pt | Total visible gap | Use case                   |
+| --------- | ------------------- | ----------------- | -------------------------- |
+| `py-3`    | `pt-6`              | 36px              | Ultra-compact              |
+| `py-4`    | `pt-8`              | 48px              | **Default (correct)**      |
+| `py-6`    | `pt-10`             | 58px              | Standard marketing         |
+| `py-8`    | `pt-12`             | 64px              | Spacious editorial         |
+
+Bottom padding (`pb-*`) on `<main>` is independent: use `pb-16` for layouts with a sticky-footer to give breathing room before the Footer starts.
+
+### Why this matters
+
+A page with `Navbar py-4` + `main py-10` produces a **56px gap** that looks like the Navbar is floating away from the content. Users read it as broken layout. The correct total gap for a reading-page is 48px (Navbar `py-4` + main `pt-8`), matching the whitespace rhythm of editorial sites like Stripe Docs, Linear Docs, and Supabase Docs.
+
+### Origin
+
+2026-04-12 Blueprint legal pages: initial `main py-10` with `Navbar py-4` produced visible 56px gap. Fixed to `pt-8 pb-16`. Captured after user noticed the spacing felt wrong on `/legal/terms`.
+
 ## Companion standards
 
 - `frontend/tailwind-v4-container` — required for marketing pages on Tailwind v4
