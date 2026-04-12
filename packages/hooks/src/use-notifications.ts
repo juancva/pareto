@@ -127,6 +127,7 @@ function useNotifications(page = 1) {
   return useQuery<NotificationsResult>({
     queryKey: notificationKeys.list(page),
     staleTime: CACHE_TIERS.FRESH,
+    placeholderData: (prev) => prev,
     queryFn: async () => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("get_my_notifications", {

@@ -22,8 +22,6 @@ import { createClient } from "@blueprint/db";
 import { useAuth } from "@/lib/auth-context";
 import { reportError } from "@/lib/observability";
 
-const supabase = createClient();
-
 // ---------------------------------------------------------------------------
 // Device ID (persistent, install-scoped UUID)
 // ---------------------------------------------------------------------------
@@ -58,9 +56,12 @@ export type RegistrationOutcome =
   | { kind: "error" };
 
 export async function registerForPushNotificationsAsync(): Promise<RegistrationOutcome> {
-  // Push tokens are not available in simulators (except Android emulator with FCM)
-  if (!Device.isDevice && Platform.OS === "ios") {
-    console.warn("[push:register] Push notifications require a physical device on iOS.");
+  // Push tokens are not available in simulators
+  if (!Device.isDevice) {
+    reportError(
+      new Error(`Push notifications require a physical device (${Platform.OS} simulator detected).`),
+      { scope: "push:register", step: "deviceCheck" },
+    );
     return { kind: "unsupported" };
   }
 
@@ -122,6 +123,9 @@ export async function registerForPushNotificationsAsync(): Promise<RegistrationO
 
   // Register token server-side
   try {
+    // Per-call client: picks up the current session state, avoiding stale
+    // tokens from a previous user on shared-device sign-out/sign-in.
+    const supabase = createClient();
     const { error } = await supabase.rpc("register_push_token", {
       p_token: token,
       p_platform: Platform.OS,
@@ -146,7 +150,10 @@ export async function registerForPushNotificationsAsync(): Promise<RegistrationO
 const THROTTLE_MS = 24 * 60 * 60 * 1000; // 24 hours
 // Cap consecutive error retries so a persistent failure (e.g. missing RPC,
 // network down) does not hammer the server on every foreground resume.
+// After hitting the cap, wait RETRY_COOLDOWN_MS before trying again so
+// a device that recovers network connectivity can eventually re-register.
 const MAX_ERROR_RETRIES = 3;
+const RETRY_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes
 
 export function usePushRegistration(): void {
   const { session } = useAuth();
@@ -154,6 +161,7 @@ export function usePushRegistration(): void {
   const lastRegistered = useRef<number>(0);
   const lastUserId = useRef<string | undefined>(undefined);
   const errorRetries = useRef<number>(0);
+  const lastErrorTime = useRef<number>(0);
 
   useEffect(() => {
     if (!userId) {
@@ -180,7 +188,11 @@ export function usePushRegistration(): void {
     const tryRegister = () => {
       const now = Date.now();
       if (now - lastRegistered.current < THROTTLE_MS) return;
-      if (errorRetries.current >= MAX_ERROR_RETRIES) return;
+      // After hitting the retry cap, wait for cooldown then try once more.
+      if (errorRetries.current >= MAX_ERROR_RETRIES) {
+        if (now - lastErrorTime.current < RETRY_COOLDOWN_MS) return;
+        errorRetries.current = 0;
+      }
       lastRegistered.current = now;
       registerForPushNotificationsAsync()
         .then((outcome) => {
@@ -189,6 +201,7 @@ export function usePushRegistration(): void {
             // Retry on transient errors, but cap consecutive failures.
             lastRegistered.current = 0;
             errorRetries.current += 1;
+            lastErrorTime.current = now;
           } else {
             // Success or non-retryable (denied/unsupported): reset counter.
             errorRetries.current = 0;
@@ -198,6 +211,7 @@ export function usePushRegistration(): void {
           if (cancelled) return;
           lastRegistered.current = 0;
           errorRetries.current += 1;
+          lastErrorTime.current = now;
           reportError(err, { scope: "push:register", step: "tryRegister" });
         });
     };

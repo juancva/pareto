@@ -30,6 +30,10 @@ jest.mock("@/lib/storage/avatar.native", () => ({
   pickAndUploadAvatar: jest.fn().mockResolvedValue({ ok: false, cancelled: true }),
 }));
 
+jest.mock("@/lib/env", () => ({
+  env: { EXPO_PUBLIC_SUPABASE_URL: "http://localhost:54321" },
+}));
+
 import AccountScreen from "@/app/(app)/account";
 
 beforeEach(() => {
@@ -67,7 +71,7 @@ describe("AccountScreen", () => {
     fireEvent.press(screen.getByText("Save changes"));
 
     await waitFor(() => {
-      expect(screen.getByText(/network error/i)).toBeOnTheScreen();
+      expect(screen.getByText(/could not save your changes/i)).toBeOnTheScreen();
     });
   });
 

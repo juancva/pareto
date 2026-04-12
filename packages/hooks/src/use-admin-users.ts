@@ -64,7 +64,7 @@ export function useAdminUsers(filters?: AdminUsersFilters) {
 
       if (error) throw toAppError(error);
 
-      const raw = (data ?? { data: [], total: 0, page: 1, page_size: 0, total_pages: 0 }) as RawAdminUsersResponse;
+      const raw = (data ?? { data: [], total: 0, page: 1, page_size: 20, total_pages: 0 }) as RawAdminUsersResponse;
       return {
         data: (raw.data ?? []).map((u) => ({
           id: u.id,

@@ -9,12 +9,11 @@
  * Uses @blueprint/hooks useProfile + useUpdateProfile which talk to the
  * same get_my_profile / update_my_profile RPCs the web app uses.
  */
-import { createClient } from "@blueprint/db";
 import { useProfile, useUpdateProfile } from "@blueprint/hooks";
 import { useRouter } from "expo-router";
 import { Settings, Shield } from "lucide-react-native";
 import { Image } from "expo-image";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -24,25 +23,21 @@ import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useAuth } from "@/lib/auth-context";
+import { env } from "@/lib/env";
 import { reportError, trackEvent } from "@/lib/observability";
 import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
 
-const supabase = createClient();
-
 /**
- * Resolve a storage path (e.g. "uuid/avatar.webp") to a public URL via the
- * Supabase SDK. Pass-through for already-absolute URLs.
+ * Resolve a storage path (e.g. "uuid/avatar.webp") to a public URL.
+ * Pass-through for already-absolute URLs.
  *
- * The URL is stable across uploads (no `?v=` cache-buster). Fresh CDN fetches
- * are forced via the consumer bumping `avatarVersion` + `key={avatarVersion}`
- * on the <Image> + `cachePolicy="none"`, so the persisted avatar_url stays
- * clean (no query string written to the DB).
+ * Constructs the URL directly from the Supabase URL env var instead of
+ * instantiating a Supabase client (the avatars bucket is public).
  */
 function resolveAvatarUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   if (path.includes("://")) return path;
-  const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-  return data.publicUrl;
+  return `${env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${path}`;
 }
 
 /**
@@ -104,7 +99,10 @@ export default function AccountScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.firstName, profile?.lastName, profile?.timezone, profile?.avatarUrl]);
 
-  const handleSave = async () => {
+  const savingRef = useRef(false);
+  const handleSave = useCallback(async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setFormError(null);
     setSaved(false);
     const trimmedFirst = firstName.trim();
@@ -126,11 +124,12 @@ export default function AccountScreen() {
       setSaved(true);
     } catch (err) {
       if (!isMountedRef.current) return;
-      const message = err instanceof Error ? err.message : "Could not save changes.";
-      setFormError(message);
       reportError(err, { scope: "account-save" });
+      setFormError("Could not save your changes. Please try again.");
+    } finally {
+      if (isMountedRef.current) savingRef.current = false;
     }
-  };
+  }, [firstName, lastName, timezone, updateProfile]);
 
   const handleAvatarUpload = async () => {
     const userId = session?.user?.id;
@@ -154,7 +153,6 @@ export default function AccountScreen() {
         await updateProfile.mutateAsync({ avatarUrl: result.url });
         if (!isMountedRef.current) return;
         trackEvent("avatar_updated");
-        isEditingRef.current = false;
         setAvatarLoadError(false);
         setAvatarVersion((v) => v + 1);
       } catch (saveErr) {
@@ -164,9 +162,8 @@ export default function AccountScreen() {
       }
     } catch (err) {
       if (!isMountedRef.current) return;
-      const message = err instanceof Error ? err.message : "Could not update avatar.";
-      setFormError(message);
       reportError(err, { scope: "account-avatar" });
+      setFormError("Could not update your photo. Please try again.");
     } finally {
       if (isMountedRef.current) setAvatarPending(false);
     }
@@ -244,7 +241,7 @@ export default function AccountScreen() {
                 )}
               </View>
               <Button variant="outline" size="lg" onPress={handleAvatarUpload} disabled={avatarPending || isSaving} accessibilityLabel="Change profile photo">
-                {avatarPending ? <ActivityIndicator /> : <Text>Change photo</Text>}
+                {avatarPending ? <ActivityIndicator accessibilityLabel="Uploading photo" /> : <Text>Change photo</Text>}
               </Button>
             </View>
 
