@@ -1,0 +1,62 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "tui",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "outputs": []
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "outputs": []
+    },
+    "test": {
+      "outputs": []
+    },
+    "@blueprint/mobile#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**", "__tests__/**", "__mocks__/**", "jest.config.js", "jest.setup.ts", "package.json"],
+      "outputs": ["coverage/**"],
+      "cache": true
+    },
+    "@blueprint/web#test": {
+      "inputs": ["app/**", "components/**", "lib/**", "tests/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
+      "outputs": ["coverage/**"],
+      "cache": true
+    },
+    "@blueprint/hooks#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**", "__tests__/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
+      "outputs": ["coverage/**"],
+      "cache": true
+    },
+    "@blueprint/utils#test": {
+      "inputs": ["src/**", "__tests__/**", "vitest.config.ts", "package.json"],
+      "outputs": ["coverage/**"],
+      "cache": true
+    },
+    "test:critical": {
+      "outputs": []
+    },
+    "test:pr": {
+      "outputs": []
+    },
+    "test:ci": {
+      "outputs": []
+    },
+    "test:all": {
+      "outputs": []
+    },
+    "start": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    }
+  }
+}

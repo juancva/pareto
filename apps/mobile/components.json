@@ -1,0 +1,9 @@
+{
+  "styling": "nativewind",
+  "rsc": false,
+  "tsx": true,
+  "aliases": {
+    "components": "@/components",
+    "utils": "@/lib/utils"
+  }
+}

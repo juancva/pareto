@@ -1,0 +1,75 @@
+/**
+ * Root layout for Blueprint mobile.
+ *
+ * Provides: AuthProvider, QueryClientProvider, theme, splash screen.
+ * Navigation structure: (auth) for login/signup, (app) for authenticated screens.
+ */
+import "../global.css";
+
+import { QueryClientProvider } from "@tanstack/react-query";
+import { Slot, useRouter, useSegments } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import React, { useEffect } from "react";
+
+import {
+  ErrorBoundaryScreen,
+  type ErrorBoundaryScreenProps,
+} from "@/components/error-boundary-screen";
+import { AuthProvider, useAuth } from "@/lib/auth-context";
+import "@/lib/env"; // Validate EXPO_PUBLIC_* env vars at startup (fail-fast)
+import { queryClient, setupQueryClientBridges } from "@/lib/query-client";
+
+/**
+ * Root ErrorBoundary. Expo Router calls this when a render error bubbles
+ * up to the root layout. Required by the expo-router-error-boundaries standard.
+ */
+export function ErrorBoundary(
+  props: Omit<ErrorBoundaryScreenProps, "boundary">,
+) {
+  return <ErrorBoundaryScreen {...props} boundary="root" />;
+}
+
+// Keep splash screen visible while we check auth
+SplashScreen.preventAutoHideAsync();
+
+function AuthGate() {
+  const { session, isLoading } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isLoading) return;
+
+    const inAuthGroup = segments[0] === "(auth)";
+    const isCallback = segments[1] === "callback";
+
+    if (!session && !inAuthGroup) {
+      router.replace("/(auth)/login");
+    } else if (session && inAuthGroup && !isCallback) {
+      // Skip redirect during OAuth callback to avoid racing with code exchange
+      router.replace("/(app)");
+    }
+
+    // Hide splash after navigation decision (not before)
+    SplashScreen.hideAsync();
+  }, [session, isLoading, segments, router]);
+
+  // Render nothing while loading to prevent flash of wrong route
+  if (isLoading) return null;
+
+  return <Slot />;
+}
+
+export default function RootLayout() {
+  useEffect(() => {
+    return setupQueryClientBridges();
+  }, []);
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <AuthGate />
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}

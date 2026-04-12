@@ -8,17 +8,19 @@ CSS variables + next-themes + shadcn. System preference by default, user overrid
 
 ```tsx
 // app/layout.tsx — wrap in ThemeProvider
-import { ThemeProvider } from 'next-themes';
+import { ThemeProvider } from "next-themes";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>  {/* Required to avoid mismatch */}
+    <html lang="en" suppressHydrationWarning>
+      {" "}
+      {/* Required to avoid mismatch */}
       <body>
         <ThemeProvider
-          attribute="class"       // Adds "dark" class to <html>
-          defaultTheme="system"   // Respect OS preference
-          enableSystem            // Watch for OS changes
-          disableTransitionOnChange  // Prevent flash during toggle
+          attribute="class" // Adds "dark" class to <html>
+          defaultTheme="system" // Respect OS preference
+          enableSystem // Watch for OS changes
+          disableTransitionOnChange // Prevent flash during toggle
         >
           {children}
         </ThemeProvider>
@@ -31,10 +33,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 ## Theme Toggle Component
 
 ```tsx
-"use client"
-import { useTheme } from 'next-themes';
-import { Moon, Sun } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+"use client";
+import { useTheme } from "next-themes";
+import { Moon, Sun } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
@@ -43,42 +45,47 @@ export function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
       aria-label="Toggle theme"
     >
-      <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-      <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+      <Sun className="h-4 w-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
+      <Moon className="absolute h-4 w-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
     </Button>
   );
 }
 ```
 
-## CSS Variables Pattern (shadcn Default)
+## CSS Variables Pattern (shadcn radix-vega + OKLCH)
 
 ```css
-/* globals.css — shadcn generates this */
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --destructive: 0 84.2% 60.2%;
-    --muted: 0 0% 96.1%;
-    --border: 0 0% 89.8%;
-    /* ... */
-  }
+/* globals.css — Tailwind v4 uses @theme inline + CSS variables (no @layer base) */
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0.004 49.25);
+  --primary: oklch(0.216 0.006 56.04);
+  --primary-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.577 0.245 27.33);
+  --muted: oklch(0.97 0.001 106.42);
+  --border: oklch(0.923 0.003 48.72);
+  /* ... */
+}
 
-  .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --destructive: 0 62.8% 30.6%;
-    --muted: 0 0% 14.9%;
-    --border: 0 0% 14.9%;
-    /* ... */
-  }
+.dark {
+  --background: oklch(0.145 0.004 49.25);
+  --foreground: oklch(0.985 0 0);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.216 0.006 56.04);
+  --destructive: oklch(0.396 0.141 25.72);
+  --muted: oklch(0.216 0.006 56.04);
+  --border: oklch(0.216 0.006 56.04);
+  /* ... */
+}
+
+/* Tailwind v4: register tokens for utility class generation */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  /* ... */
 }
 ```
 
@@ -102,16 +109,16 @@ export function ThemeToggle() {
 
 ### Semantic Color Map
 
-| Use case | Tailwind class | What it does |
-|----------|---------------|-------------|
-| Page background | `bg-background` | White / dark gray |
-| Primary text | `text-foreground` | Black / white |
-| Secondary text | `text-muted-foreground` | Gray (adapts) |
-| Cards | `bg-card` | Slightly different from background |
-| Borders | `border-border` | Subtle line (adapts) |
-| Primary action | `bg-primary text-primary-foreground` | Brand color |
-| Destructive | `bg-destructive text-destructive-foreground` | Red (adapts) |
-| Input fields | `bg-input` | Input background |
+| Use case        | Tailwind class                               | What it does                       |
+| --------------- | -------------------------------------------- | ---------------------------------- |
+| Page background | `bg-background`                              | White / dark gray                  |
+| Primary text    | `text-foreground`                            | Black / white                      |
+| Secondary text  | `text-muted-foreground`                      | Gray (adapts)                      |
+| Cards           | `bg-card`                                    | Slightly different from background |
+| Borders         | `border-border`                              | Subtle line (adapts)               |
+| Primary action  | `bg-primary text-primary-foreground`         | Brand color                        |
+| Destructive     | `bg-destructive text-destructive-foreground` | Red (adapts)                       |
+| Input fields    | `bg-input`                                   | Input background                   |
 
 ## Avoiding Flash of Wrong Theme
 

@@ -1,0 +1,372 @@
+"use client";
+
+import { useState, useCallback, useMemo, useEffect } from "react";
+import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
+
+import { MoreHorizontal, X } from "lucide-react";
+import { toast } from "@/components/ui/sonner";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
+
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { DataTable } from "@/components/data-table/data-table";
+import { SearchInput } from "@/components/data-table/search-input";
+import { columns as baseColumns } from "@/app/(app)/admin/users/columns";
+import {
+  useAdminUsers,
+  useUpdateUserRole,
+  useDeactivateUser,
+  useReactivateUser,
+  type AdminUser,
+} from "@/lib/hooks/use-admin-users";
+
+/* ------------------------------------------------------------------ */
+/*  Sort column ID to RPC field mapping                                */
+/* ------------------------------------------------------------------ */
+
+const SORT_COLUMN_MAP: Record<string, string> = {
+  user: "first_name",
+  role: "app_role",
+  status: "is_active",
+  joined: "created_at",
+};
+
+/* ------------------------------------------------------------------ */
+/*  Dialog state                                                       */
+/* ------------------------------------------------------------------ */
+
+type DialogAction =
+  | { type: "changeRole"; user: AdminUser; newRole: "admin" | "standard" }
+  | { type: "deactivate"; user: AdminUser }
+  | { type: "reactivate"; user: AdminUser };
+
+/* ------------------------------------------------------------------ */
+/*  Component                                                          */
+/* ------------------------------------------------------------------ */
+
+export function AdminUsersTable() {
+  const [filters, setFilters] = useQueryStates(
+    {
+      search: parseAsString.withDefault(""),
+      role: parseAsString,
+      status: parseAsString,
+      page: parseAsInteger.withDefault(1),
+      "page-size": parseAsInteger.withDefault(10),
+      "sort-by": parseAsString.withDefault("created_at"),
+      "sort-dir": parseAsString.withDefault("desc"),
+    },
+    { history: "replace" },
+  );
+  const [dialog, setDialog] = useState<DialogAction | null>(null);
+
+  // Portal cleanup: close overlay on unmount to prevent removeChild crash.
+  useEffect(() => {
+    return () => setDialog(null);
+  }, []);
+
+  const { data, isLoading, isError, refetch } = useAdminUsers({
+    page: filters.page,
+    pageSize: filters["page-size"],
+    search: filters.search,
+    role: filters.role,
+    status: filters.status,
+    sortBy: filters["sort-by"],
+    sortDir: filters["sort-dir"],
+  });
+
+  const hasActiveFilters = !!(filters.search || filters.role || filters.status);
+  const updateRole = useUpdateUserRole();
+  const deactivate = useDeactivateUser();
+  const reactivate = useReactivateUser();
+
+  const isPending = updateRole.isPending || deactivate.isPending || reactivate.isPending;
+
+  const handleConfirm = useCallback(() => {
+    if (!dialog || isPending) return;
+
+    switch (dialog.type) {
+      case "changeRole":
+        updateRole.mutate(
+          { userId: dialog.user.id, newRole: dialog.newRole },
+          {
+            onSuccess: () => {
+              toast.success(`Role updated to ${dialog.newRole}`);
+              setDialog(null);
+            },
+            onError: () => toast.error("Something went wrong. Please try again."),
+          },
+        );
+        break;
+      case "deactivate":
+        deactivate.mutate(dialog.user.id, {
+          onSuccess: () => {
+            toast.success("User deactivated");
+            setDialog(null);
+          },
+          onError: () => toast.error("Something went wrong. Please try again."),
+        });
+        break;
+      case "reactivate":
+        reactivate.mutate(dialog.user.id, {
+          onSuccess: () => {
+            toast.success("User reactivated");
+            setDialog(null);
+          },
+          onError: () => toast.error("Something went wrong. Please try again."),
+        });
+        break;
+    }
+  }, [dialog, isPending, updateRole, deactivate, reactivate]);
+
+  /* Build columns with action cell (memoized to avoid column model rebuild on every render) */
+  const columnsWithActions = useMemo<ColumnDef<AdminUser>[]>(
+    () =>
+      baseColumns.map((col) => {
+        if (col.id !== "actions") return col;
+        return {
+          ...col,
+          cell: ({ row }) => {
+            const user = row.original;
+            const targetRole = user.appRole === "admin" ? "standard" : "admin";
+            return (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="size-11" aria-label="Row actions">
+                    <MoreHorizontal className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onSelect={() => setDialog({ type: "changeRole", user, newRole: targetRole })}
+                  >
+                    Change role to {targetRole}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  {user.isActive ? (
+                    <DropdownMenuItem
+                      className="text-destructive"
+                      onSelect={() => setDialog({ type: "deactivate", user })}
+                    >
+                      Deactivate
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem onSelect={() => setDialog({ type: "reactivate", user })}>
+                      Reactivate
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            );
+          },
+        };
+      }),
+    [setDialog],
+  );
+
+  const handlePaginationChange = useCallback(
+    (pagination: { pageIndex: number; pageSize: number }) => {
+      void setFilters({
+        page: pagination.pageIndex + 1,
+        "page-size": pagination.pageSize,
+      });
+    },
+    [setFilters],
+  );
+
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      void setFilters({ search: value || null, page: null });
+    },
+    [setFilters],
+  );
+
+  /* Sorting: convert TanStack SortingState to URL params */
+  const sortingState: SortingState = useMemo(() => {
+    const rpcField = filters["sort-by"];
+    const colId = Object.entries(SORT_COLUMN_MAP).find(([, v]) => v === rpcField)?.[0];
+    if (!colId) return [];
+    return [{ id: colId, desc: filters["sort-dir"] === "desc" }];
+  }, [filters]);
+
+  const handleSortingChange = useCallback(
+    (next: SortingState) => {
+      if (next.length === 0) {
+        void setFilters({ "sort-by": null, "sort-dir": null, page: null });
+      } else {
+        const { id, desc } = next[0];
+        const rpcField = SORT_COLUMN_MAP[id] ?? "created_at";
+        void setFilters({
+          "sort-by": rpcField,
+          "sort-dir": desc ? "desc" : "asc",
+          page: null,
+        });
+      }
+    },
+    [setFilters],
+  );
+
+  const handleClearAllFilters = useCallback(() => {
+    void setFilters({
+      search: null,
+      role: null,
+      status: null,
+      page: null,
+    });
+  }, [setFilters]);
+
+  /* Dialog description text */
+  const dialogTitle = dialog
+    ? dialog.type === "changeRole"
+      ? "Change User Role"
+      : dialog.type === "deactivate"
+        ? "Deactivate User"
+        : "Reactivate User"
+    : "";
+
+  const dialogDescription = dialog
+    ? dialog.type === "changeRole"
+      ? `Change ${dialog.user.email} role to "${dialog.newRole}"?`
+      : dialog.type === "deactivate"
+        ? `Deactivate ${dialog.user.email}? They will lose access immediately.`
+        : `Reactivate ${dialog.user.email}? They will regain access.`
+    : "";
+
+  if (isError) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 py-12">
+        <p className="text-muted-foreground text-sm">Failed to load users. Please try again.</p>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="border-border/40 border-b pb-6">
+        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
+          <SearchInput
+            onChange={handleSearchChange}
+            placeholder="Search by name, email, or ID..."
+            aria-label="Search users"
+          />
+
+          <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">
+            <Select
+              value={filters.role ?? "all"}
+              onValueChange={(v) => void setFilters({ role: v === "all" ? null : v, page: 1 })}
+            >
+              <SelectTrigger className="w-full min-w-0 lg:w-36" aria-label="Filter by role">
+                <SelectValue placeholder="All roles" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All roles</SelectItem>
+                <SelectItem value="admin">Admin</SelectItem>
+                <SelectItem value="standard">Standard</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={filters.status ?? "all"}
+              onValueChange={(v) => void setFilters({ status: v === "all" ? null : v, page: 1 })}
+            >
+              <SelectTrigger className="w-full min-w-0 lg:w-40" aria-label="Filter by status">
+                <SelectValue placeholder="All statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="deactivated">Deactivated</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" onClick={handleClearAllFilters}>
+              <X className="mr-1 size-4" />
+              Clear filters
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* ARIA live region for no-results announcement */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {!isLoading && data && data.users.length === 0 && hasActiveFilters
+          ? "No users match your search."
+          : ""}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-4">
+        <DataTable
+          columns={columnsWithActions}
+          data={data?.users ?? []}
+          isLoading={isLoading}
+          emptyMessage={{
+            filtered: "No users match your search or filters.",
+            empty: "No users yet.",
+          }}
+          hasActiveFilters={hasActiveFilters}
+          pageCount={data?.totalPages ?? 0}
+          totalCount={data?.total}
+          onPaginationChange={handlePaginationChange}
+          sorting={sortingState}
+          onSortingChange={handleSortingChange}
+          paginationSeed={{
+            pageIndex: filters.page - 1,
+            pageSize: filters["page-size"],
+          }}
+        />
+      </div>
+
+      {/* Confirmation dialog */}
+      <AlertDialog
+        open={dialog !== null}
+        onOpenChange={(open) => {
+          if (!open) setDialog(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{dialogTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{dialogDescription}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant={dialog?.type === "deactivate" ? "destructive" : "default"}
+              onClick={handleConfirm}
+              disabled={isPending}
+            >
+              {isPending ? "Processing..." : "Confirm"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

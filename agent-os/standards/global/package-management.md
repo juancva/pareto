@@ -51,3 +51,23 @@ npx depcheck
 - **pnpm over npm** — faster, stricter, disk-efficient, better monorepo support
 - **Never install from unknown sources** — verify package name (typosquatting is real)
 - See also: `security-first` for general security practices
+
+## pnpm Workspaces
+
+When the project is a Turborepo monorepo, pnpm workspaces manage multi-package dependencies.
+
+### pnpm-workspace.yaml
+
+```yaml
+packages:
+  - "apps/*"
+  - "packages/*"
+```
+
+### Key patterns
+
+- **`--filter` flag:** Run scripts in a specific package: `pnpm --filter web dev`, `pnpm --filter @repo/hooks build`.
+- **`workspace:*` protocol:** Internal dependencies reference each other with `"@repo/hooks": "workspace:*"` in `package.json`. This resolves to the local package, not npm.
+- **Root package.json has devDeps only:** Tools that run at the repo level (turbo, typescript, eslint) live in the root. App dependencies live in their own `package.json`.
+- **`pnpm install` at root:** Always run from the repo root. It installs all workspace packages in one pass.
+- **Lock file:** A single `pnpm-lock.yaml` at the root covers the entire monorepo. Same rules apply (always commit, never edit manually).

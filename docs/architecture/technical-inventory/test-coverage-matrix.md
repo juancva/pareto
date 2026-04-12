@@ -5,26 +5,79 @@ DEPENDENCIES: []
 TECH:
   - nextjs
   - supabase
-STATUS: not-implemented
+STATUS: active
 ---
 
 # Test Coverage Matrix
 
-No tests exist yet. No test framework is configured.
+Test framework: **Vitest** (configured in Phase 1B). Config: `vitest.config.ts`. Setup: `vitest.setup.ts`. Test client helper: `tests/utils/supabase-test-client.ts`.
 
-## What to Document
+Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR gate) | `pnpm test:ci` (P0 + key P1) | `pnpm test:all` (full suite).
 
-For each test file, add a row to this table:
+## Unit Tests (P0 — Auth/Security)
 
-| Test File | Tests | Priority | Status | File |
-|-----------|-------|----------|--------|------|
-| _example.test.ts_ | _What it tests_ | _P0/P1/P2_ | _pass/fail_ | _path_ |
+| Test File                   | What It Tests                                                                                                                                                                  | Priority | Status | File                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------ | ------------------------------------------- |
+| `route-guards.test.ts`      | Server-side auth guards — `requireAuth()` redirect on no session, `requireActiveUser()` deactivation redirect, `requireRole()` role mismatch redirect, successful pass-through | P0       | pass   | `tests/unit/auth/route-guards.test.ts`      |
+| `callback-route.test.ts`    | OAuth PKCE callback route — code exchange, session creation, redirect-to-returnUrl, error redirect to `/error`; 9 tests                                                        | P0       | pass   | `tests/unit/auth/callback-route.test.ts`    |
+| `confirm-route.test.ts`     | OTP confirmation route — email verification + password-reset flows, error handling; 10 tests                                                                                   | P0       | pass   | `tests/unit/auth/confirm-route.test.ts`     |
+| `logout.test.ts`            | `performLogout()` — session sign-out, error swallowing (fire-and-forget), always redirects; 4 tests                                                                            | P0       | pass   | `tests/unit/auth/logout.test.ts`            |
+| `password-schemas.test.ts`  | Zod password schemas — valid/invalid passwords, confirm mismatch, schema reuse across forms; 15 tests                                                                          | P0       | pass   | `tests/unit/auth/password-schemas.test.ts`  |
+| `redirect.test.ts`          | `validateRedirectUrl()` open-redirect prevention — same-origin pass, external domain block, URL encoding tricks; 19 tests                                                      | P0       | pass   | `tests/unit/auth/redirect.test.ts`          |
+| `server-actions.test.ts`    | `recordConsentAction()` + `logAuthEvent()` server actions — consent persistence, auth event audit logging; 14 tests                                                            | P0       | pass   | `tests/unit/auth/server-actions.test.ts`    |
+| `validate-password.test.ts` | `validatePassword()` + `PASSWORD_RULES` — policy enforcement, all rule branches; 13 tests                                                                                      | P0       | pass   | `tests/unit/auth/validate-password.test.ts` |
+| `admin-rpcs.test.ts`        | Admin RPC contracts — `deactivate_my_account`, `deactivate_user`, `reactivate_user`, `get_admin_users` call shapes, parameter types, and pagination shape; 53 tests            | P0       | pass   | `tests/unit/admin/admin-rpcs.test.ts`       |
 
-Priority levels:
-- **P0:** Security, auth, payments -- must never break
+## Unit Tests (P1 — Business Logic)
+
+| Test File                      | What It Tests                                                                                                                                                         | Priority | Status | File                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------------------------------------------------ |
+| `logging.test.ts`              | Server-side logging module — each of 7 functions calls correct RPC with expected params; failed RPC does NOT propagate (logging never crashes app flow)               | P1       | pass   | `tests/unit/logging/logging.test.ts`                   |
+| `core-rpcs.test.ts`            | Core RPC response shape and error handling — `get_my_profile`, `get_app_settings` hook integration at module boundary                                                 | P1       | pass   | `tests/unit/rpcs/core-rpcs.test.ts`                    |
+| `avatars.test.ts`              | Storage utilities — `uploadAvatar()` compression + upsert, `removeAvatar()` no-op behavior, `getAvatarPublicUrl()` path construction; 7 tests                         | P1       | pass   | `tests/unit/storage/avatars.test.ts`                   |
+| `send-email.test.ts`           | Email infrastructure — `sendEmail()` dev fallback (no API key), successful send via Resend mock, error handling and integration_logs logging                          | P1       | pass   | `tests/unit/email/send-email.test.ts`                  |
+| `notifications.test.ts`        | Notification utilities — `createNotification()` service_role RPC call, fire-and-forget error swallowing, param mapping                                                | P1       | pass   | `tests/unit/notifications/notifications.test.ts`       |
+| `consent.test.ts`              | `lib/consent/` — `getConsentStatus`, `setConsentStatus`, `subscribeToConsentChanges`; localStorage-backed, cross-tab sync, GDPR gate; 17 tests                        | P1       | pass   | `tests/unit/consent/consent.test.ts`                   |
+| `supabase-errors.test.ts`      | `toAppError()` — PostgrestError code-to-message mapping, user-friendly fallback, `isAuthError()` classification; 12 tests                                             | P1       | pass   | `tests/unit/errors/supabase-errors.test.ts`            |
+| `use-admin-audit-logs.test.ts` | `useAdminAuditLogs` hook — cursor pagination params, 5 filter params passed correctly to `get_admin_audit_logs` RPC; 7 tests                                          | P1       | pass   | `tests/unit/hooks/use-admin-audit-logs.test.ts`        |
+| `use-admin-users.test.ts`      | `useAdminUsers` + mutation hooks — RPC call shapes, `logAdminAction` server action called on success, snake_case→camelCase mapping; 16 tests                          | P1       | pass   | `tests/unit/hooks/use-admin-users.test.ts`             |
+| `use-app-settings.test.ts`     | `useAppSettings`, `usePublicAppSettings`, `useUpsertAppSetting` — RPC names, query keys, mutation behavior; 11 tests                                                  | P1       | pass   | `tests/unit/hooks/use-app-settings.test.ts`            |
+| `use-profile.test.ts`          | `useProfile` hook — `get_my_profile` RPC call, shape guard, snake_case→camelCase transform; 13 tests                                                                  | P1       | pass   | `tests/unit/hooks/use-profile.test.ts`                 |
+| `create-notification.test.ts`  | `createNotification()` — service_role client usage, error logging via `logError()`, never throws; 6 tests                                                             | P1       | pass   | `tests/unit/notifications/create-notification.test.ts` |
+| `observability.test.ts`        | `lib/observability/` facade — `reportError`, `trackEvent`, `identifyUser`, `resetUser` gate correctly on env var; 8 tests                                             | P1       | pass   | `tests/unit/observability/observability.test.ts`       |
+| `avatars-server.test.ts`       | `getSignedAvatarUrl()` — signed URL generation, expiry param, storage error handling; 2 tests                                                                         | P1       | pass   | `tests/unit/storage/avatars-server.test.ts`            |
+| `file-actions.test.ts`         | `lib/storage/file-actions.ts` Server Actions — auth guard, MIME/size validation, signed URL creation, file row tracking, deletion order (storage before DB); 21 tests | P1       | pass   | `tests/unit/storage/file-actions.test.ts`              |
+
+## Unit Tests (P2 — Utilities)
+
+| Test File                  | What It Tests                                                                                                                                                                                     | Priority | Status | File                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ---------------------------------------------------- |
+| `initials.test.ts`         | `getInitials()` 5-level fallback cascade — first+last, first-only 2 chars, first-only 1 char, last-only, email fallback, undefined/"U" fallback; 13 tests, 100% branch coverage                   | P2       | pass   | `tests/unit/utils/initials.test.ts`                  |
+| `audit-constants.test.ts`  | `AUDIT_ACTIONS` + `ENTITY_TYPES` — exported keys, value format (UPPER_SNAKE), type assignability; 15 tests                                                                                        | P2       | pass   | `tests/unit/audit/audit-constants.test.ts`           |
+| `environment.test.ts`      | `getEnvironment()` detection + `isObservabilityEnabled()` gating — env var presence, localhost detection; 6 tests                                                                                 | P2       | pass   | `tests/unit/observability/environment.test.ts`       |
+| `cn.test.ts`               | `cn()` utility — class merging via clsx + tailwind-merge, conflict resolution; 9 tests                                                                                                            | P2       | pass   | `tests/unit/utils/cn.test.ts`                        |
+| `pagination-pages.test.ts` | `getOffsetPaginationItems` — edge cases (0/1/small pageCount), last-page suppression, compact rail in middle of large set, near-end inclusion, cursor virtual pages, custom siblingCount; 8 tests | P1       | pass   | `tests/unit/lib/data-table/pagination-pages.test.ts` |
+
+## Test Helpers (not test files themselves)
+
+Shared fixtures and utilities imported by test files. Not counted as test files but are part of the test infrastructure.
+
+| Helper        | What It Provides                                                                                                                                                                                                        | File                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `security.ts` | SQL injection payloads, XSS vectors, and path traversal strings for security-focused assertions. `inspectErrorForLeaks()` checks that error messages do not expose raw stack traces, DB identifiers, or internal paths. | `tests/helpers/security.ts` |
+
+## E2E Tests
+
+Not yet configured. Planned: Phase 3F (Playwright).
+
+## Priority Levels
+
+- **P0:** Security, auth, payments — must never break
 - **P1:** Business logic, state transitions, webhooks
 - **P2:** UI, edge cases, nice-to-have coverage
 
 ## Related Standards
 
 - See `agent-os/standards/global/testing-strategy.md`
+- See `agent-os/standards/global/mocking-strategy.md`
+- See `agent-os/standards/global/testing-file-organization.md`

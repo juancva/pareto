@@ -1,0 +1,71 @@
+name: Mobile Preview Build
+
+# Triggers on pushes to dev that touch mobile or its consumed packages.
+# Builds an internal-distribution preview for both iOS and Android via EAS.
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/config/**'
+      - 'packages/db/**'
+      - 'packages/hooks/**'
+      - 'packages/types/**'
+      - 'packages/utils/**'
+      - 'packages/validators/**'
+      - '.github/workflows/mobile-preview.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: EAS Preview Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check mobile app and its package dependencies
+        # Runs unconditionally: typecheck has no EAS dependency and should
+        # always gate forks/PRs even without EXPO_TOKEN configured.
+        run: pnpm turbo typecheck --filter=@blueprint/mobile...
+
+      - name: Check EXPO_TOKEN
+        id: expo_token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::warning::EXPO_TOKEN not configured. Skipping EAS build (expected for fresh forks)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Expo and EAS CLI
+        if: steps.expo_token.outputs.skip != 'true'
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: 16.0.0
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build preview (iOS + Android)
+        if: steps.expo_token.outputs.skip != 'true'
+        run: eas build --platform all --profile preview --non-interactive
+        working-directory: apps/mobile

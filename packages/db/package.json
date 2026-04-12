@@ -1,0 +1,32 @@
+{
+  "name": "@blueprint/db",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": {
+      "react-native": "./src/client.native.ts",
+      "browser": "./src/client.web.ts",
+      "default": "./src/client.web.ts"
+    },
+    "./errors": "./src/errors.ts",
+    "./types": "./src/client.ts"
+  },
+  "dependencies": {
+    "@blueprint/types": "workspace:*"
+  },
+  "peerDependencies": {
+    "@supabase/supabase-js": ">=2.0.0",
+    "@supabase/ssr": ">=0.1.0",
+    "expo-secure-store": "*"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.49.8",
+    "@supabase/ssr": "^0.7.0",
+    "@types/node": "^22"
+  },
+  "peerDependenciesMeta": {
+    "@supabase/supabase-js": { "optional": false },
+    "@supabase/ssr": { "optional": true },
+    "expo-secure-store": { "optional": true }
+  }
+}

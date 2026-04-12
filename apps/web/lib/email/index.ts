@@ -1,0 +1,131 @@
+/**
+ * Centralized email sending utility for Next.js server-side code.
+ * Wraps Resend SDK with logging, error handling, and dev fallback.
+ * Edge Functions use their own wrapper in supabase/functions/_shared/email.ts.
+ */
+import "server-only";
+
+import type { ReactElement } from "react";
+
+import { env } from "@/lib/env";
+import { logError, logIntegration } from "@/lib/logging";
+import { reportError } from "@/lib/observability";
+
+export type SendEmailOptions = {
+  to: string | string[];
+  subject: string;
+  react: ReactElement;
+  tags?: Array<{ name: string; value: string }>;
+};
+
+export type SendEmailResult = {
+  data: { id: string } | null;
+  error: { code: string; message: string } | null;
+};
+
+/**
+ * Sends an email via Resend. Logs every attempt to integration_logs.
+ * When RESEND_API_KEY is not set, logs email content to console and returns success (dev fallback).
+ */
+export async function sendEmail({
+  to,
+  subject,
+  react,
+  tags,
+}: SendEmailOptions): Promise<SendEmailResult> {
+  const apiKey = env.RESEND_API_KEY;
+  const from = env.RESEND_FROM_EMAIL ?? "Blueprint <noreply@example.com>";
+  const recipients = Array.isArray(to) ? to : [to];
+
+  // Dev fallback: log to console when no API key
+  if (!apiKey) {
+    console.info("[email] Dev fallback (no RESEND_API_KEY):", {
+      from,
+      to: recipients,
+      subject,
+      component: typeof react.type === "function" ? react.type.name : "Unknown",
+    });
+    return { data: { id: `dev_${Date.now()}` }, error: null };
+  }
+
+  const startTime = Date.now();
+
+  try {
+    // Dynamic import to avoid loading Resend SDK when not configured
+    const { Resend } = await import("resend");
+    const resend = new Resend(apiKey);
+
+    const { data, error } = await resend.emails.send({
+      from,
+      to: recipients,
+      subject,
+      react,
+      tags,
+    });
+
+    const durationMs = Date.now() - startTime;
+
+    if (error) {
+      logError("email", `Resend API error: ${error.message}`, {
+        to: recipients,
+        subject,
+      });
+      reportError(new Error(error.message), {
+        context: "email-send",
+        to: recipients,
+        subject,
+      });
+      logIntegration({
+        service: "resend",
+        direction: "outbound",
+        statusCode: 400,
+        requestSummary: `Send email to ${recipients.join(", ")}: ${subject}`,
+        responseSummary: error.message,
+        durationMs,
+      });
+      return {
+        data: null,
+        error: { code: "EMAIL_001", message: "Email could not be sent. Please try again." },
+      };
+    }
+
+    logIntegration({
+      service: "resend",
+      direction: "outbound",
+      statusCode: 200,
+      requestSummary: `Send email to ${recipients.join(", ")}: ${subject}`,
+      responseSummary: `id=${data?.id ?? "unknown"}`,
+      durationMs,
+    });
+
+    return { data: { id: data?.id ?? "unknown" }, error: null };
+  } catch (err) {
+    const durationMs = Date.now() - startTime;
+
+    logError(
+      "email",
+      `Resend send exception: ${err instanceof Error ? err.message : String(err)}`,
+      {
+        to: recipients,
+        subject,
+      },
+    );
+    reportError(err instanceof Error ? err : new Error(String(err)), {
+      context: "email-send-exception",
+      to: recipients,
+    });
+    logIntegration({
+      service: "resend",
+      direction: "outbound",
+      statusCode: 500,
+      requestSummary: `Send email to ${recipients.join(", ")}: ${subject}`,
+      responseSummary: err instanceof Error ? err.message : String(err),
+      durationMs,
+    });
+
+    return {
+      data: null,
+      error: { code: "EMAIL_002", message: "Email service temporarily unavailable." },
+    };
+  }
+}

@@ -1,0 +1,13 @@
+appId: ${MAESTRO_APP_ID:-com.blueprint.mobile}
+---
+- runFlow: login.yaml
+# Navigate to account and edit name
+- tapOn: "Account"
+- assertVisible: "Account"
+- tapOn: "Full name"
+- clearText
+- inputText: "MaestroTest"
+- tapOn: "Save changes"
+- assertVisible:
+    text: "Saved."
+    timeout: 5000

@@ -1,0 +1,18 @@
+{
+  "name": "@blueprint/types",
+  "version": "0.0.0",
+  "private": true,
+  "peerDependencies": {
+    "@supabase/supabase-js": ">=2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@supabase/supabase-js": { "optional": false }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./database": "./src/database.types.ts",
+    "./auth": "./src/auth.ts",
+    "./dto": "./src/dto-tiers.ts",
+    "./logging": "./src/logging.ts"
+  }
+}

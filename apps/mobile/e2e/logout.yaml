@@ -1,0 +1,10 @@
+appId: ${MAESTRO_APP_ID:-com.blueprint.mobile}
+---
+- runFlow: login.yaml
+# Navigate to account and sign out
+- tapOn: "Account"
+- assertVisible: "Account"
+- tapOn: "Sign out"
+- assertVisible:
+    text: "Welcome back"
+    timeout: 5000

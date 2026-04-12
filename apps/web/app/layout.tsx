@@ -1,0 +1,61 @@
+import type { Metadata } from "next";
+import { Geist } from "next/font/google";
+import { ThemeProvider } from "next-themes";
+import { PostHogProvider } from "@/components/providers/posthog-provider";
+import { QueryProvider } from "@/components/providers/query-provider";
+import { Toaster } from "@/components/ui/sonner";
+import { CookieConsentBanner } from "@/components/cookie-consent-banner";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
+import "./globals.css";
+
+const defaultUrl = process.env.VERCEL_URL
+  ? `https://${process.env.VERCEL_URL}`
+  : "http://localhost:3000";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(defaultUrl),
+  title: { template: "%s | Blueprint", default: "Blueprint" },
+  description: "Pareto boilerplate for Next.js + Supabase apps",
+};
+
+const geistSans = Geist({
+  variable: "--font-sans",
+  display: "swap",
+  subsets: ["latin"],
+});
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en" suppressHydrationWarning className={geistSans.variable}>
+      <body
+        className="bg-background text-foreground font-sans antialiased"
+        suppressHydrationWarning
+      >
+        <a
+          href="#main-content"
+          className="focus:bg-background focus:text-foreground sr-only focus:not-sr-only focus:absolute focus:z-50 focus:p-4"
+        >
+          Skip to content
+        </a>
+        <PostHogProvider>
+          <QueryProvider>
+            <ThemeProvider
+              attribute="class"
+              defaultTheme="system"
+              enableSystem
+              disableTransitionOnChange
+            >
+              <NuqsAdapter>{children}</NuqsAdapter>
+              <CookieConsentBanner />
+              <Toaster richColors closeButton position="top-right" />
+            </ThemeProvider>
+          </QueryProvider>
+        </PostHogProvider>
+      </body>
+    </html>
+  );
+}

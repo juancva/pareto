@@ -1,0 +1,13 @@
+# Login with invalid credentials shows friendly error.
+appId: com.blueprint.mobile
+---
+- launchApp
+- assertVisible: "Welcome back"
+- tapOn: "you@example.com"
+- inputText: "wrong@example.com"
+- tapOn: "Your password"
+- inputText: "wrongpassword"
+- tapOn: "Sign in"
+- assertVisible:
+    text: "The email or password is incorrect."
+    timeout: 5000

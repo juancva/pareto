@@ -7,19 +7,20 @@ Always fetch from database. Always verify webhooks.
 
 ```sql
 -- In RPC: always fetch price from DB, ignore client
-CREATE FUNCTION create_checkout(p_resource_id uuid)
+CREATE FUNCTION create_checkout(p_product_id uuid)
 AS $$
-  SELECT price FROM resources WHERE id = p_resource_id;
+  SELECT price FROM products WHERE id = p_product_id;
   -- Use THIS price, not what the frontend sent
 $$;
 ```
 
 ## Webhook Security
 
-- Verify Stripe signature on every webhook
-- Check timestamp (reject events > 5 min old)
+- Verify Stripe signature on every webhook (`constructEventAsync` includes timestamp tolerance)
+- Do NOT add a separate timestamp check that blocks provider retries. Stripe's signature verification already prevents replay attacks via HMAC + built-in tolerance. A tight timestamp window (e.g., 5 min) blocks Stripe's legitimate retry attempts after transient failures. If you need a timestamp check, use 2+ hours minimum to allow retries.
 - Idempotency key on every mutation
 - If key format changes (bug fix), version the key
+- See also: `serverless-webhook-reliability` for response-first pattern and reconciliation
 
 ## Idempotency (Webhook Dedup)
 

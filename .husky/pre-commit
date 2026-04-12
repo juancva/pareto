@@ -1,0 +1,1 @@
+pnpm --filter @blueprint/web exec lint-staged

@@ -2,6 +2,8 @@
 
 Never log PII, secrets, or account IDs.
 
+> **PostHog/Sentry references are opt-in.** `reportError()` is a no-op when no provider is configured. DB logging (`logError()`) is the always-on baseline. See ADR-0022.
+
 ## Centralized reportError() Pattern
 
 ```ts

@@ -1,0 +1,15 @@
+# Maestro E2E test configuration for Blueprint mobile app
+# Docs: https://maestro.mobile.dev/reference/configuration
+
+appId: com.blueprint.app
+name: Blueprint Mobile
+
+# Default flow settings
+flows:
+  - flows/**/*.yaml
+
+# Environment variables for test flows
+env:
+  APP_URL: "http://127.0.0.1:54321"
+  TEST_EMAIL: "test@example.com"
+  TEST_PASSWORD: "password123"

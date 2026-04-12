@@ -1,0 +1,58 @@
+import { z } from "zod/v4";
+import { PASSWORD_RULES } from "./validate-password";
+
+// z.string().email() is deprecated in Zod v4 but z.email().min(1) shows wrong error for empty input
+export const emailSchema = z
+  .string()
+  .min(1, "Email is required")
+  .email("Please enter a valid email");
+
+export const passwordSchema = z
+  .string()
+  .min(1, "Password is required")
+  .max(128, "Password must be 128 characters or fewer")
+  .refine(
+    (p) => PASSWORD_RULES.every((r) => r.regex.test(p)),
+    "Password does not meet all requirements",
+  );
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, "Password is required"),
+});
+
+export const signUpSchema = z
+  .object({
+    email: emailSchema,
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, "Please confirm your password"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+
+export const updatePasswordSchema = z
+  .object({
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, "Please confirm your password"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+export type LoginValues = z.infer<typeof loginSchema>;
+export type SignUpValues = z.infer<typeof signUpSchema>;
+export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+export type UpdatePasswordValues = z.infer<typeof updatePasswordSchema>;
+
+// Canonical input type aliases (used by mobile and other consumers)
+export type LoginInput = LoginValues;
+export type SignUpInput = SignUpValues;
+export type ForgotPasswordInput = ForgotPasswordValues;
+export type UpdatePasswordInput = UpdatePasswordValues;

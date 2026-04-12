@@ -1,0 +1,151 @@
+// vendor block — pre-existing lint issues, not introduced by this project
+import {
+  ChevronRight,
+  CreditCard,
+  Package,
+  RotateCcw,
+  ShoppingBag,
+  Truck,
+  User,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@blueprint/utils";
+
+interface HelpCategory {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  articles: number;
+}
+
+interface PopularTopic {
+  title: string;
+}
+
+interface Help1Props {
+  title?: string;
+  description?: string;
+  categories?: HelpCategory[];
+  popularTopics?: PopularTopic[];
+  className?: string;
+}
+
+const DEFAULT_CATEGORIES: HelpCategory[] = [
+  {
+    icon: <Package className="size-5" />,
+    title: "Orders",
+    description: "Track, modify, or cancel orders",
+    articles: 12,
+  },
+  {
+    icon: <Truck className="size-5" />,
+    title: "Shipping",
+    description: "Delivery options and tracking",
+    articles: 8,
+  },
+  {
+    icon: <RotateCcw className="size-5" />,
+    title: "Returns & Refunds",
+    description: "Return policy and process",
+    articles: 15,
+  },
+  {
+    icon: <CreditCard className="size-5" />,
+    title: "Payments",
+    description: "Payment methods and issues",
+    articles: 10,
+  },
+  {
+    icon: <User className="size-5" />,
+    title: "Account",
+    description: "Profile, password, and settings",
+    articles: 7,
+  },
+  {
+    icon: <ShoppingBag className="size-5" />,
+    title: "Products",
+    description: "Sizing, care, and availability",
+    articles: 9,
+  },
+];
+
+const DEFAULT_TOPICS: PopularTopic[] = [
+  { title: "Where is my order?" },
+  { title: "How to return an item" },
+  { title: "Forgot my password" },
+  { title: "Payment not going through" },
+  { title: "Size guide" },
+  { title: "Shipping to my country" },
+];
+
+const Help1 = ({
+  title = "Help Center",
+  description = "How can we help you today?",
+  categories = DEFAULT_CATEGORIES,
+  popularTopics = DEFAULT_TOPICS,
+  className,
+}: Help1Props) => {
+  return (
+    <section className={cn("py-32", className)}>
+      <div className="container max-w-4xl">
+        <div className="mb-10 text-center">
+          <h1 className="mb-4 text-4xl font-medium tracking-tight md:text-5xl">{title}</h1>
+          <p className="text-muted-foreground">{description}</p>
+        </div>
+
+        <div className="mb-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {categories.map((category, index) => (
+            <Card
+              key={index}
+              className="group hover:bg-muted/50 cursor-pointer gap-0 p-0 transition-colors"
+            >
+              <CardContent className="p-4">
+                <div className="flex items-start gap-3">
+                  <div className="text-muted-foreground shrink-0">{category.icon}</div>
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-medium">{category.title}</h3>
+                      <ChevronRight className="text-muted-foreground size-4 transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                    <p className="text-muted-foreground mt-1 text-sm">{category.description}</p>
+                    <p className="text-muted-foreground mt-1.5 text-xs">
+                      {category.articles} articles
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        <div className="bg-muted/50 rounded-xl p-6">
+          <h2 className="mb-3 text-lg font-medium">Popular Topics</h2>
+          <div className="-mx-2 grid sm:grid-cols-2 lg:grid-cols-3">
+            {popularTopics.map((topic, index) => (
+              <div
+                key={index}
+                className="hover:bg-background flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors"
+              >
+                <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                {topic.title}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-10 text-center">
+          <p className="text-muted-foreground text-sm">
+            Can&apos;t find what you&apos;re looking for?
+          </p>
+          <Button type="button" className="mt-3">
+            Contact Support
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export { Help1 };

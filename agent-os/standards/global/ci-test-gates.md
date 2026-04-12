@@ -7,8 +7,8 @@ No untested code in production.
 | Gate | When it runs | What must pass | Blocks |
 |------|-------------|----------------|--------|
 | **Pre-commit** | Before committing | Lint + TypeScript | Local commit |
-| **PR** | On PR creation/update | Unit + Integration tests | PR merge |
-| **Staging** | After merge to `dev` | Unit + Integration + E2E | Production deploy |
+| **Pre-merge** | Before merge to `dev` | Lint + TypeScript + Unit + Integration + `/full-review` + `/deslop` | Merge to dev |
+| **Staging** | After merge to `dev` | E2E + visual regression | Production deploy |
 | **Pre-production** | Before merge to `main` | Full suite + visual regression | Production release |
 
 ## Test Priority Scripts

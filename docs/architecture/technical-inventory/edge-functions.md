@@ -6,20 +6,36 @@ DEPENDENCIES:
 TECH:
   - supabase
   - nextjs
-STATUS: not-implemented
+STATUS: active
 ---
 
 # Edge Functions Inventory
 
-No Edge Functions exist yet.
+## Edge Functions (Shipped)
 
-## What to Document
+| Function     | Description                                                                                                                                          | Trigger   | Auth Type                                  | File                             |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------ | -------------------------------- |
+| `send-email` | Sends transactional emails via Resend; accepts `{ to, subject, react_template, props }` JSON body; logs delivery to `email_logs` via `log_email` RPC | HTTP POST | Service role JWT (called server-side only) | `supabase/functions/send-email/` |
+| `send-push`  | Sends push notifications to one or more users via Expo Push API. Payload `{ user_ids, title, body?, type? }`. Inserts `notifications` rows first (audit-first), fetches `push_tokens` via RPC, batches in chunks of 100. Handles `DeviceNotRegistered` by calling `delete_stale_push_tokens`. `timingSafeEqual` auth on Authorization header. 10s `AbortController` timeout per batch. | HTTP POST | Service role only (`timingSafeEqual` header check rejects user JWTs) | `supabase/functions/send-push/` |
 
-For each Edge Function, add a row to this table:
+## Edge Function Shared Utilities (`supabase/functions/_shared/`)
 
-| Function | Description | Trigger | Auth Type | File |
-|----------|-------------|---------|-----------|------|
-| _example_ | _One-line what it does_ | _HTTP/cron/webhook_ | _JWT/API key/signature/none_ | _supabase/functions/name/_ |
+Shared Deno modules available to all Edge Functions via import. Not deployed as standalone functions.
+
+| Module                    | File                                       | Description                                                                                                                                                                                                 |
+| ------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `logger`                  | `supabase/functions/_shared/logger.ts`     | Structured JSON logger for Deno Edge Functions. Exports `log(level, message, context?)` and level-specific helpers (`logInfo`, `logWarn`, `logError`). Outputs JSON to stdout for Supabase log aggregation. |
+| `rateLimitKeyFromRequest` | `supabase/functions/_shared/rate-limit.ts` | Extracts a rate-limit key from a Deno `Request` (e.g. IP from `x-forwarded-for`). Used by the in-memory rate limiter.                                                                                       |
+| `InMemoryRateLimiter`     | `supabase/functions/_shared/rate-limit.ts` | Token-bucket in-memory rate limiter for Deno Edge Functions. Accepts `{ maxRequests, windowMs }`. Warns that state resets on cold starts; suitable for soft limits, not strict enforcement.                 |
+
+## Client Invoker (`lib/supabase/edge.ts`)
+
+Typed wrapper for calling Edge Functions from the Next.js app server.
+
+| Export               | File                   | Description                                                                                                                                                                                           |
+| -------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invokeEdgeFunction` | `lib/supabase/edge.ts` | Generic typed wrapper around `supabase.functions.invoke()`. Accepts `(name, body?, options?)` and returns `{ data: T, error: null } \| { data: null, error: EdgeFunctionError }`. Uses RORO envelope. |
+| `EdgeFunctionError`  | `lib/supabase/edge.ts` | Custom error class with `status` (HTTP status), `code` (string), and `message`. Thrown/returned when the Edge Function returns a non-2xx response or the Supabase client reports an invocation error. |
 
 ## Related Standards
 

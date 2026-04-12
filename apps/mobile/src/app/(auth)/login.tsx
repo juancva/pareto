@@ -1,0 +1,185 @@
+/**
+ * Login screen (Blueprint mobile).
+ *
+ * Parity with web: email/password flow via supabase.auth.signInWithPassword.
+ * Uses @blueprint/validators loginSchema for client-side validation.
+ * Never uses @supabase/ssr or next/headers (mobile-auth-pattern rule).
+ */
+import { createClient } from "@blueprint/db";
+import { loginSchema, type LoginInput } from "@blueprint/validators";
+import { Link, useRouter } from "expo-router";
+import React, { useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { FormError } from "@/components/forms/form-error";
+import { FormField } from "@/components/forms/form-field";
+import { FormInput } from "@/components/forms/form-input";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
+import { friendlyAuthError } from "@/lib/auth/error-messages";
+import { signInWithOAuth, type OAuthProvider } from "@/lib/auth/oauth";
+import { reportError, trackEvent } from "@/lib/observability";
+
+const supabase = createClient();
+
+type FieldErrors = Partial<Record<keyof LoginInput, string>>;
+
+export default function LoginScreen() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isPending, setIsPending] = useState(false);
+  const [oauthPending, setOauthPending] = useState<OAuthProvider | null>(null);
+
+  const handleOAuth = async (provider: OAuthProvider) => {
+    setFormError(null);
+    setOauthPending(provider);
+    const result = await signInWithOAuth(provider);
+    setOauthPending(null);
+    if (result.ok) {
+      router.replace("/(app)");
+    } else if (!result.cancelled) {
+      setFormError(friendlyAuthError(result.error));
+    }
+  };
+
+  const handleSubmit = async () => {
+    setFormError(null);
+    const parsed = loginSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      const errors: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as keyof LoginInput | undefined;
+        if (key && !errors[key]) errors[key] = issue.message;
+      }
+      setFieldErrors(errors);
+      return;
+    }
+    setFieldErrors({});
+    setIsPending(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword(parsed.data);
+      if (error) {
+        setFormError(friendlyAuthError(error.message));
+        reportError(error, { scope: "login" });
+        return;
+      }
+      trackEvent("auth_login_success");
+      router.replace("/(app)");
+    } catch (err) {
+      setFormError("Something went wrong. Please try again.");
+      reportError(err, { scope: "login" });
+    } finally {
+      setIsPending(false);
+    }
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-background">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        className="flex-1"
+      >
+        <View className="flex-1 justify-center px-6">
+          <View className="flex flex-col gap-6">
+            <View className="flex flex-col gap-2">
+              <Text className="text-2xl font-bold text-foreground">Welcome back</Text>
+              <Text className="text-muted-foreground">Sign in to your Blueprint account</Text>
+            </View>
+
+            <View className="flex flex-col gap-4">
+              <FormField label="Email">
+                <FormInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="you@example.com"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  textContentType="emailAddress"
+                  editable={!isPending}
+                  invalid={!!fieldErrors.email}
+                  returnKeyType="next"
+                />
+                <FormError message={fieldErrors.email} />
+              </FormField>
+
+              <FormField label="Password">
+                <FormInput
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Your password"
+                  secureTextEntry
+                  autoComplete="password"
+                  textContentType="password"
+                  editable={!isPending}
+                  invalid={!!fieldErrors.password}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSubmit}
+                />
+                <FormError message={fieldErrors.password} />
+              </FormField>
+
+              <FormError message={formError} />
+
+              <Button onPress={handleSubmit} disabled={isPending || !!oauthPending}>
+                {isPending ? (
+                  <ActivityIndicator className="text-primary-foreground" />
+                ) : (
+                  <Text className="text-primary-foreground">Sign in</Text>
+                )}
+              </Button>
+            </View>
+
+            <View className="flex flex-col gap-3">
+              <View className="flex flex-row items-center gap-3">
+                <View className="h-px flex-1 bg-border" />
+                <Text className="text-xs text-muted-foreground">OR</Text>
+                <View className="h-px flex-1 bg-border" />
+              </View>
+
+              <Button
+                variant="outline"
+                onPress={() => handleOAuth("apple")}
+                disabled={isPending || !!oauthPending}
+              >
+                {oauthPending === "apple" ? (
+                  <ActivityIndicator className="text-primary-foreground" />
+                ) : (
+                  <Text>Continue with Apple</Text>
+                )}
+              </Button>
+
+              <Button
+                variant="outline"
+                onPress={() => handleOAuth("github")}
+                disabled={isPending || !!oauthPending}
+              >
+                {oauthPending === "github" ? (
+                  <ActivityIndicator className="text-primary-foreground" />
+                ) : (
+                  <Text>Continue with GitHub</Text>
+                )}
+              </Button>
+            </View>
+
+            <View className="flex flex-col gap-2">
+              <Link href="/(auth)/forgot-password">
+                <Text className="text-sm text-primary">Forgot your password?</Text>
+              </Link>
+              <Link href="/(auth)/sign-up">
+                <Text className="text-sm text-muted-foreground">
+                  Don&apos;t have an account?{" "}
+                  <Text className="text-primary">Sign up</Text>
+                </Text>
+              </Link>
+            </View>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

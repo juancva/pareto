@@ -1,0 +1,162 @@
+# Fork Guide: Creating a New Project from Blueprint
+
+How to create a new project using this blueprint as a starting point.
+
+## Quick Start (automated)
+
+```bash
+cd ~/code/blueprint
+./scripts/create-project.sh <project-name>
+```
+
+This single command handles everything: copy, cleanup, migration squash, git init, and GitHub repo creation.
+
+**Flags:**
+
+- `--no-github`: skip GitHub repo creation (local only)
+- `--no-squash`: keep all migrations as-is (don't squash to 3)
+
+## Pre-requisites
+
+| Tool           | Check command        | Install                              |
+| -------------- | -------------------- | ------------------------------------ |
+| Docker Desktop | `docker info`        | docker.com                           |
+| Supabase CLI   | `supabase --version` | `brew install supabase/tap/supabase` |
+| GitHub CLI     | `gh auth status`     | `brew install gh`                    |
+| pnpm           | `pnpm --version`     | `npm install -g pnpm`                |
+| jq (optional)  | `jq --version`       | `brew install jq`                    |
+| stripe-cli (optional) | `stripe --version` | `brew install stripe/stripe-cli/stripe` |
+| cloudflared (optional) | `cloudflared --version` | `brew install cloudflared` |
+
+## What the Script Does
+
+1. **Copies blueprint** using rsync with exclusions from `.templateignore`
+2. **Cleans blueprint-specific files** (dogfood-output, MEMORY.md)
+3. **Updates project identity** (package.json name, supabase config.toml project_id)
+4. **Squashes migrations** (57 iterative files into 3 clean domain-organized files)
+5. **Initializes git** with a clean commit on main
+6. **Creates GitHub repo** (private) and pushes main + dev branches
+
+## After the Script: Customize
+
+### Must customize (Phase B)
+
+| File                             | What to change                                            |
+| -------------------------------- | --------------------------------------------------------- |
+| `CLAUDE.md`                                  | Fill in `<FILL_IN>` placeholders (project purpose, routes, PM tool). Auto-generated from template by the script. |
+| `package.json`                               | Description (name already set by script)                               |
+| `supabase/config.toml`                       | Verify project_id (already set by script)                              |
+
+### Do NOT modify
+
+| Path                    | Why                                              |
+| ----------------------- | ------------------------------------------------ |
+| `components/ui/`        | shadcn/ui primitives (read-only by convention)   |
+| `docs/decisions/`       | Architecture Decision Records (50 template-relevant ADRs included) |
+
+### Typical customization phases
+
+| Phase | What                                               | Session |
+| ----- | -------------------------------------------------- | ------- |
+| B     | Project identity (CLAUDE.md placeholders)           | 1       |
+| C     | Email provider (Resend SMTP for auth emails)       | 1       |
+| D     | Domain schema (your project's tables + RLS + seed) | 1-2     |
+| E     | Hosting (Supabase remote + Vercel + domain + DNS)  | 1       |
+
+#### Phase C: Email provider setup
+
+Blueprint ships with Resend SMTP pre-configured in `supabase/config.toml`. Auth emails (signup confirmation, password reset, magic link) go through this SMTP by default.
+
+**If keeping Resend (recommended):**
+
+1. Run `/resend-setup` — asks for your domain and Resend API key, adds `mail.<domain>` via the Resend API, configures DNS records automatically (Vercel CLI) or shows a table for manual entry, and verifies the domain.
+2. Add to `.env.local`:
+   ```
+   RESEND_API_KEY=re_xxxxxxxxxxxx
+   ```
+3. Update `supabase/config.toml` `[auth.email.smtp]`: set `admin_email` and `sender_name` for your project.
+4. Update `CLAUDE.md` and `agent-os/product/tech-stack.md` to reflect your domain.
+
+**If switching providers (Postmark, SendGrid, etc.):**
+
+1. Replace `[auth.email.smtp]` in `supabase/config.toml` with your provider's SMTP credentials.
+2. Add the provider's API key or SMTP password to `.env.local`.
+3. Update `CLAUDE.md` `## PM Tool` and `tech-stack.md` to name your provider.
+4. In Supabase Dashboard (prod): Settings > Authentication > SMTP Settings — configure same values.
+
+Full SOP: `docs/operations-sop/email-resend-setup.md`.
+
+#### Phase D+: Webhook Dev Tools
+
+If your project will receive webhooks (payments, notifications, email events, RevenueCat), install dev tools for local testing:
+
+- **Stripe:** `stripe-cli` handles HMAC automatically. Use instead of a tunnel.
+- **Everything else:** `cloudflared tunnel --url http://localhost:PORT` generates a public HTTPS URL.
+
+Run `/local-tunnel` for guided per-service setup. Full setup: `docs/operations-sop/machine-setup.md` section 6.
+
+## Post-Setup Verification
+
+After running the script, verify everything works:
+
+```bash
+cd ~/code/<project-name>
+pnpm install
+supabase start
+cp apps/web/.env.example apps/web/.env.local
+# paste API URL + anon + service_role from `pnpm supabase:status` into apps/web/.env.local
+supabase db reset        # applies 3 squashed migrations + seed
+npx tsc --noEmit         # TypeScript compiles
+pnpm lint                # ESLint clean
+pnpm vitest run          # tests pass
+pnpm dev                 # app runs on localhost:3000
+```
+
+Optional mobile: `cp apps/mobile/.env.example apps/mobile/.env.local` with the same Supabase URL and anon key.
+
+**Check in browser:**
+
+- Landing page loads at localhost:3000
+- Login page at /login
+- Supabase Studio at localhost:54323 shows all tables
+
+## Manual Fork (if script fails)
+
+If the script doesn't work for your setup, here are the manual steps:
+
+```bash
+# 1. Copy with exclusions
+rsync -a --exclude-from=.templateignore ~/code/blueprint/ ~/code/<project-name>/
+
+# 2. Clean blueprint content
+cd ~/code/<project-name>
+rm -rf dogfood-output
+: > MEMORY.md
+
+# 3. Update identity
+# Edit package.json name, supabase/config.toml project_id
+
+# 4. Squash migrations (optional, see script source for details)
+# Or use --no-squash to keep all 57 migrations
+
+# 5. Init git
+git init -b main
+git add .
+git commit -m "chore: initial setup from blueprint"
+
+# 6. GitHub (optional)
+gh repo create <project-name> --private --source=. --push
+git checkout -b dev
+git push -u origin dev
+```
+
+## .templateignore
+
+The `.templateignore` file in the blueprint root lists paths excluded during fork. Edit it when you add new blueprint-specific content that shouldn't leak into forks.
+
+Current exclusions:
+
+- `.git`, `node_modules`, `.next`, `.turbo` (build/cache)
+- `.env.local` (secrets)
+- `.claude/settings.local.json`, `.claude/agent-memory`, `.claude/worktrees` (machine-specific)
+- `dogfood-output`, `MEMORY.md`, `AGENTS.md` (blueprint-specific content)

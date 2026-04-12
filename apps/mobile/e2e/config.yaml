@@ -1,0 +1,9 @@
+# Maestro E2E config for Blueprint mobile.
+# Env vars injected via CI secrets or local .env:
+#   MAESTRO_TEST_EMAIL    (default: admin@test.com)
+#   MAESTRO_TEST_PASSWORD (default: testpass123)
+#
+# Install: curl -Ls "https://get.maestro.mobile.dev" | bash
+# Run: maestro test apps/mobile/e2e/login.yaml
+
+appId: com.blueprint.mobile

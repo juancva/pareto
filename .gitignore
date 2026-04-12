@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+**/node_modules
 /.pnp
 .pnp.*
 .yarn/*
@@ -10,11 +10,14 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
+# QA / testing ephemeral output
 /coverage
+/dogfood-output
+/visual-qa-pagination
 
 # next.js
 /.next/
+**/.next/
 /out/
 
 # production
@@ -33,6 +36,12 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*.local
 .env
+.env.development
+.env.staging
+.env.production
+
+# skills.sh (agent skill installs)
+.agents/
 
 # vercel
 .vercel
@@ -43,10 +52,59 @@ next-env.d.ts
 
 # MCP config (contains API keys)
 .mcp.json
+.mcp.*.json
+
+# Crypto keys
+*.key
+*.p12
+*.pfx
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+id_ecdsa
+id_ecdsa.*
+
+# Cloud credentials
+credentials.json
+*service-account*.json
+*-firebase-adminsdk*.json
+google-services.json
+GoogleService-Info.plist
+
+# Terraform
+*.tfstate
+*.tfstate.backup
+*.tfvars
+*.auto.tfvars
+.terraform/
+
+# Docker local overrides
+docker-compose.override.yml
 
 # Hookify local rules (project-specific, not for sharing)
 .claude/hookify.*.local.md
 
+# Claude Code project overrides (permissions, local flags; not for forks)
+.claude/settings.local.json
+
 # Supabase local dev
 supabase/.branches
 supabase/.temp
+.plan-lock
+
+trees/
+.claude/worktrees/
+.turbo/
+
+# Expo export artifacts
+apps/mobile/dist/
+
+# Expo local cache
+.expo/
+
+# Plan status (local SSoT, PM tools are projections)
+plan-status.yml
+
+# Visual QA baselines (local machine state)
+docs/qa/screenshots/mobile-baseline/

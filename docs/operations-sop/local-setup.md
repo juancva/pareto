@@ -18,29 +18,41 @@ TECH:
 
 ## Environment Variables
 
-Create `.env.local` with:
+**Monorepo:** the Next.js app lives under `apps/web/`. Create **`apps/web/.env.local`** (Next only loads env files from that directory unless you change `envDir`). For a minimal local template, copy from the repo root:
+
+```bash
+cp apps/web/.env.example apps/web/.env.local
+```
+
+Then set:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=[your-supabase-project-url]
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=[your-supabase-publishable-or-anon-key]
 ```
 
-Both values are in [Supabase Dashboard > Project Settings > API](https://supabase.com/dashboard/project/_?showConnect=true).
+Hosted values: [Supabase Dashboard > Project Settings > API](https://supabase.com/dashboard/project/_?showConnect=true). Local values: output of `pnpm supabase:status`.
+
+**Expo:** use `apps/mobile/.env.local` from `apps/mobile/.env.example`, or run **`pnpm sync-env:mobile`** after `apps/web/.env.local` exists (copies `NEXT_PUBLIC_SUPABASE_*` into `EXPO_PUBLIC_*`). See `docs/database/supabase-foundation.md` (Environment Strategy) for dashboard naming (`EXPO_PUBLIC_SUPABASE_KEY` vs this template’s `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
+
+**Physical device:** `127.0.0.1:54321` is fine for simulators on the same computer. For a **real phone**, use your dev machine’s **LAN IP** for the Supabase API URL in both web and mobile env files, or point both apps at a hosted Supabase project. See `docs/database/supabase-foundation.md` §12.
 
 Note: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the new name for the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Both work during the transition period. See `agent-os/standards/supabase/env-variables.md`.
 
+Root `.env.example` lists all optional variables (PostHog, Resend, OAuth, and so on) across apps.
+
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| `pnpm install` | Install dependencies |
-| `pnpm dev` | Start dev server (port 3000) |
-| `pnpm build` | Production build |
-| `pnpm lint` | Run ESLint |
+| Command        | Description                  |
+| -------------- | ---------------------------- |
+| `pnpm install` | Install dependencies         |
+| `pnpm dev`     | Start dev server (port 3000) |
+| `pnpm build`   | Production build             |
+| `pnpm lint`    | Run ESLint                   |
 
 ## shadcn/ui
 
-Configured via `components.json` (New York style, RSC enabled). Install new components:
+Configured via `components.json` (radix-vega preset, OKLCH, RSC enabled). Install new components:
 
 ```bash
 npx shadcn@latest add <component-name>
@@ -60,14 +72,15 @@ Do NOT create a `middleware.ts` file -- it would conflict with `proxy.ts`.
 # 1. Start local Supabase (requires Docker)
 pnpm supabase:start
 
-# 2. Copy local env template and fill in keys from the output above
-cp .env.local.example .env.local
+# 2. Copy env template into the web app and fill keys from `pnpm supabase:status`
+cp apps/web/.env.example apps/web/.env.local
 
 # 3. Start Next.js dev server
 pnpm dev
 ```
 
 Local services:
+
 - **API:** http://127.0.0.1:54321
 - **Studio:** http://127.0.0.1:54323
 - **Inbucket (email):** http://127.0.0.1:54324
@@ -101,58 +114,66 @@ pnpm supabase:gen:types
 ```
 
 **Migration rules:**
+
 - Every migration must include both UP (create) and DOWN (rollback) sections as SQL comments
 - Migrations are additive by default -- `DROP`, `DELETE`, `ALTER COLUMN TYPE` require explicit authorization
 - Always run `pnpm supabase:gen:types` after schema changes to keep `types/database.types.ts` in sync
 - Test migrations locally with `pnpm supabase:reset` before pushing to remote
 
-### Test Users (local dev)
+### Test Users (auto-seeded)
 
-Create via Supabase Studio (http://127.0.0.1:54323) > Authentication > Users:
+`supabase db reset` automatically seeds 3 test users via `supabase/seed.sql`:
 
-| Email | Password | Role |
-|-------|----------|------|
-| admin@test.com | Password123! | admin |
-| member@test.com | Password123! | member |
-| viewer@test.com | Password123! | viewer |
+| Email           | Password     | app_role | org_role | Organization |
+| --------------- | ------------ | -------- | -------- | ------------ |
+| admin@test.com  | Password123! | admin    | owner    | Northwind    |
+| owner@test.com  | Password123! | standard | owner    | Acme         |
+| member@test.com | Password123! | standard | member   | Northwind    |
 
-Roles are assigned after Phase 1 core tables migration creates the `roles` and `user_roles` tables.
+No manual setup needed. Data persists across `supabase stop` / `supabase start` cycles (volumes are preserved). Only `supabase db reset` recreates from scratch.
 
 ## Branch Strategy
 
-Three-level hierarchy: `main` ← `dev` ← `feature/*`
+Three-level hierarchy: `main` ← `dev` ← `feat/*`
 
 ```
-feature/p1-01-core-tables ──PR──▶ dev ──PR──▶ main (production)
+main (ultra-clean, forkable)  ←── squash ──  dev (functional features)  ←── merge ──  feat/*
 ```
 
-| Branch | Purpose | Rules |
-|--------|---------|-------|
-| `main` | Production | Protected. Only merged from `dev` via PR. Never commit directly. |
-| `dev` | Integration / staging | Always deployable. Feature branches merge here first. |
-| `feature/*` | Active development | One branch per plan task. Deleted after merge. |
+| Branch   | Purpose               | Rules                                                                          |
+| -------- | --------------------- | ------------------------------------------------------------------------------ |
+| `main`   | Forkable boilerplate  | Never commit directly. Only receives squash merges from `dev`.                 |
+| `dev`    | Integration / staging | Receives functional features via merge from `feat/*` after quality gates pass. |
+| `feat/*` | Active development    | One branch per plan task or feature. Free commits.                             |
 
 **Naming convention:**
+
 ```bash
-feature/p0-01-supabase-local
-feature/p1-01-core-tables
+feat/schema-foundation
+feat/testing-logging-routes
 fix/login-redirect-loop
 chore/update-dependencies
 ```
 
-**PR rules:**
-- `feature/*` → `dev`: squash merge (one clean commit per task)
-- `dev` → `main`: merge commit (preserves dev history)
-- PRs to `main` require passing CI (tests + lint + build)
+**Merge rules:**
+
+- `feat/*` → `dev`: `git merge` (preserves commit history in dev) — **only after quality gates:**
+  1. `npx tsc --noEmit && pnpm lint` — 0 errores
+  2. `/deslop` — remover slop de AI
+  3. `/full-review` — debe pasar (critical/should-fix resueltos)
+  4. QA manual si hay cambios UI (`/visual-qa` o `claude --chrome`)
+  5. Solo entonces: `git checkout dev && git merge feat/X`
+- `dev` → `main`: `git merge --squash` + `supabase migration squash` (clean milestone)
+- See `scripts/squash-to-main.sh` for the automated workflow
 
 **Creating a new feature branch:**
+
 ```bash
 git checkout dev
-git pull origin dev
-git checkout -b feature/pN-NN-description
+git checkout -b feat/my-feature
 ```
 
-See `agent-os/standards/global/git-workflow.md` for commit format and PR template.
+See CLAUDE.md "Development Workflow" section for full details.
 
 ## Related Standards
 

@@ -10,8 +10,10 @@ useEffect is for side effects. Not for state sync, not for derived values, not f
 // ✅ These are side effects — useEffect is correct:
 useEffect(() => {
   // Subscriptions (Supabase Realtime, WebSocket)
-  const channel = supabase.channel('updates').subscribe();
-  return () => { supabase.removeChannel(channel); };
+  const channel = supabase.channel("updates").subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }, []);
 
 // DOM manipulation outside React
@@ -43,13 +45,15 @@ useEffect(() => {
 
 // ❌ Transforming data for display
 useEffect(() => {
-  setFilteredList(items.filter(i => i.active));
+  setFilteredList(items.filter((i) => i.active));
 }, [items]);
 // ✅ Fix: const filteredList = items.filter(i => i.active);
 
 // ❌ Responding to events (use event handler instead)
 useEffect(() => {
-  if (submitted) { sendForm(data); }
+  if (submitted) {
+    sendForm(data);
+  }
 }, [submitted]);
 // ✅ Fix: const handleSubmit = () => { sendForm(data); };
 
@@ -84,13 +88,15 @@ Need to run code when something changes?
 ```tsx
 // ❌ BAD — resource leak
 useEffect(() => {
-  const channel = supabase.channel('room').subscribe();
+  const channel = supabase.channel("room").subscribe();
 }, []);
 
 // ✅ GOOD — cleanup on unmount
 useEffect(() => {
-  const channel = supabase.channel('room').subscribe();
-  return () => { supabase.removeChannel(channel); };
+  const channel = supabase.channel("room").subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }, []);
 
 // ❌ BAD — Radix portal leak (causes removeChild errors)
@@ -101,7 +107,9 @@ useEffect(() => {
 
 // ✅ GOOD — close portal on unmount
 useEffect(() => {
-  return () => { setSheetOpen(false); };
+  return () => {
+    setSheetOpen(false);
+  };
 }, []);
 ```
 
@@ -127,15 +135,38 @@ useEffect(() => {
 // ✅ ALSO GOOD — use functional updater to avoid dep
 useEffect(() => {
   const interval = setInterval(() => {
-    setCount(prev => prev + 1); // No count dependency needed
+    setCount((prev) => prev + 1); // No count dependency needed
   }, 1000);
   return () => clearInterval(interval);
 }, []);
 ```
 
 **Avoid:**
+
 - `// eslint-disable-next-line react-hooks/exhaustive-deps` — fix the dependency first. If suppression is necessary, document WHY (e.g., intentional stale closure for performance)
 - Empty `[]` when you use variables from outside — stale closure bug
+
+## Syncing external state into a controlled input
+
+When a controlled input needs to sync its value from an external source (URL state, parent prop), the `useEffect([externalValue])` that calls `setValue(externalValue)` MUST be guarded by a focus check. Without the guard, external state changes (e.g., URL cleared by a debounce effect) overwrite the user's in-progress text:
+
+```tsx
+const inputRef = useRef<HTMLInputElement>(null);
+
+// BAD: clears active input when URL changes
+useEffect(() => {
+  setValue(externalValue);
+}, [externalValue]);
+
+// GOOD: only syncs when the user is NOT actively typing
+useEffect(() => {
+  if (document.activeElement !== inputRef.current) {
+    setValue(externalValue);
+  }
+}, [externalValue]);
+```
+
+This is a valid use of useEffect (syncing from an external system) but requires the DOM check to avoid fighting the user's own input.
 
 ## Rules
 

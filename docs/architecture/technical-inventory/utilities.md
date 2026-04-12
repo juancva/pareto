@@ -12,42 +12,237 @@ TECH:
 
 ## Supabase Clients
 
-Three client variants for different execution contexts. See `agent-os/standards/supabase/client-selection.md`.
+Six client variants for different execution contexts. See `agent-os/standards/supabase/client-selection.md`.
 
-| Client | File | When to Use |
-|--------|------|-------------|
-| Browser | `lib/supabase/client.ts` | `"use client"` components. Uses `createBrowserClient()` from `@supabase/ssr`. |
-| Server | `lib/supabase/server.ts` | Server Components, Route Handlers, Server Actions. Uses `createServerClient()` with `cookies()`. Always create a new instance per function call (Fluid compute requirement). |
-| Proxy | `lib/supabase/proxy.ts` | Called by `proxy.ts` middleware only. Handles session refresh via `getClaims()` and auth gate redirect. Uses `createServerClient()` with request/response cookie bridging. |
+| Client  | File                      | When to Use                                                                                                                                                                                            |
+| ------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Browser | `lib/supabase/client.ts`  | `"use client"` components. Uses `createBrowserClient()` from `@supabase/ssr`.                                                                                                                          |
+| Server  | `lib/supabase/server.ts`  | Server Components, Route Handlers, Server Actions. Uses `createServerClient()` with `cookies()`. Always create a new instance per function call (Fluid compute requirement).                           |
+| Proxy   | `lib/supabase/proxy.ts`   | Called by `proxy.ts` middleware only. Handles session refresh via `getClaims()`, auth gate redirect (preserves `returnUrl` query param), and cookie bridging.                                          |
+| Service | `lib/supabase/service.ts` | Server-only. Uses `SUPABASE_SERVICE_ROLE_KEY` — bypasses RLS. Exclusively for logging RPCs and future admin tasks. Never expose to browser or client components.                                       |
+| Anon    | `lib/supabase/anon.ts`    | Cache-safe server client for `unstable_cache` and `'use cache'` scopes. Built with the publishable key and a no-op cookie adapter. Use when cookies cannot be accessed (e.g., `getPublicAppSettings`). |
+
+## Environment & Config
+
+| Export                       | File         | Description                                                                                                                                                                                                                                                   |
+| ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env` (validated env object) | `lib/env.ts` | t3-env schema for all env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_OBSERVABILITY_ENABLED`, server keys). Throws at startup if required vars are missing. |
+
+## Shared utils package (`packages/utils/src/`)
+
+| Export | File | Description |
+| ------ | ---- | ----------- |
+| `formatDateLong` | `packages/utils/src/format-date.ts` | Long month date string (e.g. "January 5, 2026") via `Intl`, `en-US`. |
+| `formatRelativeTime` | `packages/utils/src/format-updated-at.ts` | Relative phrase (e.g. "2 hours ago") via `Intl.RelativeTimeFormat`, `en-US`. |
+| `formatUpdatedAtPhrase` | `packages/utils/src/format-updated-at.ts` | Full "Last updated …" sentence for `layout: "admin"` \| `"public"`; supports optional editor name, absolute/relative/auto, and `dateLong` preset for public legal pages. |
+
+## Monorepo DX scripts (repo root)
+
+| Entry point | File | Description |
+| ----------- | ---- | ----------- |
+| `pnpm sync-env:mobile` | `scripts/sync-mobile-env.mjs` | Reads `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from `apps/web/.env.local` and writes `apps/mobile/.env.local` with `EXPO_PUBLIC_*` equivalents. Run after rotating web keys. ADR-0061. |
+
+## Routes (pathname SSoT)
+
+| Export                                                       | File            | Description                                                                                                                                                                                                                          |
+| ------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ADMIN_ROUTES`, `PORTAL_ROUTES`, `ADMIN_BREADCRUMB_SEGMENTS` | `lib/routes.ts` | Canonical `/admin/*` and `/portal/dashboard` path strings; breadcrumb segment keys derived from paths. Used by sidebar, `next.config` redirects, `SiteHeader`, `DEFAULT_AUTHENTICATED_ROUTE`. Standard: `global/naming-conventions`. |
 
 ## General Utilities
 
-| Function | File | Description |
-|----------|------|-------------|
-| `cn(...inputs)` | `lib/utils.ts` | Merges CSS class names via `clsx` + `tailwind-merge`. Use for conditional Tailwind classes. |
-| `hasEnvVars` | `lib/utils.ts` | Boolean check for `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Tutorial utility -- can be removed when env is always configured. |
+| Function                                                                                | File                                 | Description                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cn(...inputs)`                                                                         | `lib/utils.ts`                       | Merges CSS class names via `clsx` + `tailwind-merge`. Use for conditional Tailwind classes.                                                                                                                                                                                                                                                     |
+| `getOffsetPaginationItems(pageIndex, pageCount, siblingCount?)`                         | `lib/data-table/pagination-pages.ts` | Returns ordered `number \| "ellipsis"` items for offset pagination UI. Includes first page always; last page conditionally suppressed when active page is far from end (`pagesAfterNeighborhood > siblingCount + 2`), producing compact rails like `1 … 7 8 9`. Used by `DataTablePagination` and **`CursorPagination`** (virtual `pageCount`). |
+| `getCursorVirtualPageCount(pageIndex, hasMore)`                                         | `lib/data-table/pagination-pages.ts` | Virtual page count for cursor rail: known pages plus one placeholder when `hasMore`. Used by **`CursorPagination`**.                                                                                                                                                                                                                            |
+| `canActivateCursorPageIndex(target, pageIndex, hasPrevious, hasNext, goToFirstEnabled)` | `lib/data-table/pagination-pages.ts` | Pure helper: which numbered rail indices are one-click reachable (current, ±1, optional page 0 when go-to-first wired). Used by **`CursorPagination`**.                                                                                                                                                                                         |
+| `PASSWORD_RULES`                                                                        | `lib/auth/validate-password.ts`      | Exported `const` array of 4 password rules (min 8 chars, uppercase, lowercase, digit) with `label` + `regex`. SSoT for both validation logic and the visual strength indicator in `PasswordForm`.                                                                                                                                               |
+| `validatePassword(password)`                                                            | `lib/auth/validate-password.ts`      | Returns a user-facing error string if the password fails policy (min 8 chars, uppercase, lowercase, digit), or `null` if valid. Used in sign-up and update-password forms.                                                                                                                                                                      |
+| `validateRedirectUrl(url)`                                                              | `lib/auth/redirect.ts`               | Validates a redirect URL against an allowlist using URL parser (not string match). Returns the URL if safe, or `DEFAULT_AUTHENTICATED_ROUTE` (`"/portal"`) as fallback. Prevents open redirect attacks. Used by proxy and auth forms for `return-url` param.                                                                                    |
+| `DEFAULT_AUTHENTICATED_ROUTE`                                                           | `lib/auth/redirect.ts`               | Exported constant (`"/portal"`). SSoT for the default post-login destination. Import from here — never hardcode `"/portal"` in auth flows.                                                                                                                                                                                                      |
+| `performLogout()`                                                                       | `lib/auth/logout.ts`                 | Signs out user via Supabase browser client. Used by `LogoutButton` and `/logout` page.                                                                                                                                                                                                                                                          |
+| `passwordSchema` / `signUpPasswordSchema` / `updatePasswordSchema`                      | `lib/auth/password-schemas.ts`       | Shared Zod v4 schemas for auth form password fields. `passwordSchema` = single field; `signUpPasswordSchema` and `updatePasswordSchema` = objects with `password` + `confirmPassword` + `.refine()` equality check. SSoT for password validation across all auth forms.                                                                         |
+| `CONSENT_CONFIG`                                                                        | `lib/auth/consent-config.ts`         | Feature-flagged consent configuration. `ENABLE_TOS_CONSENT` boolean flag (default `false`). Exports consent version and text for the T&C checkbox in `SignUpForm`.                                                                                                                                                                              |
+| `BLOCKING_REASONS` / `REASON_MESSAGES`                                                  | `lib/auth/login-reasons.ts`          | SSoT for login blocking states. `BLOCKING_REASONS` is a string union (`"deactivated"`). `REASON_MESSAGES` maps each reason to a user-facing title + description. Consumed by `LoginForm` (blocking screen) and `LoginToggle` (hides magic link when a blocking reason is active). Add new blocking reasons here first, then wire UI.            |
+| `recordConsent(documentType, documentVersion)`                                          | `lib/auth/server-actions.ts`         | Server Action that records user consent to `user_consents` via `record_consent` RPC. Captures real IP from `x-forwarded-for` / `x-real-ip` headers and `user-agent`. Returns `{ success, error? }`. Called from `SignUpForm` when T&C consent is enabled.                                                                                       |
+| `logAuthEvent(type: AuthEventType)`                                                     | `lib/auth/server-actions.ts`         | Server Action that records an auth lifecycle event (login, signup, password_reset, etc.) to `audit_logs` via `logAudit()` and to `analytics_events` via `logAnalytics()` (login/signup only). Resolves userId server-side. Fire-and-forget: swallows errors.                                                                                    |
+| `getInitials(firstName?, lastName?, email?)`                                            | `lib/utils/initials.ts`              | Derives 1-2 char display initials with a 5-level fallback cascade: first+last initials → first 2 chars of first → first char of first → first 2 of last → first of last → first of email → "U". Accepts `string \| null` for all params (previously `string \| undefined`). Used by `UserAvatar`.                                               |
+| `formatNumber(value)`                                                                   | `lib/utils/format-number.ts`         | Formats a number with comma thousands separator (e.g. 1,234) via `Intl.NumberFormat`. Used by pagination components for result counts.                                                                                                                                                                                                          |
+| `formatCurrency(value)`                                                                 | `lib/utils/format-number.ts`         | Formats a number as USD currency (e.g. $1,234.56) via `Intl.NumberFormat`. Available for fintech features.                                                                                                                                                                                                                                      |
+| `formatPrice(value, currency?)`                                                         | `lib/utils/format-number.ts`         | Formats an integer price in cents as a locale currency string (e.g. 1999 → "$19.99"). Accepts optional ISO 4217 currency code; defaults to "USD".                                                                                                                                                                                               |
+| `formatFileSize(bytes)`                                                                 | `lib/utils/format-number.ts`         | Converts a byte count to a human-readable string (e.g. 1536000 → "1.5 MB"). Returns "0 B" for falsy input.                                                                                                                                                                                                                                      |
+| `formatDate(date, options?)`                                                            | `lib/utils/format-date.ts`           | Formats a Date, ISO string, or Unix timestamp to a locale date string (e.g. "Apr 4, 2026") via `Intl.DateTimeFormat`. Accepts optional options.                                                                                                                                                                                                 |
+| `formatTime(date, options?)`                                                            | `lib/utils/format-date.ts`           | Formats a Date, ISO string, or Unix timestamp to a locale time string (e.g. "2:30 PM") via `Intl.DateTimeFormat`.                                                                                                                                                                                                                               |
+| `formatDateTime(date, options?)`                                                        | `lib/utils/format-date.ts`           | Formats a Date, ISO string, or Unix timestamp to a locale date-time string (e.g. "Apr 4, 2026, 2:30 PM") via `Intl.DateTimeFormat`.                                                                                                                                                                                                             |
+| `sanitizeSearchQuery(raw)`                                                              | `lib/utils/sanitize.ts`              | Trims and escapes SQL LIKE special characters (`%`, `_`, `\`) so the string is safe to pass to `LIKE`/`ILIKE`. Returns empty string for blank input.                                                                                                                                                                                            |
+| `sanitizeFilename(raw, maxLength?)`                                                     | `lib/utils/sanitize.ts`              | URL-decodes, strips control characters and path separators, normalizes whitespace, and truncates to `maxLength` (default 255). Safe to persist or surface as a user-facing filename.                                                                                                                                                            |
+| `sanitizeHtml(html)`                                                                    | `lib/sanitize-html.ts`               | Sanitizes HTML via `isomorphic-dompurify`. Strips dangerous tags (script, iframe, object, embed) and attributes (onclick, onerror, javascript: URIs). Used by `HtmlRenderer` and legal page storage. `jsdom@25.0.1` pnpm override for Vercel ESM compatibility.                                                                                 |
+
+## App Config
+
+Central configuration toggles for fork customization. Import from here — never hardcode behavior in individual files.
+
+| Export                                          | File                   | Description                                                                                                                                                                                                             |
+| ----------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appConfig`                                     | `lib/config/app.ts`    | SSoT object for fork-time toggles: `defaultAuthenticatedRoute` (string), `features.magicLink`, `features.oauth`, `features.twoFactor`, `features.impersonation`, `features.notifications`, `features.files` (booleans). |
+| `DEFAULT_AUTHENTICATED_ROUTE` (via `appConfig`) | `lib/auth/redirect.ts` | Re-exported from `appConfig.defaultAuthenticatedRoute`. Import from `lib/auth/redirect.ts` for backward compatibility.                                                                                                  |
+
+## Validation Helpers (Zod)
+
+Reusable Zod schema helpers for common string validation patterns. Import into feature schemas rather than duplicating refinements.
+
+| Export                  | File                                  | Description                                                                                                                                            |
+| ----------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `trimmedString(min?)`   | `lib/validation/string-validation.ts` | Zod string that trims whitespace before validation. Accepts optional minimum length (default 1). Used for name fields that must not be all-whitespace. |
+| `nonWhitespaceString`   | `lib/validation/string-validation.ts` | Zod string refinement that rejects strings containing only whitespace. Companion to `trimmedString` for required field enforcement.                    |
+| `upsertLegalPageSchema` | `lib/validation/legal-page-schema.ts` | Zod schema for legal page upsert mutation input. Validates `slug`, `title`, `content` (HTML string), and `is_published` (boolean).                     |
+
+## Shared Validators Package (`packages/validators/src/`)
+
+Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mobile/`). Consumed via `@blueprint/validators` workspace import.
+
+| Export | File | Description |
+| ------ | ---- | ----------- |
+| `loginSchema` / `LoginInput` | `packages/validators/src/auth-schemas.ts` | Email + password login fields. Used by mobile `(auth)/login.tsx` via `safeParse`. |
+| `signUpSchema` / `SignUpInput` | `packages/validators/src/auth-schemas.ts` | Email + password + confirmPassword. Includes `.refine()` equality check. Used by mobile `(auth)/sign-up.tsx`. |
+| `forgotPasswordSchema` / `ForgotPasswordInput` | `packages/validators/src/auth-schemas.ts` | Email-only. Used by mobile `(auth)/forgot-password.tsx`. |
+| `updatePasswordSchema` / `UpdatePasswordInput` | `packages/validators/src/auth-schemas.ts` | Password + confirmPassword with refine equality check. Used by mobile `(auth)/update-password.tsx`. |
+| `passwordSchema` / `signUpPasswordSchema` / `updatePasswordSchema` | `packages/validators/src/password-schemas.ts` | Web auth form password fields. See web utilities section above. |
+
+**Note:** `auth-schemas.ts` is imported by mobile auth screens but is not yet present in `packages/validators/src/`. The schemas are referenced by mobile code (`loginSchema`, `signUpSchema`, etc.). This file needs to be created and re-exported from `packages/validators/src/index.ts`. [doc-critical: missing file]
+
+## Admin Display Utilities
+
+Shared display helpers for admin portal tables. Centralized in one file to keep badge variant logic SSoT. Standard: `frontend/admin-ui-patterns` (badge color strategy: "color = exception, neutral = expected state").
+
+| Function                          | File                 | Description                                                                                                         |
+| --------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `getActionVariant(action)`        | `lib/admin/utils.ts` | Maps audit action to Badge variant. Always returns `secondary` (neutral-first strategy per ADR-0054).               |
+| `getRoleBadgeVariant(role)`       | `lib/admin/utils.ts` | Maps user role to Badge variant. `admin` returns `default` (highlighted); others return `secondary` (neutral).      |
+| `getStatusBadgeVariant(isActive)` | `lib/admin/utils.ts` | Maps active status to Badge variant. `true` returns `outline` (neutral); `false` returns `destructive` (exception). |
+
+## Cookie Consent Utilities
+
+Client-side consent state management for GDPR/CCPA. Consent is stored in `localStorage`. Forks requiring server-side proof of consent should persist to `user_consents` table when the user is authenticated.
+
+| Export                                | File                   | Description                                                                                                                                                                        |
+| ------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getConsentStatus()`                  | `lib/consent/index.ts` | Returns `"granted"`, `"denied"`, or `null` (no decision yet) from localStorage. Safe to call during SSR (returns `null` on server).                                                |
+| `setConsentStatus(status)`            | `lib/consent/index.ts` | Persists consent decision to localStorage. Returns `true` on success, `false` if localStorage write failed (restricted browser, full storage).                                     |
+| `subscribeToConsentChanges(callback)` | `lib/consent/index.ts` | Listens for cross-tab consent changes via the `"storage"` event. Returns a cleanup function. Used by `CookieConsentBanner` and `PostHogProvider` for multi-tab sync.               |
+| `CONSENT_GRANTED_EVENT`               | `lib/consent/index.ts` | Event name constant (`"cookie-consent-granted"`). Dispatched on `window` by `CookieConsentBanner` on accept; `PostHogProvider` listens to initialize analytics after late consent. |
+
+## Server-Side Settings Helpers
+
+Cached helpers for reading app settings from Server Components and Server Actions without a per-request DB round-trip.
+
+| Export                    | File                                      | Description                                                                                                                                                                                                                                                      |
+| ------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getPublicAppSettings()`  | `lib/settings/get-public-app-settings.ts` | Server-only. Fetches `app_settings` rows where `is_public = true` via `get_public_app_settings` RPC. Wrapped in `unstable_cache` with tag `"public-app-settings"` and a 5-minute TTL. Safe to call in unauthenticated Server Components (login page, marketing). |
+| `PUBLIC_APP_SETTINGS_TAG` | `lib/settings/get-public-app-settings.ts` | Exported cache tag constant (`"public-app-settings"`). Pass to `revalidateTag()` wherever `app_settings` with `is_public = true` are mutated (e.g., `upsertAppSettingAction`).                                                                                   |
+
+## App Settings Server Actions
+
+| Export                          | File                          | Description                                                                                                                                                                                                                                                          |
+| ------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `upsertAppSettingAction(input)` | `lib/actions/app-settings.ts` | Server Action. Creates or updates a global `app_settings` row via `upsert_app_setting` RPC. On success, calls `revalidateTag(PUBLIC_APP_SETTINGS_TAG)` when the setting has `isPublic = true`. Consumed by `useUpsertAppSetting` hook. Admin-only (enforced by RPC). |
+
+## Email Utilities
+
+| Function             | File                 | Description                                                                                                                                                                                                                                       |
+| -------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sendEmail(options)` | `lib/email/index.ts` | Sends an email via Resend SDK; logs every attempt to `integration_logs`; dev fallback logs to console when `RESEND_API_KEY` is not set. Server-only (`import "server-only"`). Accepts `{ to, subject, react, tags? }`. Returns `{ data, error }`. |
+
+## Notification Utilities
+
+| Function                     | File                         | Description                                                                                                                                                              |
+| ---------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `createNotification(params)` | `lib/notifications/index.ts` | Creates a notification for a user via `create_notification` RPC (service_role only); fire-and-forget (never throws); logs errors silently via `logError()`. Server-only. |
+
+## Auth Guards (Server-Side)
+
+Server-side guards for protected pages and role-gated routes. Never call from `proxy.ts` (proxy stays JWT-only via `getClaims()`). Each guard beyond `requireAuth` makes a DB round-trip.
+
+| Function                      | File                 | Description                                                                                                                                                                                                                     |
+| ----------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requireAuth()`               | `lib/auth/guards.ts` | Verifies session via JWT claims (no DB call). Redirects to `/login` if no valid session. Returns `JwtClaims`. Use when only session presence is needed.                                                                         |
+| `requireActiveUser()`         | `lib/auth/guards.ts` | Verifies session AND active profile (DB round-trip via `get_my_profile`). Redirects to `/login?reason=deactivated` if `is_active === false`. Returns `{ profile: UserProfile }`. Use on pages that need deactivation awareness. |
+| `requireRole(role, options?)` | `lib/auth/guards.ts` | Calls `requireActiveUser()` first, then checks `profile.role`. Redirects to `options.redirectTo` (default: `/`) if role does not match. Returns `{ profile: UserProfile }`.                                                     |
+
+## Storage Utilities
+
+| Function                     | File                            | Description                                                                                                                                                                                      |
+| ---------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AVATARS_BUCKET`             | `lib/storage/constants.ts`      | Shared constant: bucket name `"avatars"`. Import from here — never hardcode the bucket name.                                                                                                     |
+| `SIGNED_URL_EXPIRY_SECONDS`  | `lib/storage/constants.ts`      | Shared constant: signed URL TTL in seconds (300). SSoT for both client and server URL generation.                                                                                                |
+| `uploadAvatar(file, userId)` | `lib/storage/avatars.ts`        | Validates MIME type via magic bytes (JPEG, PNG, WebP, GIF), compresses via `browser-image-compression` (1 MB, 400px, WebP), upserts to `avatars/{userId}/avatar.webp` bucket path. Browser-only. |
+| `removeAvatar(_userId)`      | `lib/storage/avatars.ts`        | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal.                                    |
+| `getClientSignedUrl(userId)` | `lib/storage/avatars.ts`        | Generates a signed URL for the caller's avatar via the Supabase browser client. Uses `SIGNED_URL_EXPIRY_SECONDS`. Returns `string \| null`. Browser-only.                                        |
+| `getAvatarSignedUrl(userId)` | `lib/storage/avatars-server.ts` | Generates a signed URL for any user's avatar via the Supabase server client. Uses `SIGNED_URL_EXPIRY_SECONDS`. Returns `string \| null`. Server-only (Server Components, Route Handlers).        |
+| `FILES_BUCKET`               | `lib/storage/constants.ts`      | Shared constant: bucket name `"files"`. Import from here — never hardcode.                                                                                                                       |
+| `TEMP_BUCKET`                | `lib/storage/constants.ts`      | Shared constant: bucket name `"temp"`. Import from here — never hardcode.                                                                                                                        |
+| `FILE_UPLOAD_MIME_TYPES`     | `lib/storage/constants.ts`      | Readonly array of allowed MIME types for file uploads (PDF, JPG, PNG, WebP, DOCX, XLSX). SSoT for client and server validation.                                                                  |
+| `FILE_UPLOAD_MAX_SIZE_BYTES` | `lib/storage/constants.ts`      | Frontend size limit for file uploads (10 MB). Infra bucket limit is 50 MB; this is the user-facing cap.                                                                                          |
+
+## File Management Server Actions
+
+| Function                                           | File                          | Description                                                                                                                                                                       |
+| -------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createUploadUrl(bucket, fileName, mimeType, ...)` | `lib/storage/file-actions.ts` | Validates auth, MIME type, and size; sanitizes filename; creates signed upload URL via Supabase Storage; inserts unconfirmed `user_files` row. Returns `{ token, path, fileId }`. |
+| `confirmFileUpload(fileId, entityType, entityId)`  | `lib/storage/file-actions.ts` | Flips `is_confirmed` to true, sets entity_type and entity_id on the `user_files` row. Verifies ownership. Logs audit event.                                                       |
+| `deleteFile(fileId)`                               | `lib/storage/file-actions.ts` | Removes file from Storage API first, then deletes `user_files` row (order prevents orphaned S3 files). Verifies ownership. Logs audit event.                                      |
 
 ## Observability Utilities
 
 Centralized API — all code uses these functions, never PostHog/Sentry directly.
 
-| Function | File | Description |
-|----------|------|-------------|
-| `reportError(error, context?)` | `lib/observability/index.ts` | Reports errors to PostHog (client or server). Server-side requires `context.distinctId`; falls back to `"anonymous"`. |
-| `trackEvent(name, properties?)` | `lib/observability/index.ts` | Tracks custom events. Server-side requires `properties.distinctId` — silently no-ops if missing. |
-| `identifyUser(userId, traits?)` | `lib/observability/index.ts` | Associates the current user with a distinct ID and optional trait properties. |
-| `resetUser()` | `lib/observability/index.ts` | Resets PostHog user identity (client-side only). Call on logout. |
-| `getFeatureFlag(flagKey)` | `lib/observability/flags.ts` | Client-side feature flag check. Returns `boolean \| string \| undefined`. |
-| `isFeatureEnabled(flagKey)` | `lib/observability/flags.ts` | Client-side boolean check if flag is active. |
-| `getFeatureFlagServer(flagKey, distinctId)` | `lib/observability/flags.ts` | Server-side feature flag check (async). |
-| `isFeatureEnabledServer(flagKey, distinctId)` | `lib/observability/flags.ts` | Server-side boolean check if flag is active (async). |
+| Function                                      | File                                | Description                                                                                                                                                                                     |
+| --------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reportError(error, context?)`                | `lib/observability/index.ts`        | Reports errors to PostHog (client or server). Server-side requires `context.distinctId`; falls back to `"anonymous"`. In development, also emits `console.warn` when PostHog is not configured. |
+| `trackEvent(name, properties?)`               | `lib/observability/index.ts`        | Tracks custom events. Server-side requires `properties.distinctId` — silently no-ops if missing.                                                                                                |
+| `identifyUser(userId, traits?)`               | `lib/observability/index.ts`        | Associates the current user with a distinct ID and optional trait properties.                                                                                                                   |
+| `resetUser()`                                 | `lib/observability/index.ts`        | Resets PostHog user identity (client-side only). Call on logout.                                                                                                                                |
+| `getFeatureFlag(flagKey)`                     | `lib/observability/flags.ts`        | Client-only async feature flag check; guards on `isObservabilityEnabled()` + `window`; returns `boolean \| string \| undefined`.                                                                |
+| `isFeatureEnabled(flagKey)`                   | `lib/observability/flags.ts`        | Client-only async boolean check if flag is active; returns `false` when observability is off.                                                                                                   |
+| `getEnvironment()`                            | `lib/observability/environment.ts`  | Returns current deployment tier (`development` \| `preview` \| `production`) using `VERCEL_ENV` or `NODE_ENV`.                                                                                  |
+| `isObservabilityEnabled()`                    | `lib/observability/environment.ts`  | Returns `true` in preview/production or when `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true`; `false` in localhost by default. Used to gate all PostHog calls.                                         |
+| `getFeatureFlagServer(flagKey, distinctId)`   | `lib/observability/flags-server.ts` | Server-side async feature flag check via `posthog-node`; returns `undefined` when PostHog key is absent.                                                                                        |
+| `isFeatureEnabledServer(flagKey, distinctId)` | `lib/observability/flags-server.ts` | Server-side async boolean check if flag is active.                                                                                                                                              |
 
 ### Internal Observability Files (do not import directly)
 
-| File | Description |
-|------|-------------|
-| `lib/observability/posthog-client.ts` | Returns the `posthog-js` singleton via `getPostHogClient()`. Initialization is handled by `PostHogProvider`. |
-| `lib/observability/posthog-server.ts` | Returns a lazily-initialized `posthog-node` singleton via `getPostHogServer()`. Returns `null` when `NEXT_PUBLIC_POSTHOG_KEY` is unset. |
+| File                                  | Description                                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/observability/posthog-client.ts` | Returns the `posthog-js` singleton via `getPostHogClient()`. Initialization is handled by `PostHogProvider`.                                |
+| `lib/observability/posthog-server.ts` | Returns a lazily-initialized `posthog-node` singleton via `getPostHogServer()`. Returns `null` when `NEXT_PUBLIC_POSTHOG_KEY` is unset.     |
+| `lib/observability/environment.ts`    | Exports `getEnvironment()` and `isObservabilityEnabled()`. Client-safe — uses `window.location.hostname` on client, `VERCEL_ENV` on server. |
+
+## Server-Side Logging Utilities
+
+Centralized logging API — all server code uses these functions to write to the four logging tables. Never call RPCs directly; always use these wrappers. Server-only: do not import from client components.
+
+| Function                                         | File                   | Description                                                                                                 |
+| ------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `logError(source, message, context?)`            | `lib/logging/index.ts` | Writes an `error`-level entry to `system_logs` via `log_event()` RPC.                                       |
+| `logWarn(source, message, context?)`             | `lib/logging/index.ts` | Writes a `warn`-level entry to `system_logs` via `log_event()` RPC.                                         |
+| `logInfo(source, message, context?)`             | `lib/logging/index.ts` | Writes an `info`-level entry to `system_logs` via `log_event()` RPC.                                        |
+| `logDebug(source, message, context?)`            | `lib/logging/index.ts` | Writes a `debug`-level entry to `system_logs` via `log_event()` RPC.                                        |
+| `logAudit(payload: AuditEventPayload)`           | `lib/logging/index.ts` | Records a user action + optional before/after snapshots into `audit_logs` via `log_audit_event()` RPC.      |
+| `logAnalytics(payload: AnalyticsEventPayload)`   | `lib/logging/index.ts` | Records a server-side product event into `analytics_events` via `log_analytics_event()` RPC.                |
+| `logIntegration(payload: IntegrationLogPayload)` | `lib/logging/index.ts` | Records an inbound/outbound third-party API call into `integration_logs` via `log_integration_event()` RPC. |
+
+All functions swallow errors silently — logging must never crash app flow. In development (`NODE_ENV === "development"`), failures also emit `console.error` for visibility. Types defined in `lib/logging/types.ts`.
+
+## Mobile Utilities (Expo — `apps/mobile/src/lib/`)
+
+Mobile-only utilities. Platform: `[expo]`.
+
+| Function / Export | File | Description |
+| ----------------- | ---- | ----------- |
+| `reportError(error, context?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed observability shim. Calls `console.error`. Phase 6+ will swap for `posthog-react-native` without changing callers. |
+| `trackEvent(name, properties?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed event tracking shim. Calls `console.log`. |
+| `pickAndUploadAvatar(userId, accessToken)` | `apps/mobile/src/lib/storage/avatar.native.ts` | Prompts the user to pick an image via `expo-image-picker`, validates MIME type (JPEG/PNG/WebP) and 5 MB cap, then uploads to `avatars/{userId}/avatar.{ext}` via Supabase Storage REST API with `FormData {uri, name, type}` (Hermes-compatible — do NOT use `.upload()` or `blob()`). `upsert: true` with stable filename per extension prevents orphaned objects. Returns storage path (not full URL); caller bumps `avatarVersion` key to force image re-fetch without persisting a cache-buster query string. Handles 401 with session-expired message. Never throws — all paths return `AvatarPickResult`. |
+| `friendlyAuthError(error)` | `apps/mobile/src/lib/auth/error-messages.ts` | Maps Supabase auth error codes to user-readable strings. Mobile equivalent of web `toAuthError()`. |
 
 ## Related Standards
 

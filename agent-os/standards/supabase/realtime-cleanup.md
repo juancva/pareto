@@ -32,6 +32,75 @@ export function useRealtimeResource(resourceId: string) {
 }
 ```
 
+## Async Setup Race Condition (Fast Unmount Leak)
+
+When `setup()` is async (contains `await` before calling `.subscribe()`), the `useEffect` cleanup can execute **before** `setup()` assigns the channel to the outer ref. The result: a subscription that is never removed because the cleanup function sees `channel = null` and skips `removeChannel`.
+
+**The trap:**
+
+```ts
+useEffect(() => {
+  let channel: RealtimeChannel | null = null;
+  let cancelled = false;
+
+  async function setup() {
+    const userId = await getUserId(); // <-- cleanup can fire HERE
+
+    // If cancelled is already true at this point, the next line creates
+    // a channel that will NEVER be cleaned up:
+    channel = supabase.channel(`user-notifications:${userId}`).on(...).subscribe();
+  }
+
+  setup();
+
+  return () => {
+    cancelled = true;
+    if (channel) supabase.removeChannel(channel); // channel is still null — leak!
+  };
+}, []);
+```
+
+**Correct pattern — assign to local first, check before promoting:**
+
+```ts
+useEffect(() => {
+  let channel: RealtimeChannel | null = null;
+  let cancelled = false;
+
+  async function setup() {
+    const userId = await getUserId();
+    if (cancelled) return; // guard after every await
+
+    // Assign to LOCAL variable first
+    const ch = supabase
+      .channel(`user-notifications:${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        () => queryClient.invalidateQueries({ queryKey: notificationKeys.list(userId) })
+      )
+      .subscribe();
+
+    // Check again BEFORE promoting to outer ref
+    if (cancelled) {
+      supabase.removeChannel(ch); // cleanup the just-created channel
+      return;
+    }
+
+    channel = ch; // safe to promote now
+  }
+
+  setup();
+
+  return () => {
+    cancelled = true;
+    if (channel) supabase.removeChannel(channel);
+  };
+}, [userId, queryClient]);
+```
+
+**Rule:** Always assign `.subscribe()` to a **local** `ch` variable, then check `cancelled` before assigning to the outer `channel` ref. If already cancelled, call `removeChannel(ch)` immediately.
+
+Reference implementation: `packages/hooks/src/use-notifications.ts` — `useRealtimeNotifications`.
+
 ## Channel Naming Convention
 
 | Scope | Format | Example |
@@ -64,9 +133,66 @@ export function useRealtimeResource(resourceId: string) {
 - Use `postgres_changes` when RLS allows the user to see the change
 - Use `broadcast` (via DB trigger) when RLS blocks visibility after update
 
+## Realtime is NOT a Durable Queue
+
+Realtime is a change signal, not a guaranteed delivery system. Design accordingly:
+
+- **Initial read (hydration):** Always query/RPC to load current state on mount. Realtime only catches changes AFTER subscription.
+- **Reconnect:** Clients disconnect (network, sleep, tab background). Missed changes are possible. Re-hydrate on reconnect.
+- **Idempotent handlers:** Realtime may deliver the same event twice. Handlers must be safe to run multiple times.
+
+```ts
+// Pattern: hydrate + subscribe
+useEffect(() => {
+  // 1. Initial read (catches everything before subscription)
+  queryClient.invalidateQueries({ queryKey: keys.list() });
+
+  // 2. Subscribe for future changes
+  const channel = supabase
+    .channel('entity-updates')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'entity' },
+      () => queryClient.invalidateQueries({ queryKey: keys.list() })
+    )
+    .subscribe();
+
+  return () => supabase.removeChannel(channel);
+}, []);
+```
+
+**DO NOT use Realtime as:** a job queue, a guaranteed delivery system, or a replacement for server-side authorization.
+
+## Broadcast Channel Pattern (RLS-Bypassing Notifications)
+
+Use `realtime.send()` via SECURITY DEFINER trigger when `postgres_changes` can't deliver — typically when RLS blocks visibility after the change (deactivation, role removal, public settings).
+
+```sql
+CREATE OR REPLACE FUNCTION public.broadcast_settings_change()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, realtime AS $$
+BEGIN
+  PERFORM realtime.send(
+    jsonb_build_object('event', 'settings_changed', 'key', NEW.key, 'value', NEW.value),
+    'settings_changed',       -- event name
+    'app-settings-updates',   -- channel name
+    false                     -- private: false = public channel (no JWT needed)
+  );
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER on_settings_change
+  AFTER UPDATE ON public.app_settings
+  FOR EACH ROW EXECUTE FUNCTION broadcast_settings_change();
+```
+
+**`private` parameter:**
+- `true` (default): requires JWT — use for user-specific notifications
+- `false`: public channel — use for app-wide settings, Terms/Privacy updates
+
 ## When to Use Broadcast vs postgres_changes
 
 ```
 postgres_changes: user can see the row AFTER the change
 broadcast:        user CANNOT see the row after change (deactivation, deletion)
+                  OR notification must reach users who lack RLS access to the table
 ```

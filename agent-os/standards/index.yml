@@ -3,6 +3,14 @@
 database:
   audit-fields:
     description: "6 audit columns (created_at/by, updated_at/by, deleted_at/by), trigger for updated_at"
+  cursor-pagination:
+    description: "Keyset (cursor) for feeds/APIs, offset for page-number UIs — decision table, compound sort OR pattern, opaque cursors, bidirectional navigation, performance benchmarks"
+  accent-insensitive-search:
+    description: "immutable_unaccent() wrapper + functional GIN indexes for accent-insensitive ILIKE search. Default for all search RPCs. Handles é, ñ, ü, ç. Upgrade path to Spanish phonetic normalization."
+  count-strategies:
+    description: "Choose count strategy by pagination type: COUNT(*) OVER() for offset, count-once-cache-in-frontend for cursor, pg_class.reltuples for unfiltered, UNION split for multi-table ILIKE search (GIN activation), UUID search detection"
+  column-ordering:
+    description: "Semantic column grouping: PK, identity, relationships+context, status, optional, lifecycle, audit last. FKs go with their context, not in a separate group."
   batch-operation-limits:
     description: "Cap DELETE/INSERT at 2000 rows per batch to avoid locks and timeouts"
   column-type-decisions:
@@ -16,21 +24,29 @@ database:
   indexes-optimization-pragmatic:
     description: "Add indexes when queries are slow, not preemptively — measure before optimizing"
   migration-safety:
-    description: "Classify every migration by risk (safe/caution/dangerous) before executing"
+    description: "Migration file naming (14-digit UTC timestamp) and risk classification (safe/caution/dangerous)"
+  primary-key-strategy:
+    description: "UUID by default, bigint GENERATED ALWAYS AS IDENTITY only for internal append-only tables (never exposed, no FKs, high-volume)"
   naming-data-model:
     description: "Plural snake_case tables, snake_case fields, {entity}_id, is_/has_ booleans, _at timestamps"
   query-anti-patterns:
     description: "Common AI-generated query mistakes that kill performance (SELECT *, N+1, missing indexes)"
   search-progressive-upgrade:
     description: "Start with ILIKE, upgrade to tsvector/trigram when performance demands it"
+  function-security:
+    description: "ALL functions MUST SET search_path — INVOKER vs DEFINER patterns, REVOKE PUBLIC"
   soft-deletes:
     description: "Never hard-delete records — set deleted_at timestamp, filter in queries and RLS"
+  trigger-naming:
+    description: "Trigger naming conventions, taxonomy (audit/sync/validation/rate-limit/broadcast), performance tips"
   validation-defense-in-depth:
     description: "Never rely solely on app-layer validation — CHECK constraints, RLS, and Zod together"
 
 frontend:
   accessibility-baseline:
     description: "Semantic HTML, ARIA labels, keyboard navigation, color contrast, form a11y"
+  accessibility-wcag-22:
+    description: "Comprehensive WCAG 2.2 compliance: POUR principles, new SCs (2.4.11-2.5.8), contrast ratios (4.5:1/3:1/3:1), tiered checklist (A/AA required, AAA aspirational), mobile a11y (touch targets, zoom, screen reader), ARIA patterns. SSoT for a11y-enforcement rule and mobile-reviewer."
   async-ui-states:
     description: "Every async operation needs 4 states: loading, error, empty, success"
   client-rate-limiting:
@@ -41,16 +57,22 @@ frontend:
     description: "3 levels of error boundaries: app-level, route-level, component-level"
   feature-flag-lifecycle:
     description: "Flag lifecycle: create → dev-only → scheduled → active → deprecated → removed"
+  form-handler-guard:
+    description: "if (isLoading) return as first line in async form handlers — disabled button is UX, handler guard is protection"
   form-patterns:
     description: "react-hook-form + Zod shared schema, error display, submit states, multi-step forms"
+  form-submission-patterns:
+    description: "Client+server validation flow, shared Zod schema, error display strategy, submit states, multi-step"
   graceful-degradation:
     description: "When something breaks, show something useful — fallbacks for every failure mode"
   interactive-states:
     description: "Hover, focus, active, disabled states for all interactive elements"
   modal-sheet-drawer-patterns:
-    description: "When to use which overlay, portal handling, avoiding removeChild crash"
+    description: "7-row component matrix (Dialog, AlertDialog, Sheet, Drawer, bottom Drawer, right Drawer, ResponsiveDialog), backdrop (bg-black/50), fade timing (duration-100), optical center (top-[45%]), internal spacing, sidebar layout rules, portal cleanup, ResponsiveDialog composite (Dialog on desktop, bottom Drawer on mobile)"
+  navigation-patterns:
+    description: "Sidebar sub-items for data-driven lists, Tabs for settings sections, secondary sidebar for 10+ categories, dialog for infrequent config. Decision matrix, mobile UX, URL routing"
   pagination:
-    description: "Server-side pagination by default, cursor-based for large datasets"
+    description: "Offset for admin tables and search (URL page param); cursor for feeds. List RPCs: flat snake_case next to data (see supabase/response-envelope). DataTablePagination vs CursorPagination"
   performance-basics:
     description: "Measure first, memoize with reason, import specific, lazy-load routes"
   platform-first-ui:
@@ -59,8 +81,18 @@ frontend:
     description: "useActionState, useFormStatus, useOptimistic — React 19 form hooks"
   react-anti-patterns:
     description: "7 common AI-generated React bugs: stale closures, missing keys, effect loops, etc."
+  design-first-workflow:
+    description: "4-step UI workflow: component research, mockup, human approval, implementation. CDD approach."
+  design-tokens-sync:
+    description: "Three-file token contract: apps/web/globals.css + packages/config/tailwind/tokens.ts + apps/mobile/tailwind.config.ts. Every new semantic token must land in all three. Dark mode on mobile requires explicit dark: variants."
   responsive-design-patterns:
     description: "Mobile-first Tailwind breakpoints, test on real devices, responsive images"
+  modular-layout:
+    description: "Breakpoint reference, div wrapper taxonomy (constraint/flow/bleed), min-w-0 principle, responsive grids, position conventions, page shell hierarchy"
+  scrollbar-overflow-patterns:
+    description: "Scrollbar levels A/B/C: no-scrollbar on chrome (tabs, sidebar, command); visible or thin on data tables; transient scroll and overflow hints documented"
+  sidebar-scroll-containment:
+    description: "Sidebar layouts use h-svh overflow-hidden wrapper; only main content scrolls; scrollToTop targets #main-content"
   seo-basics:
     description: "Meta tags per page, generateMetadata, sitemap.ts, robots.ts for public pages"
   state-management:
@@ -71,30 +103,112 @@ frontend:
     description: "CSS variables + next-themes + shadcn — theme switching without hydration mismatch"
   toast-notification-system:
     description: "One toast system, global provider, consistent patterns for success/error/info"
+  content-area-layout:
+    description: "Spacing and composition rules for every content container: tabs, forms, cards, overlays (dialog/sheet/drawer), feedback (alert/toast/banner/empty), menus, and skeletons. Density zones, Card ownership, gap over space-y."
+  spacing-scale:
+    description: "8px-grid spacing scale, page layout tokens, PageShell component, toolbar layout pattern, anti-patterns for double-padding, arbitrary values, py-4 on pagination nav (use pt-4), and inline pagination nav (use CursorPagination or DataTablePagination)"
+  marketing-layout-rhythm:
+    description: "Navbar/Footer py-* ratio in marketing layouts must stay between 1:1 and 1:3. Shadcnblocks footers ship with py-20 assuming py-20 navbar; with compact py-4 navbars this creates 1:5 dead-space asymmetry. Account for inner divider row py-8 before sizing root."
+  tailwind-v4-container:
+    description: "Tailwind v4 removed default container auto-center. Must declare @utility container in globals.css with margin-inline:auto + max-width per breakpoint or every className=container glues to viewport left edge. Sticky-footer companion pattern for marketing layouts."
+  svg-color-inheritance:
+    description: "next/image is a CSS replaced element; currentColor does NOT propagate into it. SVG icons/logos that must adapt to Tailwind semantic tokens (text-foreground, text-background) or dark mode must be inline React components with fill=currentColor, not <Image> tags."
   typography-spacing-system:
     description: "Consistent font sizes, weights, and spacing scale across the app"
+  ui-text-capitalization:
+    description: "Sentence case default for nav, h1, metadata.title, buttons, dialogs; fork variants (hybrid, title case) documented in fork checklist"
+  url-state-management:
+    description: "URL search params for shareable state: nuqs library, pagination, filters, search debounce, tab deep-linking, kebab-case param keys, security (no PII in URLs)"
+  component-composition:
+    description: "When to split components: >150 lines, >3 responsibilities, >5 primitive props, prop drilling 3+ levels"
+  nextjs-not-found-route-groups:
+    description: "Route group missing pages: (1) not-found needs catch-all + notFound(), (2) index needs page.tsx with redirect() or landing. Both cause invalid response."
+  turbopack-cache-gotchas:
+    description: "Turbopack may 404 on new routes until .next cache cleared and dev server restarted"
+  radix-portal-gotchas:
+    description: "Radix Portal removeChild errors, Button asChild empty in RSC, React Query cache collisions, sessionStorage auth leak"
+  memory-leak-prevention:
+    description: "Cleanup patterns for event listeners, Realtime subscriptions, timers, and fetch requests"
   useEffect-discipline:
-    description: "useEffect is for side effects only — not for derived state, not for data fetching"
+    description: "useEffect is for side effects only — not for derived state, not for data fetching. External-to-input sync requires focus guard (document.activeElement check) to avoid overwriting active user input."
+  admin-ui-patterns:
+    description: "Admin portal patterns: role badges, destructive action confirmation, audit log viewer, shared utils, server action audit bridge, settings tabs, React Query cache tiers, pagination components (DataTablePagination vs CursorPagination), column width constraints (min-w-0 + truncate)"
+  table-filter-patterns:
+    description: "Filter layout decision tree (inline 1-3, hybrid 4-6, sheet 7+), UUID-searchable tables, filter component selection (Select, faceted Popover, date range), active filter badges, mobile collapse pattern, shadcn ecosystem refs"
+  data-table-interactivity:
+    description: "Search (descriptive placeholder, X clear, Escape, Pareto columns), column header sort (DataTableColumnHeader, CASE/WHEN RPC), structured filters, context-aware empty states, ARIA live regions. Search input stability: backing hook MUST use placeholderData: (prev) => prev to keep toolbar mounted during filter transitions."
+  touch-target-minimum:
+    description: "WCAG 2.5.8 minimum 44x44px touch targets for all interactive elements — icon buttons, table actions, toggles, close buttons"
+  route-protection-patterns:
+    description: "3-layer route protection: proxy (auth gate via getClaims), layout (role gate via getUser), page (ownership gate via RLS). Anti-patterns: client-only role checks, missing layout gates."
+  react-native-patterns:
+    description: "React Native conventions: Pressable over TouchableOpacity, SafeAreaView, KeyboardAvoidingView, FlatList/FlashList, expo-image, expo-haptics, AppState auth refresh"
+  nativewind-conventions:
+    description: "NativeWind v4 styling: className over StyleSheet, platform prefixes, dark mode, design tokens, Metro config, no arbitrary values, Text requirement"
+  number-formatting:
+    description: "Comma thousands separator for all user-visible numbers (formatNumber), USD currency (formatCurrency), Intl.NumberFormat en-US"
+  expo-app-src-layout:
+    description: "Blueprint mobile uses apps/mobile/src/ as source root. Three configs must align: tsconfig paths @/* -> ./src/*, tailwind content ./src/**/*.{ts,tsx}, metro withNativeWind input ./src/global.css"
+  expo-dev-client-vs-go:
+    description: "Dev Client is default for Blueprint mobile (native modules: RevenueCat, secure-store, push). Expo Go only for UI prototyping with zero native deps. Decision matrix, setup steps, CI rule."
+  expo-router-error-boundaries:
+    description: "ErrorBoundary export in each Expo Router layout catches route-segment errors. Mobile equivalent of Next.js error.tsx. Integrates with reportError() wrapper for observability."
+  expo-router-patterns:
+    description: "Expo Router v4 file-based routing: route groups, auth guard, bottom tabs, deep linking, typed routes, splash screen, programmatic navigation"
+  fork-checklist-mobile:
+    description: "Fields to change when forking Blueprint mobile: name, slug, owner, scheme, bundleIdentifier, package, brand color. _fork_checklist convention in app.json extra field."
+  ai-design-system-gotchas:
+    description: "Common AI-generated UI anti-patterns: token violations, over-abstraction, missing async states, verbose markup. Deferred sections for streaming/chat UI."
+  universal-component-pattern:
+    description: "Cross-platform feature pattern: UI stays per-app (shadcn vs RN), hooks are universal, platform logic uses .web.ts/.native.ts split"
+  mobile-auth-flow:
+    description: "Three-part mobile auth: getSession() initial load + onAuthStateChange() listener + AppState startAutoRefresh/stopAutoRefresh. AuthGate pattern in root layout, SplashScreen.hideAsync() after navigation decision."
+  mobile-observability:
+    description: "PostHog React Native wrapper with same 4-function API as web (reportError, trackEvent, identifyUser, resetUser). EXPO_PUBLIC_OBSERVABILITY_ENABLED gating. Never import posthog-react-native directly."
+  mobile-offline-sync:
+    description: "NetInfo + onlineManager for offline detection, MMKV + persistQueryClient for cache persistence, AppState + focusManager for reconnect refetch. Optimistic update offline strategy."
+  mobile-testing-strategy:
+    description: "Maestro E2E for critical flows, RNTL for unit/component, P0/P1/P2 tiers with EAS build and PR merge gates, file organization, CI script naming"
+  react-native-review-checklist:
+    description: "Canonical 6-category review checklist for Expo/RN code (component quality, NativeWind, performance, auth/security, a11y, UX states). SSoT for mobile-reviewer agent and RN sections in code-review/security-review/edge-cases-review skills."
+  ai-seo-aeo-basics:
+    description: "AEO/GEO layer on top of seo-basics: answer-first content structure, FAQPage/HowTo/Article JSON-LD, llms.txt at site root, robots.ts AI crawler allowlist, citation-friendly content patterns"
+  aso-basics:
+    description: "App Store Optimization: iOS keyword fields (title/subtitle/100-char keyword field), Android (title+short+full desc), screenshot strategy (first 3 determine CVR), A/B testing, review prompt placement, store metadata SSoT in docs/product/aso-metadata.md"
 
 global:
+  backend-layer-selection:
+    description: "Hierarchy RPC > Edge Function > Route Handler > Server Action. Use simplest layer; webhooks to Edge Functions, AI streaming to Route Handlers, Server Actions only if passes 2-year web-only test. always-on"
+  ai-loop-safety-patterns:
+    description: "5 patterns for iterative AI loops: scope pin, goal anchor, adaptive focus rotation, smart re-reads, objective exit gate -- prevents rubber-stamping and scope creep"
+  api-null-response:
+    description: "Return 200 + null for optional lookups (not 404) -- prevents error toasts in mobile apps, reserves 404 for required resources"
   correlation-ids:
     description: "Every request gets a unique x-request-id — trace from frontend click to DB log"
   ai-assisted-testing:
     description: "AI generates tests, human approves — 3-layer stack (Vitest + Playwright + autonomous QA)"
   browser-debugging:
-    description: "Browser tool selection: Chrome DevTools MCP for debugging (Step 6), Playwright/Vercel agent-browser for testing (Step 5), combo pattern with console logs"
+    description: "Three browser tools: agent-browser (autonomous headless E2E), claude --chrome (human-assisted QA), Chrome DevTools MCP (debugging). Decision matrix, auth, viewport, combo patterns"
   ai-balance:
     description: "Standards are guidelines with context, not absolute laws — when to relax rules"
   ai-code-review-checklist:
     description: "6 AI slop patterns to catch in 3-second scan before committing AI-generated code"
   build-process:
     description: "Build pipeline, CI/CD configuration, environment promotion strategy"
+  description-writing-style:
+    description: "Plain professional English for all descriptions -- active voice, AI-searchable, non-native friendly"
   documentation-structure:
     description: "Doc file naming (kebab-case, no numbered prefixes), manifest-first navigation, frontmatter, one concern per file"
   ci-test-gates:
     description: "Which tests block merge (P0 unit + integration), which run post-merge (E2E)"
+  cross-platform-development:
+    description: "Shared vs platform-specific file rules: decision matrix, Metro resolution, package exports, UI separation"
   code-quality:
     description: "KISS > YAGNI > DRY, guard clauses, RORO pattern, comment policy, anti-AI-slop checklist"
+  response-shaping:
+    description: "Named DTO tiers (Ref, Summary, Detail) for API responses. Define types upfront, implement mappers on-demand"
+  visual-regression:
+    description: "Catch unintended UI changes via screenshot baselines. Activation criteria, Playwright setup, CI integration, cross-stack tool selection"
   cookie-security:
     description: "Never store auth tokens in localStorage — httpOnly cookies, SameSite, Secure flags"
   data-privacy:
@@ -105,6 +219,8 @@ global:
     description: "Page Object Model + data-testid + fast auth for 3-5 critical Playwright flows"
   env-management:
     description: "t3-env + Zod build-time validation, NEXT_PUBLIC_ rules, .env.example, secrets rotation"
+  env-validation:
+    description: "Validate env vars at startup with Zod — fail fast, type-safe, single source of truth"
   error-sanitization:
     description: "Never log PII, secrets, or account IDs — sanitize errors at API boundaries"
   error-taxonomy:
@@ -115,6 +231,8 @@ global:
     description: "Branching strategy, conventional commits, PR format, merge rules"
   logging-observability:
     description: "Structured JSON logging, correlation IDs, log levels — without logging PII"
+  monorepo-conventions:
+    description: "Turborepo + pnpm workspaces structure: scope naming, turbo pipeline, filtering, package requirements, env strategy"
   monitoring-health-checks:
     description: "Health check endpoint, uptime monitoring, alerts on error spikes and downtime"
   naming-conventions:
@@ -127,26 +245,59 @@ global:
     description: "Every dependency is a liability — evaluation criteria, lockfile, update strategy"
   pre-launch-checklist:
     description: "Complete checklist before every production deploy: infra, DB, security, Stripe, email, frontend"
+  platform-package-rules:
+    description: "Dependency boundaries for monorepo packages: allowed deps, forbidden deps, peer dep strategy, app-level allowlists"
   project-structure:
     description: "Feature-first organization, path aliases, import order, barrel export rules"
+  auth-ux-copy:
+    description: "Anti-enumeration copy for auth success states: conditional 'if email is associated' language, show email for UX clarity, applies to magic link + forgot password + email change flows"
+    tech: [supabase, nextjs, general]
+  redirect-security:
+    description: "Open redirect prevention: relative URLs only, URL parser validation, never blocklist, OWASP-aligned fallback defaults"
   safe-refactoring:
     description: "Working code > perfect code — priority matrix, strangler fig, one concern per PR"
   security-first:
     description: "Never trust the frontend — server-side validation, RLS, input sanitization"
+  user-state-verification:
+    description: "getClaims() reads JWT locally (fast, stale). getUser() validates with Auth server (slower, fresh). Use getUser() for mutations and admin ops — getClaims() cannot detect banned/deleted users until token expiry."
+  spec-driven-development:
+    description: "Spec before code -- follow contracts exactly, derive tests from spec, flag deviations"
+  security-headers:
+    description: "HTTP security headers (HSTS, CSP, X-Frame-Options, Permissions-Policy) on every response"
   server-actions-security:
     description: "3 mandatory checks (auth + validation + authorization), getUser() vs getClaims(), CSRF"
+  staff-grade-pareto:
+    description: "Canonical quality bar: Staff Engineer-level floor with Pareto effort. 4 pillars (performance, security, modularity, scalability), staff-grade vs enterprise vs junior decision criteria, when reviewers and builder should invoke it"
   tailwind-conventions:
     description: "Utility-first, shadcn as component library, cn() for class merging"
   test-data-management:
     description: "Factory functions for test data, isolated per test, deterministic, no shared state"
+  mocking-strategy:
+    description: "Mock external boundaries (APIs, time, browser), not internal logic — Supabase, Stripe, React Query patterns"
+  testing-file-organization:
+    description: "Colocate unit tests, __tests__/ for integration, tests/e2e/ for Playwright, naming conventions"
+  pareto-testing:
+    description: "P0/P1/P2 test tiers: auth/payments (P0), business logic/state (P1), edge cases/perf (P2). Decision tree and AI heuristic"
+  smoke-test-post-deploy:
+    description: "3-5 critical path checks post-build/deploy: health, auth, core CRUD, stack-specific checks"
+  tech-stack-upgrade-sync:
+    description: "After upgrading a core dependency, document gotchas and new features categorized by agent beneficiary in a memory file"
+  stress-testing-basics:
+    description: "k6 load testing: baseline (10 VUs), stress (50 VUs), spike (100 concurrent). Red flags and thresholds"
   testing-strategy:
     description: "TDD for critical logic, 80/20 for CRUD — Vitest setup, file org, mocking, RLS testing"
   this-project-structure:
     description: "Where to put new files in this project (pages, components, lib), shadcn install"
   typescript-strictness:
     description: "strict + noUncheckedIndexedAccess, satisfies over as, Zod at system boundaries"
+  worktree-safety:
+    description: "Anti-patterns and rules for parallel development with git worktrees (native and /start-wave)"
 
 integrations:
+  push-notifications-expo:
+    description: "Expo push notification contract: push_tokens table schema (user_id/token/platform/device_id/revoked_at), send-push Edge Function interface, RLS policies (user reads/inserts own, service role revokes), idempotency_key required."
+  revenuecat-patterns:
+    description: "Server-side entitlement verification, webhook idempotency (event_id dedup), subscriptions schema (status/environment/store/audit fields), Edge Function signature verification, Dev Client requirement, sandbox testing rules"
   observability-environment:
     description: "Environment-aware observability: OFF by default in localhost, opt-in for testing, environment tagging on all events, alert rules for preview+production only"
   fintech-best-practices:
@@ -159,6 +310,8 @@ integrations:
     description: "Send the right email at the right time — Resend/provider setup, templates, deliverability"
 
 react-query:
+  mobile-query-client:
+    description: "React Query config for React Native: refetchOnWindowFocus must be false, focusManager via AppState, onlineManager via NetInfo, longer stale times for battery. CACHE_TIERS from @blueprint/hooks."
   mutation-validation:
     description: "Validate mutation inputs with Zod at system boundary — 80/20 rule for validation"
   optimistic-updates:
@@ -169,6 +322,8 @@ react-query:
     description: "Prevent duplicate requests, race conditions, and wasted API calls"
   staletime-tiers:
     description: "Cache freshness per data type: real-time (0s), dynamic (30s), stable (5min), static (1hr)"
+  devtools-production-gating:
+    description: "Gate ReactQueryDevtools behind NODE_ENV + dynamic import to save ~200KB in production"
 
 supabase:
   api-versioning:
@@ -190,23 +345,37 @@ supabase:
   edge-function-organization:
     description: "Shared code, utilities, and types across Supabase Edge Functions"
   env-variables:
-    description: "Required Supabase env vars, NEXT_PUBLIC_ rules, PUBLISHABLE_KEY vs ANON_KEY naming"
+    description: "Supabase env vars, NEXT_PUBLIC_ rules, PUBLISHABLE_KEY vs ANON_KEY; monorepo paths apps/web/.env.local and apps/mobile/.env.local"
   payment-security:
     description: "NEVER trust client-provided prices — server-side amount verification, webhook validation"
   rate-limiting-tiers:
     description: "Progressive rate limiting: start simple, upgrade as traffic grows"
+  realtime-by-default:
+    description: "Mandatory policy: every mutable-data UI must use Supabase Realtime. Valid skip reasons, authorization format, severity tiers"
   realtime-cleanup:
     description: "Subscribe/unsubscribe pattern, cleanup on unmount, channel naming conventions"
   response-envelope:
-    description: "Every RPC and Edge Function returns { data, error, count? } — consistent structure"
+    description: "Edge/handlers: { data, error }; list RPCs add flat snake_case siblings next to data (total, page, page_size, total_pages or has_more, next_cursor)"
   rls-pragmatic:
     description: "Fewer comprehensive RLS policies > many narrow ones — test with user client, not admin"
+  rls-silent-failures:
+    description: "PostgREST returns 200 with 0 rows when RLS blocks UPDATE/DELETE — always .select().single() and check !data"
+  sdk-type-guards:
+    description: "Use SDK-exported type guards (isAuthError) — never manual property checks or unsafe casts"
+  audit-log-rpc:
+    description: "Append-only log table RPCs must use SECURITY DEFINER + REVOKE authenticated — writes via service_role only, never from browser client"
+  service-role-client:
+    description: "lib/supabase/service.ts is the SSoT for the service-role client — always import server-only, never expose to browser or client components"
   rpc-first:
     description: "Public data access through Postgres RPC functions, not direct table queries"
+  security-definer-trigger-bypass:
+    description: "SECURITY DEFINER does not change PostgREST role GUC. Triggers checking current_setting('role') still block. Use set_config bypass pattern."
+  serverless-webhook-reliability:
+    description: "Response-first pattern, cold start mitigation, webhook queue, reconciliation cron for serverless webhook reliability"
   session-proxy-pattern:
     description: "proxy.ts vs middleware.ts, getClaims() vs getUser(), adding public routes"
   storage-and-images:
-    description: "Minimum 2 buckets (public/private), image optimization, signed URLs for private files"
+    description: "Bucket strategy, image optimization, signed URLs, resumable uploads (TUS), RLS for storage.objects, React Native upload via FormData REST API (supabase-js .upload() broken on Hermes)"
   type-generation:
     description: "supabase gen types workflow, Database types in clients, regenerate after schema changes"
   type-safe-rpc:

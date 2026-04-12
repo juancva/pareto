@@ -69,11 +69,40 @@ WHERE idx_scan = 0
 ORDER BY pg_relation_size(indexrelid) DESC;
 ```
 
+## RLS Exception: Index Proactively
+
+The "measure first" rule has one exception: **every column referenced in an RLS policy MUST have an index**, regardless of table size or current query performance.
+
+RLS policies execute per-row on every query against the table. A missing index on an RLS column causes a sequential scan on every single request, not just slow queries.
+
+```sql
+-- Simple policy: single-column index
+CREATE POLICY "users see own orders" ON orders
+  USING (user_id = auth.uid());
+-- Required: CREATE INDEX idx_orders_user_id ON orders (user_id);
+
+-- Soft-delete policy: composite index with partial filter
+CREATE POLICY "users see own active orders" ON orders
+  USING (user_id = auth.uid() AND deleted_at IS NULL);
+-- Required: CREATE INDEX idx_orders_user_active
+--   ON orders (user_id) WHERE deleted_at IS NULL;
+
+-- Multi-tenant policy: tenant_id column
+CREATE POLICY "tenant isolation" ON projects
+  USING (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+-- Required: CREATE INDEX idx_projects_tenant_id ON projects (tenant_id);
+```
+
+**Checklist when writing RLS policies:**
+1. List every column in USING and WITH CHECK clauses
+2. Verify each has an index (single, composite, or partial as appropriate)
+3. Use partial indexes when the policy includes a filter (e.g., `deleted_at IS NULL`)
+
 ## Rules
 
-- **Index RLS columns** -- user_id, org_id, any column in RLS policies
+- **Index RLS columns (mandatory, no measure-first)** -- every column in USING/WITH CHECK gets an index
 - **Index ORDER BY columns** -- on tables > 10K rows
-- **EXPLAIN ANALYZE before adding** -- verify Seq Scan, don't guess
+- **EXPLAIN ANALYZE before adding** -- verify Seq Scan, don't guess (except RLS columns, which are always indexed)
 - **Partial indexes for filtered data** -- WHERE deleted_at IS NULL
 - **Composite index order matters** -- most selective column first
 - **Remove unused indexes** -- check `pg_stat_user_indexes` quarterly

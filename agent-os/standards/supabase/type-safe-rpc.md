@@ -72,3 +72,4 @@ function toProductDTO(row: DbProduct): Product {
 - Use `select` in React Query for consumer-specific transformations
 - Keep `database.ts` auto-generated — never edit manually
 - RPC function return types are inferred from the generated types automatically
+- See also: `response-shaping` for named DTO tiers (Ref, Summary, Detail)

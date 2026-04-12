@@ -10,11 +10,21 @@ files:
     priority: critical
     status: active
     tech: [domain]
+  - path: product/template-capabilities.md
+    context: "Load when documenting Blueprint's value, checking if a capability exists, or comparing to alternatives. Comprehensive reference of all template capabilities with AI-verifiable counts in frontmatter."
+    priority: high
+    status: active
+    tech: [domain]
   - path: product/mission.md
     context: "Load when understanding what the product is, who it's for, and why it exists. Also accessible at agent-os/product/mission.md (symlink used by /shape-spec)."
     priority: high
     status: active
     tech: [domain]
+  - path: product/fork-checklist-ui-copy.md
+    context: "Load when forking Blueprint and choosing UI capitalization (sentence vs hybrid vs title case). Human checklist with pros/cons; ties to agent-os ui-text-capitalization."
+    priority: medium
+    status: active
+    tech: [domain, nextjs]
   - path: product/tech-stack.md
     context: "Load when evaluating technology choices, integration phases, or deciding which libraries/services to use."
     priority: high
@@ -25,6 +35,11 @@ files:
     priority: high
     status: active
     tech: [domain]
+  - path: fork-guide.md
+    context: "Load when forking Blueprint to start a new project. Covers the full fork checklist: rename, env setup, Supabase project config, design system customization, and production launch steps."
+    priority: high
+    status: active
+    tech: [domain, nextjs, supabase]
   - path: decisions/README.md
     context: "Load when creating a new ADR or reviewing past architectural decisions. Contains template and rules."
     priority: high
@@ -65,6 +80,327 @@ files:
     priority: medium
     status: active
     tech: [domain]
+  - path: decisions/0008-re-scope-phase-one-pareto-filter.md
+    context: "Load when discussing Phase 1 scope, feature prioritization, or Pareto filtering. ADR 0008: Re-scope Phase One."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0009-supabase-local-branch-strategy-squash.md
+    context: "Load when discussing development workflow, branch strategy, migration management, or local dev setup. ADR 0009: Supabase Local + Branch Strategy."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0010-audit-triggers.md
+    context: "Load when designing audit triggers, created_by/updated_by automation, or trigger functions."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0011-rls-strategy.md
+    context: "Load when discussing RLS policies, tenant isolation, role-based access, or security architecture."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0012-rename-tenants-to-organizations.md
+    context: "Load when discussing multi-tenant naming, organization tables, or tenant_id references."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0013-two-tier-role-system.md
+    context: "SUPERSEDED by ADR-0028. Load ADR-0028 instead for current role architecture."
+    priority: low
+    status: superseded
+    tech: [supabase]
+  - path: decisions/0014-system-logging-service-role-only.md
+    context: "Load when modifying log_event(), system_logs RLS, or adding new log producers. ADR 0014: log_event restricted to service_role."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0015-role-hierarchy-owner-only-escalation.md
+    context: "Superseded by ADR-0028. assign_role() and revoke_role() no longer exist; replaced by update_member_role(). ADR 0015: only owners can assign/revoke owner role (principle still applies)."
+    priority: medium
+    status: superseded
+    tech: [supabase]
+  - path: decisions/0016-revoke-role-owner-only-parity.md
+    context: "Superseded by ADR-0028. assign_role/revoke_role and user_roles table no longer exist; org role is now stored in profiles.org_role and managed via update_member_role(). ADR 0016: revoke_role owner-only parity with assign_role (principle still applies)."
+    priority: medium
+    status: superseded
+    tech: [supabase]
+  - path: decisions/0017-current-setting-role-none-gotcha.md
+    context: "Load when writing role-guard checks in SECURITY DEFINER functions or any PL/pgSQL that reads current_setting('role'). ADR 0017: direct psql returns 'none', not NULL."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0018-get-organization-members-security-definer.md
+    context: "Load when modifying get_organization_members or any multi-org RPC that reads across organization boundaries. ADR 0018: must be SECURITY DEFINER due to RLS scoping."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0019-progressive-testing-strategy.md
+    context: "Load when planning testing phases, adding test tools, or questioning why Playwright/E2E isn't in Phase 1B. ADR 0019: Progressive Testing Strategy."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0020-db-first-logging-philosophy.md
+    context: "Load when implementing logging, configuring observability, choosing between PostHog and DB logging, or setting up a new project's logging strategy. ADR 0020: DB-First Logging Philosophy."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0021-qa-tool-hierarchy.md
+    context: "Load when choosing browser automation tools for testing, QA, visual regression, or E2E workflows. ADR 0021: QA Tool Hierarchy with Agent-Browser as Primary."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0022-posthog-optional-db-logging-default.md
+    context: "Load when discussing observability strategy, fork setup, boilerplate defaults, or what ships by default vs opt-in. ADR 0022: PostHog Optional, DB Logging as Default."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0024-react-compiler-lint-rules-warn.md
+    context: "Load when enabling React Compiler, modifying ESLint config, or seeing react-hooks/set-state-in-effect warnings. ADR 0024: React Compiler lint rules downgraded to warn."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0025-auth-route-group.md
+    context: "Load when modifying auth routes, adding new public pages, or changing proxy.ts route protection logic. ADR 0025: Auth pages migrated to route group."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0026-ui-first-before-business-logic.md
+    context: "Load when starting UI work or deciding build order for features with both UI and logic. ADR 0026: Design-first workflow."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0027-minimal-base-installable-features.md
+    context: "Load when deciding what belongs in base template vs installable features. ADR 0027: Minimal base, features as modules."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0028-simplify-role-system-inline-org-role.md
+    context: "Load when discussing roles, permissions, app_role, org_role, or authorization architecture. Supersedes ADR-0013."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0029-semantic-column-ordering.md
+    context: "Load when creating or reviewing table column ordering in migrations. ADR 0029: Semantic grouping over FK-first ordering."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0030-success-warning-semantic-tokens.md
+    context: "Load when adding success or warning UI states, or when extending the design token set. ADR 0030: Success/Warning semantic tokens."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0031-consent-recording-architecture.md
+    context: "Load when working on consent tracking, GDPR compliance, user_consents table, or the recordConsent Server Action. ADR 0031: Consent recording architecture."
+    priority: medium
+    status: active
+    tech: [supabase, nextjs]
+  - path: decisions/0032-proxy-jwt-only-no-db-calls.md
+    context: "Load when modifying proxy.ts, adding route protection, or considering deactivation/role checks at the request level. ADR 0032: Proxy layer is JWT-only."
+    priority: medium
+    status: active
+    tech: [nextjs]
+  - path: decisions/0033-private-default-storage-entity-naming.md
+    context: "Load when working on Supabase Storage buckets, file uploads, avatar handling, or bucket naming conventions. ADR 0033: Private-default storage with entity-based naming."
+    priority: medium
+    status: active
+    tech: [supabase]
+  - path: decisions/0034-custom-guc-trigger-bypass.md
+    context: "Load when writing SECURITY DEFINER functions that modify protected profile fields (is_active, org_role, app_role). ADR 0034: custom GUC app.bypass_trigger pattern for PG17 compatibility."
+    priority: medium
+    status: active
+    tech: [supabase, database]
+  - path: decisions/0038-navigation-pattern-tabs-for-settings.md
+    context: "Load when building settings pages, account pages, or deciding between sidebar sub-items and Tabs for section navigation. ADR 0038: Navigation pattern."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0044-app-shell-dashboard-01-portal-routing.md
+    context: "Load when modifying app shell, sidebar navigation, route structure, or adding authenticated pages. ADR 0044: dashboard-01 + /portal routing."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0045-auth-forms-custom-reject-supabase-ui.md
+    context: "Load when modifying auth forms, considering Supabase UI auth blocks, or upgrading login/signup UI. ADR 0045: Custom auth forms."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0047-portal-url-structure-nested-routes.md
+    context: "Load when adding new authenticated routes, setting redirect targets, or adding sidebar nav items. ADR 0047: /portal/* URL structure."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0049-cursor-pagination-for-append-only-tables.md
+    context: "Load when implementing pagination on audit logs, event logs, activity feeds, or any append-only table. ADR 0049: CursorPagination vs DataTablePagination."
+    priority: medium
+    status: active
+    tech: [frontend, supabase]
+  - path: decisions/0040-shadcn-skills-user-level.md
+    context: "Load when evaluating shadcn skill setup, component code generation quality, or design system tooling decisions. ADR 0040: shadcn Skills user-level."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0041-url-parser-redirect-validation.md
+    context: "Load when modifying redirect logic, auth callback flows, return-url handling, or adding new post-auth destinations. ADR 0041: URL-parser validation."
+    priority: medium
+    status: active
+    tech: [security]
+  - path: decisions/0042-nuqs-url-state-management.md
+    context: "Load when implementing URL-synced state (filters, pagination, search, tab deep-linking) or evaluating query param libraries. ADR 0042: nuqs adoption."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0043-logout-no-return-url.md
+    context: "Load when modifying logout flow, session expiry handling, or return-url redirect logic. ADR 0043: logout does not preserve return URL."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0053-overlay-component-consistency.md
+    context: "Load when modifying Sheet, Drawer, Dialog, or AlertDialog components, or when adding new overlay patterns. ADR 0053: standardized backdrop, title, close button, padding."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0054-badge-color-strategy.md
+    context: "Load when creating or modifying Badge variants in admin data tables. ADR 0054: 2-tier max, color = exception, neutral = default."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0056-union-split-count-gin-optimization.md
+    context: "Load when optimizing multi-table ILIKE search COUNT on large tables (100K+), or when GIN indexes are not being used despite existing. ADR 0056: UNION split for GIN activation."
+    priority: medium
+    status: active
+    tech: [database, supabase]
+  - path: decisions/0058-mobile-migration-before-band-b.md
+    context: "Load when planning mobile/RN work order vs. feature expansion phases, or when deciding whether new features should be built before or after Expo/monorepo migration. ADR 0058: Mobile migration as Phase 20 before Band B."
+    priority: medium
+    status: active
+    tech: [nextjs, mobile, domain]
+  - path: decisions/0059-monorepo-structure-lock-contract.md
+    context: "Load when proposing folder structure changes, adding new packages or apps, or planning features that might affect the workspace topology. ADR 0059: Monorepo Structure Lock Contract."
+    priority: medium
+    status: active
+    tech: [nextjs, expo, domain]
+  - path: decisions/0061-web-mobile-supabase-env-split.md
+    context: "Load when configuring Supabase env for Next.js and Expo, syncing keys between apps, or debugging mobile connectivity to local Supabase. ADR 0061: Web and Mobile Supabase Env Split With Shared Project."
+    priority: medium
+    status: active
+    tech: [nextjs, expo, supabase]
+  - path: decisions/0062-backend-layer-selection.md
+    context: "Load when choosing where to implement backend logic (SQL RPC, Supabase Edge Function, Next.js Route Handler, or Server Action). Also load when reviewing webhook placement, AI streaming endpoints, or cross-platform feature design. ADR 0062: Backend Layer Selection Hierarchy."
+    priority: high
+    status: active
+    tech: [nextjs, supabase, expo, domain]
+  - path: decisions/0023-datatable-in-boilerplate.md
+    context: "Load when evaluating DataTable inclusion, TanStack Table integration, or deciding what table features belong in the base boilerplate. ADR 0023: Include DataTable as boilerplate feature."
+    priority: medium
+    status: active
+    tech: [frontend, nextjs]
+  - path: decisions/0035-third-party-ui-registries.md
+    context: "Load when evaluating third-party UI component registries, choosing Tier 1/2/3 component sources, or understanding which libraries are compatible with the shadcn/Radix stack. ADR 0035: Third-Party UI Component Registries."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0036-stay-radix-defer-base-ui.md
+    context: "Load when evaluating Base UI migration, comparing Radix vs Base UI primitives, or reviewing the shadcn/ui primitive decision. ADR 0036: Stay on Radix, defer Base UI migration."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: decisions/0037-shadcn-create-preset-migration.md
+    context: "Load when working on the design system migration from legacy new-york/HSL to the create/presets/OKLCH format. ADR 0037: Migrate shadcn/ui to Create/Presets System (OKLCH)."
+    priority: medium
+    status: active
+    tech: [frontend, nextjs]
+  - path: decisions/0039-planning-id-schema-v2.md
+    context: "Load when creating, reviewing, or migrating plan task IDs, or when running planning skills (shape-spec, audit-plan, refine-phase, execute-plan, review-to-plan). ADR 0039: Planning ID Schema V2."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0046-permission-matrix-read-only.md
+    context: "Load when building admin settings roles/permissions UI or considering RBAC schema changes. ADR 0046: Permission Matrix as Read-Only Reference Table."
+    priority: medium
+    status: active
+    tech: [frontend, supabase]
+  - path: decisions/0064-file-management-architecture.md
+    context: "Load when implementing file uploads, Supabase Storage buckets, signed URL flows, or avatar patterns. ADR 0064: File Management Architecture (single bucket + is_confirmed flag + signed upload URLs)."
+    priority: medium
+    status: active
+    tech: [supabase, nextjs]
+  - path: decisions/0050-react-native-adoption-expo.md
+    context: "Load when adding mobile support, choosing React Native libraries, or deciding on code sharing strategy between web and mobile. ADR 0050: React Native Adoption and Technology Choices."
+    priority: medium
+    status: active
+    tech: [expo, react-native]
+  - path: decisions/0051-monorepo-turborepo-pnpm-workspaces.md
+    context: "Load when configuring workspaces, adding packages, or troubleshooting monorepo build and resolution issues. ADR 0051: Monorepo Structure (Turborepo + pnpm Workspaces)."
+    priority: medium
+    status: active
+    tech: [nextjs, expo, turborepo]
+  - path: decisions/0052-universal-code-sharing-patterns.md
+    context: "Load when implementing platform-specific logic, configuring Metro/Webpack resolution, or sharing design tokens between web and mobile. ADR 0052: Universal Code Sharing Patterns."
+    priority: medium
+    status: active
+    tech: [nextjs, expo, supabase, nativewind]
+  - path: decisions/0055-search-minlength-standard.md
+    context: "Load when implementing or reviewing SearchInput usage, pg_trgm indexes, or search UX patterns. ADR 0055: Search Input Minimum 3 Characters Standard."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
+  - path: decisions/0057-wave-1-3-implementation-decisions.md
+    context: "Load when reviewing boilerplate implementation decisions from Waves 1-3 (sticky headers, action menus, search-first, DataTable column visibility, URL state sync). ADR 0057: Wave 1-3 Boilerplate Implementation Decisions."
+    priority: medium
+    status: active
+    tech: [frontend, nextjs]
+  - path: decisions/0060-packages-ui-stub-vs-real.md
+    context: "Load when considering adding shared UI components to packages/ui, evaluating cross-platform component libraries, or deciding whether to implement Tamagui/react-native-web. ADR 0060: packages/ui Intentional Stub -- Shared Token Strategy Over Shared Components."
+    priority: medium
+    status: active
+    tech: [expo, react-native, nextjs, frontend]
+  - path: decisions/0063-monorepo-structure-audit-cleanup.md
+    context: "Load when auditing monorepo structure, diagnosing ghost build artifacts, or resolving test duplication across workspaces. ADR 0063: Monorepo Structure Audit and Cleanup."
+    priority: medium
+    status: active
+    tech: [nextjs, expo, domain]
+  - path: decisions/0065-route-group-index-page-convention.md
+    context: "Load when creating Next.js App Router route groups with child routes. ADR 0065: every route group must have a page.tsx that redirects or renders a landing."
+    priority: medium
+    status: active
+    tech: [nextjs]
+  - path: decisions/0066-sticky-toolbar-pattern.md
+    context: "Load when implementing sticky toolbars, filter bars, or tab bars in sidebar-layout pages. ADR 0066: stick filters/tabs, let title scroll away (breadcrumb provides wayfinding)."
+    priority: medium
+    status: active
+    tech: [frontend, nextjs]
+  - path: decisions/0067-role-aware-account-routing.md
+    context: "Load when routing the Account link in nav menus across user roles. ADR 0067: admin → /admin/account (redirect to /portal/account); all other roles → /portal/account."
+    priority: medium
+    status: active
+    tech: [frontend, nextjs]
+  - path: decisions/0068-legal-pages-default-content-and-publish-behavior.md
+    context: "Load when working on legal pages (terms, privacy), the LegalPageEditor component, or the is_published field on legal_pages table. ADR 0068: generic ToS/Privacy content seeded by migration; Published toggle removed; always saves as is_published: true."
+    priority: medium
+    status: active
+    tech: [supabase, frontend]
+  - path: decisions/0069-legal-settings-secondary-tab-navigation.md
+    context: "Load when adding navigation between multiple pages within a single settings tab panel. ADR 0069: secondary underline tabs (variant=line) inside a TabsContent panel; flex-none + data-active overrides; ?subtab= URL state with clearOnDefault."
+    priority: medium
+    status: active
+    tech: [frontend, nextjs]
+  - path: decisions/0070-sticky-marketing-navbar.md
+    context: "Load when implementing or modifying the marketing navbar, or deciding sticky vs static positioning for top navigation. ADR 0070: sticky + permanent border-b border-border/40, no JS scroll listener."
+    priority: medium
+    status: active
+    tech: [frontend, nextjs]
+  # ── Feature Registry ────────────────────────────────────────────────────────
+  - path: ../features/README.md
+    context: "Load when installing a feature module, deciding what belongs in the base template, or understanding the feature registry philosophy. Entry point for all installable feature modules."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: ../features/registry.json
+    context: "Load when automating feature installation, reading module file manifests, or understanding what files each feature module touches."
+    priority: medium
+    status: active
+    tech: [domain]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
@@ -79,17 +415,17 @@ files:
   - path: architecture/technical-inventory/db-functions.md
     context: "DRY Guard -- check before creating any new RPC or database function."
     priority: critical
-    status: stub
+    status: active
     tech: [supabase, nextjs]
   - path: architecture/technical-inventory/edge-functions.md
     context: "DRY Guard -- check before creating any new Edge Function."
     priority: critical
-    status: stub
-    tech: [supabase, nextjs]
+    status: active
+    tech: [supabase, nextjs, expo]
   - path: architecture/technical-inventory/hooks.md
     context: "DRY Guard -- check before creating any new React hook."
     priority: critical
-    status: stub
+    status: active
     tech: [nextjs, supabase]
   - path: architecture/technical-inventory/routes.md
     context: "DRY Guard -- check before creating any new page or API route."
@@ -97,20 +433,143 @@ files:
     status: active
     tech: [nextjs, supabase]
   - path: architecture/technical-inventory/test-coverage-matrix.md
-    context: "Check before adding tests to avoid duplication. Track test priority and coverage."
+    context: "Check before adding tests to avoid duplication. Track test priority and coverage. 6 unit test files across auth, logging, rpcs, storage, utils."
     priority: critical
-    status: stub
+    status: active
     tech: [nextjs, supabase]
   - path: architecture/technical-inventory/triggers.md
-    context: "DRY Guard -- check before creating any new database trigger."
+    context: "DRY Guard -- check before creating any new database trigger. 12 active triggers across audit, profile creation, and field protection."
     priority: critical
-    status: stub
+    status: active
     tech: [supabase, nextjs]
   - path: architecture/technical-inventory/utilities.md
     context: "DRY Guard -- check before creating any new utility function or Supabase client variant."
     priority: critical
     status: active
     tech: [nextjs, supabase]
+  - path: architecture/monorepo-topology.md
+    context: "Load when understanding workspace structure, adding new packages, or debugging cross-platform imports. Canonical reference for package purposes, dependency graph, and structure lock contract."
+    priority: high
+    status: active
+    tech: [nextjs, expo]
+  - path: architecture/monorepo/migration-playbook.md
+    context: "Load when working on the Turborepo monorepo, shared packages, Expo mobile app, or cross-platform code. Includes 13 gotchas from Phase 3 implementation."
+    priority: high
+    status: active
+    tech: [nextjs, expo, domain]
+  - path: architecture/monorepo/shared-code-inventory.md
+    context: "Load during monorepo migration or when deciding where a shared utility should live. Maps source files to target packages."
+    priority: medium
+    status: active
+    tech: [nextjs, expo, domain]
+  - path: architecture/monorepo/web-only-inventory.md
+    context: "Load during monorepo migration or when auditing platform boundaries. Lists every file that stays in apps/web/ and cannot be shared."
+    priority: medium
+    status: active
+    tech: [nextjs]
+  - path: architecture/monorepo/mobile-audit-checklist.md
+    context: "Load before monorepo migration or when verifying no mobile-incompatible patterns crept into shared code. Pre-Phase-1 audit checklist."
+    priority: medium
+    status: active
+    tech: [nextjs, expo, domain]
+  - path: architecture/mobile/expo-architecture.md
+    context: "Load when building mobile features, debugging Metro/NativeWind issues, or understanding the mobile app structure. Covers Expo Router, NativeWind, shared packages, and dev workflow."
+    priority: high
+    status: active
+    tech: [expo]
+  - path: architecture/mobile/native-auth-flow.md
+    context: "Load when implementing or debugging mobile auth. Covers the 3-part pattern (getSession + onAuthStateChange + AppState), expo-secure-store persistence, and PKCE OAuth via expo-web-browser."
+    priority: high
+    status: active
+    tech: [expo, supabase]
+  - path: architecture/mobile/eas-build-strategy.md
+    context: "Load when configuring EAS builds, dev client vs Expo Go, or setting up CI/CD for mobile. Covers build profiles, channels, and OTA updates."
+    priority: medium
+    status: active
+    tech: [expo]
+  - path: architecture/mobile/expo-router-structure.md
+    context: "Load when adding routes, route groups, or layouts in apps/mobile. Covers the (app)/(auth) group split, +not-found, and ErrorBoundary conventions."
+    priority: medium
+    status: active
+    tech: [expo]
+  - path: architecture/patterns/observability-architecture.md
+    context: "Load when working on error tracking, analytics, feature flags, or PostHog integration."
+    priority: medium
+    status: active
+    tech: [posthog, nextjs]
+  - path: architecture/patterns/supabase-auth-errors.md
+    context: "Load when handling errors from Supabase auth operations."
+    priority: medium
+    status: active
+    tech: [supabase, nextjs]
+  - path: architecture/patterns/redirect-security-patterns.md
+    context: "Load when implementing or reviewing redirect logic, return-URL handling, or route protection."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
+  - path: architecture/patterns/frontend-production-gotchas.md
+    context: "Load when debugging unexpected frontend behavior around caching, auth state, or image processing."
+    priority: medium
+    status: active
+    tech: [nextjs, react-query]
+  - path: architecture/patterns/admin-table-pagination.md
+    context: "Load when changing admin Users or Audit logs pagination, footer copy, rows-per-page visibility, FIXED_ADMIN_TABLE_PAGE_SIZE, or restoring full Showing-range text. Runbook: flags, files, search strings BLUEPRINT_PAGINATION_RANGE_COPY and BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI."
+    priority: high
+    status: active
+    tech: [nextjs]
+  - path: ../agent-os/standards/global/spec-driven-development.md
+    context: "Load before implementing features -- defines the Spec -> Tests -> Implementation order, when specs are mandatory vs optional, and minimal spec template."
+    priority: high
+    status: active
+    tech: [domain]
+  # ── Design System ──────────────────────────────────────────────────────────
+  - path: design-system/README.md
+    context: "Load when working on UI, components, theming, or design system decisions. Entry point for all design system docs."
+    priority: high
+    status: active
+    tech: [frontend]
+  - path: design-system/shadcn-ecosystem.md
+    context: "Load when searching for components, evaluating registries, or understanding the shadcn/ui toolchain (presets, create, CLI, MCP, registry)."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: design-system/tokens-and-theming.md
+    context: "Load when customizing colors, tokens, or theming. Contains current OKLCH values and token customization guide."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: design-system/comparison-with-upstream.md
+    context: "Load when understanding what Blueprint changed from the original Supabase starter template."
+    priority: low
+    status: active
+    tech: [frontend, domain]
+  - path: design-system/migration-notes.md
+    context: "Load when planning design system changes. Documents OKLCH migration history and downstream updates."
+    priority: medium
+    status: active
+    tech: [frontend]
+  - path: design-system/onboarding-brand-setup.md
+    context: "Load when forking Blueprint and customizing brand colors, fonts, and visual identity."
+    priority: medium
+    status: active
+    tech: [frontend, domain]
+  - path: design-system/third-party-registries.md
+    context: "Load when evaluating third-party component libraries (ReUI, Magic UI, shadcnblocks, Aceternity, Cult UI)."
+    priority: low
+    status: active
+    tech: [frontend]
+  # ── Design System Context ───────────────────────────────────────────────────
+  - path: context/design-system/overlay-bg-black-exception.md
+    context: "Load when reviewing components/ui/ for hardcoded colors. Explains why bg-black is acceptable for overlays."
+    priority: low
+    status: active
+    tech: [frontend]
+  # ── Database Foundation ─────────────────────────────────────────────────────
+  - path: database/supabase-foundation.md
+    context: "Load when working on DB schema, migrations, RLS policies, trigger functions, or Supabase config. Complete reference for all P0 database infrastructure."
+    priority: high
+    status: active
+    tech: [supabase, database]
   - path: compliance/README.md
     context: "Load when regulatory requirements apply (GDPR, HIPAA, SOC2, PCI)."
     priority: low
@@ -167,22 +626,27 @@ files:
     status: stub
     tech: [domain]
   - path: context/domain-rules/multi-tenant-rules.md
-    context: "Load when implementing tenant isolation, switching, or scoped queries."
+    context: "Load when implementing organization isolation, switching, or scoped queries."
     priority: high
-    status: stub
+    status: active
     tech: [domain]
   - path: context/domain-rules/roles-permissions.md
-    context: "Load when implementing RBAC, role hierarchy, or RLS policies."
+    context: "Load when implementing RBAC, two-tier role system, or RLS policies."
     priority: high
-    status: stub
+    status: active
     tech: [domain]
+  - path: context/domain-rules/sql-gotchas.md
+    context: "Load when writing SQL functions with text input or configuring RLS. Covers TRIM-before-empty-check and FORCE ROW LEVEL SECURITY gotchas."
+    priority: medium
+    status: active
+    tech: [supabase]
   - path: context/state-transitions/subscription-lifecycle.md
     context: "Load when implementing billing, plan changes, or subscription state management."
     priority: high
     status: stub
     tech: [domain]
   - path: context/state-transitions/tenant-lifecycle.md
-    context: "Load when implementing tenant provisioning, suspension, or archival."
+    context: "Load when implementing organization provisioning, suspension, or archival."
     priority: high
     status: stub
     tech: [domain]
@@ -250,6 +714,11 @@ files:
     context: "Load when implementing Two-Factor Setup."
     priority: medium
     status: stub
+    tech: [nextjs, supabase]
+  - path: features/account-deactivation.md
+    context: "Load when working on account deactivation, is_active enforcement, login blocking screen, or fork decisions around deactivation UX. Documents what the boilerplate provides vs. what each fork decides."
+    priority: high
+    status: active
     tech: [nextjs, supabase]
   - path: features/admin/README.md
     context: "Load when building admin UI, user management, or app settings."
@@ -1087,9 +1556,9 @@ files:
     status: stub
     tech: [supabase, nextjs]
   - path: features/onboarding/README.md
-    context: "Load when implementing wizards, user tours, or onboarding checklists."
-    priority: low
-    status: stub
+    context: "Load when implementing wizards, user tours, or onboarding checklists. Wizard sub-feature is shipped; checklist and tours are stubs."
+    priority: medium
+    status: active
     tech: [nextjs, supabase]
   - path: features/onboarding/checklist/README.md
     context: "Load when implementing Onboarding Checklist."
@@ -1127,9 +1596,9 @@ files:
     status: stub
     tech: [nextjs, supabase]
   - path: features/onboarding/wizard/step-flow.md
-    context: "Load when implementing Step Flow."
-    priority: low
-    status: stub
+    context: "Load when working with the onboarding wizard: 3-step Dialog (Welcome, Brand Setup, Done), StepWizard shell, complete_onboarding() RPC, completeOnboardingAction server action."
+    priority: medium
+    status: active
     tech: [nextjs, supabase]
   - path: features/search/README.md
     context: "Load when implementing full-text search, filtering, or sorting."
@@ -1436,8 +1905,37 @@ files:
     priority: high
     status: stub
     tech: [nextjs, supabase]
+  - path: operations-sop/email-resend-setup.md
+    context: "Load when setting up transactional email for a new fork. Covers Resend domain setup via API, mail.<domain> subdomain pattern, DNS records for Vercel, and /resend-setup skill usage."
+    priority: high
+    status: active
+    tech: [resend, nextjs]
   - path: product/roadmap-ideas.md
     context: "Load when planning new features, prioritizing work, or understanding what the boilerplate aims to include. Not needed for day-to-day coding tasks."
+    priority: medium
+    status: active
+    tech: [domain]
+
+  # ── QA Test Plans ───────────────────────────────────────────────────────────
+  - path: qa/2026-03-15-1B-auth-flows.md
+    context: "Load when testing auth flows (login, sign-up, forgot-password, OAuth, session management). QA test plan for Phase 1B."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
+  - path: qa/2026-03-15-1C-avatar-profile.md
+    context: "Load when testing account management features (avatar upload, profile edit, email change, password change, sessions, danger zone). QA test plan for Phase 1C."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
+
+  # ── Planning Artifacts (outside docs/, registered for AI discovery) ──────────
+  - path: ../agent-os/specs/blueprint-master/plan.md
+    context: "Load when executing or planning Blueprint phases. Master plan with 43 YAML task blocks across 10 phases (Phase 0 completed; 1A–3B not-started). Dependency chain: 0 → 1A → 1B → 1C → 1D → 2A/2B/2C → 3A/3B."
+    priority: high
+    status: active
+    tech: [nextjs, supabase, domain]
+  - path: ../agent-os/specs/blueprint-master/plan-status.yml
+    context: "Load when checking execution progress or before running /execute-plan. Tracks phase and task completion. sync.tool=linear (PKO workspace, 43 issues PKO-5 to PKO-63, run /sync-plan to push updates)."
     priority: medium
     status: active
     tech: [domain]

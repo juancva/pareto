@@ -145,3 +145,4 @@ if (daysSinceCreated < 7) throw new Error('Account too new');
 - See also: `ai-code-review-checklist` for the full review checklist
 - See also: `ai-balance` for when to relax these rules
 - See also: `documentation-structure` for project-level docs (not code comments)
+- See also: `response-shaping` for DTO tier naming and upfront type definitions

@@ -1,0 +1,640 @@
+---
+TITLE: Supabase Foundation
+AI_CONTEXT: Load when working on database schema, migrations, RLS policies, trigger functions, or Supabase configuration. Complete reference for all DB setup shipped in P0.
+DEPENDENCIES:
+  - ../architecture/technical-inventory/db-functions.md
+  - ../architecture/technical-inventory/triggers.md
+  - ../product/roadmap-ideas.md
+TECH: [supabase, database]
+---
+
+# Supabase Foundation
+
+Reference for all database infrastructure shipped in P0. Covers extensions, tables, triggers, RPCs, RLS, logging, and environment setup.
+
+**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC), `20260330054244` (get_admin_audit_logs cursor-paginated RPC), `20260330062549` (audit_logs cursor index on (created_at DESC, id DESC)), `20260330160552` (restore security guards: protect_profile_fields + update_member_role dropped during PG17 migration), `20260331035653` (FORCE RLS on user_consents + user_files), `20260331035654` (search_path hardening on all existing RPC and trigger functions), `20260403172956` (align list RPC response envelopes: data/total_pages/page_size standard + flatten audit log cursor envelope), `20260403190421` (get_admin_users sort params + pg_trgm GIN indexes on profiles), `20260403222749` (fix get_admin_users sort allowlist: add is_active; REVOKE anon grant on get_my_notifications), `20260403231645` (add total_count to get_admin_audit_logs response envelope), `20260403234733` (add UUID/ID search to get_admin_users and get_admin_audit_logs), `20260404002819` (audit_logs count optimization: skip count on cursor pages, pg_class.reltuples for unfiltered), `20260404004621` (UUID search fix: replace id::text ILIKE with UUID detection + exact equality), `20260404005021` (GIN UNION split COUNT: separate audit_logs and profiles conditions for GIN BitmapOr activation), `20260404013626` (accent-insensitive search infrastructure: unaccent extension, immutable_unaccent() wrapper, functional GIN indexes), `20260404013709` (RPCs accent-insensitive search: wrap all ILIKE with immutable_unaccent() in get_admin_audit_logs and get_admin_users), `20260404044911` (wrap auth.uid() in SELECT for 7 RLS policies — query-planner optimization, one-time evaluation per statement), `20260405210055` (JSONB shape validation on `update_brand_settings`: required keys `appName`/`primaryColor`/`fontFamily`/`borderRadius` with type + range checks; `primaryColor` must match `#RRGGBB` hex regex; `borderRadius` 0-16; `logoPath` optional string or null; RPC now returns `{id, name, brand_settings}`), `20260409004028` (push_tokens table + RLS; notification_type enum; register_push_token RPC; upgrade notification RPCs to SECURITY DEFINER with json return types), `20260409233649` (stripe_webhook_events idempotency table + check_and_record_webhook_event RPC; backend-layer scaffold for ADR-0062)
+
+---
+
+## 1. Extensions
+
+| Extension                  | Purpose                                            | Status                | Notes                                                                                                                        |
+| -------------------------- | -------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `pg_trgm`                  | Trigram similarity for fast ILIKE and fuzzy search | Shipped               | Schema: `extensions`                                                                                                         |
+| `pg_stat_statements`       | Query performance monitoring                       | Shipped               | Default schema                                                                                                               |
+| `unaccent`                 | Strip diacritics for accent-insensitive search     | Shipped               | Schema: `extensions`. Wrapped by `immutable_unaccent()` (IMMUTABLE) for GIN index expressions                                |
+| `index_advisor` + `hypopg` | Index recommendations                              | Shipped (hosted only) | Guarded: local Docker doesn't have these — wrapped in `DO $$ BEGIN ... EXCEPTION WHEN OTHERS THEN` to skip silently on local |
+
+**`moddatetime` removed (round 6):** All `updated_at` handling uses the custom `set_updated_at()` trigger function. `moddatetime` was unused and removed via `DROP EXTENSION IF EXISTS moddatetime`.
+
+**Guarded extension pattern** — use this for any extension unavailable in Docker:
+
+```sql
+DO $$ BEGIN
+  CREATE EXTENSION IF NOT EXISTS hypopg;
+  CREATE EXTENSION IF NOT EXISTS index_advisor;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'index_advisor/hypopg not available (local dev) — skipping';
+END $$;
+```
+
+---
+
+## 2. Core Tables
+
+| Table              | Purpose                                                                                                                                                                                                                                                                                                                                                                          | Phase | Status  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------- |
+| `organizations`    | Top-level organizational unit for multi-tenancy (name, slug, timezone, `is_name_custom`, `brand_settings` JSONB). `is_name_custom = false` means the name auto-updates with the owner's `first_name`; `true` means the user manually set it and it is locked. `brand_settings` stores app name, primary color, font family, border radius, and logo path per org.                | P0    | Shipped |
+| `profiles`         | Extends `auth.users` — email, first_name, last_name, avatar_url, timezone, app_role (platform-level: admin/standard), org_role (org-level: owner/admin/member), organization_id, is_active, onboarding_completed_at, deactivated_at, deactivated_by. Auto-created on signup via trigger.                                                                                         | P0    | Shipped |
+| `app_settings`     | Global key-value config store (key, value, value_type, description, is_public). No per-org scoping. `value_type` CHECK constraint: 'string'\|'integer'\|'boolean'\|'json'. `is_public` controls anonymous access.                                                                                                                                                                | P0    | Shipped |
+| `system_logs`      | Structured server-side debug/error logs. Append-only. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                                                                                                                                                                                        | P0    | Shipped |
+| `audit_logs`       | Immutable compliance audit trail. Records user actions on entities with optional before/after JSON snapshots. Admin-only read, SECURITY DEFINER insert via `log_audit_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                                                              | P1    | Shipped |
+| `analytics_events` | Server-side product analytics events. Supplements PostHog for DB-queryable analytics. Admin-only read, SECURITY DEFINER insert via `log_analytics_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                                                                                  | P1    | Shipped |
+| `integration_logs` | Tracks inbound/outbound third-party API calls (Stripe webhooks, email sends, etc.). Admin-only read, SECURITY DEFINER insert via `log_integration_event()`. `FORCE ROW LEVEL SECURITY` applied.                                                                                                                                                                                  | P1    | Shipped |
+| `user_consents`    | Append-only GDPR consent audit log. Records user acceptance of terms/privacy per consent type and version with IP + user-agent. No UPDATE/DELETE. `record_consent()` and `check_user_consent()` RPCs are the only write path. `document_version` capped at 50 chars (`document_version_max_length` constraint). `FORCE ROW LEVEL SECURITY` applied (migration `20260331035653`). | P1    | Shipped |
+| `email_logs`       | Append-only log of all emails sent through the application. Tracks `to_email`, `subject`, `template`, `provider_id`, `status` (sent/delivered/opened/bounced/failed/complained), and optional `error_message`. Admin-only read. Writes via `log_email()` RPC (service_role only). Migration: `20260329033722`.                                                                   | P1    | Shipped |
+| `notifications`    | In-app notifications per user. `title`, `body`, `type` (info/success/warning/error/system), `is_read`, `read_at`, `metadata jsonb`. Realtime-enabled (`supabase_realtime` publication). Writes via `create_notification()` RPC (service_role) or direct insert from service client. Migration: `20260329034049`.                                                                 | P1    | Shipped |
+| `push_tokens`      | Device push tokens per user. Upserted by `register_push_token` RPC on app foreground. Columns: `id uuid`, `user_id`, `token text` (unique per user), `platform` (ios/android CHECK), `device_id text`, `last_seen_at`, `created_at`, `updated_at`. Stale tokens (DeviceNotRegistered) removed by `send-push` edge function. Migration: `20260409004028`.                         | P1    | Shipped |
+| `legal_pages`      | Admin-editable legal content pages. `slug` (unique, e.g. `terms`, `privacy`), `title`, `content` (HTML text), `is_published` (boolean, default false). Standard audit fields. Admin-only write via `upsert_legal_page()` RPC. Public read (anon + authenticated) via `get_legal_page()` and `get_all_legal_pages()` RPCs. Migration: `20260405*`.                                | P1    | Shipped |
+| `stripe_webhook_events` | Idempotency ledger for Stripe webhook events. `stripe_event_id text UNIQUE`, `event_type text`, `processed_at timestamptz`, `created_at timestamptz`. RLS enabled; no authenticated/anon policies (service_role only). Used by `check_and_record_webhook_event()` RPC. Part of the backend-layer scaffold examples (ADR-0062). Migration: `20260409233649_stripe_webhook_events.sql`. | P1    | Shipped |
+
+### Two-Tier Role System
+
+The schema implements two distinct authorization levels:
+
+**App-level roles** (`profiles.app_role` column):
+
+- `admin` — platform administrator (can manage global settings, view system_logs)
+- `standard` — normal user (default for new signups)
+- Checked via `is_admin()` helper function
+
+**Org-level roles** (`profiles.org_role` column):
+
+- `owner` — organization owner (full org management)
+- `admin` — organization administrator (member management, org settings)
+- `member` — standard organization member
+- Checked via `is_org_admin(p_org_id)` helper function (returns true for `owner` or `admin` values)
+
+Roles are stored directly on `profiles` (no junction table). This separation allows a user to be a standard app user but still be an owner/admin within their organization.
+
+### Audit Fields
+
+All P0 tables follow the standard audit field pattern:
+
+```sql
+created_at timestamptz NOT NULL DEFAULT now(),
+created_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL,
+updated_at timestamptz NOT NULL DEFAULT now(),
+updated_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL,
+deleted_at timestamptz,
+deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
+```
+
+`system_logs` is an exception: it is machine-generated and append-only, so it has only `created_at` (no `updated_at`, no `created_by`).
+
+---
+
+## 3. Trigger Functions
+
+### Shipped (P0)
+
+| Function                   | Event                        | Tables                                   | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------- | ---------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set_updated_at()`         | BEFORE UPDATE                | All 3 core tables                        | Sets `updated_at = now()`; explicit `SET search_path = pg_temp, pg_catalog, public`                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `set_audit_user()`         | BEFORE INSERT OR UPDATE      | All 3 core tables                        | Populates `created_by`/`updated_by` from `auth.uid()`; explicit `SET search_path = pg_temp, pg_catalog, public`                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `auto_create_profile()`    | AFTER INSERT on `auth.users` | Creates org + profile in one transaction | SECURITY DEFINER. On new signup: (1) creates a personal `organizations` row (`is_name_custom = false`, name = `"{first_name}'s organization"`); (2) inserts `profiles` row linked to the new org with `org_role = 'owner'` set directly. `first_name` sourced from `raw_user_meta_data`, trimmed + capped at 85 chars (leaving room for the "'s organization" suffix). Migration: `20260318151511_org_auto_create.sql`.                                                                                         |
+| `protect_profile_fields()` | BEFORE UPDATE on `profiles`  | `profiles`                               | Prevents users from modifying `email`, `app_role`, `org_role`, `organization_id`, `is_active`, `onboarding_completed_at`, `created_at`, `created_by`, `deactivated_at`, `deactivated_by`, `deleted_at`, or `deleted_by` via direct PostgREST UPDATE. Bypassed when `app.bypass_trigger = 'true'` (SECURITY DEFINER RPCs) or `role = 'service_role'`. Guards for `deactivated_at`, `deactivated_by`, `deleted_at`, `deleted_by` were inadvertently dropped in `20260329021412` and restored in `20260330160552`. |
+
+**Why `auto_create_profile` is SECURITY DEFINER:** During the Supabase signup flow, `auth.uid()` may not be available in the trigger context. The function sets `created_by` and `updated_by` explicitly to `NEW.id` (the new user's ID) rather than relying on `auth.uid()`.
+
+**Why `set_audit_user` uses COALESCE:** `COALESCE(NEW.created_by, auth.uid())` allows SECURITY DEFINER functions (like `auto_create_profile`) to pre-populate `created_by` before the trigger fires. Without COALESCE, the trigger would always overwrite the explicitly set value with the result of `auth.uid()` — which may be NULL in system contexts.
+
+**`set_audit_user` caches `auth.uid()`:** The function captures `auth.uid()` into a local variable at the start (`v_uid uuid := (SELECT auth.uid())`), then references `v_uid` for both `created_by` and `updated_by`. This avoids two separate `auth.uid()` calls per trigger invocation on INSERT.
+
+**Naming convention:** See `agent-os/standards/database/trigger-naming.md` for trigger naming patterns and taxonomy.
+
+| `broadcast_app_settings_change()` | AFTER UPDATE on `app_settings` | `app_settings` | SECURITY DEFINER, `SET search_path = ''`, REVOKE from all roles. Broadcasts `settings_changed` Realtime event on channel `app-settings-updates` via `realtime.send()`. Consumer: `lib/hooks/use-realtime-app-settings.ts`. Migration: `20260329033458`. |
+| `set_notifications_updated_at` | BEFORE UPDATE on `notifications` | `notifications` | Reuses existing `set_updated_at()`. Migration: `20260329034049`. |
+| `set_updated_at` on `push_tokens` | BEFORE UPDATE on `push_tokens` | `push_tokens` | Reuses existing `set_updated_at()`. Migration: `20260409004028`. |
+| `set_legal_pages_updated_at` | BEFORE UPDATE on `legal_pages` | `legal_pages` | Reuses existing `set_updated_at()`. Migration: `20260405*`. |
+| `broadcast_profile_change()` | AFTER UPDATE on `profiles` | `profiles` | SECURITY DEFINER, `SET search_path = ''`, REVOKE from all roles. Broadcasts `profile_updated` to user-scoped channel `user:{id}:profile`. Consumer: `packages/hooks/src/use-realtime-profile.ts`. Migration: `20260410014505`. |
+| `broadcast_admin_users_change()` | AFTER INSERT OR UPDATE OF app_role, is_active, deactivated_at OR DELETE on `profiles` | `profiles` | SECURITY DEFINER, `SET search_path = ''`, REVOKE from all roles. Broadcasts `user_updated` to `admin-users-updates` channel on admin-relevant changes only. Consumer: `apps/web/lib/hooks/use-realtime-admin-users.ts`. Migration: `20260410014541`. |
+| `broadcast_audit_log_insert()` | AFTER INSERT on `audit_logs` | `audit_logs` | SECURITY DEFINER, `SET search_path = ''`, REVOKE from all roles. Broadcasts `audit_log_created` to `admin-audit-logs-updates` channel. INSERT-only (append-only table). Consumer: `packages/hooks/src/use-realtime-admin-audit-logs.ts`. Migration: `20260410014612`. |
+| `broadcast_legal_pages_change()` | AFTER INSERT OR UPDATE OR DELETE on `legal_pages` | `legal_pages` | SECURITY DEFINER, `SET search_path = ''`, REVOKE from all roles. Broadcasts `legal_page_changed` to `legal-pages-updates` channel. Consumers: (1) `packages/hooks/src/use-realtime-legal-pages.ts` (admin, React Query invalidation), (2) `apps/web/app/legal/legal-realtime-watcher.tsx` (public, `router.refresh()`). Migration: `20260410014641`. |
+
+### Pending (P1)
+
+| Function         | Event                      | Tables                             | Notes                                  |
+| ---------------- | -------------------------- | ---------------------------------- | -------------------------------------- |
+| `audit_change()` | AFTER INSERT/UPDATE/DELETE | Any table needing compliance audit | Generic trigger capturing old/new JSON |
+
+---
+
+## 4. RPC Functions
+
+All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent search_path injection. See `docs/architecture/technical-inventory/db-functions.md` for full signatures.
+
+**Security:** ALL functions MUST have explicit `SET search_path`. See `agent-os/standards/database/function-security.md`.
+
+### Shipped (P0)
+
+| Function                                                             | Type     | Auth        | Purpose                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_my_profile()`                                                   | STABLE   | INVOKER     | Returns current user profile + `organization_name` (LEFT JOIN organizations) + `app_role` and `org_role` directly from `profiles`; raises `28000` if unauthenticated                                                                                                                                                                                                                                          |
+| `update_my_profile(...)`                                             | VOLATILE | **DEFINER** | Updates own profile; SECURITY DEFINER to write `organizations`; auto-updates org name when `first_name` changes if `is_name_custom = false`; validates URL (https://) + name lengths (2-100 chars)                                                                                                                                                                                                            |
+| `update_my_organization_name(p_name)`                                | VOLATILE | **DEFINER** | Sets org name and locks auto-naming (`is_name_custom = true`); validates name 2-100 chars                                                                                                                                                                                                                                                                                                                     |
+| `get_app_settings()`                                                 | STABLE   | INVOKER     | Returns global app settings as `TABLE(key text, value jsonb, description text)` — audit fields and `is_public`/`value_type` columns excluded; requires authenticated                                                                                                                                                                                                                                          |
+| `get_public_app_settings()`                                          | STABLE   | INVOKER     | Returns public settings (`is_public = true`) as `TABLE(key text, value jsonb, description text)`; granted to anon + authenticated                                                                                                                                                                                                                                                                             |
+| `upsert_app_setting(key, value, description, value_type, is_public)` | VOLATILE | **DEFINER** | Inserts or updates a global setting; accepts `p_value_type` and `p_is_public` params; validates key format; ON CONFLICT clears `deleted_at`/`deleted_by` to resurrect soft-deleted settings; app-admin-only via explicit `is_admin()` check                                                                                                                                                                   |
+| `get_organization_members(org_id, page, page_size, search)`          | STABLE   | **DEFINER** | Paginated org member list with `org_role` per member; response envelope `{data, total, page, page_size, total_pages}`; SECURITY DEFINER required — cross-org guard: caller's `get_my_organization_id()` must equal `p_org_id` before `is_org_admin()` check; filters out deactivated and deleted profiles; `COUNT(*) OVER()` for single-query totals; `page_size` clamped to 100 max; escapes ILIKE wildcards |
+| `update_member_role(p_user_id, p_new_role, p_org_id)`                | VOLATILE | **DEFINER** | Updates `profiles.org_role` for a member within an org; cross-org guard: caller's `get_my_organization_id()` must equal `p_org_id`; owner-only restriction for assigning/changing the `owner` role; last-owner guard prevents orphaning org; self-demotion guard; no-op early return if role unchanged; org-admin-only. Security guards restored in `20260330160552` after being dropped in `20260329021412`. |
+| `log_event(level, source, message, context)`                         | VOLATILE | **DEFINER** | Inserts structured log entry bypassing RLS                                                                                                                                                                                                                                                                                                                                                                    |
+
+`log_event` is SECURITY DEFINER because `system_logs` has no INSERT policy — all writes must go through this function. It is granted to `service_role` only — the `authenticated` grant was revoked to prevent arbitrary users from injecting log entries. Input validation: level must be one of `error`/`warn`/`info`/`debug`; source truncated to 255 chars, message to 4 096 chars, context rejected if >64 KB.
+
+**`current_setting('role', true)` gotcha:** Direct psql connections (seeds, migrations) return `'none'` — not `NULL` and not `'postgres'`. The allow-list for `log_event` includes `'none'` so seeds work. When writing role-guard checks, always include `'none'` alongside `'postgres'`, `'service_role'`, and `'supabase_admin'`.
+
+### Consent RPCs (Shipped)
+
+| Function                                                        | Type     | Auth        | Purpose                                                                                                              |
+| --------------------------------------------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
+| `record_consent(consent_type, version, ip_address, user_agent)` | VOLATILE | **DEFINER** | Inserts append-only consent record into `user_consents`; validates non-empty `consent_type`; returns new record uuid |
+| `check_user_consent(consent_type, version?)`                    | STABLE   | INVOKER     | Returns boolean — whether current user has consented to the given type/version                                       |
+
+### Admin RPCs (Shipped, Phase 1D)
+
+All use `app.bypass_trigger` custom GUC to bypass `protect_profile_fields()` for `is_active` changes (PG17-compatible pattern, ADR-0034). See `supabase/migrations/20260329014925_admin_rpcs.sql` and `20260329021412_pg17_bypass_trigger_fix.sql`.
+
+| Function                                                                    | Type     | Auth        | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------------------------------------------------------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `is_last_active_admin(p_user_id)`                                           | VOLATILE | **DEFINER** | Returns true if user is the only active platform admin; uses `FOR UPDATE` lock to prevent TOCTOU race; shared by deactivation RPCs                                                                                                                                                                                                                                                                                                 |
+| `deactivate_my_account()`                                                   | VOLATILE | **DEFINER** | Self-deactivates caller; sets `is_active = false`, `deactivated_at`, `deactivated_by`; blocks last-admin self-deactivation                                                                                                                                                                                                                                                                                                         |
+| `deactivate_user(p_user_id)`                                                | VOLATILE | **DEFINER** | Admin deactivates another user; blocks self-deactivation via this route and last-admin removal; app-admin-only                                                                                                                                                                                                                                                                                                                     |
+| `reactivate_user(p_user_id)`                                                | VOLATILE | **DEFINER** | Admin reactivates a deactivated user; clears `deactivated_at` and `deactivated_by`; app-admin-only                                                                                                                                                                                                                                                                                                                                 |
+| `get_admin_users(page, page_size, search, role, status, sort_by, sort_dir)` | STABLE   | **DEFINER** | Paginated user listing for admins; response envelope `{data, total, page, page_size, total_pages}`; supports search by name, email, and UUID + role + status filters + dynamic sort via CASE/WHEN (injection-safe); sortable columns: `created_at`, `first_name`, `last_name`, `email`, `app_role`; defaults to `created_at DESC`; `page_size` clamped to 100 max; pg_trgm GIN indexes on `profiles(first_name, last_name, email)` |
+
+### Admin Portal RPCs (Shipped, Phase 16)
+
+| Function                                                                                            | Type     | Auth        | Purpose                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_admin_audit_logs(cursor, page_size, search, user_id, action, entity_type, date_from, date_to)` | STABLE   | **DEFINER** | Cursor-paginated audit log listing; response envelope `{data, has_more, next_cursor, total_count}` (flat, no nested pagination object); keyset on `(created_at DESC, id DESC)`; trgm-indexed text search on user name/email, action, entity type/ID, and audit log UUID; filtered COUNT(\*) for total_count; JOINs profiles for display fields; app-admin-only |
+| `update_user_app_role(p_user_id, p_new_role)`                                                       | VOLATILE | **DEFINER** | Updates a user's `app_role`; guards self-demotion and last-admin removal; uses `app.bypass_trigger` GUC; app-admin-only                                                                                                                                                                                                                                        |
+
+### Notification RPCs (Shipped, Phase 2A + upgraded Phase 6A)
+
+Phase 6A (migration `20260409004028`) replaced the INVOKER notification RPCs with SECURITY DEFINER versions using `(SELECT auth.uid())` per the `rls_select_auth_uid_wrap` standard. Return types for `mark_notification_read` and `mark_all_notifications_read` changed from `void` to `json` to match the hook contract.
+
+| Function                                       | Type     | Auth        | Purpose                                                                                                                                                                                                        |
+| ---------------------------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_my_notifications(page, page_size)`        | STABLE   | **DEFINER** | Paginated notifications for current user; page_size clamped 1-100; flat envelope `{data, total, page, page_size, total_pages}` (top-level keys, not nested); raises 28000 if unauthenticated                   |
+| `mark_notification_read(p_notification_id)`    | VOLATILE | **DEFINER** | Marks single notification as read; owner-bound; idempotent; returns `{data:{id}, error:null}`                                                                                                                  |
+| `mark_all_notifications_read()`                | VOLATILE | **DEFINER** | Marks all unread notifications read; returns `{data:{updated:N}, error:null}`                                                                                                                                  |
+| `get_unread_notification_count()`              | STABLE   | **DEFINER** | Returns scalar bigint unread count; returns 0 if unauthenticated (safe for badge display)                                                                                                                      |
+| `create_notification(p_user_id, p_title, ...)` | VOLATILE | **DEFINER** | Creates a notification; service_role only (authenticated + anon grants revoked)                                                                                                                                |
+| `register_push_token(p_token, p_platform, p_device_id?)` | VOLATILE | **DEFINER** | Upserts device token for calling user; ON CONFLICT (user_id, token) updates platform/device_id/last_seen_at; validates platform in (ios, android); token length cap 512; prunes to 10 most recent per user; returns `{data:{id}, error:null}` |
+| `bulk_insert_notifications(p_rows jsonb)`                | VOLATILE | **DEFINER** | Batch insert notifications; service_role only; returns `{data:[{id, user_id}], error:null}`. Internal: called by send-push Edge Function.                                                               |
+| `get_push_tokens_for_users(p_user_ids uuid[])`           | STABLE   | **DEFINER** | Fetch push tokens for given user IDs; service_role only; returns `{data:[{user_id, token, platform}], error:null}`. Internal: called by send-push Edge Function.                                        |
+| `delete_stale_push_tokens(p_pairs jsonb)`                | VOLATILE | **DEFINER** | Delete stale push tokens by (user_id, token) pairs; service_role only; returns deleted count. Internal: called by send-push Edge Function.                                                              |
+
+### Email Logging RPC (Shipped, Phase 2A)
+
+| Function                                            | Type     | Auth        | Purpose                                                                                                                           |
+| --------------------------------------------------- | -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `log_email(p_to_email, p_subject, p_template, ...)` | VOLATILE | **DEFINER** | Inserts append-only record into `email_logs`; service_role only (authenticated grant revoked); validates `status` via table CHECK |
+
+### Brand Settings RPCs (Shipped, Phase 19)
+
+| Function                                  | Type     | Auth        | Purpose                                                                                                                 |
+| ----------------------------------------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `update_brand_settings(p_brand_settings)` | VOLATILE | **DEFINER** | Updates `organizations.brand_settings` JSONB for the caller's org; admin-only check inside function                     |
+| `get_my_brand_settings()`                 | STABLE   | **DEFINER** | Returns `brand_settings` JSONB for the caller's organization; joins profiles to organizations to resolve org membership |
+
+### Legal Pages RPCs (Shipped, Phase 20)
+
+| Function                                                        | Type     | Auth        | Purpose                                                                                |
+| --------------------------------------------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------- |
+| `get_legal_page(p_slug)`                                        | STABLE   | INVOKER     | Returns a single published legal page by slug; granted to anon + authenticated       |
+| `get_all_legal_pages()`                                         | STABLE   | **DEFINER** | Admin-only; returns all non-deleted rows as JSON array with `updated_by_name` (profiles: full name or email). Migration: `20260412120000`. |
+| `upsert_legal_page(p_slug, p_title, p_content, p_is_published)` | VOLATILE | **DEFINER** | Admin-only upsert; returns row JSON including `updated_by_name`                        |
+
+### Stripe Idempotency RPC (Shipped, backend-layer scaffold)
+
+Part of the ADR-0062 backend-layer scaffold examples. Not required for base auth/tenancy forks.
+
+| Function                                                              | Type     | Auth        | Purpose                                                                                                                                                                                               |
+| --------------------------------------------------------------------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check_and_record_webhook_event(p_stripe_event_id, p_event_type)` | VOLATILE | **DEFINER** | Atomic idempotency claim for Stripe webhook events. Attempts INSERT into `stripe_webhook_events`; returns `true` if newly recorded (process the event) or `false` if duplicate (skip). Uses `ON CONFLICT DO NOTHING`. REVOKE ALL from public/authenticated/anon; GRANT EXECUTE to service_role only. |
+
+### Pending (P1)
+
+| Function                            | Purpose                                                       |
+| ----------------------------------- | ------------------------------------------------------------- |
+| `track_event(event_type, metadata)` | Inserts into `system_events`, capturing `auth.uid()` as actor |
+
+---
+
+## 5. RLS Architecture
+
+### Helper functions
+
+All three helpers are `STABLE SECURITY DEFINER` with restricted `search_path` for query-planner caching and injection prevention.
+
+| Function                   | Returns   | Purpose                                                                                                                                                                             |
+| -------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_my_organization_id()` | `uuid`    | Reads `profiles.organization_id` for the current user — used in RLS policies for org isolation                                                                                      |
+| `is_admin()`               | `boolean` | Checks if current user has app-level admin role (`profiles.app_role = 'admin'`) — used for admin-only policies on global tables (app_settings, system_logs)                         |
+| `is_org_admin(p_org_id)`   | `boolean` | Checks if current user has `admin` or `owner` org-level role in the given organization (reads `profiles.org_role` directly — no join required) — used for org-scoped admin policies |
+
+### FORCE ROW LEVEL SECURITY
+
+All 3 core tables have `FORCE ROW LEVEL SECURITY` applied. This ensures the table owner (`postgres`) also obeys RLS policies — without it, direct `postgres`-role connections (migrations, seeds, psql) bypass RLS silently.
+
+```sql
+ALTER TABLE public.profiles      FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.organizations FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.app_settings  FORCE ROW LEVEL SECURITY;
+```
+
+`system_logs` had this applied in round 6 (it has no INSERT policy — all writes go through `log_event()` RPC).
+
+### Organization isolation pattern
+
+Every SELECT policy on tables with `organization_id` filters by `get_my_organization_id()`:
+
+```sql
+USING (organization_id = (SELECT public.get_my_organization_id()) AND deleted_at IS NULL)
+```
+
+### INSERT/UPDATE parity rule
+
+Business logic in an INSERT policy must also appear in the corresponding UPDATE policy. Without this, a user could create a record with restricted values and then UPDATE to bypass the restriction. See CLAUDE.md "RLS INSERT/UPDATE parity" rule.
+
+### RLS policy summary
+
+| Table           | SELECT                                                                                                                                          | INSERT                               | UPDATE                         | DELETE             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------ | ------------------ |
+| `profiles`      | Own profile OR same-org members (org must be non-NULL)                                                                                          | None (trigger-created)               | Own profile only (non-deleted) | None (soft delete) |
+| `organizations` | Own org only                                                                                                                                    | None (future feature)                | Org admins only                | None (soft delete) |
+| `app_settings`  | Two policies: `app_settings_select_public` (anon+authenticated, `is_public=true`) and `app_settings_select_admin` (authenticated, `is_admin()`) | App admin only                       | App admin only                 | None (soft delete) |
+| `system_logs`   | App admin only                                                                                                                                  | None (via `log_event()` RPC)         | None                           | None               |
+| `legal_pages`   | Anon + authenticated (public read)                                                                                                              | None (via `upsert_legal_page()` RPC) | None (via RPC)                 | None               |
+| `push_tokens`   | Own tokens only (`user_id = (SELECT auth.uid())`)                                                                                               | Own only (INSERT/UPDATE parity)      | Own only (INSERT/UPDATE parity) | Own only          |
+| `notifications` | Own notifications only                                                                                                                          | None (service_role via edge function) | Own only (field restriction enforced by RPCs) | None |
+
+### Soft delete in SELECT policies
+
+All SELECT policies include `AND deleted_at IS NULL`. There are no DELETE policies on `organizations`, `profiles`, or `app_settings` — deletion is done by setting `deleted_at` via UPDATE.
+
+### `SELECT auth.uid()` wrap in RLS policies
+
+Migration `20260404044911_rls_select_auth_uid_wrap.sql` wraps bare `auth.uid()` calls in `(SELECT auth.uid())` across 7 RLS policies. This is a PostgreSQL query-planner optimization: the subquery form is treated as a correlated subquery with a one-time evaluation per statement instead of one evaluation per row.
+
+**Policies updated:** SELECT on `profiles`, `organizations`, `system_logs`; INSERT, UPDATE, DELETE on storage `avatars` bucket. The pattern:
+
+```sql
+-- Before (per-row evaluation)
+USING (user_id = auth.uid())
+
+-- After (one-time evaluation per statement)
+USING (user_id = (SELECT auth.uid()))
+```
+
+This optimization is safe because `auth.uid()` returns the same value throughout a single statement. See `agent-os/standards/supabase/rls-performance.md` for the cross-project standard.
+
+### ADR reference
+
+The multi-tenant-in-P0 decision is documented in `docs/decisions/0003-multi-tenant-in-phase-one.md`.
+
+---
+
+## 6. Logging Architecture
+
+Three-table pattern for different logging concerns:
+
+| Table           | Purpose                                        | Retention | Status       | Schema notes                                                                            |
+| --------------- | ---------------------------------------------- | --------- | ------------ | --------------------------------------------------------------------------------------- |
+| `system_logs`   | Server-side debugging (errors, warnings, info) | 90 days   | Shipped (P0) | `bigint` identity PK, `level` CHECK, `source`, `message`, `context jsonb`, `created_at` |
+| `system_events` | Analytics-grade immutable event log            | 1 year    | Pending (P1) | See schema below                                                                        |
+| `audit_log`     | Compliance-grade change log with old/new data  | 3 years   | Pending (P1) | See schema below                                                                        |
+
+### P1 pending schemas
+
+**`system_events`:**
+
+```sql
+CREATE TABLE public.system_events (
+  id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  event_type text        NOT NULL,
+  actor_id   uuid        REFERENCES auth.users(id) ON DELETE SET NULL,
+  metadata   jsonb       NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+-- Indexes: event_type, actor_id
+-- Immutable: no UPDATE/DELETE policies
+-- Retention: 1 year (purge via scheduled job)
+```
+
+**`audit_log`:**
+
+```sql
+CREATE TABLE public.audit_log (
+  id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  table_name text        NOT NULL,
+  record_id  uuid        NOT NULL,
+  action     text        NOT NULL CHECK (action IN ('INSERT', 'UPDATE', 'DELETE')),
+  old_data   jsonb,
+  new_data   jsonb,
+  actor_id   uuid        REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+-- Indexes: (table_name, record_id), actor_id
+-- Immutable: no UPDATE/DELETE policies
+-- Retention: 3 years
+```
+
+See `agent-os/standards/database/event-logging.md` for the full standard.
+
+### Phase 16 Index (audit_logs cursor pagination)
+
+```sql
+-- Migration: 20260330062549_audit_logs_cursor_index.sql
+CREATE INDEX IF NOT EXISTS audit_logs_cursor_idx
+  ON public.audit_logs (created_at DESC, id DESC);
+```
+
+Supports keyset pagination in `get_admin_audit_logs`. Avoids full-table scans for large audit log volumes.
+
+---
+
+## 7. Best Practices
+
+Lessons from production and from this implementation:
+
+**`search_path` on all functions** — always set `SET search_path = pg_temp, pg_catalog, public` on every function. Prevents search_path injection where a malicious user creates a shadowing schema.
+
+**Silent RLS detection** — RLS silently returns 0 rows instead of an error when a policy blocks access. Test by running queries as a non-admin user and verifying the row count, not just the absence of errors.
+
+**DROP policy before DROP function** — if a function is used inside a policy's USING/WITH CHECK clause, you must drop the policy first. Dropping the function while the policy references it will fail.
+
+**SECURITY DEFINER rules:**
+
+- Always set `search_path` explicitly — SECURITY DEFINER functions inherit the caller's schema, making them vulnerable to injection.
+- Add an explicit authorization check at the top of the function body (e.g., `IF NOT public.is_admin() THEN RAISE ...`). Don't rely on RLS to enforce auth inside SECURITY DEFINER — it's bypassed.
+
+**Audit field exceptions** — `system_logs` intentionally omits `updated_at`, `updated_by`, `deleted_at`, and `deleted_by`. It is append-only and machine-generated. Document exceptions explicitly to avoid confusion when onboarding.
+
+**Guarded extensions pattern** — wrap any extension unavailable in Docker in a `DO $$ BEGIN ... EXCEPTION WHEN OTHERS THEN RAISE NOTICE` block. Required for `index_advisor` and `hypopg`.
+
+**DROP before CREATE OR REPLACE when return type changes** — `CREATE OR REPLACE FUNCTION` cannot change a function's return type. If a return type changes, drop the function first (and any dependent policies).
+
+**Primary key strategy** — Default: `uuid PRIMARY KEY DEFAULT gen_random_uuid()`. Exception: `bigint GENERATED ALWAYS AS IDENTITY` only for tables meeting ALL of:
+
+- Never exposed via API
+- No FK references to them
+- High-volume append-only writes
+
+Currently `system_logs` is the only bigint table. Pending P1 tables (`system_events`, `audit_log`) also use bigint. Shipped P1 logging tables use UUID (predate this convention, no migration needed). Full standard: `agent-os/standards/database/primary-key-strategy.md`.
+
+---
+
+## 8. Performance Patterns
+
+Strategies implemented and benchmarked in this project on 1M audit_logs + 10K profiles. All timings verified via `EXPLAIN ANALYZE` on local Supabase (PG17).
+
+### Count strategies by pagination type
+
+| Pagination                             | Strategy                          | When                            | Performance                    |
+| -------------------------------------- | --------------------------------- | ------------------------------- | ------------------------------ |
+| Offset (page numbers)                  | `COUNT(*) OVER()` window function | Always (single query)           | No extra scan                  |
+| Cursor first page (no filters)         | `pg_class.reltuples`              | `p_cursor IS NULL` + no filters | Instant (catalog lookup)       |
+| Cursor first page (filters, no search) | Simple `COUNT(*)`                 | Scalar filters only             | Fast (btree indexes)           |
+| Cursor first page (search active)      | UNION split `COUNT(*)`            | ILIKE search across 2+ tables   | ~210ms on 1M rows (GIN active) |
+| Cursor subsequent pages                | Skip count, return `NULL`         | `p_cursor IS NOT NULL`          | Zero cost                      |
+| Existence check                        | `LIMIT 1`                         | Need yes/no, not count          | Stops at first row             |
+
+**Implementation:**
+
+- `get_admin_users` uses `COUNT(*) OVER()` (offset pagination, single query).
+- `get_admin_audit_logs` uses the "count once, cache in frontend" pattern with 3 count cases:
+  1. **No filters:** `pg_class.reltuples` (instant).
+  2. **Filters, no search:** simple `COUNT(*)` without JOIN (fast with btree indexes).
+  3. **Search active:** UNION split COUNT separating audit_logs GIN conditions from profiles GIN conditions. This allows the planner to use GIN BitmapOr on each table independently (~210ms on 1M rows vs ~2085ms with a single OR across JOIN).
+- Frontend caches totalCount from the first page in `useState`, resets on filter change. Subsequent cursor pages return `total_count: null`.
+- `pg_class.reltuples` is accurate after `ANALYZE` (runs automatically via autovacuum). Returns `-1` on tables never ANALYZEd (fresh `db reset` + seed); `get_admin_audit_logs` falls back to `COUNT(*)` in that case. After bulk inserts in dev, run `ANALYZE public.audit_logs;` manually if needed.
+
+Standard: `agent-os/standards/database/count-strategies.md`.
+
+### pg_trgm GIN indexes
+
+6 GIN trigram indexes enable fast `ILIKE '%search%'` queries. 3 on profiles use functional `immutable_unaccent(column)` for accent-insensitive search ("martinez" finds "Martínez"). 3 on audit_logs use raw-column indexes (controlled values that never contain accents):
+
+| Table        | Indexed columns                      | Index expression                                       |
+| ------------ | ------------------------------------ | ------------------------------------------------------ |
+| `profiles`   | `first_name`, `last_name`, `email`   | `immutable_unaccent(column) gin_trgm_ops` (functional) |
+| `audit_logs` | `action`, `entity_type`, `entity_id` | `column gin_trgm_ops` (raw, controlled values)         |
+
+- Requires search strings of 3+ characters for trigram matching to be effective (enforced by `minLength={3}` on frontend `SearchInput`).
+- Without these indexes, `ILIKE` on 1M+ rows takes 4+ seconds. With them, filtered searches complete in under 500ms.
+- `get_admin_users` wraps all 3 profiles ILIKE columns with `immutable_unaccent()`. `get_admin_audit_logs` wraps profiles columns (in JOIN subquery) but uses bare ILIKE for audit_logs columns. Both pre-compute `v_unaccent_search` once per call.
+- Standard: `agent-os/standards/database/accent-insensitive-search.md`.
+
+### Cursor pagination index
+
+```sql
+CREATE INDEX idx_audit_logs_cursor ON audit_logs (created_at DESC, id DESC);
+```
+
+Compound index matching the `ORDER BY` clause enables keyset pagination at constant time, regardless of depth. Without it, the database would full-scan at every page.
+
+### UUID search optimization
+
+`al.id::text ILIKE '%search%'` in an OR with other ILIKE conditions kills ALL GIN indexes in that OR, forcing a Parallel Seq Scan on the entire table. Fix: detect UUID-shaped input via regex and use exact equality (`al.id = p_search::uuid`). Text searches like "jones" skip the `al.id` condition entirely.
+
+### UNION split for multi-table search
+
+When ILIKE conditions span two joined tables in an OR, the planner cannot use GIN indexes on either table. Fix: split into two queries with UNION, each targeting one table's GIN indexes. Deduplicates via UNION (not UNION ALL). Benchmark: 2085ms (single OR) vs 210ms (UNION split) on 1M audit_logs + 10K profiles.
+
+### Query anti-patterns to avoid
+
+| Anti-pattern                                      | Problem                              | Fix                                         |
+| ------------------------------------------------- | ------------------------------------ | ------------------------------------------- |
+| Unconditional `COUNT(*)` on every cursor page     | Redundant full scans                 | Count on first page only, cache in frontend |
+| `COUNT(*)` for existence checks                   | Full scan when you only need yes/no  | `SELECT ... LIMIT 1`                        |
+| `ILIKE` without pg_trgm index on tables >10K rows | Sequential scan                      | Add `gin_trgm_ops` index                    |
+| `uuid::text ILIKE` in OR conditions               | Kills all GIN indexes in the OR      | UUID detection + exact equality             |
+| Multi-table ILIKE OR via JOIN                     | Planner abandons GIN for both tables | UNION split by table                        |
+| `SELECT *` in list RPCs                           | Over-fetching, payload bloat         | Name explicit columns                       |
+
+### Performance benchmarks (1M audit_logs + 10K profiles)
+
+Tested and verified with seed data. All times measured via `EXPLAIN ANALYZE`.
+
+| Operation                       | Before  | After            | Speedup    |
+| ------------------------------- | ------- | ---------------- | ---------- |
+| COUNT filtered search ("jones") | ~2085ms | ~210ms           | **10x**    |
+| COUNT no filters                | ~2085ms | <1ms (reltuples) | **2000x+** |
+| COUNT cursor pages (Next/Prev)  | ~2085ms | 0ms (skipped)    | **inf**    |
+| Data fetch first page (search)  | ~500ms  | ~17ms            | **29x**    |
+| Data fetch cursor pages         | ~500ms  | ~17ms (no COUNT) | **29x**    |
+
+Full standards: `agent-os/standards/database/query-anti-patterns.md`, `agent-os/standards/database/count-strategies.md`.
+
+---
+
+## 9. Auth Configuration (Non-Default Settings)
+
+These settings differ from Supabase defaults and must be applied to every new project forked from this blueprint.
+
+### Email Confirmation — Disabled
+
+Supabase requires email confirmation by default. Blueprint disables it so users are logged in immediately after signup.
+
+| Setting                  | Supabase default | Blueprint   |
+| ------------------------ | ---------------- | ----------- |
+| `enable_confirmations`   | `true`           | **`false`** |
+| `double_confirm_changes` | `true`           | **`false`** |
+
+- `config.toml` already ships with these values — applies to local dev automatically.
+- **Production:** Set in Dashboard → Authentication → Settings → Email Auth, or via Management API: `PATCH /v1/projects/{id}/config/auth` with `mailer_autoconfirm: true, mailer_secure_email_change_enabled: false`.
+- **Signup flow:** Users are auto-logged in after signup and redirected to `/protected`. No `/sign-up-success` email-check step.
+
+### Password Requirements
+
+| Setting        | Supabase default | Blueprint                                                         |
+| -------------- | ---------------- | ----------------------------------------------------------------- |
+| Minimum length | 6 chars          | **8 chars**                                                       |
+| Complexity     | None             | **Lowercase + uppercase + digits** (`lower_upper_letters_digits`) |
+
+- `config.toml` ships with `minimum_password_length = 8` and `password_requirements = "lower_upper_letters_digits"`.
+- Frontend validation mirrors these rules in `components/sign-up-form.tsx` and `components/update-password-form.tsx`.
+- **Production:** Also set via Dashboard → Authentication → Settings → Password, or Management API.
+
+### Social OAuth (Google, GitHub, etc.)
+
+Not enabled in the base template. Google OAuth was removed in ADR-0027 to keep the base minimal. Install as a feature module when your fork needs social login.
+
+See `features/social-auth/README.md` for the manual install guide (or `npx shadcn@latest add https://supabase.com/ui/r/social-auth.json` for the Supabase UI block).
+
+### Leaked Password Protection (HaveIBeenPwned)
+
+- **Not enabled by default** — requires Supabase Pro plan.
+- Enable in Dashboard → Authentication → Settings → Passwords → "Prevent use of leaked passwords".
+- When enabled, Supabase checks new passwords against the HIBP database and rejects known-compromised ones.
+- Frontend error handling for this is not yet implemented — add `isLeakedPasswordError()` helper when enabling (see medprosshare `src/utils/auth-errors.ts` for reference).
+
+---
+
+## 10. Storage Architecture
+
+Supabase Storage provides S3-compatible file storage managed via `storage.buckets` and `storage.objects` system tables. Blueprint ships with two buckets: `avatars` (private, authenticated read) and `app-assets` (public, admin-write). All storage patterns (bucket strategy, signed URLs, resumable uploads, RLS) are documented in `agent-os/standards/supabase/storage-and-images.md`. Storage RLS follows the same INSERT/UPDATE parity rule as core tables (Section 5).
+
+### 9.1 Avatars Bucket
+
+Migrations: `supabase/migrations/20260316045508_avatar_storage.sql`, `supabase/migrations/20260329014601_storage_architecture.sql`
+
+| Setting            | Value                                         |
+| ------------------ | --------------------------------------------- |
+| Bucket name        | `avatars`                                     |
+| Access             | Private (signed URLs for authenticated users) |
+| Max file size      | 5 MB                                          |
+| Allowed MIME types | `image/*`                                     |
+
+#### File path pattern
+
+`{user_id}/avatar.webp` — one file per user, always named `avatar.webp`. Upserted on upload (no versioning needed).
+
+#### RLS Policies
+
+| Policy           | Operation | Target          | Rule                                                          |
+| ---------------- | --------- | --------------- | ------------------------------------------------------------- |
+| `avatars_select` | SELECT    | `authenticated` | All authenticated users can read                              |
+| `avatars_insert` | INSERT    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text` — owner only |
+| `avatars_update` | UPDATE    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text` — owner only |
+| `avatars_delete` | DELETE    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text` — owner only |
+
+**`removeAvatar` is a no-op by design:** The file is never deleted from storage. Only `avatar_url` is cleared via `update_my_profile()` RPC. This prevents accidental data loss and avoids re-upload on accidental removal.
+
+#### Client utilities
+
+- `lib/storage/avatars.ts` (client): `uploadAvatar()`, `removeAvatar()`, `getClientSignedUrl()`
+- `lib/storage/avatars-server.ts` (server): `getAvatarSignedUrl()`
+- `lib/storage/constants.ts`: shared `AVATARS_BUCKET`, `SIGNED_URL_EXPIRY_SECONDS`
+
+### 9.2 App Assets Bucket
+
+Migration: `supabase/migrations/20260329014601_storage_architecture.sql`
+
+| Setting            | Value                                                                    |
+| ------------------ | ------------------------------------------------------------------------ |
+| Bucket name        | `app-assets`                                                             |
+| Access             | Public (CDN-served, no auth needed)                                      |
+| Max file size      | 5 MB                                                                     |
+| Allowed MIME types | `image/jpeg`, `image/png`, `image/webp`, `image/svg+xml`, `image/x-icon` |
+
+#### RLS Policies
+
+| Policy              | Operation | Target          | Rule                           |
+| ------------------- | --------- | --------------- | ------------------------------ |
+| `app_assets_select` | SELECT    | anyone          | Public bucket — no restriction |
+| `app_assets_insert` | INSERT    | `authenticated` | `app_role = 'admin'`           |
+| `app_assets_update` | UPDATE    | `authenticated` | `app_role = 'admin'`           |
+| `app_assets_delete` | DELETE    | `authenticated` | `app_role = 'admin'`           |
+
+**Purpose:** Branding assets (logos, OG images, favicons) that can be managed from the admin portal without a redeploy.
+
+### 9.3 Future Buckets
+
+Bucket naming follows entity-based convention (name describes content, not access level). Access is configured via `public` flag and RLS policies.
+
+| Bucket             | Purpose                                    | Access  | Trigger Feature           | Phase | Status  |
+| ------------------ | ------------------------------------------ | ------- | ------------------------- | ----- | ------- |
+| `avatars`          | User profile photos                        | Private | Account page              | P0    | Shipped |
+| `app-assets`       | App branding (logos, favicons, OG)         | Public  | Admin portal              | P0    | Shipped |
+| `org-assets`       | Organization branding (logos, email logos) | Public  | Multi-tenant + Onboarding | P2    | Planned |
+| `documents`        | User file uploads (PDFs, images)           | Private | File uploads (PKO-99)     | P1    | Planned |
+| `temp`             | Temporary upload staging (auto-cleaned)    | Private | File uploads (PKO-99)     | P1    | Planned |
+| `exports`          | Data export files (CSV, PDF)               | Private | Data export (PKO-102)     | P2    | Planned |
+| `chat-attachments` | Chat message files                         | Private | Chat (PKO-116)            | P3    | Planned |
+
+For implementation patterns (signed URLs, resumable uploads, image transforms), see `agent-os/standards/supabase/storage-and-images.md`.
+
+---
+
+## 11. Setup Checklist
+
+Steps to get a project forked from this blueprint running end-to-end:
+
+1. Fork or clone the repo
+2. Install dependencies: `pnpm install`
+3. Link or start Supabase:
+   - Local: `pnpm supabase:start` (Docker required)
+   - Hosted: `supabase link --project-ref <ref>`
+4. Env files: copy `apps/web/.env.example` to **`apps/web/.env.local`** and fill URL + keys from `pnpm supabase:status`. For Expo, copy `apps/mobile/.env.example` to **`apps/mobile/.env.local`** with the same URL and anon (publishable) key (`EXPO_PUBLIC_*`).
+5. Reset DB with migrations + seed: `pnpm supabase:reset`
+6. Test users are auto-seeded (3 users): `admin@test.com` / `Password123!` (app_role: admin, org_role: owner, Northwind), `owner@test.com` / `Password123!` (app_role: standard, org_role: owner, Acme), `member@test.com` / `Password123!` (app_role: standard, org_role: member, Northwind). Seed also inserts ~1000 `audit_logs` rows (`entity_id` prefix `seed-audit-bulk-`) for local admin audit log pagination and filter QA.
+7. Generate TypeScript types: `pnpm supabase:gen:types` (writes `packages/types/src/database.types.ts`)
+8. Configure auth URLs in Supabase dashboard: Site URL + Redirect URLs for your env
+9. _(Optional)_ Configure PostHog: add `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` to **`apps/web/.env.local`**. Not required to run the app; DB logging works without it. See [ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md).
+10. Start dev server: `pnpm dev`
+
+---
+
+## 12. Environment Strategy
+
+| Environment | Supabase                  | Purpose                                              | Reset safe?                                          |
+| ----------- | ------------------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| Local       | Docker (`supabase start`) | Development, migration authoring, local testing      | Yes — `supabase db reset` destroys and recreates     |
+| Preview     | Hosted (staging project)  | Integration testing, client demos, CI branch deploys | Caution — real hosted instance, coordinate with team |
+| Production  | Hosted (prod project)     | Live traffic                                         | Never reset — run additive migrations only           |
+
+**Local workflow:** Author migrations as `.sql` files in `supabase/migrations/`. Run `supabase db reset` to apply from scratch. Studio at http://127.0.0.1:54323, Inbucket (email) at http://127.0.0.1:54324.
+
+**Expo (mobile) client env:** Put Supabase URL and the public (anon / publishable) key in `apps/mobile/.env.local`, not the repo root. Required names in this template: `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (validated in `apps/mobile/src/lib/env.ts` and `packages/db/src/client.native.ts`). The Supabase dashboard “Connect” snippet for Expo may label the key as `EXPO_PUBLIC_SUPABASE_KEY`; use the same string value here under `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` so it stays aligned with web (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Hosted projects may show the newer `sb_publishable_…` key shape; local CLI usually prints a JWT-style anon key. Both work as the client key for `supabase-js` as long as the role is the public key. For local Docker, copy **Project URL** and **anon key** from `pnpm supabase status` (or Studio Settings > API).
+
+**Keep web and mobile Supabase keys in sync:** after changing `apps/web/.env.local`, run **`pnpm sync-env:mobile`** to regenerate `apps/mobile/.env.local` from the web file (script: `scripts/sync-mobile-env.mjs`).
+
+**Physical device + local API URL:** `http://127.0.0.1:54321` works from the iOS Simulator or Android Emulator on the same machine. A **physical phone** cannot reach the host’s loopback. Use your machine’s **LAN IP** (for example `http://192.168.x.x:54321`) in both `apps/web/.env.local` and `apps/mobile/.env.local` for that workflow, or use a tunnel (for example `supabase link` + hosted project, or ngrok-style forwarding). Ensure Supabase `config.toml` `api` / Studio allows that host if you customize CORS or external URLs.
+
+**Squash-to-main workflow:** Before merging `dev` → `main`, run `supabase migration squash` to consolidate migrations, then `supabase db reset` to verify clean state. See `scripts/squash-to-main.sh` and `docs/decisions/0009-supabase-local-branch-strategy-squash.md`.
+
+**SMTP provider (auth emails):** Blueprint configures Resend SMTP in `[auth.email.smtp]` inside `config.toml`. Auth emails (signup, password reset, magic link) route through `smtp.resend.com:465`. The `RESEND_API_KEY` env var is required locally. For production, configure the same values in Supabase Dashboard > Authentication > SMTP Settings. Fork guide Phase C and `docs/operations-sop/email-resend-setup.md` cover provider swap (Postmark, SendGrid, etc.).

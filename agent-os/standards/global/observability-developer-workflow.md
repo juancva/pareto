@@ -2,6 +2,8 @@
 
 Observability is not a post-launch afterthought — it integrates into every phase of development.
 
+> **PostHog is opt-in.** All PostHog references in this standard apply only when `NEXT_PUBLIC_POSTHOG_KEY` is configured. Without it, DB logging (`lib/logging/`) is the self-contained baseline. See ADR-0022.
+
 > **Analogia:** Como los sensores en un auto moderno — no los instalas despues de chocar. Vienen de fabrica: sensor de temperatura (monitoring), camara de reversa (testing), alerta de punto ciego (security), diagnostico OBD (debugging). Cada sensor tiene un momento donde es util.
 
 ## The Development Cycle
@@ -50,6 +52,17 @@ try {
 - New routes: add `error.tsx` boundary that calls `reportError()`
 - Gradual rollout: `isFeatureEnabled('flag-name')` from `lib/observability/flags`
 - User identification: `identifyUser()` on login, `resetUser()` on logout (already in auth flow)
+
+### DB logging (server-side, if lib/logging/ exists)
+
+DB logging is the always-on baseline: owned data, no vendor dependency.
+
+- Server catch blocks: `logError(source, message, context)` supplements `reportError()` with DB-queryable errors
+- User mutations: `logAudit({ userId, action, entityType, entityId, beforeData, afterData })` for compliance-grade trail
+- External API calls: `logIntegration({ service, direction, statusCode, requestSummary, durationMs })` for API observability
+- Key business events: `logAnalytics({ userId, eventName, properties })` for DB-queryable metrics alongside PostHog
+
+Check CLAUDE.md `## Logging Strategy` for project-specific enforcement levels.
 
 ### Event naming convention
 

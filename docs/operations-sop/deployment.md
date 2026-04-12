@@ -20,11 +20,23 @@ Vercel with Supabase Vercel Integration. The integration auto-assigns environmen
 - **Build command:** `next build` (via `pnpm build`)
 - **Runtime config:** `cacheComponents: true` in `next.config.ts`
 
+## Vercel (monorepo)
+
+The Next.js app lives in **`apps/web`**. Vercel must install dependencies from the **repository root** so pnpm workspaces resolve.
+
+| Vercel setting | Value |
+| -------------- | ----- |
+| Root Directory | `apps/web` |
+| Install Command | `cd ../.. && pnpm install --frozen-lockfile` |
+| Build Command | `next build` (default) |
+
+Set the same variables as local development in **Project Settings > Environment Variables** (see root `.env.example` and `apps/web/.env.local`). Optional: connect the [Supabase Vercel integration](https://vercel.com/integrations/supabase) to sync project URL and API keys.
+
 ## Environment Promotion
 
 | Environment | Branch | Supabase Project | Notes |
 |-------------|--------|-----------------|-------|
-| Development | local | Dev project | `.env.local` |
+| Development | local | Dev project | `apps/web/.env.local` (+ `apps/mobile/.env.local` for Expo) |
 | Preview | PR branches | TBD | Vercel preview deployments |
 | Production | main | TBD | Vercel production deployment |
 

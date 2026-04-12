@@ -1,0 +1,1755 @@
+plan: blueprint-master
+schema_version: 2
+plan_file: agent-os/specs/blueprint-master/plan.md
+version: 7
+created_at: "2026-03-14"
+updated_at: "2026-04-05"
+last_synced: "2026-04-06T23:29:00Z"
+
+phases:
+  # === COMPLETED ===
+  - id: "0"
+    title: "Phase 0: Dev Infrastructure"
+    status: completed
+  - id: "1"
+    title: "Phase 1: Schema Foundation"
+    status: completed
+    completed_at: "2026-03-15"
+  - id: "2"
+    title: "Phase 2: Vitest + Logging + Route Guards"
+    status: completed
+    completed_at: "2026-03-15"
+  - id: "3"
+    title: "Phase 3: Essential User Experience"
+    status: completed
+    completed_at: "2026-03-16"
+
+  # === COMPLETED ===
+  - id: "4"
+    title: "Phase 4: Admin + Audit"
+    status: completed
+    completed_at: "2026-03-28"
+
+  # === Email (completed) ===
+  - id: "5"
+    title: "Phase 5: Email + Notifications"
+    status: completed
+    completed_at: "2026-03-29"
+    note: "Resend templates, in-app notifications, realtime app settings."
+
+  # === shadcn/ui Migration (before UI phases) ===
+  - id: "6"
+    title: "Phase 6: Research shadcn/ui Presets"
+    status: completed
+    completed_at: "2026-03-29"
+    note: "Research done. User confirmed presets b1Z5tkzpI (blue) and bIkeymG (neutral). ADR-0037 proposed."
+    tasks:
+      - id: "6A"
+        title: "Research shadcn/ui March 2026 state-of-the-art and decode presets"
+        status: completed
+        completed_at: "2026-03-29"
+  - id: "7"
+    title: "Phase 7: shadcn Migration Execution"
+    status: completed
+    completed_at: "2026-03-29"
+    note: "Preset b1Z5tkzpI applied. radix-vega/stone/OKLCH. Custom tokens preserved. Build clean."
+    tasks:
+      - id: "7A"
+        title: "Backup custom CSS tokens and verify current build"
+        status: completed
+        completed_at: "2026-03-29"
+      - id: "7B"
+        title: "Run shadcn init with user-confirmed preset"
+        status: completed
+        completed_at: "2026-03-29"
+        commit: "3f43190"
+      - id: "7C"
+        title: "Restore custom semantic tokens in OKLCH format"
+        status: completed
+        completed_at: "2026-03-29"
+        commit: "3f43190"
+      - id: "7D"
+        title: "Clean up duplicate Radix packages"
+        status: completed
+        completed_at: "2026-03-29"
+        commit: "3f43190"
+      - id: "7E"
+        title: "Full verification: build, render, dark mode, auth pages"
+        status: completed
+        completed_at: "2026-03-29"
+  - id: "8"
+    title: "Phase 8: shadcn Documentation"
+    status: completed
+    completed_at: "2026-03-29"
+    note: "All docs updated. ADR-0037 accepted. Memory captured."
+    tasks:
+      - id: "8A"
+        title: "Update all documentation, memory, and record ADR"
+        status: completed
+        completed_at: "2026-03-29"
+        commit: "b23fd15"
+
+  # === Band A: Core UI Completion (phases 9-14) ===
+  - id: "9"
+    title: "Phase 9: Design Research + Mockup (Account/Header)"
+    status: completed
+    note: "Search components across tiers, compare options, present mockup. Output: approved component selection + mockup."
+    design_system_verification: |
+      BEFORE implementing any UI (Phase 4C onwards), verify all 32 installed components comply with the current design system:
+      1. All components use radix-vega preset format (not legacy new-york)
+      2. All color values in globals.css are OKLCH (not HSL)
+      3. Custom tokens present: --success, --success-foreground, --warning, --warning-foreground (ADR-0030)
+      4. @theme inline {} wrapper in globals.css (required for dark mode variable tracking)
+      5. Semantic tokens only in component usage: bg-background, text-foreground, text-muted-foreground (never hardcoded colors)
+      6. Dark mode works: all components render correctly in both light and dark themes
+      7. New installs (radio-group, slider, dashboard-01, login-02, signup-02) must be installed AFTER migration is verified, so they pick up the correct preset format automatically
+      8. Run /frontend-review on any component modifications to catch token violations
+      Phase 3.5B ran the migration and basic verification (7E: build, render, dark mode, auth pages).
+      This deeper check ensures no component still references HSL values or hardcoded colors.
+    implementation_re_verification: |
+      IMPORTANT: All decisions below were researched on 2026-03-29. Before implementing each one:
+      1. Re-run /find-ui-components or MCP search for the specific component area (registries add new blocks regularly)
+      2. Verify install commands still work (block names and registry URLs can change)
+      3. Confirm the chosen block/component still exists and matches the mockup approved here
+      4. If a better option appeared since this research, present it to the user before proceeding
+      5. Each sub-phase is atomic (1 task = 1 commit). Do not batch multiple decisions into one implementation.
+      This ensures decisions stay current even if weeks pass between research and implementation.
+    decisions:
+      - area: "App Shell / Sidebar"
+        choice: "dashboard-01 block (includes sidebar-07 + SiteHeader + DataTable + Charts)"
+        install: "pnpm dlx shadcn@latest add dashboard-01"
+        rationale: "Upgraded from sidebar-07 standalone to dashboard-01 which is the complete app shell: sidebar-07 + header + data table patterns + metrics cards. One install for the full authenticated layout. Extract patterns, do not ship demo page directly."
+        supersedes: "Previous choice was sidebar-07 standalone. dashboard-01 includes it."
+        status: decided
+      - area: "User Avatar / Nav User"
+        choice: "nav-user from sidebar-07 (included in dashboard-01)"
+        install: "Comes with dashboard-01, no separate install"
+        rationale: "nav-user.tsx included in sidebar-07 block: Avatar + name + email + DropdownMenu, integrated with SidebarMenuButton. Wire props from Supabase Auth. Supabase UI current-user-avatar rejected (bundles conflicting Supabase client files)."
+        alternatives_evaluated:
+          - "Supabase UI current-user-avatar: rejected, bundles own Supabase clients conflicting with lib/supabase/ 4 variants"
+          - "Custom Avatar + DropdownMenu: viable but unnecessary since sidebar-07 includes nav-user"
+        status: decided
+      - area: "Account Settings Layout"
+        choice: "Sidebar flat item + Tabs inside /account page (Profile, Security, Notifications). Danger Zone at bottom of Profile tab. Sessions merged into Security tab."
+        install: "Tabs already installed. No new deps."
+        rationale: |
+          3 tabs + Danger Zone as bottom section (not a tab). Matches Vercel/Supabase Dashboard pattern. Scales to ~8 sections.
+          REVISED (2026-03-29 review):
+          - Sessions merged into Security tab (GitHub/Google/Apple pattern: sessions = security concern)
+          - Danger Zone moved from tab to bottom of Profile (anti-pattern: destructive actions as peer tab, ADR-0038 amendment)
+          - Notifications tab added (notification preferences; existing NotificationBell/List infrastructure)
+          - Tab state via nuqs ?tab= from day one (deep-linkable, zero cost, prevents fork tech debt)
+          - Re-auth (password re-entry) required before all Danger Zone actions
+        alternatives_evaluated:
+          - "Sidebar sub-items (Option C): rejected. Sub-items are for data-driven hierarchies (Projects > A, B), not static settings. 3-tap mobile path."
+          - "Secondary sidebar (GitHub pattern): rejected. Appropriate at 10+ categories. 3 sections = overkill."
+          - "Dialog overlay (sidebar-13/Slack): rejected. Not deep-linkeable, not a real page."
+          - "Stacked sections (Option B, current): rejected. No section navigation, user must scroll to find sections."
+          - "Sessions as separate tab: rejected. Sessions/devices is a security concern, not a peer of Profile."
+          - "Danger Zone as tab: rejected. Anti-pattern (ADR-0038 amendment). Placed at bottom of Profile tab."
+        standard: "agent-os/standards/frontend/navigation-patterns.md"
+        url_state: "nuqs ?tab= (ADR-0042)"
+        status: decided
+      - area: "Auth Forms"
+        choice: "Keep custom forms (logic), use login-02 + signup-02 blocks as layout reference (split layout with image)"
+        install: "pnpm dlx shadcn@latest add login-02 signup-02 (layout reference only, logic stays custom)"
+        rationale: "Current auth forms have correct Supabase client wiring (lib/supabase/client.ts). Supabase UI auth components rejected (bundle own client, conflict with 4-variant architecture). shadcn blocks are markup-only (no logic). Use login-02/signup-02 split layout as visual reference, keep existing auth logic."
+        alternatives_evaluated:
+          - "Supabase UI password-based-auth: rejected. Bundles own createBrowserClient, conflicts with lib/supabase/ 4 client variants."
+          - "login-01/signup-01 (centered card): viable but user preferred split layout."
+          - "login-03 (social-first): assumes OAuth, not appropriate for email/password default boilerplate."
+          - "Keep current forms unchanged: viable but split layout is more polished for a boilerplate."
+        preview_urls:
+          - "https://ui.shadcn.com/view/new-york-v4/login-02"
+          - "https://ui.shadcn.com/view/new-york-v4/signup-02"
+        implementation_caution: |
+          CRITICAL: Auth forms contain delicate Supabase logic. Approach with extreme care.
+          Strategy: layout-first, logic-untouched.
+          Step 1: Install login-02/signup-02 blocks as SEPARATE reference files (do NOT overwrite existing auth pages).
+          Step 2: Extract ONLY the layout/JSX structure from the blocks (split layout, image panel, card positioning).
+          Step 3: Wrap the EXISTING auth form logic (useState, createClient, signInWithPassword, error handling)
+                  inside the new layout structure. Copy the logic line-by-line, do not rewrite it.
+          Step 4: Delete the block reference files (they served their purpose).
+          Step 5: Test EVERY auth flow end-to-end (login, signup, forgot-password, update-password, error states,
+                  loading states) before committing. Any regression = revert immediately.
+          What MUST NOT change:
+            - createClient() import from lib/supabase/client.ts (never use block's client)
+            - signInWithPassword / signUp / resetPasswordForEmail / updateUser calls
+            - Error handling (Alert component, error messages)
+            - Loading state management (useState for isLoading)
+            - Redirect logic after successful auth
+            - Cookie handling (managed by proxy.ts, never touch)
+          What CAN change:
+            - Page layout (centered card -> split layout with image)
+            - Spacing, typography, card structure
+            - Link positioning (forgot password, sign up toggle)
+            - Image panel (placeholder image for boilerplate, forks customize)
+          Applies to all 6 auth pages: /login, /sign-up, /forgot-password, /update-password, /sign-up-success, /error
+          The protect-prebuilt-code rule applies: auth flow logic = Level 3 (requires explicit approval to modify).
+        auth_pages_coverage:
+          - page: "/login"
+            block: "login-02"
+            status: decided
+          - page: "/sign-up"
+            block: "signup-02"
+            status: decided
+          - page: "/forgot-password"
+            layout: "Centered card (recovery flow pattern, NOT split)"
+            visual_reference: "login-05 block as styling reference for centered card"
+            components: "Input, Button, Alert (success), Form (all installed)"
+            gaps_to_fix:
+              - "Add 'Back to login' link in success state Card"
+              - "Add inline spinner to submit button loading state"
+            mockup: "Centered Card: title + description + email Input + [Send reset link] Button + Alert(success on submit) + Back to login link"
+            status: decided
+            decided_at: "2026-03-29"
+            note: "UX analysis: recovery pages use centered card (Gmail, GitHub, Stripe pattern). Split layout rejected (low density, user stressed, image adds no value)."
+          - page: "/update-password"
+            layout: "Centered card (same recovery flow as forgot-password)"
+            visual_reference: "login-05 block as styling reference"
+            components: "PasswordFieldGroup (with strength meter + requirements), Input (confirm), Button, Form (all installed)"
+            gaps_to_fix:
+              - "Add confirm password field with Zod .refine() match validation"
+              - "Add 'Back to login' link"
+              - "Add autoFocus on first password field"
+              - "Strength meter on new password field only (not confirm)"
+            mockup: "Centered Card: title + new password (PasswordFieldGroup with strength) + confirm password (Input) + [Update password] Button + Back to login link"
+            status: decided
+            decided_at: "2026-03-29"
+            note: "Continuation of recovery flow. Centered card for consistency with forgot-password."
+          - page: "/sign-up-success"
+            layout: "Keep as-is (placeholder, not used with email confirmation OFF)"
+            status: decided
+            decided_at: "2026-03-29"
+            note: "Email confirmation OFF = page never shown. Forks adapt when enabling confirmation."
+          - page: "/error"
+            layout: "Centered Card (matching sign-up-success pattern, NOT Alert banner)"
+            components: "Card, Button (outline, asChild), lucide CircleAlert icon (all installed)"
+            gaps_to_fix:
+              - "Replace Alert-based ErrorState with Card structure (Card + CardHeader + CardContent)"
+              - "Replace plain text link with Button variant=outline asChild Link"
+              - "Add prominent CircleAlert icon above title (text-destructive)"
+              - "Add metadata export { title: 'Error' }"
+              - "Keep ErrorState component for inline use elsewhere"
+            mockup: "Centered Card: CircleAlert icon (destructive) + title + dynamic error message + [Back to login] Button outline"
+            status: decided
+            decided_at: "2026-03-29"
+            note: "Alert is an inline notification pattern, not a page layout. Card matches the auth page family. Zero installs."
+            note: "Next to review with /ux-patterns + /find-ui-components."
+        status: decided
+      - area: "Admin Layout"
+        choice: "Option A: Same sidebar (dashboard-01), admin items conditional by role"
+        install: "No separate install. dashboard-01 provides the shell. Admin items added to sidebar config with role check."
+        rationale: "One layout to maintain, one sidebar config for forks. Scales naturally (new admin page = new sidebar item + route). Follows ADR-0038 (sidebar = global nav). Separate admin layout (Option B) rejected: two layouts to maintain, confusing mobile UX. Tabs page (Option C) rejected: limited to ~5 tabs, no deep linking."
+        alternatives_evaluated:
+          - "Option B (separate admin layout): rejected. Two sidebars, double maintenance, confusing mobile."
+          - "Option C (admin as Tabs page): rejected. Max ~5 tabs, no deep linking, heavy content for single page."
+        status: decided
+      - area: "Route Restructure"
+        choice: "Rename /protected to /portal. All authenticated pages inside sidebar layout."
+        rationale: "/protected is a placeholder name. /portal chosen over /dashboard (dashboard implies metrics, too specific for a boilerplate targeting 23+ app types). /portal is clear (authenticated area) and generic (forks rename to /dashboard, /feed, /overview as needed). Research: production SaaS apps use Home (Stripe, ClickUp, Asana) not Dashboard as nav item."
+        route_structure:
+          - group: "(app) — sidebar layout (dashboard-01)"
+            routes:
+              - "/portal — home page post-login (renamed from /protected)"
+              - "/account — account settings (Tabs: Profile, Security, Notifications. Danger Zone at bottom of Profile. nuqs ?tab=)"
+              - "/admin/users — user management (role=admin/owner only)"
+              - "/admin/audit-logs — Audit Logs viewer (role=admin/owner only)"
+              - "/admin/settings — admin settings (role=admin/owner only)"
+          - group: "(auth) — no sidebar, centered/split layout"
+            routes:
+              - "/login, /sign-up, /forgot-password, /update-password, /sign-up-success, /error"
+          - group: "/ — public"
+            routes:
+              - "/ — landing page"
+        sidebar_structure: |
+          MAIN (all authenticated users):
+            Portal → /portal
+            Account → /account
+          ADMIN (conditional: role=admin/owner):
+            Users → /admin/users
+            Audit Logs → /admin/audit-logs
+            App Settings → /admin/settings
+          FOOTER:
+            nav-user (avatar + dropdown + logout)
+          NOTE: /admin redirects to /admin/users (no bare /admin 404)
+        status: decided
+      - area: "User Management Table"
+        choice: "Existing DataTable (components/data-table/) + column definitions for users"
+        install: "None. DataTable, Badge, DropdownMenu, AlertDialog, Select all already installed."
+        rationale: "Project DataTable scores 10/10 for this use case. Built on TanStack Table with server-side pagination, sorting, filtering, skeleton, empty state. Only column definitions and row action handlers needed. shadcn Data Table recipe (8/10) is what DataTable was built from. tablecn (7/10) requires Drizzle ORM. shadcnblocks (5/10) partly paid. Supabase UI has zero table components."
+        alternatives_evaluated:
+          - "shadcn Data Table recipe (8/10): already implemented as components/data-table/"
+          - "tablecn (7/10): not CLI installable, tied to Drizzle ORM"
+          - "dashboard-01 DataTable (6/10): simpler than existing, better as layout ref"
+          - "shadcnblocks Data Table (5/10): 32+ variants but many Pro (paid)"
+          - "Tremor Table (3/10): no built-in sorting/filtering, different design system"
+          - "Supabase UI (1/10): no table components in registry"
+        status: decided
+      - area: "Audit Logs viewer"
+        choice: "DataTable with audit-specific columns, Sheet side panel for detail view, cursor-based pagination, filter bar with nuqs URL state. Zero installs."
+        research_done: true
+        alternatives_evaluated:
+          - "DataTable existente (10/10): server-side pagination, sorting, filtering. Solo column defs por escribir."
+          - "Magic UI Animated List (7/10): good for dashboard widget, not primary viewer."
+          - "Aceternity Timeline (6/10): designed for landing pages, not data-dense audit logs."
+          - "Supabase InfiniteQuery (6/10): feed-style, DataTable pagination is better for admin."
+          - "Tremor Tracker (3/10): heatmap summary only, not event viewer."
+          - "Supabase UI (1/10): zero table/timeline components."
+          - "Expandable rows for JSON diff: rejected (2026-03-29 review). Large diffs destroy table layout. No height constraint. Mobile row click conflicts with actions column."
+          - "Offset pagination: rejected (2026-03-29 review). Append-only data + offset = shifted records, duplicates across pages."
+        mockup: |
+          Filters: [User Select] [Action Select] [Entity Select] [Date Range Popover+Calendar]
+          All filter state via nuqs URL params (deep-linkable for incident investigations)
+          Table columns: Time | User | Action (Badge) | Entity | Detail arrow
+          Detail click opens Sheet (side panel): summary fields + scrollable JSON diff (Before bg-muted vs After bg-success/10)
+          Badge variants: CREATE=success, UPDATE=warning, DELETE=destructive
+          Pagination: cursor-based (keyset on created_at DESC + id). Load More or useInfiniteQuery.
+          Components: DataTable (project), Badge, Select, Popover, Calendar, Sheet (all installed)
+        status: decided
+        decided_at: "2026-03-29"
+        revised_at: "2026-03-29"
+        revision_note: "Changed from expandable rows to Sheet, offset to cursor pagination, added nuqs for filters (ADR-0046, review findings)"
+      - area: "Admin Settings: Layout"
+        choice: "Tabs (ADR-0038 pattern, same as Account Settings). 4 tabs + Danger Zone at bottom of General."
+        research_done: true
+        mockup: |
+          Admin Settings page with Tabs component at top. Tab state via nuqs ?tab=.
+          Each tab renders a Card with a Form inside.
+          Tabs: [General*] [Auth & Security] [System Notifications] [Roles & Permissions]
+          Content area: Card > Form > FieldGroup+Field rows > [Save changes]
+          General tab includes Danger Zone section at bottom (red border Card, re-auth required).
+          Re-verify with /find-ui-components during implementation (registries may add settings blocks).
+        note: "No settings page blocks exist in any registry (2026-03-29). Tabs is the established pattern."
+        status: decided
+        decided_at: "2026-03-29"
+        revised_at: "2026-03-29"
+        revision_note: "Reduced from 5 to 4 tabs. Danger Zone moved to bottom of General (ADR-0038 amendment). Labels disambiguated to avoid overlap with Account settings."
+      - area: "Admin Settings: Tab Structure"
+        choice: "4 tabs: General (+Danger Zone), Auth & Security, System Notifications, Roles & Permissions (read-only, ADR-0046)"
+        research_done: true
+        tabs:
+          - "General: app name (Input), logo (Avatar), description (Textarea). Danger Zone at bottom: re-auth + AlertDialog + type-to-confirm for destructive actions."
+          - "Auth & Security: password policy (ToggleGroup), session timeout (Slider), 2FA enforcement (Switch), max login attempts (Select)"
+          - "System Notifications: sender email (Input), reply-to (Input), notification toggles (Switch per type)"
+          - "Roles & Permissions: READ-ONLY permission matrix (Table + Badge role names + Tooltip headers). Shows what each role can do based on RLS policies. Not editable (ADR-0046)."
+        mockup: |
+          Tabs: [General*] [Auth & Security] [System Notifications] [Roles & Permissions]
+          Each tab: Card > Form > FieldGroup+Field rows > [Save]
+          General: Input(name) + Avatar(logo) + Textarea(description) + Separator + DangerZone(re-auth + AlertDialog)
+          Auth & Security: ToggleGroup(pwd policy) + Slider(timeout) + Switch(2FA) + Select(max attempts)
+          System Notifications: Input(sender) + Input(reply-to) + Separator + Switch per notification type
+          Roles & Permissions: Read-only Table (roles as columns, permissions as rows) + Badge(role) + Tooltip(permission description)
+          Re-verify with /find-ui-components during implementation.
+        status: decided
+        decided_at: "2026-03-29"
+        revised_at: "2026-03-29"
+        revision_note: "Labels disambiguated (Auth & Security, System Notifications). Permission Matrix is read-only (ADR-0046). Danger Zone moved to General tab bottom."
+      - area: "Admin Settings: New Component Installs"
+        choice: "5 components: radio-group, slider, field, empty, item"
+        install: "pnpm dlx shadcn@latest add radio-group slider field empty item"
+        rationale: |
+          radio-group for single-select (timeout, default role). slider for numeric ranges (max attempts, timeout minutes).
+          field (new 2026-03-29): form field wrapper (label + input + description + error). Replaces manual wrappers in all settings forms.
+          empty (new 2026-03-29): standardized empty state with icon, text, CTA. Use in tables and lists.
+          item (new 2026-03-29): list item with slots. Use in audit log Sheet detail view and future notification list.
+        status: decided
+        decided_at: "2026-03-29"
+        revised_at: "2026-03-29"
+        revision_note: "Added field, empty, item (3 new primitives discovered in registry re-check)"
+      - area: "Admin Settings: Composition Patterns"
+        choice: "3 reusable patterns from existing primitives, all using semantic tokens and design system"
+        composition_patterns:
+          - "PermissionMatrix: READ-ONLY Table + Tooltip (column headers) + Badge (role names). Tokens: bg-muted for headers. No Checkbox (ADR-0046: read-only)."
+          - "DangerZoneCard: Card (border-destructive) + Alert (bg-destructive) + Button (variant=destructive) + re-auth Input + AlertDialog. SEPARATE components for Account and Admin (different actions, auth requirements). Share only the visual wrapper pattern."
+          - "ConfirmDestructiveDialog: AlertDialog + re-auth password Input + type-to-confirm Input + Button(variant=destructive, disabled until match). GitHub/Vercel pattern."
+        design_system_compliance: |
+          All patterns use semantic tokens only (bg-destructive, text-destructive-foreground, bg-muted, bg-success, bg-warning).
+          All primitives already migrated to radix-vega/OKLCH. Dark mode automatic via @theme inline {}.
+          Custom tokens from ADR-0030 (success, warning) used for Badge variants.
+          Enforced by design-system-enforcement rule + tailwind-design-tokens standard.
+          Verified with /frontend-review during implementation.
+        status: decided
+        decided_at: "2026-03-29"
+    tasks:
+      "9A":
+        title: "App Shell + Sidebar decision"
+        status: completed
+        note: "dashboard-01 block chosen"
+      "9B":
+        title: "User Avatar / Nav User decision"
+        status: completed
+        note: "nav-user from sidebar-07 (included in dashboard-01)"
+      "9C":
+        title: "Account Settings Layout decision"
+        status: completed
+        note: "3 tabs (Profile+DZ, Security+Sessions, Notifications) + nuqs ?tab=. Revised 2026-03-29."
+      "9D":
+        title: "Auth Forms decision (login/signup)"
+        status: completed
+        note: "Keep custom logic, login-02 + signup-02 as layout reference"
+      "9E":
+        title: "Admin Layout decision"
+        status: completed
+        note: "Same sidebar, admin items conditional by role"
+      "9F":
+        title: "Route Restructure decision"
+        status: completed
+        note: "Rename /protected to /portal"
+      "9G":
+        title: "User Management Table decision"
+        status: completed
+        note: "Existing DataTable + column definitions"
+      "9H":
+        title: "Audit Logs viewer decision"
+        status: decided
+        note: "DataTable + Sheet detail (not expandable rows) + cursor pagination (not offset) + nuqs filters. Revised 2026-03-29."
+      "9I":
+        title: "Admin Settings Layout decision"
+        status: decided
+        note: "Tabs (same pattern as Account Settings, ADR-0038)"
+      "9J":
+        title: "Admin Settings Tab Structure decision"
+        status: decided
+        note: "4 tabs: General+DZ, Auth & Security, System Notifications, Roles & Permissions (read-only ADR-0046). Revised 2026-03-29."
+      "9K":
+        title: "Admin Settings New Installs decision"
+        status: decided
+        note: "Install 5 components: radio-group, slider, field, empty, item. Revised 2026-03-29."
+      "9L":
+        title: "Admin Settings Composition Patterns decision"
+        status: decided
+        note: "3 patterns: PermissionMatrix (read-only), DangerZoneCard (separate per area, re-auth), ConfirmDestructiveDialog. Revised 2026-03-29."
+      "9M":
+        title: "Auth Forms deferred pages research"
+        status: decided
+        note: "No dedicated blocks exist. Use login-01 (centered card) as layout base for all 4 pages. Components: Card, Input, Label, Button, Alert."
+    parallel_groups:
+      - group_id: "A-shell"
+        tasks: ["10A", "10B", "10C", "10D", "10E", "10F"]
+        execution: sequential
+        rationale: "Portal shell components depend on each other in sequence (install > layout > sidebar > nav-user > header > nav items)"
+      - group_id: "A-auth-forms"
+        tasks: ["10G", "10H", "10I", "10J", "10K", "10L"]
+        execution: parallel
+        isolation: worktree
+        depends_on_group: null
+        rationale: "Each auth page is independent. Can run all 6 in parallel. No dependency on portal shell."
+      - group_id: "A-account"
+        tasks: ["11A", "11B", "11C", "11D", "11E", "11F"]
+        execution: sequential
+        depends_on_group: "A-shell"
+        rationale: "Account settings needs sidebar layout from A-shell. Tabs restructure is sequential (layout first, then migrate each section)."
+      - group_id: "A-routes"
+        tasks: ["12A", "12B", "12C"]
+        execution: sequential
+        depends_on_group: "A-shell"
+        rationale: "Route rename needs portal shell in place. Steps are sequential (rename > redirect logic > proxy update)."
+      - group_id: "A-gate"
+        tasks: ["15A"]
+        execution: sequential
+        depends_on_group: ["A-auth-forms", "A-account", "A-routes"]
+        rationale: "QA gate requires all UI built"
+      - group_id: "A-fix"
+        tasks: ["15B"]
+        execution: sequential
+        depends_on_group: "A-gate"
+        rationale: "Fix findings from QA"
+
+  # --- Phase 10: Portal Shell + Auth Layout ---
+  - id: "10"
+    title: "Phase 10: Portal Shell + Auth Layout"
+    status: completed
+    note: "Split into 12 atomic tasks: 6 for portal shell (sequential), 6 for auth page layouts (parallel)."
+    tasks:
+      "10A":
+        title: "Install dashboard-01 block"
+        status: completed
+        commit: 85a3f7a
+        agent: builder
+        depends_on: []
+        description: "Run pnpm dlx shadcn@latest add dashboard-01. Verify files created. Do NOT ship demo page; extract patterns only."
+        verification: "dashboard-01 files exist in components/. Build passes."
+      "10B":
+        title: "Create (app) route group with sidebar layout"
+        status: completed
+        commit: 3cd7f6e
+        agent: builder
+        depends_on: ["10A"]
+        description: "Create app/(app)/layout.tsx with SidebarProvider + SidebarInset from dashboard-01 patterns. Move /protected content under /portal."
+        verification: "app/(app)/layout.tsx exists. /portal renders with sidebar shell."
+      "10C":
+        title: "Extract AppSidebar component"
+        status: completed
+        agent: builder
+        depends_on: ["10B"]
+        description: "Create components/app-sidebar.tsx from dashboard-01 sidebar patterns. Include SidebarHeader, SidebarContent, SidebarFooter structure."
+        verification: "AppSidebar renders in (app) layout. Sidebar opens/closes."
+      "10D":
+        title: "Wire nav-user with Supabase auth"
+        status: completed
+        agent: builder
+        depends_on: ["10C"]
+        description: "Adapt nav-user.tsx to read user from Supabase auth (avatar, display_name, email). Wire logout action. Use existing UserAvatar component."
+        verification: "Nav-user shows real user data. Logout works."
+      "10E":
+        title: "Create SiteHeader component"
+        status: completed
+        agent: builder
+        depends_on: ["10B"]
+        description: "Extract SiteHeader from dashboard-01 patterns. Include SidebarTrigger + Separator + Breadcrumb."
+        verification: "Header renders above page content. SidebarTrigger toggles sidebar."
+      "10F":
+        title: "Configure sidebar nav items"
+        status: completed
+        agent: builder
+        depends_on: ["10C", "10D", "10E"]
+        description: "Add nav items: Portal (/portal), Account (/account). Admin section (Users, Audit Logs, App Settings) conditional on role=admin/owner. Use SidebarGroup + SidebarMenuItem. Label admin settings as 'App Settings' (not 'Settings') to avoid confusion with Account. Add redirect from /admin to /admin/users."
+        verification: "Regular user sees Portal + Account. Admin sees admin section with 'App Settings' label. /admin redirects to /admin/users."
+      "10G":
+        title: "Login page - apply login-02 split layout"
+        status: completed
+        commit: b0dcb3b
+        agent: ui-builder
+        depends_on: []
+        description: "Install login-02 as reference. Apply split layout (image + form) to /login. IMPORTANT: strip the existing Card wrapper from LoginForm since split layout provides its own container. Keep ALL existing auth logic untouched. Layout only."
+        verification: "Login page has split layout. No double Card wrapping. signInWithPassword still works. Error states work."
+      "10H":
+        title: "Sign-up page - apply signup-02 split layout"
+        status: completed
+        commit: 47f427a
+        agent: ui-builder
+        depends_on: []
+        description: "Install signup-02 as reference. Apply split layout to /sign-up. IMPORTANT: strip the existing Card wrapper from SignUpForm since split layout provides its own container. Keep ALL existing auth logic untouched. Layout only."
+        verification: "Sign-up page has split layout. No double Card wrapping. signUp still works. Error states work."
+      "10I":
+        title: "Forgot-password page - centered card layout"
+        status: completed
+        commit: 0674665
+        agent: ui-builder
+        depends_on: "9M"
+        description: "Apply centered card layout to /forgot-password (NOT split layout; recovery pages use centered card per Phase 9 decision). Use login-05 as styling reference. Add 'Back to login' link in success state. Add inline spinner to submit button. Keep resetPasswordForEmail logic untouched."
+        verification: "Forgot-password has centered card layout. resetPasswordForEmail works. Back-to-login link visible."
+      "10J":
+        title: "Update-password page - centered card layout"
+        status: completed
+        commit: e45936c
+        agent: ui-builder
+        depends_on: "9M"
+        description: "Apply centered card layout to /update-password (NOT split layout). Add confirm password field with Zod .refine() match. Add 'Back to login' link. Add autoFocus on first password field. Strength meter on new password only. Keep updateUser({password}) logic untouched."
+        verification: "Update-password has centered card layout. Confirm field validates match. Password update works."
+      "10K":
+        title: "Sign-up-success page layout"
+        status: completed
+        commit: 002bfd6
+        agent: ui-builder
+        depends_on: "9M"
+        description: "Apply centered card layout to /sign-up-success. Page is placeholder (email confirmation OFF). Keep minimal."
+        verification: "Sign-up-success page has polished centered card layout."
+      "10L":
+        title: "Error page - Card + ErrorState component"
+        status: completed
+        commit: 82fc121
+        agent: ui-builder
+        depends_on: "9M"
+        description: "Refactor /error page to use Card + CircleAlert icon (destructive) + dynamic error message from URL params (?error=, ?error_code=). Use existing ErrorState component for consistency. Add Button variant=outline asChild Link back to login. Add metadata export."
+        verification: "Error page shows Card with icon. URL params render contextual error messages. Back-to-login button works."
+
+  # --- Phase 11: Account Settings Tabs UI ---
+  - id: "11"
+    title: "Phase 11: Account Settings Tabs UI"
+    status: completed
+    note: |
+      REVISED 2026-03-29: 3 tabs (Profile, Security, Notifications), not 4.
+      Sessions merged into Security tab. Danger Zone moved to bottom of Profile tab (not a tab).
+      Notifications tab added. nuqs ?tab= from day one. Re-auth for Danger Zone actions.
+      Sequential: layout first, then migrate each section.
+    tasks:
+      "11A":
+        title: "Restructure /account with Tabs + nuqs"
+        status: completed
+        commit: 0a02278
+        agent: ui-builder
+        depends_on: ["10F"]
+        description: |
+          Replace current stacked sections with Tabs component (Profile, Security, Notifications).
+          Use nuqs for ?tab= URL state from day one (ADR-0042). Default to Profile tab.
+          Danger Zone is NOT a tab; it goes at the bottom of Profile tab (ADR-0038 amendment).
+          Install nuqs if not already installed. Use shadcn Tabs component.
+        verification: "Account page shows 3 tabs. ?tab=security works. Danger Zone visible at bottom of Profile. No 'Sessions' or 'Danger Zone' tabs."
+      "11B":
+        title: "Migrate profile-form + Danger Zone into Profile tab"
+        status: completed
+        commit: f8f6ab3
+        agent: builder
+        depends_on: ["11A"]
+        description: |
+          Move profile-form.tsx content into Profile tab panel. Preserve all form logic and UserAvatar integration.
+          Add Danger Zone section at the bottom of Profile tab: red-bordered Card with Separator.
+          Move danger-zone.tsx content below the profile form. Add re-auth (password input) before destructive AlertDialog confirms.
+          Preserve deactivation/deletion logic.
+        verification: "Profile tab shows avatar + name + email form. Below Separator: Danger Zone with re-auth. Form submission works. Destructive actions require password."
+      "11C":
+        title: "Migrate password + email + sessions into Security tab"
+        status: completed
+        commit: 6e2c0fc
+        agent: builder
+        depends_on: ["11A"]
+        description: |
+          Move password-form.tsx and email-change-form.tsx into Security tab panel.
+          Add Session Management section below forms (with Separator): move sessions-list.tsx content here.
+          Sessions are a security concern (GitHub/Google/Apple pattern). Include 'Revoke All Other Sessions' Button(destructive).
+          Preserve all auth and session logic.
+        verification: "Security tab shows password form, email form, and Session Management section. All 3 functions work. Session revocation works."
+      "11D":
+        title: "Create Notifications tab (placeholder or full)"
+        status: completed
+        commit: 4acde10
+        agent: builder
+        depends_on: ["11A"]
+        description: |
+          Create Notifications tab content. If notification preferences backend exists: build Switch toggles per notification type
+          (email, in-app) + frequency Select. If backend not ready: use Empty component with 'Coming soon' message and CTA.
+          NotificationBell/NotificationList already exist as display components; this tab is for user preferences.
+        verification: "Notifications tab renders. Either shows preference toggles (if backend ready) or Empty state with guidance."
+      "11E":
+        title: "Clean up old account page structure"
+        status: completed
+        commit: 621b59a
+        agent: builder
+        depends_on: ["11B", "11C", "11D"]
+        description: |
+          Remove old stacked sections layout (Separator-based). Delete any orphaned components that were fully migrated into tabs.
+          Verify no broken imports. Update docs/architecture/technical-inventory/ if components moved.
+        verification: "No old stacked layout code remains. No broken imports. Build passes. Lint passes."
+      "11F":
+        title: "Add async states to all Account tabs"
+        status: completed
+        commit: 412d4a7
+        agent: builder
+        depends_on: ["11E"]
+        description: |
+          Ensure every tab has 4 async states (per async-ui-states standard):
+          Loading: Skeleton matching form layout. Error: inline Alert with retry action.
+          Empty: Empty component with guidance CTA. Success: toast on save.
+          Use form-handler-guard (if isLoading return) on all form handlers.
+        verification: "Each tab shows Skeleton while loading, Alert on error, Empty on no data, toast on save. No double-submit possible."
+
+  # --- Phase 12: Route Restructure + Redirect ---
+  - id: "12"
+    title: "Phase 12: Route Restructure + Redirect"
+    status: completed
+    completed_at: "2026-03-29"
+    note: "Completed as part of Wave 1 (tasks 10B and 10F covered all route restructure work)."
+    tasks:
+      "12A":
+        title: "Rename /protected to /portal + update DEFAULT_AUTHENTICATED_ROUTE"
+        status: completed
+        commit: 3cd7f6e
+        note: "Done in task 10B"
+        agent: builder
+        depends_on: ["10F"]
+        description: "Rename app/(app)/protected/ to app/(app)/portal/. Update DEFAULT_AUTHENTICATED_ROUTE in lib/auth/redirect.ts from '/protected' to '/portal'. Update all internal links and references. Grep for '/protected' across entire codebase."
+        verification: "/portal renders. DEFAULT_AUTHENTICATED_ROUTE = '/portal'. No references to /protected remain (grep clean). Login redirects to /portal."
+      "12B":
+        title: "Create role-based redirect logic in auth callback"
+        status: completed
+        commit: 9fc0dc5
+        note: "Admin items conditional in sidebar (10F). Login redirects to /portal via DEFAULT_AUTHENTICATED_ROUTE."
+        agent: builder
+        depends_on: ["12A"]
+        description: "After login, redirect admin/owner to /portal (or /admin/users if first login). Regular users to /portal. Use user role from profiles table."
+        verification: "Admin login redirects correctly. Regular user login redirects to /portal."
+      "12C":
+        title: "Update proxy.ts PUBLIC_ROUTES"
+        status: completed
+        commit: 3cd7f6e
+        note: "proxy.ts already correct. /portal not in PUBLIC_ROUTES (protected by default). No /protected references remain."
+        agent: builder
+        depends_on: ["12B"]
+        description: "Update PUBLIC_ROUTES array in lib/supabase/proxy.ts. Remove /protected references. Add /portal as authenticated (not public). Verify all auth routes still public."
+        verification: "Unauthenticated access to /portal redirects to /login. Public routes still accessible."
+
+  # === Phase 13: Auth Enhancements ===
+  - id: "13"
+    title: "Phase 13: Auth Enhancements"
+    status: completed
+    completed_at: "2026-03-29"
+    note: "Improve auth UX: two-panel layout, popup/modal, magic link, OAuth providers."
+    tasks:
+      "13A":
+        title: "Two-Panel Auth Layout"
+        status: completed
+        agent: ui-builder
+        commit: "9c06251"
+        description: "Apply split layout (image + form) pattern to auth pages using login-02/signup-02 blocks as reference."
+      "13B":
+        title: "Auth UI Popup/Modal"
+        status: completed
+        agent: builder
+        commit: "03d5f3d"
+        description: "Auth forms as modal/popup overlay for inline authentication without page navigation."
+      "13C":
+        title: "Magic Link Auth"
+        status: completed
+        agent: builder
+        commit: "192de33"
+        description: "Passwordless login via email magic link using Supabase Auth."
+      "13D":
+        title: "Apple OAuth"
+        status: completed
+        agent: builder
+        commit: "6f82190"
+        description: "Sign in with Apple OAuth provider integration."
+      "13E":
+        title: "GitHub OAuth"
+        status: completed
+        agent: builder
+        commit: "6f82190"
+        description: "Sign in with GitHub OAuth provider integration."
+
+  # === Phase 14: File Management ===
+  - id: "14"
+    title: "Phase 14: File Management"
+    status: completed
+    completed_at: "2026-03-30"
+    note: "Supabase Storage integration + image optimization pipeline."
+    tasks:
+      "14A":
+        title: "File Uploads (Supabase Storage)"
+        status: completed
+        completed_at: "2026-03-30"
+        agent: builder
+        description: "File upload infrastructure using Supabase Storage. Buckets, RLS, upload components."
+      "14B":
+        title: "Image Optimization"
+        status: completed
+        completed_at: "2026-03-30"
+        agent: builder
+        description: "Image optimization pipeline (resize, compress, format conversion) for uploaded files."
+
+  # === Phase 16: Admin Portal ===
+  - id: "16"
+    title: "Phase 16: Admin Portal"
+    status: completed
+    completed_at: "2026-03-30"
+    note: "All admin pages: user management, audit log, settings, tests."
+    tasks:
+      "16A":
+        title: "Design Research + Mockup (Admin)"
+        status: completed
+        completed_at: "2026-03-30"
+        agent: ui-builder
+        description: "Component research and mockup for admin pages. Re-verify Phase 9 decisions with /find-ui-components."
+      "16B":
+        title: "User Management Table"
+        status: completed
+        completed_at: "2026-03-30T06:00:00Z"
+        commit: dc17dc1
+        agent: builder
+        description: "Admin user table with column definitions, row actions, role management. Uses existing DataTable."
+      "16C":
+        title: "Audit Logs viewer"
+        status: completed
+        completed_at: "2026-03-30T07:00:00Z"
+        commit: 76e18e9
+        agent: builder
+        description: "Audit log table with Sheet detail view, cursor pagination, nuqs filter bar."
+      "16D":
+        title: "Admin Settings Page"
+        status: completed
+        completed_at: "2026-03-30T07:30:00Z"
+        commit: 08546ab
+        agent: builder
+        description: "Admin settings with Tabs (General+DZ, Auth & Security, System Notifications, Roles & Permissions)."
+      "16E":
+        title: "Admin UI Tests"
+        status: completed
+        completed_at: "2026-03-30T08:00:00Z"
+        commit: 894a0f9
+        agent: test-writer
+        description: "Unit and integration tests for admin pages."
+
+  # === Phase 17: Legal + Compliance ===
+  - id: "17"
+    title: "Phase 17: Legal + Compliance"
+    status: completed
+    completed_at: "2026-03-30"
+    note: "Cookie consent and legal pages for compliance."
+    tasks:
+      "17A":
+        title: "Cookie Consent Banner"
+        status: completed
+        completed_at: "2026-03-30"
+        agent: builder
+        description: "GDPR/CCPA cookie consent banner with preference management."
+      "17B":
+        title: "Legal Pages (Privacy + ToS)"
+        status: completed
+        completed_at: "2026-03-30"
+        agent: builder
+        description: "Privacy Policy and Terms of Service pages with markdown content."
+
+  # === Phase 18: QA Gate + Fixes (meta-phase, no plan.md equivalent) ===
+  - id: "18"
+    title: "Phase 18: QA Gate + Fixes"
+    status: shipped
+    completed_at: "2026-04-05"
+    depends_on: ["13", "14", "16"]
+    note: "QA passed clean. No bugs found. Phases 13, 14, and 16 validated."
+    tasks:
+      "18A":
+        title: "Manual QA session"
+        status: shipped
+        completed_at: "2026-04-05"
+        agent: none
+        depends_on: ["13", "14", "16"]
+        qa_doc: "docs/qa/2026-04-05-18A-phase18-qa-gate.md"
+        description: "Test all UI changes from phases 13, 14, and 16. Both light and dark mode. Mobile and desktop. Auth flows, file uploads, admin pages."
+      "18B":
+        title: "Fix QA findings"
+        status: shipped
+        completed_at: "2026-04-05"
+        agent: builder
+        depends_on: ["18A"]
+        note: "No bugs found during QA. No fixes needed."
+        description: "Fix issues discovered during QA. Tasks defined dynamically after QA."
+
+  # 5B-2 (Auth Dialog), 5B-3 (Two-Panel), 5B-4 (Cookie+Legal) ya hechos como Phases 13 y 17.
+  # 5B-1 (Onboarding Wizard) pendiente aquí.
+  - id: "19"
+    plan_ref: "5B"
+    title: "Phase 19: UX Polish (remaining)"
+    status: shipped
+    completed_at: "2026-04-06"
+    note: "Brand settings and onboarding wizard shipped. Wizard detects first login via profiles.onboarding_completed_at, shows 3-step flow (Welcome, Brand Setup, Done) with skip option."
+    tasks:
+      "5B-1":
+        title: "Brand Settings (admin portal)"
+        status: shipped
+        agent: ui-builder
+        description: "Brand setup in admin settings: app name, OKLCH color picker, font selector, border radius, logo upload, live CSS preview. JSONB validation migration for update_brand_settings RPC. BUG-001 sidebar scroll fix included."
+      "5B-1b":
+        title: "Onboarding Wizard Shell"
+        status: shipped
+        completed_at: "2026-04-06"
+        agent: ui-builder
+        description: "Multi-step wizard en primer login; reutiliza brand setup de 5B-1; progreso en profiles.onboarding_completed_at."
+
+  # === Band B: Feature Expansion ===
+  # IDs siguen secuencia numerica (20-31). plan_ref apunta al ID en plan.md para que
+  # execute-plan pueda cruzar con los task_ids (ej: "5A-3") del archivo plan.md.
+
+  # === Phase 20: Landing Page ===
+  - id: "20"
+    title: "Phase 20: Landing Page"
+    status: pending-design
+    note: |
+      Marketing landing page for the boilerplate template. Needs design research before planning.
+      Key decisions to make during Phase 9-style research:
+        - Block library source (shadcnblocks hero/pricing/features/CTA/testimonials/FAQ vs custom)
+        - Page sections: Hero, Features, Pricing (optional), CTA, Footer
+        - Dark mode support from day one
+        - SEO: semantic HTML, OG tags, JSON-LD, sitemap
+        - Auth CTAs wired to /login and /sign-up
+      Forks replace copy and branding; layout stays. This is the first screen visitors see.
+    tasks:
+      "20A":
+        title: "Design Research + Mockup (Landing Page)"
+        status: not-started
+        agent: ui-builder
+        description: "Run /find-ui-components for marketing blocks. Present mockup with block sources. Get approval before building. Include Header and Footer in mockup."
+      "20B":
+        title: "LandingHeader component"
+        status: not-started
+        agent: ui-builder
+        depends_on: ["20A"]
+        description: "Reusable marketing header: logo + nav links + CTA button (Login/Sign Up). Sticky, transparent-to-solid on scroll. Mobile hamburger menu. Separate from app AppSidebar."
+      "20C":
+        title: "LandingFooter component"
+        status: not-started
+        agent: ui-builder
+        depends_on: ["20A"]
+        description: "Reusable marketing footer: logo, nav columns (Product, Company, Legal), social icons, copyright. Links to /privacy and /terms."
+      "20D":
+        title: "Implement Landing Page sections"
+        status: not-started
+        agent: ui-builder
+        depends_on: ["20B", "20C"]
+        description: "Build approved sections using platform blocks first: Hero, Features, Pricing (optional), CTA. Uses LandingHeader + LandingFooter. Semantic tokens, dark mode, mobile-first."
+      "20E":
+        title: "SEO + metadata"
+        status: not-started
+        agent: nextjs-specialist
+        depends_on: ["20D"]
+        description: "Title, meta description, OG tags, JSON-LD (SoftwareApplication schema), canonical URL, robots.txt, sitemap."
+      "20F":
+        title: "Tests + visual QA"
+        status: not-started
+        agent: test-writer
+        depends_on: ["20E"]
+        description: "Run /visual-qa at 3 viewports. /seo-review. Unit tests for any landing page logic."
+
+  # === Phase 21: Legal Pages Editor (Admin Portal) ===
+  - id: "21"
+    title: "Phase 21: Legal Pages Editor (Admin Portal)"
+    status: completed
+    completed_at: "2026-04-06"
+    note: |
+      Allow admins to edit Privacy Policy and Terms of Service directly from the admin portal
+      using a Tiptap rich text editor. Content stored in DB (app_settings or dedicated table).
+      Phase 17 shipped static legal pages at /privacy and /terms — this phase makes them dynamic.
+      Key decisions to make:
+        - New tab in Admin Settings (Legal) or dedicated /admin/legal route?
+        - Storage: JSONB in app_settings or separate legal_pages table?
+        - Tiptap toolbar: headings, bold, italic, links, lists (basic set, no image upload needed)
+        - Public pages /privacy and /terms fetch from DB instead of static MDX
+        - Version history (nice-to-have): keep last N versions, revert capability
+      Depends on Phase 24 (Data I/O) which also uses Tiptap — coordinate Tiptap install.
+    tasks:
+      "21A":
+        title: "Design Research + Mockup (Legal Editor)"
+        status: completed
+        agent: ui-builder
+        description: "Decided: new Legal tab in Admin Settings; dedicated legal_pages table; Minimal Tiptap toolbar (headings, bold, italic, links, lists, blockquotes)."
+      "21B":
+        title: "DB migration: legal_pages table + RPCs + RLS"
+        status: completed
+        agent: migrator
+        depends_on: ["21A"]
+        description: "Created legal_pages table (slug-keyed: terms, privacy) with audit fields, RLS, seed, and 3 RPCs: get_legal_page, get_all_legal_pages, upsert_legal_page."
+      "21C":
+        title: "Install Minimal Tiptap + RichTextEditor + HtmlRenderer"
+        status: completed
+        agent: ui-builder
+        depends_on: ["21A", "21B"]
+        description: "Installed Minimal Tiptap (shadcn registry), DOMPurify (isomorphic-dompurify). Created RichTextEditor wrapper (dynamic import ssr:false) and HtmlRenderer with sanitizeHtml(). Zod schema for upsert."
+      "21D":
+        title: "Admin Legal tab + LegalPageEditor + preview dialog"
+        status: completed
+        agent: ui-builder
+        depends_on: ["21C"]
+        description: "Added Legal tab (5th) to admin settings. LegalPageEditor card with editor, publish toggle, save, preview dialog. useLegalPages + useUpsertLegalPage hooks with legalKeys factory."
+      "21E":
+        title: "Public /legal/[slug] dynamic route"
+        status: completed
+        agent: nextjs-specialist
+        depends_on: ["21D"]
+        description: "Dynamic app/legal/[slug]/page.tsx with generateStaticParams + generateMetadata. Renders sanitized HTML via HtmlRenderer. Centered empty state when not published. Added to PUBLIC_ROUTES."
+
+  # === Phase 22: Mobile / React Native Migration ===
+  - id: "22"
+    title: "Phase 22: Mobile / React Native Migration"
+    status: completed
+    completed_at: "2026-04-07"
+    note: "Turborepo monorepo + Expo SDK 55 (upgraded from planned 53). Phases 1-3 done 2026-04-07. Wave 2 (Phases 4+7+8A) done 2026-04-08. Wave 3 complete 2026-04-09: Phase 5 (auth parity), Phase 6 (push notifications), Phase 8B/C (mobile unit tests + Maestro E2E). 2-iteration review loop passed."
+    tasks:
+      "20A":
+        title: "Turborepo + Monorepo Structure"
+        status: completed
+        agent: builder
+        description: "Mover Next.js a apps/web/, crear Turborepo root con pnpm workspaces, crear packages/ (config, types, validators, utils, db, hooks)."
+      "20B":
+        title: "Expo SDK 55 App Bootstrap"
+        status: completed
+        agent: mobile-builder
+        depends_on: ["20A"]
+        description: "apps/mobile/ con Expo SDK 55, NativeWind v4, TanStack Query. EAS config. Tab navigation (home, account)."
+      "20C":
+        title: "Shared packages: db + auth"
+        status: completed
+        agent: mobile-builder
+        depends_on: ["20A"]
+        description: "packages/db con client.web.ts (@supabase/ssr) y client.native.ts (expo-secure-store). AuthProvider con onAuthStateChange + AppState + getSession error handling."
+      "20D":
+        title: "Platform-Agnostic Hooks"
+        status: completed
+        agent: universal-builder
+        depends_on: ["20B", "20C"]
+        description: "TanStack Query hooks en packages/hooks con CACHE_TIERS SSoT. query-client mobile importa desde @blueprint/hooks."
+      "20E":
+        title: "Mobile Auth Screens"
+        status: completed
+        agent: mobile-builder
+        depends_on: ["20C", "20D"]
+        description: "Login, Sign Up placeholder screens. AuthGate con isLoading guard. Expo Router file-based routing."
+      "20F":
+        title: "Tests for Phase 22"
+        status: completed
+        agent: test-writer
+        depends_on: ["20E"]
+        description: "Tests para packages compartidos. Verificar que apps/web sigue pasando pnpm test:critical."
+      "5A-auth":
+        title: "Wave 3 Phase 5A: Email/password auth screens"
+        status: completed
+        completed_at: "2026-04-08"
+        agent: mobile-builder
+        commit: "d1e7219"
+        description: "login, sign-up, forgot-password, update-password screens with @blueprint/validators, friendlyAuthError, form components, observability shim."
+      "5B-auth":
+        title: "Wave 3 Phase 5B: OAuth PKCE (Apple + GitHub)"
+        status: completed
+        completed_at: "2026-04-08"
+        agent: mobile-builder
+        commit: "c1ad957"
+        description: "supabase-js owns PKCE verifier, expo-web-browser auth session, fragment+query code parsing for GitHub."
+      "5C-auth":
+        title: "Wave 3 Phase 5C: Profile management + avatar upload"
+        status: completed
+        completed_at: "2026-04-08"
+        agent: mobile-builder
+        commit: "f4ded70"
+        description: "Account screen with @blueprint/hooks, FormData upload (Hermes workaround), stable filename with upsert, avatarVersion cache-bump."
+      "5D-auth":
+        title: "Wave 3 Phase 5D: Docs sync + Maestro E2E flows"
+        status: completed
+        completed_at: "2026-04-08"
+        agent: doc-manager
+        commit: "ef8dacf, 60e8fbe"
+        description: "Migration playbook (7 gotchas), app-snapshot, template-capabilities, CHANGELOG, README. 5 Maestro auth flows."
+
+  # 5A-1 (File Uploads) y 5A-2 (Image Opt) ya hechos como Phase 14.
+  - id: "23"
+    plan_ref: "5A"
+    title: "Phase 23: Content Management (remaining)"
+    status: not-started
+    note: "5A-1 (File Uploads) y 5A-2 (Image Opt) completados como Phase 14. Pendiente: Search FTS + tests."
+    tasks:
+      "5A-3":
+        title: "Search (Postgres FTS)"
+        status: not-started
+        agent: supabase-specialist
+        description: "search_records RPC con GIN indexes, debounced input, cmd+K shortcut."
+      "5A-4":
+        title: "Tests for Phase 5A"
+        status: not-started
+        agent: test-writer
+        depends_on: ["5A-3"]
+        description: "Unit + E2E tests para storage y search."
+
+  - id: "24"
+    plan_ref: "5C"
+    title: "Phase 24: Data I/O"
+    status: not-started
+    note: "CSV Export, CSV Import, Rich Text Editor (Tiptap), tests."
+    tasks:
+      "5C-1":
+        title: "Data Export (CSV)"
+        status: not-started
+        agent: builder
+        description: "Exportar tablas y reportes como CSV."
+      "5C-2":
+        title: "CSV Import"
+        status: not-started
+        agent: builder
+        description: "CSV import con validacion, preview, y manejo de errores."
+      "5C-3":
+        title: "Rich Text Editor (Tiptap)"
+        status: not-started
+        agent: ui-builder
+        description: "Tiptap editor component + viewer que renderiza JSON guardado."
+      "5C-4":
+        title: "Tests for Phase 5C"
+        status: not-started
+        agent: test-writer
+        depends_on: ["5C-1", "5C-2", "5C-3"]
+        description: "Unit + E2E tests para export, import, y editor."
+
+  - id: "25"
+    plan_ref: "6A"
+    title: "Phase 25: Platform Infrastructure"
+    status: not-started
+    note: "Invitations, pg_cron, webhooks, dynamic nav, developer setup, CI/CD."
+    tasks:
+      "6A-1":
+        title: "Invitation System"
+        status: not-started
+        agent: builder
+        description: "Admin crea invitacion; email enviado; token page; rol auto-asignado; revoke/resend."
+      "6A-2":
+        title: "Background Jobs (pg_cron)"
+        status: not-started
+        agent: supabase-specialist
+        description: "pg_cron habilitado; tabla job_runs; temp cleanup job programado."
+      "6A-3":
+        title: "Webhooks Outgoing"
+        status: not-started
+        agent: builder
+        description: "Endpoints configurables por usuario; firma HMAC; retry con backoff; delivery logs."
+      "6A-4":
+        title: "Dynamic Navigation from DB"
+        status: not-started
+        agent: builder
+        description: "Tabla nav_items; menus configurables por admin; DynamicNav renderiza desde DB."
+      "6A-5":
+        title: "Tests for Phase 6A"
+        status: not-started
+        agent: test-writer
+        depends_on: ["6A-1", "6A-2", "6A-3", "6A-4"]
+        description: "Unit + E2E tests para invitaciones, jobs, webhooks."
+      "6A-6":
+        title: "Developer Setup Wizard"
+        status: not-started
+        agent: builder
+        description: "Setup guiado para devs que forkean: env vars, DB, branding, primer deploy."
+      "6A-7":
+        title: "CI/CD Pipeline + Quality Gates"
+        status: not-started
+        agent: builder
+        description: "GitHub Actions pipeline con lint, test, build, deploy stages."
+
+  # 6B-1 (Apple), 6B-2 (Magic Link), 6B-3 (GitHub) ya hechos como Phase 13.
+  - id: "26"
+    plan_ref: "6B"
+    title: "Phase 26: Auth Extensions (remaining)"
+    status: not-started
+    note: "6B-1, 6B-2, 6B-3 completados como Phase 13. Pendiente: Impersonation, Session Deactivation, Tests."
+    tasks:
+      "6B-4":
+        title: "Impersonation"
+        status: not-started
+        agent: supabase-specialist
+        description: "Admin login-as-user con audit trail y banner amarillo visible."
+      "6B-5":
+        title: "Session Deactivation (Realtime + Polling)"
+        status: not-started
+        agent: builder
+        description: "Cuando admin desactiva usuario, es expulsado en <10s via Realtime + polling fallback."
+      "6B-6":
+        title: "Tests for Phase 6B"
+        status: not-started
+        agent: test-writer
+        depends_on: ["6B-4", "6B-5"]
+        description: "Unit + E2E tests para impersonation y session deactivation."
+
+  - id: "27"
+    plan_ref: "6C"
+    title: "Phase 27: Communication Features"
+    status: not-started
+    note: "Chat (Realtime), comments/threads, i18n."
+    tasks:
+      "6C-1":
+        title: "Chat (Supabase Realtime)"
+        status: not-started
+        agent: builder
+        description: "Mensajes en tiempo real; typing indicators; Supabase Realtime channels."
+      "6C-2":
+        title: "Comments/Threads"
+        status: not-started
+        agent: builder
+        description: "Comentarios anidados con parent_id; Realtime updates; likes."
+      "6C-3":
+        title: "i18n (next-intl)"
+        status: not-started
+        agent: nextjs-specialist
+        description: "Deteccion de locale, archivos de traduccion, language switcher."
+      "6C-4":
+        title: "Tests for Phase 6C"
+        status: not-started
+        agent: test-writer
+        depends_on: ["6C-1", "6C-2", "6C-3"]
+        description: "Unit + E2E tests para chat y comments."
+
+  - id: "28"
+    plan_ref: "6D"
+    title: "Phase 28: UI Library + Widgets"
+    status: not-started
+    note: "Marketing blocks, dashboard widgets, calendar, form builder, DnD, reviews, address autocomplete."
+    tasks:
+      "6D-1":
+        title: "Marketing Blocks Library"
+        status: completed
+        agent: ui-builder
+        description: "Secciones pre-construidas: hero, pricing, features, CTA, testimonials, FAQ."
+        note: "Shipped 2026-04-06. 5 marketing routes with real Blueprint content (features, pricing, docs, changelog, support). 12 shadcnblocks Tier 1 blocks. Remaining: testimonials, gallery, team."
+      "6D-2":
+        title: "Dashboard Widgets"
+        status: not-started
+        agent: ui-builder
+        description: "Metric cards, charts (Recharts), progress bar, activity feed."
+      "6D-3":
+        title: "Calendar/Scheduling"
+        status: not-started
+        agent: ui-builder
+        description: "Vistas de calendario; creacion de eventos; opcion Cal.com embed."
+      "6D-4":
+        title: "Form Builder"
+        status: not-started
+        agent: builder
+        description: "Formularios con config JSON; drag-and-drop field ordering; respuestas guardadas."
+      "6D-5":
+        title: "Drag and Drop Patterns"
+        status: not-started
+        agent: ui-builder
+        description: "@dnd-kit SortableList wrapper; touch support."
+      "6D-6":
+        title: "Reviews + Ratings"
+        status: not-started
+        agent: builder
+        description: "Star rating component; lista de reviews con paginacion; RLS solo edita propias."
+      "6D-7":
+        title: "Address Autocomplete"
+        status: not-started
+        agent: builder
+        description: "Address input con Google Places o Mapbox; geolocation fallback."
+
+  - id: "29"
+    plan_ref: "6E"
+    title: "Phase 29: Integrations"
+    status: not-started
+    note: "API Keys management, SMS add-on guide."
+    tasks:
+      "6E-1":
+        title: "API Keys Management"
+        status: not-started
+        agent: builder
+        description: "Key mostrada una vez al crear; hashed en DB; acceso por scope; uso trackeado."
+      "6E-2":
+        title: "SMS Add-on Guide"
+        status: not-started
+        agent: doc-manager
+        description: "Guia de documentacion para agregar Twilio/Vonage SMS a un fork."
+
+  - id: "30"
+    plan_ref: "6F"
+    title: "Phase 30: E2E Testing"
+    status: not-started
+    note: "agent-browser critical flows + Playwright CI."
+    tasks:
+      "6F-1":
+        title: "agent-browser Setup + Critical Flow E2E"
+        status: not-started
+        agent: test-writer
+        description: "Flows de auth, account, admin via agent-browser; pnpm test:e2e."
+      "6F-2":
+        title: "Playwright Setup + CI Integration"
+        status: not-started
+        agent: test-writer
+        depends_on: ["6F-1"]
+        description: "Playwright cross-browser; CI step agregado."
+
+  - id: "31"
+    plan_ref: "7A"
+    title: "Phase 31: Stripe + Payments"
+    status: not-started
+    note: "Stripe Checkout, subscriptions, webhooks, customer portal."
+    tasks:
+      "7A-1":
+        title: "Stripe Integration"
+        status: not-started
+        agent: stripe-specialist
+        description: "Checkout en modo test; webhook procesa eventos; subscription state syncs a DB."
+      "7A-2":
+        title: "Tests for Stripe"
+        status: not-started
+        agent: test-writer
+        depends_on: ["7A-1"]
+        description: "Unit + E2E tests con eventos webhook mockeados."
+
+  - id: "32"
+    plan_ref: "7B"
+    title: "Phase 32: AI Features"
+    status: not-started
+    note: "Vercel AI SDK + OpenRouter streaming chat."
+    tasks:
+      "7B-1":
+        title: "AI Features (Vercel AI SDK + OpenRouter)"
+        status: not-started
+        agent: ai-specialist
+        description: "Streaming chat; admin configura system prompt y modelo."
+      "7B-2":
+        title: "Tests for AI Features"
+        status: not-started
+        agent: test-writer
+        depends_on: ["7B-1"]
+        description: "Unit tests para AI route."
+
+  - id: "33"
+    plan_ref: "8C"
+    title: "Phase 33: AI-Assisted Testing"
+    status: not-started
+    note: "TestSprite autonomous regression."
+    tasks:
+      "8C-1":
+        title: "TestSprite Integration"
+        status: not-started
+        agent: test-writer
+        depends_on: ["6F-2"]
+        description: "TestSprite regression suite contra deployed preview; reporta regresiones automaticamente."
+
+tasks:
+  # === Phase 0: Dev Infrastructure (completed) ===
+  "0A":
+    title: "Supabase Local Dev Setup"
+    phase: "0"
+    status: completed
+    agent: builder
+    layer: infrastructure
+    completed_at: "2026-03-08"
+  "0B":
+    title: "Branch Strategy Setup"
+    phase: "0"
+    status: completed
+    agent: builder
+    layer: infrastructure
+    completed_at: "2026-03-08"
+  "0C":
+    title: "Scripts + DX"
+    phase: "0"
+    status: completed
+    agent: builder
+    layer: infrastructure
+    completed_at: "2026-03-08"
+  "0D":
+    title: "ADR + Merge"
+    phase: "0"
+    status: completed
+    agent: builder
+    layer: infrastructure
+    completed_at: "2026-03-08"
+
+  # === Phase 1: Schema Foundation (completed) ===
+  "1A":
+    title: "Multi-tenant + Core Tables Migration"
+    phase: "1"
+    status: completed
+    agent: migrator
+    layer: database
+    completed_at: "2026-03-15"
+  "1B":
+    title: "Audit Trigger Functions"
+    phase: "1"
+    status: completed
+    agent: migrator
+    layer: database
+    completed_at: "2026-03-15"
+  "1C":
+    title: "RLS Policies for Core Tables"
+    phase: "1"
+    status: completed
+    agent: supabase-specialist
+    layer: database
+    completed_at: "2026-03-15"
+  "1D":
+    title: "Seed Data"
+    phase: "1"
+    status: completed
+    agent: migrator
+    layer: database
+    completed_at: "2026-03-15"
+  "1E":
+    title: "RPC Functions for Core Tables"
+    phase: "1"
+    status: completed
+    agent: supabase-specialist
+    layer: database
+    completed_at: "2026-03-15"
+  "1F":
+    title: "TypeScript Types + React Query Hooks"
+    phase: "1"
+    status: completed
+    agent: builder
+    layer: full-stack
+    completed_at: "2026-03-15"
+
+  # === Phase 2: Vitest + Logging + Route Guards (completed) ===
+  "2A":
+    title: "Vitest Setup + Test Utilities"
+    phase: "2"
+    status: completed
+    agent: test-writer
+    layer: infrastructure
+    completed_at: "2026-03-15"
+  "2B":
+    title: "Four-Table Logging System"
+    phase: "2"
+    status: completed
+    agent: migrator
+    layer: database
+    completed_at: "2026-03-15"
+  "2C":
+    title: "Route Protection Advanced"
+    phase: "2"
+    status: completed
+    agent: nextjs-specialist
+    layer: backend
+    completed_at: "2026-03-15"
+  "2D":
+    title: "Unit Tests for Core RPCs + Logging + Routes"
+    phase: "2"
+    status: completed
+    agent: test-writer
+    layer: infrastructure
+    completed_at: "2026-03-15"
+
+  # === Phase 3: Essential User Experience (completed) ===
+  "3A":
+    title: "Account Page"
+    phase: "3"
+    status: ready-for-qa
+    completed_at: "2026-03-16T04:53:00Z"
+    agent: builder
+    layer: frontend
+    subtasks:
+      "3A.1":
+        title: "Create lib/utils/initials.ts"
+        description: "Export getInitials(firstName?, lastName?, email?): string. Fallback chain: trim inputs, then f[0]+l[0] → f[0..1] → l[0..1] → e[0] → 'U'."
+        verification: "Pure function, no imports. getInitials('John','Doe') returns 'JD'. getInitials() returns 'U'."
+        status: completed
+        completed_at: "2026-03-16T04:53:37Z"
+      "3A.2":
+        title: "Create components/ui/user-avatar.tsx"
+        description: "Props: src?, firstName?, lastName?, email?, size (sm/md/lg), className. When src falsy: plain <div> with initials. When src truthy: Radix Avatar. Named export."
+        verification: "Renders initials div when src null. Renders Radix when src provided. Size prop changes dimensions."
+        status: completed
+        completed_at: "2026-03-16T04:53:39Z"
+      "3A.3":
+        title: "Create app/account/page.tsx + layout.tsx"
+        description: "Async server component. Call requireAuth(). Fetch profile via supabase.rpc('get_my_profile'). Pass to client forms. layout.tsx is minimal wrapper."
+        verification: "No auth → redirects to /auth/login. Authenticated → renders page with profile data."
+        status: completed
+        completed_at: "2026-03-16T04:53:41Z"
+      "3A.4":
+        title: "Create components/account/profile-form.tsx"
+        description: "Client component. Zod schema for first_name/last_name. useMutation calling update_my_profile RPC. Success toast. Avatar placeholder (disabled upload button). Errors via handleAuthError()."
+        verification: "Form renders with values. Submit updates profile. Loading spinner on submit."
+        status: completed
+        completed_at: "2026-03-16T04:53:42Z"
+      "3A.5":
+        title: "Create components/account/password-form.tsx"
+        description: "Client component. Fields: new_password, confirm_password. Password strength from sign-up-form pattern. On submit: supabase.auth.updateUser({ password }). Success toast."
+        verification: "Strength indicator appears. Mismatch blocks submit. Success toast shown."
+        status: completed
+        completed_at: "2026-03-16T04:53:44Z"
+      "3A.6":
+        title: "Create components/account/email-change-form.tsx"
+        description: "Client component. new_email field (Zod email). On submit: supabase.auth.updateUser({ email }). Show 'Check your email at {email}' confirmation state."
+        verification: "Submits and shows confirmation state. Error for invalid format."
+        status: completed
+        completed_at: "2026-03-16T04:53:45Z"
+      "3A.7":
+        title: "Create sessions-list.tsx + danger-zone.tsx"
+        description: "sessions-list: show current session, 'Sign out all other devices' → signOut({ scope: 'others' }). danger-zone: dialog with DELETE confirmation → update_my_profile({ p_is_active: false })."
+        verification: "Sessions list renders. Sign out calls correct API. Dialog requires confirmation text."
+        status: completed
+        completed_at: "2026-03-16T04:53:47Z"
+  "3B":
+    title: "OAuth Google"
+    phase: "3"
+    status: ready-for-qa
+    completed_at: "2026-03-16T04:52:00Z"
+    agent: supabase-specialist
+    layer: full-stack
+    subtasks:
+      "3B.1":
+        title: "Update supabase/config.toml for Google OAuth"
+        status: completed
+        completed_at: "2026-03-16T04:52:00Z"
+      "3B.2":
+        title: "Create app/auth/callback/route.ts"
+        status: completed
+        completed_at: "2026-03-16T04:52:00Z"
+      "3B.3":
+        title: "Create components/auth/oauth-button.tsx"
+        status: completed
+        completed_at: "2026-03-16T04:52:00Z"
+      "3B.4":
+        title: "Add OAuthButton to sign-up and login forms"
+        status: completed
+        completed_at: "2026-03-16T04:52:00Z"
+  "3D":
+    title: "Avatar Storage Setup"
+    phase: "3"
+    status: ready-for-qa
+    completed_at: "2026-03-16"
+    agent: supabase-specialist
+    layer: full-stack
+    subtasks:
+      "3D.1":
+        title: "Create migration for avatars storage bucket"
+        description: "Run date -u to get timestamp. Create migration: insert into storage.buckets (avatars, public, 5MB limit, image/* types). RLS: SELECT open, INSERT/UPDATE/DELETE restricted to auth.uid()::text = split_part(name,'/',1)."
+        verification: "pnpm supabase:reset succeeds. Studio shows avatars bucket with correct RLS."
+        status: completed
+      "3D.2":
+        title: "Create lib/storage/avatars.ts"
+        description: "uploadAvatar(file, userId): compress with browser-image-compression (WebP, 1MB, 1200px), upload to {userId}/avatar.webp with upsert:true, return publicUrl. removeAvatar(userId): void (no storage delete, only null in profile). getAvatarPublicUrl(userId, ext): string."
+        verification: "uploadAvatar compresses and uploads. getAvatarPublicUrl returns non-null string. tsc passes."
+        status: completed
+      "3D.3":
+        title: "Wire avatar UI into profile-form.tsx"
+        description: "Add UserAvatar above name fields. Hidden file input triggered by 'Upload photo' button. On select: validate <5MB, call uploadAvatar(), update_my_profile({ p_avatar_url }), invalidate query. Remove button: removeAvatar() + update_my_profile({ p_avatar_url: null })."
+        verification: "Upload opens picker, updates avatar. Remove clears to initials. Loading state shows."
+        status: completed
+  "3C":
+    title: "Unit Tests for Phase 3"
+    phase: "3"
+    status: ready-for-qa
+    completed_at: "2026-03-16"
+    agent: test-writer
+    layer: infrastructure
+    subtasks:
+      "3C.1":
+        title: "tests/unit/utils/initials.test.ts"
+        description: "Test all fallback branches: both names, only first, only last, only email, none, whitespace-only, undefined inputs, single char names. Aim for 100% coverage."
+        verification: "pnpm test:unit passes. All branches covered."
+        status: completed
+      "3C.2":
+        title: "tests/unit/storage/avatars.test.ts"
+        description: "Mock @/lib/supabase/client. Test getAvatarPublicUrl returns expected URL format. Test uploadAvatar calls storage.upload with correct path. Test removeAvatar resolves without error."
+        verification: "pnpm test:unit passes. No real network calls."
+        status: completed
+      "3C.3":
+        title: "tests/unit/auth/oauth-callback.test.ts"
+        description: "Mock createClient from lib/supabase/server. Case 1: no code param → redirect /auth/error. Case 2: valid code → exchangeCodeForSession called → redirect /protected. Case 3: exchange throws → redirect /auth/error."
+        verification: "pnpm test:unit passes. Three cases pass."
+        status: completed
+
+  # === Phase 4: Admin RPCs + Audit Constants ===
+  "4A":
+    title: "Audit Action Constants"
+    phase: "4"
+    status: completed
+    agent: builder
+    layer: backend
+    description: "Create lib/audit/types.ts with standardized audit action constants and entity type constants. No wrapper functions (YAGNI). RPCs call logAudit() directly with these constants."
+    subtasks:
+      "4A.1":
+        title: "Create audit action constants and entity types"
+        description: "Create lib/audit/types.ts with AUDIT_ACTIONS object (USER_DEACTIVATED, USER_REACTIVATED, ADMIN_ACTION, SETTING_UPDATED, USER_DELETED) and ENTITY_TYPES object (USER, SETTING, ORGANIZATION). Use as const for type safety."
+        verification: "npx tsc --noEmit passes. Types importable from @/lib/audit/types."
+        status: completed
+  "4B":
+    title: "Deactivation and Admin RPCs"
+    phase: "4"
+    status: completed
+    agent: builder
+    layer: backend
+    description: "SQL migration with 4 RPCs: deactivate_my_account, deactivate_user, reactivate_user, get_admin_users. All admin RPCs SECURITY DEFINER with is_admin() + set_config bypass for protect_profile_fields trigger. Column is app_role (not role)."
+    subtasks:
+      "4B.1":
+        title: "Create deactivate_my_account() RPC"
+        description: "SECURITY DEFINER. Guard: auth.uid() not null. Last-admin check: if caller is admin and only active admin, block. set_config bypass for is_active. Sets is_active=false, deactivated_at=now(), deactivated_by=auth.uid(), updated_by=auth.uid(). Idempotent."
+        verification: "supabase db reset exits 0. RPC callable by authenticated user."
+        status: completed
+      "4B.2":
+        title: "Create deactivate_user(p_user_id) RPC"
+        description: "SECURITY DEFINER. Guards: is_admin(), self-deactivation blocked, last-admin protection. set_config bypass. Sets is_active=false, deactivated_at, deactivated_by, updated_by."
+        verification: "Non-admin raises exception. Self-deactivation blocked. Last-admin protected."
+        status: completed
+      "4B.3":
+        title: "Create reactivate_user(p_user_id) RPC"
+        description: "SECURITY DEFINER. Guard: is_admin(). set_config bypass. Sets is_active=true, deactivated_at=NULL, deactivated_by=NULL, updated_by=auth.uid(). Idempotent."
+        verification: "Admin can reactivate. Non-admin raises exception."
+        status: completed
+      "4B.4":
+        title: "Create get_admin_users() RPC"
+        description: "SECURITY DEFINER. Guard: is_admin(). Paginated user list (p_page, p_page_size, p_search, p_role, p_status). Returns id, email, display_name, app_role, is_active, created_at. ILIKE search with wildcard escaping. COUNT OVER() pattern."
+        verification: "Admin gets paginated results. Filters work. Non-admin raises exception."
+        status: completed
+      "4B.5":
+        title: "REVOKE + GRANT permissions"
+        description: "REVOKE ALL FROM PUBLIC on all SECURITY DEFINER functions. GRANT EXECUTE to authenticated. deactivate_my_account to authenticated (self-service)."
+        verification: "supabase db reset exits 0. All RPCs exist."
+        status: completed
+  "4C":
+    title: "Tests for Phase 4"
+    phase: "4"
+    status: completed
+    agent: test-writer
+    layer: infrastructure
+    depends_on: ["4A", "4B"]
+    description: "Unit tests for audit constants (type safety) and admin RPC contract tests (mock supabase.rpc calls)."
+    subtasks:
+      "4C.1":
+        title: "Audit constants type tests"
+        description: "Verify AUDIT_ACTIONS and ENTITY_TYPES are properly typed, importable, and have expected keys."
+        verification: "pnpm test:unit tests/unit/audit passes."
+        status: completed
+      "4C.2":
+        title: "Admin RPC contract tests"
+        description: "Mock supabase.rpc(). Verify correct RPC name and parameter shape for deactivate_user, reactivate_user, get_admin_users. Follow vi.hoisted pattern from logging.test.ts."
+        verification: "pnpm test:unit tests/unit/admin passes."
+        status: completed
+
+  # === Phase 5: Email + Notifications (completed) ===
+  "5A":
+    title: "Email Templates + Resend"
+    phase: "5"
+    status: shipped
+    completed_at: "2026-03-29"
+    shipped_at: "2026-03-29"
+    agent: email-specialist
+    layer: backend
+    note: "Core infra done. admin-invite + payment-receipt templates deferred. /dev/email-preview route deferred."
+  "5B":
+    title: "Notifications (in-app + Realtime)"
+    phase: "5"
+    status: shipped
+    completed_at: "2026-03-29"
+    shipped_at: "2026-03-29"
+    agent: builder
+    layer: full-stack
+  "5D":
+    title: "Realtime App Settings"
+    phase: "5"
+    status: shipped
+    completed_at: "2026-03-29"
+    shipped_at: "2026-03-29"
+    agent: supabase-specialist
+    layer: full-stack
+  "5C":
+    title: "Tests for Phase 5"
+    phase: "5"
+    status: shipped
+    completed_at: "2026-03-29"
+    shipped_at: "2026-03-29"
+    agent: test-writer
+    layer: infrastructure
+    note: "Unit tests done. E2E deferred to Phase 25."
+
+sync:
+  tool: linear
+  mcp: linear-personal
+  workspace: pko
+  project_id: "809f7861-883b-4058-80db-f85163c5c1bd"
+  items:
+    # Completed phases (0-8) - unchanged
+    "0A": { external_id: "PKO-5", last_pushed_status: "completed" }
+    "0B": { external_id: "PKO-6", last_pushed_status: "completed" }
+    "0C": { external_id: "PKO-7", last_pushed_status: "completed" }
+    "0D": { external_id: "PKO-8", last_pushed_status: "completed" }
+    "1A": { external_id: "PKO-9", last_pushed_status: "completed" }
+    "1B": { external_id: "PKO-10", last_pushed_status: "completed" }
+    "1C": { external_id: "PKO-11", last_pushed_status: "completed" }
+    "1D": { external_id: "PKO-12", last_pushed_status: "completed" }
+    "1E": { external_id: "PKO-13", last_pushed_status: "completed" }
+    "1F": { external_id: "PKO-14", last_pushed_status: "completed" }
+    "2A": { external_id: "PKO-15", last_pushed_status: "completed" }
+    "2B": { external_id: "PKO-16", last_pushed_status: "completed" }
+    "2C": { external_id: "PKO-17", last_pushed_status: "completed" }
+    "2D": { external_id: "PKO-18", last_pushed_status: "completed" }
+    "3A": { external_id: "PKO-19", last_pushed_status: "ready-for-qa" }
+    "3B": { external_id: "PKO-22", last_pushed_status: "ready-for-qa" }
+    "3D": { external_id: "PKO-68", last_pushed_status: "ready-for-qa" }
+    "3C": { external_id: "PKO-24", last_pushed_status: "ready-for-qa" }
+    "4B": { external_id: "PKO-21", last_pushed_status: "completed" }
+    "4A": { external_id: "PKO-23", last_pushed_status: "completed" }
+    "4C": { external_id: "PKO-64", last_pushed_status: "completed" }
+    "5A": { external_id: "PKO-20", last_pushed_status: "shipped" }
+    "5B": { external_id: "PKO-28", last_pushed_status: "shipped" }
+    "5D": { external_id: "PKO-69", last_pushed_status: "shipped" }
+    "5C": { external_id: "PKO-32", last_pushed_status: "shipped" }
+    # Sub-issues (completed)
+    "4B.1": { external_id: "PKO-92", last_pushed_status: "completed" }
+    "4A.1": { external_id: "PKO-129", last_pushed_status: "completed" }
+    "4A.2": { external_id: "PKO-130", last_pushed_status: "completed" }
+    "4A.3": { external_id: "PKO-131", last_pushed_status: "completed" }
+    "4A.4": { external_id: "PKO-132", last_pushed_status: "completed" }
+    "4A.5": { external_id: "PKO-133", last_pushed_status: "completed" }
+    "4A.6": { external_id: "PKO-134", last_pushed_status: "completed" }
+    "4A.7": { external_id: "PKO-135", last_pushed_status: "completed" }
+    "4A.8": { external_id: "PKO-136", last_pushed_status: "completed" }
+    # Band A: Core UI Completion (atomized phases 9-14)
+    # Phase 9: Design Research + Mockup
+    "9A": { external_id: "PKO-143", last_pushed_status: "completed" }
+    "9B": { external_id: "PKO-162", last_pushed_status: "completed" }
+    "9C": { external_id: "PKO-163", last_pushed_status: "completed" }
+    "9D": { external_id: "PKO-164", last_pushed_status: "completed" }
+    "9E": { external_id: "PKO-165", last_pushed_status: "completed" }
+    "9F": { external_id: "PKO-166", last_pushed_status: "completed" }
+    "9G": { external_id: "PKO-167", last_pushed_status: "completed" }
+    "9H": { external_id: "PKO-168", last_pushed_status: "completed" }
+    "9I": { external_id: "PKO-169", last_pushed_status: "completed" }
+    "9J": { external_id: "PKO-170", last_pushed_status: "completed" }
+    "9K": { external_id: "PKO-171", last_pushed_status: "completed" }
+    "9L": { external_id: "PKO-172", last_pushed_status: "completed" }
+    "9M": { external_id: "PKO-173", last_pushed_status: "completed" }
+    # Phase 10: Portal Shell + Auth Layout
+    "10A": { external_id: "PKO-145", last_pushed_status: "shipped" }
+    "10B": { external_id: "PKO-174", last_pushed_status: "shipped" }
+    "10C": { external_id: "PKO-175", last_pushed_status: "shipped" }
+    "10D": { external_id: "PKO-176", last_pushed_status: "shipped" }
+    "10E": { external_id: "PKO-177", last_pushed_status: "shipped" }
+    "10F": { external_id: "PKO-178", last_pushed_status: "shipped" }
+    "10G": { external_id: "PKO-179", last_pushed_status: "shipped" }
+    "10H": { external_id: "PKO-180", last_pushed_status: "shipped" }
+    "10I": { external_id: "PKO-181", last_pushed_status: "shipped" }
+    "10J": { external_id: "PKO-182", last_pushed_status: "shipped" }
+    "10K": { external_id: "PKO-183", last_pushed_status: "shipped" }
+    "10L": { external_id: "PKO-184", last_pushed_status: "shipped" }
+    # Phase 11: Account Settings Tabs UI
+    "11A": { external_id: "PKO-155", last_pushed_status: "shipped" }
+    "11B": { external_id: "PKO-185", last_pushed_status: "shipped" }
+    "11C": { external_id: "PKO-186", last_pushed_status: "shipped" }
+    "11D": { external_id: "PKO-187", last_pushed_status: "shipped" }
+    "11E": { external_id: "PKO-188", last_pushed_status: "shipped" }
+    "11F": { external_id: "PKO-189", last_pushed_status: "shipped" }
+    # Phase 12: Route Restructure + Redirect
+    "12A": { external_id: "PKO-146", last_pushed_status: "shipped" }
+    "12B": { external_id: "PKO-190", last_pushed_status: "shipped" }
+    "12C": { external_id: "PKO-191", last_pushed_status: "shipped" }
+    # Phase 13-14: QA + Fix (old IDs kept for Linear mapping)
+    "13A": { external_id: "PKO-147", last_pushed_status: "completed" }
+    "13B": { external_id: "PKO-193", last_pushed_status: "completed" }
+    "13C": { external_id: "PKO-194", last_pushed_status: "completed" }
+    "13D": { external_id: "PKO-195", last_pushed_status: "completed" }
+    "13E": { external_id: "PKO-196", last_pushed_status: "completed" }
+    "14A": { external_id: "PKO-148", last_pushed_status: "completed" }
+    "14B": { external_id: "PKO-207", last_pushed_status: "shipped" }
+    "16A": { external_id: "PKO-208", last_pushed_status: "shipped" }
+    "16B": { external_id: "PKO-209", last_pushed_status: "shipped" }
+    "16C": { external_id: "PKO-210", last_pushed_status: "shipped" }
+    "16D": { external_id: "PKO-211", last_pushed_status: "shipped" }
+    "16E": { external_id: "PKO-212", last_pushed_status: "shipped" }
+    "17A": { external_id: "PKO-213", last_pushed_status: "shipped" }
+    "17B": { external_id: "PKO-214", last_pushed_status: "shipped" }
+    # Phase 6: Research shadcn/ui Presets
+    "6A": { external_id: "PKO-219", last_pushed_status: "completed" }
+    # Phase 7: shadcn Migration Execution
+    "7A": { external_id: "PKO-220", last_pushed_status: "completed" }
+    "7B": { external_id: "PKO-221", last_pushed_status: "completed" }
+    "7C": { external_id: "PKO-222", last_pushed_status: "completed" }
+    "7D": { external_id: "PKO-223", last_pushed_status: "completed" }
+    "7E": { external_id: "PKO-224", last_pushed_status: "completed" }
+    # Phase 8: shadcn Documentation
+    "8A": { external_id: "PKO-225", last_pushed_status: "completed" }
+    # Phase 15: QA Gate + Fixes
+    "15A": { external_id: "PKO-226", last_pushed_status: "not-started" }
+    "15B": { external_id: "PKO-227", last_pushed_status: "not-started" }
+    # Phase 18-31: Not-started phases (phase-level issues)
+    "18": { external_id: "PKO-228", last_pushed_status: "shipped" }
+    "19": { external_id: "PKO-229", last_pushed_status: "shipped" }
+    "20": { external_id: "PKO-230", last_pushed_status: "not-started" }
+    "21": { external_id: "PKO-231", last_pushed_status: "shipped" }
+    "22": { external_id: "PKO-232", last_pushed_status: "not-started" }
+    "23": { external_id: "PKO-233", last_pushed_status: "not-started" }
+    "24": { external_id: "PKO-234", last_pushed_status: "not-started" }
+    "25": { external_id: "PKO-235", last_pushed_status: "not-started" }
+    "26": { external_id: "PKO-236", last_pushed_status: "not-started" }
+    "27": { external_id: "PKO-237", last_pushed_status: "not-started" }
+    "28": { external_id: "PKO-238", last_pushed_status: "not-started" }
+    "29": { external_id: "PKO-239", last_pushed_status: "not-started" }
+    "30": { external_id: "PKO-240", last_pushed_status: "not-started" }
+    "31": { external_id: "PKO-241", last_pushed_status: "not-started" }
+    "21A": { external_id: "PKO-244", last_pushed_status: "shipped" }
+    "21B": { external_id: "PKO-245", last_pushed_status: "shipped" }
+    "21C": { external_id: "PKO-246", last_pushed_status: "shipped" }
+    "21D": { external_id: "PKO-247", last_pushed_status: "shipped" }
+    "21E": { external_id: "PKO-248", last_pushed_status: "shipped" }
+    # Wave 3 Phase 5: Mobile auth parity (shipped 2026-04-09)
+    "5A-auth": { external_id: "PKO-249", last_pushed_status: "shipped" }
+    "5B-auth": { external_id: "PKO-250", last_pushed_status: "shipped" }
+    "5C-auth": { external_id: "PKO-251", last_pushed_status: "shipped" }
+    "5D-auth": { external_id: "PKO-252", last_pushed_status: "shipped" }
+    # Wave 3 Phase 6: Push notifications (shipped 2026-04-09)
+    "22-6A": { external_id: "PKO-253", last_pushed_status: "shipped" }
+    "22-6B": { external_id: "PKO-254", last_pushed_status: "shipped" }
+    "22-6C": { external_id: "PKO-255", last_pushed_status: "shipped" }
+    "22-6D": { external_id: "PKO-256", last_pushed_status: "shipped" }
+    "22-6E": { external_id: "PKO-257", last_pushed_status: "shipped" }
+    # Wave 3 Phase 8B/C: Mobile unit tests + Maestro E2E (shipped 2026-04-09)
+    "8B-infra": { external_id: "PKO-258", last_pushed_status: "shipped" }
+    "8B-auth-tests": { external_id: "PKO-259", last_pushed_status: "shipped" }
+    "8C-e2e": { external_id: "PKO-260", last_pushed_status: "shipped" }
+  last_synced: "2026-04-09T18:00:00Z"
+

@@ -1,0 +1,103 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Purpose
+
+<FILL_IN: 1-2 sentences describing what this app does and who it serves>
+
+**Quality bar:** Staff-grade Pareto (Staff Engineer-level quality, Pareto effort: 80% of cases with 20% effort, but that 20% is excellent).
+
+## Commands
+
+```bash
+pnpm dev:start    # Full startup: Docker + Supabase + kill port 3000 + dev server
+pnpm dev          # Start dev server only (assumes Supabase already running)
+pnpm build        # Production build
+pnpm lint         # ESLint
+
+# Add shadcn/ui components (never copy-paste)
+pnpm dlx shadcn@latest add <component-name>
+
+# Supabase
+pnpm supabase:start   # Start local Supabase
+pnpm supabase:reset   # Reset DB with migrations + seed
+pnpm supabase:status  # Show local URLs and keys
+```
+
+Package manager is **pnpm** (lockfile enforced).
+
+## Architecture
+
+**Stack:** Next.js 16 (App Router) + Supabase (auth, DB) + React 19 + Tailwind + shadcn/ui + TypeScript strict
+
+### Monorepo Structure
+
+```
+apps/web/           -- Next.js 16 (App Router, proxy.ts session)
+apps/mobile/        -- Expo SDK 55 (optional, delete if not needed)
+packages/config/    -- TS configs, design tokens (SSoT)
+packages/types/     -- database.types.ts, auth types
+packages/validators/ -- Zod schemas
+packages/utils/     -- cn(), format helpers
+packages/db/        -- Supabase client (.web.ts/.native.ts)
+packages/hooks/     -- TanStack Query hooks (universal)
+supabase/           -- Migrations, seed, edge functions
+```
+
+### Session Management (proxy.ts)
+
+Next.js 16 uses `proxy.ts` (not middleware.ts). Runs on every request to refresh Supabase session via `getClaims()` (JWT-only, no network call). Critical: never put Supabase client in a global variable.
+
+### Route Structure
+
+<FILL_IN: describe your app's route groups and key routes>
+
+### Backend Layer Selection
+
+Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Use the simplest layer that fits.
+
+| Case | Layer |
+|---|---|
+| SQL-expressible CRUD/logic | RPC |
+| Cross-platform business logic | Edge Function |
+| Webhooks (Stripe, Resend, etc.) | Edge Function (rollback-safe) |
+| AI streaming | Route Handler + Vercel AI SDK |
+| Web-only form, zero mobile plan | Server Action |
+
+## Key Conventions
+
+- **Path aliases:** Always `@/` (never relative `../`)
+- **Semantic CSS tokens:** `bg-background`, `text-foreground` (never `bg-white`, `text-black`)
+- **Named exports** for all components (no `export default`)
+- **Env vars (web):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- **Env vars (mobile):** `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+## Security Rules
+
+- RLS INSERT/UPDATE parity (business logic in INSERT must also be in UPDATE)
+- Principle of least privilege (default restrictive)
+- Never trust frontend (critical logic in Edge Functions or RPC)
+- Never commit secrets (`.env` gitignored)
+
+## Design System
+
+shadcn/ui (radix-vega, OKLCH). Install via CLI, never copy-paste. `components/ui/` is read-only.
+
+## Development Workflow
+
+### Branch Strategy
+
+```
+main (clean, production)  <--  dev (functional features)  <--  feat/*
+```
+
+Never commit directly to `main`. Quality gates before merging to `dev`: `npx tsc --noEmit && pnpm lint` (0 new errors).
+
+## PM Tool
+
+<FILL_IN: Linear/Jira project URL, or remove this section>
+
+## Supabase Projects
+
+See `.claude/rules/supabase-project.md` for local/staging/production project refs.

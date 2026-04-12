@@ -1,0 +1,173 @@
+/**
+ * Unit tests for the OAuth PKCE callback route handler (GET /callback).
+ * P0 — this route exchanges the OAuth code for a session; failures leave the user unauthenticated.
+ *
+ * next/navigation redirect() throws NEXT_REDIRECT internally.
+ * Mocks must also throw to stop route execution at redirect calls.
+ */
+
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { redirect } from "next/navigation";
+import { type NextRequest } from "next/server";
+
+const { mockExchangeCodeForSession, mockLogError } = vi.hoisted(() => ({
+  mockExchangeCodeForSession: vi.fn(),
+  mockLogError: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: vi.fn().mockResolvedValue({
+    auth: { exchangeCodeForSession: mockExchangeCodeForSession },
+  }),
+}));
+
+vi.mock("@/lib/logging", () => ({
+  logError: mockLogError,
+}));
+
+import { GET } from "@/app/(auth)/callback/route";
+
+const mockRedirect = vi.mocked(redirect);
+
+function makeRedirectThrow() {
+  mockRedirect.mockImplementation((url) => {
+    const error = new Error(String(url)) as Error & { digest?: string };
+    error.digest = "NEXT_REDIRECT";
+    throw error;
+  });
+}
+
+function makeRequest(params: Record<string, string>): NextRequest {
+  const url = new URL("http://localhost:3000/callback");
+  for (const [k, v] of Object.entries(params)) {
+    url.searchParams.set(k, v);
+  }
+  return { url: url.toString() } as unknown as NextRequest;
+}
+
+describe("GET /callback", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    makeRedirectThrow();
+  });
+
+  describe("successful code exchange", () => {
+    it("redirects to DEFAULT_AUTHENTICATED_ROUTE on successful exchange", async () => {
+      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+
+      try {
+        await GET(makeRequest({ code: "valid-oauth-code" }));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+    });
+
+    it("redirects to validated next param when provided", async () => {
+      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+
+      try {
+        await GET(makeRequest({ code: "valid-oauth-code", next: "/portal/account" }));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockRedirect).toHaveBeenCalledWith("/portal/account");
+    });
+
+    it("falls back to DEFAULT_AUTHENTICATED_ROUTE when next param is an external URL", async () => {
+      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+
+      try {
+        await GET(makeRequest({ code: "valid-oauth-code", next: "https://evil.com" }));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+    });
+
+    it("passes the code to exchangeCodeForSession", async () => {
+      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+
+      try {
+        await GET(makeRequest({ code: "pkce-code-xyz" }));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockExchangeCodeForSession).toHaveBeenCalledWith("pkce-code-xyz");
+    });
+  });
+
+  describe("failed code exchange", () => {
+    it("redirects to /error?reason=oauth-failed when exchange returns an error", async () => {
+      mockExchangeCodeForSession.mockResolvedValue({
+        error: { message: "Code already used", code: "bad_oauth_code" },
+      });
+
+      try {
+        await GET(makeRequest({ code: "used-code" }));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockRedirect).toHaveBeenCalledWith("/error?reason=oauth-failed");
+    });
+
+    it("logs the exchange error before redirecting", async () => {
+      mockExchangeCodeForSession.mockResolvedValue({
+        error: { message: "OAuth provider error", code: "provider_error" },
+      });
+
+      try {
+        await GET(makeRequest({ code: "bad-code" }));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockLogError).toHaveBeenCalledWith(
+        "auth/callback",
+        "OAuth provider error",
+        expect.anything(),
+      );
+    });
+  });
+
+  describe("missing code param", () => {
+    it("redirects to /error?reason=invalid-params when code is missing", async () => {
+      try {
+        await GET(makeRequest({}));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
+    });
+
+    it("does not call exchangeCodeForSession when code is missing", async () => {
+      try {
+        await GET(makeRequest({}));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
+    });
+
+    it("logs the missing code error", async () => {
+      try {
+        await GET(makeRequest({}));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockLogError).toHaveBeenCalledWith(
+        "auth/callback",
+        "Missing OAuth code",
+        expect.anything(),
+      );
+    });
+  });
+});
