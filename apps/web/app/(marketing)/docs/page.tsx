@@ -53,10 +53,7 @@ export default function DocsPage() {
       <section className="container py-16">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {DOC_SECTIONS.map((section) => (
-            <Card
-              key={section.title}
-              className="group hover:bg-muted/50 h-full cursor-pointer gap-0 p-0 transition-colors"
-            >
+            <Card key={section.title} className="group h-full gap-0 p-0">
               <CardContent className="p-4">
                 <div className="flex items-start gap-3">
                   <div className="text-muted-foreground shrink-0">

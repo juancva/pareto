@@ -3,6 +3,7 @@ import { Menu } from "lucide-react";
 import { BlueprintLogo } from "@/components/blueprint-logo";
 import Link from "next/link";
 import type React from "react";
+import { useScrolled } from "@/lib/hooks/use-scrolled";
 
 import {
   Accordion,
@@ -76,8 +77,15 @@ const Navbar2 = ({
   trailing,
   className,
 }: Navbar2Props) => {
+  const scrolled = useScrolled();
   return (
-    <section className={cn("py-4", className)}>
+    <section
+      className={cn(
+        "bg-background/95 sticky top-0 z-50 py-4 backdrop-blur-sm",
+        scrolled && "border-border/40 border-b",
+        className,
+      )}
+    >
       <div className="container">
         {/* Desktop Menu */}
         <nav aria-label="Main navigation" className="hidden justify-between lg:flex">
