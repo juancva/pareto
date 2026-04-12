@@ -28,10 +28,10 @@ interface Feature158Props {
 
 const Feature158 = ({ className }: Feature158Props) => {
   return (
-    <section className={cn("py-32", className)}>
+    <section className={cn("pt-16 pb-32", className)}>
       <div className="container">
         <div className="mb-12 flex flex-col items-center">
-          <p className="text-muted-foreground/50 mb-4 text-sm font-medium tracking-wide uppercase">
+          <p className="text-muted-foreground mb-4 text-sm font-medium tracking-wide uppercase">
             Why Blueprint
           </p>
           <h2 className="mb-6 text-center text-4xl font-semibold sm:text-5xl lg:text-6xl">

@@ -52,6 +52,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
             { icon: Check, text: "Full source code on GitHub" },
             { icon: ShieldCheck, text: "Auth & session management" },
             { icon: Key, text: "Row-level security (RLS)" },
+            // FILL_IN: Replace N with your user limit
             { icon: Users, text: "Up to N users" },
           ],
         },
@@ -66,6 +67,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
     },
     {
       title: "Pro",
+      // FILL_IN: Replace with your Pro tier price (e.g., "$29/mo")
       price: "\u2014",
       description: "For growing teams that need more",
       cta: "Get Pro",
