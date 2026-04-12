@@ -10,11 +10,19 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Fixed
+
+- **A11y: Slider `aria-label` forwarded to Thumb:** `components/ui/slider.tsx` — `aria-label` and `aria-labelledby` props now pass to both `SliderPrimitive.Root` and each `SliderPrimitive.Thumb`. Previously the Root received the label but the interactive Thumb (the actual focusable DOM node) did not, breaking WCAG SC 1.3.1 for screen readers.
+- **A11y: FileUpload hidden dropzone input labeled:** `components/file-upload.tsx` — the `react-dropzone` hidden `<input>` now carries `aria-label="Upload file"`. Previously the input was entirely unlabeled; screen readers announced it as a generic file control with no context.
+- **Perf: `react-icons` removed (−430KB JS bundle):** `react-icons/fa` (CommonJS, no tree-shaking) replaced with zero-cost inline SVG paths from Simple Icons (MIT license) in `components/marketing/social-icon.tsx`. Dependency fully removed from `apps/web/package.json`. Eliminates the top Lighthouse "Reduce unused JavaScript" finding and cuts LCP Load Delay on the landing page.
+- **Routing: stale legal page duplicates deleted:** `app/(marketing)/legal/layout.tsx`, `terms/page.tsx`, and `privacy/page.tsx` were shadowing the canonical `app/legal/[slug]/page.tsx`. Static routes always win in Next.js App Router — users were getting the inferior old implementation (no `generateStaticParams`, no canonical URLs, no `LastUpdatedCaption`, bare `<div>` wrapper). Deleted the three files; all `/legal/*` traffic now routes to the newer implementation.
+- **UX: docs page false affordance removed:** Placeholder `Card` components on `/docs` had `cursor-pointer` + hover styles with no click handler or `<a>` wrapper — visual deception for keyboard/screen reader users expecting interactive behavior. Removed hover and cursor classes.
+
 ### Changed
 
 - **Legal pages text justification:** Paragraphs on `/legal/terms` and `/legal/privacy` now render with `text-align: justify` via CSS selector `[&_.prose_p]:text-justify` on the article container in `app/(marketing)/legal/layout.tsx`. Applied at the CSS render layer (not TipTap TextAlign extension) so the stored HTML remains presentation-agnostic. Standard: `frontend/ai-design-system-gotchas` §8.
 - **Removed sticky toolbar pattern (ADR-0066 superseded):** Filter bars on admin data tables (Users, Audit logs) and tab bars on Settings and Account pages no longer stick to the top when scrolling. All toolbar wrappers reverted from `sticky top-0 z-10 border-b border-border/40 bg-background pb-4` to `border-border/40 border-b pb-6`. Sidebar nav provides persistent wayfinding.
-- **Marketing navbar is now sticky (ADR-0070):** `Navbar2` root gets `sticky top-0 z-50 bg-background/95 backdrop-blur-sm border-b border-border/40`. Covers all marketing pages (`/`, `/features`, `/pricing`, `/docs`, `/changelog`, `/support`, `/legal/*`) via the shared `MarketingLayout`. Border is permanent (no JS scroll listener), matching the Vercel/shadcn-ui-docs pattern.
+- **Marketing navbar is now sticky with on-scroll border (ADR-0070):** `Navbar2` root gets `sticky top-0 z-50 bg-background/95 backdrop-blur-sm`. Border (`border-b border-border/40`) appears only after scrolling 10px via `useScrolled()` hook (Linear/Stripe pattern). Covers all marketing pages via `MarketingLayout`. New reusable hook: `lib/hooks/use-scrolled.ts`.
 
 ### Added
 
