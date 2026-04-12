@@ -252,3 +252,31 @@ SELECT
   now() - ((50 - gs.n) * interval '2 hours')
 FROM generate_series(1, 50) AS gs(n)
 CROSS JOIN bulk_ids b;
+
+-- ===== 8. LEGAL PAGES (default published content) =====
+-- Published by default so forks show working legal pages out-of-the-box.
+-- Replace placeholder content with real legal text before going to production.
+
+INSERT INTO legal_pages (slug, title, content_html, is_published, published_at, created_by, updated_by)
+VALUES
+  (
+    'terms',
+    'Terms of Service',
+    '<h2>Terms of Service</h2><p>This is a placeholder Terms of Service. Replace this content with your actual terms before going to production.</p><p>Last updated: ' || to_char(now(), 'Month DD, YYYY') || '</p>',
+    true,
+    now(),
+    '00000000-0000-0000-0000-000000000010',
+    '00000000-0000-0000-0000-000000000010'
+  ),
+  (
+    'privacy',
+    'Privacy Policy',
+    '<h2>Privacy Policy</h2><p>This is a placeholder Privacy Policy. Replace this content with your actual privacy policy before going to production.</p><p>Last updated: ' || to_char(now(), 'Month DD, YYYY') || '</p>',
+    true,
+    now(),
+    '00000000-0000-0000-0000-000000000010',
+    '00000000-0000-0000-0000-000000000010'
+  )
+ON CONFLICT (slug) DO UPDATE SET
+  is_published = EXCLUDED.is_published,
+  published_at = COALESCE(legal_pages.published_at, EXCLUDED.published_at);
