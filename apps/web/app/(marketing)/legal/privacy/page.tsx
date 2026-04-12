@@ -17,6 +17,7 @@ export default async function PrivacyPage() {
     "@context": "https://schema.org",
     "@type": "WebPage",
     name: "Privacy Policy",
+    url: `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/legal/privacy`,
     description: "Learn how this application collects, uses, and protects your data.",
     inLanguage: "en",
   };

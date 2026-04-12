@@ -17,6 +17,7 @@ export default async function TermsPage() {
     "@context": "https://schema.org",
     "@type": "WebPage",
     name: "Terms of Service",
+    url: `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/legal/terms`,
     description: "Review the terms and conditions for using this application.",
     inLanguage: "en",
   };

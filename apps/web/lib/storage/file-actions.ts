@@ -288,7 +288,9 @@ export async function deleteFile(
       .single();
 
     if (dbError || !softDeleted) {
-      logError("storage.delete_file_row", dbError.message, { fileId });
+      logError("storage.delete_file_row", dbError?.message ?? "RLS blocked or row not found", {
+        fileId,
+      });
       return {
         data: { deleted: true, rowCleanupPending: true },
         error: null,

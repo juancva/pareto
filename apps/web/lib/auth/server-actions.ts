@@ -64,6 +64,14 @@ export async function recordConsent(
     }
 
     const supabase = await createClient();
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return { success: false, error: "Authentication required." };
+    }
+
     const headerStore = await headers();
 
     const ipAddress =

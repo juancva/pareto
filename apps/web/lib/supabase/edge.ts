@@ -37,6 +37,16 @@ export async function invokeEdgeFunction<T>(
 ): Promise<EdgeFunctionResponse<T>> {
   const supabase = await createClient();
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return {
+      data: null,
+      error: { code: "UNAUTHENTICATED", message: "Authentication required." },
+    };
+  }
+
   const { data, error } = await supabase.functions.invoke(functionName, {
     body: body ?? {},
   });
