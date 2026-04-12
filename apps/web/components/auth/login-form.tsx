@@ -72,6 +72,8 @@ export function LoginForm({
     return `/forgot-password${q ? `?${q}` : ""}`;
   })();
 
+  const hasExplicitReturn = rawReturn !== null;
+
   const onSubmit = async (values: LoginValues) => {
     const supabase = createClient();
     try {
@@ -81,6 +83,17 @@ export function LoginForm({
       });
       if (error) throw error;
       logAuthEvent("login").catch(() => {});
+
+      // If no explicit return-url, check role for admin redirect
+      if (!hasExplicitReturn) {
+        const { data: profile } = await supabase.rpc("get_my_profile");
+        const role = (profile as { app_role?: string } | null)?.app_role;
+        if (role === "admin") {
+          router.push("/admin/users");
+          return;
+        }
+      }
+
       router.push(returnUrl);
     } catch (err: unknown) {
       form.setError("root", { message: handleAuthError(err) });

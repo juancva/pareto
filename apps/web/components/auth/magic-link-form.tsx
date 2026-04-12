@@ -8,6 +8,7 @@ import { AlertCircle, Mail } from "lucide-react";
 import { cn } from "@blueprint/utils";
 import { createClient } from "@blueprint/db";
 import { handleAuthError } from "@blueprint/db/errors";
+import { env } from "@/lib/env";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { emailSchema } from "@blueprint/validators";
 import { Button } from "@/components/ui/button";
@@ -46,7 +47,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
     return supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/confirm`,
+        emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/confirm`,
         shouldCreateUser: false,
       },
     });

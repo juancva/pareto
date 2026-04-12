@@ -73,8 +73,8 @@ export async function recordConsent(
     const userAgent = (headerStore.get("user-agent") ?? "").slice(0, 512) || null;
 
     const { error } = await supabase.rpc("record_consent", {
-      p_document_type: documentType,
-      p_document_version: documentVersion,
+      p_document_type: parsedType.data,
+      p_document_version: parsedVersion.data,
       p_ip_address: ipAddress,
       p_user_agent: userAgent,
     });
