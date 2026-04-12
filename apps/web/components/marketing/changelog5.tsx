@@ -98,8 +98,8 @@ const Changelog5 = ({ className }: Changelog5Props) => {
 
     let observer: IntersectionObserver | null = new IntersectionObserver(observerCallback, {
       root: null,
-      rootMargin: "0px",
-      threshold: 0.5,
+      rootMargin: "-20% 0px -20% 0px",
+      threshold: 0.1,
     });
 
     sections.forEach((sectionId) => {
@@ -133,23 +133,33 @@ const Changelog5 = ({ className }: Changelog5Props) => {
             <div>
               <h2 className="text-4xl">
                 Latest features and enhancements <br />{" "}
-                <span className="text-muted-foreground">Pixiol</span>
+                <span className="text-muted-foreground">Blueprint</span>
               </h2>
               <div className="mt-10 flex flex-wrap items-center gap-4 text-sm">
-                <span className="text-muted-foreground group hover:text-foreground flex cursor-pointer items-center gap-1 underline transition-colors">
+                <a
+                  href="#"
+                  aria-disabled="true"
+                  tabIndex={-1}
+                  className="text-muted-foreground group hover:text-foreground flex items-center gap-1 underline transition-colors"
+                >
                   Subscribe to updates
                   <ArrowUpRight
                     className="size-4 transition-all group-hover:rotate-45"
                     aria-hidden
                   />
-                </span>
-                <span className="text-muted-foreground group hover:text-foreground flex cursor-pointer items-center gap-1 underline transition-colors">
+                </a>
+                <a
+                  href="#"
+                  aria-disabled="true"
+                  tabIndex={-1}
+                  className="text-muted-foreground group hover:text-foreground flex items-center gap-1 underline transition-colors"
+                >
                   Follow on Twitter
                   <ArrowUpRight
                     className="size-4 transition-all group-hover:rotate-45"
                     aria-hidden
                   />
-                </span>
+                </a>
               </div>
             </div>
           </div>

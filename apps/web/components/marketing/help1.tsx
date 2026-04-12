@@ -91,7 +91,7 @@ const Help1 = ({
     <section className={cn("py-32", className)}>
       <div className="container max-w-4xl">
         <div className="mb-10 text-center">
-          <h1 className="mb-4 text-4xl font-medium tracking-tight md:text-5xl">{title}</h1>
+          <h2 className="mb-4 text-4xl font-medium tracking-tight md:text-5xl">{title}</h2>
           <p className="text-muted-foreground">{description}</p>
         </div>
 

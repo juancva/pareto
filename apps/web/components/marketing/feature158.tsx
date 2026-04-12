@@ -31,13 +31,15 @@ const Feature158 = ({ className }: Feature158Props) => {
     <section className={cn("py-32", className)}>
       <div className="container">
         <div className="mb-12 flex flex-col items-center">
-          <h4 className="text-muted-foreground/50 mb-4">Why Blueprint</h4>
-          <h1 className="mb-6 text-center text-4xl font-semibold sm:text-5xl lg:text-[56px]">
+          <p className="text-muted-foreground/50 mb-4 text-sm font-medium tracking-wide uppercase">
+            Why Blueprint
+          </p>
+          <h2 className="mb-6 text-center text-4xl font-semibold sm:text-5xl lg:text-6xl">
             Built differently for a reason
-          </h1>
-          <h3 className="text-center text-xl">
+          </h2>
+          <p className="text-center text-xl">
             Three decisions that separate Blueprint from a generic starter kit.
-          </h3>
+          </p>
         </div>
         <div className="flex flex-col items-center">
           <div className="mb-16 flex flex-col items-center justify-between gap-12 md:flex-row">

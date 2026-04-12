@@ -90,7 +90,7 @@ const Help4 = ({
       if (onSubmit) {
         await onSubmit({ ...data, files });
       } else {
-        console.log("Ticket submitted:", { ...data, files });
+        // Placeholder: wire up your backend here.
         await new Promise((resolve) => setTimeout(resolve, 1000));
       }
       setIsSubmitted(true);
@@ -117,7 +117,7 @@ const Help4 = ({
       <div className="container">
         <div className="mx-auto max-w-2xl">
           <div className="mb-10 text-center">
-            <h1 className="mb-4 text-4xl font-medium tracking-tight md:text-5xl">{title}</h1>
+            <h2 className="mb-4 text-4xl font-medium tracking-tight md:text-5xl">{title}</h2>
             <p className="text-muted-foreground">{description}</p>
           </div>
 
@@ -125,11 +125,11 @@ const Help4 = ({
             {isSubmitted && (
               <div
                 className={cn(
-                  "mb-6 rounded-lg border border-green-500/20 bg-green-500/10 p-4 text-center transition-opacity duration-500",
+                  "border-success/20 bg-success/10 mb-6 rounded-lg border p-4 text-center transition-opacity duration-500",
                   showSuccess ? "opacity-100" : "opacity-0",
                 )}
               >
-                <p className="text-sm font-medium text-green-600 dark:text-green-400">
+                <p className="text-success-foreground text-sm font-medium">
                   Your ticket has been submitted. Check your email for confirmation.
                 </p>
               </div>

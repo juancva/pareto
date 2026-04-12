@@ -18,7 +18,12 @@ export function NotificationBell() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={ariaLabel}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative min-h-11 min-w-11"
+          aria-label={ariaLabel}
+        >
           {isLoading ? (
             <Skeleton className="h-5 w-5 rounded-full" />
           ) : (

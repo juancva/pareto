@@ -485,9 +485,9 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
           {termsPage && (
             <LegalPageEditor
               slug="terms"
-              initialContent={termsPage.content_html}
-              updatedAt={termsPage.updated_at}
-              updatedByName={termsPage.updated_by_name ?? null}
+              initialContent={termsPage.contentHtml}
+              updatedAt={termsPage.updatedAt}
+              updatedByName={termsPage.updatedByName ?? null}
               onSave={async (data) => {
                 await upsertMutation.mutateAsync(data);
               }}
@@ -498,9 +498,9 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
           {privacyPage && (
             <LegalPageEditor
               slug="privacy"
-              initialContent={privacyPage.content_html}
-              updatedAt={privacyPage.updated_at}
-              updatedByName={privacyPage.updated_by_name ?? null}
+              initialContent={privacyPage.contentHtml}
+              updatedAt={privacyPage.updatedAt}
+              updatedByName={privacyPage.updatedByName ?? null}
               onSave={async (data) => {
                 await upsertMutation.mutateAsync(data);
               }}

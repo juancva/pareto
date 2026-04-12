@@ -127,6 +127,7 @@ export function FileUpload({
   }, [reset]);
 
   const [rejectionError, setRejectionError] = useState<string | null>(null);
+  const maxSizeMB = Math.round(maxSize / 1_048_576);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop: (accepted) => {
@@ -149,8 +150,6 @@ export function FileUpload({
     multiple: false,
     disabled: effectiveState === "uploading",
   });
-
-  const maxSizeMB = Math.round(maxSize / 1_048_576);
 
   return (
     <div

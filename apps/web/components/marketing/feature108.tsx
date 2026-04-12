@@ -46,7 +46,7 @@ const Feature108 = ({
           "Discover new web trends that help you craft sleek, highly functional sites that drive traffic and convert leads into customers.",
         buttonText: "See Plans",
         imageSrc: "/marketing/patterns/grid1.svg#tab-1.svg",
-        imageAlt: "placeholder",
+        imageAlt: "Revenue growth visualization",
       },
     },
     {
@@ -60,7 +60,7 @@ const Feature108 = ({
           "Use stellar design to easily engage users and strengthen their loyalty. Create a seamless experience that keeps them coming back for more.",
         buttonText: "See Tools",
         imageSrc: "/marketing/patterns/grid1.svg#tab-2.svg",
-        imageAlt: "placeholder",
+        imageAlt: "User engagement dashboard",
       },
     },
     {
@@ -74,7 +74,7 @@ const Feature108 = ({
           "Lift your brand with modern tech that grabs attention and drives action. Create a digital experience that stands out from the crowd.",
         buttonText: "See Options",
         imageSrc: "/marketing/patterns/grid1.svg#tab-3.svg",
-        imageAlt: "placeholder",
+        imageAlt: "Layout design preview",
       },
     },
   ],
@@ -85,7 +85,7 @@ const Feature108 = ({
       <div className="container mx-auto">
         <div className="flex flex-col items-center gap-4 text-center">
           <Badge variant="outline">{badge}</Badge>
-          <h1 className="max-w-2xl text-3xl font-semibold md:text-4xl">{heading}</h1>
+          <h2 className="max-w-2xl text-3xl font-semibold md:text-4xl">{heading}</h2>
           <p className="text-muted-foreground">{description}</p>
         </div>
         <Tabs defaultValue={tabs[0].value} className="mt-8">

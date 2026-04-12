@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,8 +19,8 @@ type LegalPageEditorProps = {
   onSave: (data: {
     slug: "terms" | "privacy";
     title: string;
-    content_html: string;
-    is_published: boolean;
+    contentHtml: string;
+    isPublished: boolean;
   }) => Promise<void>;
 };
 
@@ -52,8 +54,8 @@ export function LegalPageEditor({
       await onSave({
         slug,
         title: label?.title ?? slug,
-        content_html: content,
-        is_published: true,
+        contentHtml: content,
+        isPublished: true,
       });
       toast.success(`${label?.title ?? slug} saved successfully.`);
     } catch {

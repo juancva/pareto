@@ -69,10 +69,10 @@ const Faq1 = ({
   return (
     <section className={cn("py-32", className)}>
       <div className="container max-w-3xl">
-        <h1 className="mb-4 text-3xl font-semibold md:mb-11 md:text-4xl">{heading}</h1>
+        <h2 className="mb-4 text-3xl font-semibold md:mb-11 md:text-4xl">{heading}</h2>
         <Accordion type="single" collapsible>
-          {items.map((item, index) => (
-            <AccordionItem key={index} value={`item-${index}`}>
+          {items.map((item) => (
+            <AccordionItem key={item.id} value={item.id}>
               <AccordionTrigger className="font-semibold hover:no-underline">
                 {item.question}
               </AccordionTrigger>

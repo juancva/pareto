@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { Rocket, Palette, PartyPopper } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { StepWizard, type WizardStep } from "@/components/onboarding/step-wizard";
 import { BrandSettingsFields } from "@/components/admin/brand-settings-fields";
 import { completeOnboardingAction } from "@/lib/actions/onboarding";
@@ -106,6 +107,9 @@ export function OnboardingFlow({ open }: OnboardingFlowProps) {
   return (
     <Dialog open={open} onOpenChange={() => {}} modal>
       <DialogContent showCloseButton={false} className="sm:max-w-lg">
+        <VisuallyHidden>
+          <DialogTitle>Onboarding</DialogTitle>
+        </VisuallyHidden>
         <StepWizard
           steps={STEPS}
           currentStep={step}

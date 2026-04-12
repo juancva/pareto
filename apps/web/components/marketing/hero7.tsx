@@ -1,7 +1,5 @@
 // vendor block — pre-existing lint issue, not introduced by this project
 import { Star } from "lucide-react";
-import React from "react";
-
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@blueprint/utils";
@@ -60,7 +58,7 @@ const Hero7 = ({
             <div className="flex flex-col items-center text-center">
               <div className="flex items-center justify-center gap-1">
                 {[...Array(5)].map((_, index) => (
-                  <Star key={index} className="size-5 fill-yellow-400 text-yellow-400" />
+                  <Star key={index} className="fill-warning text-warning size-5" />
                 ))}
                 <span className="ml-1 font-semibold">{reviews.rating?.toFixed(1)}</span>
               </div>

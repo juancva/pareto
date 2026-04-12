@@ -58,25 +58,25 @@ const Faq10 = ({ className }: Faq10Props) => {
           <h2 className="text-3xl leading-tight tracking-tight md:text-4xl lg:text-6xl">
             Everything You Need to Know
           </h2>
-          <p className="text-muted-foreground max-w-[600px] tracking-[-0.32px]">
+          <p className="text-muted-foreground max-w-xl tracking-tight">
             Looking for quick answers? Check out our <span className="underline">FAQ section</span>.
           </p>
         </div>
       </div>
 
       <div className="container">
-        <div className="mx-auto max-w-3xl pt-8 pb-4 md:pb-8 lg:pt-[3.75rem] lg:pb-[50px]">
+        <div className="mx-auto max-w-3xl pt-8 pb-4 md:pb-8 lg:pt-16 lg:pb-12">
           <Accordion type="single" collapsible className="space-y-4">
             {DATA.map((item, index) => (
               <AccordionItem
                 key={index}
                 value={`item-${index}`}
-                className="text-primary rounded-[7px] border px-6 data-[state=open]:pb-2"
+                className="text-primary rounded-lg border px-6 data-[state=open]:pb-2"
               >
-                <AccordionTrigger className="py-5 text-start text-base tracking-[-0.32px]">
+                <AccordionTrigger className="py-5 text-start text-base tracking-tight">
                   {item.question}
                 </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground text-base tracking-[-0.32px]">
+                <AccordionContent className="text-muted-foreground text-base tracking-tight">
                   {item.answer}
                 </AccordionContent>
               </AccordionItem>
@@ -84,7 +84,7 @@ const Faq10 = ({ className }: Faq10Props) => {
           </Accordion>
         </div>
       </div>
-      <div className="h-8 w-full border-y md:h-12 lg:h-[112px]">
+      <div className="h-8 w-full border-y md:h-12 lg:h-28">
         <div className="container h-full w-full border-x"></div>
       </div>
     </section>
