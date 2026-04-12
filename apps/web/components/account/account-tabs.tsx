@@ -42,8 +42,7 @@ export function AccountTabs({
         }
       }}
     >
-      {/* Sticky tab bar: stays visible while scrolling tab content */}
-      <div className="border-border/40 bg-background sticky top-0 z-10 border-b pb-4">
+      <div className="border-border/40 border-b pb-6">
         <TabsList
           className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
           aria-label="Account settings"

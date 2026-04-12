@@ -162,8 +162,7 @@ export function AdminSettingsTabs({
         }
       }}
     >
-      {/* Sticky tab bar: stays visible while scrolling tab content */}
-      <div className="border-border/40 bg-background sticky top-0 z-10 border-b pb-4">
+      <div className="border-border/40 border-b pb-6">
         <TabsList
           className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
           aria-label="Admin settings"
@@ -447,39 +446,68 @@ export function AdminSettingsTabs({
   );
 }
 
+const LEGAL_SUBTABS = ["terms", "privacy"] as const;
+
 function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[] }) {
   const { data: legalPages } = useLegalPages(initialLegalPages);
   const upsertMutation = useUpsertLegalPage();
+  const [subtab, setSubtab] = useQueryState(
+    "subtab",
+    parseAsStringLiteral(LEGAL_SUBTABS).withDefault("terms").withOptions({ clearOnDefault: true }),
+  );
 
   const termsPage = legalPages?.find((p) => p.slug === "terms");
   const privacyPage = legalPages?.find((p) => p.slug === "privacy");
 
   return (
-    <TabsContent value="legal" className="flex flex-col gap-6">
-      {termsPage && (
-        <LegalPageEditor
-          slug="terms"
-          initialContent={termsPage.content_html}
-          isPublished={termsPage.is_published}
-          updatedAt={termsPage.updated_at}
-          updatedBy={termsPage.updated_by}
-          onSave={async (data) => {
-            await upsertMutation.mutateAsync(data);
-          }}
-        />
-      )}
-      {privacyPage && (
-        <LegalPageEditor
-          slug="privacy"
-          initialContent={privacyPage.content_html}
-          isPublished={privacyPage.is_published}
-          updatedAt={privacyPage.updated_at}
-          updatedBy={privacyPage.updated_by}
-          onSave={async (data) => {
-            await upsertMutation.mutateAsync(data);
-          }}
-        />
-      )}
+    <TabsContent value="legal">
+      <Tabs
+        value={subtab}
+        onValueChange={(v) => setSubtab(v as (typeof LEGAL_SUBTABS)[number])}
+        className="gap-6"
+      >
+        <TabsList variant="line" className="w-full justify-start border-b">
+          <TabsTrigger
+            value="terms"
+            className="flex-none data-active:border-transparent data-active:bg-transparent"
+          >
+            Terms of Service
+          </TabsTrigger>
+          <TabsTrigger
+            value="privacy"
+            className="flex-none data-active:border-transparent data-active:bg-transparent"
+          >
+            Privacy Policy
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="terms">
+          {termsPage && (
+            <LegalPageEditor
+              slug="terms"
+              initialContent={termsPage.content_html}
+              updatedAt={termsPage.updated_at}
+              updatedByName={termsPage.updated_by_name ?? null}
+              onSave={async (data) => {
+                await upsertMutation.mutateAsync(data);
+              }}
+            />
+          )}
+        </TabsContent>
+        <TabsContent value="privacy">
+          {privacyPage && (
+            <LegalPageEditor
+              slug="privacy"
+              initialContent={privacyPage.content_html}
+              updatedAt={privacyPage.updated_at}
+              updatedByName={privacyPage.updated_by_name ?? null}
+              onSave={async (data) => {
+                await upsertMutation.mutateAsync(data);
+              }}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
     </TabsContent>
   );
 }

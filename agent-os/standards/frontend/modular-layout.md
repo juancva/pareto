@@ -140,16 +140,12 @@ Use CSS Grid for equal-width card/stat layouts. Use Flexbox for variable-width c
 | Use case      | Pattern                                                             | Notes                                                                                |
 | ------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Page header   | `sticky top-0 z-10 bg-background`                                   | Needs explicit `bg-*` or content shows through                                       |
-| Filter bar    | `sticky top-0 z-10 border-b border-border/40 bg-background pb-4`    | Data tables: keep search + filters visible while table scrolls. `top-0` is relative to `<main id="main-content">`, not the viewport (see `sidebar-scroll-containment`). Page title + description scroll away; breadcrumb in `SiteHeader` provides wayfinding. |
-| Tab bar       | `sticky top-0 z-10 border-b border-border/40 bg-background pb-4`    | Tabbed settings (account, admin settings): keep tab navigation visible while content scrolls. Same mechanics as filter bar. |
+| Filter bar    | `border-border/40 border-b pb-6`                                    | Data tables: toolbar scrolls with content. Sidebar nav provides persistent wayfinding. |
+| Tab bar       | `border-border/40 border-b pb-6`                                    | Tabbed settings (account, admin settings): tabs scroll with content. No sticky. |
 | Table header  | `sticky top-0 z-10`                                                 | Applied to `<thead>` or header row                                                   |
 | Sidebar       | `sticky top-16 h-[calc(100vh-4rem)]`                                | Below page header (top = header height)                                              |
 
-**Sticky Toolbar Pattern (filter bar / tab bar):**
-
-The `border-b border-border/40` provides visual feedback when content scrolls behind the sticky element (always visible at 40% opacity; no JS). The `pb-4` extends the sticky surface to absorb the gap that was previously provided by the parent flex `gap-*`. When splitting a toolbar out of a shared flex container, wrap the remaining content (table + pagination, or tab content) in its own `flex min-w-0 flex-col gap-4` wrapper to preserve spacing.
-
-Why page title + description are NOT sticky: the breadcrumb in `SiteHeader` already provides persistent wayfinding; sticking title + description + separator would waste ~160px of vertical space. Industry convention (Supabase, Vercel, Linear): title scrolls away, toolbar/tabs stick.
+**Toolbar and tab bars scroll with the page** (ADR-0066 superseded 2026-04-12). No sticky on filter bars or tab bars. The sidebar nav provides persistent wayfinding. Use `border-border/40 border-b pb-6` for the toolbar wrapper.
 
 ### `fixed`
 

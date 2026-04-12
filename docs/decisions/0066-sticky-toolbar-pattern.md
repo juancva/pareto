@@ -1,14 +1,16 @@
 ---
 ID: ADR-0066
 TITLE: Sticky Toolbar Pattern For Data Tables And Tabbed Settings
-AI_CONTEXT: Load when implementing sticky toolbars, filter bars, or tab bars in sidebar-layout pages where interactive controls must stay visible while content scrolls.
+AI_CONTEXT: SUPERSEDED 2026-04-12. Do NOT implement sticky toolbars. Toolbar and tab bars scroll with the page. Use border-border/40 border-b pb-6 for toolbar wrappers.
 DEPENDENCIES: [agent-os/standards/frontend/modular-layout.md, agent-os/standards/frontend/content-area-layout.md, agent-os/standards/frontend/sidebar-scroll-containment.md]
 ---
 
 # 66. Sticky Toolbar Pattern For Data Tables And Tabbed Settings
 
 **Date:** 2026-04-10
-**Status:** accepted
+**Status:** superseded (2026-04-12)
+
+> **Superseded:** The sticky toolbar pattern was removed entirely on 2026-04-12. After UX review, the pattern felt visually disconnected (filter bar floating without page title context). The sidebar nav already provides persistent wayfinding, so sticky adds complexity without sufficient value for a boilerplate. Toolbar and tab bars now scroll with the page content. All 4 components reverted to `border-border/40 border-b pb-6`.
 
 ## Context and Problem Statement
 

@@ -39,14 +39,13 @@ Always apply these classes for horizontal scroll safety on narrow viewports:
 | Settings panel | Forms, cards, sections | `flex flex-col gap-6` (no Separators) or `flex flex-col gap-8` (with Separators) | admin-settings-tabs, account-tabs |
 | Data panel     | Tables with toolbar    | `flex flex-col gap-4` (toolbar + table + pagination)                             | Future: tabbed data views         |
 
-### Sticky tab bar (tabbed settings pages)
+### Tab bar (tabbed settings pages)
 
-On tabbed settings surfaces (account, admin settings), wrap `<TabsList>` in a sticky container so tab navigation stays visible while tab content scrolls. The page title + description scroll away; the breadcrumb in `SiteHeader` provides wayfinding.
+On tabbed settings surfaces (account, admin settings), the tab bar scrolls with the page content. No sticky behavior (ADR-0066 superseded 2026-04-12). The sidebar nav provides persistent wayfinding.
 
 ```tsx
 <Tabs className="gap-6" value={tab} onValueChange={...}>
-  {/* Sticky tab bar */}
-  <div className="sticky top-0 z-10 border-b border-border/40 bg-background pb-4">
+  <div className="border-border/40 border-b pb-6">
     <TabsList className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden">
       <TabsTrigger className="flex-none" value="general">General</TabsTrigger>
       <TabsTrigger className="flex-none" value="security">Security</TabsTrigger>
@@ -54,17 +53,10 @@ On tabbed settings surfaces (account, admin settings), wrap `<TabsList>` in a st
   </div>
 
   <TabsContent value="general" className="flex flex-col gap-6">
-    {/* content scrolls */}
+    {/* content */}
   </TabsContent>
 </Tabs>
 ```
-
-Mechanics:
-
-- `top-0` is relative to `<main id="main-content">` (the scroll container), not the viewport. See `sidebar-scroll-containment`.
-- `border-b border-border/40` gives visual feedback when content scrolls behind the sticky bar (static CSS, always visible at 40% opacity; no JS).
-- `pb-4` absorbs the gap that the parent `gap-6` on `<Tabs>` was providing between TabsList and TabsContent.
-- Same pattern applies to filter bars on data table pages (see `modular-layout` Position Conventions table).
 
 ### Tab state
 

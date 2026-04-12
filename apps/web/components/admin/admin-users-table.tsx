@@ -267,8 +267,7 @@ export function AdminUsersTable() {
 
   return (
     <>
-      {/* Sticky toolbar: stays visible while scrolling the table */}
-      <div className="border-border/40 bg-background sticky top-0 z-10 border-b pb-4">
+      <div className="border-border/40 border-b pb-6">
         <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
           <SearchInput
             onChange={handleSearchChange}
