@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { HtmlRenderer } from "@/components/html-renderer";
+import { LastUpdatedCaption } from "@/components/last-updated-caption";
 
 const VALID_SLUGS = ["terms", "privacy"] as const;
 type LegalSlug = (typeof VALID_SLUGS)[number];
@@ -75,14 +76,15 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   return (
     <>
       <h1>{page.title}</h1>
-      <p className="text-muted-foreground text-sm">
-        Last updated:{" "}
-        {new Date(page.updated_at).toLocaleDateString("en-US", {
-          year: "numeric",
-          month: "long",
-          day: "numeric",
-        })}
-      </p>
+      <LastUpdatedCaption
+        updatedAt={page.updated_at}
+        showBy={false}
+        layout="public"
+        mode="absolute"
+        absolutePreset="dateLong"
+        showIcon={false}
+        className="text-sm"
+      />
       <HtmlRenderer html={page.content_html} className="mt-6" />
     </>
   );
