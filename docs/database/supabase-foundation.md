@@ -642,3 +642,23 @@ Steps to get a project forked from this blueprint running end-to-end:
 **`seed.sql` legal pages upsert fix (2026-04-12):** The `ON CONFLICT (slug) DO UPDATE` clause for `legal_pages` rows now explicitly includes `is_published = EXCLUDED.is_published`. Previously, conflicts only updated `title`, `content`, and `updated_at`, so re-seeding (via `supabase db reset`) would silently revert `is_published` to `false` for pages that had been published via the admin UI. Add `is_published` to the `DO UPDATE SET` list in any `seed.sql` upsert targeting `legal_pages` to preserve published state across resets.
 
 **SMTP provider (auth emails):** Blueprint configures Resend SMTP in `[auth.email.smtp]` inside `config.toml`. Auth emails (signup, password reset, magic link) route through `smtp.resend.com:465`. The `RESEND_API_KEY` env var is required locally. For production, configure the same values in Supabase Dashboard > Authentication > SMTP Settings. Fork guide Phase C and `docs/operations-sop/email-resend-setup.md` cover provider swap (Postmark, SendGrid, etc.).
+
+## 13. Rate Limiting
+
+Blueprint does not ship a custom rate limiter. Forkers must configure rate limiting appropriate to their traffic profile.
+
+**Supabase built-in protections:**
+
+- **Auth endpoints:** Supabase GoTrue has built-in rate limiting on `/auth/v1/signup`, `/auth/v1/token`, `/auth/v1/recover`, and `/auth/v1/magiclink`. Defaults vary by plan. Configure in Supabase Dashboard > Authentication > Rate Limits.
+- **PostgREST (RPC/REST):** No built-in per-user rate limiting. Supabase relies on connection pooling limits (PgBouncer). High-traffic apps need additional protection.
+
+**Recommended for forkers:**
+
+| Layer | Tool | When to add |
+|-------|------|------------|
+| Auth endpoints | Supabase Dashboard rate limits | Day 1 (adjust defaults if needed) |
+| API routes (Next.js) | Vercel WAF or `@vercel/edge` rate limiting | Before public launch |
+| Edge Functions | Custom rate limiter or Upstash `@upstash/ratelimit` | When exposing public endpoints |
+| RPC functions | `pg_rate_limiter` extension or application-level | When RPCs are called from untrusted clients |
+
+**Why Blueprint does not include a rate limiter:** Rate limiting configuration is deployment-specific (traffic volume, plan tier, CDN). Including a default would either be too permissive (useless) or too restrictive (breaks legitimate use). Instead, forkers should configure rate limiting as part of their pre-launch checklist (see `agent-os/standards/global/pre-launch-checklist.md`).
