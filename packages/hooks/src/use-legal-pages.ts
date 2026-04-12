@@ -87,9 +87,6 @@ function useUpsertLegalPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: legalKeys.all });
     },
-    onError: () => {
-      // Error propagates to the caller via the mutation result.
-    },
   });
 }
 
