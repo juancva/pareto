@@ -12,6 +12,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Changed
 
+- **Legal pages text justification:** Paragraphs on `/legal/terms` and `/legal/privacy` now render with `text-align: justify` via CSS selector `[&_.prose_p]:text-justify` on the article container in `app/(marketing)/legal/layout.tsx`. Applied at the CSS render layer (not TipTap TextAlign extension) so the stored HTML remains presentation-agnostic. Standard: `frontend/ai-design-system-gotchas` §8.
 - **Removed sticky toolbar pattern (ADR-0066 superseded):** Filter bars on admin data tables (Users, Audit logs) and tab bars on Settings and Account pages no longer stick to the top when scrolling. All toolbar wrappers reverted from `sticky top-0 z-10 border-b border-border/40 bg-background pb-4` to `border-border/40 border-b pb-6`. Sidebar nav provides persistent wayfinding.
 
 ### Added

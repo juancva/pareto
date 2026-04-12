@@ -34,6 +34,26 @@ AI generates unnecessary wrapper `<div>` elements that add no className, event h
 
 **Detection:** `design-system-enforcement` rule Check 17.
 
+## 8. Rich Text Editor Style Leakage
+
+AI uses editor extensions (e.g., TipTap `TextAlign`) to apply visual presentation styles to prose content. This bakes inline styles (`style="text-align: justify"`) into the HTML stored in the DB. Changing the design later requires a DB migration.
+
+**Fix:** Apply presentation styles at the CSS render layer, not in the editor. For content rendered via `HtmlRenderer` (`prose` class), use Tailwind selectors on the container.
+
+```tsx
+// WRONG: TextAlign extension stores style="" in DB-persisted HTML
+// and requires setting per-paragraph — visual change = DB migration
+
+// CORRECT: CSS selector on the render container
+<article className="[&_.prose_p]:text-justify">
+  <HtmlRenderer html={data.content_html} />
+</article>
+```
+
+**Rule:** Stored HTML must be presentation-agnostic. Visual formatting belongs in CSS, not in editor-generated markup. One CSS change applies to all existing and future content without touching the DB or the editor config.
+
+**Code path:** `apps/web/app/(marketing)/legal/layout.tsx`
+
 ---
 
 ## Deferred (activate when relevant features are built)
