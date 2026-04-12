@@ -165,7 +165,7 @@ export function FileUpload({
       )}
       {...(effectiveState === "idle" ? getRootProps({ role: "button", tabIndex: 0 }) : {})}
     >
-      {effectiveState === "idle" && <input {...getInputProps()} />}
+      {effectiveState === "idle" && <input {...getInputProps()} aria-label="Upload file" />}
 
       {/* Idle state */}
       {effectiveState === "idle" && (
