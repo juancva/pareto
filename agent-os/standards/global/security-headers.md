@@ -51,6 +51,28 @@ Content-Security-Policy:
 - `'unsafe-inline'` for styles only if CSS-in-JS or Tailwind requires it
 - Never use `'unsafe-eval'` in `script-src`
 
+## Local Development (Supabase)
+
+Local Supabase (`http://127.0.0.1:54321`) requires **two** CSP entries in `connect-src`:
+
+| Scheme | Purpose | Without it |
+|--------|---------|-----------|
+| `http://127.0.0.1:54321` | REST API, Auth, Storage | API calls fail silently |
+| `ws://127.0.0.1:54321` | Realtime WebSocket | `CHANNEL_ERROR`, subscriptions never connect |
+
+HTTP and WebSocket are **distinct CSP schemes**: `http://` does NOT cover `ws://`. Production `wss://*.supabase.co` is already covered by the base CSP; this only affects local dev where the URL is an IP literal.
+
+```typescript
+// next.config.ts — correct pattern
+if (supabaseUrl && !supabaseUrl.includes(".supabase.co")) {
+  connectSrc.push(supabaseUrl);                          // http://127.0.0.1:54321
+  connectSrc.push(supabaseUrl.replace(/^http/, "ws"));   // ws://127.0.0.1:54321
+  imgSrc.push(supabaseUrl);
+}
+```
+
+**Symptom without the fix:** Browser console shows `Connecting to 'ws://127.0.0.1:54321/realtime/v1/websocket...' violates Content Security Policy directive "connect-src ..."`. Supabase channel `.subscribe()` callback receives `CHANNEL_ERROR`.
+
 ## Permissions-Policy by App Type
 
 ```

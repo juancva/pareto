@@ -34,8 +34,10 @@ const securityHeaders = [
       const imgSrc = ["'self'", "data:", "blob:", "https://*.supabase.co"];
 
       // Local dev Supabase (http://127.0.0.1:54321) is not covered by *.supabase.co
+      // Must add both http:// (REST/auth) and ws:// (Realtime WebSocket) — they are distinct CSP schemes.
       if (supabaseUrl && !supabaseUrl.includes(".supabase.co")) {
         connectSrc.push(supabaseUrl);
+        connectSrc.push(supabaseUrl.replace(/^http/, "ws"));
         imgSrc.push(supabaseUrl);
       }
 
