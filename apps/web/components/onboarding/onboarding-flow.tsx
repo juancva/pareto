@@ -104,6 +104,7 @@ export function OnboardingFlow({ open }: OnboardingFlowProps) {
     });
   };
 
+  // Escape intentionally disabled: onboarding is required. Skip button is the keyboard exit path.
   return (
     <Dialog open={open} onOpenChange={() => {}} modal>
       <DialogContent showCloseButton={false} className="sm:max-w-lg">

@@ -1,12 +1,7 @@
 import type { Metadata } from "next";
-import dynamic from "next/dynamic";
 
 import { CtaSection, FeatureCompare, FeatureShowcase } from "@/components/marketing";
-
-const FeatureGrid = dynamic(
-  () => import("@/components/marketing/feature250").then((mod) => ({ default: mod.Feature250 })),
-  { ssr: false },
-);
+import { Feature250 } from "@/components/marketing/feature250";
 
 export const metadata: Metadata = {
   title: "Features",
@@ -18,7 +13,7 @@ export const metadata: Metadata = {
 export default function FeaturesPage() {
   return (
     <>
-      <FeatureGrid />
+      <Feature250 />
       <FeatureShowcase />
       <FeatureCompare />
       <CtaSection

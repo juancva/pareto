@@ -11,8 +11,12 @@ export function LogoutButton() {
 
   const logout = async () => {
     setIsLoading(true);
-    await performLogout();
-    router.push("/login");
+    try {
+      await performLogout();
+      router.push("/login");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

@@ -136,30 +136,22 @@ const Changelog5 = ({ className }: Changelog5Props) => {
                 <span className="text-muted-foreground">Blueprint</span>
               </h2>
               <div className="mt-10 flex flex-wrap items-center gap-4 text-sm">
-                <a
-                  href="#"
-                  aria-disabled="true"
-                  tabIndex={-1}
-                  className="text-muted-foreground group hover:text-foreground flex items-center gap-1 underline transition-colors"
+                <button
+                  type="button"
+                  disabled
+                  className="text-muted-foreground flex cursor-not-allowed items-center gap-1 underline opacity-50"
                 >
                   Subscribe to updates
-                  <ArrowUpRight
-                    className="size-4 transition-all group-hover:rotate-45"
-                    aria-hidden
-                  />
-                </a>
-                <a
-                  href="#"
-                  aria-disabled="true"
-                  tabIndex={-1}
-                  className="text-muted-foreground group hover:text-foreground flex items-center gap-1 underline transition-colors"
+                  <ArrowUpRight className="size-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  disabled
+                  className="text-muted-foreground flex cursor-not-allowed items-center gap-1 underline opacity-50"
                 >
                   Follow on Twitter
-                  <ArrowUpRight
-                    className="size-4 transition-all group-hover:rotate-45"
-                    aria-hidden
-                  />
-                </a>
+                  <ArrowUpRight className="size-4" aria-hidden />
+                </button>
               </div>
             </div>
           </div>

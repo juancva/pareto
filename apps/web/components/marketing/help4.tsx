@@ -124,6 +124,8 @@ const Help4 = ({
           <div className="bg-background rounded-xl border p-8">
             {isSubmitted && (
               <div
+                role="alert"
+                aria-live="polite"
                 className={cn(
                   "border-success/20 bg-success/10 mb-6 rounded-lg border p-4 text-center transition-opacity duration-500",
                   showSuccess ? "opacity-100" : "opacity-0",

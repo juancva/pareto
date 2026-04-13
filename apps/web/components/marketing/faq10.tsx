@@ -12,26 +12,31 @@ import { cn } from "@blueprint/utils";
 
 const DATA = [
   {
+    id: "fork-blueprint",
     question: "How do I fork Blueprint?",
     answer:
       "Visit the Blueprint GitHub repository, click Fork, and clone your fork locally. Run pnpm dev:start for the full local setup (Docker, Supabase, dev server). See the getting-started docs for step-by-step instructions.",
   },
   {
+    id: "supabase-plan",
     question: "Which Supabase plan do I need?",
     answer:
       "The free Supabase plan is sufficient for development and most small projects. For production with custom domains, edge functions, and higher usage limits, the Pro plan is recommended.",
   },
   {
+    id: "commercial-use",
     question: "Can I use Blueprint commercially?",
     answer:
       "Yes. Blueprint is open-source and MIT-licensed. You can use it for commercial projects, modify it freely, and ship it as a product without restrictions.",
   },
   {
+    id: "customize-design",
     question: "How do I customize the design system?",
     answer:
       "Blueprint uses shadcn/ui with OKLCH color tokens. Run pnpm dlx shadcn@latest init --preset b1Z5tkzpI (blue) or bIkeymG (neutral) to change the palette. Edit CSS variables in app/globals.css for fine-grained control.",
   },
   {
+    id: "mobile-support",
     question: "Is there mobile app support?",
     answer:
       "A React Native (Expo) app is on the roadmap as part of the monorepo migration. The current blueprint ships Next.js only. Follow the changelog to track when mobile support lands.",
@@ -67,10 +72,10 @@ const Faq10 = ({ className }: Faq10Props) => {
       <div className="container">
         <div className="mx-auto max-w-3xl pt-8 pb-4 md:pb-8 lg:pt-16 lg:pb-12">
           <Accordion type="single" collapsible className="space-y-4">
-            {DATA.map((item, index) => (
+            {DATA.map((item) => (
               <AccordionItem
-                key={index}
-                value={`item-${index}`}
+                key={item.id}
+                value={item.id}
                 className="text-primary rounded-lg border px-6 data-[state=open]:pb-2"
               >
                 <AccordionTrigger className="py-5 text-start text-base tracking-tight">

@@ -67,6 +67,21 @@ export async function invokeEdgeFunction<T>(
 
   // Runtime shape check: Edge Functions may return unwrapped data
   if (!data || typeof data !== "object" || !("data" in data)) {
+    // Check if it is an error-only response (no "data" key but has "error" key)
+    if (data && typeof data === "object" && "error" in data) {
+      const errObj = data as Record<string, unknown>;
+      const rawMessage = typeof errObj.error === "string" ? errObj.error : "Unknown edge error";
+      logError("invokeEdgeFunction.responseError", rawMessage, {
+        functionName,
+      });
+      return {
+        data: null,
+        error: {
+          code: "EDGE_RESPONSE_ERROR",
+          message: "Edge function returned an error. Please try again.",
+        },
+      };
+    }
     return { data: data as T, error: null };
   }
 
