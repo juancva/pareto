@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { ADMIN_ROUTES } from "@/lib/routes";
+
 /**
  * Resolves the post-login redirect URL based on the user's role.
  * app_role lives in public.profiles only (no custom claims hook populates
@@ -18,7 +20,7 @@ export async function resolveRedirectByRole(
     const result = await Promise.race([rpcPromise, timeoutPromise]);
     const profile = result && "data" in result ? result.data : null;
     const role = (profile as { app_role?: string } | null)?.app_role;
-    if (role === "admin") return "/admin/users";
+    if (role === "admin") return ADMIN_ROUTES.dashboard;
   } catch {
     // Non-critical: fall through to fallback on timeout or error
   }

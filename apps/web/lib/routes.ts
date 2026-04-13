@@ -23,6 +23,7 @@ export const AUTH_ROUTES = {
 
 export const ADMIN_ROUTES = {
   root: ADMIN_BASE,
+  dashboard: `${ADMIN_BASE}/dashboard`,
   users: `${ADMIN_BASE}/users`,
   auditLogs: `${ADMIN_BASE}/audit-logs`,
   /** Legacy segment; use only as a redirect `source`, not for new links. */
@@ -33,6 +34,7 @@ export const ADMIN_ROUTES = {
 
 /** Keys for `SiteHeader` `ROUTE_LABELS` under `/admin/*` (last URL segment per path). */
 export const ADMIN_BREADCRUMB_SEGMENTS = {
+  dashboard: lastPathSegment(ADMIN_ROUTES.dashboard),
   users: lastPathSegment(ADMIN_ROUTES.users),
   auditLogs: lastPathSegment(ADMIN_ROUTES.auditLogs),
   settings: lastPathSegment(ADMIN_ROUTES.settings),

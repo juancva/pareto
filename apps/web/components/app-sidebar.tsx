@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CommandIcon, HomeIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import { CommandIcon, HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
 
 import {
   Sidebar,
@@ -38,12 +38,7 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
   const pathname = usePathname();
   const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   const showAdminSection = appRole === "admin" && isOnAdmin;
-  const dashboardUrl =
-    appRole === "admin" && isOnAdmin ? ADMIN_ROUTES.users : PORTAL_ROUTES.dashboard;
-  const dashboardActive =
-    appRole === "admin" && isOnAdmin
-      ? pathname === ADMIN_ROUTES.users || pathname === ADMIN_ROUTES.root
-      : pathname === PORTAL_ROUTES.dashboard;
+  const dashboardUrl = appRole === "admin" ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
   const { setOpenMobile } = useSidebar();
 
   const closeMobileSidebar = React.useCallback(() => {
@@ -70,7 +65,7 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={dashboardActive} tooltip="Dashboard">
+                <SidebarMenuButton asChild isActive={pathname === dashboardUrl} tooltip="Dashboard">
                   <Link href={dashboardUrl} onClick={closeMobileSidebar}>
                     <HomeIcon />
                     <span>Dashboard</span>
