@@ -58,7 +58,11 @@ const Hero7 = ({
             <div className="flex flex-col items-center text-center">
               <div className="flex items-center justify-center gap-1">
                 {[...Array(5)].map((_, index) => (
-                  <Star key={index} className="fill-warning text-warning size-5" />
+                  <Star
+                    key={index}
+                    className="fill-warning text-warning size-5"
+                    aria-hidden="true"
+                  />
                 ))}
                 <span className="ml-1 font-semibold">{reviews.rating?.toFixed(1)}</span>
               </div>

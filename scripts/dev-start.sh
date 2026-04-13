@@ -10,7 +10,8 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-PROJECT_NAME=$(basename "$(pwd)")
+PROJECT_NAME=$(grep -E '^project_id' supabase/config.toml 2>/dev/null | sed -E 's/project_id = "(.*)"/\1/' || basename "$(pwd)")
+DEV_PORT="${DEV_PORT:-3000}"
 echo ""
 echo "========================================="
 echo "  $PROJECT_NAME: Dev Environment Startup"
@@ -44,9 +45,18 @@ fi
 
 # 2. Start Supabase
 echo -n "  Supabase local ......... "
-if supabase status > /dev/null 2>&1; then
+# Check if THIS project's Supabase is running (not just any Supabase instance).
+# `supabase status` returns OK for any running instance, which would mask port conflicts.
+if docker ps --format '{{.Names}}' | grep -q "^supabase_db_${PROJECT_NAME}$"; then
   echo -e "${GREEN}OK - running${NC}"
 else
+  # Stop any other Supabase project occupying the same ports
+  OTHER_DB=$(docker ps --format '{{.Names}}' | grep 'supabase_db_' | grep -v "supabase_db_${PROJECT_NAME}" | head -1)
+  if [ -n "$OTHER_DB" ]; then
+    OTHER_ID=$(echo "$OTHER_DB" | sed "s/supabase_db_//")
+    echo -e "${YELLOW}stopping other project: ${OTHER_ID}${NC}"
+    supabase stop --project-id "$OTHER_ID" > /dev/null 2>&1 || true
+  fi
   echo -e "${YELLOW}starting...${NC}"
   # Clean up zombie state from previous failed starts
   supabase stop > /dev/null 2>&1 || true
@@ -70,15 +80,15 @@ else
   echo -e "${GREEN}OK${NC}"
 fi
 
-# 3. Free port 3000 if occupied
-echo -n "  Port 3000 .............. "
-PORT_PIDS=$(lsof -ti:3000 2>/dev/null || true)
+# 3. Free dev port if occupied
+echo -n "  Port ${DEV_PORT} .............. "
+PORT_PIDS=$(lsof -ti:${DEV_PORT} 2>/dev/null || true)
 if [ -n "$PORT_PIDS" ]; then
   PID_COUNT=$(echo "$PORT_PIDS" | wc -l | tr -d ' ')
   echo -e "${YELLOW}occupied (${PID_COUNT} process(es))${NC}"
   echo "$PORT_PIDS" | xargs kill 2>/dev/null || true
   sleep 1
-  REMAINING=$(lsof -ti:3000 2>/dev/null || true)
+  REMAINING=$(lsof -ti:${DEV_PORT} 2>/dev/null || true)
   if [ -n "$REMAINING" ]; then
     echo "$REMAINING" | xargs kill -9 2>/dev/null || true
     sleep 1
@@ -95,4 +105,4 @@ echo -e "  ${GREEN}Starting Next.js dev server...${NC}"
 echo "  Mobile? Open another terminal: pnpm dev:mobile"
 echo "========================================="
 echo ""
-pnpm --filter @blueprint/web dev
+pnpm --filter @blueprint/web dev -- --port ${DEV_PORT}

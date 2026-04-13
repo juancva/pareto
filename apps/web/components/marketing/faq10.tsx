@@ -60,7 +60,7 @@ const Faq10 = ({ className }: Faq10Props) => {
 
             <span>FAQ</span>
           </Badge>
-          <h2 className="text-3xl leading-tight tracking-tight md:text-4xl lg:text-6xl">
+          <h2 className="text-3xl leading-tight tracking-tight md:text-4xl lg:text-5xl xl:text-6xl">
             Everything You Need to Know
           </h2>
           <p className="text-muted-foreground max-w-xl tracking-tight">
@@ -76,7 +76,7 @@ const Faq10 = ({ className }: Faq10Props) => {
               <AccordionItem
                 key={item.id}
                 value={item.id}
-                className="text-primary rounded-lg border px-6 data-[state=open]:pb-2"
+                className="rounded-lg border px-6 data-[state=open]:pb-2"
               >
                 <AccordionTrigger className="py-5 text-start text-base tracking-tight">
                   {item.question}

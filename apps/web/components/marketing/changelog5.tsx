@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight, Blocks } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -131,7 +132,7 @@ const Changelog5 = ({ className }: Changelog5Props) => {
               Changelog
             </span>
             <div>
-              <h2 className="text-4xl">
+              <h2 className="text-4xl font-semibold">
                 Latest features and enhancements <br />{" "}
                 <span className="text-muted-foreground">Blueprint</span>
               </h2>
@@ -166,6 +167,7 @@ const Changelog5 = ({ className }: Changelog5Props) => {
                 <li key={changelog.title}>
                   <a
                     href={`#section-${idx + 1}`}
+                    aria-current={activeSection === `section-${idx + 1}` ? "location" : undefined}
                     className={cn(
                       "transition-colors duration-200",
                       activeSection === `section-${idx + 1}`
@@ -193,9 +195,11 @@ const Changelog5 = ({ className }: Changelog5Props) => {
                 className="scroll-m-20"
               >
                 {changelog.image && (
-                  <img
+                  <Image
                     src={changelog.image}
                     alt={changelog.title}
+                    width={800}
+                    height={450}
                     className="mb-8 aspect-video w-full object-cover"
                   />
                 )}

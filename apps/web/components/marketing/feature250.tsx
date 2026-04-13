@@ -20,7 +20,7 @@ const Feature250 = ({ className }: Feature250Props) => {
         <p className="text-muted-foreground mx-auto mb-4 max-w-sm text-center md:text-xl">
           Next.js + Supabase starter with auth, admin, and design system wired in.
         </p>
-        <h2 className="mx-auto -mb-12 max-w-3xl text-center text-4xl font-medium tracking-tighter md:text-6xl lg:mb-5 lg:text-7xl">
+        <h2 className="mx-auto -mb-12 max-w-3xl text-center text-4xl font-semibold tracking-tighter md:text-6xl lg:mb-5 lg:text-7xl">
           Everything wired, nothing to glue
         </h2>
         <AnimatedBeamIllustration />

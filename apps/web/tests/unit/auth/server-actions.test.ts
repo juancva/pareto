@@ -47,6 +47,10 @@ function makeHeaders(overrides: Record<string, string> = {}) {
 describe("recordConsent", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: "user-123" } },
+      error: null,
+    });
     mockHeaders.mockResolvedValue(
       makeHeaders({
         "x-forwarded-for": "203.0.113.42",

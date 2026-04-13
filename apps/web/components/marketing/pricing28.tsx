@@ -136,7 +136,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
               <div className="flex h-full flex-col justify-between gap-5">
                 <div>
                   <div className="mb-4 flex items-center justify-between">
-                    <h3 className="text-xl">{pkg.title}</h3>
+                    <h3 className="text-xl font-semibold">{pkg.title}</h3>
                     {pkg.isPopular && <Badge>Popular</Badge>}
                   </div>
                   <div className="mb-2 flex items-center gap-2">

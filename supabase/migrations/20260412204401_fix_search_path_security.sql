@@ -5,6 +5,8 @@
 -- Functions with search_path = '' (broadcast triggers) are intentionally left unchanged:
 -- they use fully-qualified realtime.send() and never reference unqualified public objects.
 
+BEGIN;
+
 -- Functions that had 'public', 'pg_temp' (wrong order: pg_temp must be first)
 ALTER FUNCTION public.bulk_insert_notifications(jsonb)
   SET search_path TO 'pg_temp', 'pg_catalog', 'public';
@@ -37,3 +39,5 @@ ALTER FUNCTION public.get_alert_email()
 -- Functions that had 'pg_catalog', 'public' (missing pg_temp)
 ALTER FUNCTION public.get_legal_page(text)
   SET search_path TO 'pg_temp', 'pg_catalog', 'public';
+
+COMMIT;

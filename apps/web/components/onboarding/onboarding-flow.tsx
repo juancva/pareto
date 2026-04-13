@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Rocket, Palette, PartyPopper } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { StepWizard, type WizardStep } from "@/components/onboarding/step-wizard";
 import { BrandSettingsFields } from "@/components/admin/brand-settings-fields";
@@ -110,6 +110,9 @@ export function OnboardingFlow({ open }: OnboardingFlowProps) {
       <DialogContent showCloseButton={false} className="sm:max-w-lg">
         <VisuallyHidden>
           <DialogTitle>Onboarding</DialogTitle>
+          <DialogDescription>
+            Required setup. Use the Skip button to exit without completing all steps.
+          </DialogDescription>
         </VisuallyHidden>
         <StepWizard
           steps={STEPS}

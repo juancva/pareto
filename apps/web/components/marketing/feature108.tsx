@@ -110,7 +110,7 @@ const Feature108 = ({
                     <Badge variant="outline" className="bg-background w-fit">
                       {tab.content.badge}
                     </Badge>
-                    <h3 className="text-3xl font-semibold lg:text-5xl">{tab.content.title}</h3>
+                    <h3 className="text-3xl font-semibold lg:text-4xl">{tab.content.title}</h3>
                     <p className="text-muted-foreground lg:text-lg">{tab.content.description}</p>
                     <Button
                       type="button"

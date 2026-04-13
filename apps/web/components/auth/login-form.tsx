@@ -11,6 +11,7 @@ import { handleAuthError } from "@blueprint/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { loginSchema, type LoginValues } from "@blueprint/validators";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { resolveRedirectByRole } from "@/lib/auth/redirect-by-role";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -84,17 +85,10 @@ export function LoginForm({
       if (error) throw error;
       logAuthEvent("login").catch(() => {});
 
-      // If no explicit return-url, check role for admin redirect
-      if (!hasExplicitReturn) {
-        const { data: profile } = await supabase.rpc("get_my_profile");
-        const role = (profile as { app_role?: string } | null)?.app_role;
-        if (role === "admin") {
-          router.push("/admin/users");
-          return;
-        }
-      }
-
-      router.push(returnUrl);
+      const destination = hasExplicitReturn
+        ? returnUrl
+        : await resolveRedirectByRole(supabase, returnUrl);
+      router.push(destination);
     } catch (err: unknown) {
       form.setError("root", { message: handleAuthError(err) });
     }
@@ -139,13 +133,7 @@ export function LoginForm({
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input
-                      type="email"
-                      placeholder="m@example.com"
-                      autoFocus
-                      autoComplete="email"
-                      {...field}
-                    />
+                    <Input type="email" autoFocus autoComplete="email" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

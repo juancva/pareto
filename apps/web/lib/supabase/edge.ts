@@ -31,8 +31,12 @@ interface EdgeFunctionResponse<T> {
  *   { fileName: "report.pdf" },
  * );
  */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- SSoT array; AllowedFunction type is derived from it
+const ALLOWED_FUNCTIONS = ["generate-upload-url"] as const;
+type AllowedFunction = (typeof ALLOWED_FUNCTIONS)[number];
+
 export async function invokeEdgeFunction<T>(
-  functionName: string,
+  functionName: AllowedFunction,
   body?: Record<string, unknown>,
 ): Promise<EdgeFunctionResponse<T>> {
   const supabase = await createClient();
@@ -70,7 +74,8 @@ export async function invokeEdgeFunction<T>(
     // Check if it is an error-only response (no "data" key but has "error" key)
     if (data && typeof data === "object" && "error" in data) {
       const errObj = data as Record<string, unknown>;
-      const rawMessage = typeof errObj.error === "string" ? errObj.error : "Unknown edge error";
+      const rawFull = typeof errObj.error === "string" ? errObj.error : "Unknown edge error";
+      const rawMessage = rawFull.slice(0, 500);
       logError("invokeEdgeFunction.responseError", rawMessage, {
         functionName,
       });

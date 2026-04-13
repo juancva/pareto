@@ -1,6 +1,6 @@
 # AI Loop Safety Patterns
 
-Eight patterns that prevent rubber-stamping, scope creep, premature exits, and token waste in iterative AI quality loops. Patterns 1-5 prevent quality failures. Patterns 6-8 (ADR-0073) prevent token waste via progressive depth and cheap defaults.
+Nine patterns that prevent rubber-stamping, scope creep, premature exits, and token waste in iterative AI quality loops. Patterns 1-5 prevent quality failures. Patterns 6-8 (ADR-0073) prevent token waste via progressive depth and cheap defaults. Pattern 9 optimizes model selection at dispatch time.
 
 Extracted from research and implemented across `/iterate`, `/visual-qa-loop`, `/ui-ux-review-loop`, and `/full-review-loop`.
 
@@ -162,6 +162,24 @@ These 4 lines are the entire carry-forward. Re-read files fresh each iteration (
 
 ---
 
+## Pattern 9: Model-Aware Dispatch
+
+**Problem:** Dispatching all reviewers at their default model (often opus) for every iteration wastes tokens. Verification passes (iteration 2+) and Light tier checks need pattern matching, not deep reasoning.
+
+**Rule:** Orchestrators choose model tier based on three factors:
+
+1. **Check type:** Mechanical checks (naming, imports, formatting) use sonnet. Deep reasoning checks (security, architecture, edge cases) use opus.
+2. **Iteration number:** Iteration 1 uses agent default model. Iteration 2+ (verification) uses sonnet for all reviewers. Exception: if verifying a Critical finding from security-reviewer or architecture-reviewer, keep opus.
+3. **Review tier:** Light tier forces sonnet for all dispatched reviewers. Standard and Full use agent defaults in iteration 1.
+
+**Implementation:** The Agent tool supports `model: "sonnet" | "opus" | "haiku"` at call site, overriding the agent definition. Each agent starts with clean context (no state carry-over between model tiers).
+
+**Anti-pattern:** Two-pass escalation (Sonnet triage then Opus deep on same files). Each agent re-reads all files from scratch, so prompt cost doubles. Only viable if triage filters >70% of files, which is unpredictable.
+
+**Anti-pattern:** Using haiku for any code review. Haiku lacks reasoning depth for even mechanical checks; it produces too many false positives because it cannot distinguish context (e.g., hardcoded color vs design token).
+
+---
+
 ## Reference implementations
 
 | Skill                                      | Patterns used                                                             |
@@ -169,4 +187,5 @@ These 4 lines are the entire carry-forward. Re-read files fresh each iteration (
 | `~/.claude/skills/iterate/SKILL.md`        | 1-5 (scope pin, goal anchor, adaptive focus, smart re-reads, --verify) |
 | `~/.claude/skills/visual-qa-loop/SKILL.md` | 1-4, 6 (progressive depth: Desktop triage → Mobile → Tablet final pass) |
 | `~/.claude/skills/ui-ux-review-loop/SKILL.md` | 1-3, 6, 7, 8 (triage-first waves, --max, --cross-page opt-in) |
-| `~/.claude/commands/full-review-loop.md`   | 6, 7, 8 (domain-mapped dispatch, conditional triggers, --lite) |
+| `~/.claude/commands/full-review-loop.md`   | 6, 7, 8, 9 (domain-mapped dispatch, conditional triggers, --lite, model-aware) |
+| `~/.claude/commands/full-review.md`        | 9 (mobile-reviewer conditional model override) |
