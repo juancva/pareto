@@ -63,7 +63,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
   const form = useForm<MagicLinkValues>({
     resolver: zodResolver(magicLinkSchema),
     defaultValues: { email: "" },
-    mode: "onChange",
+    mode: "onTouched",
   });
 
   const onSubmit = async (values: MagicLinkValues) => {

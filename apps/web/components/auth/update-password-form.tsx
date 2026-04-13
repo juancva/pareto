@@ -30,7 +30,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
   const form = useForm<UpdatePasswordValues>({
     resolver: zodResolver(updatePasswordSchema),
     defaultValues: { password: "", confirmPassword: "" },
-    mode: "onChange",
+    mode: "onTouched",
   });
 
   useEffect(() => {

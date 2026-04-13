@@ -46,7 +46,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       password: "",
       confirmPassword: "",
     },
-    mode: "onChange",
+    mode: "onTouched",
   });
 
   const [termsAccepted, setTermsAccepted] = useState(!CONSENT_CONFIG.enabled);

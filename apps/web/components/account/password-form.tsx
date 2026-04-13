@@ -17,7 +17,7 @@ export function PasswordForm() {
   const form = useForm<UpdatePasswordValues>({
     resolver: zodResolver(updatePasswordSchema),
     defaultValues: { password: "" },
-    mode: "onChange",
+    mode: "onTouched",
   });
 
   const onSubmit = async (values: UpdatePasswordValues) => {

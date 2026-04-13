@@ -53,7 +53,7 @@ export function LoginForm({
       email: searchParams.get("email") ?? "",
       password: "",
     },
-    mode: "onChange",
+    mode: "onTouched",
   });
 
   const emailTrimmed = form.watch("email").trim();
