@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
-import { CtaSection, FeatureCompare, FeatureShowcase } from "@/components/marketing";
-import { Feature250 } from "@/components/marketing/feature250";
+import { CtaSection, FeatureCompare, FeatureGrid, FeatureShowcase } from "@/components/marketing";
 
 export const metadata: Metadata = {
   title: "Features",
@@ -13,7 +12,7 @@ export const metadata: Metadata = {
 export default function FeaturesPage() {
   return (
     <>
-      <Feature250 />
+      <FeatureGrid />
       <FeatureShowcase />
       <FeatureCompare />
       <CtaSection
