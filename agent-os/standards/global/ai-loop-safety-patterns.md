@@ -164,13 +164,14 @@ These 4 lines are the entire carry-forward. Re-read files fresh each iteration (
 
 ## Pattern 9: Model-Aware Dispatch
 
-**Problem:** Dispatching all reviewers at their default model (often opus) for every iteration wastes tokens. Verification passes (iteration 2+) and Light tier checks need pattern matching, not deep reasoning.
+**Problem:** Dispatching all reviewers at their default model (often opus) for Light tier checks wastes tokens on pattern matching that sonnet handles equally well.
 
-**Rule:** Orchestrators choose model tier based on three factors:
+**Rule:** Orchestrators choose model tier based on two factors:
 
-1. **Check type:** Mechanical checks (naming, imports, formatting) use sonnet. Deep reasoning checks (security, architecture, edge cases) use opus.
-2. **Iteration number:** Iteration 1 uses agent default model. Iteration 2+ (verification) uses sonnet for all reviewers. Exception: if verifying a Critical finding from security-reviewer or architecture-reviewer, keep opus.
-3. **Review tier:** Light tier forces sonnet for all dispatched reviewers. Standard and Full use agent defaults in iteration 1.
+1. **Review tier:** Light tier forces sonnet for all dispatched reviewers. Standard and Full use agent defaults.
+2. **Check type (conditional):** mobile-reviewer uses sonnet for UI-only diffs, opus when auth/native modules are involved. code-reviewer `--lite` (checks 1-7 only) dispatched with sonnet in Light tier.
+
+**Iteration 2+ keeps agent default model.** Verification passes must also catch regressions introduced by fixes, which requires the same analytical depth as the initial review.
 
 **Implementation:** The Agent tool supports `model: "sonnet" | "opus" | "haiku"` at call site, overriding the agent definition. Each agent starts with clean context (no state carry-over between model tiers).
 

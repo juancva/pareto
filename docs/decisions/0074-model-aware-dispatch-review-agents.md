@@ -12,18 +12,19 @@ DEPENDENCIES: [ADR-0073]
 
 ## Context and Problem Statement
 
-All review orchestrators (full-review-loop, full-review) dispatch reviewer agents at their definition-time model (usually opus) regardless of context. Verification passes (iteration 2+) only confirm fixes were applied correctly, which is pattern matching, not deep reasoning. Light tier reviews are quick sanity checks. Both waste opus tokens on work that sonnet handles equally well. The Agent tool supports `model:` override at call site, enabling orchestrators to choose cheaper models dynamically.
+All review orchestrators (full-review-loop, full-review) dispatch reviewer agents at their definition-time model (usually opus) regardless of context. Light tier reviews are quick sanity checks that waste opus tokens on work sonnet handles equally well. The Agent tool supports `model:` override at call site, enabling orchestrators to choose cheaper models dynamically. Iteration 2+ was initially considered for sonnet override, but rejected: verification passes must also catch regressions introduced by fixes, requiring the same analytical depth as the initial review.
 
 ## Considered Options
 
-- **Model-aware dispatch (static reassignment + dynamic override)** -- orchestrators choose model based on check type, iteration number, and review tier
+- **Model-aware dispatch (static reassignment + dynamic override)** -- orchestrators choose model based on review tier and check type
+- **Iter 2+ sonnet override** -- use sonnet for verification passes (rejected: regressions need same depth)
 - **Two-pass escalation (Sonnet triage then Opus deep)** -- run cheap pass first, escalate findings to opus
 - **Haiku for mechanical checks** -- use haiku for naming, imports, formatting checks
 - **No change (all opus)** -- keep current behavior
 
 ## Decision Outcome
 
-**Chosen:** Model-aware dispatch -- three-factor decision matrix (check type, iteration, tier) applied at dispatch time via Agent tool `model:` override.
+**Chosen:** Model-aware dispatch -- two-factor decision matrix (review tier, check type) applied at dispatch time via Agent tool `model:` override. Iteration number is NOT a factor (iter 2+ keeps agent default).
 
 Two-pass escalation rejected: each agent starts with clean context (no inheritance), so the second pass re-reads all files from scratch, doubling prompt cost. Only viable if triage filters >70% of files, which is unpredictable.
 
@@ -31,12 +32,12 @@ Haiku rejected: lacks reasoning depth for even mechanical code review. Cannot di
 
 ### Consequences
 
-- Positive: Light tier and iteration 2+ verification use sonnet, reducing token cost without sacrificing quality for pattern-matching checks
+- Positive: Light tier uses sonnet, reducing token cost without sacrificing quality for pattern-matching checks
 - Positive: code-reviewer --lite (checks 1-7) enables mechanical-only passes at sonnet cost
 - Positive: mobile-reviewer uses sonnet for UI-only diffs, opus only when auth/native modules involved
 - Positive: frontend-review-loop orchestrator changed from opus to sonnet (pattern matching, not deep reasoning)
 - Negative: security-reviewer and architecture-reviewer always stay opus (false negatives in security are catastrophic)
-- Negative: Critical findings from security/architecture in iter 2+ still require opus verification (exception to the sonnet-for-verification rule)
+- Rejected: iter 2+ sonnet override (verification must catch regressions, not just confirm fixes)
 
 ## Implementation
 
@@ -44,7 +45,7 @@ Codified as Pattern 9 in `agent-os/standards/global/ai-loop-safety-patterns.md`.
 
 | Artifact | Change |
 |----------|--------|
-| `full-review-loop.md` | Light tier forces sonnet; iter 2+ forces sonnet (exception: Critical security/arch findings) |
+| `full-review-loop.md` | Light tier forces sonnet; iter 2+ keeps agent default |
 | `full-review.md` | mobile-reviewer: sonnet for UI-only, opus for auth/native |
 | `code-reviewer.md` | --lite flag (checks 1-7 only, dispatched with sonnet) |
 | `frontend-review-loop/SKILL.md` | model: opus changed to model: sonnet |
