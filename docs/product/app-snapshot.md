@@ -122,6 +122,8 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 
 **Foundation:** shadcn/ui (`radix-vega` preset) + Tailwind CSS v4. Neutral base color (stone), OKLCH tokens, 43 components installed, Geist Sans font (`--font-sans`). No brand colors (ready for customization in each fork). Preset code: `b1Z5tkzpI` (blue accent, default). `@theme inline {}` for correct dark mode variable tracking.
 
+**Target primitive (ADR-0076):** Base UI (`base-vega` preset) is the intended primitive for new greenfield projects. This codebase remains on `radix-vega`; migration is planned as a separate phase. See `docs/decisions/0076-intent-migrate-base-ui.md`.
+
 **Full documentation:** [`docs/design-system/`](../design-system/README.md) (ecosystem, tokens, upstream comparison, migration notes, fork brand setup, third-party registries).
 
 ## Data Model

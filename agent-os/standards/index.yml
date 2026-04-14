@@ -175,6 +175,8 @@ frontend:
     description: "AEO/GEO layer on top of seo-basics: answer-first content structure, FAQPage/HowTo/Article JSON-LD, llms.txt at site root, robots.ts AI crawler allowlist, citation-friendly content patterns"
   aso-basics:
     description: "App Store Optimization: iOS keyword fields (title/subtitle/100-char keyword field), Android (title+short+full desc), screenshot strategy (first 3 determine CVR), A/B testing, review prompt placement, store metadata SSoT in docs/product/aso-metadata.md"
+  design-system-primitive:
+    description: "Cross-project primitive selection: Radix UI (shadcn/ui) for stable projects, Base UI (base-vega) for new greenfield projects. Migration path, preset codes, timeline, and decision criteria."
 
 global:
   backend-layer-selection:

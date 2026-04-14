@@ -23,6 +23,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- **Adopt Base UI as default primitive for new projects (ADR-0076):** `docs/decisions/0076-intent-migrate-base-ui.md` records the intent to migrate to Base UI (base-vega preset) for all greenfield projects. ADR-0036 superseded. New cross-project standard `agent-os/standards/frontend/design-system-primitive.md` documents the selection criteria and migration path. `docs/product/roadmap-ideas.md` updated with Base UI Migration entry under new "Infrastructure / Tech Migrations" section.
 - **Role-based post-login redirect in `login-form.tsx`:** After successful authentication, admin users (`app_role === "admin"`) are redirected to `/admin/users` instead of the default authenticated route. Standard users continue to `DEFAULT_AUTHENTICATED_ROUTE` (`/portal/dashboard`). Resolved via `get_my_profile` RPC call after sign-in; fallback to default route on RPC error.
 - **`ActionResult<T>` shared type SSoT (`lib/actions/types.ts`):** Common `{ data: T | null; error: string | null }` interface extracted from three Server Actions (`brand-settings.ts`, `app-settings.ts`, `onboarding.ts`) that previously each defined a local copy. Prevents interface drift across action files.
 
