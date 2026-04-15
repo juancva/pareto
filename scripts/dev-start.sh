@@ -3,7 +3,14 @@
 # Usage: ./scripts/dev-start.sh
 # Platforms: macOS, Linux, WSL2. Windows users should run this inside WSL2.
 
-set -e
+set -eo pipefail
+
+# Portable sed in-place: macOS uses -i '', GNU sed uses -i
+if sed --version 2>/dev/null | grep -q GNU; then
+  sedi() { sed -i "$@"; }
+else
+  sedi() { sed -i '' "$@"; }
+fi
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -25,6 +32,12 @@ if ! docker info > /dev/null 2>&1; then
   if [[ "$OSTYPE" == darwin* ]]; then
     echo "    Opening Docker Desktop..."
     open -a Docker
+  elif command -v cmd.exe >/dev/null 2>&1; then
+    echo "    Starting Docker Desktop via WSL2..."
+    cmd.exe /c "start" "Docker Desktop" 2>/dev/null || true
+  elif command -v systemctl >/dev/null 2>&1; then
+    echo "    Starting Docker via systemctl (may require sudo)..."
+    sudo systemctl start docker 2>/dev/null || true
   else
     echo "    Start Docker manually, then re-run this script."
     exit 1
@@ -50,21 +63,29 @@ echo -n "  Supabase local ......... "
 if docker ps --format '{{.Names}}' | grep -q "^supabase_db_${PROJECT_NAME}$"; then
   echo -e "${GREEN}OK - running${NC}"
 else
-  # Stop any other Supabase project occupying the same ports
-  OTHER_DB=$(docker ps --format '{{.Names}}' | grep 'supabase_db_' | grep -v "supabase_db_${PROJECT_NAME}" | head -1)
-  if [ -n "$OTHER_DB" ]; then
-    OTHER_ID=$(echo "$OTHER_DB" | sed "s/supabase_db_//")
-    echo -e "${YELLOW}stopping other project: ${OTHER_ID}${NC}"
-    supabase stop --project-id "$OTHER_ID" > /dev/null 2>&1 || true
+  # Only stop another project if it occupies OUR ports (safety fallback).
+  # With unique port slots per project, this should rarely trigger.
+  MY_API_PORT=$(grep -A5 '^\[api\]' supabase/config.toml | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+')
+  if [ -n "$MY_API_PORT" ] && lsof -ti:${MY_API_PORT} >/dev/null 2>&1; then
+    OTHER_DB=$(docker ps --format '{{.Names}}' | grep 'supabase_db_' | grep -v "supabase_db_${PROJECT_NAME}" | head -1)
+    if [ -n "$OTHER_DB" ]; then
+      OTHER_ID=$(echo "$OTHER_DB" | sed "s/supabase_db_//")
+      echo -e "${YELLOW}port conflict: stopping ${OTHER_ID}${NC}"
+      supabase stop --project-id "$OTHER_ID" > /dev/null 2>&1 || true
+    fi
   fi
   echo -e "${YELLOW}starting...${NC}"
-  # Clean up zombie state from previous failed starts
-  supabase stop > /dev/null 2>&1 || true
-  pnpm supabase:start
+  # Clean up zombie state from previous failed starts (this project only)
+  supabase stop --project-id "$PROJECT_NAME" > /dev/null 2>&1 || true
+  sleep 2
+  if ! pnpm supabase:start; then
+    echo -e "    ${RED}FAIL - Supabase failed to start. Run 'pnpm supabase:start' manually.${NC}"
+    exit 1
+  fi
   echo -e "    ${GREEN}OK - ready${NC}"
 fi
 
-# 2.5. Check apps/web/.env.local
+# 2.5. Check apps/web/.env.local and auto-inject Supabase keys
 echo -n "  Environment (.env.local)  "
 if [ ! -f apps/web/.env.local ]; then
   echo -e "${YELLOW}MISSING${NC}"
@@ -72,12 +93,63 @@ if [ ! -f apps/web/.env.local ]; then
     cp apps/web/.env.example apps/web/.env.local
     echo "    Copied apps/web/.env.example -> apps/web/.env.local"
   fi
-  echo -e "    ${YELLOW}Run 'pnpm supabase:status' and update the keys in apps/web/.env.local${NC}"
-elif grep -q "your_supabase_project_url\|<run 'pnpm supabase:status'\|your-anon-key\|your-service-role-key" apps/web/.env.local; then
-  echo -e "${YELLOW}has placeholder values${NC}"
-  echo -e "    ${YELLOW}Run 'pnpm supabase:status' and update the keys in apps/web/.env.local${NC}"
+fi
+
+# Auto-inject Supabase keys from running instance (single call)
+SUPABASE_ENV=$(pnpm supabase status -o env 2>/dev/null || true)
+ANON_KEY=$(echo "$SUPABASE_ENV" | grep '^ANON_KEY=' | cut -d'=' -f2-)
+SERVICE_ROLE_KEY=$(echo "$SUPABASE_ENV" | grep '^SERVICE_ROLE_KEY=' | cut -d'=' -f2-)
+API_URL=$(echo "$SUPABASE_ENV" | grep '^API_URL=' | cut -d'=' -f2-)
+
+if [ -n "$ANON_KEY" ] && [ -n "$SERVICE_ROLE_KEY" ] && [ -f apps/web/.env.local ]; then
+  UPDATED=false
+  ENV_FILE="apps/web/.env.local"
+
+  # Update NEXT_PUBLIC_SUPABASE_URL
+  if [ -n "$API_URL" ] && grep -q "NEXT_PUBLIC_SUPABASE_URL=" "$ENV_FILE"; then
+    CURRENT_URL=$(grep 'NEXT_PUBLIC_SUPABASE_URL=' "$ENV_FILE" | cut -d'=' -f2-)
+    if [ "$CURRENT_URL" != "$API_URL" ]; then
+      sedi "s|NEXT_PUBLIC_SUPABASE_URL=.*|NEXT_PUBLIC_SUPABASE_URL=${API_URL}|" "$ENV_FILE"
+      UPDATED=true
+    fi
+  fi
+
+  # Update NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (always replace if different)
+  if grep -q "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=" "$ENV_FILE"; then
+    CURRENT_ANON=$(grep 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=' "$ENV_FILE" | cut -d'=' -f2-)
+    if [ "$CURRENT_ANON" != "$ANON_KEY" ]; then
+      sedi "s|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=.*|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${ANON_KEY}|" "$ENV_FILE"
+      UPDATED=true
+    fi
+  else
+    echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${ANON_KEY}" >> "$ENV_FILE"
+    UPDATED=true
+  fi
+
+  # Update SUPABASE_SERVICE_ROLE_KEY (always replace if different)
+  if grep -q "SUPABASE_SERVICE_ROLE_KEY=" "$ENV_FILE"; then
+    CURRENT_SRK=$(grep 'SUPABASE_SERVICE_ROLE_KEY=' "$ENV_FILE" | cut -d'=' -f2-)
+    if [ "$CURRENT_SRK" != "$SERVICE_ROLE_KEY" ]; then
+      sedi "s|SUPABASE_SERVICE_ROLE_KEY=.*|SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}|" "$ENV_FILE"
+      UPDATED=true
+    fi
+  else
+    echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}" >> "$ENV_FILE"
+    UPDATED=true
+  fi
+
+  if [ "$UPDATED" = true ]; then
+    echo -e "${GREEN}OK - auto-injected Supabase keys${NC}"
+  else
+    echo -e "${GREEN}OK${NC}"
+  fi
 else
-  echo -e "${GREEN}OK${NC}"
+  if [ -f apps/web/.env.local ] && grep -qE "your-anon-key|your-service-role-key|<run " apps/web/.env.local 2>/dev/null; then
+    echo -e "${YELLOW}has placeholder values${NC}"
+    echo -e "    ${YELLOW}Run 'pnpm supabase:status' and update the keys in apps/web/.env.local${NC}"
+  else
+    echo -e "${GREEN}OK${NC}"
+  fi
 fi
 
 # 3. Free dev port if occupied
@@ -105,4 +177,4 @@ echo -e "  ${GREEN}Starting Next.js dev server...${NC}"
 echo "  Mobile? Open another terminal: pnpm dev:mobile"
 echo "========================================="
 echo ""
-pnpm --filter @blueprint/web dev -- --port ${DEV_PORT}
+PORT=${DEV_PORT} pnpm --filter @blueprint/web dev

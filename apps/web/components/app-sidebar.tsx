@@ -38,7 +38,7 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
   const pathname = usePathname();
   const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   const showAdminSection = appRole === "admin" && isOnAdmin;
-  const dashboardUrl = appRole === "admin" ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
+  const dashboardUrl = isOnAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
   const { setOpenMobile } = useSidebar();
 
   const closeMobileSidebar = React.useCallback(() => {
