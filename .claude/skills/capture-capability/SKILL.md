@@ -1,11 +1,17 @@
 ---
 name: capture-capability
-description: "Add capabilities to docs/product/template-capabilities.md (Blueprint). Detects section, tier, and format. Use when shipping a feature or noticing an undocumented pattern. Also: add-capability, template-capability, document-capability, capturecapability, addcapability."
+description: "Add capabilities to docs/product/template-capabilities.md. Detects section, tier, and format. Use when shipping a feature or noticing an undocumented pattern. Also discoverable as: add-capability, template-capability, capturecapability, addcapability"
+category: 4
+model: sonnet
+user-invocable: true
+argument-hint: "\"<capability description>\" [--section N] [--tier P0|P1|P2] [--dry-run]"
 ---
 
 # capture-capability
 
-Add a new capability entry to `docs/product/template-capabilities.md`. Designed to catch what AI would otherwise omit: small utilities, micro-patterns, time-savers, and DX improvements that ARE boilerplate value even if they don't justify a full feature.
+## Role
+
+You are a Blueprint capability documentation specialist. Your job is to detect undocumented capabilities and add them to `docs/product/template-capabilities.md` with the correct section, tier, format, and accurate counts. You catch what AI would otherwise omit: small utilities, micro-patterns, time-savers, and DX improvements that are boilerplate value even if they do not justify a full feature.
 
 ## Guard
 
@@ -38,7 +44,41 @@ Report what was added:
 - Section name and number
 - Tier assigned
 - The bullet as written
-- If counts changed: old count -> new count
+- If counts changed: old count and new count
+
+## Output Format
+
+After capturing the capability, surface:
+
+- Capability added to `docs/product/template-capabilities.md`: "{tier}: {capability name}"
+- Capability count updated in section header
+- Cross-reference in `MEMORY.md` if applicable
+
+Then confirm: "Capability '{name}' documented at {tier} tier."
+
+---
+
+## Gotchas
+
+1. **Tier detection order**: Check P0 (Core safety) before P1 (Product surface) before P2 (DX/tooling). A capability that touches auth belongs to P0 even if it also has an integration layer. The highest-impact tier wins.
+
+2. **Count verification after add**: Always re-count the section after adding an entry. Template capabilities docs drift silently when entries are added without updating the section header count. The count is what other tools (README, fork checklist) read.
+
+3. **One capability per invocation**: Do not batch-add multiple capabilities in a single run. Each capability should be independently documented, reviewed, and counted. Use `/ship-feature` to batch-document a completed feature phase instead.
+
+4. **Blueprint project-level scope**: This skill is project-level (lives in `.claude/skills/`, not `~/.claude/skills/`). It knows the Blueprint-specific tier taxonomy and file structure. Do not use it in other projects without adapting the tier definitions.
+
+5. **MEMORY.md cross-reference**: After adding a P0 or P1 capability, check if MEMORY.md has a relevant section that should reference the new capability doc. New core features often warrant a MEMORY.md pointer.
+
+---
+
+## When NOT to Use
+
+- Documenting a completed feature with multiple capabilities (use `/ship-feature` Step 2.5, which calls this skill automatically for each capability)
+- Syncing docs across multiple files after code changes (use `/update-docs` for full DAC sync)
+- Recording a business rule, threshold, or domain formula (use `/capture-knowledge`)
+- Making an architectural decision that warrants an ADR (use `/record-decision`)
+- Adding capabilities to a non-Blueprint project (the section map and tier taxonomy are Blueprint-specific; adapt before using in other projects)
 
 ---
 
@@ -179,6 +219,22 @@ When auditing, also scan for:
 
 ## Related
 
-- `/ship-feature` Step 2.5 — runs this automatically after a feature ships
-- `/update-docs` Phase 5.7 — verifies counts and syncs sections post-code-change
-- `/capture-knowledge` — for business rules and domain knowledge (not capabilities)
+- `/ship-feature` Step 2.5 runs this automatically after a feature ships
+- `/update-docs` Phase 5.7 verifies counts and syncs sections post-code-change
+- `/capture-knowledge` for business rules and domain knowledge (not capabilities)
+
+---
+
+## Ecosystem Companion Check
+
+| # | Question | Answer |
+|---|----------|--------|
+| 1 | Companion rule needed? | No; ad-hoc invocation skill, not a recurring edit-time check |
+| 2 | Companion hook needed? | No |
+| 3 | Which skills cross-reference this? | `/ship-feature` Step 2.5 auto-calls this; `/update-docs` Phase 5.7 verifies counts |
+| 4 | Standard reference? | `docs/product/template-capabilities.md` frontmatter `verification` paths |
+| 5 | Agent needed? | No; runs inline (sonnet model, lightweight structured task) |
+| 6 | CLAUDE.md mention? | Yes; Blueprint CLAUDE.md Lifecycle section: "Ad-hoc capability: `/capture-capability`" |
+| 7 | MEMORY.md pointer? | Yes; blueprint MEMORY.md has Capture Capability Skill entry pointing to this skill |
+| 8 | No-hyphen alias? | `capturecapability`, `addcapability` (both in description) |
+| 9 | Companion files referenced? | `docs/product/template-capabilities.md` (project doc, not a skill companion file) |

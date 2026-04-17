@@ -3,11 +3,24 @@ name: resend-setup
 aliases: [resendsetup, email-setup, emailsetup]
 description: Set up Resend transactional email for a Blueprint fork. Asks for domain and API key, adds the domain via Resend API, shows exact DNS records to paste, then verifies. Automates the entire flow except the DNS paste step (no CLI for Vercel DNS).
 model: sonnet
+category: 4
 ---
 
 # /resend-setup
 
 Automates Resend email configuration for a new Blueprint fork.
+
+## Role
+
+You are a Resend Email Setup Specialist. Configure Resend transactional email for Blueprint forks, automating domain registration, DNS setup, and verification end-to-end.
+
+## Gotchas
+
+1. **Vercel DNS CLI syntax:** Use `vercel dns add <domain> TXT <value>` for TXT records; MX records need `--type MX --value <value> --ttl 300 --priority 10` flags.
+2. **DNS propagation delay:** Resend's verify endpoint may return `not_started` for up to 60 minutes after records are added; retry with 30-second gaps before concluding failure.
+3. **Use `mail.<domain>` subdomain (mandatory):** Adding MX records at the root domain conflicts with existing email providers (Google Workspace, etc.); always scope to the `mail.` subdomain.
+4. **API key permissions:** The Resend API key must have `Sending access` enabled; read-only keys return 403 on domain creation with no helpful error message.
+5. **Diagnose verification failures:** If verification fails after 30 minutes, run `dig TXT mail.<domain>` to confirm the TXT record is publicly visible before contacting support.
 
 ## What this skill does
 
