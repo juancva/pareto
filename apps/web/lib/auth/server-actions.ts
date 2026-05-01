@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { z } from "zod/v4";
 import { createClient } from "@/lib/supabase/server";
 import { logError, logAudit, logAnalytics } from "@/lib/logging";
+import { withAction } from "@/lib/actions/with-action";
+import { actionFail } from "@/lib/actions/types";
 import type { ConsentDocumentType } from "@blueprint/types/auth";
 
 /** Runtime validation for consent document types. SSoT: DB CHECK constraint. */
@@ -49,31 +51,15 @@ export async function logAuthEvent(type: AuthEventType): Promise<void> {
  * Records user consent for a legal document (terms of service or privacy policy).
  * Uses server-side headers for real IP and user-agent (not spoofable from client).
  */
-export async function recordConsent(
-  documentType: ConsentDocumentType,
-  documentVersion: string,
-): Promise<{ success: boolean; error?: string }> {
-  try {
-    const parsedType = consentDocumentTypeSchema.safeParse(documentType);
-    if (!parsedType.success) {
-      return { success: false, error: "Invalid document type" };
-    }
-    const parsedVersion = consentVersionSchema.safeParse(documentVersion);
-    if (!parsedVersion.success) {
-      return { success: false, error: "Invalid document version" };
-    }
+export async function recordConsent(documentType: ConsentDocumentType, documentVersion: string) {
+  const parsedType = consentDocumentTypeSchema.safeParse(documentType);
+  if (!parsedType.success) return actionFail("invalid_input", "Invalid document type");
 
-    const supabase = await createClient();
+  const parsedVersion = consentVersionSchema.safeParse(documentVersion);
+  if (!parsedVersion.success) return actionFail("invalid_input", "Invalid document version");
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      return { success: false, error: "Authentication required." };
-    }
-
+  return withAction("auth.record_consent", { guard: "auth" }, async ({ supabase }) => {
     const headerStore = await headers();
-
     const ipAddress =
       headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() ??
       headerStore.get("x-real-ip") ??
@@ -83,21 +69,10 @@ export async function recordConsent(
     const { error } = await supabase.rpc("record_consent", {
       p_document_type: parsedType.data,
       p_document_version: parsedVersion.data,
-      p_ip_address: ipAddress,
-      p_user_agent: userAgent,
+      p_ip_address: ipAddress ?? undefined,
+      p_user_agent: userAgent ?? undefined,
     });
-
-    if (error) {
-      logError("recordConsent", error.message, { documentType, documentVersion });
-      return { success: false, error: "Failed to record consent" };
-    }
-
-    return { success: true };
-  } catch (err) {
-    logError("recordConsent", err instanceof Error ? err.message : String(err), {
-      documentType,
-      documentVersion,
-    });
-    return { success: false, error: "An unexpected error occurred" };
-  }
+    if (error) throw error;
+    return null;
+  });
 }

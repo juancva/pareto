@@ -1,10 +1,9 @@
 "use server";
 
 import { z } from "zod/v4";
-import { createClient } from "@/lib/supabase/server";
-import { logError } from "@/lib/logging";
-import type { UserProfile } from "@blueprint/types/auth";
-import type { ActionResult } from "./types";
+import type { Database } from "@blueprint/types";
+import { withAction } from "@/lib/actions/with-action";
+import { actionFail } from "@/lib/actions/types";
 
 const brandSettingsSchema = z.object({
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -14,45 +13,24 @@ const brandSettingsSchema = z.object({
   logoPath: z.string().max(500).nullable(),
 });
 
+type BrandSettings = z.infer<typeof brandSettingsSchema>;
+type BrandSettingsArg =
+  Database["public"]["Functions"]["update_brand_settings"]["Args"]["p_brand_settings"];
+
 /**
  * Server action to persist brand settings via update_brand_settings RPC.
- * Caller must be admin (RPC enforces this).
- * Defense-in-depth: action also verifies admin role before calling the RPC (ADR-0071).
+ * Caller must be admin (RPC + withAction guard enforce this).
  */
-export async function updateBrandSettingsAction(raw: unknown): Promise<ActionResult> {
+export async function updateBrandSettingsAction(raw: unknown) {
   const parsed = brandSettingsSchema.safeParse(raw);
-  if (!parsed.success) return { success: false, error: "Invalid brand settings." };
-  const settings = parsed.data;
+  if (!parsed.success) return actionFail("invalid_input", "Invalid brand settings.");
+  const settings: BrandSettings = parsed.data;
 
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { success: false, error: "Authentication required." };
-
-  // Defense-in-depth: verify admin role before RPC (ADR-0071)
-  const { data: profile } = await supabase.rpc("get_my_profile");
-  if ((profile as UserProfile | null)?.app_role !== "admin") {
-    return { success: false, error: "Only admins can update brand settings." };
-  }
-
-  const { error } = await supabase.rpc("update_brand_settings", {
-    p_brand_settings: settings as unknown as Record<string, unknown>,
+  return withAction("brand-settings.update", { guard: "admin" }, async ({ supabase }) => {
+    const { error } = await supabase.rpc("update_brand_settings", {
+      p_brand_settings: settings as unknown as BrandSettingsArg,
+    });
+    if (error) throw error;
+    return null;
   });
-
-  if (error) {
-    void logError("brand-settings/update", error.message, { code: error.code });
-
-    const userMessage =
-      error.code === "42501"
-        ? "Only admins can update brand settings."
-        : error.code === "22023"
-          ? "Invalid brand settings. Check your inputs and try again."
-          : "Failed to save brand settings. Please try again.";
-
-    return { success: false, error: userMessage };
-  }
-
-  return { success: true };
 }

@@ -77,7 +77,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         recordConsent("privacy_policy", CONSENT_CONFIG.privacyVersion),
       ]).then((results) => {
         const failed = results.filter(
-          (r) => r.status === "rejected" || (r.status === "fulfilled" && !r.value.success),
+          (r) => r.status === "rejected" || (r.status === "fulfilled" && r.value.error !== null),
         );
         if (failed.length > 0) {
           reportError(new Error("Failed to record consent during signup"), { failed });

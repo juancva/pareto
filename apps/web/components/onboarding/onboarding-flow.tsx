@@ -81,8 +81,8 @@ export function OnboardingFlow({ open }: OnboardingFlowProps) {
 
   const markComplete = async () => {
     const result = await completeOnboardingAction();
-    if (!result.success) {
-      toast.error(result.error ?? "Could not complete onboarding. Please try again.");
+    if (result.error) {
+      toast.error(result.error.message);
       return false;
     }
     return true;
