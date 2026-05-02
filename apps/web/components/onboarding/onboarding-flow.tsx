@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Rocket, Palette, PartyPopper } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -10,9 +11,12 @@ import { BrandSettingsFields } from "@/components/admin/brand-settings-fields";
 import { completeOnboardingAction } from "@/lib/actions/onboarding";
 import { updateBrandSettingsAction } from "@/lib/actions/brand-settings";
 import { DEFAULT_BRAND_SETTINGS, type BrandSettings } from "@/types/brand-settings";
+import { runOnboardingCompletion } from "@/lib/onboarding/run-completion";
 
 interface OnboardingFlowProps {
   open: boolean;
+  /** True when the current user is an admin. Determines if brand settings are persisted on complete. */
+  isAdmin: boolean;
 }
 
 const STEPS: WizardStep[] = [
@@ -74,33 +78,35 @@ function DoneStep() {
   );
 }
 
-export function OnboardingFlow({ open }: OnboardingFlowProps) {
+export function OnboardingFlow({ open, isAdmin }: OnboardingFlowProps) {
+  const router = useRouter();
   const [step, setStep] = useState(0);
   const [brand, setBrand] = useState<BrandSettings>({ ...DEFAULT_BRAND_SETTINGS });
   const [isCompleting, startCompleting] = useTransition();
 
-  const markComplete = async () => {
-    const result = await completeOnboardingAction();
-    if (result.error) {
-      toast.error(result.error.message);
-      return false;
-    }
-    return true;
-  };
-
   const handleComplete = () => {
     startCompleting(async () => {
-      // Best-effort: save brand (may fail for non-admins, that's OK)
-      await updateBrandSettingsAction(brand);
-      const ok = await markComplete();
-      if (ok) window.location.reload();
+      await runOnboardingCompletion({
+        isAdmin,
+        brand,
+        updateBrand: updateBrandSettingsAction,
+        complete: completeOnboardingAction,
+        toastError: (msg) => toast.error(msg),
+        onSuccess: () => router.refresh(),
+      });
     });
   };
 
   const handleSkip = () => {
     startCompleting(async () => {
-      const ok = await markComplete();
-      if (ok) window.location.reload();
+      await runOnboardingCompletion({
+        isAdmin: false, // skip never persists brand settings
+        brand,
+        updateBrand: updateBrandSettingsAction,
+        complete: completeOnboardingAction,
+        toastError: (msg) => toast.error(msg),
+        onSuccess: () => router.refresh(),
+      });
     });
   };
 

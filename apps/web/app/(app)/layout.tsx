@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
             {children}
           </main>
-          {needsOnboarding && <OnboardingFlow open />}
+          {needsOnboarding && <OnboardingFlow open isAdmin={profile.app_role === "admin"} />}
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>
