@@ -112,6 +112,18 @@ Shipped UI and server paths for platform admins, in-app notifications, and email
 
 ---
 
+## RPC functions — user_files domain (file management)
+
+Functions that encapsulate `user_files` table mutations behind SECURITY DEFINER RPCs, enforcing ownership and idempotency. Audit logging stays in the server action layer (canonical Blueprint pattern). All three grant `EXECUTE` to `authenticated` only (no `anon`, no `PUBLIC`). ADR-0034 `search_path` order: `pg_temp, pg_catalog, public`. Consumer: `apps/web/lib/storage/file-actions.ts`.
+
+| Function | Description | Inputs | Outputs | Auth | File |
+| -------- | ----------- | ------ | ------- | ---- | ---- |
+| `create_user_file(p_bucket, p_storage_path, p_file_name, p_file_size, p_mime_type, p_entity_type?)` | Inserts an unconfirmed `user_files` tracking row owned by the caller. Validates all required fields; `is_confirmed` starts as `false`. Returns `{file_id}`. Caller uses `file_id` to confirm later. | `p_bucket text`, `p_storage_path text`, `p_file_name text`, `p_file_size bigint`, `p_mime_type text`, `p_entity_type text DEFAULT NULL` | `json` (`{file_id: uuid}`) | authenticated (SECURITY DEFINER) | `supabase/migrations/20260502030938_user_files_rpcs.sql` |
+| `confirm_user_file(p_file_id, p_entity_type, p_entity_id)` | Links a previously created file to an entity (`entity_type`, `entity_id`). Ownership-checked. Idempotent: re-confirming the same entity returns `{confirmed: true, was_idempotent: true}` without updating. Conflict on different entity raises ERRCODE `40001`. | `p_file_id uuid`, `p_entity_type text`, `p_entity_id uuid` | `json` (`{confirmed: boolean, was_idempotent: boolean}`) | authenticated (SECURITY DEFINER) | `supabase/migrations/20260502030938_user_files_rpcs.sql` |
+| `soft_delete_user_file(p_file_id)` | Marks the caller's file as deleted (`deleted_at`, `deleted_by`). Returns `{deleted, bucket, storage_path}` so the caller can clean up Storage. Ownership-checked; raises `P0002` on not-found/already-deleted. DB soft delete precedes Storage removal (C2 pattern: orphan-storage recoverable, orphan-row is not). | `p_file_id uuid` | `json` (`{deleted: boolean, bucket: text, storage_path: text}`) | authenticated (SECURITY DEFINER) | `supabase/migrations/20260502030938_user_files_rpcs.sql` |
+
+---
+
 ## RPC functions — Tier P2 (optional modules)
 
 No functions in the base template. When a feature ships as an installable module (ADR-0027), register it here with **P2** and document removal guidance in `features/registry.json`.

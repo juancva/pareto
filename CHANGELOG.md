@@ -10,7 +10,15 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added
+
+- **3 user_files RPCs — `create_user_file`, `confirm_user_file`, `soft_delete_user_file` (`b867040`):** SECURITY DEFINER functions that encapsulate all `user_files` mutations. `create_user_file` inserts an unconfirmed tracking row and returns `{file_id}`. `confirm_user_file` links the file to an entity; idempotent (re-confirming same entity returns `was_idempotent: true`, skipping re-audit). `soft_delete_user_file` soft-deletes and returns `{bucket, storage_path}` for caller-managed Storage cleanup. All three: ADR-0034 `search_path`, `REVOKE` from `anon`/`PUBLIC`, `GRANT EXECUTE` to `authenticated` only. Audit logging stays in the server action layer (canonical Blueprint pattern). Migration: `supabase/migrations/20260502030938_user_files_rpcs.sql`. Plan: `~/.claude/plans/pero-planea-primero-dreamy-nest.md` Wave 2A. Resolves audit finding C1.
+
 ### Refactor
+
+- **`file-actions.ts` migrated to RPC layer (`5289120`):** Replaced 5 direct `supabase.from("user_files")` calls with `supabase.rpc("create_user_file")`, `supabase.rpc("confirm_user_file")`, and `supabase.rpc("soft_delete_user_file")`. DB soft delete now precedes Storage removal in `deleteFile` (C2 fix: orphan-storage is recoverable via janitor; orphan-row visible to the user is not). `confirmFileUpload` skips `logAudit` on `was_idempotent = true` to prevent duplicate audit entries (C3 fix). Typed error-code mapping for RPC ERRCODE `40001` (conflict) and `P0002` (not found). Plan: Wave 2B. Resolves audit findings C2 and C3.
+
+### Refactor (Wave 1)
 
 - **Server actions DRY infrastructure (`7c4994e`):** introduced `withAction` wrapper (`lib/actions/with-action.ts`), non-redirecting auth guards (`lib/auth/action-guards.ts`), unified discriminated `ActionResult<T>` with `ActionErrorCode` union, and `actionFail`/`actionOk` helpers. Migrated 4 server actions (`app-settings`, `brand-settings`, `onboarding`, `recordConsent`) to the new wrapper, removing ~80 lines of repeated try/catch + admin-check + revalidate boilerplate. Updated callers in `use-app-settings`, `brand-settings-form`, `onboarding-flow`, `sign-up-form` to the new shape (`result.error === null` instead of `result.success`). Tests: 27 new in `tests/unit/actions/with-action.test.ts`, `tests/unit/auth/action-guards.test.ts`, `tests/unit/auth/use-auth-form.test.tsx`. Plan: `~/.claude/plans/pero-planea-primero-dreamy-nest.md` Wave 1A-1E.
 - **Auth-form submit pipeline extracted and adopted (`7c4994e`, `ae3f272`):** new `useAuthForm<T>` hook (`lib/auth/use-auth-form.ts`) and `<AuthFormError>` component (`components/auth/auth-form-error.tsx`) encapsulate the shared `useForm + zodResolver + onTouched + try/catch + setError("root")` pattern. All 5 auth forms (login, sign-up, forgot-password, update-password, magic-link) migrated to consume them; the hook forces `mode: "onTouched"` (ADR-0075) so every form gets consistent inline-validation behavior. Side effect: `forgot-password-form` now inherits `onTouched` (previously had no mode declared), resolving C6 from the dev->main audit. Plan: Wave 1E + Wave 1F.
