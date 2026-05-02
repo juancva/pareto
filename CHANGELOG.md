@@ -10,6 +10,15 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security (Wave 3 — review-driven sweep, milestone `cae1a15`)
+
+- **Wave 3A — Zod discriminated union for `app_settings` server action ([PKO-265](https://linear.app/pko/issue/PKO-265), `7117e7a`):** each settings shape is validated independently rather than as a permissive merged object, closing an input-validation gap from the Wave 2 security review.
+- **Wave 3B — Server-side HTML sanitization for legal pages ([PKO-266](https://linear.app/pko/issue/PKO-266), `7938cbb`):** sanitization now runs in the upsert path so admin-authored content cannot inject unsafe markup. Defense in depth on top of the editor-side sanitizer.
+- **Wave 3C — `NEXT_PUBLIC_SITE_URL` required for canonical URLs ([PKO-267](https://linear.app/pko/issue/PKO-267), `5c9b12a`):** env var is now required so canonical URLs and JSON-LD do not silently fall back to localhost in production. Resolves the cache-scope incompatibility of `headers()` inside `unstable_cache` / `'use cache'`.
+- **Wave 3D — `search_path` hardening + `REVOKE auto_create_profile` ([PKO-268](https://linear.app/pko/issue/PKO-268), `d174782`):** SECURITY DEFINER functions now use `SET search_path = ''` with fully qualified schema references (ADR-0034); `auto_create_profile` execute revoked from public roles so it is callable only via the auth trigger.
+- **Wave 3E — Marketing pages WCAG 2.2 AA compliance ([PKO-269](https://linear.app/pko/issue/PKO-269), `7eaf6d6`):** navbar, hero, footer, and landing sections brought to WCAG 2.2 AA (contrast, focus-visible, accessible names, target sizes).
+- **Wave 3F — `REVOKE upsert_legal_page` from `authenticated` + `service_role` ([PKO-270](https://linear.app/pko/issue/PKO-270), `e948cfe`):** closes a direct-RPC bypass; all writes now flow through the admin server action which enforces the role check before invoking the RPC.
+
 ### Fixed
 
 - **Test drift swept (4 files, 9 pre-existing failures resolved):** `pagination-pages.test.ts` (assertions updated to current `getOffsetPaginationItems` output that anchors first+last+ellipsis), `admin-ui.test.ts` (audit-log column count 4 → 5 after column added), `avatars.test.ts` (jsdom File mock now provides `slice().arrayBuffer()` chain for magic-byte validation), `use-admin-users.test.ts` (mock now covers `@/lib/supabase/client` and the `supabase.channel()` realtime subscription). `pnpm test:pr` now 363/363 green.
