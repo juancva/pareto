@@ -10,6 +10,15 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Refactor
+
+- **Shared envelope helper for Edge Function response contract (C8, `01f7f10` + `266c1a4`):** Extracted `envelopeOk<T>` and `envelopeError` into `supabase/functions/_shared/envelope.ts`, making the `{ data, error }` contract an enforced SSoT across all Edge Functions. `send-email` and `send-push` migrated from local `jsonResponse`/`jsonOk`/`jsonError` helpers to the shared module. `envelopeError` type guard tightened with `typeof` check for stricter inference. Exports `Envelope<T>`, `EnvelopeSuccess<T>`, `EnvelopeFailure`, `EnvelopeError` types. Cross-ref: `agent-os/standards/supabase/response-envelope.md`.
+
+### Security (Wave 2 closeout — verify-only)
+
+- **C6 verify: `forgot-password` redirect is not user-controllable.** `validateRedirectUrl` is not needed in the forgot-password flow because `redirectTo` is hardcoded as `${SITE_URL}/update-password` — no user input involved. Closed by Wave 1F design. No code change required.
+- **C7 verify: `nav-user.tsx` portal/admin link conditions are correct (`650fcf8`).** `showPortalLink` renders on `/admin/*` routes for admins; `showAdminLink` renders on `/portal/*` routes for admins. Both conditions were already correct. No code change required.
+
 ### Added
 
 - **Optimistic concurrency guard for legal page editor (Wave 2D):** `upsert_legal_page` extended with optional 5th parameter `p_expected_updated_at timestamptz DEFAULT NULL`. When provided, the RPC compares it against the row's current `updated_at` and raises ERRCODE `40001` (serialization_failure) if they differ, preventing last-write-wins races between concurrent admin sessions. `useUpsertLegalPage` now returns `LegalPageRaw` so callers receive the fresh `updated_at`; ERRCODE `40001` is intercepted before `toAppError` and rethrown as `LegalPageConflictError` (exported, code `"conflict"`). `LegalPageEditor` tracks a `expectedUpdatedAt` baseline state, uses a `savingRef` (useRef) double-submit guard (S13), advances the baseline on each successful save, and opens an AlertDialog conflict-resolution flow on `LegalPageConflictError`. `withAction` maps ERRCODE `40001` to `actionFail("conflict", ...)`. `admin-settings-tabs.tsx` `onSave` closures return `{ updatedAt: raw.updated_at }` to feed the baseline. Migration: `supabase/migrations/20260502042614_legal_page_optimistic_concurrency.sql`. 8 new P1 unit tests (4 hook + 4 component).
