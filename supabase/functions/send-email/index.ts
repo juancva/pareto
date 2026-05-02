@@ -69,8 +69,12 @@ Deno.serve(async (req) => {
   }
 
   // Runtime type validation (defense against attacker-crafted payloads where
-  // template/to are objects, arrays, or non-string primitives).
-  if (typeof body?.template !== "string" || typeof body?.to !== "string") {
+  // template/to are objects, arrays, or non-string primitives, plus empty
+  // strings which would silently reach Resend with a less helpful error).
+  if (
+    typeof body?.template !== "string" || body.template.length === 0 ||
+    typeof body?.to !== "string" || body.to.length === 0
+  ) {
     return envelopeError("VAL_002", "Missing required fields: template, to", 400, { origin });
   }
 

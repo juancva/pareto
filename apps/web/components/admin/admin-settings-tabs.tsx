@@ -100,9 +100,9 @@ function PermissionBadge({ cell }: { cell: PermissionCell }) {
     PermissionLevel,
     { label: string; icon: React.ReactNode; variant: "default" | "secondary" | "outline" }
   > = {
-    full: { label: "Full", icon: <Check className="size-3" />, variant: "default" },
-    read: { label: "Read", icon: <Info className="size-3" />, variant: "secondary" },
-    none: { label: "None", icon: <Minus className="size-3" />, variant: "outline" },
+    full: { label: "Full", icon: <Check className="size-3" aria-hidden />, variant: "default" },
+    read: { label: "Read", icon: <Info className="size-3" aria-hidden />, variant: "secondary" },
+    none: { label: "None", icon: <Minus className="size-3" aria-hidden />, variant: "outline" },
   };
 
   const { label, icon, variant } = variants[cell.level];
@@ -448,6 +448,23 @@ export function AdminSettingsTabs({
 
 const LEGAL_SUBTABS = ["terms", "privacy"] as const;
 
+function LegalPageMissingState({ slug }: { slug: "terms" | "privacy" }) {
+  const labels = {
+    terms: "Terms of Service",
+    privacy: "Privacy Policy",
+  } as const;
+  return (
+    <Card className="py-0">
+      <CardContent className="py-8 text-center">
+        <p className="text-muted-foreground text-sm">
+          No {labels[slug]} content found. Check that the database seed ran correctly, or contact an
+          administrator.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
 function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[] }) {
   const { data: legalPages } = useLegalPages(initialLegalPages);
   const upsertMutation = useUpsertLegalPage();
@@ -466,7 +483,7 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
         onValueChange={(v) => setSubtab(v as (typeof LEGAL_SUBTABS)[number])}
         className="gap-6"
       >
-        <TabsList variant="line" className="w-full justify-start border-b">
+        <TabsList variant="line" aria-label="Legal pages" className="w-full justify-start border-b">
           <TabsTrigger
             value="terms"
             className="flex-none data-active:border-transparent data-active:bg-transparent"
@@ -482,7 +499,7 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
         </TabsList>
 
         <TabsContent value="terms">
-          {termsPage && (
+          {termsPage ? (
             <LegalPageEditor
               slug="terms"
               initialContent={termsPage.contentHtml}
@@ -493,10 +510,12 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
                 return { updatedAt: raw.updated_at };
               }}
             />
+          ) : (
+            <LegalPageMissingState slug="terms" />
           )}
         </TabsContent>
         <TabsContent value="privacy">
-          {privacyPage && (
+          {privacyPage ? (
             <LegalPageEditor
               slug="privacy"
               initialContent={privacyPage.contentHtml}
@@ -507,6 +526,8 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
                 return { updatedAt: raw.updated_at };
               }}
             />
+          ) : (
+            <LegalPageMissingState slug="privacy" />
           )}
         </TabsContent>
       </Tabs>

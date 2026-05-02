@@ -124,6 +124,60 @@ describe("useUpsertLegalPage", () => {
     expect(mockToAppError).not.toHaveBeenCalled();
   });
 
+  it("populates currentUpdatedAt from RPC error DETAIL payload", async () => {
+    const liveTs = "2026-05-02T03:30:00Z";
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: {
+        code: "40001",
+        message: "concurrent_modification",
+        details: JSON.stringify({ current_updated_at: liveTs }),
+        hint: "",
+      },
+    });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useUpsertLegalPage(), { wrapper: Wrapper });
+    result.current.mutate({
+      slug: "terms",
+      title: "Terms of Service",
+      contentHtml: "<p>stale</p>",
+      isPublished: true,
+      expectedUpdatedAt: "2026-05-02T01:00:00Z",
+    });
+
+    await waitFor(() => result.current.isError);
+    const err = result.current.error as LegalPageConflictError;
+    expect(err).toBeInstanceOf(LegalPageConflictError);
+    expect(err.currentUpdatedAt).toBe(liveTs);
+  });
+
+  it("does NOT classify 40001 without 'concurrent_modification' message as conflict", async () => {
+    // Real serialization_failure from another RPC under SERIALIZABLE isolation
+    // must fall through to toAppError so the wrapper does not mis-route it as
+    // an optimistic-concurrency conflict.
+    const dbErr = {
+      code: "40001",
+      message: "could not serialize access due to concurrent update",
+      details: "",
+      hint: "",
+    };
+    mockRpc.mockResolvedValue({ data: null, error: dbErr });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useUpsertLegalPage(), { wrapper: Wrapper });
+    result.current.mutate({
+      slug: "terms",
+      title: "Terms of Service",
+      contentHtml: "<p>x</p>",
+      isPublished: true,
+    });
+
+    await waitFor(() => result.current.isError);
+    expect(result.current.error).not.toBeInstanceOf(LegalPageConflictError);
+    expect(mockToAppError).toHaveBeenCalledWith(dbErr);
+  });
+
   it("delegates non-40001 errors to toAppError", async () => {
     const dbErr = { code: "42501", message: "permission denied", details: "", hint: "" };
     mockRpc.mockResolvedValue({ data: null, error: dbErr });

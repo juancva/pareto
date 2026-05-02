@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { toast } from "@/components/ui/sonner";
 import { Eye, Loader2 } from "lucide-react";
+import { LegalPageConflictError } from "@blueprint/hooks";
 import { LastUpdatedCaption } from "@/components/last-updated-caption";
 import {
   AlertDialog,
@@ -20,7 +21,9 @@ import {
 
 type LegalPageEditorProps = {
   slug: "terms" | "privacy";
+  /** Initial content + live server content. Updated by parent on Realtime invalidation. */
   initialContent: string;
+  /** Latest updated_at from the parent's React Query cache (live, not just initial). */
   updatedAt: string | null;
   /** Resolved from profiles (name, email, or fallback). */
   updatedByName: string | null;
@@ -46,13 +49,6 @@ const SLUG_LABELS: Record<string, { title: string; description: string }> = {
   },
 };
 
-function isConflictError(err: unknown): boolean {
-  if (err && typeof err === "object" && "code" in err) {
-    return (err as { code?: unknown }).code === "conflict";
-  }
-  return false;
-}
-
 export function LegalPageEditor({
   slug,
   initialContent,
@@ -61,17 +57,35 @@ export function LegalPageEditor({
   showUpdatedBy = false,
   onSave,
 }: LegalPageEditorProps) {
+  // savingRef double-submits: setIsSaving is async, so rapid clicks can fire
+  // before the state-driven `disabled` lands. Pre-built `disabled={isSaving}`
+  // covers happy-path; the ref covers the React batching gap.
+  const savingRef = useRef(false);
+
   const [content, setContent] = useState(initialContent);
   const [expectedUpdatedAt, setExpectedUpdatedAt] = useState<string | null>(updatedAt);
   const [isSaving, setIsSaving] = useState(false);
   const [conflictOpen, setConflictOpen] = useState(false);
-  const savingRef = useRef(false);
+
+  // Re-sync expectedUpdatedAt to the live `updatedAt` prop when the user has
+  // not made local edits. Without this, a Realtime push from another admin
+  // updates the prop but the stale baseline triggers a spurious conflict on
+  // the very next save (even with no local changes). We only sync on a clean
+  // editor; if the user has typed, we keep their stale baseline so the
+  // conflict guard fires and they get the dialog to choose.
+  //
+  // Gated on `!isSaving` to avoid mid-flight baseline drift: if a Realtime
+  // push arrives between submit and resolve, adopting the broadcast value
+  // would race against the in-flight RPC's expected baseline.
+  useEffect(() => {
+    if (!isSaving && content === initialContent) {
+      setExpectedUpdatedAt(updatedAt);
+    }
+  }, [updatedAt, content, initialContent, isSaving]);
 
   const label = SLUG_LABELS[slug];
 
   async function handleSave() {
-    // S13: double-submit guard. setIsSaving is async; rapid clicks can fire
-    // before the state-driven `disabled` lands.
     if (savingRef.current) return;
     savingRef.current = true;
     setIsSaving(true);
@@ -87,7 +101,12 @@ export function LegalPageEditor({
       setExpectedUpdatedAt(result.updatedAt);
       toast.success(`${label?.title ?? slug} saved successfully.`);
     } catch (err) {
-      if (isConflictError(err)) {
+      if (err instanceof LegalPageConflictError) {
+        // The RPC includes the live updated_at in the error DETAIL so we
+        // can adopt the baseline directly without waiting for Realtime.
+        if (err.currentUpdatedAt) {
+          setExpectedUpdatedAt(err.currentUpdatedAt);
+        }
         setConflictOpen(true);
       } else {
         toast.error(`Failed to save ${label?.title ?? slug}. Please try again.`);
@@ -99,8 +118,9 @@ export function LegalPageEditor({
   }
 
   function handleConflictResolve() {
-    // The realtime invalidation has already updated the parent's data, so the
-    // current props reflect the latest server state. Replace local edits with it.
+    // Replace local edits with the freshest props. expectedUpdatedAt was
+    // already adopted from the RPC's DETAIL payload in handleSave, so even
+    // if Realtime broadcast was missed the next save uses a fresh baseline.
     setContent(initialContent);
     setExpectedUpdatedAt(updatedAt);
     setConflictOpen(false);
@@ -130,17 +150,20 @@ export function LegalPageEditor({
             />
 
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => window.open(`/legal/${slug}`, "_blank")}
-              >
-                <Eye className="mr-1.5 size-4" />
-                Preview
+              <Button variant="outline" size="sm" asChild>
+                <a
+                  href={`/legal/${slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Preview ${label?.title ?? slug} (opens in new tab)`}
+                >
+                  <Eye className="mr-1.5 size-4" aria-hidden />
+                  Preview
+                </a>
               </Button>
 
-              <Button size="sm" onClick={handleSave} disabled={isSaving}>
-                {isSaving && <Loader2 className="mr-1.5 size-4 animate-spin" />}
+              <Button size="sm" onClick={handleSave} disabled={isSaving || conflictOpen}>
+                {isSaving && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />}
                 Save
               </Button>
             </div>
@@ -159,7 +182,7 @@ export function LegalPageEditor({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogCancel autoFocus>Keep editing</AlertDialogCancel>
             <AlertDialogAction onClick={handleConflictResolve}>Load latest</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

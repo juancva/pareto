@@ -180,6 +180,7 @@ All 12 tables are active and fully documented above.
 | ID      | Description                                                                                                                                      | Severity     | Discovered | Linear |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ---------- | ------ |
 | BUG-002 | Admin settings tab bar has no horizontal scroll affordance on narrow mobile viewports; "Roles & permissions" extends to edge with no scroll hint | nice-to-have | 2026-04-05 | —      |
+| BUG-003 | `tests/unit/lib/data-table/pagination-pages.test.ts` has 9 stale assertions (`getOffsetPaginationItems` now emits a trailing ellipsis + last-page marker the tests don't expect). Pre-existing, surfaced during Wave 2 closing review. Pure test drift, not a logic regression. | should-fix   | 2026-05-02 | —      |
 
 ### Tech Debt
 

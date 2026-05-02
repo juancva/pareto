@@ -111,7 +111,13 @@ export async function withAction<T, L extends GuardLevel = "auth">(
       return actionFail("forbidden", "You do not have permission for this action.");
     }
 
-    if (codeStr === "40001") {
+    // 40001 (serialization_failure) is a generic Postgres SQLSTATE, raised
+    // both by SERIALIZABLE-isolation transactional conflicts (which the SDK
+    // would normally retry) and by our optimistic-concurrency RPCs that
+    // RAISE with a specific message. Match BOTH code AND the marker message
+    // so future RPCs hitting real serialization conflicts are not
+    // mis-classified as user-driven optimistic concurrency errors.
+    if (codeStr === "40001" && message.includes("concurrent_modification")) {
       return actionFail(
         "conflict",
         "Another user modified this record while you were editing. Reload to see the latest version.",

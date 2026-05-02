@@ -42,6 +42,7 @@ vi.mock("@/components/ui/sonner", () => ({
 }));
 
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
+import { LegalPageConflictError } from "@blueprint/hooks";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -97,8 +98,8 @@ describe("LegalPageEditor", () => {
     );
   });
 
-  it("opens the conflict AlertDialog when onSave throws a conflict error", async () => {
-    const conflictErr = Object.assign(new Error("concurrent_modification"), { code: "conflict" });
+  it("opens the conflict AlertDialog when onSave throws LegalPageConflictError", async () => {
+    const conflictErr = new LegalPageConflictError("2026-05-02T03:30:00Z");
     const onSave = vi.fn().mockRejectedValue(conflictErr);
 
     render(React.createElement(LegalPageEditor, { ...baseProps, onSave }));

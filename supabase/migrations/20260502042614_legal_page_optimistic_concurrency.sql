@@ -31,7 +31,7 @@ CREATE OR REPLACE FUNCTION public.upsert_legal_page(
   p_expected_updated_at timestamptz DEFAULT NULL
 ) RETURNS json
   LANGUAGE plpgsql SECURITY DEFINER
-  SET search_path TO 'pg_temp', 'pg_catalog', 'public'
+  SET search_path TO 'pg_temp', 'pg_catalog'
 AS $$
 DECLARE
   v_uid           uuid;
@@ -58,21 +58,38 @@ BEGIN
   -- Optimistic concurrency: if caller provided expected timestamp,
   -- compare with current row to detect concurrent edits by another admin.
   -- legal_pages.slug has a UNIQUE constraint, so the SELECT returns at most
-  -- one row. If no row exists yet (first save for this slug),
-  -- v_current_updated_at is NULL and we skip the conflict check; the INSERT
-  -- branch of the upsert will run normally.
+  -- one row. If no row exists yet (first save for this slug), v_current is
+  -- NULL and we skip the conflict check; the INSERT branch of the upsert
+  -- runs normally.
+  --
+  -- FOR UPDATE locks the row for the duration of this transaction so two
+  -- concurrent invocations cannot both pass the equality check (without the
+  -- lock, both could read the same updated_at, both pass, and the second
+  -- UPDATE would silently overwrite the first). On the new-row path the
+  -- SELECT returns no rows so FOR UPDATE has no effect; the unique slug
+  -- constraint serializes the subsequent INSERT.
+  --
+  -- On conflict, the RAISE includes the current updated_at as DETAIL so the
+  -- client can adopt the live baseline directly (no extra refetch needed).
+  -- NOTE: DETAIL is surfaced to clients via PostgREST. Only include
+  -- non-sensitive fields here; do not paste this pattern verbatim onto
+  -- tables where the timestamp/values would leak across tenants.
   IF p_expected_updated_at IS NOT NULL THEN
     DECLARE
       v_current_updated_at timestamptz;
     BEGIN
       SELECT updated_at INTO v_current_updated_at
         FROM public.legal_pages
-       WHERE slug = p_slug;
+       WHERE slug = p_slug
+       FOR UPDATE;
 
       IF v_current_updated_at IS NOT NULL
          AND v_current_updated_at <> p_expected_updated_at THEN
         RAISE EXCEPTION 'concurrent_modification'
-          USING ERRCODE = '40001';
+          USING ERRCODE = '40001',
+                DETAIL = json_build_object(
+                  'current_updated_at', v_current_updated_at
+                )::text;
       END IF;
     END;
   END IF;
@@ -110,10 +127,11 @@ END;
 $$;
 
 -- Step 3: re-issue grants for the new signature (the DROP nuked the old grants).
+-- Use GRANT EXECUTE (least privilege) instead of GRANT ALL.
 REVOKE ALL ON FUNCTION public.upsert_legal_page(text, text, text, boolean, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.upsert_legal_page(text, text, text, boolean, timestamptz) FROM anon;
-GRANT ALL ON FUNCTION public.upsert_legal_page(text, text, text, boolean, timestamptz) TO authenticated;
-GRANT ALL ON FUNCTION public.upsert_legal_page(text, text, text, boolean, timestamptz) TO service_role;
+GRANT EXECUTE ON FUNCTION public.upsert_legal_page(text, text, text, boolean, timestamptz) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.upsert_legal_page(text, text, text, boolean, timestamptz) TO service_role;
 
 -- Step 4: document the new parameter.
 COMMENT ON FUNCTION public.upsert_legal_page(text, text, text, boolean, timestamptz) IS

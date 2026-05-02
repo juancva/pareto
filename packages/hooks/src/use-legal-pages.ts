@@ -46,14 +46,43 @@ interface LegalPage {
 
 /**
  * Error thrown by useUpsertLegalPage when the RPC raises ERRCODE 40001.
- * UI layers can detect this via `instanceof LegalPageConflictError` or the
- * `code === "conflict"` property to show a reload-or-discard dialog.
+ * UI layers should detect via `instanceof LegalPageConflictError`.
+ *
+ * `currentUpdatedAt` is parsed from the Postgres error DETAIL payload so the
+ * UI can adopt the live baseline directly without an extra refetch round-trip.
+ * Falls back to null only when DETAIL parsing fails (defensive).
  */
 class LegalPageConflictError extends Error {
   readonly code = "conflict" as const;
-  constructor(message = "Another admin edited this page while you were editing.") {
+  readonly currentUpdatedAt: string | null;
+  constructor(
+    currentUpdatedAt: string | null = null,
+    message = "Another admin edited this page while you were editing.",
+  ) {
     super(message);
     this.name = "LegalPageConflictError";
+    this.currentUpdatedAt = currentUpdatedAt;
+  }
+}
+
+/** Parse `current_updated_at` from the Postgres error DETAIL payload. */
+function parseConflictDetail(error: unknown): string | null {
+  if (!error || typeof error !== "object") return null;
+  const detail = (error as { details?: unknown }).details;
+  // Defensive: postgrest-js currently returns DETAIL as a JSON string, but
+  // a future SDK version that pre-parses to an object should still resolve
+  // cleanly. Handle both shapes.
+  if (detail && typeof detail === "object") {
+    const ts = (detail as { current_updated_at?: unknown }).current_updated_at;
+    return typeof ts === "string" ? ts : null;
+  }
+  if (typeof detail !== "string" || detail.length === 0) return null;
+  try {
+    const parsed = JSON.parse(detail);
+    const ts = (parsed as { current_updated_at?: unknown }).current_updated_at;
+    return typeof ts === "string" ? ts : null;
+  } catch {
+    return null;
   }
 }
 
@@ -70,17 +99,31 @@ function toLegalPage(raw: LegalPageRaw): LegalPage {
   };
 }
 
+// The generated database.types.ts does not yet include the 5-arg
+// upsert_legal_page or get_all_legal_pages signatures, so we narrow the call
+// surface here rather than scattering `any` through the codebase. PostgrestError
+// shape is preserved on the error branch for compatibility with toAppError.
+import type { PostgrestError } from "@supabase/supabase-js";
+type RpcCaller = {
+  rpc: (
+    fn: string,
+    args?: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: PostgrestError | null }>;
+};
+
 function useLegalPages(initialData?: LegalPage[]) {
   useRealtimeLegalPages();
 
   return useQuery({
     queryKey: legalKeys.all,
-    staleTime: CACHE_TIERS.STABLE,
+    // STANDARD (60s) keeps a Realtime failsafe: if the broadcast is missed,
+    // a focus/remount within 60s still triggers a fresh fetch. STABLE (5min)
+    // would let drift persist for 5 minutes when Realtime breaks.
+    staleTime: CACHE_TIERS.STANDARD,
     initialData,
     queryFn: async () => {
-      const supabase = createClient();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any).rpc("get_all_legal_pages");
+      const supabase = createClient() as unknown as RpcCaller;
+      const { data, error } = await supabase.rpc("get_all_legal_pages");
       if (error) throw toAppError(error);
       return ((data ?? []) as LegalPageRaw[]).map(toLegalPage);
     },
@@ -92,9 +135,8 @@ function useUpsertLegalPage() {
 
   return useMutation({
     mutationFn: async (input: UpsertLegalPageInput): Promise<LegalPageRaw> => {
-      const supabase = createClient();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any).rpc("upsert_legal_page", {
+      const supabase = createClient() as unknown as RpcCaller;
+      const { data, error } = await supabase.rpc("upsert_legal_page", {
         p_slug: input.slug,
         p_title: input.title,
         p_content_html: input.contentHtml,
@@ -102,8 +144,16 @@ function useUpsertLegalPage() {
         p_expected_updated_at: input.expectedUpdatedAt ?? null,
       });
       if (error) {
-        if (error.code === "40001") {
-          throw new LegalPageConflictError();
+        // Match on code AND message text: 40001 (serialization_failure) is a
+        // generic Postgres SQLSTATE, but our RPC raises with the specific
+        // message "concurrent_modification". Matching both prevents future
+        // RPCs that hit real serialization failures from being mis-classified
+        // as optimistic-concurrency conflicts.
+        const errCode = (error as { code?: unknown }).code;
+        const errMessage = (error as { message?: unknown }).message;
+        if (errCode === "40001" && typeof errMessage === "string"
+            && errMessage.includes("concurrent_modification")) {
+          throw new LegalPageConflictError(parseConflictDetail(error));
         }
         throw toAppError(error);
       }
@@ -111,6 +161,14 @@ function useUpsertLegalPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: legalKeys.all });
+    },
+    onError: (err) => {
+      // Conflict errors are handled by the UI; only log unexpected ones so
+      // forks have a default observability path. Caller still receives the
+      // thrown error and can branch on `instanceof LegalPageConflictError`.
+      if (!(err instanceof LegalPageConflictError)) {
+        console.error("[useUpsertLegalPage] unexpected mutation error", err);
+      }
     },
   });
 }
