@@ -1,0 +1,125 @@
+/**
+ * Unit tests for upsertAppSettingAction (P1 — server action input validation).
+ *
+ * Covers Wave 3A: discriminated union schema rejects key/value mismatches
+ * (e.g. key="support_email" with a non-email value, or unknown keys) before
+ * the RPC is called.
+ */
+
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const { mockRequireAdmin, mockLogError, mockRpc, mockRevalidateTag } = vi.hoisted(() => ({
+  mockRequireAdmin: vi.fn(),
+  mockLogError: vi.fn(),
+  mockRpc: vi.fn(),
+  mockRevalidateTag: vi.fn(),
+}));
+
+vi.mock("@/lib/auth/action-guards", () => ({
+  requireAuthAction: vi.fn(),
+  requireActiveUserAction: vi.fn(),
+  requireAdminAction: mockRequireAdmin,
+}));
+
+vi.mock("@/lib/logging", () => ({
+  logError: mockLogError,
+}));
+
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: mockRevalidateTag,
+}));
+
+// Avoid loading lib/supabase/anon -> lib/env which fails without env vars in tests.
+vi.mock("@/lib/settings/get-public-app-settings", () => ({
+  PUBLIC_APP_SETTINGS_TAG: "public-app-settings",
+}));
+
+const FAKE_CTX = {
+  user: { id: "u1" },
+  supabase: { rpc: mockRpc },
+  profile: { app_role: "admin" },
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockRequireAdmin.mockResolvedValue(FAKE_CTX);
+  mockRpc.mockResolvedValue({ data: null, error: null });
+});
+
+import { upsertAppSettingAction } from "@/lib/actions/app-settings";
+
+describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
+  it("accepts a valid app_name string value", async () => {
+    const result = await upsertAppSettingAction({
+      key: "app_name",
+      value: "Blueprint",
+      isPublic: true,
+    });
+    expect(result.error).toBeNull();
+    expect(mockRpc).toHaveBeenCalledWith(
+      "upsert_app_setting",
+      expect.objectContaining({ p_key: "app_name", p_value: "Blueprint" }),
+    );
+  });
+
+  it("accepts a valid support_email", async () => {
+    const result = await upsertAppSettingAction({
+      key: "support_email",
+      value: "ops@example.com",
+      isPublic: true,
+    });
+    expect(result.error).toBeNull();
+    expect(mockRpc).toHaveBeenCalled();
+  });
+
+  it("rejects support_email with a non-email value", async () => {
+    const result = await upsertAppSettingAction({
+      key: "support_email",
+      value: "not-an-email",
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe("invalid_input");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("rejects app_name with a non-string value (object shape)", async () => {
+    const result = await upsertAppSettingAction({
+      key: "app_name",
+      value: { invalid_field: 1 },
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe("invalid_input");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("rejects unknown keys (not in the discriminated union)", async () => {
+    const result = await upsertAppSettingAction({
+      key: "branding",
+      value: { primaryColor: "#000" },
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe("invalid_input");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("rejects alert_email with empty string", async () => {
+    const result = await upsertAppSettingAction({
+      key: "alert_email",
+      value: "",
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe("invalid_input");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("rejects app_name exceeding max length", async () => {
+    const result = await upsertAppSettingAction({
+      key: "app_name",
+      value: "a".repeat(200),
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe("invalid_input");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+});
