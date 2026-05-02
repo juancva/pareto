@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
+import { createServiceClient } from "@/lib/supabase/service";
 
 const upsertLegalPageSchema = z.object({
   slug: z.enum(["terms", "privacy"]),
@@ -52,7 +53,10 @@ interface UpsertLegalPageRpcRow {
  *  - sanitizeLegalPageHtml strips script/iframe/style, on* attrs, and
  *    javascript:/data: URIs (allowed: h1-h6, p, strong, em, u, a[http|https|
  *    mailto], ul, ol, li, blockquote, br).
- *  - The RPC itself re-checks app_role inside SECURITY DEFINER.
+ *  - The RPC is REVOKEd from the authenticated role (Wave 3F migration),
+ *    so direct devtools calls bypassing the sanitizer fail with 401.
+ *    Only service_role can reach it; this action is the only path.
+ *  - The RPC itself re-checks app_role on the actor id we pass in.
  *
  * Optimistic-concurrency surface (40001 + "concurrent_modification") is
  * preserved: withAction maps it to ActionError code "conflict".
@@ -72,19 +76,23 @@ export async function upsertLegalPageAction(raw: unknown) {
   return withAction<UpsertLegalPageResult, "admin">(
     "legal-pages.upsert",
     { guard: "admin" },
-    async ({ supabase }) => {
-      // Cast: the generated database.types.ts may not yet expose the 5-arg
-      // signature; the RPC has been deployed since the optimistic-concurrency
-      // migration. Same narrowing pattern as packages/hooks/use-legal-pages.
+    async ({ user }) => {
+      // The user-scoped supabase client cannot call upsert_legal_page anymore
+      // (REVOKEd from authenticated). Use the service client and pass the
+      // verified admin id explicitly via p_actor_id; the RPC re-checks the
+      // app_role on that id, so a stolen service key alone still cannot
+      // edit pages without naming a real admin.
+      const service = createServiceClient();
       const rpcArgs = {
         p_slug: input.slug,
         p_title: input.title,
         p_content_html: safeHtml,
         p_is_published: input.isPublished,
         p_expected_updated_at: input.expectedUpdatedAt ?? null,
+        p_actor_id: user.id,
       };
 
-      const rpc = supabase.rpc as unknown as (
+      const rpc = service.rpc as unknown as (
         fn: string,
         args: Record<string, unknown>,
       ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;

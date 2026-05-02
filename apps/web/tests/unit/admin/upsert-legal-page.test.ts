@@ -19,6 +19,12 @@ vi.mock("@/lib/auth/action-guards", () => ({
   requireAdminAction: mockRequireAdmin,
 }));
 
+// Wave 3F: server action calls the RPC via the service client (not the
+// user-scoped one) since upsert_legal_page is REVOKEd from authenticated.
+vi.mock("@/lib/supabase/service", () => ({
+  createServiceClient: () => ({ rpc: mockRpc }),
+}));
+
 vi.mock("@/lib/logging", () => ({
   logError: vi.fn(),
 }));
