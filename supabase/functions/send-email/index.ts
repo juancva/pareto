@@ -68,7 +68,9 @@ Deno.serve(async (req) => {
     return envelopeError("VAL_001", "Invalid JSON body", 400, { origin });
   }
 
-  if (!body.template || !body.to) {
+  // Runtime type validation (defense against attacker-crafted payloads where
+  // template/to are objects, arrays, or non-string primitives).
+  if (typeof body?.template !== "string" || typeof body?.to !== "string") {
     return envelopeError("VAL_002", "Missing required fields: template, to", 400, { origin });
   }
 

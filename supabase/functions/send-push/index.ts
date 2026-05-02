@@ -83,8 +83,9 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-const jsonError = envelopeError;
-const jsonOk = (data: unknown) => envelopeOk(data);
+// send-push is server-to-server only (service-role bearer required); no
+// browser callers, so envelopeOk/Error are intentionally invoked WITHOUT an
+// `origin` argument and no OPTIONS preflight is provided.
 
 /** Best-effort log_error RPC call. Never throws. */
 async function logError(
@@ -107,7 +108,7 @@ async function logError(
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") {
-    return jsonError("VAL_001", "Method not allowed", 405);
+    return envelopeError("VAL_001", "Method not allowed", 405);
   }
 
   // ----------------------------------------------------------------
@@ -116,13 +117,13 @@ Deno.serve(async (req) => {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!serviceRoleKey) {
     console.error("[send-push] SUPABASE_SERVICE_ROLE_KEY not configured");
-    return jsonError("CFG_001", "Service misconfigured", 500);
+    return envelopeError("CFG_001", "Service misconfigured", 500);
   }
 
   const authHeader = req.headers.get("Authorization") ?? "";
   const bearer = authHeader.replace(/^Bearer\s+/i, "").trim();
   if (!bearer || !timingSafeEqual(bearer, serviceRoleKey)) {
-    return jsonError("AUTH_001", "Unauthorized", 401);
+    return envelopeError("AUTH_001", "Unauthorized", 401);
   }
 
   // ----------------------------------------------------------------
@@ -132,23 +133,23 @@ Deno.serve(async (req) => {
   try {
     payload = await req.json() as SendPushPayload;
   } catch {
-    return jsonError("VAL_001", "Invalid JSON body", 400);
+    return envelopeError("VAL_001", "Invalid JSON body", 400);
   }
 
   const { title, body, type = "info" } = payload;
   let { user_ids } = payload;
 
   if (!Array.isArray(user_ids) || user_ids.length === 0) {
-    return jsonError("VAL_002", "user_ids must be a non-empty array", 400);
+    return envelopeError("VAL_002", "user_ids must be a non-empty array", 400);
   }
   if (user_ids.some((id) => typeof id !== "string" || !UUID_RE.test(id))) {
-    return jsonError("VAL_003", "All user_ids must be valid UUIDs", 400);
+    return envelopeError("VAL_003", "All user_ids must be valid UUIDs", 400);
   }
   if (!title || typeof title !== "string" || title.trim() === "") {
-    return jsonError("VAL_004", "title must be a non-empty string", 400);
+    return envelopeError("VAL_004", "title must be a non-empty string", 400);
   }
   if (!VALID_TYPES.includes(type)) {
-    return jsonError(
+    return envelopeError(
       "VAL_005",
       `type must be one of: ${VALID_TYPES.join(", ")}`,
       400,
@@ -181,7 +182,7 @@ Deno.serve(async (req) => {
       error: insertError?.message,
       user_count: user_ids.length,
     });
-    return jsonError("DB_001", "Failed to create notification records", 500);
+    return envelopeError("DB_001", "Failed to create notification records", 500);
   }
 
   // Build user_id -> notification_id map (C1: correct mapping)
@@ -210,7 +211,7 @@ Deno.serve(async (req) => {
       user_count: user_ids.length,
     });
     // Notifications already inserted; return partial success
-    return jsonOk({
+    return envelopeOk({
       notification_ids,
       recipient_count: user_ids.length,
       sent_count: 0,
@@ -221,7 +222,7 @@ Deno.serve(async (req) => {
   // Step 3: No tokens -> return early
   // ----------------------------------------------------------------
   if (tokenRows.length === 0) {
-    return jsonOk({
+    return envelopeOk({
       notification_ids,
       recipient_count: user_ids.length,
       sent_count: 0,
@@ -351,7 +352,7 @@ Deno.serve(async (req) => {
     console.warn("[send-push] Audit log failed (non-blocking):", err);
   }
 
-  return jsonOk({
+  return envelopeOk({
     notification_ids,
     recipient_count: user_ids.length,
     sent_count: totalSent,
