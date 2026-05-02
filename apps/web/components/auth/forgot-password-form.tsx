@@ -1,15 +1,12 @@
 "use client";
 
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle } from "lucide-react";
 import { cn } from "@blueprint/utils";
 import { env } from "@/lib/env";
 import { createClient } from "@blueprint/db";
-import { handleAuthError } from "@blueprint/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
+import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { forgotPasswordSchema, type ForgotPasswordValues } from "@blueprint/validators";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,7 +20,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AuthFormError } from "@/components/auth/auth-form-error";
 import { useState } from "react";
 
 export function ForgotPasswordForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
@@ -31,29 +28,24 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
   const [success, setSuccess] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState("");
 
-  const form = useForm<ForgotPasswordValues>({
-    resolver: zodResolver(forgotPasswordSchema),
+  const { form, isSubmitting, submit } = useAuthForm<ForgotPasswordValues>({
+    schema: forgotPasswordSchema,
     defaultValues: {
       email: searchParams.get("email") ?? "",
     },
-  });
-
-  const email = form.watch("email");
-
-  const onSubmit = async (values: ForgotPasswordValues) => {
-    const supabase = createClient();
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
+    onSubmit: async ({ email }) => {
+      const supabase = createClient();
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
       });
       if (error) throw error;
       logAuthEvent("password_reset_requested").catch(() => {});
-      setSubmittedEmail(values.email);
+      setSubmittedEmail(email);
       setSuccess(true);
-    } catch (err: unknown) {
-      form.setError("root", { message: handleAuthError(err) });
-    }
-  };
+    },
+  });
+
+  const email = form.watch("email");
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
@@ -91,7 +83,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
           </CardHeader>
           <CardContent>
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)}>
+              <form onSubmit={submit}>
                 <div className="flex flex-col gap-6">
                   <FormField
                     control={form.control}
@@ -106,14 +98,9 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
                       </FormItem>
                     )}
                   />
-                  {form.formState.errors.root && (
-                    <Alert variant="destructive">
-                      <AlertCircle className="h-4 w-4" />
-                      <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-                    </Alert>
-                  )}
-                  <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-                    {form.formState.isSubmitting ? (
+                  <AuthFormError form={form} />
+                  <Button type="submit" className="w-full" disabled={isSubmitting}>
+                    {isSubmitting ? (
                       <>
                         <Spinner className="mr-2" />
                         Sending...

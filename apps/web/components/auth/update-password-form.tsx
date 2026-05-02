@@ -1,20 +1,17 @@
 "use client";
 
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle } from "lucide-react";
 import { cn } from "@blueprint/utils";
 import { createClient } from "@blueprint/db";
-import { handleAuthError } from "@blueprint/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
+import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { updatePasswordSchema, type UpdatePasswordValues } from "@blueprint/validators";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form } from "@/components/ui/form";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AuthFormError } from "@/components/auth/auth-form-error";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { PasswordInput } from "@/components/auth/password-input";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
@@ -27,10 +24,17 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
   const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
 
-  const form = useForm<UpdatePasswordValues>({
-    resolver: zodResolver(updatePasswordSchema),
+  const { form, isSubmitting, submit } = useAuthForm<UpdatePasswordValues>({
+    schema: updatePasswordSchema,
     defaultValues: { password: "", confirmPassword: "" },
-    mode: "onTouched",
+    onSubmit: async ({ password }) => {
+      const supabase = createClient();
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      logAuthEvent("password_reset_completed").catch(() => {});
+      setSuccess(true);
+      redirectTimerRef.current = setTimeout(() => router.push("/login"), 3000);
+    },
   });
 
   useEffect(() => {
@@ -62,21 +66,6 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
       if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
     };
   }, []);
-
-  const onSubmit = async (values: UpdatePasswordValues) => {
-    const supabase = createClient();
-    try {
-      const { error } = await supabase.auth.updateUser({
-        password: values.password,
-      });
-      if (error) throw error;
-      logAuthEvent("password_reset_completed").catch(() => {});
-      setSuccess(true);
-      redirectTimerRef.current = setTimeout(() => router.push("/login"), 3000);
-    } catch (err: unknown) {
-      form.setError("root", { message: handleAuthError(err) });
-    }
-  };
 
   // Persistent live region for screen reader announcements across all states
   const srAnnouncement = success ? "Password updated. Redirecting to login in a few seconds." : "";
@@ -157,7 +146,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)}>
+            <form onSubmit={submit}>
               <div className="flex flex-col gap-6">
                 <PasswordFieldGroup control={form.control} name="password" autoFocus />
                 <FormField
@@ -173,18 +162,9 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
                     </FormItem>
                   )}
                 />
-                {form.formState.errors.root && (
-                  <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-                  </Alert>
-                )}
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={form.formState.isSubmitting || !form.formState.isValid}
-                >
-                  {form.formState.isSubmitting ? "Saving..." : "Save new password"}
+                <AuthFormError form={form} />
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  {isSubmitting ? "Saving..." : "Save new password"}
                 </Button>
               </div>
             </form>
