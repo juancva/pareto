@@ -12,6 +12,7 @@
  * Errors are mapped:
  *  - Postgres 42501 (insufficient_privilege) -> forbidden
  *  - PGRST301 (RLS denied) -> forbidden
+ *  - Postgres 40001 (serialization_failure / optimistic concurrency) -> conflict
  *  - Anything else -> unexpected (logged with full message)
  *
  * If the inner fn returns an ActionError directly (e.g. business rule), it is
@@ -108,6 +109,13 @@ export async function withAction<T, L extends GuardLevel = "auth">(
 
     if (codeStr === "42501" || codeStr === "PGRST301") {
       return actionFail("forbidden", "You do not have permission for this action.");
+    }
+
+    if (codeStr === "40001") {
+      return actionFail(
+        "conflict",
+        "Another user modified this record while you were editing. Reload to see the latest version.",
+      );
     }
 
     return actionFail("unexpected", "An unexpected error occurred. Please try again.");

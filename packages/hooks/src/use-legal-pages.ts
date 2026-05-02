@@ -13,6 +13,12 @@ interface UpsertLegalPageInput {
   title: string;
   contentHtml: string;
   isPublished: boolean;
+  /**
+   * Timestamp of the row the editor loaded with. RPC compares it to the live
+   * row and raises ERRCODE 40001 if they differ (another admin saved between
+   * load and save). Pass `null` to skip the check (first save for a slug).
+   */
+  expectedUpdatedAt?: string | null;
 }
 
 /** Raw shape from get_all_legal_pages RPC (snake_case). */
@@ -36,6 +42,19 @@ interface LegalPage {
   updatedAt: string;
   updatedBy: string | null;
   updatedByName?: string | null;
+}
+
+/**
+ * Error thrown by useUpsertLegalPage when the RPC raises ERRCODE 40001.
+ * UI layers can detect this via `instanceof LegalPageConflictError` or the
+ * `code === "conflict"` property to show a reload-or-discard dialog.
+ */
+class LegalPageConflictError extends Error {
+  readonly code = "conflict" as const;
+  constructor(message = "Another admin edited this page while you were editing.") {
+    super(message);
+    this.name = "LegalPageConflictError";
+  }
 }
 
 function toLegalPage(raw: LegalPageRaw): LegalPage {
@@ -72,7 +91,7 @@ function useUpsertLegalPage() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: UpsertLegalPageInput) => {
+    mutationFn: async (input: UpsertLegalPageInput): Promise<LegalPageRaw> => {
       const supabase = createClient();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).rpc("upsert_legal_page", {
@@ -80,9 +99,15 @@ function useUpsertLegalPage() {
         p_title: input.title,
         p_content_html: input.contentHtml,
         p_is_published: input.isPublished,
+        p_expected_updated_at: input.expectedUpdatedAt ?? null,
       });
-      if (error) throw toAppError(error);
-      return data;
+      if (error) {
+        if (error.code === "40001") {
+          throw new LegalPageConflictError();
+        }
+        throw toAppError(error);
+      }
+      return data as LegalPageRaw;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: legalKeys.all });
@@ -90,5 +115,5 @@ function useUpsertLegalPage() {
   });
 }
 
-export { useLegalPages, useUpsertLegalPage };
+export { useLegalPages, useUpsertLegalPage, LegalPageConflictError };
 export type { LegalPage };

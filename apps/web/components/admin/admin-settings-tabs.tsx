@@ -489,7 +489,8 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
               updatedAt={termsPage.updatedAt}
               updatedByName={termsPage.updatedByName ?? null}
               onSave={async (data) => {
-                await upsertMutation.mutateAsync(data);
+                const raw = await upsertMutation.mutateAsync(data);
+                return { updatedAt: raw.updated_at };
               }}
             />
           )}
@@ -502,7 +503,8 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
               updatedAt={privacyPage.updatedAt}
               updatedByName={privacyPage.updatedByName ?? null}
               onSave={async (data) => {
-                await upsertMutation.mutateAsync(data);
+                const raw = await upsertMutation.mutateAsync(data);
+                return { updatedAt: raw.updated_at };
               }}
             />
           )}
