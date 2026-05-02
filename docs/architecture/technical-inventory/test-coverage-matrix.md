@@ -47,6 +47,8 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `observability.test.ts`        | `lib/observability/` facade — `reportError`, `trackEvent`, `identifyUser`, `resetUser` gate correctly on env var; 8 tests                                             | P1       | pass   | `tests/unit/observability/observability.test.ts`       |
 | `avatars-server.test.ts`       | `getSignedAvatarUrl()` — signed URL generation, expiry param, storage error handling; 2 tests                                                                         | P1       | pass   | `tests/unit/storage/avatars-server.test.ts`            |
 | `file-actions.test.ts`         | `lib/storage/file-actions.ts` Server Actions — auth guard, MIME/size validation, signed URL creation, file row tracking, deletion order (storage before DB); 21 tests | P1       | pass   | `tests/unit/storage/file-actions.test.ts`              |
+| `use-legal-pages.test.ts`      | `useUpsertLegalPage` mutation — `expectedUpdatedAt` forwarded to RPC, ERRCODE `40001` mapped to `LegalPageConflictError`, successful path returns `LegalPageRaw` with fresh `updated_at`; 4 tests | P1 | pass | `packages/hooks/__tests__/use-legal-pages.test.ts` |
+| `legal-page-editor.test.tsx`   | `LegalPageEditor` component — `savingRef` double-submit guard (S13), `expectedUpdatedAt` baseline advances on success, `conflictOpen` AlertDialog opens on `LegalPageConflictError`, conflict resolve resets to `initialContent` + current `updatedAt`; 4 tests | P1 | pass | `apps/web/tests/unit/admin/legal-page-editor.test.tsx` |
 
 ## Unit Tests (P2 — Utilities)
 

@@ -70,7 +70,7 @@ These hooks are platform-agnostic and exported from `@blueprint/hooks`. Safe to 
 | Hook                   | Type     | Calls                 | Description                                                                                                            | File                           |
 | ---------------------- | -------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | `useLegalPages(initialData?)` | query | `get_all_legal_pages` | Fetches all legal pages including `updated_by_name` (profile display name or email); `CACHE_TIERS.STABLE` stale time; mounts `useRealtimeLegalPages` internally; accepts optional `initialData: LegalPage[]` for SSR hydration | `packages/hooks/src/use-legal-pages.ts` |
-| `useUpsertLegalPage()` | mutation | `upsert_legal_page`   | Creates or updates a legal page (title, content, is_published); invalidates legal pages cache on success; admin-only (enforced by RPC) | `packages/hooks/src/use-legal-pages.ts` |
+| `useUpsertLegalPage()` | mutation | `upsert_legal_page`   | Creates or updates a legal page (title, content, is_published, optional `expectedUpdatedAt`); `mutationFn` returns `LegalPageRaw` so callers receive the fresh `updated_at` for baseline tracking; ERRCODE `40001` is intercepted before `toAppError` and rethrown as `LegalPageConflictError` (code `"conflict"`); invalidates legal pages cache on success; admin-only (enforced by RPC). `LegalPageConflictError` (exported) lets UI detect conflicts via `instanceof` or `.code === "conflict"`. | `packages/hooks/src/use-legal-pages.ts` |
 
 ### Query Key Factory (Universal)
 

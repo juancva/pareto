@@ -12,6 +12,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added
 
+- **Optimistic concurrency guard for legal page editor (Wave 2D):** `upsert_legal_page` extended with optional 5th parameter `p_expected_updated_at timestamptz DEFAULT NULL`. When provided, the RPC compares it against the row's current `updated_at` and raises ERRCODE `40001` (serialization_failure) if they differ, preventing last-write-wins races between concurrent admin sessions. `useUpsertLegalPage` now returns `LegalPageRaw` so callers receive the fresh `updated_at`; ERRCODE `40001` is intercepted before `toAppError` and rethrown as `LegalPageConflictError` (exported, code `"conflict"`). `LegalPageEditor` tracks a `expectedUpdatedAt` baseline state, uses a `savingRef` (useRef) double-submit guard (S13), advances the baseline on each successful save, and opens an AlertDialog conflict-resolution flow on `LegalPageConflictError`. `withAction` maps ERRCODE `40001` to `actionFail("conflict", ...)`. `admin-settings-tabs.tsx` `onSave` closures return `{ updatedAt: raw.updated_at }` to feed the baseline. Migration: `supabase/migrations/20260502042614_legal_page_optimistic_concurrency.sql`. 8 new P1 unit tests (4 hook + 4 component).
+
+### Added
+
 - **3 user_files RPCs — `create_user_file`, `confirm_user_file`, `soft_delete_user_file` (`b867040`):** SECURITY DEFINER functions that encapsulate all `user_files` mutations. `create_user_file` inserts an unconfirmed tracking row and returns `{file_id}`. `confirm_user_file` links the file to an entity; idempotent (re-confirming same entity returns `was_idempotent: true`, skipping re-audit). `soft_delete_user_file` soft-deletes and returns `{bucket, storage_path}` for caller-managed Storage cleanup. All three: ADR-0034 `search_path`, `REVOKE` from `anon`/`PUBLIC`, `GRANT EXECUTE` to `authenticated` only. Audit logging stays in the server action layer (canonical Blueprint pattern). Migration: `supabase/migrations/20260502030938_user_files_rpcs.sql`. Plan: `~/.claude/plans/pero-planea-primero-dreamy-nest.md` Wave 2A. Resolves audit finding C1.
 
 ### Refactor
