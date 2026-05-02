@@ -641,6 +641,10 @@ export type Database = {
         Returns: boolean
       }
       complete_onboarding: { Args: never; Returns: undefined }
+      confirm_user_file: {
+        Args: { p_entity_id: string; p_entity_type: string; p_file_id: string }
+        Returns: Json
+      }
       create_notification: {
         Args: {
           p_body?: string
@@ -651,6 +655,17 @@ export type Database = {
           p_user_id: string
         }
         Returns: undefined
+      }
+      create_user_file: {
+        Args: {
+          p_bucket: string
+          p_entity_type?: string
+          p_file_name: string
+          p_file_size: number
+          p_mime_type: string
+          p_storage_path: string
+        }
+        Returns: Json
       }
       deactivate_my_account: { Args: never; Returns: undefined }
       deactivate_user: { Args: { p_user_id: string }; Returns: undefined }
@@ -830,6 +845,7 @@ export type Database = {
         Args: { p_device_id?: string; p_platform: string; p_token: string }
         Returns: Json
       }
+      soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json }
       update_brand_settings: { Args: { p_brand_settings: Json }; Returns: Json }
       update_member_role: {
         Args: { p_new_role: string; p_org_id: string; p_user_id: string }
