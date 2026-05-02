@@ -132,10 +132,10 @@ const Changelog5 = ({ className }: Changelog5Props) => {
               Changelog
             </span>
             <div>
-              <h2 className="text-4xl font-semibold">
+              <h1 className="text-4xl font-semibold">
                 Latest features and enhancements <br />{" "}
                 <span className="text-muted-foreground">Blueprint</span>
-              </h2>
+              </h1>
               <div className="mt-10 flex flex-wrap items-center gap-4 text-sm">
                 <button
                   type="button"

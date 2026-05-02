@@ -20,9 +20,9 @@ const Feature250 = ({ className }: Feature250Props) => {
         <p className="text-muted-foreground mx-auto mb-4 max-w-sm text-center md:text-xl">
           Next.js + Supabase starter with auth, admin, and design system wired in.
         </p>
-        <h2 className="mx-auto -mb-12 max-w-3xl text-center text-4xl font-semibold tracking-tighter md:text-6xl lg:mb-5 lg:text-7xl">
+        <h1 className="mx-auto -mb-12 max-w-3xl text-center text-4xl font-semibold tracking-tighter md:text-6xl lg:mb-5 lg:text-7xl">
           Everything wired, nothing to glue
-        </h2>
+        </h1>
         <AnimatedBeamIllustration />
       </div>
     </section>
@@ -56,7 +56,7 @@ function AnimatedBeamIllustration() {
           >
             <div className="border-border bg-background flex size-10 items-center justify-center rounded-lg border p-[5px]">
               <div className="border-border bg-muted flex size-full items-center justify-center rounded-md border">
-                <Cpu size={16} />
+                <Cpu size={16} aria-hidden="true" />
               </div>
             </div>
           </div>
@@ -66,7 +66,7 @@ function AnimatedBeamIllustration() {
           >
             <div className="border-border bg-background flex size-10 items-center justify-center rounded-lg border p-[5px]">
               <div className="border-border bg-muted flex size-full items-center justify-center rounded-md border">
-                <Cpu size={16} />
+                <Cpu size={16} aria-hidden="true" />
               </div>
             </div>
           </div>
@@ -76,7 +76,7 @@ function AnimatedBeamIllustration() {
           >
             <div className="border-border bg-background flex size-10 items-center justify-center rounded-lg border p-[5px]">
               <div className="border-border bg-muted flex size-full items-center justify-center rounded-md border">
-                <Cpu size={16} />
+                <Cpu size={16} aria-hidden="true" />
               </div>
             </div>
           </div>
@@ -86,7 +86,7 @@ function AnimatedBeamIllustration() {
           >
             <div className="border-border bg-background flex size-10 items-center justify-center rounded-lg border p-[5px]">
               <div className="border-border bg-muted flex size-full items-center justify-center rounded-md border">
-                <Cpu size={16} />
+                <Cpu size={16} aria-hidden="true" />
               </div>
             </div>
           </div>
@@ -96,7 +96,7 @@ function AnimatedBeamIllustration() {
           >
             <div className="border-border bg-background flex size-10 items-center justify-center rounded-lg border p-[5px]">
               <div className="border-border bg-muted flex size-full items-center justify-center rounded-md border">
-                <Cpu size={16} />
+                <Cpu size={16} aria-hidden="true" />
               </div>
             </div>
           </div>
@@ -105,13 +105,13 @@ function AnimatedBeamIllustration() {
           ref={div6Ref}
           className="bg-muted z-10 flex size-32 items-center justify-center rounded-3xl border lg:size-42"
         >
-          <Blocks className="size-14 lg:size-18" />
+          <Blocks className="size-14 lg:size-18" aria-hidden="true" />
         </div>
         <div
           ref={div7Ref}
           className="bg-muted z-10 mt-40 flex size-15 items-center justify-center rounded-xl border lg:mt-0"
         >
-          <Zap fill="currentColor" />
+          <Zap fill="currentColor" aria-hidden="true" />
         </div>
       </div>
 

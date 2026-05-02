@@ -123,7 +123,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
     <section className={cn("py-32", className)}>
       <div className="container">
         <div className="mx-auto max-w-3xl text-center">
-          <h2 className="mb-3 text-4xl font-semibold lg:text-5xl">Pricing</h2>
+          <h1 className="mb-3 text-4xl font-semibold lg:text-5xl">Pricing</h1>
           <p className="text-muted-foreground mb-4 lg:text-lg">
             Simple plans that scale with your team. Switch or cancel anytime.
           </p>

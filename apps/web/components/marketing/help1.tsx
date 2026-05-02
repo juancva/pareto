@@ -91,16 +91,13 @@ const Help1 = ({
     <section className={cn("py-32", className)}>
       <div className="container max-w-4xl">
         <div className="mb-10 text-center">
-          <h2 className="mb-4 text-4xl font-medium tracking-tight md:text-5xl">{title}</h2>
+          <h1 className="mb-4 text-4xl font-medium tracking-tight md:text-5xl">{title}</h1>
           <p className="text-muted-foreground">{description}</p>
         </div>
 
         <div className="mb-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {categories.map((category, index) => (
-            <Card
-              key={index}
-              className="group hover:bg-muted/50 cursor-pointer gap-0 p-0 transition-colors"
-            >
+            <Card key={index} className="group hover:bg-muted/50 gap-0 p-0 transition-colors">
               <CardContent className="p-4">
                 <div className="flex items-start gap-3">
                   <div className="text-muted-foreground shrink-0">{category.icon}</div>
@@ -121,12 +118,12 @@ const Help1 = ({
         </div>
 
         <div className="bg-muted/50 rounded-xl p-6">
-          <h2 className="mb-3 text-lg font-medium">Popular Topics</h2>
+          <h2 className="mb-3 text-lg font-medium">Popular topics</h2>
           <div className="-mx-2 grid sm:grid-cols-2 lg:grid-cols-3">
             {popularTopics.map((topic, index) => (
               <div
                 key={index}
-                className="hover:bg-background flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors"
+                className="hover:bg-background flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors"
               >
                 <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
                 {topic.title}

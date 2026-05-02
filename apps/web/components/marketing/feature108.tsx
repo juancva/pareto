@@ -93,7 +93,7 @@ const Feature108 = ({
             <TabsList className="container">
               {tabs.map((tab) => (
                 <TabsTrigger key={tab.value} value={tab.value} className="">
-                  {tab.icon} {tab.label}
+                  <span aria-hidden="true">{tab.icon}</span> {tab.label}
                 </TabsTrigger>
               ))}
             </TabsList>
