@@ -10,6 +10,11 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Refactor
+
+- **Server actions DRY infrastructure (`7c4994e`):** introduced `withAction` wrapper (`lib/actions/with-action.ts`), non-redirecting auth guards (`lib/auth/action-guards.ts`), unified discriminated `ActionResult<T>` with `ActionErrorCode` union, and `actionFail`/`actionOk` helpers. Migrated 4 server actions (`app-settings`, `brand-settings`, `onboarding`, `recordConsent`) to the new wrapper, removing ~80 lines of repeated try/catch + admin-check + revalidate boilerplate. Updated callers in `use-app-settings`, `brand-settings-form`, `onboarding-flow`, `sign-up-form` to the new shape (`result.error === null` instead of `result.success`). Tests: 27 new in `tests/unit/actions/with-action.test.ts`, `tests/unit/auth/action-guards.test.ts`, `tests/unit/auth/use-auth-form.test.tsx`. Plan: `~/.claude/plans/pero-planea-primero-dreamy-nest.md` Wave 1A-1E.
+- **Auth-form submit pipeline extracted and adopted (`7c4994e`, `ae3f272`):** new `useAuthForm<T>` hook (`lib/auth/use-auth-form.ts`) and `<AuthFormError>` component (`components/auth/auth-form-error.tsx`) encapsulate the shared `useForm + zodResolver + onTouched + try/catch + setError("root")` pattern. All 5 auth forms (login, sign-up, forgot-password, update-password, magic-link) migrated to consume them; the hook forces `mode: "onTouched"` (ADR-0075) so every form gets consistent inline-validation behavior. Side effect: `forgot-password-form` now inherits `onTouched` (previously had no mode declared), resolving C6 from the dev->main audit. Plan: Wave 1E + Wave 1F.
+
 ### Security
 
 - **Anon grants revoked from 14 privileged RPCs (`20260412211135`):** `log_event`, `log_audit_event`, `log_analytics_event`, `log_integration_event`, `log_email` — anon removed, `authenticated` added (logging DoS vector closed). `deactivate_user`, `reactivate_user`, `update_user_app_role`, `get_admin_users`, `get_admin_audit_logs`, `upsert_legal_page`, `bulk_insert_notifications`, `complete_onboarding`, `update_brand_settings` — anon removed; `authenticated` + `service_role` remain. Eliminates fake audit trail risk and privilege escalation surface in the forkable template.

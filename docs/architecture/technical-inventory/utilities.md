@@ -145,7 +145,11 @@ Cached helpers for reading app settings from Server Components and Server Action
 
 | Export          | File                    | Description                                                                                                                                        |
 | --------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ActionResult<T>` | `lib/actions/types.ts` | Generic Server Action return type: `{ data: T \| null; error: string \| null }`. SSoT for all Server Actions — import from here, never redefine locally. |
+| `ActionResult<T>` | `lib/actions/types.ts` | Discriminated union return type for all server actions: `ActionSuccess<T>` (`{data: T, error: null}`) or `ActionError` (`{data: null, error: {code, message}}`). SSoT — import from here, never redefine. |
+| `ActionErrorCode` | `lib/actions/types.ts` | Canonical error code union (`"auth_required" \| "deactivated" \| "forbidden" \| "invalid_input" \| "not_found" \| "conflict" \| "rate_limited" \| "unexpected"`). Extend with feature-specific codes via `(string & {})`. Standard: `global/error-taxonomy`. |
+| `actionFail(code, message)` | `lib/actions/types.ts` | Helper that builds an `ActionError` with the given code and user-facing message. |
+| `actionOk(data)` | `lib/actions/types.ts` | Helper that builds an `ActionSuccess<T>` wrapping the given data. Use `actionOk(null)` for actions that return only success. |
+| `withAction(name, options, fn)` | `lib/actions/with-action.ts` | Wrapper that runs an action body with auth guard (`auth` / `active` / `admin`), `revalidatePath`, try/catch, and Postgres error mapping (`42501` and `PGRST301` -> `forbidden`). Centralizes 90% of server-action boilerplate. The `fn` receives a typed context (`{user, supabase}` or `{user, profile, supabase}`) and may return data, `null`, or an `ActionError` (short-circuit). |
 
 ## App Settings Server Actions
 
@@ -174,6 +178,11 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 | `requireAuth()`               | `lib/auth/guards.ts` | Verifies session via JWT claims (no DB call). Redirects to `/login` if no valid session. Returns `JwtClaims`. Use when only session presence is needed.                                                                         |
 | `requireActiveUser()`         | `lib/auth/guards.ts` | Verifies session AND active profile (DB round-trip via `get_my_profile`). Redirects to `/login?reason=deactivated` if `is_active === false`. Returns `{ profile: UserProfile }`. Use on pages that need deactivation awareness. |
 | `requireRole(role, options?)` | `lib/auth/guards.ts` | Calls `requireActiveUser()` first, then checks `profile.role`. Redirects to `options.redirectTo` (default: `/`) if role does not match. Returns `{ profile: UserProfile }`.                                                     |
+| `requireAuthAction()` | `lib/auth/action-guards.ts` | Server-action counterpart to `requireAuth`. Returns `{user, supabase} \| ActionError` instead of redirecting. Use inside server actions that return `ActionResult`. |
+| `requireActiveUserAction()` | `lib/auth/action-guards.ts` | Server-action counterpart to `requireActiveUser`. Returns `{user, profile, supabase} \| ActionError` with deactivation check. |
+| `requireRoleAction(role)` | `lib/auth/action-guards.ts` | Server-action counterpart to `requireRole`. Returns context or `ActionError("forbidden")` when role mismatch. |
+| `requireAdminAction()` | `lib/auth/action-guards.ts` | Sugar over `requireRoleAction("admin")`. Most common gate for admin-only server actions. |
+| `useAuthForm({schema, defaultValues, onSubmit})` | `lib/auth/use-auth-form.ts` | Client hook encapsulating the auth-form submission pipeline. Forces `mode="onTouched"` (ADR-0075), wraps `onSubmit` in try/catch and surfaces thrown errors on `form.errors.root` via `handleAuthError`. Returns `{form, isSubmitting, submit}`. Used by login, sign-up, forgot-password, update-password, magic-link forms. |
 
 ## Storage Utilities
 
