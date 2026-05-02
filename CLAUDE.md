@@ -208,6 +208,10 @@ Paginated lists that use `RETURNS json` must use a **flat snake_case** payload: 
 
 Sign up → `signUp()` → `/account` (email confirmation disabled). Login → `signInWithPassword()` → `/protected`. Forgot → `resetPasswordForEmail()` → email → `/update-password`. Logout → `signOut()` → `/login`. Auth forms are client components; `AuthButton` is server component using `getClaims()`.
 
+### Domain Glossary
+
+**`CONTEXT.md` (root)** defines shared domain terminology (User, Profile, App Role, Organization, Audit Log, etc.). Read it before generating code to use canonical terms in variable names, function names, and comments. Format: `agent-os/standards/global/context-md-format.md`. Full detail lives in DAC (`docs/context/`).
+
 ### Component Patterns
 
 Auth forms: client components (`useState` + `createClient()` from `lib/supabase/client`). Server components: `async` + `createClient()` from `server.ts`. `components/ui/` read-only (shadcn). Shared in `components/` (named exports, `cn()`). Template extraction: 2 occurrences for foundational UI patterns; 3+ for app-specific.
