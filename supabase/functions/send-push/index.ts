@@ -18,6 +18,7 @@
  */
 
 import { createServiceClient } from "../_shared/supabase-client.ts";
+import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_CHUNK_SIZE = 100;
@@ -82,29 +83,8 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function jsonError(
-  code: string,
-  message: string,
-  status: number,
-): Response {
-  return new Response(
-    JSON.stringify({ data: null, error: { code, message } }),
-    {
-      status,
-      headers: { "Content-Type": "application/json" },
-    },
-  );
-}
-
-function jsonOk(data: unknown): Response {
-  return new Response(
-    JSON.stringify({ data, error: null }),
-    {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    },
-  );
-}
+const jsonError = envelopeError;
+const jsonOk = (data: unknown) => envelopeOk(data);
 
 /** Best-effort log_error RPC call. Never throws. */
 async function logError(
