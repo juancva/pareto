@@ -405,6 +405,11 @@ files:
     priority: medium
     status: active
     tech: [frontend, nextjs]
+  - path: decisions/0077-audit-log-placement-server-action-not-rpc.md
+    context: "Load when designing a new SECURITY DEFINER RPC that mutates user data and needs an audit trail, or when reviewing audit log coverage across storage, auth, or admin domains. ADR 0077: Audit log placement in server action layer, not inside RPCs."
+    priority: medium
+    status: active
+    tech: [supabase, database]
   # ── Feature Registry ────────────────────────────────────────────────────────
   - path: ../features/README.md
     context: "Load when installing a feature module, deciding what belongs in the base template, or understanding the feature registry philosophy. Entry point for all installable feature modules."
