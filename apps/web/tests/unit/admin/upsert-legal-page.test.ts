@@ -1,0 +1,139 @@
+/**
+ * Unit tests for upsertLegalPageAction (P0 — XSS prevention).
+ *
+ * Wave 3B: server-side HTML sanitization. The action must strip script tags,
+ * inline event handlers, javascript: URIs, and any tag outside the legal-page
+ * whitelist BEFORE forwarding to the RPC.
+ */
+
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const { mockRequireAdmin, mockRpc } = vi.hoisted(() => ({
+  mockRequireAdmin: vi.fn(),
+  mockRpc: vi.fn(),
+}));
+
+vi.mock("@/lib/auth/action-guards", () => ({
+  requireAuthAction: vi.fn(),
+  requireActiveUserAction: vi.fn(),
+  requireAdminAction: mockRequireAdmin,
+}));
+
+vi.mock("@/lib/logging", () => ({
+  logError: vi.fn(),
+}));
+
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
+
+const FAKE_CTX = {
+  user: { id: "u1" },
+  supabase: { rpc: mockRpc },
+  profile: { app_role: "admin" },
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockRequireAdmin.mockResolvedValue(FAKE_CTX);
+  mockRpc.mockImplementation(async (_fn: string, args: Record<string, unknown>) => ({
+    data: {
+      slug: args.p_slug,
+      title: args.p_title,
+      content_html: args.p_content_html,
+      is_published: args.p_is_published,
+      published_at: null,
+      updated_at: "2026-05-02T03:00:00Z",
+      updated_by: "u1",
+      updated_by_name: "Admin",
+    },
+    error: null,
+  }));
+});
+
+import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
+
+describe("upsertLegalPageAction — server-side HTML sanitization (Wave 3B)", () => {
+  it("strips <script> tags before persisting", async () => {
+    const result = await upsertLegalPageAction({
+      slug: "terms",
+      title: "Terms",
+      contentHtml: "<script>alert(1)</script><p>hi</p>",
+      isPublished: true,
+      expectedUpdatedAt: null,
+    });
+    expect(result.error).toBeNull();
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
+    expect(args?.p_content_html).toBe("<p>hi</p>");
+    expect(args?.p_content_html).not.toContain("<script");
+  });
+
+  it("strips inline event handlers (onclick, onerror)", async () => {
+    await upsertLegalPageAction({
+      slug: "privacy",
+      title: "Privacy",
+      contentHtml: '<p onclick="evil()">hi</p>',
+      isPublished: true,
+      expectedUpdatedAt: null,
+    });
+    const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
+    expect(args?.p_content_html).toBe("<p>hi</p>");
+    expect(args?.p_content_html).not.toMatch(/onclick/i);
+  });
+
+  it("strips javascript: URIs from <a href>", async () => {
+    await upsertLegalPageAction({
+      slug: "terms",
+      title: "Terms",
+      contentHtml: '<a href="javascript:alert(1)">click</a>',
+      isPublished: true,
+      expectedUpdatedAt: null,
+    });
+    const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
+    expect(args?.p_content_html).not.toMatch(/javascript:/i);
+  });
+
+  it("strips <iframe> and <style> tags", async () => {
+    await upsertLegalPageAction({
+      slug: "terms",
+      title: "Terms",
+      contentHtml: '<iframe src="evil"></iframe><style>body{display:none}</style><p>ok</p>',
+      isPublished: true,
+      expectedUpdatedAt: null,
+    });
+    const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
+    expect(args?.p_content_html).toBe("<p>ok</p>");
+  });
+
+  it("preserves whitelisted tags (h1-h6, p, a[https], ul, li, strong)", async () => {
+    const html =
+      '<h1>Title</h1><p><strong>bold</strong> <a href="https://example.com">link</a></p><ul><li>item</li></ul>';
+    await upsertLegalPageAction({
+      slug: "terms",
+      title: "Terms",
+      contentHtml: html,
+      isPublished: true,
+      expectedUpdatedAt: null,
+    });
+    const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
+    expect(args?.p_content_html).toContain("<h1>Title</h1>");
+    expect(args?.p_content_html).toContain("<strong>bold</strong>");
+    expect(args?.p_content_html).toContain('href="https://example.com"');
+    expect(args?.p_content_html).toContain("<li>item</li>");
+  });
+
+  it("rejects invalid slug before sanitizing or calling the RPC", async () => {
+    const result = await upsertLegalPageAction({
+      slug: "evil",
+      title: "x",
+      contentHtml: "<p>x</p>",
+      isPublished: true,
+      expectedUpdatedAt: null,
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe("invalid_input");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+});

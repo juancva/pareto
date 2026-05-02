@@ -42,8 +42,10 @@ import { AlertTriangle, Check, Info, Minus } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { BrandSettingsForm } from "@/components/admin/brand-settings-form";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
-import { useLegalPages, useUpsertLegalPage } from "@blueprint/hooks";
+import { useLegalPages, LegalPageConflictError, legalKeys } from "@blueprint/hooks";
 import type { LegalPage } from "@blueprint/hooks";
+import { useQueryClient } from "@tanstack/react-query";
+import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
 import type { BrandSettings } from "@/types/brand-settings";
 
 const ADMIN_SETTINGS_TABS = [
@@ -467,7 +469,35 @@ function LegalPageMissingState({ slug }: { slug: "terms" | "privacy" }) {
 
 function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[] }) {
   const { data: legalPages } = useLegalPages(initialLegalPages);
-  const upsertMutation = useUpsertLegalPage();
+  const queryClient = useQueryClient();
+  /**
+   * Save handler routed through a server action so HTML is sanitized
+   * server-side before reaching the RPC. The shared useUpsertLegalPage hook
+   * (packages/hooks) talks to the RPC directly and is intentionally bypassed
+   * here so an admin cookie cannot store XSS payloads via the editor or via
+   * a hand-crafted client call (Wave 3B).
+   */
+  const handleSave = async (data: {
+    slug: "terms" | "privacy";
+    title: string;
+    contentHtml: string;
+    isPublished: boolean;
+    expectedUpdatedAt: string | null;
+  }) => {
+    const result = await upsertLegalPageAction(data);
+    if (result.error) {
+      if (result.error.code === "conflict") {
+        // RPC's optimistic-concurrency raise. We cannot recover the live
+        // timestamp from the action surface (DETAIL is consumed inside
+        // withAction). The Realtime push will land within ~1s and the
+        // editor's Realtime-driven baseline sync handles the rest.
+        throw new LegalPageConflictError(null, result.error.message);
+      }
+      throw new Error(result.error.message);
+    }
+    queryClient.invalidateQueries({ queryKey: legalKeys.all });
+    return { updatedAt: result.data.updatedAt };
+  };
   const [subtab, setSubtab] = useQueryState(
     "subtab",
     parseAsStringLiteral(LEGAL_SUBTABS).withDefault("terms").withOptions({ clearOnDefault: true }),
@@ -505,10 +535,7 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
               initialContent={termsPage.contentHtml}
               updatedAt={termsPage.updatedAt}
               updatedByName={termsPage.updatedByName ?? null}
-              onSave={async (data) => {
-                const raw = await upsertMutation.mutateAsync(data);
-                return { updatedAt: raw.updated_at };
-              }}
+              onSave={handleSave}
             />
           ) : (
             <LegalPageMissingState slug="terms" />
@@ -521,10 +548,7 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
               initialContent={privacyPage.contentHtml}
               updatedAt={privacyPage.updatedAt}
               updatedByName={privacyPage.updatedByName ?? null}
-              onSave={async (data) => {
-                const raw = await upsertMutation.mutateAsync(data);
-                return { updatedAt: raw.updated_at };
-              }}
+              onSave={handleSave}
             />
           ) : (
             <LegalPageMissingState slug="privacy" />
