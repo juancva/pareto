@@ -12,15 +12,29 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
-const { mockRpc, mockLogAdminAction, mockToAppError, mockReportError } = vi.hoisted(() => ({
-  mockRpc: vi.fn(),
-  mockLogAdminAction: vi.fn().mockResolvedValue(undefined),
-  mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
-  mockReportError: vi.fn(),
+const { mockRpc, mockLogAdminAction, mockToAppError, mockReportError, mockChannel } = vi.hoisted(
+  () => {
+    const channelStub = {
+      on: vi.fn().mockReturnThis(),
+      subscribe: vi.fn().mockReturnThis(),
+      unsubscribe: vi.fn().mockResolvedValue(undefined),
+    };
+    return {
+      mockRpc: vi.fn(),
+      mockLogAdminAction: vi.fn().mockResolvedValue(undefined),
+      mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
+      mockReportError: vi.fn(),
+      mockChannel: vi.fn(() => channelStub),
+    };
+  },
+);
+
+vi.mock("@/lib/supabase/client", () => ({
+  createClient: vi.fn(() => ({ rpc: mockRpc, channel: mockChannel, removeChannel: vi.fn() })),
 }));
 
 vi.mock("@blueprint/db", () => ({
-  createClient: vi.fn(() => ({ rpc: mockRpc })),
+  createClient: vi.fn(() => ({ rpc: mockRpc, channel: mockChannel, removeChannel: vi.fn() })),
 }));
 
 vi.mock("@blueprint/db/errors", () => ({

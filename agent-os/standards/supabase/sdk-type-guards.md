@@ -33,11 +33,34 @@ if (isAuthError(err)) {
 - `as unknown as AuthError` double cast bypasses TypeScript — if `AuthError` shape changes, no compiler warning
 - SDK guards are maintained by the Supabase team and evolve with the SDK
 
+## RPC Timeout: No AbortController
+
+`supabase.rpc()` does NOT accept an `AbortSignal`. The third parameter only takes `{ head?, get?, count? }`. Passing `{ signal: controller.signal }` compiles but is silently ignored (TypeScript 2353 with strict config).
+
+```ts
+// BAD: TS2353 — "signal" is not in the options type
+const controller = new AbortController();
+const { data } = await supabase.rpc("get_my_profile", undefined, {
+  signal: controller.signal, // ← TS error: Object literal may only specify known properties
+});
+
+// GOOD: use Promise.race for client-side timeouts
+const rpcPromise = supabase.rpc("get_my_profile");
+const timeoutPromise = new Promise<null>((resolve) =>
+  setTimeout(() => resolve(null), 10_000),
+);
+const result = await Promise.race([rpcPromise, timeoutPromise]);
+const data = result && "data" in result ? result.data : null;
+```
+
+This pattern is safe: if the RPC wins, the timeout timer is still running but its `resolve(null)` is a no-op. If the timeout wins, the RPC result is discarded when it eventually resolves.
+
 ## Rules
 
 - Always use SDK-exported type guards when available
 - If no SDK guard exists, create a local type guard function (`function isFoo(err: unknown): err is Foo`) — never inline `as` casts in catch blocks
 - Centralize error handling in a single utility (e.g., `handleAuthError` in `lib/supabase/errors.ts`) — don't repeat type checks in every form
+- For RPC calls that need a timeout, use `Promise.race` — never pass `signal` to `supabase.rpc()`
 
 ## Cross-references
 

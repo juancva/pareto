@@ -357,6 +357,18 @@ Suggested mapping: navbar `py-4` → footer `py-8`-`py-10`; navbar `py-6` → fo
 
 **Do NOT flag** when: layout has no Footer, padding uses CSS variables, or `{/* ds-exception: rhythm intentional */}` is present.
 
+### 28. Fieldset/legend inside flex/grid container
+
+Flag when `<fieldset className="flex` or `<fieldset className="grid` contains a `<legend>` child. The `<legend>` element does NOT participate in CSS flexbox/grid gap (browser legacy from HTML4). This causes missing spacing between the legend and sibling elements.
+
+Surface as `[improvement: should-fix]`: "`<legend>` inside flex/grid fieldset will ignore `gap`. Replace with `<div>` + `<Label>` and add `role=\"group\"` + `aria-labelledby` for a11y. See rule: `~/.claude/rules/fieldset-legend-flex-gap.md`."
+
+### 29. External clear/reset button on combobox or select
+
+Flag when a `<Button>` with text like "Limpiar", "Clear", "Reset" or similar is a sibling of a combobox, select, or popover trigger (not inside it). External clear buttons overflow containers on narrow viewports.
+
+Surface as `[improvement: should-fix]`: "Clear action should be inside the trigger (X icon), not an external sibling. See standard: `frontend/inline-clear-pattern`."
+
 ## Standards referenced
 
 This rule enforces these standards (consult for full details):
@@ -373,6 +385,7 @@ This rule enforces these standards (consult for full details):
 - `agent-os/standards/frontend/table-filter-patterns.md`
 - `agent-os/standards/frontend/modular-layout.md`
 - `agent-os/standards/frontend/toast-notification-system.md`
+- `agent-os/standards/frontend/inline-clear-pattern.md`
 
 ## Related rules
 

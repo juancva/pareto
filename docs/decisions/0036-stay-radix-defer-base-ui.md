@@ -1,6 +1,6 @@
 ---
 TITLE: Stay on Radix, defer Base UI migration
-STATUS: accepted
+STATUS: superseded
 DATE: 2026-03-29
 DECISION_TYPE: technology-choice
 CONTEXT: Phase 4A design research revealed shadcn/ui supports both Radix and Base UI since January 2026. User requested migration evaluation.
@@ -10,7 +10,12 @@ CONTEXT: Phase 4A design research revealed shadcn/ui supports both Radix and Bas
 
 ## Status
 
-Accepted (2026-03-29)
+Superseded by ADR-0076 (2026-04-13). Base UI is now a valid option in shadcn/ui with
+identical import paths and 70+ components. The migration blockers below still apply as
+a "migration gate" in ADR-0076, but the philosophical decision has reversed: new projects
+default to Base UI; Blueprint will migrate when the 4 gates are verified.
+
+~~Accepted (2026-03-29)~~
 
 ## Context
 

@@ -1,60 +1,42 @@
 /**
- * Unit tests for lib/storage/file-actions.ts (Server Actions)
- * P1 — file upload lifecycle: auth validation, MIME/size guards, signed URL creation,
- * file row tracking, confirmation, and deletion order (storage before DB).
+ * Unit tests for lib/storage/file-actions.ts (Server Actions).
+ *
+ * P1 — file upload lifecycle backed by RPCs (Wave 2A): create_user_file,
+ * confirm_user_file (idempotent), soft_delete_user_file (DB-first delete order).
+ *
+ * Tests verify:
+ *  - input validation guards (bucket, mime, size, entity_type, uuid format)
+ *  - RPC happy paths
+ *  - confirm_user_file idempotency: was_idempotent=true skips audit log
+ *  - confirm_user_file conflict: ERRCODE 40001 -> already_confirmed_different
+ *  - deleteFile order: rpc("soft_delete_user_file") FIRST, then storage.remove
+ *  - deleteFile orphan-storage: storage failure post-RPC logs critical, still returns success
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// ─── Hoisted mocks ──────────────────────────────────────────────────────────
-
 const {
-  mockGetUser,
-  mockFrom,
+  mockRequireAuth,
+  mockRpc,
   mockCreateSignedUploadUrl,
   mockStorageRemove,
-  mockInsert,
-  mockSelect,
-  mockSingle,
-  mockEq,
-  mockUpdate,
   mockLogError,
   mockLogAudit,
-} = vi.hoisted(() => {
-  const mockSingle = vi.fn();
-  const mockEq = vi.fn();
-  const mockSelect = vi.fn(() => ({ single: mockSingle, eq: mockEq }));
-  const mockInsert = vi.fn(() => ({ select: mockSelect }));
-  const mockUpdate = vi.fn(() => ({ eq: mockEq }));
-  const mockCreateSignedUploadUrl = vi.fn();
-  const mockStorageRemove = vi.fn();
+  mockRevalidatePath,
+} = vi.hoisted(() => ({
+  mockRequireAuth: vi.fn(),
+  mockRpc: vi.fn(),
+  mockCreateSignedUploadUrl: vi.fn(),
+  mockStorageRemove: vi.fn(),
+  mockLogError: vi.fn(),
+  mockLogAudit: vi.fn().mockResolvedValue(undefined),
+  mockRevalidatePath: vi.fn(),
+}));
 
-  return {
-    mockGetUser: vi.fn(),
-    mockFrom: vi.fn(),
-    mockCreateSignedUploadUrl,
-    mockStorageRemove,
-    mockInsert,
-    mockSelect,
-    mockSingle,
-    mockEq,
-    mockUpdate,
-    mockLogError: vi.fn(),
-    mockLogAudit: vi.fn().mockResolvedValue(undefined),
-  };
-});
-
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn(async () => ({
-    auth: { getUser: mockGetUser },
-    from: mockFrom,
-    storage: {
-      from: vi.fn(() => ({
-        createSignedUploadUrl: mockCreateSignedUploadUrl,
-        remove: mockStorageRemove,
-      })),
-    },
-  })),
+vi.mock("@/lib/auth/action-guards", () => ({
+  requireAuthAction: mockRequireAuth,
+  requireActiveUserAction: vi.fn(),
+  requireAdminAction: vi.fn(),
 }));
 
 vi.mock("@/lib/logging", () => ({
@@ -62,7 +44,10 @@ vi.mock("@/lib/logging", () => ({
   logAudit: mockLogAudit,
 }));
 
-// server-only module must be mocked to prevent import errors in test env
+vi.mock("next/cache", () => ({
+  revalidatePath: mockRevalidatePath,
+}));
+
 vi.mock("server-only", () => ({}));
 
 import { createUploadUrl, confirmFileUpload, deleteFile } from "@/lib/storage/file-actions";
@@ -71,24 +56,35 @@ const VALID_USER = { id: "user-abc-123" };
 const VALID_BUCKET = "files";
 const VALID_MIME = "image/png";
 const VALID_SIZE = 1_048_576; // 1 MB
-const FILE_ID = "file-row-uuid";
+const VALID_UUID = "550e8400-e29b-41d4-a716-446655440000";
+const FILE_ID = "11111111-2222-3333-4444-555555555555";
+
+function fakeSupabase() {
+  return {
+    rpc: mockRpc,
+    storage: {
+      from: vi.fn(() => ({
+        createSignedUploadUrl: mockCreateSignedUploadUrl,
+        remove: mockStorageRemove,
+      })),
+    },
+  } as unknown as Parameters<typeof mockRequireAuth>[0];
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockRequireAuth.mockResolvedValue({ user: VALID_USER, supabase: fakeSupabase() });
+});
 
 // ─── createUploadUrl ──────────────────────────────────────────────────────────
 
 describe("createUploadUrl", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mockGetUser.mockResolvedValue({ data: { user: VALID_USER }, error: null });
     mockCreateSignedUploadUrl.mockResolvedValue({
       data: { token: "signed-token-abc", path: "user-abc-123/general/uuid.png" },
       error: null,
     });
-    // Chain: .from().insert().select().single()
-    mockSingle.mockResolvedValue({ data: { id: FILE_ID }, error: null });
-    mockEq.mockReturnThis();
-    mockSelect.mockReturnValue({ single: mockSingle, eq: mockEq });
-    mockInsert.mockReturnValue({ select: mockSelect });
-    mockFrom.mockReturnValue({ insert: mockInsert, select: mockSelect, update: mockUpdate });
+    mockRpc.mockResolvedValue({ data: { file_id: FILE_ID }, error: null });
   });
 
   it("returns token, path, and fileId on success", async () => {
@@ -97,14 +93,25 @@ describe("createUploadUrl", () => {
     expect(result.error).toBeNull();
     expect(result.data?.token).toBe("signed-token-abc");
     expect(result.data?.fileId).toBe(FILE_ID);
+    expect(mockRpc).toHaveBeenCalledWith(
+      "create_user_file",
+      expect.objectContaining({
+        p_bucket: VALID_BUCKET,
+        p_file_name: expect.any(String),
+        p_file_size: VALID_SIZE,
+        p_mime_type: VALID_MIME,
+      }),
+    );
   });
 
   it("returns auth_required error when user is not authenticated", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
+    mockRequireAuth.mockResolvedValue({
+      data: null,
+      error: { code: "auth_required", message: "Sign in" },
+    });
 
     const result = await createUploadUrl(VALID_BUCKET, "report.png", VALID_MIME, VALID_SIZE);
 
-    expect(result.data).toBeNull();
     expect(result.error?.code).toBe("auth_required");
   });
 
@@ -112,6 +119,7 @@ describe("createUploadUrl", () => {
     const result = await createUploadUrl("secret-bucket", "report.png", VALID_MIME, VALID_SIZE);
 
     expect(result.error?.code).toBe("invalid_bucket");
+    expect(mockRequireAuth).not.toHaveBeenCalled();
   });
 
   it("returns invalid_mime error for disallowed MIME types", async () => {
@@ -127,13 +135,11 @@ describe("createUploadUrl", () => {
 
   it("returns invalid_size error when fileSize is 0", async () => {
     const result = await createUploadUrl(VALID_BUCKET, "empty.png", VALID_MIME, 0);
-
     expect(result.error?.code).toBe("invalid_size");
   });
 
   it("returns invalid_size error when fileSize exceeds 50 MB limit", async () => {
     const result = await createUploadUrl(VALID_BUCKET, "huge.png", VALID_MIME, 60_000_000);
-
     expect(result.error?.code).toBe("invalid_size");
   });
 
@@ -165,201 +171,190 @@ describe("createUploadUrl", () => {
     );
   });
 
-  it("returns tracking_failed error and calls logError when DB insert fails", async () => {
-    mockSingle.mockResolvedValue({ data: null, error: { message: "insert failed" } });
-
-    const result = await createUploadUrl(VALID_BUCKET, "report.png", VALID_MIME, VALID_SIZE);
-
-    expect(result.error?.code).toBe("tracking_failed");
-    expect(mockLogError).toHaveBeenCalled();
-  });
-
-  it("returns unexpected error and calls logError when an exception is thrown", async () => {
-    mockGetUser.mockRejectedValue(new Error("Network failure"));
+  it("returns unexpected error when create_user_file RPC fails", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: "DB error", code: "XX000" } });
 
     const result = await createUploadUrl(VALID_BUCKET, "report.png", VALID_MIME, VALID_SIZE);
 
     expect(result.error?.code).toBe("unexpected");
-    expect(mockLogError).toHaveBeenCalledWith(
-      "storage.create_upload_url.unexpected",
-      "Network failure",
-    );
+    expect(mockLogError).toHaveBeenCalled();
   });
 });
 
 // ─── confirmFileUpload ────────────────────────────────────────────────────────
 
 describe("confirmFileUpload", () => {
-  const VALID_UUID = "550e8400-e29b-41d4-a716-446655440000";
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockGetUser.mockResolvedValue({ data: { user: VALID_USER }, error: null });
-
-    // Chain for .from().select().eq().single() (fetch file record)
-    const mockFetchSingle = vi.fn().mockResolvedValue({
-      data: { id: FILE_ID, user_id: VALID_USER.id, is_confirmed: false },
+  it("returns confirmed:true and logs audit on first confirmation", async () => {
+    mockRpc.mockResolvedValue({
+      data: { confirmed: true, was_idempotent: false },
       error: null,
     });
-    const mockFetchEq = vi.fn().mockReturnValue({ single: mockFetchSingle });
-    const mockFetchSelect = vi.fn().mockReturnValue({ eq: mockFetchEq });
 
-    // Chain for .from().update().eq() (confirm update)
-    const mockUpdateEq = vi.fn().mockResolvedValue({ error: null });
-    const mockUpdateFn = vi.fn().mockReturnValue({ eq: mockUpdateEq });
-
-    mockFrom.mockImplementation((table: string) => {
-      if (table === "user_files") {
-        return {
-          select: mockFetchSelect,
-          update: mockUpdateFn,
-        };
-      }
-      return { select: mockFetchSelect, update: mockUpdateFn };
-    });
-  });
-
-  it("returns { confirmed: true } on success", async () => {
     const result = await confirmFileUpload(FILE_ID, "documents", VALID_UUID);
 
     expect(result.error).toBeNull();
     expect(result.data?.confirmed).toBe(true);
+    expect(mockRpc).toHaveBeenCalledWith("confirm_user_file", {
+      p_file_id: FILE_ID,
+      p_entity_type: "documents",
+      p_entity_id: VALID_UUID,
+    });
+    expect(mockLogAudit).toHaveBeenCalledTimes(1);
   });
 
-  it("returns auth_required when user is not authenticated", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
+  it("re-confirming same entity returns success without duplicate audit log", async () => {
+    mockRpc.mockResolvedValue({
+      data: { confirmed: true, was_idempotent: true },
+      error: null,
+    });
 
     const result = await confirmFileUpload(FILE_ID, "documents", VALID_UUID);
 
-    expect(result.error?.code).toBe("auth_required");
+    expect(result.error).toBeNull();
+    expect(result.data?.confirmed).toBe(true);
+    expect(mockLogAudit).not.toHaveBeenCalled();
   });
 
-  it("returns not_found when file record does not exist", async () => {
-    const mockFetchSingle = vi
-      .fn()
-      .mockResolvedValue({ data: null, error: { message: "not found" } });
-    const mockFetchEq = vi.fn().mockReturnValue({ single: mockFetchSingle });
-    const mockFetchSelect = vi.fn().mockReturnValue({ eq: mockFetchEq });
-    mockFrom.mockReturnValue({ select: mockFetchSelect });
+  it("returns already_confirmed_different on ERRCODE 40001 conflict", async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: "40001", message: "already confirmed" },
+    });
+
+    const result = await confirmFileUpload(FILE_ID, "documents", VALID_UUID);
+
+    expect(result.error?.code).toBe("already_confirmed_different");
+    expect(mockLogAudit).not.toHaveBeenCalled();
+  });
+
+  it("returns not_found on ERRCODE P0002", async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: "P0002", message: "not found" },
+    });
 
     const result = await confirmFileUpload(FILE_ID, "documents", VALID_UUID);
 
     expect(result.error?.code).toBe("not_found");
+  });
+
+  it("returns auth_required when user is not authenticated", async () => {
+    mockRequireAuth.mockResolvedValue({
+      data: null,
+      error: { code: "auth_required", message: "Sign in" },
+    });
+
+    const result = await confirmFileUpload(FILE_ID, "documents", VALID_UUID);
+
+    expect(result.error?.code).toBe("auth_required");
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("returns invalid_entity_type for disallowed entity types", async () => {
     const result = await confirmFileUpload(FILE_ID, "../../etc", VALID_UUID);
 
     expect(result.error?.code).toBe("invalid_entity_type");
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("returns invalid_entity_id for malformed UUID", async () => {
     const result = await confirmFileUpload(FILE_ID, "documents", "not-a-uuid");
 
     expect(result.error?.code).toBe("invalid_entity_id");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("returns not_found for malformed file_id (defense-in-depth)", async () => {
+    const result = await confirmFileUpload("bad-id", "documents", VALID_UUID);
+
+    expect(result.error?.code).toBe("not_found");
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 });
 
 // ─── deleteFile ───────────────────────────────────────────────────────────────
 
 describe("deleteFile", () => {
-  const FILE_RECORD = {
-    id: FILE_ID,
-    user_id: VALID_USER.id,
-    bucket: "files",
-    storage_path: "user-abc-123/general/uuid.png",
-  };
-
   beforeEach(() => {
-    vi.clearAllMocks();
-    mockGetUser.mockResolvedValue({ data: { user: VALID_USER }, error: null });
+    mockRpc.mockResolvedValue({
+      data: { deleted: true, bucket: "files", storage_path: "user-abc-123/general/uuid.png" },
+      error: null,
+    });
     mockStorageRemove.mockResolvedValue({ error: null });
-
-    const mockFetchSingle = vi.fn().mockResolvedValue({ data: FILE_RECORD, error: null });
-    const mockFetchEq = vi.fn().mockReturnValue({ single: mockFetchSingle });
-    const mockFetchSelect = vi.fn().mockReturnValue({ eq: mockFetchEq });
-    const mockUpdateEq = vi.fn().mockResolvedValue({ error: null });
-    const mockUpdateFn = vi.fn().mockReturnValue({ eq: mockUpdateEq });
-
-    mockFrom.mockReturnValue({ select: mockFetchSelect, update: mockUpdateFn });
   });
 
-  it("returns { deleted: true } on success", async () => {
+  it("returns deleted:true on success and logs audit", async () => {
     const result = await deleteFile(FILE_ID);
 
     expect(result.error).toBeNull();
     expect(result.data?.deleted).toBe(true);
+    expect(mockLogAudit).toHaveBeenCalledTimes(1);
   });
 
-  it("deletes from Storage API before deleting the DB row", async () => {
+  it("calls soft_delete_user_file RPC FIRST, then storage.remove (C2 fix)", async () => {
     const callOrder: string[] = [];
+    mockRpc.mockImplementation(() => {
+      callOrder.push("rpc");
+      return Promise.resolve({
+        data: { deleted: true, bucket: "files", storage_path: "user/path.png" },
+        error: null,
+      });
+    });
     mockStorageRemove.mockImplementation(() => {
       callOrder.push("storage");
       return Promise.resolve({ error: null });
     });
 
-    const mockUpdateEq = vi.fn().mockImplementation(() => {
-      callOrder.push("db");
-      return Promise.resolve({ error: null });
-    });
-    const mockUpdateFn = vi.fn().mockReturnValue({ eq: mockUpdateEq });
-    const mockFetchSingle = vi.fn().mockResolvedValue({ data: FILE_RECORD, error: null });
-    const mockFetchEq = vi.fn().mockReturnValue({ single: mockFetchSingle });
-    const mockFetchSelect = vi.fn().mockReturnValue({ eq: mockFetchEq });
-    mockFrom.mockReturnValue({ select: mockFetchSelect, update: mockUpdateFn });
-
     await deleteFile(FILE_ID);
 
-    expect(callOrder[0]).toBe("storage");
-    expect(callOrder[1]).toBe("db");
+    expect(callOrder).toEqual(["rpc", "storage"]);
   });
 
-  it("returns auth_required when user is not authenticated", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
-
-    const result = await deleteFile(FILE_ID);
-
-    expect(result.error?.code).toBe("auth_required");
-  });
-
-  it("returns not_found when file record does not exist", async () => {
-    const mockFetchSingle = vi
-      .fn()
-      .mockResolvedValue({ data: null, error: { message: "not found" } });
-    const mockFetchEq = vi.fn().mockReturnValue({ single: mockFetchSingle });
-    const mockFetchSelect = vi.fn().mockReturnValue({ eq: mockFetchEq });
-    mockFrom.mockReturnValue({ select: mockFetchSelect });
+  it("does NOT call storage.remove when RPC fails (no orphan reasoning needed)", async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: "P0002", message: "not found" },
+    });
 
     const result = await deleteFile(FILE_ID);
 
     expect(result.error?.code).toBe("not_found");
+    expect(mockStorageRemove).not.toHaveBeenCalled();
+    expect(mockLogAudit).not.toHaveBeenCalled();
   });
 
-  it("returns storage_delete_failed and calls logError when Storage API fails", async () => {
+  it("returns deleted:true and logs critical when storage cleanup fails post-RPC (orphan_storage)", async () => {
     mockStorageRemove.mockResolvedValue({ error: { message: "bucket missing" } });
-
-    const result = await deleteFile(FILE_ID);
-
-    expect(result.error?.code).toBe("storage_delete_failed");
-    expect(mockLogError).toHaveBeenCalledWith(
-      "storage.delete_storage_object",
-      "bucket missing",
-      expect.any(Object),
-    );
-  });
-
-  it("returns { deleted: true, rowCleanupPending: true } when storage succeeds but DB row update fails", async () => {
-    const mockUpdateEq = vi.fn().mockResolvedValue({ error: { message: "DB error" } });
-    const mockUpdateFn = vi.fn().mockReturnValue({ eq: mockUpdateEq });
-    const mockFetchSingle = vi.fn().mockResolvedValue({ data: FILE_RECORD, error: null });
-    const mockFetchEq = vi.fn().mockReturnValue({ single: mockFetchSingle });
-    const mockFetchSelect = vi.fn().mockReturnValue({ eq: mockFetchEq });
-    mockFrom.mockReturnValue({ select: mockFetchSelect, update: mockUpdateFn });
 
     const result = await deleteFile(FILE_ID);
 
     expect(result.error).toBeNull();
     expect(result.data?.deleted).toBe(true);
-    expect(result.data?.rowCleanupPending).toBe(true);
+    expect(mockLogError).toHaveBeenCalledWith(
+      "storage.delete_file.orphan_storage",
+      "bucket missing",
+      expect.objectContaining({ severity: "critical" }),
+    );
+    expect(mockLogAudit).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns auth_required when user is not authenticated", async () => {
+    mockRequireAuth.mockResolvedValue({
+      data: null,
+      error: { code: "auth_required", message: "Sign in" },
+    });
+
+    const result = await deleteFile(FILE_ID);
+
+    expect(result.error?.code).toBe("auth_required");
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockStorageRemove).not.toHaveBeenCalled();
+  });
+
+  it("returns not_found for malformed file_id (defense-in-depth)", async () => {
+    const result = await deleteFile("bad-id");
+
+    expect(result.error?.code).toBe("not_found");
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 });

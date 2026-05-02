@@ -195,3 +195,32 @@ SELECT COUNT(*) FROM (
 - See also: `search-progressive-upgrade` for full-text search patterns
 - See also: `response-shaping` for the positive pattern (explicit columns per DTO tier)
 - See also: `count-strategies` for UNION split COUNT and UUID search optimization
+
+## Silent RLS Update Failure
+
+Supabase returns HTTP 200 with an empty array (not an error) when RLS blocks an UPDATE. Checking only `error` misses the case where 0 rows were affected.
+
+```ts
+// ❌ BAD — RLS block looks like success; error is null but nothing was updated
+const { error } = await supabase.from('table').update({ ... }).eq('id', id);
+if (error) throw error; // silently passes even when RLS blocked the write
+
+// ✅ GOOD — chain .select('id').single() to detect zero-row updates
+const { data: updated, error } = await supabase
+  .from('table')
+  .update({ ... })
+  .eq('id', id)
+  .select('id')
+  .single();
+
+if (error || !updated) {
+  // RLS blocked, row not found, or other failure
+  throw new Error('Update failed or was blocked by RLS');
+}
+```
+
+**Why it matters:** Without `.select().single()`, a missing or RLS-blocked row produces `{ data: [], error: null }`. The caller assumes success. Data is silently not written. This is especially dangerous in file metadata updates, user profile mutations, and any table with row-level ownership policies.
+
+**Rule:** Always chain `.select('id').single()` (or another column) after `.update()` on tables with RLS policies. Check both `error` AND `!updated`.
+
+See also: `rls-pragmatic` for INSERT/UPDATE RLS parity. See also: `rls-silent-failures` for SELECT/DELETE silent failure patterns.

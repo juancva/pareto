@@ -1,6 +1,6 @@
 ---
 description: Supabase Standards
-globs: "{apps/mobile/**/*.ts,apps/mobile/**/*.tsx,src/**/*.ts,src/**/*.tsx,supabase/**/*}"
+globs: "{src/**/*.ts,src/**/*.tsx,apps/web/**/*.ts,apps/web/**/*.tsx,supabase/**/*}"
 alwaysApply: false
 ---
 

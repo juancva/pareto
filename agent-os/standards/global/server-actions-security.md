@@ -59,6 +59,28 @@ const { data: { user } } = await supabase.auth.getUser()
 if (!user) return { error: 'Unauthorized' }
 ```
 
+## Edge Function proxy Server Actions need getUser() too
+
+Server Actions that invoke Edge Functions via `supabase.functions.invoke()` are still mutations. The Edge Function runs with the user's token, but the Server Action must verify the user is still active before forwarding the request:
+
+```ts
+// ❌ Wrong: skips user verification before proxying to Edge Function
+export async function invokeEdgeFunction<T>(functionName: string, body?: Record<string, unknown>) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.functions.invoke(functionName, { body });
+  // ...
+}
+
+// ✅ Correct: verifies user is active before proxying
+export async function invokeEdgeFunction<T>(functionName: string, body?: Record<string, unknown>) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { data: null, error: { code: "UNAUTHENTICATED", message: "Authentication required." } };
+  const { data, error } = await supabase.functions.invoke(functionName, { body });
+  // ...
+}
+```
+
 ## CSRF is built in — don't add a library
 
 Next.js Server Actions automatically:

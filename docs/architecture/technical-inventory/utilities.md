@@ -141,6 +141,16 @@ Cached helpers for reading app settings from Server Components and Server Action
 | `getPublicAppSettings()`  | `lib/settings/get-public-app-settings.ts` | Server-only. Fetches `app_settings` rows where `is_public = true` via `get_public_app_settings` RPC. Wrapped in `unstable_cache` with tag `"public-app-settings"` and a 5-minute TTL. Safe to call in unauthenticated Server Components (login page, marketing). |
 | `PUBLIC_APP_SETTINGS_TAG` | `lib/settings/get-public-app-settings.ts` | Exported cache tag constant (`"public-app-settings"`). Pass to `revalidateTag()` wherever `app_settings` with `is_public = true` are mutated (e.g., `upsertAppSettingAction`).                                                                                   |
 
+## Shared Action Types
+
+| Export          | File                    | Description                                                                                                                                        |
+| --------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ActionResult<T>` | `lib/actions/types.ts` | Discriminated union return type for all server actions: `ActionSuccess<T>` (`{data: T, error: null}`) or `ActionError` (`{data: null, error: {code, message}}`). SSoT — import from here, never redefine. |
+| `ActionErrorCode` | `lib/actions/types.ts` | Canonical error code union (`"auth_required" \| "deactivated" \| "forbidden" \| "invalid_input" \| "not_found" \| "conflict" \| "rate_limited" \| "unexpected"`). Extend with feature-specific codes via `(string & {})`. Standard: `global/error-taxonomy`. |
+| `actionFail(code, message)` | `lib/actions/types.ts` | Helper that builds an `ActionError` with the given code and user-facing message. |
+| `actionOk(data)` | `lib/actions/types.ts` | Helper that builds an `ActionSuccess<T>` wrapping the given data. Use `actionOk(null)` for actions that return only success. |
+| `withAction(name, options, fn)` | `lib/actions/with-action.ts` | Wrapper that runs an action body with auth guard (`auth` / `active` / `admin`), `revalidatePath`, try/catch, and Postgres error mapping (`42501` and `PGRST301` -> `forbidden`). Centralizes 90% of server-action boilerplate. The `fn` receives a typed context (`{user, supabase}` or `{user, profile, supabase}`) and may return data, `null`, or an `ActionError` (short-circuit). |
+
 ## App Settings Server Actions
 
 | Export                          | File                          | Description                                                                                                                                                                                                                                                          |
@@ -168,6 +178,11 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 | `requireAuth()`               | `lib/auth/guards.ts` | Verifies session via JWT claims (no DB call). Redirects to `/login` if no valid session. Returns `JwtClaims`. Use when only session presence is needed.                                                                         |
 | `requireActiveUser()`         | `lib/auth/guards.ts` | Verifies session AND active profile (DB round-trip via `get_my_profile`). Redirects to `/login?reason=deactivated` if `is_active === false`. Returns `{ profile: UserProfile }`. Use on pages that need deactivation awareness. |
 | `requireRole(role, options?)` | `lib/auth/guards.ts` | Calls `requireActiveUser()` first, then checks `profile.role`. Redirects to `options.redirectTo` (default: `/`) if role does not match. Returns `{ profile: UserProfile }`.                                                     |
+| `requireAuthAction()` | `lib/auth/action-guards.ts` | Server-action counterpart to `requireAuth`. Returns `{user, supabase} \| ActionError` instead of redirecting. Use inside server actions that return `ActionResult`. |
+| `requireActiveUserAction()` | `lib/auth/action-guards.ts` | Server-action counterpart to `requireActiveUser`. Returns `{user, profile, supabase} \| ActionError` with deactivation check. |
+| `requireRoleAction(role)` | `lib/auth/action-guards.ts` | Server-action counterpart to `requireRole`. Returns context or `ActionError("forbidden")` when role mismatch. |
+| `requireAdminAction()` | `lib/auth/action-guards.ts` | Sugar over `requireRoleAction("admin")`. Most common gate for admin-only server actions. |
+| `useAuthForm({schema, defaultValues, onSubmit})` | `lib/auth/use-auth-form.ts` | Client hook encapsulating the auth-form submission pipeline. Forces `mode="onTouched"` (ADR-0075), wraps `onSubmit` in try/catch and surfaces thrown errors on `form.errors.root` via `handleAuthError`. Returns `{form, isSubmitting, submit}`. Used by login, sign-up, forgot-password, update-password, magic-link forms. |
 
 ## Storage Utilities
 
@@ -186,11 +201,13 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 
 ## File Management Server Actions
 
-| Function                                           | File                          | Description                                                                                                                                                                       |
-| -------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createUploadUrl(bucket, fileName, mimeType, ...)` | `lib/storage/file-actions.ts` | Validates auth, MIME type, and size; sanitizes filename; creates signed upload URL via Supabase Storage; inserts unconfirmed `user_files` row. Returns `{ token, path, fileId }`. |
-| `confirmFileUpload(fileId, entityType, entityId)`  | `lib/storage/file-actions.ts` | Flips `is_confirmed` to true, sets entity_type and entity_id on the `user_files` row. Verifies ownership. Logs audit event.                                                       |
-| `deleteFile(fileId)`                               | `lib/storage/file-actions.ts` | Removes file from Storage API first, then deletes `user_files` row (order prevents orphaned S3 files). Verifies ownership. Logs audit event.                                      |
+All three actions delegate `user_files` mutations to SECURITY DEFINER RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`). RPC layer handles ownership enforcement and idempotency; audit logging stays in the server action layer via `logAudit()` (canonical Blueprint pattern). See `docs/architecture/technical-inventory/db-functions.md` (user_files domain section) for RPC specs.
+
+| Function                                           | File                          | Description                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createUploadUrl(bucket, fileName, mimeType, ...)` | `lib/storage/file-actions.ts` | Validates bucket, MIME type, and file size; sanitizes filename; creates signed upload URL via Supabase Storage; calls `create_user_file` RPC to insert unconfirmed `user_files` row. Returns `{ token, path, fileId }`.                                                                                                                      |
+| `confirmFileUpload(fileId, entityType, entityId)`  | `lib/storage/file-actions.ts` | Calls `confirm_user_file` RPC (ownership-checked, idempotent). Skips `logAudit` on idempotent re-confirms (`was_idempotent = true`) to prevent duplicate audit entries. Maps RPC error codes `40001` (conflict) and `P0002` (not found) to typed `ActionError` responses.                                                                   |
+| `deleteFile(fileId)`                               | `lib/storage/file-actions.ts` | Calls `soft_delete_user_file` RPC first (DB soft delete), then removes the Storage object using the bucket and path returned by the RPC. If Storage removal fails, logs the orphan via `logError` (severity: critical) and returns success — the DB row is already hidden and a janitor cron can retry. Logs audit event on every deletion. |
 
 ## Observability Utilities
 

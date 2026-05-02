@@ -1,8 +1,8 @@
 # AI Loop Safety Patterns
 
-Five patterns that prevent rubber-stamping, scope creep, and premature exits in iterative AI quality loops. Apply these when building any skill that runs multiple audit/fix/review passes.
+Nine patterns that prevent rubber-stamping, scope creep, premature exits, and token waste in iterative AI quality loops. Patterns 1-5 prevent quality failures. Patterns 6-8 (ADR-0073) prevent token waste via progressive depth and cheap defaults. Pattern 9 optimizes model selection at dispatch time.
 
-Extracted from research and implemented in `/iterate` and `/visual-qa-loop`.
+Extracted from research and implemented across `/iterate`, `/visual-qa-loop`, `/ui-ux-review-loop`, and `/full-review-loop`.
 
 ---
 
@@ -116,9 +116,77 @@ These 4 lines are the entire carry-forward. Re-read files fresh each iteration (
 
 ---
 
+## Pattern 6: Progressive Depth (ADR-0073)
+
+**Problem:** Starting every iteration at full depth (all viewports, all reviewers, full checklist) wastes tokens when most routes/sections are clean. The expensive pass produces diminishing returns on already-clean items.
+
+**Rule:** Iteration 1 is a triage pass at minimum depth. Escalate only where findings exist.
+
+- **Visual loops:** Desktop-only triage → add Mobile for clean routes → Tablet only in final pass. `--thorough` restores all viewports from iteration 1.
+- **Review loops:** Wave 1 uses quick prompt (P0/P1 only). Wave 2+ uses full checklist only on sections with findings from wave 1.
+- **Reviewer dispatch:** Iteration 2+ maps modified files to domains and dispatches only matching reviewers (not all). 4+ domains = full tier fallback.
+
+**Flag:** `--thorough` / `--deep` / `--full` to override and use max depth from iteration 1.
+
+---
+
+## Pattern 7: Conditional Reviewer Triggers
+
+**Problem:** Dispatching all conditional reviewers on every invocation wastes tokens. A performance-reviewer on a 5-line CSS change adds cost with zero value.
+
+**Rule:** Conditional reviewers have thresholds:
+
+- `performance-reviewer`: 50+ lines changed OR query/data-fetching patterns detected
+- `design-reviewer`: 5+ lines in UI-rendering .tsx with JSX (not logic-only .ts)
+- Domain-specific reviewers: only when modified files match their domain
+
+**Anti-pattern:** "if any .tsx changed" as a reviewer trigger (too broad).
+
+---
+
+## Pattern 8: Cheap Default, Flag for Thorough
+
+**Problem:** Skills designed for exhaustive review become the default path, consuming maximum tokens on every invocation including trivial checks.
+
+**Rule:** Every loop skill must have a cheap default mode and an opt-in thorough mode:
+
+| Cheap default | Thorough flag |
+|---|---|
+| `--max 3` iterations | `--max 5` or higher |
+| `--lite` (fewer reviewers, skip post-loop sync) | Full tier |
+| `--quick` deslop (diff-only) | Full file deslop |
+| Progressive depth (Pattern 6) | `--thorough` (all depths from iter 1) |
+| Cross-page analysis off | `--cross-page` |
+
+**Anti-pattern:** No `--max` on a loop skill. No `--lite` on a review coordinator.
+
+---
+
+## Pattern 9: Model-Aware Dispatch
+
+**Problem:** Dispatching all reviewers at their default model (often opus) for Light tier checks wastes tokens on pattern matching that sonnet handles equally well.
+
+**Rule:** Orchestrators choose model tier based on two factors:
+
+1. **Review tier:** Light tier forces sonnet for all dispatched reviewers. Standard and Full use agent defaults.
+2. **Check type (conditional):** mobile-reviewer uses sonnet for UI-only diffs, opus when auth/native modules are involved. code-reviewer `--lite` (checks 1-7 only) dispatched with sonnet in Light tier.
+
+**Iteration 2+ keeps agent default model.** Verification passes must also catch regressions introduced by fixes, which requires the same analytical depth as the initial review.
+
+**Implementation:** The Agent tool supports `model: "sonnet" | "opus" | "haiku"` at call site, overriding the agent definition. Each agent starts with clean context (no state carry-over between model tiers).
+
+**Anti-pattern:** Two-pass escalation (Sonnet triage then Opus deep on same files). Each agent re-reads all files from scratch, so prompt cost doubles. Only viable if triage filters >70% of files, which is unpredictable.
+
+**Anti-pattern:** Using haiku for any code review. Haiku lacks reasoning depth for even mechanical checks; it produces too many false positives because it cannot distinguish context (e.g., hardcoded color vs design token).
+
+---
+
 ## Reference implementations
 
 | Skill                                      | Patterns used                                                             |
 | ------------------------------------------ | ------------------------------------------------------------------------- |
-| `~/.claude/skills/iterate/SKILL.md`        | All 5 (Steps 0.4, 0.5, Adaptive Focus Rotation, Smart Re-reads, --verify) |
-| `~/.claude/skills/visual-qa-loop/SKILL.md` | Patterns 1, 2, 3, 4 + CWS (FIX/FLAG/PASS verdicts instead of --verify)    |
+| `~/.claude/skills/iterate/SKILL.md`        | 1-5 (scope pin, goal anchor, adaptive focus, smart re-reads, --verify) |
+| `~/.claude/skills/visual-qa-loop/SKILL.md` | 1-4, 6 (progressive depth: Desktop triage → Mobile → Tablet final pass) |
+| `~/.claude/skills/ui-ux-review-loop/SKILL.md` | 1-3, 6, 7, 8 (triage-first waves, --max, --cross-page opt-in) |
+| `~/.claude/commands/full-review-loop.md`   | 6, 7, 8, 9 (domain-mapped dispatch, conditional triggers, --lite, model-aware) |
+| `~/.claude/commands/full-review.md`        | 9 (mobile-reviewer conditional model override) |

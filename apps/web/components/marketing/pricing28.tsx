@@ -52,6 +52,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
             { icon: Check, text: "Full source code on GitHub" },
             { icon: ShieldCheck, text: "Auth & session management" },
             { icon: Key, text: "Row-level security (RLS)" },
+            // FILL_IN: Replace N with your user limit
             { icon: Users, text: "Up to N users" },
           ],
         },
@@ -66,6 +67,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
     },
     {
       title: "Pro",
+      // FILL_IN: Replace with your Pro tier price (e.g., "$29/mo")
       price: "\u2014",
       description: "For growing teams that need more",
       cta: "Get Pro",
@@ -121,7 +123,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
     <section className={cn("py-32", className)}>
       <div className="container">
         <div className="mx-auto max-w-3xl text-center">
-          <h2 className="mb-3 text-4xl font-semibold lg:text-5xl">Pricing</h2>
+          <h1 className="mb-3 text-4xl font-semibold lg:text-5xl">Pricing</h1>
           <p className="text-muted-foreground mb-4 lg:text-lg">
             Simple plans that scale with your team. Switch or cancel anytime.
           </p>
@@ -134,7 +136,7 @@ const Pricing28 = ({ className }: Pricing28Props) => {
               <div className="flex h-full flex-col justify-between gap-5">
                 <div>
                   <div className="mb-4 flex items-center justify-between">
-                    <h3 className="text-xl">{pkg.title}</h3>
+                    <h3 className="text-xl font-semibold">{pkg.title}</h3>
                     {pkg.isPopular && <Badge>Popular</Badge>}
                   </div>
                   <div className="mb-2 flex items-center gap-2">

@@ -39,10 +39,10 @@ export function BrandSettingsForm({ initialSettings }: BrandSettingsFormProps) {
 
     startTransition(async () => {
       const result = await updateBrandSettingsAction(settings);
-      if (result.success) {
-        toast.success("Brand settings saved");
+      if (result.error) {
+        toast.error(result.error.message);
       } else {
-        toast.error(result.error ?? "Failed to save brand settings");
+        toast.success("Brand settings saved");
       }
     });
   }, [appName, primaryColor, fontFamily, borderRadius, logoPath]);

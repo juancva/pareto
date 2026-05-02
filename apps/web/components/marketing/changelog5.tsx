@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight, Blocks } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -98,8 +99,8 @@ const Changelog5 = ({ className }: Changelog5Props) => {
 
     let observer: IntersectionObserver | null = new IntersectionObserver(observerCallback, {
       root: null,
-      rootMargin: "0px",
-      threshold: 0.5,
+      rootMargin: "-20% 0px -20% 0px",
+      threshold: 0.1,
     });
 
     sections.forEach((sectionId) => {
@@ -131,25 +132,27 @@ const Changelog5 = ({ className }: Changelog5Props) => {
               Changelog
             </span>
             <div>
-              <h2 className="text-4xl">
+              <h1 className="text-4xl font-semibold">
                 Latest features and enhancements <br />{" "}
-                <span className="text-muted-foreground">Pixiol</span>
-              </h2>
+                <span className="text-muted-foreground">Blueprint</span>
+              </h1>
               <div className="mt-10 flex flex-wrap items-center gap-4 text-sm">
-                <span className="text-muted-foreground group hover:text-foreground flex cursor-pointer items-center gap-1 underline transition-colors">
+                <button
+                  type="button"
+                  disabled
+                  className="text-muted-foreground flex cursor-not-allowed items-center gap-1 underline opacity-50"
+                >
                   Subscribe to updates
-                  <ArrowUpRight
-                    className="size-4 transition-all group-hover:rotate-45"
-                    aria-hidden
-                  />
-                </span>
-                <span className="text-muted-foreground group hover:text-foreground flex cursor-pointer items-center gap-1 underline transition-colors">
+                  <ArrowUpRight className="size-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  disabled
+                  className="text-muted-foreground flex cursor-not-allowed items-center gap-1 underline opacity-50"
+                >
                   Follow on Twitter
-                  <ArrowUpRight
-                    className="size-4 transition-all group-hover:rotate-45"
-                    aria-hidden
-                  />
-                </span>
+                  <ArrowUpRight className="size-4" aria-hidden />
+                </button>
               </div>
             </div>
           </div>
@@ -164,6 +167,7 @@ const Changelog5 = ({ className }: Changelog5Props) => {
                 <li key={changelog.title}>
                   <a
                     href={`#section-${idx + 1}`}
+                    aria-current={activeSection === `section-${idx + 1}` ? "location" : undefined}
                     className={cn(
                       "transition-colors duration-200",
                       activeSection === `section-${idx + 1}`
@@ -191,9 +195,11 @@ const Changelog5 = ({ className }: Changelog5Props) => {
                 className="scroll-m-20"
               >
                 {changelog.image && (
-                  <img
+                  <Image
                     src={changelog.image}
                     alt={changelog.title}
+                    width={800}
+                    height={450}
                     className="mb-8 aspect-video w-full object-cover"
                   />
                 )}

@@ -60,9 +60,22 @@ PostgREST applies RLS as a WHERE clause. When RLS blocks:
 
 This is by design in PostgreSQL — it's the same behavior as `UPDATE ... WHERE false`.
 
+## Null-Safe Error Access After RLS Check
+
+When logging the error after a `.select('id').single()` check, the `error` object may be `null` (RLS blocked the row, so `data` is null but `error` is also null). Use optional chaining:
+
+```ts
+// BAD: crashes if error is null (RLS blocked, no DB error)
+logError("storage.delete", error.message, { fileId });
+
+// GOOD: null-safe access
+logError("storage.delete", error?.message ?? "RLS blocked or row not found", { fileId });
+```
+
 ## Rules
 
 - Always append `.select('id').single()` to `.update()` and `.delete()` calls
-- Check BOTH `error` and `!data` — either can indicate failure
+- Check BOTH `error` and `!data` (either can indicate failure)
+- Use `error?.message` (not `error.message`) when logging after the check (error may be null when RLS blocks)
 - In RPC functions, use `FOUND` variable after DML to detect 0-row operations
 - See also: `rls-pragmatic` for policy design, `response-envelope` for error propagation

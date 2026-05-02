@@ -1,16 +1,15 @@
 "use client";
 
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import { cn } from "@blueprint/utils";
 import { createClient } from "@blueprint/db";
-import { handleAuthError } from "@blueprint/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
+import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { loginSchema, type LoginValues } from "@blueprint/validators";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { resolveRedirectByRole } from "@/lib/auth/redirect-by-role";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,6 +22,7 @@ import {
 } from "@/components/ui/form";
 import { PasswordInput } from "@/components/auth/password-input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AuthFormError } from "@/components/auth/auth-form-error";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { BLOCKING_REASONS, REASON_MESSAGES } from "@/lib/auth/login-reasons";
 
@@ -41,18 +41,29 @@ export function LoginForm({
   // Legacy fallback: remove after all callers migrate to "return-url"
   const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
   const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
+  const hasExplicitReturn = rawReturn !== null;
 
   const reason = searchParams.get("reason");
   const reasonData = reason ? (REASON_MESSAGES[reason] ?? null) : null;
   const isBlocking = reason ? BLOCKING_REASONS.has(reason) : false;
 
-  const form = useForm<LoginValues>({
-    resolver: zodResolver(loginSchema),
+  const { form, isSubmitting, submit } = useAuthForm<LoginValues>({
+    schema: loginSchema,
     defaultValues: {
       email: searchParams.get("email") ?? "",
       password: "",
     },
-    mode: "onChange",
+    onSubmit: async ({ email, password }) => {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      logAuthEvent("login").catch(() => {});
+
+      const destination = hasExplicitReturn
+        ? returnUrl
+        : await resolveRedirectByRole(supabase, returnUrl);
+      router.push(destination);
+    },
   });
 
   const emailTrimmed = form.watch("email").trim();
@@ -71,21 +82,6 @@ export function LoginForm({
     const q = params.toString();
     return `/forgot-password${q ? `?${q}` : ""}`;
   })();
-
-  const onSubmit = async (values: LoginValues) => {
-    const supabase = createClient();
-    try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: values.email,
-        password: values.password,
-      });
-      if (error) throw error;
-      logAuthEvent("login").catch(() => {});
-      router.push(returnUrl);
-    } catch (err: unknown) {
-      form.setError("root", { message: handleAuthError(err) });
-    }
-  };
 
   // Blocking reasons: show a dedicated state screen instead of the login form.
   if (isBlocking && reasonData) {
@@ -117,7 +113,7 @@ export function LoginForm({
         </p>
       </div>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+        <form onSubmit={submit}>
           <div className="flex flex-col gap-6">
             <FormField
               control={form.control}
@@ -126,13 +122,7 @@ export function LoginForm({
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input
-                      type="email"
-                      placeholder="m@example.com"
-                      autoFocus
-                      autoComplete="email"
-                      {...field}
-                    />
+                    <Input type="email" autoFocus autoComplete="email" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -159,18 +149,9 @@ export function LoginForm({
                 </FormItem>
               )}
             />
-            {form.formState.errors.root && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-              </Alert>
-            )}
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={form.formState.isSubmitting || !form.formState.isValid}
-            >
-              {form.formState.isSubmitting ? "Logging in..." : "Login"}
+            <AuthFormError form={form} />
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? "Logging in..." : "Login"}
             </Button>
           </div>
           <div className="mt-4 text-center text-sm">

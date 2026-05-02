@@ -74,7 +74,11 @@ export function NotificationsTab() {
                   <p className="text-sm font-medium">{notification.title}</p>
                   <p className="text-muted-foreground text-sm">{notification.description}</p>
                 </div>
-                <Switch defaultChecked={notification.enabled} />
+                <Switch
+                  defaultChecked={notification.enabled}
+                  disabled
+                  aria-label={`Toggle ${notification.title}`}
+                />
               </div>
             ))}
           </div>

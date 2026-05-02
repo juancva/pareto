@@ -47,8 +47,8 @@ function useUpsertAppSetting() {
   return useMutation({
     mutationFn: async (params: UpsertAppSettingParams) => {
       const result = await upsertAppSettingAction(params);
-      if (!result.success) {
-        throw new Error(result.error ?? "Failed to save setting");
+      if (result.error) {
+        throw new Error(result.error.message);
       }
       return result;
     },

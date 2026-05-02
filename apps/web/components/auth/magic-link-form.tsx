@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod/v4";
-import { AlertCircle, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { cn } from "@blueprint/utils";
 import { createClient } from "@blueprint/db";
 import { handleAuthError } from "@blueprint/db/errors";
+import { env } from "@/lib/env";
 import { logAuthEvent } from "@/lib/auth/server-actions";
+import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { emailSchema } from "@blueprint/validators";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AuthFormError } from "@/components/auth/auth-form-error";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -34,23 +34,22 @@ interface MagicLinkFormProps extends React.ComponentPropsWithoutRef<"div"> {
   onSwitchToPassword: () => void;
 }
 
+// Sends a magic link OTP. Uses /confirm (OTP token flow), NOT /callback (OAuth PKCE).
+function sendMagicLink(email: string) {
+  const supabase = createClient();
+  return supabase.auth.signInWithOtp({
+    email,
+    options: {
+      emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/confirm`,
+      shouldCreateUser: false,
+    },
+  });
+}
+
 export function MagicLinkForm({ className, onSwitchToPassword, ...props }: MagicLinkFormProps) {
   const [sentToEmail, setSentToEmail] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isResending, setIsResending] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
-  // Sends a magic link OTP. Uses /confirm (OTP token flow), NOT /callback (OAuth PKCE).
-  const sendMagicLink = async (email: string) => {
-    const supabase = createClient();
-    return supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: `${window.location.origin}/confirm`,
-        shouldCreateUser: false,
-      },
-    });
-  };
 
   // Decrement cooldown once per second using setTimeout (idiomatic React pattern).
   useEffect(() => {
@@ -59,40 +58,40 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
     return () => clearTimeout(id);
   }, [resendCooldown]);
 
-  const form = useForm<MagicLinkValues>({
-    resolver: zodResolver(magicLinkSchema),
+  const { form, isSubmitting, submit } = useAuthForm<MagicLinkValues>({
+    schema: magicLinkSchema,
     defaultValues: { email: "" },
-    mode: "onChange",
-  });
+    onSubmit: async ({ email }, formInstance) => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        formInstance.setError("root", {
+          message: "You appear to be offline. Connect to the internet and try again.",
+        });
+        return;
+      }
 
-  const onSubmit = async (values: MagicLinkValues) => {
-    setSubmitError(null);
-
-    try {
-      const { error } = await sendMagicLink(values.email);
       // Swallow user-not-found and all other non-rate-limit errors (shouldCreateUser: false)
       // to prevent account enumeration. Always transition to "Check your inbox" so the
       // UI never reveals whether an account exists.
-      // Rate limit (429) is surfaced because the user needs to wait before retrying.
-      if (error && error.status === 429) {
-        setSubmitError(handleAuthError(error));
-        return;
+      // Rate limit (429) is surfaced (rethrown) so the hook maps it via handleAuthError.
+      try {
+        const { error } = await sendMagicLink(email);
+        if (error && error.status === 429) throw error;
+      } catch (err) {
+        const status = (err as { status?: number } | null)?.status;
+        if (status === 429) throw err;
+        // Swallow SDK-level errors (network failure, PKCE crypto unavailable, etc.).
+        // The email may or may not have been sent; the user should check their inbox anyway.
       }
-    } catch {
-      // SDK-level errors (network failure, PKCE crypto unavailable, etc.).
-      // Still transition to "Check your inbox" — we cannot tell the user whether the
-      // email was sent without leaking account existence. The email may or may not
-      // have been sent; the user should check their inbox anyway.
-    }
 
-    logAuthEvent("magic_link_request").catch(() => {});
-    setSentToEmail(values.email);
-    setResendCooldown(RESEND_COOLDOWN_SECONDS);
-  };
+      logAuthEvent("magic_link_request").catch(() => {});
+      setSentToEmail(email);
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
+    },
+  });
 
   const handleResend = async () => {
     if (resendCooldown > 0 || !sentToEmail || isResending) return;
-    setSubmitError(null);
+    form.clearErrors("root");
     setIsResending(true);
 
     try {
@@ -100,7 +99,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
       if (error && error.status === 429) throw error;
       setResendCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err: unknown) {
-      setSubmitError(handleAuthError(err));
+      form.setError("root", { message: handleAuthError(err) });
     } finally {
       setIsResending(false);
     }
@@ -127,12 +126,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
           </p>
         </div>
 
-        {submitError && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" aria-hidden="true" />
-            <AlertDescription>{submitError}</AlertDescription>
-          </Alert>
-        )}
+        <AuthFormError form={form} />
 
         <div className="flex flex-col gap-3">
           <Button
@@ -171,7 +165,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
       </div>
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+        <form onSubmit={submit}>
           <div className="flex flex-col gap-6">
             <FormField
               control={form.control}
@@ -180,32 +174,17 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input
-                      type="email"
-                      placeholder="m@example.com"
-                      autoFocus
-                      autoComplete="email"
-                      {...field}
-                    />
+                    <Input type="email" autoFocus autoComplete="email" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            {submitError && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" aria-hidden="true" />
-                <AlertDescription>{submitError}</AlertDescription>
-              </Alert>
-            )}
+            <AuthFormError form={form} />
 
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={form.formState.isSubmitting || !form.formState.isValid}
-            >
-              {form.formState.isSubmitting ? "Sending..." : "Send magic link"}
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? "Sending..." : "Send magic link"}
             </Button>
           </div>
 

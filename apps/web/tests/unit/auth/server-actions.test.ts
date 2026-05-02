@@ -47,6 +47,10 @@ function makeHeaders(overrides: Record<string, string> = {}) {
 describe("recordConsent", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: "user-123" } },
+      error: null,
+    });
     mockHeaders.mockResolvedValue(
       makeHeaders({
         "x-forwarded-for": "203.0.113.42",
@@ -56,9 +60,9 @@ describe("recordConsent", () => {
     mockRpc.mockResolvedValue({ error: null });
   });
 
-  it("returns success:true when RPC succeeds", async () => {
+  it("returns ActionSuccess when RPC succeeds", async () => {
     const result = await recordConsent("terms_of_service", "v2.0");
-    expect(result).toEqual({ success: true });
+    expect(result).toEqual({ data: null, error: null });
   });
 
   it("calls the record_consent RPC with correct params", async () => {
@@ -102,38 +106,38 @@ describe("recordConsent", () => {
     );
   });
 
-  it("passes null for ip_address when no IP headers are present", async () => {
+  it("passes undefined for ip_address when no IP headers are present", async () => {
     mockHeaders.mockResolvedValue(makeHeaders({}));
 
     await recordConsent("terms_of_service", "v2.0");
 
     expect(mockRpc).toHaveBeenCalledWith(
       "record_consent",
-      expect.objectContaining({ p_ip_address: null }),
+      expect.objectContaining({ p_ip_address: undefined }),
     );
   });
 
-  it("returns success:false and logs when RPC returns an error", async () => {
+  it("returns ActionError when RPC returns an error (mapped by withAction)", async () => {
     mockRpc.mockResolvedValue({ error: { message: "RLS policy violation" } });
 
     const result = await recordConsent("terms_of_service", "v2.0");
 
-    expect(result.success).toBe(false);
-    expect(result.error).toBe("Failed to record consent");
+    expect(result.error).not.toBeNull();
+    expect(result.error?.code).toBe("unexpected");
     expect(mockLogError).toHaveBeenCalledWith(
-      "recordConsent",
+      "action.auth.record_consent",
       "RLS policy violation",
-      expect.anything(),
+      undefined,
     );
   });
 
-  it("returns success:false when an exception is thrown (network error, etc.)", async () => {
+  it("returns ActionError when an exception is thrown (network error, etc.)", async () => {
     mockRpc.mockRejectedValue(new Error("Network timeout"));
 
     const result = await recordConsent("terms_of_service", "v2.0");
 
-    expect(result.success).toBe(false);
-    expect(result.error).toBe("An unexpected error occurred");
+    expect(result.error).not.toBeNull();
+    expect(result.error?.code).toBe("unexpected");
     expect(mockLogError).toHaveBeenCalled();
   });
 

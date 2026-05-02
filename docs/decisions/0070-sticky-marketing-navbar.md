@@ -1,6 +1,6 @@
 ---
 ID: ADR-0070
-TITLE: Sticky Marketing Navbar with Permanent Border
+TITLE: Sticky Marketing Navbar with On-Scroll Border
 AI_CONTEXT: Load when implementing or modifying the marketing navbar, or deciding between sticky vs static positioning for top navigation
 DEPENDENCIES: []
 ---
@@ -16,16 +16,17 @@ The Blueprint marketing navbar (`Navbar2`, exported as `Navbar`) was static-posi
 
 ## Considered Options
 
-- **Sticky with permanent border** — `sticky top-0 z-50 bg-background/95 backdrop-blur-sm border-b border-border/40` on the `<section>` root. Zero JS, always visible.
-- **Sticky with JS-triggered border on scroll** — Add `border-b` class via a `scroll` event listener or `useScrollPosition()` hook, so the border only appears after scrolling past the fold.
+- **Sticky with on-scroll border (chosen)** — `sticky top-0 z-50 bg-background/95 backdrop-blur-sm` base classes plus `border-b border-border/40` conditionally applied via a `useScrolled()` hook. Border appears only when the user scrolls past 10px.
+- **Sticky with permanent border** — Same classes but border always visible. Simpler (no JS) but adds visual noise at the top of the page where no separation is needed.
 - **Static (status quo)** — Navbar scrolls with the page.
 
 ## Decision Outcome
 
-**Chosen:** Sticky with permanent border — matching the pattern used by Vercel, shadcn/ui docs, and other modern SaaS products. The `border-border/40` token (40% opacity) is subtle enough that it does not look heavy at the top of the page, and the implementation requires zero JavaScript. The JS-triggered approach adds complexity (a hook, a scroll listener, hydration timing) for negligible visual gain.
+**Chosen:** Sticky with on-scroll border — matching the pattern used by Linear, Stripe, and Notion. The border serves a functional purpose (separating nav from content sliding underneath), so it only appears when that content exists. The `useScrolled()` hook (`lib/hooks/use-scrolled.ts`) uses a passive scroll listener, syncs on mount for scroll restoration, and is reusable across the project. The overhead is minimal (one boolean state, one event listener).
 
 ### Consequences
 
 - All marketing pages (`/`, `/features`, `/pricing`, `/docs`, `/changelog`, `/support`, `/legal/*`) get sticky nav via the single shared `Navbar2` component.
 - `border-border/40` respects the semantic token system and dark mode automatically.
 - No per-page or per-layout changes needed; one edit to `navbar2.tsx:80` covers the entire marketing surface.
+- `useScrolled()` hook (`lib/hooks/use-scrolled.ts`) is reusable for any scroll-dependent UI behavior (sidebar, floating CTAs, back-to-top buttons).

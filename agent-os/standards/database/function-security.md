@@ -115,11 +115,35 @@ CREATE OR REPLACE FUNCTION upsert_setting(p_key text, p_value jsonb, p_desc text
 
 When fixing a function in a later migration: always match the original parameter list, or `DROP FUNCTION IF EXISTS` with the old signature first.
 
+## REVOKE from PUBLIC — Critical Gotcha
+
+`REVOKE EXECUTE FROM authenticated` alone is insufficient. Named roles (`anon`, `authenticated`) **inherit** any grant given to `PUBLIC`. If `PUBLIC` retains `EXECUTE`, the revoke from named roles has no effect.
+
+```sql
+-- BAD: PUBLIC grant remains active; anon + authenticated still inherit EXECUTE
+REVOKE EXECUTE ON FUNCTION public.log_event() FROM authenticated;
+GRANT EXECUTE ON FUNCTION public.log_event() TO service_role;
+
+-- GOOD: revoke from PUBLIC first, then name the target role explicitly
+REVOKE ALL ON FUNCTION public.log_event() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.log_event() TO service_role;
+```
+
+Verify after running: check `proacl` in `pg_proc` to confirm no `=X` (PUBLIC) entry remains:
+
+```sql
+SELECT proname, proacl FROM pg_proc WHERE proname = 'log_event';
+-- proacl should show only: {postgres=X/postgres, service_role=X/postgres}
+-- NOT: {=X/postgres, ...}  ← this means PUBLIC still has EXECUTE
+```
+
+This pattern is critical for SECURITY DEFINER functions that write to audit/log tables, as `authenticated` users calling them directly enables audit log tampering.
+
 ## Rules
 
 - Every function MUST include `SET search_path` -- no exceptions
-- SECURITY DEFINER functions: always `REVOKE ALL ... FROM PUBLIC` + `GRANT EXECUTE` to specific roles
+- SECURITY DEFINER functions: always `REVOKE ALL ... FROM PUBLIC, anon, authenticated` + `GRANT EXECUTE` to specific roles. Never `REVOKE FROM authenticated` alone.
 - SECURITY DEFINER functions: always `pg_temp` first in `search_path`
 - Prefer SECURITY INVOKER unless the function needs to bypass RLS or access restricted schemas
 - When reviewing existing functions missing `search_path`, flag as `[improvement: critical]`
-- Cross-references: `supabase/rpc-first` (function design), `database/naming-data-model` (function naming)
+- Cross-references: `supabase/rpc-first` (function design), `database/naming-data-model` (function naming), `supabase/audit-log-rpc` (logging function grants)

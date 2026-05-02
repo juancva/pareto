@@ -1,4 +1,4 @@
-import { createClient } from "@blueprint/db";
+import { createClient } from "@/lib/supabase/client";
 
 /** Best-effort logout. Swallows errors so callers always proceed to redirect. */
 export async function performLogout(): Promise<void> {

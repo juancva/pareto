@@ -23,8 +23,6 @@ import type { AppRole } from "@blueprint/types/auth";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 
-const mainItems = [{ title: "Dashboard", url: PORTAL_ROUTES.dashboard, icon: HomeIcon }];
-
 const adminItems = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
   { title: "Audit logs", url: ADMIN_ROUTES.auditLogs, icon: ScrollTextIcon },
@@ -40,6 +38,7 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
   const pathname = usePathname();
   const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   const showAdminSection = appRole === "admin" && isOnAdmin;
+  const dashboardUrl = isOnAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
   const { setOpenMobile } = useSidebar();
 
   const closeMobileSidebar = React.useCallback(() => {
@@ -65,16 +64,14 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
           <SidebarGroupLabel>Main</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {mainItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={pathname === item.url} tooltip={item.title}>
-                    <Link href={item.url} onClick={closeMobileSidebar}>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={pathname === dashboardUrl} tooltip="Dashboard">
+                  <Link href={dashboardUrl} onClick={closeMobileSidebar}>
+                    <HomeIcon />
+                    <span>Dashboard</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

@@ -10,11 +10,112 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Fixed
+
+- **Test drift swept (4 files, 9 pre-existing failures resolved):** `pagination-pages.test.ts` (assertions updated to current `getOffsetPaginationItems` output that anchors first+last+ellipsis), `admin-ui.test.ts` (audit-log column count 4 → 5 after column added), `avatars.test.ts` (jsdom File mock now provides `slice().arrayBuffer()` chain for magic-byte validation), `use-admin-users.test.ts` (mock now covers `@/lib/supabase/client` and the `supabase.channel()` realtime subscription). `pnpm test:pr` now 363/363 green.
+- **Optimistic concurrency hardening — Wave 2 closing review (`ac72388`):** `upsert_legal_page` RPC updated with `SELECT … FOR UPDATE` row lock, tighter `SET search_path = ''`, and RAISE DETAIL including `current_updated_at=<iso>` so the hook can surface the remote timestamp. `LegalPageEditor` `useEffect` re-syncs `expectedUpdatedAt` from external prop (guarded by `document.activeElement` to avoid clearing active input). `instanceof LegalPageConflictError` replaces `.code === "conflict"` checks. `GRANT EXECUTE` to `authenticated` (replaces `GRANT ALL`).
+
+### Changed
+
+- **`LegalPageConflictError` constructor signature:** `(currentUpdatedAt: string | null = null, message?: string)` — `currentUpdatedAt` is now the first parameter (parsed from Postgres DETAIL via `parseConflictDetail`). Callers that pass only a message must update call sites.
+- **`useLegalPages` stale time:** Changed from `CACHE_TIERS.STABLE` to `CACHE_TIERS.STANDARD` (60s) — keeps a Realtime failsafe so a missed broadcast still refreshes within 60s.
+
+### Security
+
+- **`with-action` 40001 mapping tightened (`ac72388`):** ERRCODE `40001` now maps to `"conflict"` only when the error message also includes `"concurrent_modification"`. Prevents real Postgres serialization-isolation failures from being silently swallowed as UI conflict prompts.
+- **`GRANT EXECUTE` over `GRANT ALL` on `upsert_legal_page`:** Narrows privilege granted to `authenticated` role on the legal page RPC.
+- **Tighter `search_path` on `upsert_legal_page`:** Migrated to `SET search_path = ''` with fully-qualified schema references.
+- **`send-email` runtime type validation (`ac72388`):** `to` and `template` fields are now validated with `typeof` + `length` checks before any processing; returns 400 on invalid input.
+
+### Added
+
+- **`LegalPageMissingState` empty-state component:** Inline component in `admin-settings-tabs.tsx`. Renders when a legal page record (terms or privacy) does not yet exist. Inner `TabsList` gains `aria-label="Legal pages"`; `PermissionBadge` icons marked `aria-hidden`.
+- **Visual QA baselines for admin settings and general views:** PNG screenshots committed at `docs/qa/baselines/legal/{mobile,tablet,desktop}.png` and `docs/qa/baselines/general/{mobile,tablet,desktop}.png` for regression comparison.
+
+### Refactor
+
+- **Shared envelope helper for Edge Function response contract (C8, `01f7f10` + `266c1a4`):** Extracted `envelopeOk<T>` and `envelopeError` into `supabase/functions/_shared/envelope.ts`, making the `{ data, error }` contract an enforced SSoT across all Edge Functions. `send-email` and `send-push` migrated from local `jsonResponse`/`jsonOk`/`jsonError` helpers to the shared module. `envelopeError` type guard tightened with `typeof` check for stricter inference. Exports `Envelope<T>`, `EnvelopeSuccess<T>`, `EnvelopeFailure`, `EnvelopeError` types. Cross-ref: `agent-os/standards/supabase/response-envelope.md`.
+
+### Security (Wave 2 closeout — verify-only)
+
+- **C6 verify: `forgot-password` redirect is not user-controllable.** `validateRedirectUrl` is not needed in the forgot-password flow because `redirectTo` is hardcoded as `${SITE_URL}/update-password` — no user input involved. Closed by Wave 1F design. No code change required.
+- **C7 verify: `nav-user.tsx` portal/admin link conditions are correct (`650fcf8`).** `showPortalLink` renders on `/admin/*` routes for admins; `showAdminLink` renders on `/portal/*` routes for admins. Both conditions were already correct. No code change required.
+
+### Added
+
+- **Optimistic concurrency guard for legal page editor (Wave 2D):** `upsert_legal_page` extended with optional 5th parameter `p_expected_updated_at timestamptz DEFAULT NULL`. When provided, the RPC compares it against the row's current `updated_at` and raises ERRCODE `40001` (serialization_failure) if they differ, preventing last-write-wins races between concurrent admin sessions. `useUpsertLegalPage` now returns `LegalPageRaw` so callers receive the fresh `updated_at`; ERRCODE `40001` is intercepted before `toAppError` and rethrown as `LegalPageConflictError` (exported, code `"conflict"`). `LegalPageEditor` tracks a `expectedUpdatedAt` baseline state, uses a `savingRef` (useRef) double-submit guard (S13), advances the baseline on each successful save, and opens an AlertDialog conflict-resolution flow on `LegalPageConflictError`. `withAction` maps ERRCODE `40001` to `actionFail("conflict", ...)`. `admin-settings-tabs.tsx` `onSave` closures return `{ updatedAt: raw.updated_at }` to feed the baseline. Migration: `supabase/migrations/20260502042614_legal_page_optimistic_concurrency.sql`. 8 new P1 unit tests (4 hook + 4 component).
+
+### Added
+
+- **3 user_files RPCs — `create_user_file`, `confirm_user_file`, `soft_delete_user_file` (`b867040`):** SECURITY DEFINER functions that encapsulate all `user_files` mutations. `create_user_file` inserts an unconfirmed tracking row and returns `{file_id}`. `confirm_user_file` links the file to an entity; idempotent (re-confirming same entity returns `was_idempotent: true`, skipping re-audit). `soft_delete_user_file` soft-deletes and returns `{bucket, storage_path}` for caller-managed Storage cleanup. All three: ADR-0034 `search_path`, `REVOKE` from `anon`/`PUBLIC`, `GRANT EXECUTE` to `authenticated` only. Audit logging stays in the server action layer (canonical Blueprint pattern). Migration: `supabase/migrations/20260502030938_user_files_rpcs.sql`. Plan: `~/.claude/plans/pero-planea-primero-dreamy-nest.md` Wave 2A. Resolves audit finding C1.
+
+### Refactor
+
+- **`file-actions.ts` migrated to RPC layer (`5289120`):** Replaced 5 direct `supabase.from("user_files")` calls with `supabase.rpc("create_user_file")`, `supabase.rpc("confirm_user_file")`, and `supabase.rpc("soft_delete_user_file")`. DB soft delete now precedes Storage removal in `deleteFile` (C2 fix: orphan-storage is recoverable via janitor; orphan-row visible to the user is not). `confirmFileUpload` skips `logAudit` on `was_idempotent = true` to prevent duplicate audit entries (C3 fix). Typed error-code mapping for RPC ERRCODE `40001` (conflict) and `P0002` (not found). Plan: Wave 2B. Resolves audit findings C2 and C3.
+
+### Refactor (Wave 1)
+
+- **Server actions DRY infrastructure (`7c4994e`):** introduced `withAction` wrapper (`lib/actions/with-action.ts`), non-redirecting auth guards (`lib/auth/action-guards.ts`), unified discriminated `ActionResult<T>` with `ActionErrorCode` union, and `actionFail`/`actionOk` helpers. Migrated 4 server actions (`app-settings`, `brand-settings`, `onboarding`, `recordConsent`) to the new wrapper, removing ~80 lines of repeated try/catch + admin-check + revalidate boilerplate. Updated callers in `use-app-settings`, `brand-settings-form`, `onboarding-flow`, `sign-up-form` to the new shape (`result.error === null` instead of `result.success`). Tests: 27 new in `tests/unit/actions/with-action.test.ts`, `tests/unit/auth/action-guards.test.ts`, `tests/unit/auth/use-auth-form.test.tsx`. Plan: `~/.claude/plans/pero-planea-primero-dreamy-nest.md` Wave 1A-1E.
+- **Auth-form submit pipeline extracted and adopted (`7c4994e`, `ae3f272`):** new `useAuthForm<T>` hook (`lib/auth/use-auth-form.ts`) and `<AuthFormError>` component (`components/auth/auth-form-error.tsx`) encapsulate the shared `useForm + zodResolver + onTouched + try/catch + setError("root")` pattern. All 5 auth forms (login, sign-up, forgot-password, update-password, magic-link) migrated to consume them; the hook forces `mode: "onTouched"` (ADR-0075) so every form gets consistent inline-validation behavior. Side effect: `forgot-password-form` now inherits `onTouched` (previously had no mode declared), resolving C6 from the dev->main audit. Plan: Wave 1E + Wave 1F.
+
+### Security
+
+- **Anon grants revoked from 14 privileged RPCs (`20260412211135`):** `log_event`, `log_audit_event`, `log_analytics_event`, `log_integration_event`, `log_email` — anon removed, `authenticated` added (logging DoS vector closed). `deactivate_user`, `reactivate_user`, `update_user_app_role`, `get_admin_users`, `get_admin_audit_logs`, `upsert_legal_page`, `bulk_insert_notifications`, `complete_onboarding`, `update_brand_settings` — anon removed; `authenticated` + `service_role` remain. Eliminates fake audit trail risk and privilege escalation surface in the forkable template.
+- **Auth guards on server actions (`app-settings.ts`, `brand-settings.ts`, `onboarding.ts`):** Each Server Action now calls `supabase.auth.getUser()` and short-circuits with `{ success: false, error: "Authentication required." }` when no session exists. Defense-in-depth: the RPCs already enforce auth, but Server Actions reachable via POST must also check at the application layer.
+- **search_path hardening on 10 SECURITY DEFINER functions (`20260412204401`):** `bulk_insert_notifications`, `delete_stale_push_tokens`, `get_my_notifications`, `get_push_tokens_for_users`, `get_unread_notification_count`, `mark_all_notifications_read`, `mark_notification_read`, `register_push_token`, `get_alert_email`, and `get_legal_page` upgraded from `SET search_path = pg_temp, pg_catalog, public` to `SET search_path = ''` (empty — eliminates public schema from function lookup path entirely). All internal object references audited to use explicit schema qualification.
+- **RPC-first enforcement across proxy.ts, auth forms, and server actions:** All remaining direct `supabase.from()` calls in `apps/web/lib/supabase/proxy.ts`, legal page routes, and server actions replaced with typed RPC wrappers (`get_brand_settings`, `get_my_profile`, `complete_onboarding`, `update_brand_settings`, `get_legal_page`). Prevents bypassing RLS-enforced RPC layer.
+- **Edge invoker `edge.ts` hardcoded service-role fallback removed:** `apps/web/lib/supabase/edge.ts` previously fell back to `SERVICE_ROLE_KEY` when no auth header was present — anonymous callers could silently invoke Edge Functions with elevated privileges. Removed the fallback; unauthenticated invocations now fail explicitly.
+- **Auth guard on `invokeEdgeFunction` and `recordConsent` (`edge.ts`, `server-actions.ts`):** Both functions now call `supabase.auth.getUser()` and reject unauthenticated callers early with an explicit error before any privileged operation runs. `invokeEdgeFunction` previously had no session check despite invoking Edge Functions on the caller's behalf. `recordConsent` in `server-actions.ts` joins `app-settings.ts`, `brand-settings.ts`, and `onboarding.ts` as the fourth Server Action with this defense-in-depth guard.
+- **Error sanitization in `invokeEdgeFunction` (`edge.ts`):** Edge Function error-only responses (responses with `error` key but no `data` key) now log the raw error message server-side and return a generic user-facing message. Previously raw backend errors could leak to callers.
+- **Null-safe error access in `file-actions.ts` delete flow:** `dbError.message` replaced with `dbError?.message ?? "RLS blocked or row not found"` to prevent null dereference when RLS silently blocks a delete operation (error is null but data is also null).
+
+### Added
+
+- **Adopt Base UI as default primitive for new projects (ADR-0076):** `docs/decisions/0076-intent-migrate-base-ui.md` records the intent to migrate to Base UI (base-vega preset) for all greenfield projects. ADR-0036 superseded. New cross-project standard `agent-os/standards/frontend/design-system-primitive.md` documents the selection criteria and migration path. `docs/product/roadmap-ideas.md` updated with Base UI Migration entry under new "Infrastructure / Tech Migrations" section.
+- **Role-based post-login redirect in `login-form.tsx`:** After successful authentication, admin users (`app_role === "admin"`) are redirected to `/admin/users` instead of the default authenticated route. Standard users continue to `DEFAULT_AUTHENTICATED_ROUTE` (`/portal/dashboard`). Resolved via `get_my_profile` RPC call after sign-in; fallback to default route on RPC error.
+- **`ActionResult<T>` shared type SSoT (`lib/actions/types.ts`):** Common `{ data: T | null; error: string | null }` interface extracted from three Server Actions (`brand-settings.ts`, `app-settings.ts`, `onboarding.ts`) that previously each defined a local copy. Prevents interface drift across action files.
+
+### Fixed
+
+- **A11y: `OnboardingFlow` dialog accessible title (`VisuallyHidden` + `DialogTitle`):** Radix `Dialog` requires every dialog to have an accessible title or Radix throws a console warning and screen readers lack context. `OnboardingFlow` now wraps `DialogTitle` in `VisuallyHidden` ("Onboarding setup") satisfying the a11y requirement without a visible heading.
+- **A11y: `NotificationBell` touch target (`min-h-11 min-w-11`):** Icon-only button was below the WCAG 2.5.8 44×44px minimum. Added `min-h-11 min-w-11` classes per the touch-target-minimum standard.
+- **Marketing: `feature250` motion-dom lazy-loaded via dynamic import:** `apps/web/app/(marketing)/features/page.tsx` now imports `Feature250` with `next/dynamic({ ssr: false })` so the Framer Motion animation payload is excluded from the SSR bundle. Reduces server HTML size on the `/features` route; motion loads only in the browser where it is needed.
+- **Marketing: JSON-LD `WebPage` schema on legal pages:** `/legal/privacy` and `/legal/terms` now emit an inline `<script type="application/ld+json">` block with `@type: WebPage` metadata. Improves AEO citation potential for AI search engines (ChatGPT, Perplexity, Claude).
+- **Marketing: `feature158` contrast fix and padding normalization:** Text contrast on the differentiators section raised to meet WCAG AA minimum; padding tokens normalized to design scale equivalents.
+- **Marketing: FILL_IN comments added to `pricing28.tsx`:** Pricing tier values (plan names, prices, feature lists) are annotated with `// FILL_IN: <description>` comments so fork owners know exactly which values to replace. Prevents accidental shipping of Blueprint placeholder pricing.
+- **Logout menu item styling normalized (`NavUserMenu` + `NavUser`):** Destructive logout action now uses consistent `text-destructive` + `focus:text-destructive` token across both the marketing navbar dropdown and the sidebar footer dropdown. Previously one component used a raw color class.
+- **`use-minimal-tiptap.ts`: unused parameter cleanup:** Removed unused `setEditorInstance` parameter from the hook signature. No runtime behavior change; eliminates a TypeScript lint warning in the rich text editor hook.
+- **`packages/db/src/client.native.ts`: SecureStore log sanitization:** Debug log in the Expo SecureStore adapter no longer prints raw storage values; only keys are logged. Prevents accidental token leakage in development console output.
+- **Marketing components: semantic tokens replace hardcoded colors (9 files):** `components/marketing/*.tsx` — `text-gray-*`, `bg-white`, `text-black` and similar palette literals replaced with semantic tokens (`text-foreground`, `text-muted-foreground`, `bg-background`, `bg-muted`). Affects `changelog5`, `cta11`, `feature108`, `feature158`, `feature190`, `feature250`, `footer7`, `hero10`, `navbar2` (and others). Dark mode correctness restored on all marketing pages.
+- **Marketing components: heading hierarchy corrected (H2 not H1 in section components):** Several shadcnblocks section components used `<h1>` inside page-level section blocks where an `<h2>` is correct (only one `<h1>` per page, at the hero). Fixed across impacted marketing components.
+- **A11y: `changelog5` disabled pagination uses `<button disabled>` instead of `<a aria-disabled>`:** `aria-disabled` on native `<a>` does not prevent activation (click/Enter still fires). Replaced with semantic `<button type="button" disabled>`.
+- **A11y: `help4` success banner has `role="alert" aria-live="polite"`:** WCAG 4.1.3 requires dynamic status messages to be announced to screen readers. The "message sent" banner now has proper live region attributes.
+- **`faq10` stable Accordion keys:** FAQ items now use stable `id` fields as React keys and Accordion values instead of array index. Prevents unnecessary remounts on data changes.
+- **`logout-button` error resilience:** `performLogout()` wrapped in try/finally to ensure `setIsLoading(false)` runs even if the logout or navigation throws.
+- **`magic-link-form` fallback for missing `NEXT_PUBLIC_SITE_URL`:** OTP redirect URL now falls back to `window.location.origin` when the env var is not set, preventing broken magic links in development.
+- **Legal pages JSON-LD `url` field:** Privacy and Terms pages now include the `url` property in their WebPage JSON-LD schema, improving AEO structured data completeness.
+- **`use-legal-pages` mutation: removed misleading empty `onError` callback:** The empty callback suppressed React Query's default error handling without providing an alternative. Removed to restore correct behavior.
+- **Marketing components: arbitrary Tailwind values replaced with scale equivalents:** `text-[14px]` → `text-sm`, `gap-[12px]` → `gap-3`, etc. Improves design token consistency and reduces bundle specificity weight.
+- **`use-admin-users.ts` (web): `placeholderData` added to prevent SearchInput focus loss:** React Query without `placeholderData` causes a brief unmount/remount of the table on filter change, resetting DOM focus and clearing the active `SearchInput`. Added `placeholderData: (prev) => prev` to maintain stale data during refetch. Matching fix already applied to the mobile hook.
+- **Duplicate `packages/hooks/src/use-admin-users.ts` removed:** This hook belonged at the app layer (web-only, uses `next/navigation`) per ADR-0052 (no web-specific imports in shared packages). The canonical version lives at `apps/web/lib/hooks/use-admin-users.ts`. `packages/hooks/src/index.ts` exports updated.
+- **`seed.sql` legal pages upsert: `is_published` now included in `ON CONFLICT DO UPDATE`:** Re-seeding (`supabase db reset`) no longer silently reverts `is_published` to `false` for published legal pages.
+- **`file-actions.ts` `deleteFile`: null-safe `dbError.message` access:** When RLS blocks the storage metadata update, `dbError` can be null. Accessing `.message` on null threw an unhandled runtime error. Fixed with optional chaining (`dbError?.message`).
+- **`use-legal-pages.ts`: empty `onError` callback removed:** The mutation's `onError` callback was a no-op (empty body). Error state already propagates through the mutation result object. Removed the dead callback to reduce noise.
+- **`.claude/rules/supabase.md` paths corrected for monorepo:** RPC-first rule trigger paths updated to include `apps/web/**/*.ts` and `apps/web/**/*.tsx` so the rule fires on files inside the monorepo app directory, not just `lib/**`.
+
+### Fixed
+
+- **A11y: Slider `aria-label` forwarded to Thumb:** `components/ui/slider.tsx` — `aria-label` and `aria-labelledby` props now pass to both `SliderPrimitive.Root` and each `SliderPrimitive.Thumb`. Previously the Root received the label but the interactive Thumb (the actual focusable DOM node) did not, breaking WCAG SC 1.3.1 for screen readers.
+- **A11y: FileUpload hidden dropzone input labeled:** `components/file-upload.tsx` — the `react-dropzone` hidden `<input>` now carries `aria-label="Upload file"`. Previously the input was entirely unlabeled; screen readers announced it as a generic file control with no context.
+- **Perf: `react-icons` removed (−430KB JS bundle):** `react-icons/fa` (CommonJS, no tree-shaking) replaced with zero-cost inline SVG paths from Simple Icons (MIT license) in `components/marketing/social-icon.tsx`. Dependency fully removed from `apps/web/package.json`. Eliminates the top Lighthouse "Reduce unused JavaScript" finding and cuts LCP Load Delay on the landing page.
+- **Routing: stale legal page duplicates deleted:** `app/(marketing)/legal/layout.tsx`, `terms/page.tsx`, and `privacy/page.tsx` were shadowing the canonical `app/legal/[slug]/page.tsx`. Static routes always win in Next.js App Router — users were getting the inferior old implementation (no `generateStaticParams`, no canonical URLs, no `LastUpdatedCaption`, bare `<div>` wrapper). Deleted the three files; all `/legal/*` traffic now routes to the newer implementation.
+- **UX: docs page false affordance removed:** Placeholder `Card` components on `/docs` had `cursor-pointer` + hover styles with no click handler or `<a>` wrapper — visual deception for keyboard/screen reader users expecting interactive behavior. Removed hover and cursor classes.
+
 ### Changed
 
 - **Legal pages text justification:** Paragraphs on `/legal/terms` and `/legal/privacy` now render with `text-align: justify` via CSS selector `[&_.prose_p]:text-justify` on the article container in `app/(marketing)/legal/layout.tsx`. Applied at the CSS render layer (not TipTap TextAlign extension) so the stored HTML remains presentation-agnostic. Standard: `frontend/ai-design-system-gotchas` §8.
 - **Removed sticky toolbar pattern (ADR-0066 superseded):** Filter bars on admin data tables (Users, Audit logs) and tab bars on Settings and Account pages no longer stick to the top when scrolling. All toolbar wrappers reverted from `sticky top-0 z-10 border-b border-border/40 bg-background pb-4` to `border-border/40 border-b pb-6`. Sidebar nav provides persistent wayfinding.
-- **Marketing navbar is now sticky (ADR-0070):** `Navbar2` root gets `sticky top-0 z-50 bg-background/95 backdrop-blur-sm border-b border-border/40`. Covers all marketing pages (`/`, `/features`, `/pricing`, `/docs`, `/changelog`, `/support`, `/legal/*`) via the shared `MarketingLayout`. Border is permanent (no JS scroll listener), matching the Vercel/shadcn-ui-docs pattern.
+- **Marketing navbar is now sticky with on-scroll border (ADR-0070):** `Navbar2` root gets `sticky top-0 z-50 bg-background/95 backdrop-blur-sm`. Border (`border-b border-border/40`) appears only after scrolling 10px via `useScrolled()` hook (Linear/Stripe pattern). Covers all marketing pages via `MarketingLayout`. New reusable hook: `lib/hooks/use-scrolled.ts`.
 
 ### Added
 

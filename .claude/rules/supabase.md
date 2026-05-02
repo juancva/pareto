@@ -2,6 +2,8 @@
 paths:
   - "src/**/*.ts"
   - "src/**/*.tsx"
+  - "apps/web/**/*.ts"
+  - "apps/web/**/*.tsx"
   - "supabase/**/*"
 ---
 

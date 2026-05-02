@@ -140,7 +140,10 @@ export function NavUserMenu({ user, role }: NavUserMenuProps) {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="text-destructive focus:text-destructive">
+        <DropdownMenuItem
+          asChild
+          className="text-popover-foreground focus:text-accent-foreground [&_svg]:text-current"
+        >
           <Link href={AUTH_ROUTES.logout}>
             <LogOutIcon aria-hidden="true" />
             Log out

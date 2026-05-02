@@ -1,16 +1,13 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle } from "lucide-react";
 import { cn } from "@blueprint/utils";
 import { env } from "@/lib/env";
 import { createClient } from "@blueprint/db";
-import { handleAuthError } from "@blueprint/db/errors";
 import { reportError } from "@/lib/observability";
+import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { signUpSchema, type SignUpValues } from "@blueprint/validators";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
@@ -27,7 +24,7 @@ import {
 } from "@/components/ui/form";
 import { PasswordInput } from "@/components/auth/password-input";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AuthFormError } from "@/components/auth/auth-form-error";
 import { Checkbox } from "@/components/ui/checkbox";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 
@@ -39,30 +36,10 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
   const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
 
-  const form = useForm<SignUpValues>({
-    resolver: zodResolver(signUpSchema),
-    defaultValues: {
-      email: searchParams.get("email") ?? "",
-      password: "",
-      confirmPassword: "",
-    },
-    mode: "onChange",
-  });
-
   const [termsAccepted, setTermsAccepted] = useState(!CONSENT_CONFIG.enabled);
   const [termsError, setTermsError] = useState(false);
   const pendingConsentRef = useRef(false);
   const consentRecordedRef = useRef(false);
-
-  const email = form.watch("email");
-
-  const loginHref = (() => {
-    const params = new URLSearchParams();
-    if (email) params.set("email", email);
-    if (returnUrl !== DEFAULT_AUTHENTICATED_ROUTE) params.set("return-url", returnUrl);
-    const q = params.toString();
-    return `/login${q ? `?${q}` : ""}`;
-  })();
 
   // Record consent and audit event after session cookie is available.
   // signUp() creates the session client-side, but the cookie hasn't round-tripped
@@ -77,7 +54,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         recordConsent("privacy_policy", CONSENT_CONFIG.privacyVersion),
       ]).then((results) => {
         const failed = results.filter(
-          (r) => r.status === "rejected" || (r.status === "fulfilled" && !r.value.success),
+          (r) => r.status === "rejected" || (r.status === "fulfilled" && r.value.error !== null),
         );
         if (failed.length > 0) {
           reportError(new Error("Failed to record consent during signup"), { failed });
@@ -102,13 +79,19 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
     return () => subscription.unsubscribe();
   }, [handlePostSignUp]);
 
-  const onSubmit = async (values: SignUpValues) => {
-    if (CONSENT_CONFIG.enabled && !termsAccepted) {
-      setTermsError(true);
-      return;
-    }
-    const supabase = createClient();
-    try {
+  const { form, isSubmitting, submit } = useAuthForm<SignUpValues>({
+    schema: signUpSchema,
+    defaultValues: {
+      email: searchParams.get("email") ?? "",
+      password: "",
+      confirmPassword: "",
+    },
+    onSubmit: async (values, formInstance) => {
+      if (CONSENT_CONFIG.enabled && !termsAccepted) {
+        setTermsError(true);
+        return;
+      }
+      const supabase = createClient();
       pendingConsentRef.current = true;
       const { data, error } = await supabase.auth.signUp({
         email: values.email,
@@ -127,7 +110,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       // data.session is also null when confirmation IS enabled (legitimate new signup).
       if (data.user && data.user.identities?.length === 0) {
         pendingConsentRef.current = false;
-        form.setError("root", {
+        formInstance.setError("root", {
           message: "Unable to create account. Please try a different email or log in.",
         });
         return;
@@ -140,10 +123,18 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       handlePostSignUp();
       pendingConsentRef.current = false;
       router.push(returnUrl);
-    } catch (err: unknown) {
-      form.setError("root", { message: handleAuthError(err) });
-    }
-  };
+    },
+  });
+
+  const email = form.watch("email");
+
+  const loginHref = (() => {
+    const params = new URLSearchParams();
+    if (email) params.set("email", email);
+    if (returnUrl !== DEFAULT_AUTHENTICATED_ROUTE) params.set("return-url", returnUrl);
+    const q = params.toString();
+    return `/login${q ? `?${q}` : ""}`;
+  })();
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
@@ -152,7 +143,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         <p className="text-muted-foreground text-sm">Create a new account</p>
       </div>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+        <form onSubmit={submit}>
           <div className="flex flex-col gap-6">
             <FormField
               control={form.control}
@@ -161,13 +152,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input
-                      type="email"
-                      placeholder="m@example.com"
-                      autoFocus
-                      autoComplete="email"
-                      {...field}
-                    />
+                    <Input type="email" autoFocus autoComplete="email" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -238,22 +223,13 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                 )}
               </div>
             )}
-            {form.formState.errors.root && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-              </Alert>
-            )}
+            <AuthFormError form={form} />
             <Button
               type="submit"
               className="w-full"
-              disabled={
-                form.formState.isSubmitting ||
-                !form.formState.isValid ||
-                (CONSENT_CONFIG.enabled && !termsAccepted)
-              }
+              disabled={isSubmitting || (CONSENT_CONFIG.enabled && !termsAccepted)}
             >
-              {form.formState.isSubmitting ? "Creating an account..." : "Sign up"}
+              {isSubmitting ? "Creating an account..." : "Sign up"}
             </Button>
           </div>
           <div className="mt-4 text-center text-sm">

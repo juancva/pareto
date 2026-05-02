@@ -6,6 +6,7 @@
 import { corsHeaders } from "../_shared/cors.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
+import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
 
 // Template HTML generators (simple functions, no React in Deno)
 // Each fork can extend this map with custom templates.
@@ -34,21 +35,17 @@ Deno.serve(async (req) => {
   }
 
   if (req.method !== "POST") {
-    return jsonResponse(
-      { data: null, error: { code: "VAL_001", message: "Method not allowed" } },
-      405,
-      req,
-    );
+    return envelopeError("VAL_001", "Method not allowed", 405, {
+      origin: req.headers.get("origin"),
+    });
   }
 
   // Auth: verify JWT
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) {
-    return jsonResponse(
-      { data: null, error: { code: "AUTH_001", message: "Missing authorization header" } },
-      401,
-      req,
-    );
+    return envelopeError("AUTH_001", "Missing authorization header", 401, {
+      origin: req.headers.get("origin"),
+    });
   }
 
   const supabase = createAuthClient(authHeader);
@@ -57,12 +54,10 @@ Deno.serve(async (req) => {
     error: authError,
   } = await supabase.auth.getUser();
 
+  const origin = req.headers.get("origin");
+
   if (authError || !user) {
-    return jsonResponse(
-      { data: null, error: { code: "AUTH_001", message: "Invalid or expired token" } },
-      401,
-      req,
-    );
+    return envelopeError("AUTH_001", "Invalid or expired token", 401, { origin });
   }
 
   // Parse and validate body
@@ -70,53 +65,33 @@ Deno.serve(async (req) => {
   try {
     body = await req.json();
   } catch {
-    return jsonResponse(
-      { data: null, error: { code: "VAL_001", message: "Invalid JSON body" } },
-      400,
-      req,
-    );
+    return envelopeError("VAL_001", "Invalid JSON body", 400, { origin });
   }
 
-  if (!body.template || !body.to) {
-    return jsonResponse(
-      { data: null, error: { code: "VAL_002", message: "Missing required fields: template, to" } },
-      400,
-      req,
-    );
+  // Runtime type validation (defense against attacker-crafted payloads where
+  // template/to are objects, arrays, or non-string primitives, plus empty
+  // strings which would silently reach Resend with a less helpful error).
+  if (
+    typeof body?.template !== "string" || body.template.length === 0 ||
+    typeof body?.to !== "string" || body.to.length === 0
+  ) {
+    return envelopeError("VAL_002", "Missing required fields: template, to", 400, { origin });
   }
 
   // Validate email format
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.to)) {
-    return jsonResponse(
-      { data: null, error: { code: "VAL_004", message: "Invalid email address" } },
-      400,
-      req,
-    );
+    return envelopeError("VAL_004", "Invalid email address", 400, { origin });
   }
 
   // Authorization: users can only send to their own email; admin-only templates require admin role
   if (body.to !== user.email) {
-    return jsonResponse(
-      { data: null, error: { code: "AUTHZ_001", message: "Cannot send emails to other users" } },
-      403,
-      req,
-    );
+    return envelopeError("AUTHZ_001", "Cannot send emails to other users", 403, { origin });
   }
 
   const templateFn = TEMPLATES[body.template];
   if (!templateFn) {
     console.error(`[send-email] Unknown template requested: ${body.template}`);
-    return jsonResponse(
-      {
-        data: null,
-        error: {
-          code: "VAL_003",
-          message: "Unknown email template.",
-        },
-      },
-      400,
-      req,
-    );
+    return envelopeError("VAL_003", "Unknown email template.", 400, { origin });
   }
 
   // Render template
@@ -160,21 +135,11 @@ Deno.serve(async (req) => {
     }
   }
 
-  const status = result.error ? 500 : 200;
-  return jsonResponse(result, status, req);
+  if (result.error) {
+    return envelopeError(result.error.code, result.error.message, 500, { origin });
+  }
+  return envelopeOk(result.data, { origin });
 });
-
-// --- Response helper ---
-
-function jsonResponse(body: unknown, status: number, req: Request): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json",
-      ...corsHeaders(req.headers.get("origin")),
-    },
-  });
-}
 
 // --- Template HTML generators ---
 // Inline HTML strings for Deno (no React rendering in Edge Functions).

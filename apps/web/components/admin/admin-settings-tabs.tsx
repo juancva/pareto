@@ -42,8 +42,10 @@ import { AlertTriangle, Check, Info, Minus } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { BrandSettingsForm } from "@/components/admin/brand-settings-form";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
-import { useLegalPages, useUpsertLegalPage } from "@blueprint/hooks";
+import { useLegalPages, LegalPageConflictError, legalKeys } from "@blueprint/hooks";
 import type { LegalPage } from "@blueprint/hooks";
+import { useQueryClient } from "@tanstack/react-query";
+import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
 import type { BrandSettings } from "@/types/brand-settings";
 
 const ADMIN_SETTINGS_TABS = [
@@ -100,9 +102,9 @@ function PermissionBadge({ cell }: { cell: PermissionCell }) {
     PermissionLevel,
     { label: string; icon: React.ReactNode; variant: "default" | "secondary" | "outline" }
   > = {
-    full: { label: "Full", icon: <Check className="size-3" />, variant: "default" },
-    read: { label: "Read", icon: <Info className="size-3" />, variant: "secondary" },
-    none: { label: "None", icon: <Minus className="size-3" />, variant: "outline" },
+    full: { label: "Full", icon: <Check className="size-3" aria-hidden />, variant: "default" },
+    read: { label: "Read", icon: <Info className="size-3" aria-hidden />, variant: "secondary" },
+    none: { label: "None", icon: <Minus className="size-3" aria-hidden />, variant: "outline" },
   };
 
   const { label, icon, variant } = variants[cell.level];
@@ -448,9 +450,54 @@ export function AdminSettingsTabs({
 
 const LEGAL_SUBTABS = ["terms", "privacy"] as const;
 
+function LegalPageMissingState({ slug }: { slug: "terms" | "privacy" }) {
+  const labels = {
+    terms: "Terms of Service",
+    privacy: "Privacy Policy",
+  } as const;
+  return (
+    <Card className="py-0">
+      <CardContent className="py-8 text-center">
+        <p className="text-muted-foreground text-sm">
+          No {labels[slug]} content found. Check that the database seed ran correctly, or contact an
+          administrator.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
 function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[] }) {
   const { data: legalPages } = useLegalPages(initialLegalPages);
-  const upsertMutation = useUpsertLegalPage();
+  const queryClient = useQueryClient();
+  /**
+   * Save handler routed through a server action so HTML is sanitized
+   * server-side before reaching the RPC. The shared useUpsertLegalPage hook
+   * (packages/hooks) talks to the RPC directly and is intentionally bypassed
+   * here so an admin cookie cannot store XSS payloads via the editor or via
+   * a hand-crafted client call (Wave 3B).
+   */
+  const handleSave = async (data: {
+    slug: "terms" | "privacy";
+    title: string;
+    contentHtml: string;
+    isPublished: boolean;
+    expectedUpdatedAt: string | null;
+  }) => {
+    const result = await upsertLegalPageAction(data);
+    if (result.error) {
+      if (result.error.code === "conflict") {
+        // RPC's optimistic-concurrency raise. We cannot recover the live
+        // timestamp from the action surface (DETAIL is consumed inside
+        // withAction). The Realtime push will land within ~1s and the
+        // editor's Realtime-driven baseline sync handles the rest.
+        throw new LegalPageConflictError(null, result.error.message);
+      }
+      throw new Error(result.error.message);
+    }
+    queryClient.invalidateQueries({ queryKey: legalKeys.all });
+    return { updatedAt: result.data.updatedAt };
+  };
   const [subtab, setSubtab] = useQueryState(
     "subtab",
     parseAsStringLiteral(LEGAL_SUBTABS).withDefault("terms").withOptions({ clearOnDefault: true }),
@@ -466,7 +513,7 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
         onValueChange={(v) => setSubtab(v as (typeof LEGAL_SUBTABS)[number])}
         className="gap-6"
       >
-        <TabsList variant="line" className="w-full justify-start border-b">
+        <TabsList variant="line" aria-label="Legal pages" className="w-full justify-start border-b">
           <TabsTrigger
             value="terms"
             className="flex-none data-active:border-transparent data-active:bg-transparent"
@@ -482,29 +529,29 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
         </TabsList>
 
         <TabsContent value="terms">
-          {termsPage && (
+          {termsPage ? (
             <LegalPageEditor
               slug="terms"
-              initialContent={termsPage.content_html}
-              updatedAt={termsPage.updated_at}
-              updatedByName={termsPage.updated_by_name ?? null}
-              onSave={async (data) => {
-                await upsertMutation.mutateAsync(data);
-              }}
+              initialContent={termsPage.contentHtml}
+              updatedAt={termsPage.updatedAt}
+              updatedByName={termsPage.updatedByName ?? null}
+              onSave={handleSave}
             />
+          ) : (
+            <LegalPageMissingState slug="terms" />
           )}
         </TabsContent>
         <TabsContent value="privacy">
-          {privacyPage && (
+          {privacyPage ? (
             <LegalPageEditor
               slug="privacy"
-              initialContent={privacyPage.content_html}
-              updatedAt={privacyPage.updated_at}
-              updatedByName={privacyPage.updated_by_name ?? null}
-              onSave={async (data) => {
-                await upsertMutation.mutateAsync(data);
-              }}
+              initialContent={privacyPage.contentHtml}
+              updatedAt={privacyPage.updatedAt}
+              updatedByName={privacyPage.updatedByName ?? null}
+              onSave={handleSave}
             />
+          ) : (
+            <LegalPageMissingState slug="privacy" />
           )}
         </TabsContent>
       </Tabs>

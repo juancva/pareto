@@ -244,7 +244,7 @@ const renderMobileMenuItem = (item: MenuItem) => {
 
 const SubMenuLink = ({ item }: { item: MenuItem }) => {
   const className =
-    "hover:bg-muted hover:text-accent-foreground flex flex-row gap-4 rounded-md p-3 leading-none no-underline transition-colors outline-none select-none";
+    "hover:bg-muted hover:text-accent-foreground focus-visible:ring-ring flex flex-row gap-4 rounded-md p-3 leading-none no-underline transition-colors focus-visible:ring-2 focus-visible:outline-none select-none";
   const body = (
     <>
       <div className="text-muted-foreground">{item.icon}</div>

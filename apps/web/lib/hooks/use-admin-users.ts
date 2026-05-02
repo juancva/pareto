@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@blueprint/db";
+import { createClient } from "@/lib/supabase/client";
 import { toAppError } from "@blueprint/db/errors";
 import { reportError } from "@/lib/observability";
 import { adminKeys } from "@blueprint/hooks";
@@ -127,6 +127,7 @@ function useAdminUsers(params: AdminUsersParams) {
       };
     },
     staleTime: CACHE_TIERS.STABLE,
+    placeholderData: (prev) => prev,
     meta: { errorHandler: reportError },
   });
 }

@@ -44,6 +44,25 @@ console.log('User:', { hasUser: !!user, hasSession: !!session });
 | Staging | PostHog (free tier) | `reportError()` from `lib/observability/` |
 | Production | PostHog (primary) + Sentry (complement) | `reportError()` dispatches to configured providers |
 
+## Edge Function Error-Only Responses
+
+When invoking Edge Functions, the response may contain an `error` key without a `data` key. Log the raw error server-side but return a generic message to callers:
+
+```ts
+// BAD: leaks internal error to caller
+if (data && typeof data === "object" && "error" in data) {
+  return { data: null, error: { code: "EDGE_RESPONSE_ERROR", message: data.error } };
+}
+
+// GOOD: log raw error, return generic message
+if (data && typeof data === "object" && "error" in data) {
+  const rawMessage = typeof (data as Record<string, unknown>).error === "string"
+    ? (data as Record<string, unknown>).error : "Unknown edge error";
+  logError("invokeEdgeFunction.responseError", rawMessage, { functionName });
+  return { data: null, error: { code: "EDGE_RESPONSE_ERROR", message: "Edge function returned an error. Please try again." } };
+}
+```
+
 ## Rules
 
 - Toast messages: short, user-friendly, actionable

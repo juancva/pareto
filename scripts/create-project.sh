@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Portable sed in-place: macOS uses -i '', GNU sed uses -i
+if sed --version 2>/dev/null | grep -q GNU; then
+  sedi() { sed -i "$@"; }
+else
+  sedi() { sed -i '' "$@"; }
+fi
+
 # =============================================================================
 # create-project.sh: Create a new project from the blueprint template
 #
@@ -9,6 +16,16 @@ set -euo pipefail
 # Examples:
 #   ./scripts/create-project.sh findmyhome
 #   ./scripts/create-project.sh my-saas --no-github
+#
+# shadcn/ui primitive note (ADR-0076, 2026-04-13):
+#   New projects should use Base UI as the primitive: base-vega preset.
+#   pnpm dlx shadcn@latest init --style base-vega
+#
+#   If forking BEFORE Blueprint tags base-ui-complete, use the legacy Radix preset:
+#   pnpm dlx shadcn@latest init --preset b1Z5tkzpI  (blue/Radix)
+#   pnpm dlx shadcn@latest init --preset bIkeymG    (neutral/Radix)
+#
+#   Standard: agent-os/standards/frontend/design-system-primitive.md
 # =============================================================================
 
 BLUEPRINT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -95,11 +112,97 @@ fi
 
 # Update supabase config.toml project_id
 if [[ -f "$TARGET_DIR/supabase/config.toml" ]]; then
-  sed -i '' "s/project_id = \"blueprint\"/project_id = \"$PROJECT_NAME\"/" "$TARGET_DIR/supabase/config.toml"
+  sedi "s/project_id = \"blueprint\"/project_id = \"$PROJECT_NAME\"/" "$TARGET_DIR/supabase/config.toml"
   echo "Updated supabase/config.toml project_id to '$PROJECT_NAME'."
 fi
 
 echo "Cleanup complete."
+
+# Step 2.5: Assign unique ports (avoid conflicts with other local projects)
+echo ""
+echo "=== Step 2.5: Assigning unique ports ==="
+
+# Scan existing projects for the highest API port in use
+# Assumes projects live under ~/code/ (adjust if different)
+MAX_API_PORT=54321
+for toml in "$HOME/code/"*/supabase/config.toml; do
+  [ -f "$toml" ] || continue
+  # Skip blueprint and the new project itself (may exist from a failed run)
+  [[ "$toml" == *"/blueprint/"* ]] && continue
+  [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
+  # Read the API port specifically (scoped to [api] section)
+  PORT_VAL=$(grep -A5 '^\[api\]' "$toml" | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+')
+  if [ -n "$PORT_VAL" ] && [ "$PORT_VAL" -gt "$MAX_API_PORT" ]; then
+    MAX_API_PORT=$PORT_VAL
+  fi
+done
+
+# Calculate slot: blueprint=0, first fork=1, etc.
+SLOT=$(( (MAX_API_PORT - 54321) / 10 + 1 ))
+OFFSET=$(( SLOT * 10 ))
+DEV_PORT=$(( 3000 + SLOT ))
+
+echo "  Port slot: $SLOT (offset +$OFFSET)"
+
+# Verify no collision with existing projects
+API_PORT_CHECK=$(( 54321 + OFFSET ))
+for toml in "$HOME/code/"*/supabase/config.toml; do
+  [ -f "$toml" ] || continue
+  [[ "$toml" == *"/blueprint/"* ]] && continue
+  [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
+  if grep -q "port = $API_PORT_CHECK" "$toml"; then
+    echo "ERROR: Port $API_PORT_CHECK already in use by $toml. Aborting."
+    exit 1
+  fi
+done
+
+# Replace port values in config.toml (anchored to 'port = ' or known config patterns)
+CONFIG_TOML="$TARGET_DIR/supabase/config.toml"
+sedi \
+  -e "s/shadow_port = 54320/shadow_port = $(( 54320 + OFFSET ))/" \
+  -e "s/port = 54321/port = $(( 54321 + OFFSET ))/g" \
+  -e "s/port = 54322/port = $(( 54322 + OFFSET ))/" \
+  -e "s/port = 54323/port = $(( 54323 + OFFSET ))/" \
+  -e "s/port = 54324/port = $(( 54324 + OFFSET ))/" \
+  -e "s/port = 54325/port = $(( 54325 + OFFSET ))/" \
+  -e "s/port = 54326/port = $(( 54326 + OFFSET ))/" \
+  -e "s/port = 54327/port = $(( 54327 + OFFSET ))/" \
+  -e "s/port = 54329/port = $(( 54329 + OFFSET ))/" \
+  -e "s/inspector_port = 8083/inspector_port = $(( 8083 + OFFSET ))/" \
+  "$CONFIG_TOML"
+
+# Update auth.site_url and additional_redirect_urls from 3000 to project port
+sedi -e "s|127.0.0.1:3000|127.0.0.1:${DEV_PORT}|g" \
+     -e "s|localhost:3000|localhost:${DEV_PORT}|g" "$CONFIG_TOML"
+
+# Update DEV_PORT default and package filter in dev-start.sh
+sedi "s/DEV_PORT:-3000/DEV_PORT:-${DEV_PORT}/" "$TARGET_DIR/scripts/dev-start.sh"
+sedi "s/@blueprint\/web/@${PROJECT_NAME}\/web/g" "$TARGET_DIR/scripts/dev-start.sh"
+
+# Update .env.local.example with correct ports
+if [ -f "$TARGET_DIR/.env.local.example" ]; then
+  sedi \
+    -e "s|localhost:3000|localhost:${DEV_PORT}|g" \
+    -e "s|127.0.0.1:54321|127.0.0.1:$(( 54321 + OFFSET ))|g" \
+    "$TARGET_DIR/.env.local.example"
+fi
+# Same for monorepo layout
+if [ -f "$TARGET_DIR/apps/web/.env.example" ]; then
+  sedi \
+    -e "s|localhost:3000|localhost:${DEV_PORT}|g" \
+    -e "s|127.0.0.1:54321|127.0.0.1:$(( 54321 + OFFSET ))|g" \
+    "$TARGET_DIR/apps/web/.env.example"
+fi
+
+API_PORT=$(( 54321 + OFFSET ))
+DB_PORT=$(( 54322 + OFFSET ))
+STUDIO_PORT=$(( 54323 + OFFSET ))
+
+echo "  Supabase API:  127.0.0.1:${API_PORT}"
+echo "  Supabase DB:   127.0.0.1:${DB_PORT}"
+echo "  Studio:        127.0.0.1:${STUDIO_PORT}"
+echo "  Next.js:       localhost:${DEV_PORT}"
+echo "Port assignment complete."
 
 # Step 3: Squash migrations (optional)
 if $SQUASH_MIGRATIONS; then
@@ -137,10 +240,18 @@ if $SQUASH_MIGRATIONS; then
 
   # Split dump into 3 migrations
   # We use awk to split by section markers in the pg_dump output
-  TIMESTAMP=$(date -u +%Y%m%d%H%M%S)
-  TS1=$TIMESTAMP
-  TS2=$((TIMESTAMP + 1))
-  TS3=$((TIMESTAMP + 2))
+  BASE_EPOCH=$(date -u +%s)
+  if date -u -r 0 +%s >/dev/null 2>&1; then
+    # macOS BSD date
+    TS1=$(date -u -r "$BASE_EPOCH" +%Y%m%d%H%M%S)
+    TS2=$(date -u -r "$(( BASE_EPOCH + 1 ))" +%Y%m%d%H%M%S)
+    TS3=$(date -u -r "$(( BASE_EPOCH + 2 ))" +%Y%m%d%H%M%S)
+  else
+    # GNU date
+    TS1=$(date -u -d "@$BASE_EPOCH" +%Y%m%d%H%M%S)
+    TS2=$(date -u -d "@$(( BASE_EPOCH + 1 ))" +%Y%m%d%H%M%S)
+    TS3=$(date -u -d "@$(( BASE_EPOCH + 2 ))" +%Y%m%d%H%M%S)
+  fi
 
   # Migration 1: Extensions + Functions (everything before CREATE TABLE)
   cat > "$TARGET_DIR/supabase/migrations/${TS1}_extensions_and_functions.sql" << 'SQLEOF'
@@ -181,7 +292,7 @@ SQLEOF
     > "$TARGET_DIR/supabase/migrations/${TS2}_core_schema.sql"
 
   # Add header
-  sed -i '' '1i\
+  sedi '1i\
 -- =============================================================================\
 -- Migration 2/3: Core Schema\
 -- Squashed from blueprint. Tables, indexes, triggers, foreign keys.\
@@ -201,7 +312,7 @@ SQLEOF
   awk '/^ALTER TABLE.*ENABLE ROW LEVEL/,0' "$DUMP_FILE" \
     > "$TARGET_DIR/supabase/migrations/${TS3}_rls_and_grants.sql"
 
-  sed -i '' '1i\
+  sedi '1i\
 -- =============================================================================\
 -- Migration 3/3: RLS, Policies, and Grants\
 -- Squashed from blueprint. Row-level security, policies, role grants.\
@@ -258,12 +369,18 @@ echo "=== Done! ==="
 echo ""
 echo "Project created at: $TARGET_DIR"
 echo ""
+echo "Ports assigned (slot $SLOT):"
+echo "  Supabase API: 127.0.0.1:${API_PORT}"
+echo "  Supabase DB:  127.0.0.1:${DB_PORT}"
+echo "  Studio:       127.0.0.1:${STUDIO_PORT}"
+echo "  Next.js:      localhost:${DEV_PORT}"
+echo ""
 echo "Next steps:"
 echo "  cd $TARGET_DIR"
 echo "  pnpm install"
 echo "  supabase start"
 echo "  supabase db reset"
-echo "  pnpm dev"
+echo "  pnpm dev:start"
 echo ""
 echo "Then customize:"
 echo "  1. CLAUDE.md (fill in <FILL_IN> placeholders: project purpose, routes, PM tool)"

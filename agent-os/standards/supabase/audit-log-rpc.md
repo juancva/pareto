@@ -5,7 +5,7 @@ Append-only log tables must be write-protected: insert only via `service_role`, 
 ## Migration checklist
 
 ```sql
--- 1. RPC: SECURITY DEFINER + REVOKE from authenticated
+-- 1. RPC: SECURITY DEFINER + REVOKE from PUBLIC (not just authenticated)
 CREATE OR REPLACE FUNCTION public.log_X(...)
 RETURNS void
 LANGUAGE plpgsql
@@ -13,8 +13,10 @@ SECURITY DEFINER
 SET search_path = public
 AS $$ INSERT INTO public.X (...) VALUES (...); $$;
 
-REVOKE EXECUTE ON FUNCTION public.log_X(...) FROM authenticated;
--- service_role retains EXECUTE (it bypasses REVOKE by design)
+-- CRITICAL: must REVOKE FROM PUBLIC first. Named roles inherit PUBLIC grants,
+-- so REVOKE FROM authenticated alone leaves anon + authenticated with EXECUTE.
+REVOKE ALL ON FUNCTION public.log_X(...) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.log_X(...) TO service_role;
 
 -- 2. Table: FORCE ROW LEVEL SECURITY
 ALTER TABLE public.X FORCE ROW LEVEL SECURITY;
@@ -32,6 +34,7 @@ CREATE POLICY X_select_admin ON public.X
 - `FORCE ROW LEVEL SECURITY` is required even though inserts come via SECURITY DEFINER
 - SELECT always admin-only — users must never read raw logs from the client
 - Do not grant `authenticated` EXECUTE on log RPCs even temporarily — use `service_role` path for all server-side writes
+- Always `REVOKE ALL FROM PUBLIC, anon, authenticated` (not just `REVOKE FROM authenticated`). Named roles inherit PUBLIC grants; the shorter form silently leaves the vector open.
 
 ## Cross-references
 

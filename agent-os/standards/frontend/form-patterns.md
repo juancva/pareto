@@ -211,12 +211,29 @@ const { fields, append, remove } = useFieldArray({ control: form.control, name: 
 
 ## Validation modes
 
-| Mode        | Trigger                    | When to use                            |
-| ----------- | -------------------------- | -------------------------------------- |
-| `onSubmit`  | On form submit only        | Default, most forms                    |
-| `onTouched` | First blur, then on change | Recommended for UX on complex forms    |
-| `onChange`  | Every keystroke            | Real-time validation (search, filters) |
-| `onBlur`    | On focus loss              | Conservative validation                |
+| Mode        | Trigger                    | When to use                                          |
+| ----------- | -------------------------- | ---------------------------------------------------- |
+| `onTouched` | First blur, then on change | **Default for auth and user-facing forms (3+ fields)** |
+| `onSubmit`  | On form submit only        | Wizards, multi-step, simple 1-2 field forms          |
+| `onChange`  | Every keystroke            | Real-time validation (search, filters)               |
+| `onBlur`    | On focus loss              | Conservative validation (rarely needed)              |
+
+### Recommended defaults by form type
+
+| Form type                        | Mode        | Why                                                    |
+| -------------------------------- | ----------- | ------------------------------------------------------ |
+| Auth (login, sign-up, reset)     | `onTouched` | No errors while typing; feedback on blur               |
+| Settings/account forms           | `onTouched` | Same UX: validate on blur, then live after touched      |
+| Search/filter inputs             | `onChange`   | Real-time feedback expected                            |
+| Multi-step wizards               | `onSubmit`  | Validate per step via `form.trigger()`                 |
+| Simple 1-2 field forms           | `onSubmit`  | Default RHF behavior is sufficient                     |
+
+### Submit button disabled pattern
+
+| Pattern                              | When to use                                           |
+| ------------------------------------ | ----------------------------------------------------- |
+| `disabled={isSubmitting}`            | Standard default (most forms)                         |
+| `disabled={isSubmitting \|\| !isValid}` | Auth forms: prevents submit of obviously invalid form; compatible with `onTouched` (button starts disabled because empty fields fail Zod, enables progressively as fields are completed) |
 
 ## Rules
 

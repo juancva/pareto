@@ -101,7 +101,7 @@ The same auth flows work on web and on iOS/Android. No separate mobile auth syst
 - **Profile management on mobile:** same `get_my_profile` / `update_my_profile` RPCs and `useProfile` / `useUpdateProfile` hooks as the web app. Avatar upload via `expo-image-picker` to the shared `avatars` Supabase Storage bucket.
 - **Deep-link routing:** `blueprint://update-password` and `blueprint://auth/callback` handle email deep-links and OAuth callbacks.
 
-### 27 Database Functions (RPCs)
+### 30 Database Functions (RPCs)
 
 A ready-to-use API layer between your app and the database.
 
@@ -110,6 +110,7 @@ A ready-to-use API layer between your app and the database.
 - **Roles:** assign roles, revoke roles, check admin status (app-level and org-level)
 - **Settings:** get app settings, get public settings, create or update settings
 - **Logging:** write system events, audit events, analytics events, integration events (service-role only)
+- **File uploads:** create unconfirmed file tracking row, confirm file to an entity (idempotent), soft-delete with Storage cleanup path returned to caller
 
 ### Backend Layer Strategy
 

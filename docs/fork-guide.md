@@ -104,7 +104,14 @@ cd ~/code/<project-name>
 pnpm install
 supabase start
 cp apps/web/.env.example apps/web/.env.local
-# paste API URL + anon + service_role from `pnpm supabase:status` into apps/web/.env.local
+# Required vars (dev server fails fast if missing):
+#   NEXT_PUBLIC_SUPABASE_URL              - from `pnpm supabase:status`
+#   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY  - from `pnpm supabase:status`
+#   NEXT_PUBLIC_SITE_URL                  - http://localhost:3000 in dev,
+#                                           prod URL in production (drives canonical
+#                                           URLs in JSON-LD, OG tags, sitemap, and
+#                                           auth email redirects)
+#   SUPABASE_SERVICE_ROLE_KEY             - from `pnpm supabase:status` (server-only)
 supabase db reset        # applies 3 squashed migrations + seed
 npx tsc --noEmit         # TypeScript compiles
 pnpm lint                # ESLint clean

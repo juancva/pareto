@@ -128,7 +128,17 @@ main (ultra-clean, forkable)  ←── squash ──  dev (functional features)
 
 ### Supabase Local Development
 
-`pnpm supabase:start` / `:reset` / `:status` / `:stop`. Studio: `127.0.0.1:54323`. Inbucket (email): `127.0.0.1:54324`. Update **`apps/web/.env.local`** (and `apps/mobile/.env.local` if using Expo) with local URLs and keys from `pnpm supabase:status`.
+`pnpm supabase:start` / `:reset` / `:status` / `:stop`. Blueprint uses default ports (slot 0). `dev-start.sh` auto-injects Supabase keys into `apps/web/.env.local` on startup.
+
+**Port assignment system:** Each project forked via `create-project.sh` gets a unique port slot (slot N = offset +10*N). Blueprint stays at slot 0 (defaults). Slot map:
+
+| Slot | Supabase API | DB | Studio | Next.js |
+|------|-------------|-----|--------|---------|
+| 0 (blueprint) | 54321 | 54322 | 54323 | 3000 |
+| 1 | 54331 | 54332 | 54333 | 3001 |
+| 2 | 54341 | 54342 | 54343 | 3002 |
+
+This allows multiple projects to run Supabase and Next.js simultaneously. `DEV_PORT` env var overrides the Next.js port if needed.
 
 ### Squash-to-Main Workflow
 
@@ -204,7 +214,7 @@ Auth forms: client components (`useState` + `createClient()` from `lib/supabase/
 
 ## Design System
 
-**Search order:** shadcn/ui (radix-vega, OKLCH) > Supabase UI > Vercel AI Elements > AI SDK hooks > Magic UI > Custom (last resort, ask first). Install via CLI, never copy-paste. `components/ui/` read-only. For forks: `pnpm dlx shadcn@latest init --preset b1Z5tkzpI` (blue) or `bIkeymG` (neutral). COSS UI incompatible (Base UI, not Radix; ADR-0036).
+**Search order:** shadcn/ui > Supabase UI > Vercel AI Elements > AI SDK hooks > Magic UI > Custom (last resort, ask first). Install via CLI, never copy-paste. `components/ui/` read-only. Current preset: `radix-vega` (OKLCH). **Target preset: `base-vega`** (Base UI migration planned, ADR-0076). For forks before migration: `pnpm dlx shadcn@latest init --preset b1Z5tkzpI` (blue/Radix) or `bIkeymG` (neutral/Radix). COSS UI: re-evaluate once Base UI migration completes. Primitive selection standard: `frontend/design-system-primitive`.
 
 **Marketing blocks:** keep shadcnblocks registry file names for easy re-install; semantic aliases exported from `components/marketing/index.ts` (e.g., `Navbar` from `navbar2`). Import aliases, not numeric names.
 
