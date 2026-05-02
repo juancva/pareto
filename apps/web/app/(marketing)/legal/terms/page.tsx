@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { HtmlRenderer } from "@/components/html-renderer";
+import { env } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -17,7 +18,7 @@ export default async function TermsPage() {
     "@context": "https://schema.org",
     "@type": "WebPage",
     name: "Terms of Service",
-    url: `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/legal/terms`,
+    url: `${env.NEXT_PUBLIC_SITE_URL}/legal/terms`,
     description: "Review the terms and conditions for using this application.",
     inLanguage: "en",
   };

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { HtmlRenderer } from "@/components/html-renderer";
+import { env } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -17,7 +18,7 @@ export default async function PrivacyPage() {
     "@context": "https://schema.org",
     "@type": "WebPage",
     name: "Privacy Policy",
-    url: `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/legal/privacy`,
+    url: `${env.NEXT_PUBLIC_SITE_URL}/legal/privacy`,
     description: "Learn how this application collects, uses, and protects your data.",
     inLanguage: "en",
   };

@@ -40,7 +40,7 @@ function sendMagicLink(email: string) {
   return supabase.auth.signInWithOtp({
     email,
     options: {
-      emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL ?? (typeof window !== "undefined" ? window.location.origin : "")}/confirm`,
+      emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/confirm`,
       shouldCreateUser: false,
     },
   });
