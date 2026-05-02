@@ -30,16 +30,40 @@ vi.mock("browser-image-compression", () => ({
 
 import { uploadAvatar, getClientSignedUrl } from "@/lib/storage/avatars";
 
+/**
+ * jsdom's File polyfill does not chain `slice().arrayBuffer()` reliably.
+ * Wrap the file so the helper's magic-byte read resolves with a real ArrayBuffer.
+ */
+function withArrayBuffer(file: File, bytes: Uint8Array): File {
+  const proxy = file as File & { slice: File["slice"] };
+  const originalSlice = proxy.slice.bind(proxy);
+  proxy.slice = ((start?: number, end?: number, contentType?: string) => {
+    const blob = originalSlice(start, end, contentType);
+    const slicedBytes = bytes.slice(start ?? 0, end ?? bytes.length);
+    Object.defineProperty(blob, "arrayBuffer", {
+      value: () =>
+        Promise.resolve(
+          slicedBytes.buffer.slice(
+            slicedBytes.byteOffset,
+            slicedBytes.byteOffset + slicedBytes.byteLength,
+          ),
+        ),
+    });
+    return blob;
+  }) as File["slice"];
+  return proxy;
+}
+
 // JPEG magic bytes: 0xFF 0xD8 0xFF followed by padding
 function makeJpegFile(name = "photo.jpg"): File {
   const header = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
-  return new File([header], name, { type: "image/jpeg" });
+  return withArrayBuffer(new File([header], name, { type: "image/jpeg" }), header);
 }
 
 // PNG magic bytes: 0x89 0x50 0x4E 0x47 ...
 function makePngFile(name = "photo.png"): File {
   const header = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-  return new File([header], name, { type: "image/png" });
+  return withArrayBuffer(new File([header], name, { type: "image/png" }), header);
 }
 
 describe("uploadAvatar", () => {
@@ -75,7 +99,11 @@ describe("uploadAvatar", () => {
   });
 
   it("should throw when file has invalid magic bytes (not a real image)", async () => {
-    const fakeFile = new File(["not an image content"], "fake.jpg", { type: "image/jpeg" });
+    const fakeBytes = new TextEncoder().encode("not an image content");
+    const fakeFile = withArrayBuffer(
+      new File([fakeBytes], "fake.jpg", { type: "image/jpeg" }),
+      fakeBytes,
+    );
 
     await expect(uploadAvatar(fakeFile, "user-123")).rejects.toThrow("File is not a valid image");
     expect(mockUpload).not.toHaveBeenCalled();

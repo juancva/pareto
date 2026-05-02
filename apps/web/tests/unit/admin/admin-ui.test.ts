@@ -211,8 +211,8 @@ describe("audit-log columns", () => {
     expect(Array.isArray(auditLogColumns)).toBe(true);
   });
 
-  it("has exactly 4 columns", () => {
-    expect(auditLogColumns).toHaveLength(4);
+  it("has exactly 5 columns", () => {
+    expect(auditLogColumns).toHaveLength(5);
   });
 
   it("includes a timestamp column with accessorKey createdAt", () => {

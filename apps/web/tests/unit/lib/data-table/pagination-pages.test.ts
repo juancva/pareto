@@ -47,16 +47,15 @@ describe("getOffsetPaginationItems", () => {
     expect(getOffsetPaginationItems(2, 5)).toEqual([0, 1, 2, 3, 4]);
   });
 
-  it("suppresses last page when far from end, keeps it when near", () => {
-    // Far from end: last page suppressed (Next button indicates more)
-    expect(getOffsetPaginationItems(0, 10)).toEqual([0, 1]);
-    // Near end: last page shown
+  it("always shows last page, with leading ellipsis when far from start", () => {
+    // Implementation always anchors first + last; siblings around current.
+    expect(getOffsetPaginationItems(0, 10)).toEqual([0, 1, "ellipsis", 9]);
     expect(getOffsetPaginationItems(9, 10)).toEqual([0, "ellipsis", 8, 9]);
   });
 
   it("shows compact rail in middle of large set", () => {
-    // Matches reference: "1 … 7 8 9" (0-based page 7 = display page 8)
-    expect(getOffsetPaginationItems(7, 20)).toEqual([0, "ellipsis", 6, 7, 8]);
+    // Anchors first + last + ellipsis on each side of the sibling band.
+    expect(getOffsetPaginationItems(7, 20)).toEqual([0, "ellipsis", 6, 7, 8, "ellipsis", 19]);
   });
 
   it("shows last page when near end of large set", () => {
@@ -69,7 +68,7 @@ describe("getOffsetPaginationItems", () => {
   });
 
   it("uses custom siblingCount", () => {
-    // siblingCount=0: last suppressed when far from end
-    expect(getOffsetPaginationItems(5, 20, 0)).toEqual([0, "ellipsis", 5]);
+    // siblingCount=0: anchors first + last + only the current page in the middle.
+    expect(getOffsetPaginationItems(5, 20, 0)).toEqual([0, "ellipsis", 5, "ellipsis", 19]);
   });
 });

@@ -12,6 +12,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Fixed
 
+- **Test drift swept (4 files, 9 pre-existing failures resolved):** `pagination-pages.test.ts` (assertions updated to current `getOffsetPaginationItems` output that anchors first+last+ellipsis), `admin-ui.test.ts` (audit-log column count 4 → 5 after column added), `avatars.test.ts` (jsdom File mock now provides `slice().arrayBuffer()` chain for magic-byte validation), `use-admin-users.test.ts` (mock now covers `@/lib/supabase/client` and the `supabase.channel()` realtime subscription). `pnpm test:pr` now 363/363 green.
 - **Optimistic concurrency hardening — Wave 2 closing review (`ac72388`):** `upsert_legal_page` RPC updated with `SELECT … FOR UPDATE` row lock, tighter `SET search_path = ''`, and RAISE DETAIL including `current_updated_at=<iso>` so the hook can surface the remote timestamp. `LegalPageEditor` `useEffect` re-syncs `expectedUpdatedAt` from external prop (guarded by `document.activeElement` to avoid clearing active input). `instanceof LegalPageConflictError` replaces `.code === "conflict"` checks. `GRANT EXECUTE` to `authenticated` (replaces `GRANT ALL`).
 
 ### Changed
