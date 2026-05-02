@@ -15,7 +15,7 @@ STATUS: active
 
 | Function     | Description                                                                                                                                          | Trigger   | Auth Type                                  | File                             |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------ | -------------------------------- |
-| `send-email` | Sends transactional emails via Resend; accepts `{ to, subject, react_template, props }` JSON body; logs delivery to `email_logs` via `log_email` RPC | HTTP POST | Service role JWT (called server-side only) | `supabase/functions/send-email/` |
+| `send-email` | Sends transactional emails via Resend; accepts `{ to, subject, template, props }` JSON body; runtime type validation guards `to` and `template` fields (`typeof` + `length` check, returns 400 on invalid input); logs delivery to `email_logs` via `log_email` RPC | HTTP POST | Service role JWT (called server-side only) | `supabase/functions/send-email/` |
 | `send-push`  | Sends push notifications to one or more users via Expo Push API. Payload `{ user_ids, title, body?, type? }`. Inserts `notifications` rows first (audit-first), fetches `push_tokens` via RPC, batches in chunks of 100. Handles `DeviceNotRegistered` by calling `delete_stale_push_tokens`. `timingSafeEqual` auth on Authorization header. 10s `AbortController` timeout per batch. | HTTP POST | Service role only (`timingSafeEqual` header check rejects user JWTs) | `supabase/functions/send-push/` |
 
 ## Edge Function Shared Utilities (`supabase/functions/_shared/`)

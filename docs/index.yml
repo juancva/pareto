@@ -1936,6 +1936,39 @@ files:
     status: active
     tech: [domain]
 
+  # ── QA Baselines (visual regression reference PNGs) ─────────────────────────
+  # NOTE: PNG files are not loaded into context — these entries exist for discovery only.
+  - path: qa/baselines/legal/desktop.png
+    context: "Visual QA baseline — admin settings Legal tab, desktop viewport. Reference for regression comparison."
+    priority: low
+    status: active
+    tech: [nextjs]
+  - path: qa/baselines/legal/tablet.png
+    context: "Visual QA baseline — admin settings Legal tab, tablet viewport."
+    priority: low
+    status: active
+    tech: [nextjs]
+  - path: qa/baselines/legal/mobile.png
+    context: "Visual QA baseline — admin settings Legal tab, mobile viewport."
+    priority: low
+    status: active
+    tech: [nextjs]
+  - path: qa/baselines/general/desktop.png
+    context: "Visual QA baseline — general admin view, desktop viewport."
+    priority: low
+    status: active
+    tech: [nextjs]
+  - path: qa/baselines/general/tablet.png
+    context: "Visual QA baseline — general admin view, tablet viewport."
+    priority: low
+    status: active
+    tech: [nextjs]
+  - path: qa/baselines/general/mobile.png
+    context: "Visual QA baseline — general admin view, mobile viewport."
+    priority: low
+    status: active
+    tech: [nextjs]
+
   # ── QA Test Plans ───────────────────────────────────────────────────────────
   - path: qa/2026-03-15-1B-auth-flows.md
     context: "Load when testing auth flows (login, sign-up, forgot-password, OAuth, session management). QA test plan for Phase 1B."

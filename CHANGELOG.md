@@ -10,6 +10,27 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Fixed
+
+- **Optimistic concurrency hardening — Wave 2 closing review (`ac72388`):** `upsert_legal_page` RPC updated with `SELECT … FOR UPDATE` row lock, tighter `SET search_path = ''`, and RAISE DETAIL including `current_updated_at=<iso>` so the hook can surface the remote timestamp. `LegalPageEditor` `useEffect` re-syncs `expectedUpdatedAt` from external prop (guarded by `document.activeElement` to avoid clearing active input). `instanceof LegalPageConflictError` replaces `.code === "conflict"` checks. `GRANT EXECUTE` to `authenticated` (replaces `GRANT ALL`).
+
+### Changed
+
+- **`LegalPageConflictError` constructor signature:** `(currentUpdatedAt: string | null = null, message?: string)` — `currentUpdatedAt` is now the first parameter (parsed from Postgres DETAIL via `parseConflictDetail`). Callers that pass only a message must update call sites.
+- **`useLegalPages` stale time:** Changed from `CACHE_TIERS.STABLE` to `CACHE_TIERS.STANDARD` (60s) — keeps a Realtime failsafe so a missed broadcast still refreshes within 60s.
+
+### Security
+
+- **`with-action` 40001 mapping tightened (`ac72388`):** ERRCODE `40001` now maps to `"conflict"` only when the error message also includes `"concurrent_modification"`. Prevents real Postgres serialization-isolation failures from being silently swallowed as UI conflict prompts.
+- **`GRANT EXECUTE` over `GRANT ALL` on `upsert_legal_page`:** Narrows privilege granted to `authenticated` role on the legal page RPC.
+- **Tighter `search_path` on `upsert_legal_page`:** Migrated to `SET search_path = ''` with fully-qualified schema references.
+- **`send-email` runtime type validation (`ac72388`):** `to` and `template` fields are now validated with `typeof` + `length` checks before any processing; returns 400 on invalid input.
+
+### Added
+
+- **`LegalPageMissingState` empty-state component:** Inline component in `admin-settings-tabs.tsx`. Renders when a legal page record (terms or privacy) does not yet exist. Inner `TabsList` gains `aria-label="Legal pages"`; `PermissionBadge` icons marked `aria-hidden`.
+- **Visual QA baselines for admin settings and general views:** PNG screenshots committed at `docs/qa/baselines/legal/{mobile,tablet,desktop}.png` and `docs/qa/baselines/general/{mobile,tablet,desktop}.png` for regression comparison.
+
 ### Refactor
 
 - **Shared envelope helper for Edge Function response contract (C8, `01f7f10` + `266c1a4`):** Extracted `envelopeOk<T>` and `envelopeError` into `supabase/functions/_shared/envelope.ts`, making the `{ data, error }` contract an enforced SSoT across all Edge Functions. `send-email` and `send-push` migrated from local `jsonResponse`/`jsonOk`/`jsonError` helpers to the shared module. `envelopeError` type guard tightened with `typeof` check for stricter inference. Exports `Envelope<T>`, `EnvelopeSuccess<T>`, `EnvelopeFailure`, `EnvelopeError` types. Cross-ref: `agent-os/standards/supabase/response-envelope.md`.
