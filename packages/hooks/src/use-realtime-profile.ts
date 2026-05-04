@@ -8,6 +8,13 @@ import { profileKeys } from "./query-keys/profile";
 /**
  * Subscribes to Realtime broadcast on the current user's profile changes
  * and invalidates the React Query cache. Side-effect only (returns void).
+ *
+ * TOKEN_REFRESHED handling: supabase-js does not auto-rejoin broadcast channels
+ * after a token refresh. We listen for the event and fire the async setup
+ * again (fire-and-forget from the sync listener). Per auth-listener-sync-only
+ * standard, the listener itself contains no await.
+ *
+ * TODO(phase-3): consolidate this into useRealtimeChannel
  */
 function useRealtimeProfile(): void {
   const queryClient = useQueryClient();
@@ -22,18 +29,48 @@ function useRealtimeProfile(): void {
       const userId = data?.claims?.sub;
       if (!userId || cancelled) return;
 
-      channel = supabase
+      // Remove any previously created channel before creating a new one
+      // (handles re-subscribe on TOKEN_REFRESHED without double-subscription).
+      if (channel) {
+        supabase.removeChannel(channel);
+        channel = null;
+      }
+
+      const ch = supabase
         .channel(`user:${userId}:profile`)
         .on("broadcast", { event: "profile_updated" }, () => {
           queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
         })
         .subscribe();
+
+      // Check cancelled again after subscribe() in case cleanup fired while
+      // we were awaiting getClaims() (realtime-cleanup fast-unmount pattern).
+      if (cancelled) {
+        supabase.removeChannel(ch);
+        return;
+      }
+
+      channel = ch;
     };
 
     setup();
 
+    // Re-subscribe after token refresh: broadcast channels do not auto-rejoin.
+    // The listener MUST stay synchronous (auth-listener-sync-only standard).
+    // setup() is fired-and-forgotten: we do NOT await inside the listener.
+    const {
+      data: { subscription: authSubscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "TOKEN_REFRESHED") {
+        // Fire async setup without awaiting — sync listener requirement.
+        // setup() will removeChannel(channel) before re-subscribing.
+        void setup();
+      }
+    });
+
     return () => {
       cancelled = true;
+      authSubscription.unsubscribe();
       if (channel) supabase.removeChannel(channel);
     };
   }, [queryClient]);

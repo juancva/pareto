@@ -8,6 +8,13 @@ import { legalKeys } from "./query-keys/legal";
 /**
  * Subscribes to Realtime broadcast on legal_pages changes and invalidates
  * the React Query cache. Side-effect only (returns void).
+ *
+ * TOKEN_REFRESHED handling: supabase-js does not auto-rejoin broadcast channels
+ * after a token refresh. We listen for the event and re-subscribe manually.
+ * Per auth-listener-sync-only standard, the listener is synchronous: no
+ * await inside the callback.
+ *
+ * TODO(phase-3): consolidate this into useRealtimeChannel
  */
 function useRealtimeLegalPages(): void {
   const queryClient = useQueryClient();
@@ -15,14 +22,29 @@ function useRealtimeLegalPages(): void {
   useEffect(() => {
     const supabase = createClient();
 
-    const channel = supabase
-      .channel("legal-pages-updates")
-      .on("broadcast", { event: "legal_page_changed" }, () => {
-        queryClient.invalidateQueries({ queryKey: legalKeys.all });
-      })
-      .subscribe();
+    const subscribe = () =>
+      supabase
+        .channel("legal-pages-updates")
+        .on("broadcast", { event: "legal_page_changed" }, () => {
+          queryClient.invalidateQueries({ queryKey: legalKeys.all });
+        })
+        .subscribe();
+
+    let channel = subscribe();
+
+    // Re-subscribe after token refresh: broadcast channels do not auto-rejoin.
+    // The listener MUST stay synchronous (auth-listener-sync-only standard).
+    const {
+      data: { subscription: authSubscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "TOKEN_REFRESHED") {
+        supabase.removeChannel(channel);
+        channel = subscribe();
+      }
+    });
 
     return () => {
+      authSubscription.unsubscribe();
       supabase.removeChannel(channel);
     };
   }, [queryClient]);
