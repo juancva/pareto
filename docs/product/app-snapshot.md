@@ -192,3 +192,9 @@ All 12 tables are active and fully documented above.
 | Security: Application-level rate limiting missing on auth endpoints (brute force exposure)                    | should-fix   | [PKO-217](https://linear.app/pko/issue/PKO-217) | Backlog               |
 | Security: Core dependencies use floating versions — should be pinned to semver ranges                         | nice-to-have | [PKO-218](https://linear.app/pko/issue/PKO-218) | Backlog               |
 | Mobile `apps/mobile/src/app/(app)/admin/users.tsx` imports `useAdminUsers` + `AdminUser` not exported from `@blueprint/hooks` (web-only). 2 pre-existing TS errors. Architecture finding S2 (apps/web/lib/hooks shadowing packages/hooks). | should-fix   | —                                               | Phase 3 deepening (apps/web/lib/hooks vs packages/hooks split) |
+
+### Architecture Overhaul Decisions (2026-05-04, Phase 2)
+
+| Decision | Reasoning |
+|----------|-----------|
+| Phase 2 Task 2D (CREATE `global/seam-and-adapter-rule.md`): SKIPPED | The "two adapters = real seam, one adapter = hypothetical" rule is already documented in TWO existing standards: `global/software-fundamentals.md` §3 line 57 ("One adapter = hypothetical seam. Two adapters = real seam. Never introduce a port for a single adapter.") and `global/architecture-vocabulary.md` §Principios line 56 ("One adapter = seam hipotetico. Two adapters = seam real. NO introducir un port/interface con un solo adapter: es over-engineering."). Creating a third standard for a one-line rule violates the Phase 2 anti-fragmentation policy (UPDATE if existing covers >=80%, CREATE only if genuinely new). The two existing mentions are sufficient to be cited by the architecture-reviewer agent and `/improve-codebase-architecture` skill during Phase 3 grilling. If the rule needs MORE operational depth (positive/negative examples), strengthen it inside `software-fundamentals.md` §3, do not split. |
