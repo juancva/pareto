@@ -17,7 +17,11 @@ import {
 } from "@/components/error-boundary-screen";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import "@/lib/env"; // Validate EXPO_PUBLIC_* env vars at startup (fail-fast)
-import { queryClient, setupQueryClientBridges } from "@/lib/query-client";
+import {
+  queryClient,
+  setupQueryClientBridges,
+  setupQueryPersistence,
+} from "@/lib/query-client";
 
 /**
  * Root ErrorBoundary. Expo Router calls this when a render error bubbles
@@ -62,7 +66,13 @@ function AuthGate() {
 
 export default function RootLayout() {
   useEffect(() => {
-    return setupQueryClientBridges();
+    // Wire persistence before bridges so the first query sees cached data.
+    const unsubPersist = setupQueryPersistence();
+    const unsubBridges = setupQueryClientBridges();
+    return () => {
+      unsubPersist();
+      unsubBridges();
+    };
   }, []);
 
   return (

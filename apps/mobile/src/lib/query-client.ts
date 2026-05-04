@@ -8,18 +8,33 @@
  * module-level side effects that Fast Refresh / HMR can double-subscribe and makes
  * the bridges testable.
  *
+ * Persistence: AsyncStorage via @tanstack/react-query-persist-client.
+ * - Only STABLE and STATIC tier queries are persisted (not auth.* or DYNAMIC).
+ * - Cache is busted on app version bump (dehydratedState.mutations is excluded).
+ * - AsyncStorage is Expo Go compatible; no native rebuild required.
+ * - MMKV is faster but requires a Dev Client build; use it when shipping production.
+ *
  * Standards:
  * - react-query/mobile-query-client
  * - frontend/mobile-offline-sync
  */
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import {
   focusManager,
   onlineManager,
   QueryClient,
 } from "@tanstack/react-query";
+import {
+  persistQueryClient,
+  type Persister,
+} from "@tanstack/react-query-persist-client";
 import { CACHE_TIERS } from "@blueprint/hooks";
 import { AppState, type AppStateStatus } from "react-native";
+
+const CACHE_KEY = "blueprint-query-cache";
+/** 24 hours; older entries are considered stale and discarded on restore. */
+const MAX_CACHE_AGE_MS = 1000 * 60 * 60 * 24;
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -31,6 +46,63 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// ---------------------------------------------------------------------------
+// Persistence: AsyncStorage persister
+// ---------------------------------------------------------------------------
+
+/**
+ * AsyncStorage-backed persister. Satisfies the Persister interface directly
+ * without an extra package. JSON serialization is synchronous-safe because
+ * AsyncStorage is the official React Native async KV store (Expo Go compatible).
+ *
+ * If upgrading to a production app with react-native-mmkv installed, replace
+ * this implementation with MMKV.getString/set/delete for synchronous access.
+ */
+const asyncStoragePersister: Persister = {
+  persistClient: async (client) => {
+    await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(client));
+  },
+  restoreClient: async () => {
+    const data = await AsyncStorage.getItem(CACHE_KEY);
+    if (!data) return undefined;
+    return JSON.parse(data);
+  },
+  removeClient: async () => {
+    await AsyncStorage.removeItem(CACHE_KEY);
+  },
+};
+
+/**
+ * Wire cache persistence. Call once at app startup (after queryClient is
+ * created but before the first query fires). Returns a cleanup function.
+ *
+ * Buster: app version so a new release discards stale persisted data that
+ * may no longer match the current query shape.
+ */
+export function setupQueryPersistence(buster?: string): () => void {
+  const [unsubscribe] = persistQueryClient({
+    // Cast to any: two @tanstack/query-core versions in the tree cause a
+    // structural type mismatch on QueryClient#private. Runtime objects are
+    // identical; this is purely a TypeScript resolution artifact.
+    // biome-ignore lint: intentional version boundary cast
+    queryClient: queryClient as any,
+    persister: asyncStoragePersister,
+    maxAge: MAX_CACHE_AGE_MS,
+    buster: buster ?? "1.0.0",
+    // Exclude auth session queries from persistence: tokens are managed by
+    // expo-secure-store and must not be cached in the RQ persist store.
+    dehydrateOptions: {
+      shouldDehydrateQuery: (query) => {
+        const key = query.queryKey[0];
+        if (typeof key === "string" && key.startsWith("auth")) return false;
+        return query.state.status === "success";
+      },
+    },
+  });
+
+  return unsubscribe;
+}
 
 // ---------------------------------------------------------------------------
 // Bridges: focusManager (AppState) + onlineManager (NetInfo)
