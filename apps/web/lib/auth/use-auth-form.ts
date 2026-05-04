@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   useForm,
   type DefaultValues,
@@ -36,6 +36,9 @@ interface UseAuthFormReturn<T extends FieldValues> {
  *
  * - Forces mode="onTouched" (ADR-0075).
  * - try/catch wraps onSubmit; thrown errors land on form.errors.root via handleAuthError.
+ * - Re-entrant guard: a ref mirrors isSubmitting so a double-click (before the first
+ *   setIsSubmitting(true) paint) cannot fire two concurrent signInWithPassword calls.
+ *   Standard: agent-os/standards/frontend/form-handler-guard.md
  * - Form-specific logic (redirect-by-role, consent recording, cooldowns) lives in the
  *   onSubmit callback — this hook stays generic.
  *
@@ -54,8 +57,15 @@ export function useAuthForm<T extends FieldValues>(
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Ref mirrors state so the guard at the top of the async callback is
+  // synchronous — React state reads are stale until the next render.
+  const isSubmittingRef = useRef(false);
 
   const submit = form.handleSubmit(async (values) => {
+    // Guard against re-entrant calls (Finding #4: double-click before paint).
+    // Standard: form-handler-guard — if (isLoading) return at first line.
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
       await opts.onSubmit(values as T, form);
@@ -64,6 +74,7 @@ export function useAuthForm<T extends FieldValues>(
       // setError accepts "root" for form-level errors; cast satisfies the generic Path<T>.
       form.setError("root" as never, { message });
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   });

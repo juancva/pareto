@@ -97,6 +97,48 @@ describe("useAuthForm", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  // Finding #4: double-click before setIsSubmitting(true) paints must not fire
+  // two concurrent onSubmit calls. The ref-based guard must catch this.
+  it("ignores re-entrant submit() calls while already submitting", async () => {
+    let resolveFn: (() => void) | undefined;
+    const onSubmit = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveFn = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() =>
+      useAuthForm({
+        schema,
+        defaultValues: { email: "u@test.dev", password: "abcdefgh" },
+        onSubmit,
+      }),
+    );
+
+    let p1: Promise<void> | undefined;
+    let p2: Promise<void> | undefined;
+
+    // Call submit() twice in immediate succession (before any re-render)
+    act(() => {
+      p1 = result.current.submit();
+      p2 = result.current.submit();
+    });
+
+    // Wait for onSubmit to be called at least once
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+
+    // Resolve the in-flight submission
+    resolveFn?.();
+    await act(async () => {
+      await p1;
+      await p2;
+    });
+
+    // onSubmit must have been called exactly once — the second call was dropped
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it("toggles isSubmitting during async onSubmit", async () => {
     let resolveFn: (() => void) | undefined;
     const onSubmit = vi.fn(

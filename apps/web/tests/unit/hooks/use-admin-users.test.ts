@@ -29,12 +29,16 @@ const { mockRpc, mockLogAdminAction, mockToAppError, mockReportError, mockChanne
   },
 );
 
+// auth mock needed for use-realtime-admin-users.ts (onAuthStateChange TOKEN_REFRESHED guard)
 vi.mock("@blueprint/db", () => ({
-  createClient: vi.fn(() => ({ rpc: mockRpc, channel: mockChannel, removeChannel: vi.fn() })),
-}));
-
-vi.mock("@blueprint/db", () => ({
-  createClient: vi.fn(() => ({ rpc: mockRpc, channel: mockChannel, removeChannel: vi.fn() })),
+  createClient: vi.fn(() => ({
+    rpc: mockRpc,
+    channel: mockChannel,
+    removeChannel: vi.fn(),
+    auth: {
+      onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+    },
+  })),
 }));
 
 vi.mock("@blueprint/db/errors", () => ({
