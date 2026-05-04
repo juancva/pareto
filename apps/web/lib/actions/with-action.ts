@@ -12,7 +12,7 @@
  * Errors are mapped:
  *  - Postgres 42501 (insufficient_privilege) -> forbidden
  *  - PGRST301 (RLS denied) -> forbidden
- *  - Postgres 40001 (serialization_failure / optimistic concurrency) -> conflict
+ *  - Postgres 40001 (any application-raised optimistic-concurrency signal) -> conflict
  *  - Anything else -> unexpected (logged with full message)
  *
  * If the inner fn returns an ActionError directly (e.g. business rule), it is
@@ -111,13 +111,14 @@ export async function withAction<T, L extends GuardLevel = "auth">(
       return actionFail("forbidden", "You do not have permission for this action.");
     }
 
-    // 40001 (serialization_failure) is a generic Postgres SQLSTATE, raised
-    // both by SERIALIZABLE-isolation transactional conflicts (which the SDK
-    // would normally retry) and by our optimistic-concurrency RPCs that
-    // RAISE with a specific message. Match BOTH code AND the marker message
-    // so future RPCs hitting real serialization conflicts are not
-    // mis-classified as user-driven optimistic concurrency errors.
-    if (codeStr === "40001" && message.includes("concurrent_modification")) {
+    // 40001 (serialization_failure) is the SQLSTATE used by all
+    // optimistic-concurrency RPCs in this project (upsert_legal_page,
+    // confirm_user_file, etc.). Supabase-js uses HTTP and does NOT retry
+    // 40001 before surfacing it to the caller — any 40001 that reaches
+    // withAction is an application-raised conflict signal, not a real
+    // Postgres transaction serialization failure (those are retried at the
+    // driver/pgbouncer level and never reach the SDK).
+    if (codeStr === "40001") {
       return actionFail(
         "conflict",
         "Another user modified this record while you were editing. Reload to see the latest version.",

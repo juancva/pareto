@@ -129,4 +129,24 @@ describe("withAction - error mapping", () => {
     });
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
+
+  // Finding #1: confirm_user_file raises 40001 WITHOUT "concurrent_modification"
+  // substring. Must still map to conflict, not unexpected.
+  it("maps 40001 to conflict regardless of message content (confirm_user_file path)", async () => {
+    const result = await withAction("test", {}, async () => {
+      throw Object.assign(new Error("File already confirmed for a different entity"), {
+        code: "40001",
+      });
+    });
+    expect(result.error?.code).toBe("conflict");
+  });
+
+  it("maps 40001 to conflict even when message contains concurrent_modification (upsert_legal_page path)", async () => {
+    const result = await withAction("test", {}, async () => {
+      throw Object.assign(new Error("concurrent_modification: row updated by another session"), {
+        code: "40001",
+      });
+    });
+    expect(result.error?.code).toBe("conflict");
+  });
 });
