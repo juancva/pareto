@@ -32,25 +32,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Guards the getSession/onAuthStateChange race (Finding #5):
+  // onAuthStateChange("INITIAL_SESSION") can fire before the getSession()
+  // Promise resolves. Without this flag the Promise overwrites the listener's
+  // fresher session with a potentially stale read.
+  // Standard: agent-os/standards/frontend/mobile-auth-flow.md (3-part pattern)
+  const initialSessionFiredRef = useRef(false);
+
   useEffect(() => {
-    // Get initial session
+    // Get initial session — fallback in case the SDK fires no INITIAL_SESSION
+    // (extremely rare: SDK contract guarantees INITIAL_SESSION fires, but the
+    // fallback keeps isLoading=false on degraded SecureStore reads).
     supabase.auth
       .getSession()
       .then(({ data: { session: s } }) => {
+        // Skip if onAuthStateChange already fired INITIAL_SESSION: the
+        // listener's session is at least as fresh and must not be overwritten.
+        if (initialSessionFiredRef.current) return;
         setSession(s);
       })
       .catch(() => {
         // SecureStore corrupted, network unreachable, etc.
-        setSession(null);
+        if (!initialSessionFiredRef.current) setSession(null);
       })
       .finally(() => {
         setIsLoading(false);
       });
 
-    // Listen for auth changes
+    // Listen for auth changes — callback must be synchronous (auth-listener-sync-only).
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, s) => {
+    } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === "INITIAL_SESSION") {
+        // Mark that the listener has provided the authoritative initial session.
+        // Subsequent resolution of the getSession() Promise (above) will be
+        // ignored, preventing the stale-overwrite race.
+        initialSessionFiredRef.current = true;
+        setIsLoading(false);
+      }
       setSession(s);
     });
 
