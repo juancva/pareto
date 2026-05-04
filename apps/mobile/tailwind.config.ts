@@ -19,7 +19,9 @@ export default {
   presets: [require("nativewind/preset")],
   // "media" reads React Native Appearance.getColorScheme() automatically.
   // "class" is a no-op on mobile because there is no DOM to add a class to.
-  darkMode: "media",
+  // Tailwind v3 type only accepts "class" | "selector" | "variant"; NativeWind reads "media"
+  // at runtime regardless. Cast keeps the runtime intent without a misleading TS error.
+  darkMode: "media" as unknown as "class",
   theme: {
     extend: {
       colors: {
