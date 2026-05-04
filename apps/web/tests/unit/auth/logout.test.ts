@@ -12,7 +12,7 @@ const { mockSignOut } = vi.hoisted(() => ({
   mockSignOut: vi.fn(),
 }));
 
-vi.mock("@/lib/supabase/client", () => ({
+vi.mock("@blueprint/db", () => ({
   createClient: vi.fn(() => ({
     auth: { signOut: mockSignOut },
   })),

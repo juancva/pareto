@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@blueprint/db";
 import { toAppError } from "@blueprint/db/errors";
 import { reportError } from "@/lib/observability";
 import { adminKeys } from "@blueprint/hooks";

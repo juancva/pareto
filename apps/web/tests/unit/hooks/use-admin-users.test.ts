@@ -29,7 +29,7 @@ const { mockRpc, mockLogAdminAction, mockToAppError, mockReportError, mockChanne
   },
 );
 
-vi.mock("@/lib/supabase/client", () => ({
+vi.mock("@blueprint/db", () => ({
   createClient: vi.fn(() => ({ rpc: mockRpc, channel: mockChannel, removeChannel: vi.fn() })),
 }));
 
