@@ -24,10 +24,10 @@ export function reportError(error: unknown, context?: Record<string, unknown>) {
         if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
       });
   } else {
-    import("./posthog-client")
-      .then(({ getPostHogClient }) => {
+    import("posthog-js")
+      .then((m) => {
         // posthog-js signature: captureException(error, additionalProperties?)
-        getPostHogClient().captureException(error, context);
+        m.default.captureException(error, context);
       })
       .catch((e: unknown) => {
         if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
@@ -54,9 +54,9 @@ export function trackEvent(name: string, properties?: Record<string, unknown>) {
         if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
       });
   } else {
-    import("./posthog-client")
-      .then(({ getPostHogClient }) => {
-        getPostHogClient().capture(name, properties);
+    import("posthog-js")
+      .then((m) => {
+        m.default.capture(name, properties);
       })
       .catch((e: unknown) => {
         if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
@@ -77,9 +77,9 @@ export function identifyUser(userId: string, traits?: Record<string, unknown>) {
         if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
       });
   } else {
-    import("./posthog-client")
-      .then(({ getPostHogClient }) => {
-        getPostHogClient().identify(userId, traits);
+    import("posthog-js")
+      .then((m) => {
+        m.default.identify(userId, traits);
       })
       .catch((e: unknown) => {
         if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
@@ -90,9 +90,9 @@ export function identifyUser(userId: string, traits?: Record<string, unknown>) {
 export function resetUser() {
   if (!isObservabilityEnabled()) return;
   if (!isServer) {
-    import("./posthog-client")
-      .then(({ getPostHogClient }) => {
-        getPostHogClient().reset();
+    import("posthog-js")
+      .then((m) => {
+        m.default.reset();
       })
       .catch((e: unknown) => {
         if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
