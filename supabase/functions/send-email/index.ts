@@ -2,13 +2,79 @@
  * Edge Function: POST /send-email
  * Renders a requested email template and sends via Resend.
  * Auth: requires valid JWT. Templates render server-side as HTML strings.
+ *
+ * Security hardening (P1-3):
+ *   - Body size cap: 64 KB before JSON parse
+ *   - Zod schema: validated template enum, email, per-prop length bounds
+ *   - Rate limit: 30 req/60 s per caller IP via _shared/rate-limit.ts
  */
+import { z } from "npm:zod@3.24.1";
 import { corsHeaders } from "../_shared/cors.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
+import {
+  checkRateLimit,
+  rateLimitKeyFromRequest,
+  rateLimitHeaders,
+} from "../_shared/rate-limit.ts";
 
-// Template HTML generators (simple functions, no React in Deno)
+// ── Zod validation schemas ────────────────────────────────────────────────────
+
+/** Per-prop string length bound: 500 chars prevents giant template expansions. */
+const PropValue = z.union([z.string().max(500), z.number(), z.boolean(), z.null()]);
+const Props = z.record(z.string().max(100), PropValue);
+
+const WelcomeProps = z.object({
+  appName: z.string().max(200).optional(),
+  userName: z.string().max(200).optional(),
+  dashboardUrl: z.string().max(500).optional(),
+}).optional();
+
+const PasswordResetProps = z.object({
+  appName: z.string().max(200).optional(),
+  resetUrl: z.string().max(500).optional(),
+  expiresInMinutes: z.number().min(1).max(1440).optional(),
+}).optional();
+
+const EmailChangeProps = z.object({
+  appName: z.string().max(200).optional(),
+  confirmUrl: z.string().max(500).optional(),
+  newEmail: z.string().email().max(254).optional(),
+}).optional();
+
+const SendEmailBody = z.discriminatedUnion("template", [
+  z.object({
+    template: z.literal("welcome"),
+    to: z.string().email().max(254),
+    props: WelcomeProps,
+  }),
+  z.object({
+    template: z.literal("password-reset"),
+    to: z.string().email().max(254),
+    props: PasswordResetProps,
+  }),
+  z.object({
+    template: z.literal("email-change"),
+    to: z.string().email().max(254),
+    props: EmailChangeProps,
+  }),
+]);
+
+// Extra props schema for unknown templates added by forks (relaxed but bounded)
+const FallbackBody = z.object({
+  template: z.string().min(1).max(100),
+  to: z.string().email().max(254),
+  props: Props.optional(),
+});
+
+/** 30 req / 60 s per caller IP. */
+const RATE_LIMIT_CONFIG = { maxRequests: 30, windowSeconds: 60 };
+
+/** 64 KB: sufficient for any email props; defends against memory exhaustion. */
+const MAX_BODY_BYTES = 64_000;
+
+// ── Template HTML generators ──────────────────────────────────────────────────
 // Each fork can extend this map with custom templates.
 const TEMPLATES: Record<
   string,
@@ -29,23 +95,38 @@ const TEMPLATES: Record<
 };
 
 Deno.serve(async (req) => {
+  const origin = req.headers.get("origin");
+
   // CORS preflight
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
+    return new Response("ok", { headers: corsHeaders(origin) });
   }
 
   if (req.method !== "POST") {
-    return envelopeError("VAL_001", "Method not allowed", 405, {
-      origin: req.headers.get("origin"),
-    });
+    return envelopeError("VAL_001", "Method not allowed", 405, { origin });
   }
 
-  // Auth: verify JWT
+  // ── Rate limit (IP-based, before auth to block brute-force) ─────────────
+  const rlKey = rateLimitKeyFromRequest(req, "send-email");
+  const rlResult = checkRateLimit(rlKey, RATE_LIMIT_CONFIG);
+  if (!rlResult.allowed) {
+    return new Response(
+      JSON.stringify({ data: null, error: { code: "RATE_001", message: "Too many requests" } }),
+      {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          ...corsHeaders(origin),
+          ...rateLimitHeaders(rlResult),
+        },
+      },
+    );
+  }
+
+  // ── Auth: verify JWT ─────────────────────────────────────────────────────
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) {
-    return envelopeError("AUTH_001", "Missing authorization header", 401, {
-      origin: req.headers.get("origin"),
-    });
+    return envelopeError("AUTH_001", "Missing authorization header", 401, { origin });
   }
 
   const supabase = createAuthClient(authHeader);
@@ -54,36 +135,52 @@ Deno.serve(async (req) => {
     error: authError,
   } = await supabase.auth.getUser();
 
-  const origin = req.headers.get("origin");
-
   if (authError || !user) {
     return envelopeError("AUTH_001", "Invalid or expired token", 401, { origin });
   }
 
-  // Parse and validate body
-  let body: { template: string; to: string; props?: Record<string, unknown> };
+  // ── Body size cap (before JSON parse) ────────────────────────────────────
+  const raw = await req.text();
+  if (raw.length > MAX_BODY_BYTES) {
+    return envelopeError("VAL_005", "Payload too large", 413, { origin });
+  }
+
+  // ── JSON parse ────────────────────────────────────────────────────────────
+  let rawBody: unknown;
   try {
-    body = await req.json();
+    rawBody = JSON.parse(raw);
   } catch {
     return envelopeError("VAL_001", "Invalid JSON body", 400, { origin });
   }
 
-  // Runtime type validation (defense against attacker-crafted payloads where
-  // template/to are objects, arrays, or non-string primitives, plus empty
-  // strings which would silently reach Resend with a less helpful error).
-  if (
-    typeof body?.template !== "string" || body.template.length === 0 ||
-    typeof body?.to !== "string" || body.to.length === 0
-  ) {
-    return envelopeError("VAL_002", "Missing required fields: template, to", 400, { origin });
+  // ── Zod validation ────────────────────────────────────────────────────────
+  // Try strict per-template schema first; fall back to generic bounded schema.
+  let body: { template: string; to: string; props?: Record<string, unknown> };
+  const strictResult = SendEmailBody.safeParse(rawBody);
+  if (strictResult.success) {
+    body = {
+      ...strictResult.data,
+      props: (strictResult.data.props ?? {}) as Record<string, unknown>,
+    };
+  } else {
+    // Attempt fallback for fork-added templates
+    const fallback = FallbackBody.safeParse(rawBody);
+    if (!fallback.success) {
+      return envelopeError(
+        "VAL_002",
+        "Invalid request: " + fallback.error.issues[0]?.message,
+        400,
+        { origin },
+      );
+    }
+    body = {
+      template: fallback.data.template,
+      to: fallback.data.to,
+      props: (fallback.data.props ?? {}) as Record<string, unknown>,
+    };
   }
 
-  // Validate email format
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.to)) {
-    return envelopeError("VAL_004", "Invalid email address", 400, { origin });
-  }
-
-  // Authorization: users can only send to their own email; admin-only templates require admin role
+  // ── Authorization: own email only ─────────────────────────────────────────
   if (body.to !== user.email) {
     return envelopeError("AUTHZ_001", "Cannot send emails to other users", 403, { origin });
   }
