@@ -4,6 +4,11 @@ Reviewer: security-reviewer (opus) | Branch: dev | Scope: full app
 Phase: 1A baseline before architecture overhaul Phase 3 deepening.
 Goal: lock the current security posture so future PRs can be measured against it.
 
+> **Status update (2026-05-05):** P0-1 and P0-2 are CLOSED.
+> Fix: migration `20260504015505_security_p0_revoke_authenticated_grants.sql`.
+> Closure record: `2026-05-05-phase-5-closure.md` (Findings closed table).
+> Independent verification (live psql exploit tests + body-gate-only test + 478 tests green): `2026-05-05-p0-migration-independent-audit.md`.
+
 ## Executive Summary
 
 Blueprint's security posture is **strong** for a forkable boilerplate. The Wave 3 hardening (April 2026) closed the previously known P0s: anon grants on admin/logging RPCs, search_path on SECURITY DEFINER, auto_create_profile execute, and the legal_pages devtools-bypass. The proxy.ts session pattern, server-action `withAction` wrapper, redirect validation, mobile auth (PKCE + expo-secure-store), and CSP headers all match or exceed the standards.
