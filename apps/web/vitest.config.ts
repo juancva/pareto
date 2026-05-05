@@ -9,6 +9,9 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
     passWithNoTests: true,
+    // Load .env.local so integration tests (e.g., security-definer-grants)
+    // can read NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
+    envDir: ".",
   },
   resolve: {
     alias: {
