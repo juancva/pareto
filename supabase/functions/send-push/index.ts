@@ -164,7 +164,7 @@ Deno.serve(async (req) => {
   }
   if (!VALID_TYPES.includes(type)) {
     return envelopeError(
-      "VAL_005",
+      "VAL_006",
       `type must be one of: ${VALID_TYPES.join(", ")}`,
       400,
     );

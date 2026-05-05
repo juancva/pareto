@@ -16,14 +16,29 @@ interface RateLimitEntry {
 const store = new Map<string, RateLimitEntry>();
 
 const CLEANUP_INTERVAL_MS = 60_000;
+/** Hard cap so a flood of distinct keys cannot inflate memory between scheduled cleanups. */
+const MAX_STORE_SIZE = 10_000;
 let lastCleanup = Date.now();
 
 function cleanup() {
   const now = Date.now();
-  if (now - lastCleanup < CLEANUP_INTERVAL_MS) return;
-  lastCleanup = now;
   for (const [key, entry] of store) {
     if (now > entry.resetAt) store.delete(key);
+  }
+  // After expiring entries, if still over the cap, drop oldest insertion-order
+  // entries until back under cap. Map iteration is insertion-ordered.
+  while (store.size > MAX_STORE_SIZE) {
+    const oldest = store.keys().next().value;
+    if (oldest === undefined) break;
+    store.delete(oldest);
+  }
+  lastCleanup = now;
+}
+
+function maybeCleanup() {
+  const now = Date.now();
+  if (now - lastCleanup >= CLEANUP_INTERVAL_MS || store.size > MAX_STORE_SIZE) {
+    cleanup();
   }
 }
 
@@ -51,7 +66,7 @@ export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitR
     return { allowed: true, remaining: 0, resetAt: Date.now() };
   }
 
-  cleanup();
+  maybeCleanup();
 
   const now = Date.now();
   const windowMs = config.windowSeconds * 1000;
