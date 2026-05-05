@@ -17,14 +17,33 @@ const store = new Map<string, RateLimitEntry>();
 
 /** Clean expired entries periodically to prevent memory leaks. */
 const CLEANUP_INTERVAL_MS = 60_000;
+/** Hard cap so a flood of distinct keys cannot inflate memory between cleanups.
+ *  Keep in sync with `apps/web/lib/security/rate-limit.ts` (two-adapters policy:
+ *  same caller-facing semantics, runtime-specific implementations). */
+const MAX_STORE_SIZE = 10_000;
 let lastCleanup = Date.now();
 
 function cleanup() {
   const now = Date.now();
-  if (now - lastCleanup < CLEANUP_INTERVAL_MS) return;
-  lastCleanup = now;
   for (const [key, entry] of store) {
     if (now > entry.resetAt) store.delete(key);
+  }
+  // After expiring entries, if still over the cap, drop oldest insertion-order
+  // entries until back under cap. The hot-path delete-then-set in
+  // checkRateLimit converts insertion order into LRU-on-write so attackers
+  // evict their own oldest keys first, not legitimate users.
+  while (store.size > MAX_STORE_SIZE) {
+    const oldest = store.keys().next().value;
+    if (oldest === undefined) break;
+    store.delete(oldest);
+  }
+  lastCleanup = now;
+}
+
+function maybeCleanup() {
+  const now = Date.now();
+  if (now - lastCleanup >= CLEANUP_INTERVAL_MS || store.size > MAX_STORE_SIZE) {
+    cleanup();
   }
 }
 
@@ -62,7 +81,7 @@ export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitR
     return { allowed: true, remaining: 0, resetAt: Date.now() };
   }
 
-  cleanup();
+  maybeCleanup();
 
   const now = Date.now();
   const windowMs = config.windowSeconds * 1000;
@@ -70,6 +89,10 @@ export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitR
 
   if (!entry || now > entry.resetAt) {
     const resetAt = now + windowMs;
+    // Delete-then-set: re-anchor at the tail of insertion order so an attacker
+    // flooding distinct keys evicts THEIR oldest entries, not the active legit
+    // users (LRU-on-write).
+    store.delete(key);
     store.set(key, { count: 1, resetAt });
     return { allowed: true, remaining: config.maxRequests - 1, resetAt };
   }
@@ -79,6 +102,9 @@ export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitR
   }
 
   entry.count++;
+  // Re-anchor active entry at the tail; resetAt and count are unchanged.
+  store.delete(key);
+  store.set(key, entry);
   return { allowed: true, remaining: config.maxRequests - entry.count, resetAt: entry.resetAt };
 }
 
