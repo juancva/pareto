@@ -205,6 +205,7 @@ All 12 tables are active and fully documented above.
 | Perf P1: Vercel App Router buffers full request body before `MAX_BODY_BYTES` check — platform-level; needs Edge Middleware Content-Length cap (Vercel proxy.ts middleware) | should-fix | — | Backlog |
 | Edge SF-5: Security smoke test silently skips when Supabase is unreachable in CI — needs `STRICT_SECURITY_TESTS=1` CI gate variable | nice-to-have | — | Backlog (CI ops) |
 | Edge SF-7: `send-push` token index correlation is fragile — not a current bug; refactor risk if stale-token logic is touched | nice-to-have | — | Revisit if push token cleanup logic changes |
+| Squash dev-to-main blocked: `supabase migration squash` (Supabase CLI v2.84.2) generates a consolidated migration with broken table-creation order. Reset fails on seed step (`relation "X" does not exist`). Reproducer: 2026-05-05 attempt aborted via `git checkout -- supabase/migrations/`. Workaround: upgrade CLI to v2.98.1+ (`brew upgrade supabase/tap/supabase`) or do a manual squash via `supabase db dump --schema public`. Anchor tag for retry: `v0.4-architecture-overhaul-complete`. | should-fix | — | Next dedicated session (CLI upgrade + retry script) |
 
 ### Architecture Overhaul Decisions (2026-05-04, Phase 2)
 
