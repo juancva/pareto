@@ -63,7 +63,7 @@ const UserRow = React.memo(function UserRow({ item }: UserRowProps) {
 
 export default function AdminUsersScreen() {
   const { data, isLoading, isRefetching, error, refetch } = useAdminUsers();
-  const users = data?.data ?? [];
+  const users = data?.users ?? [];
 
   const renderItem = useCallback<ListRenderItem<AdminUser>>(
     ({ item }) => <UserRow item={item} />,
