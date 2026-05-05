@@ -115,3 +115,52 @@ The Phase 5 closure record's `Carried over` table (P2-1, P2-2, P3-1..4, Perf P1,
 ## Handoff
 
 The architecture overhaul (`~/.claude/plans/planea-como-mejoramos-para-luminous-walrus.md`) is complete. Future work that reopens any of the 7 trimmed Phase 3 candidates must read ADR-0078 first; future regressions in bundle size or test count must be measured against the metrics in the §verification table above.
+
+## Supplemental — Phase 6A architecture second pass + Phase 6B ADR audit
+
+Added after the initial closure to record two follow-up activities the original
+plan called for that the first close did not surface:
+
+### 6A architecture second pass (commit `ee2f0fe`)
+
+`architecture-reviewer` re-ran on the cumulative Phase 1A → Phase 5 diff and
+flagged one drift the closure-time review missed:
+
+- **SF-A:** the Phase 5B-3 hardening of `apps/web/lib/security/rate-limit.ts`
+  (LRU-on-write + `MAX_STORE_SIZE` + `maybeCleanup`) had not been ported to
+  `supabase/functions/_shared/rate-limit.ts`. Both adapters must keep the
+  caller-facing semantics in sync (two-adapters policy).
+
+Closed by `ee2f0fe`: ported the LRU + size cap to the Deno copy with cross-
+reference comments in both files. Added regression unit tests at
+`apps/web/tests/unit/security/rate-limit.test.ts` (6 cases incl. LRU-on-write
+under flood + `MAX_STORE_SIZE` eviction order). Test count delta: web critical
+97 → 103, web all 488 → 494.
+
+### 6B ADR audit (commit `f49d056`)
+
+Recorded three load-bearing decisions that were implicit in Phase 3-5 but had
+no ADR:
+
+- **ADR-0079:** Realtime hooks deep `useRealtimeChannel` plus two intentional
+  exceptions (`useRealtimeProfile` user-scoped, `useRealtimeNotifications`
+  postgres_changes). Stops a future fusion attempt from re-debating the
+  mechanism-vs-config distinction.
+- **ADR-0080:** Two-adapters policy for runtime-split utilities (rate-limit,
+  email-html). Documents the maintenance rule that surfaced as SF-A.
+- **ADR-0081:** Hooks carve (pure-RPC in `@blueprint/hooks`, Server-Action
+  mutations in `apps/web/lib/hooks/`, web shell may re-export). Mechanism, not
+  feature folder, drives placement.
+
+### Updated metrics after supplemental
+
+| Check | Pre-supplemental | Post-supplemental |
+|-------|------------------|-------------------|
+| `pnpm test:critical` (web) | 97/97 | 103/103 |
+| `pnpm test:all` (web) | 488/488 | 494/494 |
+| Total tests across monorepo | 635 | 644 |
+| `pnpm lint` | 0 errors | 0 errors |
+| `npx tsc --noEmit` | 0 errors | 0 errors |
+| ADRs in `docs/decisions/` | through 0078 | through 0081 |
+
+The supplemental did not regress the bundle size or any other metric.
