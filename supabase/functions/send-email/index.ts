@@ -184,10 +184,12 @@ Deno.serve(async (req) => {
     };
   }
 
-  // ── Authorization: own email only (case-insensitive: RFC 5321 local-parts
-  //    are case-insensitive in practice and Supabase normalizes auth.users.email
-  //    to lowercase, but custom signup flows in forks may store mixed case). ───
-  if (body.to.toLowerCase() !== user.email?.toLowerCase()) {
+  // ── Authorization: own email only. Case-insensitive (Supabase normalizes
+  //    auth.users.email to lowercase, but forks with custom signup may not) and
+  //    NFC-normalized (defends against NFC vs NFD comparison bypass for accented
+  //    local-parts like jose vs josé). ─────────────────────────────────────
+  const normalizeEmail = (e: string | undefined) => e?.normalize("NFC").toLowerCase();
+  if (normalizeEmail(body.to) !== normalizeEmail(user.email)) {
     return envelopeError("AUTHZ_001", "Cannot send emails to other users", 403, { origin });
   }
 

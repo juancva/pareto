@@ -40,7 +40,7 @@ export interface AdminUser {
   deactivatedAt: string | null;
 }
 
-interface AdminUsersResponse {
+export interface AdminUsersResponse {
   users: AdminUser[];
   total: number;
   page: number;

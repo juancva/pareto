@@ -10,19 +10,7 @@ import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 // Re-export query hook and types so existing web imports keep working.
 export { useAdminUsers, type AdminUser, type AdminUsersParams } from "@blueprint/hooks";
-import type { AdminUser } from "@blueprint/hooks";
-
-/* ------------------------------------------------------------------ */
-/*  Types (internal)                                                   */
-/* ------------------------------------------------------------------ */
-
-interface AdminUsersResponse {
-  users: AdminUser[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-}
+import type { AdminUsersResponse } from "@blueprint/hooks";
 
 /* ------------------------------------------------------------------ */
 /*  Web-only mutations (call Server Actions — cannot move to packages) */
