@@ -10,6 +10,23 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Architecture Overhaul Phase 6 (Closure, 2026-05-05)
+
+- **Phase 6 PASS recorded in `docs/qa/baselines/2026-05-05-phase-6-closure.md`.** Bundle size 0% delta vs `2026-05-03-perf-baseline.md` (4.2 MB static / 46 MB server, target was <= +5%). 488 web + 64 mobile PR tests green; 97/97 critical. `pnpm lint` and `pnpm typecheck` 0 errors.
+- **`/iterate --max 5 --verify` skipped under the diminishing-returns gate.** Phase 5 closure entered with 0 critical / 0 should-fix; Phase 5B already ran the full review loop. The plan's iter-N <5% improvement rule fires at iter 0 with 0 findings, so a new pass would burn budget without signal. Closure baseline records the rationale so future re-runs gate against it.
+- **No new standards files created.** Phase 2 anti-fragmentation policy held end-to-end; the standards refresh consisted of UPDATEs to existing files (`software-fundamentals.md`, `architecture-vocabulary.md`, `nextjs-app-router-conventions.md`, pgTAP RLS examples in `testing-strategy.md`). Cross-project propagation is therefore inherited via the `next-supabase` profile rather than via a discrete propagate run.
+- **Stale ADR reference fixed in `packages/hooks/src/use-realtime-channel.ts`:** docstring `(see ADR-0077)` corrected to `(see ADR-0078, S1 entry)`. ADR-0077 is about audit log placement; ADR-0078 records the realtime family deepening scope (Pattern A merged, Patterns B + C kept inline by design).
+
+### Architecture Overhaul Phase 5 (Security Hardening + Cleanup, 2026-05-05)
+
+- **9 commits on dev, all Phase 5 P0/P1/P2 findings closed (`docs/qa/baselines/2026-05-05-phase-5-closure.md`).** 635 tests passing across web + mobile + packages; 0 net new criticals; 0 AI slop; full carry-over backlog documented in the closure record.
+- **5A.1 Edge Function hardening:** `send-email` body cap (64 KB) + Zod discriminated union + per-IP rate limit (`f1f8903`); `send-push` body cap (256 KB, `a9fccf7`); AI chat per-user rate limit (20/60s) + body cap + new `lib/security/rate-limit.ts` (`3a3ef49`).
+- **5A.2 SECURITY DEFINER smoke test:** `apps/web/tests/unit/security/security-definer-grants.test.ts` enforces no public RPC is callable by anon/authenticated outside an explicit allow-list (`10316a3`); wired into `pnpm test:critical`. Audit RPC migration aligned to the same gate. Closes the post-squash regression vector for `auto_create_profile` grants.
+- **5A.4 Realtime SIGNED_OUT teardown + AI MAX_MESSAGES cap (`19592f7`):** `useRealtimeChannel` and `useRealtimeProfile` now tear down channels on `SIGNED_OUT` so a sign-out from another tab does not leak a subscribed connection in this tab until unmount. AI chat capped at `MAX_MESSAGES = 50` to close the sustained-max-rate finding from the second-pass baseline.
+- **5B-2 simplify pass (`d5a427c`):** rate-limit Map size capped at 10_000 with LRU eviction (closes the unbounded-Map perf finding); `VAL_005` collision in send-push fixed by renaming the type-validation code to `VAL_006`; XSS HTML primitives extracted to `supabase/functions/_shared/email-html.ts` so new email templates inherit safe-by-default.
+- **5B-3 full-review-loop pass 1 (`972018c`):** rate-limit LRU now updates on access (CRIT-1 flood-bypass closed); pre-auth IP rate limit added to `/api/ai/chat` (CRIT-2 auth-flood bypass closed); Expo ticket-count guard, URL-text escaped via `escapeHtml`, SIGNED_OUT-during-setup race guard in `useRealtimeProfile`, double `removeChannel` on stale ref fixed, Zod fallback message for missing-field errors.
+- **5C scope decisions documented in the closure record:** `/visual-qa-loop` skipped (zero UI changes; backend-only phase), `/smoke-test --local` skipped (488 web tests cover the same critical paths; HTTP smoke is a fork-operator pre-merge ritual, not a phase 5 gate), `/generate-qa-tests` skipped (new endpoints exercised by unit tests + the SECURITY DEFINER regression smoke).
+
 ### Architecture Overhaul Phase 4 (Test Surface Expansion, 2026-05-05)
 
 - **126 new tests across 10 files (P0 deploy gate + P1 PR gate).** Closes the highest-risk untested interfaces from the 2026-05-03 test-coverage baseline. Tests target the public interface (Pocock principle: interface IS the test surface), not internals, so they survive future refactors. Mocks are limited to SDK boundaries (Supabase JS, expo-router, next/server, next/cache); no internal-module mocks.

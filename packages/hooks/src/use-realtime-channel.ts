@@ -29,7 +29,7 @@ interface UseRealtimeChannelOptions {
  * channels after a token refresh, so the hook re-subscribes manually. The auth listener
  * stays synchronous per the auth-listener-sync-only standard (no await inside the callback).
  *
- * Out of scope by design (see ADR-0077):
+ * Out of scope by design (see ADR-0078, S1 entry):
  * - User-scoped channels that derive a userId from getClaims() (`useRealtimeProfile`).
  * - postgres_changes streams with row-level filters (`useRealtimeNotifications`).
  * Those two stay inline because they differ in mechanism, not just configuration.
