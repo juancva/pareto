@@ -13,6 +13,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { logError, logAIUsage } from "@/lib/logging";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { streamText } from "ai";
 
@@ -23,6 +24,12 @@ const SOURCE = "api/ai/chat";
 // Set OPENROUTER_API_KEY in .env
 const openrouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY! });
 const model = openrouter("anthropic/claude-sonnet-4");
+
+/** 20 completions / 60 s per user. AI is the highest-cost endpoint; protect the bill. */
+const CHAT_RATE_LIMIT = { maxRequests: 20, windowSeconds: 60 };
+
+/** 64 KB body cap: covers any realistic conversation history. */
+const MAX_BODY_BYTES = 64_000;
 
 export async function POST(req: Request) {
   // 1. Authenticate: accept session cookie (web) or Authorization header (mobile/API)
@@ -55,10 +62,36 @@ export async function POST(req: Request) {
     });
   }
 
-  // 2. Parse request
+  // 2. Per-user rate limit (keyed by user_id, not IP: users are stable, IPs share)
+  const rlResult = checkRateLimit(`chat:${userId}`, CHAT_RATE_LIMIT);
+  if (!rlResult.allowed) {
+    return new Response(
+      JSON.stringify({ error: "Too many requests. Please wait and try again." }),
+      {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          "Retry-After": String(Math.ceil((rlResult.resetAt - Date.now()) / 1000)),
+          "X-RateLimit-Remaining": "0",
+          "X-RateLimit-Reset": String(Math.ceil(rlResult.resetAt / 1000)),
+        },
+      },
+    );
+  }
+
+  // 3. Body size cap (before JSON parse; defends against memory exhaustion)
+  const rawBody = await req.text();
+  if (rawBody.length > MAX_BODY_BYTES) {
+    return new Response(JSON.stringify({ error: "Request payload too large" }), {
+      status: 413,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  // 4. Parse request
   let messages: unknown;
   try {
-    const parsed = await req.json();
+    const parsed = JSON.parse(rawBody);
     messages = parsed?.messages;
   } catch (err) {
     await logError(SOURCE, "Invalid JSON body", {
@@ -81,19 +114,19 @@ export async function POST(req: Request) {
     });
   }
 
-  // 3. Optional: load context from DB via RPC
+  // 5. Optional: load context from DB via RPC
   // const { data: chatHistory } = await supabase.rpc('get_chat_history', {
   //   p_user_id: userId,
   //   p_limit: 20,
   // })
 
-  // 4. Stream with Vercel AI SDK
+  // 6. Stream with Vercel AI SDK
   const result = streamText({
     model,
     system: "You are a helpful assistant.",
     messages,
     onFinish: async ({ usage, finishReason }) => {
-      // 5. Log AI usage (non-blocking, never breaks the stream)
+      // 7. Log AI usage (non-blocking, never breaks the stream)
       void logAIUsage({
         featureName: "chat",
         userId,
@@ -113,7 +146,7 @@ export async function POST(req: Request) {
     },
   });
 
-  // 6. Return the stream (AI SDK v6)
+  // 8. Return the stream (AI SDK v6)
   // Chat UIs (useChat hook): toUIMessageStreamResponse()
   // Text-only clients or custom parsers: toTextStreamResponse()
   return result.toUIMessageStreamResponse();
