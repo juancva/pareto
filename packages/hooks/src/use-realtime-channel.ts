@@ -57,24 +57,27 @@ export function useRealtimeChannel({
         })
         .subscribe();
 
-    let activeChannel = subscribe();
+    let activeChannel: ReturnType<typeof supabase.channel> | null = subscribe();
 
     const {
       data: { subscription: authSubscription },
     } = supabase.auth.onAuthStateChange((authEvent) => {
       if (authEvent === "TOKEN_REFRESHED") {
-        supabase.removeChannel(activeChannel);
+        if (activeChannel) supabase.removeChannel(activeChannel);
         activeChannel = subscribe();
       } else if (authEvent === "SIGNED_OUT") {
         // Tear down the channel so a sign-out from another tab does not leak
-        // a subscribed connection in this tab until unmount.
-        supabase.removeChannel(activeChannel);
+        // a subscribed connection in this tab until unmount. Null the ref so
+        // the unmount cleanup does not call removeChannel twice on a stale
+        // reference.
+        if (activeChannel) supabase.removeChannel(activeChannel);
+        activeChannel = null;
       }
     });
 
     return () => {
       authSubscription.unsubscribe();
-      supabase.removeChannel(activeChannel);
+      if (activeChannel) supabase.removeChannel(activeChannel);
     };
   }, [channel, event, queryClient]);
 }

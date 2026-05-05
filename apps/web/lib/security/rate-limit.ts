@@ -74,6 +74,10 @@ export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitR
 
   if (!entry || now > entry.resetAt) {
     const resetAt = now + windowMs;
+    // Delete-then-set converts insertion-order eviction into LRU-on-write so an
+    // attacker flooding distinct keys evicts THEIR oldest entries, not the
+    // legitimate users who have been hitting their counter steadily.
+    store.delete(key);
     store.set(key, { count: 1, resetAt });
     return { allowed: true, remaining: config.maxRequests - 1, resetAt };
   }
@@ -83,5 +87,10 @@ export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitR
   }
 
   entry.count++;
+  // Re-anchor at the tail of the iteration so this active entry is the LAST to
+  // be evicted under flood pressure. Map preserves insertion order across
+  // delete + set; the resetAt does NOT change.
+  store.delete(key);
+  store.set(key, entry);
   return { allowed: true, remaining: config.maxRequests - entry.count, resetAt: entry.resetAt };
 }

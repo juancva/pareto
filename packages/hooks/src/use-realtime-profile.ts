@@ -23,11 +23,15 @@ function useRealtimeProfile(): void {
     const supabase = createClient();
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let cancelled = false;
+    let signedOut = false;
 
     const setup = async () => {
       const { data } = await supabase.auth.getClaims();
       const userId = data?.claims?.sub;
-      if (!userId || cancelled) return;
+      // signedOut guards the SIGNED_OUT-during-setup race: if sign-out fires
+      // while we are awaiting getClaims(), do not create a channel for the
+      // session that just ended.
+      if (!userId || cancelled || signedOut) return;
 
       // Remove any previously created channel before creating a new one
       // (handles re-subscribe on TOKEN_REFRESHED without double-subscription).
@@ -64,12 +68,17 @@ function useRealtimeProfile(): void {
       if (event === "TOKEN_REFRESHED") {
         // Fire async setup without awaiting — sync listener requirement.
         // setup() will removeChannel(channel) before re-subscribing.
+        signedOut = false;
         void setup();
-      } else if (event === "SIGNED_OUT" && channel) {
+      } else if (event === "SIGNED_OUT") {
         // Tear down the channel on sign-out from another tab to avoid leaking
-        // a subscribed connection until unmount.
-        supabase.removeChannel(channel);
-        channel = null;
+        // a subscribed connection until unmount. signedOut also short-circuits
+        // any in-flight setup() that is awaiting getClaims().
+        signedOut = true;
+        if (channel) {
+          supabase.removeChannel(channel);
+          channel = null;
+        }
       }
     });
 

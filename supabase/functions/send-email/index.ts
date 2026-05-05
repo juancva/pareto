@@ -169,7 +169,7 @@ Deno.serve(async (req) => {
     if (!fallback.success) {
       return envelopeError(
         "VAL_002",
-        "Invalid request: " + fallback.error.issues[0]?.message,
+        "Invalid request: " + (fallback.error.issues[0]?.message ?? "validation failed"),
         400,
         { origin },
       );
@@ -264,6 +264,10 @@ ${buttonHtml(dashboardUrl, "Go to Dashboard")}
 function passwordResetHtml(props: Record<string, unknown>): string {
   const appName = escapeHtml(String(props.appName ?? "Our App"));
   const resetUrl = safeUrl(String(props.resetUrl ?? "#"));
+  // resetUrlText: same URL but escaped for HTML body interpolation (visible
+  // text), defends against future URL parser leniency that lets through chars
+  // that are valid http(s) but break HTML literal context.
+  const resetUrlText = escapeHtml(resetUrl);
   const rawMinutes = Number(props.expiresInMinutes ?? 60);
   const minutes = Number.isFinite(rawMinutes) ? rawMinutes : 60;
   return baseLayout(`
@@ -272,13 +276,14 @@ function passwordResetHtml(props: Record<string, unknown>): string {
 ${buttonHtml(resetUrl, "Reset password")}
 <p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">This link expires in ${minutes} minutes. If you did not request a password reset, you can safely ignore this email.</p>
 <hr style="border-color:#e6e6e6;margin:24px 0;">
-<p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If the button does not work, copy and paste this URL into your browser: ${resetUrl}</p>
+<p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If the button does not work, copy and paste this URL into your browser: ${resetUrlText}</p>
 `);
 }
 
 function emailChangeHtml(props: Record<string, unknown>): string {
   const appName = escapeHtml(String(props.appName ?? "Our App"));
   const confirmUrl = safeUrl(String(props.confirmUrl ?? "#"));
+  const confirmUrlText = escapeHtml(confirmUrl);
   const newEmail = escapeHtml(String(props.newEmail ?? ""));
   return baseLayout(`
 <h1 style="font-size:24px;font-weight:bold;color:#1a1a1a;margin:0 0 16px;">Confirm Email Change</h1>
@@ -286,6 +291,6 @@ function emailChangeHtml(props: Record<string, unknown>): string {
 ${buttonHtml(confirmUrl, "Confirm New Email")}
 <p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">If you did not request this change, you can safely ignore this email and your email address will remain unchanged.</p>
 <hr style="border-color:#e6e6e6;margin:24px 0;">
-<p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If the button does not work, copy and paste this URL into your browser: ${confirmUrl}</p>
+<p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If the button does not work, copy and paste this URL into your browser: ${confirmUrlText}</p>
 `);
 }

@@ -289,6 +289,17 @@ Deno.serve(async (req) => {
         const tickets = expoBody.data ?? [];
         let chunkSent = 0;
 
+        // Defensive guard: Expo's contract is one ticket per message in order.
+        // If that ever drifts (partial response, upstream change), the
+        // chunkStartIdx + idx mapping into tokenRows would assign stale-token
+        // rows to the wrong user. Skip stale-token detection for the chunk.
+        if (tickets.length !== chunk.length) {
+          console.error(
+            `[send-push] ticket/chunk length mismatch (${tickets.length}/${chunk.length}); skipping stale-token detection for this chunk`,
+          );
+          return { sent: tickets.filter((t) => t.status === "ok").length };
+        }
+
         // Map chunk messages back to tokenRows for user_id lookup
         const chunkStartIdx = chunkIdx * EXPO_CHUNK_SIZE;
 
