@@ -19,11 +19,17 @@ import { streamText } from "ai";
 
 const SOURCE = "api/ai/chat";
 
-// OpenRouter as AI gateway (project default: provider-agnostic, multi-model fallback)
-// Alternative: Vercel AI Gateway via gateway() from @vercel/ai-sdk-gateway
-// Set OPENROUTER_API_KEY in .env
-const openrouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY! });
-const model = openrouter("anthropic/claude-sonnet-4");
+// OpenRouter as AI gateway (project default: provider-agnostic, multi-model fallback).
+// Alternative: Vercel AI Gateway via gateway() from @vercel/ai-sdk-gateway. Set OPENROUTER_API_KEY in .env.
+// Lazy-construct so a missing key surfaces as a clean 503 instead of crashing the module.
+const MODEL_ID = "anthropic/claude-sonnet-4";
+let cachedClient: ReturnType<typeof createOpenRouter> | null = null;
+function getModel() {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return null;
+  if (!cachedClient) cachedClient = createOpenRouter({ apiKey });
+  return cachedClient(MODEL_ID);
+}
 
 /** 20 completions / 60 s per user. AI is the highest-cost endpoint; protect the bill. */
 const CHAT_RATE_LIMIT = { maxRequests: 20, windowSeconds: 60 };
@@ -40,8 +46,10 @@ function getClientIp(req: Request): string {
   return req.headers.get("x-real-ip") ?? "unknown";
 }
 
-/** 64 KB body cap: covers any realistic conversation history. */
+/** 64 KB body cap: covers any realistic conversation history. Measured in real UTF-8 bytes
+ *  (not string.length, which counts UTF-16 code units; emoji = 2 units = 4 bytes). */
 const MAX_BODY_BYTES = 64_000;
+const TEXT_ENCODER = new TextEncoder();
 
 /** Cap conversation length: blocks JWT-holders from sustained max-rate calls
  *  with progressively longer contexts (token-cost amplification). */
@@ -62,25 +70,19 @@ export async function POST(req: Request) {
     });
   }
 
-  // 2. Authenticate: accept session cookie (web) or Authorization header (mobile/API)
+  // 2. Authenticate: accept session cookie (web) or Authorization header (mobile/API).
+  //    Bearer path validates the JWT against Supabase Auth (network round-trip required
+  //    because the cookie/refresh contract isn't in scope). Cookie path uses getUser()
+  //    so banned/disabled users are rejected (getClaims() trusts the JWT for ~1h).
   const supabase = await createClient();
   const authHeader = req.headers.get("Authorization");
-
-  let userId: string | null = null;
-
-  if (authHeader?.startsWith("Bearer ")) {
-    // Mobile / external API call with JWT
-    const {
-      data: { user },
-    } = await supabase.auth.getUser(authHeader.replace("Bearer ", ""));
-    userId = user?.id ?? null;
-  } else {
-    // Web: session from cookie (set by proxy.ts)
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    userId = user?.id ?? null;
-  }
+  const bearerToken = authHeader?.startsWith("Bearer ")
+    ? authHeader.slice("Bearer ".length)
+    : undefined;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser(bearerToken);
+  const userId = user?.id ?? null;
 
   if (!userId) {
     await logError(SOURCE, "Unauthorized chat request", {
@@ -111,7 +113,7 @@ export async function POST(req: Request) {
 
   // 4. Body size cap (before JSON parse; defends against memory exhaustion)
   const rawBody = await req.text();
-  if (rawBody.length > MAX_BODY_BYTES) {
+  if (TEXT_ENCODER.encode(rawBody).byteLength > MAX_BODY_BYTES) {
     return new Response(JSON.stringify({ error: "Request payload too large" }), {
       status: 413,
       headers: { "Content-Type": "application/json" },
@@ -158,6 +160,14 @@ export async function POST(req: Request) {
   // })
 
   // 7. Stream with Vercel AI SDK
+  const model = getModel();
+  if (!model) {
+    await logError(SOURCE, "OPENROUTER_API_KEY missing", { user_id: userId });
+    return new Response(JSON.stringify({ error: "AI service unavailable" }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
   const result = streamText({
     model,
     system: "You are a helpful assistant.",
@@ -167,7 +177,7 @@ export async function POST(req: Request) {
       void logAIUsage({
         featureName: "chat",
         userId,
-        model: "anthropic/claude-sonnet-4",
+        model: MODEL_ID,
         promptTokens: usage.inputTokens,
         completionTokens: usage.outputTokens,
         totalTokens: usage.totalTokens,

@@ -72,8 +72,11 @@ const FallbackBody = z.object({
 /** 30 req / 60 s per caller IP. */
 const RATE_LIMIT_CONFIG = { maxRequests: 30, windowSeconds: 60 };
 
-/** 64 KB: sufficient for any email props; defends against memory exhaustion. */
+/** 64 KB: sufficient for any email props; defends against memory exhaustion.
+ *  Measured in real UTF-8 bytes so emoji-heavy payloads cannot bypass via
+ *  string.length (which counts UTF-16 code units = half the actual bytes). */
 const MAX_BODY_BYTES = 64_000;
+const TEXT_ENCODER = new TextEncoder();
 
 // ── Template HTML generators ──────────────────────────────────────────────────
 // Each fork can extend this map with custom templates.
@@ -142,7 +145,7 @@ Deno.serve(async (req) => {
 
   // ── Body size cap (before JSON parse) ────────────────────────────────────
   const raw = await req.text();
-  if (raw.length > MAX_BODY_BYTES) {
+  if (TEXT_ENCODER.encode(raw).byteLength > MAX_BODY_BYTES) {
     return envelopeError("VAL_005", "Payload too large", 413, { origin });
   }
 
@@ -181,8 +184,10 @@ Deno.serve(async (req) => {
     };
   }
 
-  // ── Authorization: own email only ─────────────────────────────────────────
-  if (body.to !== user.email) {
+  // ── Authorization: own email only (case-insensitive: RFC 5321 local-parts
+  //    are case-insensitive in practice and Supabase normalizes auth.users.email
+  //    to lowercase, but custom signup flows in forks may store mixed case). ───
+  if (body.to.toLowerCase() !== user.email?.toLowerCase()) {
     return envelopeError("AUTHZ_001", "Cannot send emails to other users", 403, { origin });
   }
 
@@ -198,39 +203,21 @@ Deno.serve(async (req) => {
   // Send email
   const result = await sendEmail({ to: body.to, subject, html });
 
-  // Log to email_logs via service client
-  if (result.data) {
-    try {
-      const serviceClient = createServiceClient();
-      await serviceClient.rpc("log_email", {
-        p_to_email: body.to,
-        p_subject: subject,
-        p_template: body.template,
-        p_provider_id: result.data.id,
-        p_status: "sent",
-        p_metadata: { user_id: user.id, props: body.props ?? {} },
-      });
-    } catch (logErr) {
-      console.error("[send-email] Failed to log email:", logErr);
-    }
-  }
-
-  // Log failed sends to email_logs for visibility
-  if (result.error) {
-    try {
-      const serviceClient = createServiceClient();
-      await serviceClient.rpc("log_email", {
-        p_to_email: body.to,
-        p_subject: subject,
-        p_template: body.template,
-        p_provider_id: null,
-        p_status: "failed",
-        p_error_message: result.error.message,
-        p_metadata: { user_id: user.id },
-      });
-    } catch (logErr) {
-      console.error("[send-email] Failed to log email error:", logErr);
-    }
+  // Log to email_logs (sent or failed). Single client + one helper call avoids
+  // double construction and keeps the success/failure shapes in lock-step.
+  const serviceClient = createServiceClient();
+  try {
+    await serviceClient.rpc("log_email", {
+      p_to_email: body.to,
+      p_subject: subject,
+      p_template: body.template,
+      p_provider_id: result.data?.id ?? null,
+      p_status: result.data ? "sent" : "failed",
+      p_error_message: result.error?.message ?? null,
+      p_metadata: { user_id: user.id, ...(result.data ? { props: body.props ?? {} } : {}) },
+    });
+  } catch (logErr) {
+    console.error("[send-email] Failed to log email:", logErr);
   }
 
   if (result.error) {

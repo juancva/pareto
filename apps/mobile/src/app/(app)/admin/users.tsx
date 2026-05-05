@@ -38,7 +38,7 @@ const UserRow = React.memo(function UserRow({ item }: UserRowProps) {
   return (
     <View
       className="flex flex-row items-center gap-3 rounded-xl bg-card p-4"
-      accessibilityRole="summary"
+      accessible
       accessibilityLabel={`${item.email}, role ${item.appRole}, joined ${joined}`}
     >
       <View className="h-10 w-10 items-center justify-center rounded-full bg-muted">
@@ -74,10 +74,7 @@ export default function AdminUsersScreen() {
     return (
       <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator
-            accessibilityLabel="Loading users"
-            accessibilityRole="progressbar"
-          />
+          <ActivityIndicator accessibilityLabel="Loading users" />
         </View>
       </SafeAreaView>
     );
@@ -121,6 +118,7 @@ export default function AdminUsersScreen() {
         renderItem={renderItem}
         initialNumToRender={15}
         removeClippedSubviews
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}

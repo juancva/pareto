@@ -41,8 +41,7 @@ export function useRealtimeChannel({
 }: UseRealtimeChannelOptions): void {
   const queryClient = useQueryClient();
 
-  // Keep the latest invalidateKey reachable inside the long-lived subscription closure
-  // without making a fresh array reference re-mount the channel each render.
+  // Ref so the channel closure reads the latest key without re-mounting on each render.
   const invalidateKeyRef = useRef(invalidateKey);
   invalidateKeyRef.current = invalidateKey;
 

@@ -18,8 +18,7 @@ const store = new Map<string, RateLimitEntry>();
 /** Clean expired entries periodically to prevent memory leaks. */
 const CLEANUP_INTERVAL_MS = 60_000;
 /** Hard cap so a flood of distinct keys cannot inflate memory between cleanups.
- *  Keep in sync with `apps/web/lib/security/rate-limit.ts` (two-adapters policy:
- *  same caller-facing semantics, runtime-specific implementations). */
+ *  Mirror of `apps/web/lib/security/rate-limit.ts` (ADR-0080 two-adapters policy). */
 const MAX_STORE_SIZE = 10_000;
 let lastCleanup = Date.now();
 
@@ -29,9 +28,8 @@ function cleanup() {
     if (now > entry.resetAt) store.delete(key);
   }
   // After expiring entries, if still over the cap, drop oldest insertion-order
-  // entries until back under cap. The hot-path delete-then-set in
-  // checkRateLimit converts insertion order into LRU-on-write so attackers
-  // evict their own oldest keys first, not legitimate users.
+  // entries until back under cap. LRU-on-write rationale lives at the call
+  // site in checkRateLimit.
   while (store.size > MAX_STORE_SIZE) {
     const oldest = store.keys().next().value;
     if (oldest === undefined) break;

@@ -1,14 +1,21 @@
 /**
- * Unit tests for the in-memory rate limiter at `apps/web/lib/security/rate-limit.ts`.
+ * Unit tests for the in-memory rate limiter at `apps/web/lib/security/rate-limit.ts`
+ * AND its Deno twin at `supabase/functions/_shared/rate-limit.ts` (ADR-0080
+ * two-adapters policy: same caller-facing semantics, runtime-specific files).
  *
  * Regression guard for two critical Phase 5B-3 fixes:
  *   CRIT-1: insertion-order eviction allowed flood-bypass; mitigated by
  *           delete-then-set on every checkRateLimit (LRU-on-write).
- *   CRIT-1: unbounded map between cleanups; mitigated by MAX_STORE_SIZE cap.
+ *   CRIT-2: unbounded map between cleanups; mitigated by MAX_STORE_SIZE cap.
  *
- * The rate limiter is a security primitive consumed by /api/ai/chat and
- * indirectly by every Route Handler that calls checkRateLimit. Regressions
- * here are silent and exploitable, so we test the contract directly.
+ * Both copies run the same LRU + cap suite. Drift between them is the failure
+ * mode ADR-0080 was written to prevent: a fix to one and not the other ships
+ * silently. The Deno file uses only Web Standard APIs (Request, Map,
+ * Date.now), so vitest can import and exercise it under jsdom unchanged.
+ *
+ * The rate limiter is a security primitive consumed by /api/ai/chat (Node)
+ * and supabase/functions/{send-email,send-push} (Deno). Regressions here are
+ * silent and exploitable, so we test the contract on both adapters.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +25,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 async function freshLimiter() {
   vi.resetModules();
   return await import("@/lib/security/rate-limit");
+}
+
+async function freshDenoLimiter() {
+  vi.resetModules();
+  return await import("../../../../../supabase/functions/_shared/rate-limit.ts");
 }
 
 describe("checkRateLimit", () => {
@@ -103,12 +115,15 @@ describe("checkRateLimit", () => {
     }
 
     // Verify legit counter survived (count > 1, allowed still). If it had
-    // been evicted, a fresh call would reset count to 1 (remaining = 99).
+    // been evicted, a fresh call would reset count to 1 (remaining = 999).
     const result = checkRateLimit("active-legit", config);
     expect(result.allowed).toBe(true);
-    // If the entry had been evicted, count would reset to 1 → remaining = 999.
-    // Survival means count > 1, so remaining < 999.
-    expect(result.remaining).toBeLessThan(999);
+    // Loop re-anchored ~101 times (1 initial + 100 at i=0,100,...,9900 + this
+    // call), so a survived entry has remaining ~898. A bound near that pins
+    // both ends: catches eviction (would jump to 999) and partial regression
+    // (would land somewhere in the middle).
+    expect(result.remaining).toBeLessThan(950);
+    expect(result.remaining).toBeGreaterThan(800);
   });
 
   it("evicts oldest entries when MAX_STORE_SIZE exceeded", async () => {
@@ -134,5 +149,139 @@ describe("checkRateLimit", () => {
     const result = checkRateLimit("k-0", config);
     expect(result.allowed).toBe(true);
     expect(result.remaining).toBe(4); // fresh entry: count = 1, max = 5
+  });
+});
+
+// ── Deno twin (ADR-0080 two-adapters parity) ──────────────────────────────────
+//
+// Same suite, different module. Imports the Deno file directly via relative
+// path. The Deno file uses Web Standard APIs only, so it runs unchanged under
+// vitest's jsdom environment. If a fix lands on one adapter and not the
+// other, the matching test below regresses.
+
+describe("checkRateLimit (Deno _shared/rate-limit.ts)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-05T10:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("allows up to maxRequests within the window", async () => {
+    const { checkRateLimit } = await freshDenoLimiter();
+    const config = { maxRequests: 3, windowSeconds: 60 };
+
+    expect(checkRateLimit("user:1", config).allowed).toBe(true);
+    expect(checkRateLimit("user:1", config).allowed).toBe(true);
+    expect(checkRateLimit("user:1", config).allowed).toBe(true);
+    const fourth = checkRateLimit("user:1", config);
+    expect(fourth.allowed).toBe(false);
+    expect(fourth.remaining).toBe(0);
+  });
+
+  it("resets the counter after the window expires", async () => {
+    const { checkRateLimit } = await freshDenoLimiter();
+    const config = { maxRequests: 2, windowSeconds: 60 };
+
+    checkRateLimit("user:2", config);
+    checkRateLimit("user:2", config);
+    expect(checkRateLimit("user:2", config).allowed).toBe(false);
+
+    vi.advanceTimersByTime(61_000);
+
+    expect(checkRateLimit("user:2", config).allowed).toBe(true);
+  });
+
+  it("returns sane defaults when config is non-positive", async () => {
+    const { checkRateLimit } = await freshDenoLimiter();
+    expect(checkRateLimit("k", { maxRequests: 0, windowSeconds: 60 }).allowed).toBe(true);
+    expect(checkRateLimit("k", { maxRequests: 5, windowSeconds: 0 }).allowed).toBe(true);
+  });
+
+  it("isolates buckets by key", async () => {
+    const { checkRateLimit } = await freshDenoLimiter();
+    const config = { maxRequests: 1, windowSeconds: 60 };
+
+    expect(checkRateLimit("a", config).allowed).toBe(true);
+    expect(checkRateLimit("a", config).allowed).toBe(false);
+    expect(checkRateLimit("b", config).allowed).toBe(true);
+  });
+
+  it("re-anchors an active key on each call so flood-evicts attacker keys first", async () => {
+    const { checkRateLimit } = await freshDenoLimiter();
+    const config = { maxRequests: 1_000, windowSeconds: 3_600 };
+
+    checkRateLimit("active-legit", config);
+    for (let i = 0; i < 9_999; i++) {
+      checkRateLimit(`flood-${i}`, config);
+      if (i % 100 === 0) {
+        checkRateLimit("active-legit", config);
+      }
+    }
+    for (let i = 9_999; i < 10_500; i++) {
+      checkRateLimit(`flood-${i}`, config);
+    }
+
+    const result = checkRateLimit("active-legit", config);
+    expect(result.allowed).toBe(true);
+    expect(result.remaining).toBeLessThan(950);
+    expect(result.remaining).toBeGreaterThan(800);
+  });
+
+  it("evicts oldest entries when MAX_STORE_SIZE exceeded", async () => {
+    const { checkRateLimit } = await freshDenoLimiter();
+    const config = { maxRequests: 5, windowSeconds: 3600 };
+
+    for (let i = 0; i < 100; i++) {
+      checkRateLimit(`k-${i}`, config);
+    }
+    for (let i = 100; i < 10_000; i++) {
+      checkRateLimit(`k-${i}`, config);
+    }
+    checkRateLimit("k-overflow", config);
+
+    const result = checkRateLimit("k-0", config);
+    expect(result.allowed).toBe(true);
+    expect(result.remaining).toBe(4);
+  });
+});
+
+describe("rateLimitKeyFromRequest (Deno helper)", () => {
+  it("uses the first comma segment of x-forwarded-for and trims whitespace", async () => {
+    const { rateLimitKeyFromRequest } = await freshDenoLimiter();
+    const req = new Request("https://example.test/", {
+      headers: { "x-forwarded-for": " 1.2.3.4 , 5.6.7.8 " },
+    });
+    expect(rateLimitKeyFromRequest(req)).toBe("1.2.3.4");
+  });
+
+  it("composes ip:endpoint when an endpoint is given", async () => {
+    const { rateLimitKeyFromRequest } = await freshDenoLimiter();
+    const req = new Request("https://example.test/", {
+      headers: { "x-forwarded-for": "1.2.3.4" },
+    });
+    expect(rateLimitKeyFromRequest(req, "send-email")).toBe("1.2.3.4:send-email");
+  });
+
+  it("falls back to 'unknown' when x-forwarded-for is missing", async () => {
+    const { rateLimitKeyFromRequest } = await freshDenoLimiter();
+    const req = new Request("https://example.test/");
+    expect(rateLimitKeyFromRequest(req, "send-email")).toBe("unknown:send-email");
+  });
+});
+
+describe("rateLimitHeaders (Deno helper)", () => {
+  it("emits X-RateLimit-Remaining and X-RateLimit-Reset (epoch seconds)", async () => {
+    const { rateLimitHeaders } = await freshDenoLimiter();
+    const headers = rateLimitHeaders({
+      allowed: true,
+      remaining: 5,
+      resetAt: 1_700_000_000_500,
+    });
+    expect(headers["X-RateLimit-Remaining"]).toBe("5");
+    // Math.ceil(1_700_000_000_500 / 1000) = 1_700_000_001
+    expect(headers["X-RateLimit-Reset"]).toBe("1700000001");
   });
 });

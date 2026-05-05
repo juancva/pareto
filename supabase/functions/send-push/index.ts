@@ -32,8 +32,11 @@ const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_CHUNK_SIZE = 100;
 const EXPO_FETCH_TIMEOUT_MS = 10_000;
 const MAX_USER_IDS = 1000;
-/** 256 KB: fits 1000 user_ids × ~250 bytes with headroom. Prevents memory exhaustion. */
+/** 256 KB: fits 1000 user_ids × ~250 bytes with headroom. Prevents memory exhaustion.
+ *  Measured in real UTF-8 bytes; string.length counts UTF-16 code units which
+ *  under-counts emoji-heavy payloads (each surrogate pair = 4 bytes). */
 const MAX_BODY_BYTES = 256_000;
+const BODY_LENGTH_ENCODER = new TextEncoder();
 
 type NotificationType = "info" | "success" | "warning" | "error" | "system";
 
@@ -142,7 +145,7 @@ Deno.serve(async (req) => {
   let payload: SendPushPayload;
   try {
     const raw = await req.text();
-    if (raw.length > MAX_BODY_BYTES) {
+    if (BODY_LENGTH_ENCODER.encode(raw).byteLength > MAX_BODY_BYTES) {
       return envelopeError("VAL_005", "Payload too large", 413);
     }
     payload = JSON.parse(raw) as SendPushPayload;
