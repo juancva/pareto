@@ -6,7 +6,7 @@ import { toAppError } from "@blueprint/db/errors";
 import { reportError } from "@/lib/observability";
 import { appSettingsKeys } from "@blueprint/hooks";
 import { CACHE_TIERS } from "@blueprint/hooks";
-import { useRealtimeAppSettings } from "@blueprint/hooks";
+import { useRealtimeChannel } from "@blueprint/hooks";
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
 import type { Database } from "@blueprint/types";
 
@@ -18,7 +18,11 @@ interface AppSetting {
 }
 
 function useAppSettings() {
-  useRealtimeAppSettings();
+  useRealtimeChannel({
+    channel: "app-settings-updates",
+    event: "settings_changed",
+    invalidateKey: appSettingsKeys.all,
+  });
 
   return useQuery({
     queryKey: appSettingsKeys.all,

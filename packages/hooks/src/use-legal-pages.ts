@@ -6,7 +6,7 @@ import { toAppError } from "@blueprint/db/errors";
 
 import { legalKeys } from "./query-keys/legal";
 import { CACHE_TIERS } from "./query-config";
-import { useRealtimeLegalPages } from "./use-realtime-legal-pages";
+import { useRealtimeChannel } from "./use-realtime-channel";
 /** Mirrors UpsertLegalPageInput from apps/web/lib/schemas/legal-page.ts. */
 interface UpsertLegalPageInput {
   slug: "terms" | "privacy";
@@ -112,7 +112,11 @@ type RpcCaller = {
 };
 
 function useLegalPages(initialData?: LegalPage[]) {
-  useRealtimeLegalPages();
+  useRealtimeChannel({
+    channel: "legal-pages-updates",
+    event: "legal_page_changed",
+    invalidateKey: legalKeys.all,
+  });
 
   return useQuery({
     queryKey: legalKeys.all,

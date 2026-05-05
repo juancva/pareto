@@ -42,7 +42,7 @@ vi.mock("@blueprint/hooks", async (importOriginal) => {
   const original = await importOriginal<typeof import("@blueprint/hooks")>();
   return {
     ...original,
-    useRealtimeAppSettings: vi.fn(),
+    useRealtimeChannel: vi.fn(),
   };
 });
 

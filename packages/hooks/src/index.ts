@@ -14,7 +14,5 @@ export * from "./use-horizontal-overflow";
 export * from "./use-legal-pages";
 export * from "./use-notifications";
 export * from "./use-profile";
-export * from "./use-realtime-admin-audit-logs";
-export * from "./use-realtime-app-settings";
-export * from "./use-realtime-legal-pages";
+export * from "./use-realtime-channel";
 export * from "./use-realtime-profile";

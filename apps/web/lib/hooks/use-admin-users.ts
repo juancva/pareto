@@ -6,7 +6,7 @@ import { toAppError } from "@blueprint/db/errors";
 import { reportError } from "@/lib/observability";
 import { adminKeys } from "@blueprint/hooks";
 import { CACHE_TIERS } from "@blueprint/hooks";
-import { useRealtimeAdminUsers } from "./use-realtime-admin-users";
+import { useRealtimeChannel } from "@blueprint/hooks";
 import { logAdminAction } from "@/lib/admin/server-actions";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
@@ -84,7 +84,11 @@ function toAdminUser(raw: AdminUserRaw): AdminUser {
 /* ------------------------------------------------------------------ */
 
 function useAdminUsers(params: AdminUsersParams) {
-  useRealtimeAdminUsers();
+  useRealtimeChannel({
+    channel: "admin-users-updates",
+    event: "user_updated",
+    invalidateKey: adminKeys.users(),
+  });
 
   const filters = {
     page: params.page,
