@@ -65,6 +65,10 @@ export function useRealtimeChannel({
       if (authEvent === "TOKEN_REFRESHED") {
         supabase.removeChannel(activeChannel);
         activeChannel = subscribe();
+      } else if (authEvent === "SIGNED_OUT") {
+        // Tear down the channel so a sign-out from another tab does not leak
+        // a subscribed connection in this tab until unmount.
+        supabase.removeChannel(activeChannel);
       }
     });
 

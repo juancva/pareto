@@ -65,6 +65,11 @@ function useRealtimeProfile(): void {
         // Fire async setup without awaiting — sync listener requirement.
         // setup() will removeChannel(channel) before re-subscribing.
         void setup();
+      } else if (event === "SIGNED_OUT" && channel) {
+        // Tear down the channel on sign-out from another tab to avoid leaking
+        // a subscribed connection until unmount.
+        supabase.removeChannel(channel);
+        channel = null;
       }
     });
 

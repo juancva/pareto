@@ -75,7 +75,6 @@ const AUTHENTICATED_ALLOW_LIST = new Set<string>([
   "get_my_organization_id",
   "get_organization_members",
   "get_push_tokens_for_users", // called by send-push Edge Fn; has internal role gate
-  "get_security_definer_grants", // audit RPC; anon can call but only returns metadata
   "get_unread_notification_count",
   "is_admin",
   "is_last_active_admin",
@@ -117,7 +116,6 @@ const ANON_ALLOW_LIST = new Set<string>([
   "get_my_brand_settings",
   "check_and_record_webhook_event", // has internal gate
   "check_user_consent",
-  "get_security_definer_grants",
 
   // Logging (anon errors should be logged too)
   "log_error",

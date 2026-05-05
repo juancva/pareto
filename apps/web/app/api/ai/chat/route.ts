@@ -31,6 +31,10 @@ const CHAT_RATE_LIMIT = { maxRequests: 20, windowSeconds: 60 };
 /** 64 KB body cap: covers any realistic conversation history. */
 const MAX_BODY_BYTES = 64_000;
 
+/** Cap conversation length: blocks JWT-holders from sustained max-rate calls
+ *  with progressively longer contexts (token-cost amplification). */
+const MAX_MESSAGES = 50;
+
 export async function POST(req: Request) {
   // 1. Authenticate: accept session cookie (web) or Authorization header (mobile/API)
   const supabase = await createClient();
@@ -112,6 +116,13 @@ export async function POST(req: Request) {
       status: 400,
       headers: { "Content-Type": "application/json" },
     });
+  }
+
+  if (messages.length > MAX_MESSAGES) {
+    return new Response(
+      JSON.stringify({ error: `messages cannot exceed ${MAX_MESSAGES} entries` }),
+      { status: 413, headers: { "Content-Type": "application/json" } },
+    );
   }
 
   // 5. Optional: load context from DB via RPC
