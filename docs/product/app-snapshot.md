@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-05-02 (Wave 2D: optimistic concurrency guard on legal page editor — `upsert_legal_page` 5th param `p_expected_updated_at`, ERRCODE 40001 → `LegalPageConflictError`, `savingRef` double-submit guard, AlertDialog conflict resolution flow, `withAction` 40001 branch; 8 new P1 tests)
+> Last updated: 2026-05-05 (architecture-overhaul-2026-05 complete: 6-phase overhaul — standards refresh, deepening, test surface expansion, security hardening, ADR audit; 644 tests green, 0 critical, 0 net regressions)
 
 ## What This App Does
 
@@ -106,8 +106,17 @@ Next.js 16 + Supabase starter template with auth, multi-org database foundation,
 | Monorepo structure (Turborepo + pnpm workspaces): 7 shared packages (`@blueprint/config`, `types`, `validators`, `utils`, `db`, `hooks`, `ui` stub) with platform resolution (`client.web.ts`/`client.native.ts`). Structure Lock Contract in ADR-0059 freezes workspace topology. Migration playbook at `docs/architecture/monorepo/migration-playbook.md`. ADRs: 0050, 0051, 0052, 0059. | Active | [`docs/architecture/monorepo-topology.md`](../architecture/monorepo-topology.md) |
 | Expo mobile app scaffold (`apps/mobile/`): Expo SDK 55, React Native 0.83.4, React 19.2.0, NativeWind v4 (TW3, `darkMode: "class"` enabled), TanStack Query with `focusManager` (AppState) + `onlineManager` (`@react-native-community/netinfo`), expo-secure-store auth. AuthProvider with onAuthStateChange + AppState refresh + getSession error handling. Zod env validation via side-effect import. Flat routes under `(app)/` (home, account, notifications) + `(auth)/` group. `+not-found.tsx` catch-all, `ErrorBoundary` named export on root + `(app)` layouts (wired to `reportError`). Metro monorepo config with `unstable_enablePackageExports`. `app.json` explicitly declares `newArchEnabled: true` + Android `edgeToEdgeEnabled: true`. EAS profiles (dev/preview/prod). Template infrastructure only (no real Expo account). | Active | [`docs/architecture/mobile/expo-architecture.md`](../architecture/mobile/expo-architecture.md) |
 | Monorepo config polish: `dev:mobile` + `dev:all` root scripts, `turbo.json` `start` task, `.nvmrc` pins Node 22, `engines.node` >= 22 field in root `package.json`, `.npmrc` for pnpm monorepo settings, `.gitignore` for `.turbo/` cache. Each app owns its `.env.example` (ADR-0063). | Active | `package.json`, `.nvmrc`, `.npmrc` |
+| Architecture overhaul 2026-05 (6 phases): standards refresh (Phase 2), deepening via `/improve-codebase-architecture` (Phase 3 — 6 of 13 candidates deepened, 7 skipped under ADR-0078 leverage gate), test surface expansion to P0 ~94% / P1 ~90% (Phase 4 — 126 new tests), security hardening + cleanup (Phase 5 — 9 commits, rate-limit LRU, body caps, SIGNED_OUT teardown, SECURITY DEFINER smoke), convergence + ADR audit (Phase 6 — 0% bundle delta, ADR-0079/0080/0081 ratified). 644 tests green. | Active | `docs/qa/baselines/2026-05-05-phase-5-closure.md`, `docs/qa/baselines/2026-05-05-phase-6-closure.md` |
 | Backend layer selection scaffolds (ADR-0062): `supabase/functions/_examples/stripe-webhook/` (signature verification, `check_and_record_webhook_event` idempotency RPC, event dispatch pattern), `supabase/functions/_examples/business-logic/` (cross-platform business logic in Edge Function), `apps/web/app/api/ai/chat/route.ts` (AI streaming with Vercel AI SDK), `apps/web/app/(app)/portal/_examples/server-action-form.tsx` (web-only Server Action form). `stripe_webhook_events` table + `check_and_record_webhook_event` RPC for Stripe idempotency. Standard: `agent-os/standards/global/backend-layer-selection.md`. | Active | [`docs/decisions/0062-backend-layer-selection.md`](../decisions/0062-backend-layer-selection.md) |
 | Mobile auth parity (Wave 3 Phase 5): email/password login/sign-up/forgot/update-password screens with Zod `safeParse` validation, margin-free `FormField`/`FormInput`/`FormError` primitives, deep-link reset via `blueprint://update-password`. OAuth PKCE S256 (Apple + GitHub): supabase-js owns PKCE verifier (do not generate manually), code parsed from both query and URL fragment, state validated, exchanged via `exchangeCodeForSession`. PASSWORD_RECOVERY mount-time `getSession()` fallback prevents race on deep-link return. Avatar upload via `expo-image-picker` with FormData `{uri,name,type}` pattern (Hermes `blob()` workaround), stable `{userId}/avatar.ext` filename, `upsert: true`, cache-busted by `?t=` query param. Profile management via `useProfile` + `useUpdateProfile` (same RPCs as web). Password change invalidates other sessions via `signOut({ scope: 'others' })`. Console-backed observability shim for Phase 6 PostHog swap. Jest/RNTL deferred (React 19 peer risk); blocker in `apps/mobile/jest.config.js.TODO.md`. | Active | [`docs/architecture/monorepo/migration-playbook.md`](../architecture/monorepo/migration-playbook.md) (Phase 5 section) |
+
+## Evolution
+
+Branch-level project evolution timeline. Complements CHANGELOG (release-oriented) with branch granularity.
+
+| Date | Branch | Feature | Notes |
+|------|--------|---------|-------|
+| 2026-05-05 | dev | architecture-overhaul-2026-05 | 6-phase overhaul: standards refresh + deepening + test surface + security hardening + closure docs (ADR-0078/0079/0080/0081) |
 
 ## Active Integrations
 
@@ -191,6 +200,11 @@ All 12 tables are active and fully documented above.
 | Security: RPC-first refactor needed for user_files (5 direct `.from()` calls bypass RLS intent)               | should-fix   | [PKO-216](https://linear.app/pko/issue/PKO-216) | Backlog               |
 | Security: Application-level rate limiting missing on auth endpoints (brute force exposure)                    | should-fix   | [PKO-217](https://linear.app/pko/issue/PKO-217) | Backlog               |
 | Security: Core dependencies use floating versions — should be pinned to semver ranges                         | nice-to-have | [PKO-218](https://linear.app/pko/issue/PKO-218) | Backlog               |
+| Security P2-1: Next.js CSP uses `unsafe-inline` — nonce-based CSP not stable in Next 16 yet; track Next.js release notes | nice-to-have | — | When Next CSP nonce API stabilizes |
+| Security P2-2: No per-user push notification budget cap — service-role bearer already bounds the threat; optional pre-launch hardening | nice-to-have | — | Pre-launch optional |
+| Perf P1: Vercel App Router buffers full request body before `MAX_BODY_BYTES` check — platform-level; needs Edge Middleware Content-Length cap (Vercel proxy.ts middleware) | should-fix | — | Backlog |
+| Edge SF-5: Security smoke test silently skips when Supabase is unreachable in CI — needs `STRICT_SECURITY_TESTS=1` CI gate variable | nice-to-have | — | Backlog (CI ops) |
+| Edge SF-7: `send-push` token index correlation is fragile — not a current bug; refactor risk if stale-token logic is touched | nice-to-have | — | Revisit if push token cleanup logic changes |
 
 ### Architecture Overhaul Decisions (2026-05-04, Phase 2)
 
