@@ -10,7 +10,7 @@ import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
  * authenticated route can collide. Marketing prefixes are derived from
  * `lib/marketing/site-config.ts` to keep both files in lockstep.
  */
-const PUBLIC_ROUTES = [
+export const PUBLIC_ROUTES: readonly string[] = [
   "/",
   "/login",
   "/sign-up",
@@ -25,9 +25,9 @@ const PUBLIC_ROUTES = [
   ...MARKETING_PUBLIC_PREFIXES,
 ];
 
-const PUBLIC_FILES = ["/robots.txt", "/sitemap.xml", "/manifest.json"];
+export const PUBLIC_FILES: readonly string[] = ["/robots.txt", "/sitemap.xml", "/manifest.json"];
 
-function isPublicRoute(pathname: string): boolean {
+export function isPublicRoute(pathname: string): boolean {
   if (PUBLIC_FILES.includes(pathname)) return true;
   return PUBLIC_ROUTES.some((route) =>
     route === "/" ? pathname === "/" : pathname === route || pathname.startsWith(`${route}/`),
