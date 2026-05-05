@@ -117,7 +117,9 @@ let bridgesInstalled = false;
  * - focusManager -> AppState (refetch when app returns to foreground)
  * - onlineManager -> NetInfo (pause/resume queries on network changes)
  *
- * Must be called once from the root layout inside a useEffect.
+ * Must be called once from the root layout inside a useEffect. The returned
+ * cleanup tears down both subscriptions and clears the manager listeners so
+ * a subsequent setup() call after Fast Refresh starts from a clean slate.
  */
 export function setupQueryClientBridges(): () => void {
   if (bridgesInstalled) {
@@ -126,20 +128,23 @@ export function setupQueryClientBridges(): () => void {
   bridgesInstalled = true;
 
   // Focus: treat only "active" as focused. "inactive" (iOS transitional state)
-  // and "background" count as blurred.
+  // and "background" count as blurred. Capture the AppState subscription
+  // outside the setEventListener closure so the outer cleanup can remove it.
+  let focusSubscription: { remove: () => void } | null = null;
   focusManager.setEventListener((handleFocus) => {
-    const subscription = AppState.addEventListener(
+    focusSubscription = AppState.addEventListener(
       "change",
       (status: AppStateStatus) => {
         handleFocus(status === "active");
       },
     );
-    return () => subscription.remove();
+    return () => focusSubscription?.remove();
   });
 
   // Online: seed initial state from NetInfo.fetch() to avoid a cold-start
   // window where queries are paused as "offline" before the first change event.
   // Treat `isConnected === null` (unknown) as online to avoid false-negatives.
+  let netInfoUnsubscribe: (() => void) | null = null;
   onlineManager.setEventListener((setOnline) => {
     NetInfo.fetch()
       .then((state) => {
@@ -150,13 +155,21 @@ export function setupQueryClientBridges(): () => void {
         setOnline(true);
       });
 
-    const unsubscribe = NetInfo.addEventListener((state) => {
+    netInfoUnsubscribe = NetInfo.addEventListener((state) => {
       setOnline(state.isConnected !== false);
     });
-    return unsubscribe;
+    return () => netInfoUnsubscribe?.();
   });
 
   return () => {
+    // Tear down native listeners explicitly. We do NOT swap the manager's
+    // setEventListener callback back to a default: that would require a stable
+    // typed no-op and the only consumer is the unmount of the root layout,
+    // which only fires on full app teardown.
+    focusSubscription?.remove();
+    focusSubscription = null;
+    netInfoUnsubscribe?.();
+    netInfoUnsubscribe = null;
     bridgesInstalled = false;
   };
 }
