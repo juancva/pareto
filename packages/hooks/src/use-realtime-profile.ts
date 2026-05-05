@@ -14,7 +14,10 @@ import { profileKeys } from "./query-keys/profile";
  * again (fire-and-forget from the sync listener). Per auth-listener-sync-only
  * standard, the listener itself contains no await.
  *
- * TODO(phase-3): consolidate this into useRealtimeChannel
+ * Stays inline (Pattern B in the realtime-by-default standard) instead of using
+ * useRealtimeChannel because the channel name is user-scoped and only resolvable
+ * after the async getClaims() round-trip. useRealtimeChannel takes a static
+ * channel string at the call site and cannot model that dependency.
  */
 function useRealtimeProfile(): void {
   const queryClient = useQueryClient();

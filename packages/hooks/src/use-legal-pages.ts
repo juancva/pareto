@@ -125,6 +125,10 @@ function useLegalPages(initialData?: LegalPage[]) {
     // would let drift persist for 5 minutes when Realtime breaks.
     staleTime: CACHE_TIERS.STANDARD,
     initialData,
+    // Without this, React Query treats initialData as age=0 (immediately stale)
+    // and refetches on every mount, defeating the staleTime above. Setting it to
+    // now() means a server-prefetched payload counts as fresh for staleTime.
+    initialDataUpdatedAt: initialData ? Date.now() : undefined,
     queryFn: async () => {
       const supabase = createClient() as unknown as RpcCaller;
       const { data, error } = await supabase.rpc("get_all_legal_pages");
