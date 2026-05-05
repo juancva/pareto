@@ -22,6 +22,11 @@ vi.mock("@blueprint/db", () => ({
       subscribe: vi.fn().mockReturnThis(),
     })),
     removeChannel: vi.fn(),
+    auth: {
+      onAuthStateChange: vi.fn(() => ({
+        data: { subscription: { unsubscribe: vi.fn() } },
+      })),
+    },
   })),
 }));
 
