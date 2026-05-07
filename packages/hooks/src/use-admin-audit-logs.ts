@@ -6,7 +6,7 @@ import { toAppError } from "@blueprint/db/errors";
 
 import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
-import { useRealtimeAdminAuditLogs } from "./use-realtime-admin-audit-logs";
+import { useRealtimeChannel } from "./use-realtime-channel";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -91,7 +91,11 @@ function toAuditLogEntry(raw: AuditLogEntryRaw): AuditLogEntry {
 /* ------------------------------------------------------------------ */
 
 export function useAdminAuditLogs(params: AuditLogParams) {
-  useRealtimeAdminAuditLogs();
+  useRealtimeChannel({
+    channel: "admin-audit-logs-updates",
+    event: "audit_log_created",
+    invalidateKey: adminKeys.auditLogs(),
+  });
 
   const filters = {
     cursor: params.cursor ?? null,

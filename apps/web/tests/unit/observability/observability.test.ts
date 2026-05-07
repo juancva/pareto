@@ -16,7 +16,7 @@ const {
   mockCapture,
   mockIdentify,
   mockReset,
-  mockGetPostHogClient,
+  mockPosthogClient,
   mockGetPostHogServer,
   mockCaptureExceptionServer,
   mockCaptureServer,
@@ -26,12 +26,12 @@ const {
   const mockCapture = vi.fn();
   const mockIdentify = vi.fn();
   const mockReset = vi.fn();
-  const mockGetPostHogClient = vi.fn(() => ({
+  const mockPosthogClient = {
     captureException: mockCaptureException,
     capture: mockCapture,
     identify: mockIdentify,
     reset: mockReset,
-  }));
+  };
 
   const mockCaptureExceptionServer = vi.fn();
   const mockCaptureServer = vi.fn();
@@ -48,7 +48,7 @@ const {
     mockCapture,
     mockIdentify,
     mockReset,
-    mockGetPostHogClient,
+    mockPosthogClient,
     mockGetPostHogServer,
     mockCaptureExceptionServer,
     mockCaptureServer,
@@ -64,8 +64,8 @@ vi.mock("@/lib/observability/environment", () => ({
   isObservabilityEnabled: mockIsObservabilityEnabled,
 }));
 
-vi.mock("@/lib/observability/posthog-client", () => ({
-  getPostHogClient: mockGetPostHogClient,
+vi.mock("posthog-js", () => ({
+  default: mockPosthogClient,
 }));
 
 vi.mock("@/lib/observability/posthog-server", () => ({

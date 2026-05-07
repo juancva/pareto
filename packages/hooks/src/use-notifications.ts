@@ -67,58 +67,85 @@ function toNotification(row: NotificationRow): Notification {
 }
 
 // ---------------------------------------------------------------------------
-// Realtime (side-effect hook, composed inside useNotifications)
+// Realtime — module-scoped ref-counted subscription
 // ---------------------------------------------------------------------------
+//
+// Both useNotifications (panel) and useUnreadCount (bell) call this hook;
+// without ref-counting, each gets its own channel and cleanup ordering when
+// one unmounts before the other leaves a stale postgres_changes subscription
+// for ~60ms (the supabase-js channel reaper window). The ref-counter ensures
+// exactly one channel exists per QueryClient as long as any consumer is
+// mounted, regardless of mount/unmount interleaving.
+
+interface RealtimeRegistration {
+  count: number;
+  channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null;
+  cancelled: boolean;
+}
+
+const realtimeRegistry = new WeakMap<ReturnType<typeof useQueryClient>, RealtimeRegistration>();
 
 function useRealtimeNotifications(): void {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    const supabase = createClient();
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    let cancelled = false;
+    let registration = realtimeRegistry.get(queryClient);
+    if (!registration) {
+      registration = { count: 0, channel: null, cancelled: false };
+      realtimeRegistry.set(queryClient, registration);
+    }
 
-    const setup = async () => {
-      try {
-        const { data } = await supabase.auth.getClaims();
-        const userId = data?.claims?.sub;
-        if (!userId || cancelled) return;
+    const reg = registration;
+    reg.count += 1;
+    reg.cancelled = false;
 
-        const ch = supabase
-          .channel(`user-notifications:${userId}`)
-          .on(
-            "postgres_changes",
-            {
-              event: "*",
-              schema: "public",
-              table: "notifications",
-              filter: `user_id=eq.${userId}`,
-            },
-            () => {
-              queryClient.invalidateQueries({
-                queryKey: notificationKeys.all,
-              });
-            },
-          )
-          .subscribe();
+    // First mount installs the channel; subsequent mounts ride along.
+    if (reg.count === 1) {
+      const supabase = createClient();
+      void (async () => {
+        try {
+          const { data } = await supabase.auth.getClaims();
+          const userId = data?.claims?.sub;
+          if (!userId || reg.cancelled) return;
 
-        // If cleanup ran while setup was in flight, remove the channel
-        // immediately to prevent leaked subscriptions.
-        if (cancelled) {
-          supabase.removeChannel(ch);
-          return;
+          const ch = supabase
+            .channel(`user-notifications:${userId}`)
+            .on(
+              "postgres_changes",
+              {
+                event: "*",
+                schema: "public",
+                table: "notifications",
+                filter: `user_id=eq.${userId}`,
+              },
+              () => {
+                queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+              },
+            )
+            .subscribe();
+
+          if (reg.cancelled) {
+            supabase.removeChannel(ch);
+            return;
+          }
+          reg.channel = ch;
+        } catch {
+          // Realtime may fail in local dev or Expo Go; degrade gracefully
         }
-        channel = ch;
-      } catch {
-        // Realtime may fail in local dev or Expo Go; degrade gracefully
-      }
-    };
-
-    setup();
+      })();
+    }
 
     return () => {
-      cancelled = true;
-      if (channel) supabase.removeChannel(channel);
+      reg.count -= 1;
+      if (reg.count > 0) return;
+      // Last consumer unmounted: tear down. cancelled flag short-circuits any
+      // in-flight setup() that is still awaiting getClaims().
+      reg.cancelled = true;
+      if (reg.channel) {
+        const supabase = createClient();
+        supabase.removeChannel(reg.channel);
+        reg.channel = null;
+      }
     };
   }, [queryClient]);
 }

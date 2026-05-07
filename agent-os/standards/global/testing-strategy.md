@@ -177,6 +177,15 @@ function renderWithQuery(ui: React.ReactElement) {
 
 ## RLS testing
 
+Two layers, picked by what you assert:
+
+| Layer | Tool | When to use |
+|-------|------|-------------|
+| Client-SDK integration | Vitest + `@supabase/supabase-js` (anon key) | End-to-end behavior of a hook or RPC under RLS, including PostgREST silent failures (200 + 0 rows) |
+| Database integration | pgTAP + `supabase-test-helpers` | Per-policy correctness, role-switching, INSERT/UPDATE parity, SQL-level proofs that survive client refactors |
+
+### Client SDK layer (Vitest)
+
 ```ts
 // NEVER use service_role for RLS assertions
 const adminClient = createClient(url, SERVICE_ROLE_KEY); // setup/teardown ONLY
@@ -189,6 +198,99 @@ const { data } = await adminClient.from("resources").select(); // bypasses RLS!
 const { data } = await userClient.from("resources").select();
 expect(data).toHaveLength(1); // only their own
 ```
+
+### pgTAP layer (database integration)
+
+pgTAP is the official Supabase-recommended tool for RLS integration testing
+(see https://supabase.com/docs/guides/local-development/testing/pgtap-extended).
+The `supabase-test-helpers` extension (https://github.com/usebasejump/supabase-test-helpers)
+adds role-switching helpers that let one test impersonate any user.
+
+Setup once per project (loaded by Supabase CLI when you run `supabase test db`):
+
+```sql
+-- supabase/tests/000-setup-tests-hooks.sql (runs first, alphabetical order)
+create extension if not exists pgtap with schema extensions;
+select dbdev.install('supabase-dbdev');
+select dbdev.install('basejump-supabase_test_helpers');
+create extension if not exists "basejump-supabase_test_helpers" version '0.0.6';
+```
+
+Helpers used in every test:
+
+| Helper | Purpose |
+|--------|---------|
+| `tests.create_supabase_user(email)` | Inserts a real `auth.users` row, returns `uuid`. Use in `before` hook. |
+| `tests.authenticate_as(email)` | Switches JWT context. Subsequent queries run as that user. |
+| `tests.get_supabase_uid(email)` | Returns the user's `uuid` for use in foreign keys. |
+| `tests.clear_authentication()` | Resets to anon role. |
+
+INSERT and UPDATE need different assertions because PostgREST behaves differently:
+
+- **INSERT blocked** by RLS throws SQL error `42501` (permission denied). Test with `throws_ok()`.
+- **UPDATE/DELETE blocked** by RLS does NOT throw. The WHERE clause filters the row out, so 0 rows are affected and HTTP 200 is returned. Test with `lives_ok()` plus a count check on the row's actual state.
+
+### Pattern: INSERT/UPDATE parity (privilege escalation guard)
+
+A frequent exploit class: INSERT policy validates a business condition (e.g. `has_license()`),
+UPDATE policy does not. The user creates a row legitimately, loses access to the condition,
+and keeps mutating the row. The pgTAP test proves both sides are guarded.
+
+```sql
+-- supabase/tests/posts-rls.test.sql
+begin;
+select plan(4);
+
+select tests.create_supabase_user('owner@test.com');
+select tests.create_supabase_user('viewer@test.com');
+
+-- Setup: owner creates a post while licensed
+select tests.authenticate_as('owner@test.com');
+insert into posts (id, author_id, title, status)
+  values (gen_random_uuid(), tests.get_supabase_uid('owner@test.com'), 'first post', 'draft');
+
+-- 1. INSERT blocked for non-author (throws 42501)
+select tests.authenticate_as('viewer@test.com');
+select throws_ok(
+  $$ insert into posts (author_id, title, status)
+     values (tests.get_supabase_uid('owner@test.com'), 'spoof', 'draft') $$,
+  '42501',
+  'viewer cannot insert post as owner'
+);
+
+-- 2. UPDATE silent-failure pattern (lives_ok + count check)
+select lives_ok(
+  $$ update posts set title = 'hacked' where author_id = tests.get_supabase_uid('owner@test.com') $$,
+  'viewer update returns 0 rows (no error)'
+);
+
+select is(
+  (select title from posts where author_id = tests.get_supabase_uid('owner@test.com')),
+  'first post',
+  'UPDATE was silently filtered, original title preserved'
+);
+
+-- 3. DELETE silent-failure parity (same shape)
+select lives_ok(
+  $$ delete from posts where author_id = tests.get_supabase_uid('owner@test.com') $$,
+  'viewer delete returns 0 rows (no error)'
+);
+
+select * from finish();
+rollback;
+```
+
+Run with: `supabase test db` (uses local Postgres, no production risk).
+
+### Conventions
+
+- Tests live in `supabase/tests/`. Hook file `000-setup-tests-hooks.sql` runs first (alphabetical).
+- One `.test.sql` per table or RPC. Wrap each test in `begin; ... rollback;` so they cannot pollute the local DB.
+- For every INSERT policy with a business condition, write a paired UPDATE test. Missing parity is privilege escalation.
+- Use `throws_ok()` for INSERT/DELETE that should be rejected at SQL level.
+- Use `lives_ok()` plus `is(...)` count or value check for UPDATE/DELETE that PostgREST silently filters.
+- Keep client-SDK tests for end-to-end behavior; keep pgTAP tests for per-policy proofs. They complement, they do not replace each other.
+- See also: `supabase/rls-pragmatic` (policy design), `supabase/rls-silent-failures` (UPDATE/DELETE 200 + 0 rows in client code).
 
 ## Regression testing
 
@@ -240,6 +342,7 @@ reportError(new Error("test-error"), { source: "manual-test" });
 - **Reset mocks** in `afterEach` — stale mocks cause flaky tests
 - **React Query:** always provide test `QueryClient` with `retry: false`
 - **Admin client: setup/teardown ONLY.** User client: all RLS assertions
+- **pgTAP for per-policy correctness.** Vitest + anon client for end-to-end behavior. INSERT block = `throws_ok()`, UPDATE/DELETE block = `lives_ok()` plus value/count check (PostgREST returns 200 + 0 rows)
 - **Bug fix = regression test** — write test BEFORE fixing
 - **One flow per file** — `auth-flow.test.ts`, `purchase-flow.test.ts`
 - See also: `e2e-playwright-patterns` for Playwright Page Object Model

@@ -13,37 +13,76 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { logError, logAIUsage } from "@/lib/logging";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { streamText } from "ai";
 
 const SOURCE = "api/ai/chat";
 
-// OpenRouter as AI gateway (project default: provider-agnostic, multi-model fallback)
-// Alternative: Vercel AI Gateway via gateway() from @vercel/ai-sdk-gateway
-// Set OPENROUTER_API_KEY in .env
-const openrouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY! });
-const model = openrouter("anthropic/claude-sonnet-4");
+// OpenRouter as AI gateway (project default: provider-agnostic, multi-model fallback).
+// Alternative: Vercel AI Gateway via gateway() from @vercel/ai-sdk-gateway. Set OPENROUTER_API_KEY in .env.
+// Lazy-construct so a missing key surfaces as a clean 503 instead of crashing the module.
+const MODEL_ID = "anthropic/claude-sonnet-4";
+let cachedClient: ReturnType<typeof createOpenRouter> | null = null;
+function getModel() {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return null;
+  if (!cachedClient) cachedClient = createOpenRouter({ apiKey });
+  return cachedClient(MODEL_ID);
+}
+
+/** 20 completions / 60 s per user. AI is the highest-cost endpoint; protect the bill. */
+const CHAT_RATE_LIMIT = { maxRequests: 20, windowSeconds: 60 };
+
+/** 60 calls / 60 s per IP, applied BEFORE auth. Stops auth-flood attacks
+ *  (random JWTs hammering supabase.auth.getUser) from inflating the auth bill
+ *  even when no user_id is consumable for the per-user limit. */
+const PRE_AUTH_RATE_LIMIT = { maxRequests: 60, windowSeconds: 60 };
+
+function getClientIp(req: Request): string {
+  // Vercel forwards real IP in x-forwarded-for; first hop is the client.
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0]!.trim();
+  return req.headers.get("x-real-ip") ?? "unknown";
+}
+
+/** 64 KB body cap: covers any realistic conversation history. Measured in real UTF-8 bytes
+ *  (not string.length, which counts UTF-16 code units; emoji = 2 units = 4 bytes). */
+const MAX_BODY_BYTES = 64_000;
+const TEXT_ENCODER = new TextEncoder();
+
+/** Cap conversation length: blocks JWT-holders from sustained max-rate calls
+ *  with progressively longer contexts (token-cost amplification). */
+const MAX_MESSAGES = 50;
 
 export async function POST(req: Request) {
-  // 1. Authenticate: accept session cookie (web) or Authorization header (mobile/API)
+  // 1. Pre-auth IP rate limit: bounds the cost of auth-flood attacks (random
+  //    JWTs that 401 still cost a Supabase getUser round-trip).
+  const ip = getClientIp(req);
+  const preAuthRl = checkRateLimit(`chat-ip:${ip}`, PRE_AUTH_RATE_LIMIT);
+  if (!preAuthRl.allowed) {
+    return new Response(JSON.stringify({ error: "Too many requests" }), {
+      status: 429,
+      headers: {
+        "Content-Type": "application/json",
+        "Retry-After": String(Math.ceil((preAuthRl.resetAt - Date.now()) / 1000)),
+      },
+    });
+  }
+
+  // 2. Authenticate: accept session cookie (web) or Authorization header (mobile/API).
+  //    Bearer path validates the JWT against Supabase Auth (network round-trip required
+  //    because the cookie/refresh contract isn't in scope). Cookie path uses getUser()
+  //    so banned/disabled users are rejected (getClaims() trusts the JWT for ~1h).
   const supabase = await createClient();
   const authHeader = req.headers.get("Authorization");
-
-  let userId: string | null = null;
-
-  if (authHeader?.startsWith("Bearer ")) {
-    // Mobile / external API call with JWT
-    const {
-      data: { user },
-    } = await supabase.auth.getUser(authHeader.replace("Bearer ", ""));
-    userId = user?.id ?? null;
-  } else {
-    // Web: session from cookie (set by proxy.ts)
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    userId = user?.id ?? null;
-  }
+  const bearerToken = authHeader?.startsWith("Bearer ")
+    ? authHeader.slice("Bearer ".length)
+    : undefined;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser(bearerToken);
+  const userId = user?.id ?? null;
 
   if (!userId) {
     await logError(SOURCE, "Unauthorized chat request", {
@@ -55,10 +94,36 @@ export async function POST(req: Request) {
     });
   }
 
-  // 2. Parse request
+  // 3. Per-user rate limit (keyed by user_id, not IP: users are stable, IPs share)
+  const rlResult = checkRateLimit(`chat:${userId}`, CHAT_RATE_LIMIT);
+  if (!rlResult.allowed) {
+    return new Response(
+      JSON.stringify({ error: "Too many requests. Please wait and try again." }),
+      {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          "Retry-After": String(Math.ceil((rlResult.resetAt - Date.now()) / 1000)),
+          "X-RateLimit-Remaining": "0",
+          "X-RateLimit-Reset": String(Math.ceil(rlResult.resetAt / 1000)),
+        },
+      },
+    );
+  }
+
+  // 4. Body size cap (before JSON parse; defends against memory exhaustion)
+  const rawBody = await req.text();
+  if (TEXT_ENCODER.encode(rawBody).byteLength > MAX_BODY_BYTES) {
+    return new Response(JSON.stringify({ error: "Request payload too large" }), {
+      status: 413,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  // 5. Parse request
   let messages: unknown;
   try {
-    const parsed = await req.json();
+    const parsed = JSON.parse(rawBody);
     messages = parsed?.messages;
   } catch (err) {
     await logError(SOURCE, "Invalid JSON body", {
@@ -81,23 +146,38 @@ export async function POST(req: Request) {
     });
   }
 
-  // 3. Optional: load context from DB via RPC
+  if (messages.length > MAX_MESSAGES) {
+    return new Response(
+      JSON.stringify({ error: `messages cannot exceed ${MAX_MESSAGES} entries` }),
+      { status: 413, headers: { "Content-Type": "application/json" } },
+    );
+  }
+
+  // 6. Optional: load context from DB via RPC
   // const { data: chatHistory } = await supabase.rpc('get_chat_history', {
   //   p_user_id: userId,
   //   p_limit: 20,
   // })
 
-  // 4. Stream with Vercel AI SDK
+  // 7. Stream with Vercel AI SDK
+  const model = getModel();
+  if (!model) {
+    await logError(SOURCE, "OPENROUTER_API_KEY missing", { user_id: userId });
+    return new Response(JSON.stringify({ error: "AI service unavailable" }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
   const result = streamText({
     model,
     system: "You are a helpful assistant.",
     messages,
     onFinish: async ({ usage, finishReason }) => {
-      // 5. Log AI usage (non-blocking, never breaks the stream)
+      // 8. Log AI usage (non-blocking, never breaks the stream)
       void logAIUsage({
         featureName: "chat",
         userId,
-        model: "anthropic/claude-sonnet-4",
+        model: MODEL_ID,
         promptTokens: usage.inputTokens,
         completionTokens: usage.outputTokens,
         totalTokens: usage.totalTokens,
@@ -113,7 +193,7 @@ export async function POST(req: Request) {
     },
   });
 
-  // 6. Return the stream (AI SDK v6)
+  // 9. Return the stream (AI SDK v6)
   // Chat UIs (useChat hook): toUIMessageStreamResponse()
   // Text-only clients or custom parsers: toTextStreamResponse()
   return result.toUIMessageStreamResponse();

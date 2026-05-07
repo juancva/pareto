@@ -1,82 +1,93 @@
 import type { Config } from "tailwindcss";
-import { tokens } from "@blueprint/config/tailwind/tokens";
 
 /**
  * NativeWind v4 Tailwind config for Blueprint mobile.
  *
- * Uses shared design tokens from @blueprint/config.
+ * Colors reference CSS custom properties defined in `src/global.css` (both
+ * `:root` light and `@media (prefers-color-scheme: dark)` dark blocks).
+ * NativeWind processes the CSS at build time and generates separate style
+ * rules for each variant; React Native's Appearance API then activates the
+ * correct set at runtime — no manual colorScheme propagation required.
+ *
+ * Token SSoT: packages/config/tailwind/tokens.ts
+ * Standard:  agent-os/standards/frontend/design-tokens-sync.md
+ *
  * NativeWind v4 requires Tailwind CSS v3 (not v4).
  */
 export default {
   content: ["./src/**/*.{ts,tsx}"],
   presets: [require("nativewind/preset")],
-  darkMode: "class",
+  // "media" reads React Native Appearance.getColorScheme() automatically.
+  // "class" is a no-op on mobile because there is no DOM to add a class to.
+  // Tailwind v3 type only accepts "class" | "selector" | "variant"; NativeWind reads "media"
+  // at runtime regardless. Cast keeps the runtime intent without a misleading TS error.
+  darkMode: "media" as unknown as "class",
   theme: {
     extend: {
       colors: {
-        background: tokens.light.background,
-        foreground: tokens.light.foreground,
+        background: "var(--background)",
+        foreground: "var(--foreground)",
         card: {
-          DEFAULT: tokens.light.card,
-          foreground: tokens.light.cardForeground,
+          DEFAULT: "var(--card)",
+          foreground: "var(--card-foreground)",
         },
         primary: {
-          DEFAULT: tokens.light.primary,
-          foreground: tokens.light.primaryForeground,
+          DEFAULT: "var(--primary)",
+          foreground: "var(--primary-foreground)",
         },
         secondary: {
-          DEFAULT: tokens.light.secondary,
-          foreground: tokens.light.secondaryForeground,
+          DEFAULT: "var(--secondary)",
+          foreground: "var(--secondary-foreground)",
         },
         muted: {
-          DEFAULT: tokens.light.muted,
-          foreground: tokens.light.mutedForeground,
+          DEFAULT: "var(--muted)",
+          foreground: "var(--muted-foreground)",
         },
         accent: {
-          DEFAULT: tokens.light.accent,
-          foreground: tokens.light.accentForeground,
+          DEFAULT: "var(--accent)",
+          foreground: "var(--accent-foreground)",
         },
         destructive: {
-          DEFAULT: tokens.light.destructive,
-          foreground: tokens.light.destructiveForeground,
+          DEFAULT: "var(--destructive)",
+          foreground: "var(--destructive-foreground)",
         },
         success: {
-          DEFAULT: tokens.light.success,
-          foreground: tokens.light.successForeground,
+          DEFAULT: "var(--success)",
+          foreground: "var(--success-foreground)",
         },
         warning: {
-          DEFAULT: tokens.light.warning,
-          foreground: tokens.light.warningForeground,
+          DEFAULT: "var(--warning)",
+          foreground: "var(--warning-foreground)",
         },
         popover: {
-          DEFAULT: tokens.light.popover,
-          foreground: tokens.light.popoverForeground,
+          DEFAULT: "var(--popover)",
+          foreground: "var(--popover-foreground)",
         },
-        border: tokens.light.border,
-        input: tokens.light.input,
-        ring: tokens.light.ring,
-        chart1: tokens.light.chart1,
-        chart2: tokens.light.chart2,
-        chart3: tokens.light.chart3,
-        chart4: tokens.light.chart4,
-        chart5: tokens.light.chart5,
+        border: "var(--border)",
+        input: "var(--input)",
+        ring: "var(--ring)",
+        chart1: "var(--chart-1)",
+        chart2: "var(--chart-2)",
+        chart3: "var(--chart-3)",
+        chart4: "var(--chart-4)",
+        chart5: "var(--chart-5)",
         sidebar: {
-          DEFAULT: tokens.light.sidebar,
-          foreground: tokens.light.sidebarForeground,
+          DEFAULT: "var(--sidebar)",
+          foreground: "var(--sidebar-foreground)",
         },
         "sidebar-primary": {
-          DEFAULT: tokens.light.sidebarPrimary,
-          foreground: tokens.light.sidebarPrimaryForeground,
+          DEFAULT: "var(--sidebar-primary)",
+          foreground: "var(--sidebar-primary-foreground)",
         },
         "sidebar-accent": {
-          DEFAULT: tokens.light.sidebarAccent,
-          foreground: tokens.light.sidebarAccentForeground,
+          DEFAULT: "var(--sidebar-accent)",
+          foreground: "var(--sidebar-accent-foreground)",
         },
-        "sidebar-border": tokens.light.sidebarBorder,
-        "sidebar-ring": tokens.light.sidebarRing,
+        "sidebar-border": "var(--sidebar-border)",
+        "sidebar-ring": "var(--sidebar-ring)",
       },
       borderRadius: {
-        DEFAULT: tokens.radius,
+        DEFAULT: "var(--radius)",
       },
     },
   },

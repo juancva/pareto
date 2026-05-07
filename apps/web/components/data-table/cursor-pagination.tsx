@@ -6,12 +6,37 @@ import {
   TablePaginationShell,
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
-import {
-  canActivateCursorPageIndex,
-  getCursorVirtualPageCount,
-  getOffsetPaginationItems,
-} from "@/lib/data-table/pagination-pages";
+import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
 import { formatNumber } from "@blueprint/utils";
+
+/**
+ * Cursor pagination has no total page count from the API. Use a **virtual** page count so the
+ * numbered rail matches offset layout: `currentIndex + 1` pages known, plus one placeholder when
+ * `hasMore` implies another page ahead. Parent UIs should only enable navigation to adjacent
+ * indices (prev/next); farther chips are visual parity with offset ellipsis patterns.
+ */
+export function getCursorVirtualPageCount(pageIndex: number, hasMore: boolean): number {
+  return pageIndex + 1 + (hasMore ? 1 : 0);
+}
+
+/**
+ * Which numbered rail indices are reachable in one action for cursor pagination
+ * (adjacent pages, optional jump to first when `onGoToFirst` is wired).
+ */
+export function canActivateCursorPageIndex(
+  target: number,
+  pageIndex: number,
+  hasPrevious: boolean,
+  hasNext: boolean,
+  goToFirstEnabled: boolean,
+): boolean {
+  return (
+    target === pageIndex ||
+    (target === pageIndex - 1 && hasPrevious) ||
+    (target === pageIndex + 1 && hasNext) ||
+    (target === 0 && pageIndex > 0 && goToFirstEnabled)
+  );
+}
 
 /* BLUEPRINT_PAGINATION_RANGE_COPY — cursor footer left (current page count only)
  * Default: `No results` | `1 result` | `{n} results`

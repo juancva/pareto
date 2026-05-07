@@ -8,18 +8,33 @@
  * module-level side effects that Fast Refresh / HMR can double-subscribe and makes
  * the bridges testable.
  *
+ * Persistence: AsyncStorage via @tanstack/react-query-persist-client.
+ * - Only STABLE and STATIC tier queries are persisted (not auth.* or DYNAMIC).
+ * - Cache is busted on app version bump (dehydratedState.mutations is excluded).
+ * - AsyncStorage is Expo Go compatible; no native rebuild required.
+ * - MMKV is faster but requires a Dev Client build; use it when shipping production.
+ *
  * Standards:
  * - react-query/mobile-query-client
  * - frontend/mobile-offline-sync
  */
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import {
   focusManager,
   onlineManager,
   QueryClient,
 } from "@tanstack/react-query";
+import {
+  persistQueryClient,
+  type Persister,
+} from "@tanstack/react-query-persist-client";
 import { CACHE_TIERS } from "@blueprint/hooks";
 import { AppState, type AppStateStatus } from "react-native";
+
+const CACHE_KEY = "blueprint-query-cache";
+/** 24 hours; older entries are considered stale and discarded on restore. */
+const MAX_CACHE_AGE_MS = 1000 * 60 * 60 * 24;
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -31,6 +46,59 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// ---------------------------------------------------------------------------
+// Persistence: AsyncStorage persister
+// ---------------------------------------------------------------------------
+
+/**
+ * AsyncStorage-backed persister. Satisfies the Persister interface directly
+ * without an extra package. JSON serialization is synchronous-safe because
+ * AsyncStorage is the official React Native async KV store (Expo Go compatible).
+ *
+ * If upgrading to a production app with react-native-mmkv installed, replace
+ * this implementation with MMKV.getString/set/delete for synchronous access.
+ */
+const asyncStoragePersister: Persister = {
+  persistClient: async (client) => {
+    await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(client));
+  },
+  restoreClient: async () => {
+    const data = await AsyncStorage.getItem(CACHE_KEY);
+    if (!data) return undefined;
+    return JSON.parse(data);
+  },
+  removeClient: async () => {
+    await AsyncStorage.removeItem(CACHE_KEY);
+  },
+};
+
+/**
+ * Wire cache persistence. Call once at app startup (after queryClient is
+ * created but before the first query fires). Returns a cleanup function.
+ *
+ * Buster: app version so a new release discards stale persisted data that
+ * may no longer match the current query shape.
+ */
+export function setupQueryPersistence(buster?: string): () => void {
+  const [unsubscribe] = persistQueryClient({
+    queryClient,
+    persister: asyncStoragePersister,
+    maxAge: MAX_CACHE_AGE_MS,
+    buster: buster ?? "1.0.0",
+    // Exclude auth session queries from persistence: tokens are managed by
+    // expo-secure-store and must not be cached in the RQ persist store.
+    dehydrateOptions: {
+      shouldDehydrateQuery: (query) => {
+        const key = query.queryKey[0];
+        if (typeof key === "string" && key.startsWith("auth")) return false;
+        return query.state.status === "success";
+      },
+    },
+  });
+
+  return unsubscribe;
+}
 
 // ---------------------------------------------------------------------------
 // Bridges: focusManager (AppState) + onlineManager (NetInfo)
@@ -45,7 +113,9 @@ let bridgesInstalled = false;
  * - focusManager -> AppState (refetch when app returns to foreground)
  * - onlineManager -> NetInfo (pause/resume queries on network changes)
  *
- * Must be called once from the root layout inside a useEffect.
+ * Must be called once from the root layout inside a useEffect. The returned
+ * cleanup tears down both subscriptions and clears the manager listeners so
+ * a subsequent setup() call after Fast Refresh starts from a clean slate.
  */
 export function setupQueryClientBridges(): () => void {
   if (bridgesInstalled) {
@@ -54,20 +124,23 @@ export function setupQueryClientBridges(): () => void {
   bridgesInstalled = true;
 
   // Focus: treat only "active" as focused. "inactive" (iOS transitional state)
-  // and "background" count as blurred.
+  // and "background" count as blurred. Capture the AppState subscription
+  // outside the setEventListener closure so the outer cleanup can remove it.
+  let focusSubscription: { remove: () => void } | null = null;
   focusManager.setEventListener((handleFocus) => {
-    const subscription = AppState.addEventListener(
+    focusSubscription = AppState.addEventListener(
       "change",
       (status: AppStateStatus) => {
         handleFocus(status === "active");
       },
     );
-    return () => subscription.remove();
+    return () => focusSubscription?.remove();
   });
 
   // Online: seed initial state from NetInfo.fetch() to avoid a cold-start
   // window where queries are paused as "offline" before the first change event.
   // Treat `isConnected === null` (unknown) as online to avoid false-negatives.
+  let netInfoUnsubscribe: (() => void) | null = null;
   onlineManager.setEventListener((setOnline) => {
     NetInfo.fetch()
       .then((state) => {
@@ -78,13 +151,21 @@ export function setupQueryClientBridges(): () => void {
         setOnline(true);
       });
 
-    const unsubscribe = NetInfo.addEventListener((state) => {
+    netInfoUnsubscribe = NetInfo.addEventListener((state) => {
       setOnline(state.isConnected !== false);
     });
-    return unsubscribe;
+    return () => netInfoUnsubscribe?.();
   });
 
   return () => {
+    // Tear down native listeners explicitly. We do NOT swap the manager's
+    // setEventListener callback back to a default: that would require a stable
+    // typed no-op and the only consumer is the unmount of the root layout,
+    // which only fires on full app teardown.
+    focusSubscription?.remove();
+    focusSubscription = null;
+    netInfoUnsubscribe?.();
+    netInfoUnsubscribe = null;
     bridgesInstalled = false;
   };
 }

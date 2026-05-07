@@ -1,0 +1,82 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { createClient } from "@blueprint/db";
+
+interface UseRealtimeChannelOptions {
+  /** Supabase Realtime channel name. Must be unique per stream (e.g. `app-settings-updates`). */
+  channel: string;
+  /** Broadcast event name to listen for (e.g. `settings_changed`). */
+  event: string;
+  /**
+   * TanStack Query key invalidated whenever the broadcast event fires. The hook reads this
+   * value via a ref so callers may pass a fresh array on each render without forcing a
+   * re-subscribe; only `channel` and `event` drive the subscription lifecycle.
+   */
+  invalidateKey: readonly unknown[];
+}
+
+/**
+ * Universal "broadcast channel + invalidate React Query" hook. Side-effect only (returns void).
+ *
+ * Replaces the four near-clone realtime hooks that differed only in three strings:
+ * useRealtimeAppSettings, useRealtimeAdminAuditLogs, useRealtimeLegalPages,
+ * useRealtimeAdminUsers (deleted in Phase 3 S1). Forks adding a new entity wire realtime
+ * with one call instead of copy-pasting 30 lines of boilerplate.
+ *
+ * TOKEN_REFRESHED re-subscribe is built in: supabase-js does not auto-rejoin broadcast
+ * channels after a token refresh, so the hook re-subscribes manually. The auth listener
+ * stays synchronous per the auth-listener-sync-only standard (no await inside the callback).
+ *
+ * Out of scope by design (see ADR-0078, S1 entry):
+ * - User-scoped channels that derive a userId from getClaims() (`useRealtimeProfile`).
+ * - postgres_changes streams with row-level filters (`useRealtimeNotifications`).
+ * Those two stay inline because they differ in mechanism, not just configuration.
+ */
+export function useRealtimeChannel({
+  channel,
+  event,
+  invalidateKey,
+}: UseRealtimeChannelOptions): void {
+  const queryClient = useQueryClient();
+
+  // Ref so the channel closure reads the latest key without re-mounting on each render.
+  const invalidateKeyRef = useRef(invalidateKey);
+  invalidateKeyRef.current = invalidateKey;
+
+  useEffect(() => {
+    const supabase = createClient();
+
+    const subscribe = () =>
+      supabase
+        .channel(channel)
+        .on("broadcast", { event }, () => {
+          queryClient.invalidateQueries({ queryKey: invalidateKeyRef.current });
+        })
+        .subscribe();
+
+    let activeChannel: ReturnType<typeof supabase.channel> | null = subscribe();
+
+    const {
+      data: { subscription: authSubscription },
+    } = supabase.auth.onAuthStateChange((authEvent) => {
+      if (authEvent === "TOKEN_REFRESHED") {
+        if (activeChannel) supabase.removeChannel(activeChannel);
+        activeChannel = subscribe();
+      } else if (authEvent === "SIGNED_OUT") {
+        // Tear down the channel so a sign-out from another tab does not leak
+        // a subscribed connection in this tab until unmount. Null the ref so
+        // the unmount cleanup does not call removeChannel twice on a stale
+        // reference.
+        if (activeChannel) supabase.removeChannel(activeChannel);
+        activeChannel = null;
+      }
+    });
+
+    return () => {
+      authSubscription.unsubscribe();
+      if (activeChannel) supabase.removeChannel(activeChannel);
+    };
+  }, [channel, event, queryClient]);
+}

@@ -72,10 +72,62 @@ logError("storage.delete", error.message, { fileId });
 logError("storage.delete", error?.message ?? "RLS blocked or row not found", { fileId });
 ```
 
+## Testing this standard (pgTAP)
+
+The 200 + 0 rows behavior cannot be proved with a Vitest assertion that just checks
+`error === null` (it always is). Two layers complement each other:
+
+| Layer | Asserts |
+|-------|---------|
+| Vitest + anon client | The hook surfaces the failure to the user (throws, toasts, no-op UX) when `data` is null. |
+| pgTAP + supabase-test-helpers | The DB itself filters the row, no matter what the client does. |
+
+```sql
+-- supabase/tests/resources-silent-failure.test.sql
+begin;
+select plan(2);
+
+select tests.create_supabase_user('owner@test.com');
+select tests.create_supabase_user('viewer@test.com');
+
+-- Owner creates a row (setup)
+select tests.authenticate_as('owner@test.com');
+insert into resources (id, owner_id, title)
+  values ('00000000-0000-0000-0000-000000000001',
+          tests.get_supabase_uid('owner@test.com'),
+          'original');
+
+-- Viewer attempts UPDATE: lives_ok (no error), then value check proves filter ran
+select tests.authenticate_as('viewer@test.com');
+select lives_ok(
+  $$ update resources set title = 'hijacked'
+     where id = '00000000-0000-0000-0000-000000000001' $$,
+  'UPDATE silently filtered (PostgREST 200 + 0 rows behavior)'
+);
+
+select is(
+  (select title from resources where id = '00000000-0000-0000-0000-000000000001'),
+  'original',
+  'UPDATE policy filtered the row, original value preserved'
+);
+
+select * from finish();
+rollback;
+```
+
+If `lives_ok` fails with `42501`, the UPDATE policy is using `WITH CHECK` instead of `USING`
+(or vice versa) and is rejecting at SQL level. That is a different policy-design bug that
+`supabase/rls-pragmatic` covers. The two test shapes (throws_ok vs lives_ok + value check)
+let you tell them apart.
+
+For a paired INSERT/UPDATE parity example (the privilege-escalation guard), see
+`supabase/rls-pragmatic` "Testing this standard".
+
 ## Rules
 
 - Always append `.select('id').single()` to `.update()` and `.delete()` calls
 - Check BOTH `error` and `!data` (either can indicate failure)
 - Use `error?.message` (not `error.message`) when logging after the check (error may be null when RLS blocks)
 - In RPC functions, use `FOUND` variable after DML to detect 0-row operations
-- See also: `rls-pragmatic` for policy design, `response-envelope` for error propagation
+- For per-policy proofs, use pgTAP `lives_ok()` plus a value/count check, not just `error === null`
+- See also: `rls-pragmatic` for policy design, `response-envelope` for error propagation, `global/testing-strategy` for pgTAP setup and helpers

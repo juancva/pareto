@@ -22,6 +22,11 @@ vi.mock("@blueprint/db", () => ({
       subscribe: vi.fn().mockReturnThis(),
     })),
     removeChannel: vi.fn(),
+    auth: {
+      onAuthStateChange: vi.fn(() => ({
+        data: { subscription: { unsubscribe: vi.fn() } },
+      })),
+    },
   })),
 }));
 
@@ -42,7 +47,7 @@ vi.mock("@blueprint/hooks", async (importOriginal) => {
   const original = await importOriginal<typeof import("@blueprint/hooks")>();
   return {
     ...original,
-    useRealtimeAppSettings: vi.fn(),
+    useRealtimeChannel: vi.fn(),
   };
 });
 

@@ -131,3 +131,56 @@ $$ LANGUAGE sql STABLE;
 - ALL functions MUST have explicit `SET search_path`
 - Helper functions: `SET search_path = pg_catalog, public`
 - SECURITY DEFINER: `SET search_path = pg_temp, pg_catalog, public`
+
+## Testing this standard (pgTAP)
+
+The INSERT/UPDATE parity rule is the highest-value test in this standard: missing parity is
+privilege escalation. Use pgTAP with `supabase-test-helpers` (full setup and helper reference
+in `global/testing-strategy` under "RLS testing").
+
+```sql
+-- supabase/tests/posts-parity.test.sql
+begin;
+select plan(3);
+
+select tests.create_supabase_user('owner@test.com');
+select tests.create_supabase_user('non_member@test.com');
+
+-- Owner inserts a post legitimately (precondition)
+select tests.authenticate_as('owner@test.com');
+insert into posts (id, author_id, title, status)
+  values (gen_random_uuid(), tests.get_supabase_uid('owner@test.com'), 'first', 'draft');
+
+-- 1. INSERT must reject non-author (SQL-level rejection)
+select tests.authenticate_as('non_member@test.com');
+select throws_ok(
+  $$ insert into posts (author_id, title, status)
+     values (tests.get_supabase_uid('owner@test.com'), 'spoof', 'draft') $$,
+  '42501',
+  'INSERT policy blocks non-author'
+);
+
+-- 2. UPDATE must reject non-author with the SAME condition (parity check)
+--    Silent failure: lives_ok plus value assertion
+select lives_ok(
+  $$ update posts set title = 'hacked'
+     where author_id = tests.get_supabase_uid('owner@test.com') $$,
+  'UPDATE returns 0 rows when non-author tries to mutate'
+);
+
+select is(
+  (select title from posts where author_id = tests.get_supabase_uid('owner@test.com')),
+  'first',
+  'UPDATE policy mirrors INSERT policy: title was not changed'
+);
+
+select * from finish();
+rollback;
+```
+
+If only the INSERT test would pass and the UPDATE test would silently mutate the row,
+that is the privilege-escalation bug this section names. Write both tests for every
+INSERT policy with a business condition (`has_license`, `is_account_member`, etc.).
+
+See also: `global/testing-strategy` (full pgTAP setup, helpers, conventions),
+`supabase/rls-silent-failures` (client SDK pattern for the same UPDATE/DELETE 200 + 0 rows behavior).

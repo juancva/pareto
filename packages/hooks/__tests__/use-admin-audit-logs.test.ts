@@ -25,8 +25,8 @@ vi.mock("@blueprint/db/errors", () => ({
 }));
 
 // Silence realtime side-effect — not the focus of these tests
-vi.mock("../src/use-realtime-admin-audit-logs", () => ({
-  useRealtimeAdminAuditLogs: vi.fn(),
+vi.mock("../src/use-realtime-channel", () => ({
+  useRealtimeChannel: vi.fn(),
 }));
 
 import { useAdminAuditLogs, CACHE_TIERS } from "../src/index";

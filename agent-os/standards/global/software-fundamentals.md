@@ -1,0 +1,145 @@
+---
+name: Software Fundamentals
+description: Six engineering fundamentals at the same level of importance as DRY/KISS/YAGNI. Reach shared design concept before coding, ubiquitous language, deep modules, interface is the test surface, small deliberate steps, AI verbosity is a defect.
+domain: global
+tech: [global]
+status: active
+---
+
+# Software Fundamentals
+
+Six fundamentals from Brooks, Evans, Ousterhout, Thomas/Hunt, Beck, and Pocock. They are NOT optional, NOT advanced, NOT "nice to have". They sit at the same level as DRY, KISS, YAGNI in this codebase. Every reviewer (code, architecture, full-review), every loop (tdd, ai-build-loop, full-review-loop), and every builder agent must respect them.
+
+These fundamentals matter MORE in the AI era, not less. Bad code is the most expensive it has ever been: AI propagates patterns at 100x. A shallow module written today becomes 10 shallow modules tomorrow.
+
+## 1. Reach a shared design concept BEFORE coding
+
+> "No-one knows exactly what they want." -- Thomas and Hunt
+> "The Design Concept" -- Frederick P. Brooks, *The Design of Design*
+
+The single most expensive failure mode is to skip alignment and start coding. The cost of code written against the wrong design concept is amortized over every future modification.
+
+**Operationalized:**
+- Vague request, no spec? Run `/grill-me` (interview one question at a time).
+- Touches business domain? Run `/grill-me --with-docs` (live CONTEXT.md updates inline).
+- Plan exists but never grilled? Run `/plan-refine-self-review` or `/plan-review-loop`.
+- Builder skill is about to write code with no design concept? STOP and route to `/grill-me`.
+
+**Anti-pattern:** "Let me just start and we'll iterate." That iteration is rework, not iteration.
+
+## 2. Ubiquitous Language
+
+> "With a ubiquitous language, conversations among developers and expressions of the code are all derived from the same domain model." -- Eric Evans, *Domain-Driven Design*
+
+Domain terminology drift is the silent killer of AI-navigable codebases. The agent reads `customer` in one file, `client` in another, `user` in a third, and assumes they are different concepts. They were not. Fix at write time, not at debug time.
+
+**Operationalized:**
+- `CONTEXT.md` (root) is the SSoT for domain terms. Read it before writing code.
+- Standard format: `agent-os/standards/global/context-md-format.md` (Glossary, _Avoid_, Relationships, Flagged ambiguities).
+- Reviewers MUST flag terminology drift (code introduces terms not in CONTEXT.md).
+- Builder agents MUST use CONTEXT.md terms in variable names, function names, comments.
+
+**Architecture vocabulary** is also ubiquitous: module, interface, depth, seam, adapter, leverage, locality. Standard: `agent-os/standards/global/architecture-vocabulary.md`. Never use overloaded terms (component, service, API, boundary) when discussing architecture.
+
+## 3. Deep modules over shallow modules
+
+> "The best modules are deep. They allow a lot of functionality to be accessed through a simple interface." -- John Ousterhout, *A Philosophy of Software Design*
+
+| Deep module | Shallow module |
+|------------|----------------|
+| Lots of functionality | Not much functionality |
+| Simple interface | Complex interface |
+| Hides complexity | Surfaces complexity |
+
+**Operationalized:**
+- Active deepening: `/improve-codebase-architecture` (deletion test + grilling + Design It Twice).
+- Deletion test before any refactor: imagine deleting the module. If complexity DISAPPEARS, the module is pass-through (delete or merge). If complexity REAPPEARS in N callers, the module has leverage (deepen).
+- "One adapter = hypothetical seam. Two adapters = real seam." Never introduce a port for a single adapter.
+- Reviewers (architecture-reviewer especially) flag shallow modules as `should-fix` and recommend `/improve-codebase-architecture`.
+
+**Anti-pattern:** wrapper functions that add nothing. A function that just calls another function with no transformation, validation, or error handling is not a module; it is indirection without benefit.
+
+## 4. Interface IS the test surface
+
+> "Good codebases are easy to test." -- Pocock, AI Engineer Europe 2026
+
+Tests written against internals are fragile. Tests written against the interface survive refactors. If a module is hard to test, the interface is wrong; do not write a fragile test, fix the interface.
+
+**Operationalized:**
+- TDD (`/tdd`): Red-Green-Refactor against the interface. Vertical slices, never horizontal (per layer).
+- Test review: every test exercises the public contract, not the implementation detail.
+- "How big a unit?" "What to mock?" "What behaviors to test?" answered by the interface, not by file boundaries.
+- If a test requires mocking 5 dependencies, the module is shallow. Deepen the module before writing more tests.
+
+## 5. Small deliberate steps. Rate of feedback = speed limit.
+
+> "Always take small, deliberate steps. The rate of feedback is your speed limit. Never take on a task that is too big." -- Thomas and Hunt
+
+The constraint is not how fast the AI writes code; it is how fast you (or CI, or the reviewer, or the user) can verify it. A 500-line PR with no feedback is not progress; it is a wager.
+
+**Operationalized:**
+- One commit per plan task (per file, not per feature). See `commit-convention` rules.
+- Phases in plans are atomic: 2-8 tasks, each independently verifiable. ID schema: `{phase}{LETTER}`, subtasks `1A.1`.
+- Smoke checkpoints between phases: every plan phase declares `phase_metadata.smoke_checkpoint` + `review_tier`. Without these, `/audit-plan` rejects the plan.
+- Loops have iteration budgets and exit conditions (`--max N`, oscillation/no-progress detection).
+- Self-validate visual changes BEFORE claiming done (screenshot + Read multimodally).
+
+**Anti-pattern:** "I will commit after the whole feature works." If the feature is 12 tasks, that is 12 tasks of unverified state.
+
+## 6. AI verbosity is a defect
+
+> Failure Mode #2: "The AI is way too verbose." -- Pocock, AI Engineer Europe 2026
+
+Verbosity is not politeness; it is noise that buries decisions. Every extra word costs tokens, attention, and trust. Terse + correct beats verbose + correct.
+
+**Operationalized:**
+- For ultra-compressed responses, the user can request "caveman mode" or similar terse-mode (drop articles, fillers, pleasantries). Skill not yet installed in this ecosystem.
+- `~/.claude/docs/writing-voice-guide.md` is SSoT for Claude's voice.
+- No em dashes (-- or --). No "I hope this helps". No "Sure! I would be happy to". No mid-task summaries that just restate the diff. End-of-turn summary: 1-2 sentences max.
+- Comments in code: default to NONE. Only when WHY is non-obvious.
+- Documentation: index over prose. CONTEXT.md is 50-100 lines, not 500.
+
+**Anti-pattern:** "Great question! Let me think through this carefully. First, I will analyze the file structure..." -> just answer.
+
+## Rules (how reviewers and loops apply this)
+
+| Artifact | Check axis |
+|---------|-----------|
+| `code-reviewer` | Fundamental 2 (terminology drift), Fundamental 3 (shallow wrappers), Fundamental 6 (verbose comments) |
+| `architecture-reviewer` | Fundamental 2 (vocab), Fundamental 3 (deletion test), Fundamental 4 (testability) |
+| `full-review` skill | Run all 6 as a check axis after the existing 14 checks |
+| `tdd` skill | Fundamental 4 (interface = test surface), Fundamental 5 (small steps in Red-Green-Refactor) |
+| `ai-build-loop` / `ai-build-loop` | Fundamental 1 (Phase 0 = design concept gate) |
+| `improve-codebase-architecture` | Fundamental 2 (architecture vocab), Fundamental 3 (deep modules, primary), Fundamental 4 (test surface) |
+| `plan-review-loop` / `audit-plan` | Fundamental 5 (small steps, smoke checkpoints, atomic phases) |
+| Builder agents | All 6 at write time |
+
+## When NOT to apply
+
+These fundamentals are universal: they apply to every feature, every commit, every review. There is no skip flag.
+
+The only valid exceptions are exploratory throwaway code clearly labeled as such (spike branches, scratch files in `.scratch/`, prompts to demonstrate a concept that will not ship). Even then, fundamentals 1 (design concept) and 6 (verbosity) still apply to the conversation, only fundamentals 2-5 relax for code that will be deleted.
+
+If a builder agent or skill claims "this is too small to follow these", that is a signal the work is being underestimated, not that the fundamentals do not apply.
+
+## Cross-references
+
+- `agent-os/standards/global/architecture-vocabulary.md` (Fundamental 2 vocab subset)
+- `agent-os/standards/global/context-md-format.md` (Fundamental 2 SSoT format)
+- `~/.claude/docs/writing-voice-guide.md` (Fundamental 6 voice SSoT)
+- `~/.claude/docs/pocock-skills-batch.md` (skill batch detail)
+- `~/.claude/skills/improve-codebase-architecture/` (Fundamental 3 active workflow)
+- `~/.claude/skills/grill-me/` (Fundamental 1 active workflow)
+- `~/.claude/skills/tdd/` (Fundamentals 4 + 5 active workflow)
+
+See also: `agent-os/standards/global/architecture-vocabulary.md`, `agent-os/standards/global/context-md-format.md`, `agent-os/standards/global/ai-loop-safety-patterns.md`.
+
+## Sources
+
+- Frederick P. Brooks, *The Design of Design* (Tip #1, design concept)
+- Eric Evans, *Domain-Driven Design* (Fundamental 2, ubiquitous language)
+- John Ousterhout, *A Philosophy of Software Design* (Fundamental 3, deep modules)
+- Michael Feathers, *Working Effectively with Legacy Code* (seam, adapter)
+- David Thomas and Andrew Hunt, *The Pragmatic Programmer* (Fundamental 5, small steps)
+- Kent Beck, *Extreme Programming Explained* ("invest in the design of the system every day")
+- Matt Pocock, "It Ain't Broke: Why Software Fundamentals Matter More Than Ever", AI Engineer Europe 2026

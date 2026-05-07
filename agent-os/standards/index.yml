@@ -179,6 +179,12 @@ frontend:
     description: "Cross-project primitive selection: Radix UI (shadcn/ui) for stable projects, Base UI (base-vega) for new greenfield projects. Migration path, preset codes, timeline, and decision criteria."
 
 global:
+  software-fundamentals:
+    description: "Six engineering fundamentals at DRY/KISS level: shared design concept before coding, ubiquitous language, deep modules, interface is the test surface, small deliberate steps, AI verbosity is a defect. Brooks/Evans/Ousterhout/Thomas-Hunt/Beck/Pocock."
+  architecture-vocabulary:
+    description: "Shared architecture vocabulary (module, interface, implementation, depth, seam, adapter, leverage, locality). Replaces overloaded terms (component, service, API, boundary). Used by architecture-reviewer agent and /improve-codebase-architecture skill."
+  context-md-format:
+    description: "CONTEXT.md format for shared domain glossary at repo root. Short index of canonical domain terms (User, Profile, Organization, etc.) so AI uses consistent vocabulary in code. Full detail lives in DAC."
   backend-layer-selection:
     description: "Hierarchy RPC > Edge Function > Route Handler > Server Action. Use simplest layer; webhooks to Edge Functions, AI streaming to Route Handlers, Server Actions only if passes 2-year web-only test. always-on"
   ai-loop-safety-patterns:
@@ -242,7 +248,7 @@ global:
   observability-developer-workflow:
     description: "Observability integration at every dev phase: BUILD (reportError, trackEvent), REVIEW (4 sub-reviews), TEST (post-deploy PostHog check), MONITOR (incident detection), DEBUG (transversal — dev-time, review-time, production via MCP)"
   nextjs-app-router-conventions:
-    description: "App Router file conventions, proxy.ts pattern, route groups, layouts vs templates"
+    description: "App Router file conventions, proxy.ts pattern (not middleware.ts), route groups, layouts vs templates, 'use cache' vs deprecated unstable_cache (Next.js 16.2), server-only/client-only boundary enforcement"
   package-management:
     description: "Every dependency is a liability — evaluation criteria, lockfile, update strategy"
   pre-launch-checklist:
@@ -287,7 +293,7 @@ global:
   stress-testing-basics:
     description: "k6 load testing: baseline (10 VUs), stress (50 VUs), spike (100 concurrent). Red flags and thresholds"
   testing-strategy:
-    description: "TDD for critical logic, 80/20 for CRUD — Vitest setup, file org, mocking, RLS testing"
+    description: "TDD for critical logic, 80/20 for CRUD. Vitest setup, file org, mocking. Two-layer RLS testing: client SDK (anon key) for hook behavior, pgTAP + supabase-test-helpers for per-policy proofs (throws_ok for INSERT, lives_ok + value check for UPDATE silent filter)"
   this-project-structure:
     description: "Where to put new files in this project (pages, components, lib), shadcn install"
   typescript-strictness:
@@ -359,9 +365,9 @@ supabase:
   response-envelope:
     description: "Edge/handlers: { data, error }; list RPCs add flat snake_case siblings next to data (total, page, page_size, total_pages or has_more, next_cursor)"
   rls-pragmatic:
-    description: "Fewer comprehensive RLS policies > many narrow ones — test with user client, not admin"
+    description: "Fewer comprehensive RLS policies over many narrow ones. INSERT/UPDATE parity (privilege escalation guard), FORCE ROW LEVEL SECURITY for table owners, helper functions over complex joins. Test with user client (not admin) and pgTAP for per-policy proofs"
   rls-silent-failures:
-    description: "PostgREST returns 200 with 0 rows when RLS blocks UPDATE/DELETE — always .select().single() and check !data"
+    description: "PostgREST returns 200 with 0 rows when RLS blocks UPDATE/DELETE. Always .select().single() and check !data in client code; pgTAP lives_ok + value check (not error===null) for per-policy proofs"
   sdk-type-guards:
     description: "Use SDK-exported type guards (isAuthError) — never manual property checks or unsafe casts"
   audit-log-rpc:

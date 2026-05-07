@@ -26,8 +26,8 @@ vi.mock("@blueprint/db/errors", () => ({
 }));
 
 // Silence realtime side-effect — not the focus of these tests
-vi.mock("../src/use-realtime-legal-pages", () => ({
-  useRealtimeLegalPages: vi.fn(),
+vi.mock("../src/use-realtime-channel", () => ({
+  useRealtimeChannel: vi.fn(),
 }));
 
 import { useUpsertLegalPage, LegalPageConflictError } from "../src/use-legal-pages";

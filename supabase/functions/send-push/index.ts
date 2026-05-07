@@ -6,15 +6,23 @@
  * Auth: requires Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>.
  * User JWTs are explicitly rejected.
  *
+ * Security hardening (P1-3):
+ *   - Body size cap: 256 KB before JSON parse (1000 user_ids × ~250 bytes headroom)
+ *   - No external rate limit added: service-role bearer required = only trusted callers.
+ *     Abuse bounded by MAX_USER_IDS=1000 + service-key requirement.
+ *   - Zod refactor intentionally skipped: existing manual UUID validation is correct
+ *     and sufficient for this internal endpoint (not the Pareto win here).
+ *
  * Flow:
  *   1. Validate service-role bearer token (constant-time compare)
- *   2. Validate and parse request body (dedup + cap user_ids)
- *   3. bulk_insert_notifications RPC (returns user_id:notification_id mapping)
- *   4. get_push_tokens_for_users RPC
- *   5. Batch POST to Expo Push API (chunks of 100, parallel per chunk)
- *   6. delete_stale_push_tokens RPC (scoped by user_id+token pairs)
- *   7. Audit log (best-effort)
- *   8. Return { data: { notification_ids, recipient_count, sent_count }, error: null }
+ *   2. Body size cap (256 KB) + JSON parse
+ *   3. Validate and parse request body (dedup + cap user_ids)
+ *   4. bulk_insert_notifications RPC (returns user_id:notification_id mapping)
+ *   5. get_push_tokens_for_users RPC
+ *   6. Batch POST to Expo Push API (chunks of 100, parallel per chunk)
+ *   7. delete_stale_push_tokens RPC (scoped by user_id+token pairs)
+ *   8. Audit log (best-effort)
+ *   9. Return { data: { notification_ids, recipient_count, sent_count }, error: null }
  */
 
 import { createServiceClient } from "../_shared/supabase-client.ts";
@@ -24,6 +32,11 @@ const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_CHUNK_SIZE = 100;
 const EXPO_FETCH_TIMEOUT_MS = 10_000;
 const MAX_USER_IDS = 1000;
+/** 256 KB: fits 1000 user_ids × ~250 bytes with headroom. Prevents memory exhaustion.
+ *  Measured in real UTF-8 bytes; string.length counts UTF-16 code units which
+ *  under-counts emoji-heavy payloads (each surrogate pair = 4 bytes). */
+const MAX_BODY_BYTES = 256_000;
+const BODY_LENGTH_ENCODER = new TextEncoder();
 
 type NotificationType = "info" | "success" | "warning" | "error" | "system";
 
@@ -127,11 +140,15 @@ Deno.serve(async (req) => {
   }
 
   // ----------------------------------------------------------------
-  // Parse and validate body
+  // Body size cap + parse (defense-in-depth: service-role bounded but still capped)
   // ----------------------------------------------------------------
   let payload: SendPushPayload;
   try {
-    payload = await req.json() as SendPushPayload;
+    const raw = await req.text();
+    if (BODY_LENGTH_ENCODER.encode(raw).byteLength > MAX_BODY_BYTES) {
+      return envelopeError("VAL_005", "Payload too large", 413);
+    }
+    payload = JSON.parse(raw) as SendPushPayload;
   } catch {
     return envelopeError("VAL_001", "Invalid JSON body", 400);
   }
@@ -150,7 +167,7 @@ Deno.serve(async (req) => {
   }
   if (!VALID_TYPES.includes(type)) {
     return envelopeError(
-      "VAL_005",
+      "VAL_006",
       `type must be one of: ${VALID_TYPES.join(", ")}`,
       400,
     );
@@ -274,6 +291,17 @@ Deno.serve(async (req) => {
         const expoBody = (await res.json()) as ExpoResponse;
         const tickets = expoBody.data ?? [];
         let chunkSent = 0;
+
+        // Defensive guard: Expo's contract is one ticket per message in order.
+        // If that ever drifts (partial response, upstream change), the
+        // chunkStartIdx + idx mapping into tokenRows would assign stale-token
+        // rows to the wrong user. Skip stale-token detection for the chunk.
+        if (tickets.length !== chunk.length) {
+          console.error(
+            `[send-push] ticket/chunk length mismatch (${tickets.length}/${chunk.length}); skipping stale-token detection for this chunk`,
+          );
+          return { sent: tickets.filter((t) => t.status === "ok").length };
+        }
 
         // Map chunk messages back to tokenRows for user_id lookup
         const chunkStartIdx = chunkIdx * EXPO_CHUNK_SIZE;

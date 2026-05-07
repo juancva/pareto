@@ -1,0 +1,136 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const { mockRpc, mockLogError } = vi.hoisted(() => ({
+  mockRpc: vi.fn(),
+  mockLogError: vi.fn(),
+}));
+
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: () => unknown) => fn,
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
+
+vi.mock("server-only", () => ({}));
+
+vi.mock("@/lib/supabase/anon", () => ({
+  createAnonServerClient: () => ({
+    rpc: mockRpc,
+  }),
+}));
+
+vi.mock("@/lib/logging", () => ({
+  logError: mockLogError,
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockLogError.mockResolvedValue(undefined);
+});
+
+import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
+
+const MOCK_SETTINGS = [
+  { key: "app_name", value: "Blueprint", is_public: true },
+  { key: "support_email", value: "hello@blueprint.dev", is_public: true },
+];
+
+describe("getPublicAppSettings", () => {
+  describe("happy path", () => {
+    it("returns raw settings array and extracts supportEmail", async () => {
+      mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.raw).toEqual(MOCK_SETTINGS);
+      expect(result.supportEmail).toBe("hello@blueprint.dev");
+    });
+
+    it("returns the full raw array from the RPC", async () => {
+      mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.raw).toHaveLength(2);
+      expect(result.raw[0]).toEqual(expect.objectContaining({ key: "app_name" }));
+    });
+  });
+
+  describe("supportEmail extraction", () => {
+    it("extracts support_email from the settings array", async () => {
+      mockRpc.mockResolvedValue({
+        data: [{ key: "support_email", value: "ops@example.com", is_public: true }],
+        error: null,
+      });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.supportEmail).toBe("ops@example.com");
+    });
+
+    it("falls back to default support email when support_email row is absent", async () => {
+      mockRpc.mockResolvedValue({
+        data: [{ key: "app_name", value: "Blueprint", is_public: true }],
+        error: null,
+      });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.supportEmail).toBe("support@example.com");
+    });
+
+    it("falls back to default support email when raw array is empty", async () => {
+      mockRpc.mockResolvedValue({ data: [], error: null });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.supportEmail).toBe("support@example.com");
+    });
+  });
+
+  describe("RPC error fallback", () => {
+    it("returns empty raw array and default supportEmail on RPC error (does NOT throw)", async () => {
+      mockRpc.mockResolvedValue({
+        data: null,
+        error: { message: "RLS denied", code: "PGRST301" },
+      });
+
+      await expect(getPublicAppSettings()).resolves.not.toThrow();
+
+      const result = await getPublicAppSettings();
+
+      expect(result.raw).toEqual([]);
+      expect(result.supportEmail).toBe("support@example.com");
+    });
+
+    it("calls logError when RPC returns an error", async () => {
+      mockRpc.mockResolvedValue({ data: null, error: { message: "timeout", code: "57014" } });
+
+      await getPublicAppSettings();
+
+      expect(mockLogError).toHaveBeenCalledWith(
+        "settings.get_public_app_settings",
+        "timeout",
+        expect.objectContaining({ code: "57014" }),
+      );
+    });
+
+    it("returns empty raw array when data is null without an error field", async () => {
+      mockRpc.mockResolvedValue({ data: null, error: null });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.raw).toEqual([]);
+    });
+  });
+
+  describe("cache-safe (anon client, no cookies)", () => {
+    it("calls the anon RPC (not the user-scoped client)", async () => {
+      mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
+
+      await getPublicAppSettings();
+
+      expect(mockRpc).toHaveBeenCalledWith("get_public_app_settings");
+    });
+  });
+});

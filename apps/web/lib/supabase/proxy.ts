@@ -10,7 +10,7 @@ import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
  * authenticated route can collide. Marketing prefixes are derived from
  * `lib/marketing/site-config.ts` to keep both files in lockstep.
  */
-const PUBLIC_ROUTES = [
+export const PUBLIC_ROUTES: readonly string[] = [
   "/",
   "/login",
   "/sign-up",
@@ -25,13 +25,25 @@ const PUBLIC_ROUTES = [
   ...MARKETING_PUBLIC_PREFIXES,
 ];
 
-const PUBLIC_FILES = ["/robots.txt", "/sitemap.xml", "/manifest.json"];
+export const PUBLIC_FILES: readonly string[] = ["/robots.txt", "/sitemap.xml", "/manifest.json"];
 
-function isPublicRoute(pathname: string): boolean {
+export function isPublicRoute(pathname: string): boolean {
   if (PUBLIC_FILES.includes(pathname)) return true;
   return PUBLIC_ROUTES.some((route) =>
     route === "/" ? pathname === "/" : pathname === route || pathname.startsWith(`${route}/`),
   );
+}
+
+/**
+ * Route Handlers under `/api/*` self-authenticate (cookie or `Authorization: Bearer`).
+ * The proxy must NOT redirect them to `/login` because:
+ *   - JSON clients receive HTML instead of a 401 envelope they can act on.
+ *   - Mobile/external clients sending Bearer tokens have no session cookie, so the
+ *     cookie-based getClaims() always returns null even when the JWT is valid.
+ * Each handler returns its own 401/403 (`/api/ai/chat` rejects via supabase.auth.getUser()).
+ */
+export function isApiRoute(pathname: string): boolean {
+  return pathname === "/api" || pathname.startsWith("/api/");
 }
 
 export async function updateSession(request: NextRequest) {
@@ -71,9 +83,11 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
-  if (!user && !isPublicRoute(request.nextUrl.pathname)) {
+  if (!user && !isPublicRoute(request.nextUrl.pathname) && !isApiRoute(request.nextUrl.pathname)) {
     // No session — redirect to login, preserving the intended destination so
     // the login page can redirect back after successful authentication.
+    // API routes are excluded so JSON/Bearer clients receive the handler's 401
+    // instead of an HTML redirect (see isApiRoute() doc comment).
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     const returnPath = request.nextUrl.pathname + request.nextUrl.search;

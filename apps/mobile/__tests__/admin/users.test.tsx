@@ -10,7 +10,7 @@ import React from "react";
 jest.mock("@blueprint/hooks", () => ({
   useAdminUsers: jest.fn(() => ({
     data: {
-      data: [
+      users: [
         {
           id: "1",
           email: "admin@example.com",
@@ -77,7 +77,7 @@ describe("AdminUsersScreen", () => {
   it("renders empty state when no users", () => {
     const { useAdminUsers } = require("@blueprint/hooks");
     (useAdminUsers as jest.Mock).mockReturnValueOnce({
-      data: { data: [], total: 0, page: 1, pageSize: 20, totalPages: 0 },
+      data: { users: [], total: 0, page: 1, pageSize: 20, totalPages: 0 },
       isLoading: false,
       error: null,
       refetch: jest.fn(),
@@ -106,7 +106,7 @@ describe("AdminUsersScreen", () => {
     const { useAdminUsers } = require("@blueprint/hooks");
     (useAdminUsers as jest.Mock).mockReturnValueOnce({
       data: {
-        data: [
+        users: [
           {
             id: "2",
             email: "grace@example.com",

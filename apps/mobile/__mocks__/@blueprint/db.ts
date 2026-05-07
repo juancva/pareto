@@ -7,6 +7,8 @@ const mockAuth = {
   onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
   signInWithOAuth: jest.fn().mockResolvedValue({ data: { url: "https://provider.test/auth" }, error: null }),
   exchangeCodeForSession: jest.fn().mockResolvedValue({ error: null }),
+  startAutoRefresh: jest.fn().mockResolvedValue(undefined),
+  stopAutoRefresh: jest.fn().mockResolvedValue(undefined),
 };
 
 const mockFrom = jest.fn(() => ({

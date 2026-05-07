@@ -8,7 +8,7 @@
     "scheme": "blueprint",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "owner": "blueprint-owner",
+    "owner": "<FILL_IN>",
     "ios": {
       "bundleIdentifier": "com.blueprint.mobile",
       "supportsTablet": true,
@@ -51,7 +51,10 @@
       "reactCompiler": true
     },
     "extra": {
-      "_fork_checklist": "Change: owner, slug, scheme, bundleIdentifier, package, name, brand color (#208AEF in backgroundColor fields above). Install lucide-react-native and replace emoji icons in NotificationBell + add tabBarIcon to Tabs.Screen entries when building real screens. Before shipping, verify every native dependency supports React Native New Architecture (newArchEnabled: true); some legacy modules still require turning it off."
+      "eas": {
+        "projectId": "<FILL_IN>"
+      },
+      "_fork_checklist": "Before first EAS build, replace every <FILL_IN>: (1) expo.owner — your EAS account/org slug; (2) extra.eas.projectId — run `eas init` to create the project and get this UUID (required for push tokens on Expo SDK 53+); (3) expo.slug, expo.scheme, ios.bundleIdentifier, android.package — all must be unique to your app (scheme impacts OAuth deep links; bundleIdentifier/package must not be com.blueprint.mobile or App Store will reject). Also update: expo.name, brand color (#208AEF in adaptiveIcon.backgroundColor + splash backgroundColor), and replace assets/images/ icon/splash files. See agent-os/standards/frontend/fork-checklist-mobile.md for the complete checklist."
     }
   }
 }

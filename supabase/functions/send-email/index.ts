@@ -2,13 +2,83 @@
  * Edge Function: POST /send-email
  * Renders a requested email template and sends via Resend.
  * Auth: requires valid JWT. Templates render server-side as HTML strings.
+ *
+ * Security hardening (P1-3):
+ *   - Body size cap: 64 KB before JSON parse
+ *   - Zod schema: validated template enum, email, per-prop length bounds
+ *   - Rate limit: 30 req/60 s per caller IP via _shared/rate-limit.ts
  */
+import { z } from "npm:zod@3.24.1";
 import { corsHeaders } from "../_shared/cors.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
+import {
+  checkRateLimit,
+  rateLimitKeyFromRequest,
+  rateLimitHeaders,
+} from "../_shared/rate-limit.ts";
+import { baseLayout, buttonHtml, escapeHtml, safeUrl } from "../_shared/email-html.ts";
 
-// Template HTML generators (simple functions, no React in Deno)
+// ── Zod validation schemas ────────────────────────────────────────────────────
+
+/** Per-prop string length bound: 500 chars prevents giant template expansions. */
+const PropValue = z.union([z.string().max(500), z.number(), z.boolean(), z.null()]);
+const Props = z.record(z.string().max(100), PropValue);
+
+const WelcomeProps = z.object({
+  appName: z.string().max(200).optional(),
+  userName: z.string().max(200).optional(),
+  dashboardUrl: z.string().max(500).optional(),
+}).optional();
+
+const PasswordResetProps = z.object({
+  appName: z.string().max(200).optional(),
+  resetUrl: z.string().max(500).optional(),
+  expiresInMinutes: z.number().min(1).max(1440).optional(),
+}).optional();
+
+const EmailChangeProps = z.object({
+  appName: z.string().max(200).optional(),
+  confirmUrl: z.string().max(500).optional(),
+  newEmail: z.string().email().max(254).optional(),
+}).optional();
+
+const SendEmailBody = z.discriminatedUnion("template", [
+  z.object({
+    template: z.literal("welcome"),
+    to: z.string().email().max(254),
+    props: WelcomeProps,
+  }),
+  z.object({
+    template: z.literal("password-reset"),
+    to: z.string().email().max(254),
+    props: PasswordResetProps,
+  }),
+  z.object({
+    template: z.literal("email-change"),
+    to: z.string().email().max(254),
+    props: EmailChangeProps,
+  }),
+]);
+
+// Extra props schema for unknown templates added by forks (relaxed but bounded)
+const FallbackBody = z.object({
+  template: z.string().min(1).max(100),
+  to: z.string().email().max(254),
+  props: Props.optional(),
+});
+
+/** 30 req / 60 s per caller IP. */
+const RATE_LIMIT_CONFIG = { maxRequests: 30, windowSeconds: 60 };
+
+/** 64 KB: sufficient for any email props; defends against memory exhaustion.
+ *  Measured in real UTF-8 bytes so emoji-heavy payloads cannot bypass via
+ *  string.length (which counts UTF-16 code units = half the actual bytes). */
+const MAX_BODY_BYTES = 64_000;
+const TEXT_ENCODER = new TextEncoder();
+
+// ── Template HTML generators ──────────────────────────────────────────────────
 // Each fork can extend this map with custom templates.
 const TEMPLATES: Record<
   string,
@@ -29,23 +99,45 @@ const TEMPLATES: Record<
 };
 
 Deno.serve(async (req) => {
+  const origin = req.headers.get("origin");
+
   // CORS preflight
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
+    return new Response("ok", { headers: corsHeaders(origin) });
   }
 
   if (req.method !== "POST") {
-    return envelopeError("VAL_001", "Method not allowed", 405, {
-      origin: req.headers.get("origin"),
-    });
+    return envelopeError("VAL_001", "Method not allowed", 405, { origin });
   }
 
-  // Auth: verify JWT
+  // ── Rate limit (IP-based, before auth to block brute-force) ─────────────
+  // Fail closed when no trusted IP header is present: pooling anonymous
+  // callers into a shared "unknown" bucket lets attackers strip headers to
+  // ride it and DoS legit users behind the same fallback. A 400 surfaces a
+  // misconfigured upstream loud and early instead of degrading silently.
+  const rlKey = rateLimitKeyFromRequest(req, "send-email");
+  if (!rlKey) {
+    return envelopeError("VAL_006", "Missing client IP header", 400, { origin });
+  }
+  const rlResult = checkRateLimit(rlKey, RATE_LIMIT_CONFIG);
+  if (!rlResult.allowed) {
+    return new Response(
+      JSON.stringify({ data: null, error: { code: "RATE_001", message: "Too many requests" } }),
+      {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          ...corsHeaders(origin),
+          ...rateLimitHeaders(rlResult),
+        },
+      },
+    );
+  }
+
+  // ── Auth: verify JWT ─────────────────────────────────────────────────────
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) {
-    return envelopeError("AUTH_001", "Missing authorization header", 401, {
-      origin: req.headers.get("origin"),
-    });
+    return envelopeError("AUTH_001", "Missing authorization header", 401, { origin });
   }
 
   const supabase = createAuthClient(authHeader);
@@ -54,37 +146,57 @@ Deno.serve(async (req) => {
     error: authError,
   } = await supabase.auth.getUser();
 
-  const origin = req.headers.get("origin");
-
   if (authError || !user) {
     return envelopeError("AUTH_001", "Invalid or expired token", 401, { origin });
   }
 
-  // Parse and validate body
-  let body: { template: string; to: string; props?: Record<string, unknown> };
+  // ── Body size cap (before JSON parse) ────────────────────────────────────
+  const raw = await req.text();
+  if (TEXT_ENCODER.encode(raw).byteLength > MAX_BODY_BYTES) {
+    return envelopeError("VAL_005", "Payload too large", 413, { origin });
+  }
+
+  // ── JSON parse ────────────────────────────────────────────────────────────
+  let rawBody: unknown;
   try {
-    body = await req.json();
+    rawBody = JSON.parse(raw);
   } catch {
     return envelopeError("VAL_001", "Invalid JSON body", 400, { origin });
   }
 
-  // Runtime type validation (defense against attacker-crafted payloads where
-  // template/to are objects, arrays, or non-string primitives, plus empty
-  // strings which would silently reach Resend with a less helpful error).
-  if (
-    typeof body?.template !== "string" || body.template.length === 0 ||
-    typeof body?.to !== "string" || body.to.length === 0
-  ) {
-    return envelopeError("VAL_002", "Missing required fields: template, to", 400, { origin });
+  // ── Zod validation ────────────────────────────────────────────────────────
+  // Try strict per-template schema first; fall back to generic bounded schema.
+  let body: { template: string; to: string; props?: Record<string, unknown> };
+  const strictResult = SendEmailBody.safeParse(rawBody);
+  if (strictResult.success) {
+    body = {
+      ...strictResult.data,
+      props: (strictResult.data.props ?? {}) as Record<string, unknown>,
+    };
+  } else {
+    // Attempt fallback for fork-added templates
+    const fallback = FallbackBody.safeParse(rawBody);
+    if (!fallback.success) {
+      return envelopeError(
+        "VAL_002",
+        "Invalid request: " + (fallback.error.issues[0]?.message ?? "validation failed"),
+        400,
+        { origin },
+      );
+    }
+    body = {
+      template: fallback.data.template,
+      to: fallback.data.to,
+      props: (fallback.data.props ?? {}) as Record<string, unknown>,
+    };
   }
 
-  // Validate email format
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.to)) {
-    return envelopeError("VAL_004", "Invalid email address", 400, { origin });
-  }
-
-  // Authorization: users can only send to their own email; admin-only templates require admin role
-  if (body.to !== user.email) {
+  // ── Authorization: own email only. Case-insensitive (Supabase normalizes
+  //    auth.users.email to lowercase, but forks with custom signup may not) and
+  //    NFC-normalized (defends against NFC vs NFD comparison bypass for accented
+  //    local-parts like jose vs josé). ─────────────────────────────────────
+  const normalizeEmail = (e: string | undefined) => e?.normalize("NFC").toLowerCase();
+  if (normalizeEmail(body.to) !== normalizeEmail(user.email)) {
     return envelopeError("AUTHZ_001", "Cannot send emails to other users", 403, { origin });
   }
 
@@ -100,39 +212,21 @@ Deno.serve(async (req) => {
   // Send email
   const result = await sendEmail({ to: body.to, subject, html });
 
-  // Log to email_logs via service client
-  if (result.data) {
-    try {
-      const serviceClient = createServiceClient();
-      await serviceClient.rpc("log_email", {
-        p_to_email: body.to,
-        p_subject: subject,
-        p_template: body.template,
-        p_provider_id: result.data.id,
-        p_status: "sent",
-        p_metadata: { user_id: user.id, props: body.props ?? {} },
-      });
-    } catch (logErr) {
-      console.error("[send-email] Failed to log email:", logErr);
-    }
-  }
-
-  // Log failed sends to email_logs for visibility
-  if (result.error) {
-    try {
-      const serviceClient = createServiceClient();
-      await serviceClient.rpc("log_email", {
-        p_to_email: body.to,
-        p_subject: subject,
-        p_template: body.template,
-        p_provider_id: null,
-        p_status: "failed",
-        p_error_message: result.error.message,
-        p_metadata: { user_id: user.id },
-      });
-    } catch (logErr) {
-      console.error("[send-email] Failed to log email error:", logErr);
-    }
+  // Log to email_logs (sent or failed). Single client + one helper call avoids
+  // double construction and keeps the success/failure shapes in lock-step.
+  const serviceClient = createServiceClient();
+  try {
+    await serviceClient.rpc("log_email", {
+      p_to_email: body.to,
+      p_subject: subject,
+      p_template: body.template,
+      p_provider_id: result.data?.id ?? null,
+      p_status: result.data ? "sent" : "failed",
+      p_error_message: result.error?.message ?? null,
+      p_metadata: { user_id: user.id, ...(result.data ? { props: body.props ?? {} } : {}) },
+    });
+  } catch (logErr) {
+    console.error("[send-email] Failed to log email:", logErr);
   }
 
   if (result.error) {
@@ -145,42 +239,8 @@ Deno.serve(async (req) => {
 // Inline HTML strings for Deno (no React rendering in Edge Functions).
 // These mirror the React Email templates in lib/email/templates/ for the Next.js side.
 // Each fork can replace these with more sophisticated templates.
-
-// Sanitization helpers to prevent XSS in email HTML templates
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function safeUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") return url;
-  } catch {
-    // invalid URL
-  }
-  return "#";
-}
-
-function baseLayout(content: string): string {
-  return `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="background-color:#f6f9fc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Ubuntu,sans-serif;margin:0;padding:40px 0;">
-<div style="background-color:#ffffff;margin:0 auto;padding:40px 24px;border-radius:8px;max-width:600px;">
-${content}
-</div>
-</body>
-</html>`;
-}
-
-function buttonHtml(href: string, label: string): string {
-  return `<a href="${safeUrl(href)}" style="background-color:#171717;border-radius:6px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none;text-align:center;display:block;padding:12px 24px;box-sizing:border-box;">${escapeHtml(label)}</a>`;
-}
+// Sanitization primitives (escapeHtml, safeUrl, baseLayout, buttonHtml) live in
+// supabase/functions/_shared/email-html.ts so every template stays XSS-safe.
 
 function welcomeHtml(props: Record<string, unknown>): string {
   const appName = escapeHtml(String(props.appName ?? "Our App"));
@@ -200,6 +260,10 @@ ${buttonHtml(dashboardUrl, "Go to Dashboard")}
 function passwordResetHtml(props: Record<string, unknown>): string {
   const appName = escapeHtml(String(props.appName ?? "Our App"));
   const resetUrl = safeUrl(String(props.resetUrl ?? "#"));
+  // resetUrlText: same URL but escaped for HTML body interpolation (visible
+  // text), defends against future URL parser leniency that lets through chars
+  // that are valid http(s) but break HTML literal context.
+  const resetUrlText = escapeHtml(resetUrl);
   const rawMinutes = Number(props.expiresInMinutes ?? 60);
   const minutes = Number.isFinite(rawMinutes) ? rawMinutes : 60;
   return baseLayout(`
@@ -208,13 +272,14 @@ function passwordResetHtml(props: Record<string, unknown>): string {
 ${buttonHtml(resetUrl, "Reset password")}
 <p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">This link expires in ${minutes} minutes. If you did not request a password reset, you can safely ignore this email.</p>
 <hr style="border-color:#e6e6e6;margin:24px 0;">
-<p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If the button does not work, copy and paste this URL into your browser: ${resetUrl}</p>
+<p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If the button does not work, copy and paste this URL into your browser: ${resetUrlText}</p>
 `);
 }
 
 function emailChangeHtml(props: Record<string, unknown>): string {
   const appName = escapeHtml(String(props.appName ?? "Our App"));
   const confirmUrl = safeUrl(String(props.confirmUrl ?? "#"));
+  const confirmUrlText = escapeHtml(confirmUrl);
   const newEmail = escapeHtml(String(props.newEmail ?? ""));
   return baseLayout(`
 <h1 style="font-size:24px;font-weight:bold;color:#1a1a1a;margin:0 0 16px;">Confirm Email Change</h1>
@@ -222,6 +287,6 @@ function emailChangeHtml(props: Record<string, unknown>): string {
 ${buttonHtml(confirmUrl, "Confirm New Email")}
 <p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">If you did not request this change, you can safely ignore this email and your email address will remain unchanged.</p>
 <hr style="border-color:#e6e6e6;margin:24px 0;">
-<p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If the button does not work, copy and paste this URL into your browser: ${confirmUrl}</p>
+<p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If the button does not work, copy and paste this URL into your browser: ${confirmUrlText}</p>
 `);
 }
