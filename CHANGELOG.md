@@ -10,6 +10,15 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Architecture Overhaul Phase 6 (Post-Closure Convergence, 2026-05-05)
+
+Final review-loop pass after Phase 6 closure baseline. Four commits closed 4 should-fix + 2 nit + 2 P3 advisory items surfaced by parallel code + security reviewers. Test count: 552 → 568 (504 web + 64 mobile). No new ADRs or standards (tactical fixes only; ADR-0078/0079/0080 already cover the design decisions).
+
+- **`69e7706` Phase 6 final review-loop convergence (`apps/web/app/api/ai/chat/route.ts`, `apps/web/lib/auth/logout.ts`, `supabase/functions/send-email/index.ts`, `supabase/functions/send-push/index.ts`, tests):** UTF-8 byte caps via `TextEncoder` on all 3 Edge Functions + AI chat route (string.length under-counts surrogate pairs, halving the effective cap on emoji-heavy payloads); lazy-construct OpenRouter client in AI chat (missing key surfaces as 503, not module crash); collapse bearer/cookie auth split into one `supabase.auth.getUser(token?)` call; case-insensitive own-email check in send-email (NFC normalization bypass defense); collapse success/failure `log_email` branches into one client + one RPC call; `performLogout()` now logs failed `signOut()` via `logError()` instead of silently swallowing. +2 logout regression tests + +10 Deno rate-limit parity tests.
+- **`3d18fe3` Cache hydration + obsolete TODO follow-ups (`packages/hooks/src/use-legal-pages.ts`, `packages/hooks/src/use-realtime-profile.ts`):** `useUseLegalPages` sets `initialDataUpdatedAt = Date.now()` when hydrating SSR `initialData` — without it React Query treats `initialData` as age=0 and immediately refetches on mount, silently defeating the SSR prefetch. `useRealtimeProfile` TODO replaced with ADR-0079 Pattern B rationale so future readers understand the deliberate non-consolidation.
+- **`3a6aa9a` Mobile AppState/NetInfo cleanup fix (`apps/mobile/src/lib/query-client.ts`):** `setupQueryClientBridges()` cleanup now removes the AppState subscription, the NetInfo subscription, and React Query's focus/online event listeners. Previously only flipped `bridgesInstalled = false`, leaving stale handlers firing into unmounted component closures on Fast Refresh.
+- **`7d88c6d` NTH-A type deduplication + byte-correct body caps (`apps/web/lib/hooks/use-admin-users.ts`, `packages/hooks/src/use-admin-users.ts`, `supabase/functions/send-email/index.ts`):** `AdminUsersResponse` interface exported from `packages/hooks`, imported by the web shell — one canonical shape. send-email body cap also switched to `TextEncoder` byte measurement in this commit.
+
 ### Architecture Overhaul Phase 6 (Closure, 2026-05-05)
 
 - **Phase 6 PASS recorded in `docs/qa/baselines/2026-05-05-phase-6-closure.md`.** Bundle size 0% delta vs `2026-05-03-perf-baseline.md` (4.2 MB static / 46 MB server, target was <= +5%). 488 web + 64 mobile PR tests green; 97/97 critical. `pnpm lint` and `pnpm typecheck` 0 errors.
