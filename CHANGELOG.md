@@ -10,6 +10,12 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Squash to main (2026-05-07)
+
+- **Architecture overhaul 2026-05 squashed to `main` as commit `4bf31e9`.** Tag `v0.5-architecture-overhaul-squashed` marks the milestone. 10 dev migrations consolidated into single baseline `20260505135208_squashed_baseline.sql` (4797 lines).
+- **CLI upgrade + workaround:** Supabase CLI bumped from v2.84.2 to v2.98.2. The `supabase migration squash` bug (broken table-creation order) persists in v2.98.2, so `scripts/squash-to-main.sh` now performs a manual squash: `supabase db dump --local` (public schema, ordered correctly) + auth/storage tail extracted from the previous main baseline + `RESET search_path` so seed.sql resolves unqualified table names. Re-test `migration squash` quarterly; replace the script when the upstream bug is fixed.
+- **Verified:** `supabase db reset` clean, 118 critical tests pass post-squash. App-snapshot blocker downgraded from `should-fix` to `nice-to-have` (re-test cadence).
+
 ### Architecture Overhaul Phase 6 (Post-Closure Convergence, 2026-05-05)
 
 Final review-loop pass after Phase 6 closure baseline. Four commits closed 4 should-fix + 2 nit + 2 P3 advisory items surfaced by parallel code + security reviewers. Test count: 552 → 568 (504 web + 64 mobile). No new ADRs or standards (tactical fixes only; ADR-0078/0079/0080 already cover the design decisions).
