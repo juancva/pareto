@@ -82,11 +82,7 @@ const asyncStoragePersister: Persister = {
  */
 export function setupQueryPersistence(buster?: string): () => void {
   const [unsubscribe] = persistQueryClient({
-    // Cast to any: two @tanstack/query-core versions in the tree cause a
-    // structural type mismatch on QueryClient#private. Runtime objects are
-    // identical; this is purely a TypeScript resolution artifact.
-    // biome-ignore lint: intentional version boundary cast
-    queryClient: queryClient as any,
+    queryClient,
     persister: asyncStoragePersister,
     maxAge: MAX_CACHE_AGE_MS,
     buster: buster ?? "1.0.0",
