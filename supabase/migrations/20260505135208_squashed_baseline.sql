@@ -273,11 +273,19 @@ COMMENT ON FUNCTION "public"."broadcast_profile_change"() IS 'Broadcasts Realtim
 
 CREATE OR REPLACE FUNCTION "public"."bulk_insert_notifications"("p_rows" "jsonb") RETURNS json
     LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public', 'pg_temp'
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
 DECLARE
   v_result json;
 BEGIN
+  -- Defense-in-depth: only service_role (Edge Functions) or direct DB may call.
+  -- Pattern mirrors check_and_record_webhook_event.
+  IF current_setting('role', true) IS NOT NULL
+     AND current_setting('role', true) NOT IN ('service_role', 'supabase_admin', 'postgres', 'none') THEN
+    RAISE EXCEPTION 'service_role required'
+      USING ERRCODE = '42501';
+  END IF;
+
   -- p_rows: [{user_id, title, body, type, metadata}]
   WITH inserted AS (
     INSERT INTO public.notifications (user_id, title, body, type, metadata)
@@ -304,7 +312,7 @@ $$;
 ALTER FUNCTION "public"."bulk_insert_notifications"("p_rows" "jsonb") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "public"."bulk_insert_notifications"("p_rows" "jsonb") IS 'Batch insert notifications. Internal: called by send-push Edge Function only.';
+COMMENT ON FUNCTION "public"."bulk_insert_notifications"("p_rows" "jsonb") IS 'Batch insert notifications. Internal: service_role only. Call via send-push Edge Function which uses the service client. Direct authenticated callers are blocked by REVOKE and by the internal current_setting(''role'') gate (defense-in-depth).';
 
 
 
@@ -426,6 +434,93 @@ COMMENT ON FUNCTION "public"."complete_onboarding"() IS 'Mark calling user onboa
 
 
 
+CREATE OR REPLACE FUNCTION "public"."confirm_user_file"("p_file_id" "uuid", "p_entity_type" "text", "p_entity_id" "uuid") RETURNS json
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
+    AS $$
+DECLARE
+  v_uid          uuid;
+  v_owner        uuid;
+  v_confirmed    boolean;
+  v_existing_et  text;
+  v_existing_eid uuid;
+BEGIN
+  v_uid := (SELECT auth.uid());
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated'
+      USING ERRCODE = '28000';
+  END IF;
+
+  IF p_file_id IS NULL THEN
+    RAISE EXCEPTION 'file_id is required'
+      USING ERRCODE = '22023';
+  END IF;
+  IF p_entity_type IS NULL OR length(trim(p_entity_type)) = 0 THEN
+    RAISE EXCEPTION 'entity_type is required'
+      USING ERRCODE = '22023';
+  END IF;
+  IF p_entity_id IS NULL THEN
+    RAISE EXCEPTION 'entity_id is required'
+      USING ERRCODE = '22023';
+  END IF;
+
+  SELECT user_id, is_confirmed, entity_type, entity_id
+    INTO v_owner, v_confirmed, v_existing_et, v_existing_eid
+    FROM public.user_files
+    WHERE id = p_file_id
+      AND deleted_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'File not found'
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_owner <> v_uid THEN
+    RAISE EXCEPTION 'You do not own this file'
+      USING ERRCODE = '42501';
+  END IF;
+
+  -- Idempotent: same entity already confirmed -> short-circuit success
+  IF v_confirmed = true
+     AND v_existing_et = p_entity_type
+     AND v_existing_eid IS NOT DISTINCT FROM p_entity_id
+  THEN
+    RETURN json_build_object('confirmed', true, 'was_idempotent', true);
+  END IF;
+
+  -- Different entity already confirmed -> conflict
+  IF v_confirmed = true THEN
+    RAISE EXCEPTION 'File already confirmed for a different entity'
+      USING ERRCODE = '40001';
+  END IF;
+
+  UPDATE public.user_files
+     SET is_confirmed = true,
+         entity_type  = p_entity_type,
+         entity_id    = p_entity_id,
+         confirmed_at = now(),
+         updated_by   = v_uid
+   WHERE id = p_file_id
+     AND user_id = v_uid
+     AND deleted_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'File not found or not owned by caller'
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  RETURN json_build_object('confirmed', true, 'was_idempotent', false);
+END;
+$$;
+
+
+ALTER FUNCTION "public"."confirm_user_file"("p_file_id" "uuid", "p_entity_type" "text", "p_entity_id" "uuid") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."confirm_user_file"("p_file_id" "uuid", "p_entity_type" "text", "p_entity_id" "uuid") IS 'Confirms a previously created user_files row by linking it to an entity. Idempotent: re-confirming the same entity returns was_idempotent=true. Consumer: apps/web/lib/storage/file-actions.ts.';
+
+
+
 CREATE OR REPLACE FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text" DEFAULT NULL::"text", "p_type" "text" DEFAULT 'info'::"text", "p_metadata" "jsonb" DEFAULT '{}'::"jsonb", "p_created_by" "uuid" DEFAULT NULL::"uuid") RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
@@ -441,6 +536,78 @@ ALTER FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "tex
 
 
 COMMENT ON FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text", "p_type" "text", "p_metadata" "jsonb", "p_created_by" "uuid") IS 'Creates a notification for a user. Service_role only (REVOKE from authenticated).';
+
+
+
+CREATE OR REPLACE FUNCTION "public"."create_user_file"("p_bucket" "text", "p_storage_path" "text", "p_file_name" "text", "p_file_size" bigint, "p_mime_type" "text", "p_entity_type" "text" DEFAULT NULL::"text") RETURNS json
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
+    AS $$
+DECLARE
+  v_uid     uuid;
+  v_file_id uuid;
+BEGIN
+  v_uid := (SELECT auth.uid());
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated'
+      USING ERRCODE = '28000';
+  END IF;
+
+  IF p_bucket IS NULL OR length(trim(p_bucket)) = 0 THEN
+    RAISE EXCEPTION 'bucket is required'
+      USING ERRCODE = '22023';
+  END IF;
+  IF p_storage_path IS NULL OR length(trim(p_storage_path)) = 0 THEN
+    RAISE EXCEPTION 'storage_path is required'
+      USING ERRCODE = '22023';
+  END IF;
+  IF p_file_name IS NULL OR length(trim(p_file_name)) = 0 THEN
+    RAISE EXCEPTION 'file_name is required'
+      USING ERRCODE = '22023';
+  END IF;
+  IF p_file_size IS NULL OR p_file_size <= 0 THEN
+    RAISE EXCEPTION 'file_size must be positive'
+      USING ERRCODE = '22023';
+  END IF;
+  IF p_mime_type IS NULL OR length(trim(p_mime_type)) = 0 THEN
+    RAISE EXCEPTION 'mime_type is required'
+      USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO public.user_files (
+    user_id,
+    bucket,
+    storage_path,
+    file_name,
+    file_size,
+    mime_type,
+    entity_type,
+    is_confirmed,
+    created_by,
+    updated_by
+  ) VALUES (
+    v_uid,
+    p_bucket,
+    p_storage_path,
+    p_file_name,
+    p_file_size,
+    p_mime_type,
+    p_entity_type,
+    false,
+    v_uid,
+    v_uid
+  )
+  RETURNING id INTO v_file_id;
+
+  RETURN json_build_object('file_id', v_file_id);
+END;
+$$;
+
+
+ALTER FUNCTION "public"."create_user_file"("p_bucket" "text", "p_storage_path" "text", "p_file_name" "text", "p_file_size" bigint, "p_mime_type" "text", "p_entity_type" "text") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."create_user_file"("p_bucket" "text", "p_storage_path" "text", "p_file_name" "text", "p_file_size" bigint, "p_mime_type" "text", "p_entity_type" "text") IS 'Creates an unconfirmed user_files tracking row owned by the caller. Returns {file_id}. Consumer: apps/web/lib/storage/file-actions.ts.';
 
 
 
@@ -547,11 +714,19 @@ COMMENT ON FUNCTION "public"."deactivate_user"("p_user_id" "uuid") IS 'Admin dea
 
 CREATE OR REPLACE FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") RETURNS integer
     LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public', 'pg_temp'
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
 DECLARE
   v_deleted int;
 BEGIN
+  -- Defense-in-depth: only service_role (Edge Functions) or direct DB may call.
+  -- Pattern mirrors check_and_record_webhook_event.
+  IF current_setting('role', true) IS NOT NULL
+     AND current_setting('role', true) NOT IN ('service_role', 'supabase_admin', 'postgres', 'none') THEN
+    RAISE EXCEPTION 'service_role required'
+      USING ERRCODE = '42501';
+  END IF;
+
   -- p_pairs: [{user_id, token}]
   DELETE FROM public.push_tokens pt
   USING (
@@ -570,7 +745,7 @@ $$;
 ALTER FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") IS 'Delete stale push tokens by (user_id, token) pairs. Internal: called by send-push Edge Function only.';
+COMMENT ON FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") IS 'Delete stale push tokens by (user_id, token) pairs. Internal: service_role only. Call via send-push Edge Function which uses the service client. Direct authenticated/anon callers are blocked by REVOKE and by the internal current_setting(''role'') gate (defense-in-depth).';
 
 
 
@@ -946,7 +1121,7 @@ COMMENT ON FUNCTION "public"."get_admin_users"("p_page" integer, "p_page_size" i
 
 CREATE OR REPLACE FUNCTION "public"."get_alert_email"() RETURNS "text"
     LANGUAGE "sql" SECURITY DEFINER
-    SET "search_path" TO 'public'
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
   SELECT NULLIF(value #>> '{}', '')
   FROM public.app_settings
@@ -1056,7 +1231,7 @@ COMMENT ON FUNCTION "public"."get_app_settings"() IS 'Returns all global app set
 
 CREATE OR REPLACE FUNCTION "public"."get_legal_page"("p_slug" "text") RETURNS json
     LANGUAGE "plpgsql" STABLE
-    SET "search_path" TO 'pg_catalog', 'public'
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
 DECLARE
   v_result json;
@@ -1127,7 +1302,7 @@ COMMENT ON FUNCTION "public"."get_my_brand_settings"() IS 'Return brand_settings
 
 CREATE OR REPLACE FUNCTION "public"."get_my_notifications"("p_page" integer DEFAULT 1, "p_page_size" integer DEFAULT 20) RETURNS json
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
-    SET "search_path" TO 'public', 'pg_temp'
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
 DECLARE
   v_user_id     uuid;
@@ -1362,7 +1537,7 @@ COMMENT ON FUNCTION "public"."get_public_app_settings"() IS 'Returns public app 
 
 CREATE OR REPLACE FUNCTION "public"."get_push_tokens_for_users"("p_user_ids" "uuid"[]) RETURNS json
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
-    SET "search_path" TO 'public', 'pg_temp'
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
 DECLARE
   v_result json;
@@ -1390,9 +1565,34 @@ COMMENT ON FUNCTION "public"."get_push_tokens_for_users"("p_user_ids" "uuid"[]) 
 
 
 
+CREATE OR REPLACE FUNCTION "public"."get_security_definer_grants"() RETURNS TABLE("function_name" "text", "grantee" "text")
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
+    AS $$
+  SELECT
+    p.proname::text  AS function_name,
+    r.rolname::text  AS grantee
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  CROSS JOIN pg_roles r
+  WHERE n.nspname = 'public'
+    AND p.prosecdef = true
+    AND r.rolname IN ('anon', 'authenticated')
+    AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')
+  ORDER BY p.proname, r.rolname;
+$$;
+
+
+ALTER FUNCTION "public"."get_security_definer_grants"() OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."get_security_definer_grants"() IS 'Security audit: returns anon/authenticated EXECUTE grants on SECURITY DEFINER functions in public schema. Consumer: apps/web/tests/unit/security/security-definer-grants.test.ts';
+
+
+
 CREATE OR REPLACE FUNCTION "public"."get_unread_notification_count"() RETURNS bigint
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
-    SET "search_path" TO 'public', 'pg_temp'
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
 DECLARE
   v_user_id uuid;
@@ -1637,7 +1837,7 @@ COMMENT ON FUNCTION "public"."log_integration_event"("p_service" "text", "p_dire
 
 CREATE OR REPLACE FUNCTION "public"."mark_all_notifications_read"() RETURNS json
     LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public', 'pg_temp'
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
 DECLARE
   v_user_id   uuid;
@@ -1673,7 +1873,7 @@ COMMENT ON FUNCTION "public"."mark_all_notifications_read"() IS 'Bulk mark all u
 
 CREATE OR REPLACE FUNCTION "public"."mark_notification_read"("p_notification_id" bigint) RETURNS json
     LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public', 'pg_temp'
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
 DECLARE
   v_user_id uuid;
@@ -1867,7 +2067,7 @@ COMMENT ON FUNCTION "public"."record_consent"("p_document_type" "text", "p_docum
 
 CREATE OR REPLACE FUNCTION "public"."register_push_token"("p_token" "text", "p_platform" "text", "p_device_id" "text" DEFAULT NULL::"text") RETURNS json
     LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public', 'pg_temp'
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
 DECLARE
   v_user_id uuid;
@@ -1959,6 +2159,57 @@ ALTER FUNCTION "public"."set_updated_at"() OWNER TO "postgres";
 
 
 COMMENT ON FUNCTION "public"."set_updated_at"() IS 'Set updated_at to now() on every row update';
+
+
+
+CREATE OR REPLACE FUNCTION "public"."soft_delete_user_file"("p_file_id" "uuid") RETURNS json
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
+    AS $$
+DECLARE
+  v_uid     uuid;
+  v_bucket  text;
+  v_path    text;
+BEGIN
+  v_uid := (SELECT auth.uid());
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated'
+      USING ERRCODE = '28000';
+  END IF;
+
+  IF p_file_id IS NULL THEN
+    RAISE EXCEPTION 'file_id is required'
+      USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.user_files
+     SET deleted_at = now(),
+         deleted_by = v_uid,
+         updated_by = v_uid
+   WHERE id = p_file_id
+     AND user_id = v_uid
+     AND deleted_at IS NULL
+  RETURNING bucket, storage_path
+    INTO v_bucket, v_path;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'File not found, not owned by caller, or already deleted'
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  RETURN json_build_object(
+    'deleted',      true,
+    'bucket',       v_bucket,
+    'storage_path', v_path
+  );
+END;
+$$;
+
+
+ALTER FUNCTION "public"."soft_delete_user_file"("p_file_id" "uuid") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."soft_delete_user_file"("p_file_id" "uuid") IS 'Soft-deletes a user_files row owned by the caller. Returns the bucket and storage_path so the caller can remove the underlying Storage object. Consumer: apps/web/lib/storage/file-actions.ts.';
 
 
 
@@ -2541,47 +2792,57 @@ COMMENT ON FUNCTION "public"."upsert_app_setting"("p_key" "text", "p_value" "jso
 
 
 
-CREATE OR REPLACE FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean) RETURNS json
+CREATE OR REPLACE FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean, "p_expected_updated_at" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_actor_id" "uuid" DEFAULT NULL::"uuid") RETURNS json
     LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
+    SET "search_path" TO 'pg_temp', 'pg_catalog'
     AS $$
 DECLARE
   v_uid           uuid;
   v_app_role      text;
   v_result        json;
 BEGIN
-  v_uid := (SELECT auth.uid());
+  -- Service-role callers (server actions, Edge Functions) pass the
+  -- verified admin id directly. Other callers fall back to the JWT.
+  v_uid := COALESCE(p_actor_id, (SELECT auth.uid()));
   IF v_uid IS NULL THEN
-    RAISE EXCEPTION 'Not authenticated'
-      USING ERRCODE = '28000';
+    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
   END IF;
 
   SELECT app_role INTO v_app_role
     FROM public.profiles
-   WHERE id = v_uid
-     AND deleted_at IS NULL
-     AND is_active = true;
+   WHERE id = v_uid AND deleted_at IS NULL AND is_active = true;
 
   IF v_app_role IS NULL THEN
-    RAISE EXCEPTION 'Account not found or deactivated'
-      USING ERRCODE = '28000';
+    RAISE EXCEPTION 'Account not found or deactivated' USING ERRCODE = '28000';
   END IF;
 
   IF v_app_role <> 'admin' THEN
-    RAISE EXCEPTION 'Only admins can manage legal pages'
-      USING ERRCODE = '42501';
+    RAISE EXCEPTION 'Only admins can manage legal pages' USING ERRCODE = '42501';
+  END IF;
+
+  IF p_expected_updated_at IS NOT NULL THEN
+    DECLARE
+      v_current_updated_at timestamptz;
+    BEGIN
+      SELECT updated_at INTO v_current_updated_at
+        FROM public.legal_pages
+       WHERE slug = p_slug
+       FOR UPDATE;
+
+      IF v_current_updated_at IS NOT NULL
+         AND v_current_updated_at <> p_expected_updated_at THEN
+        RAISE EXCEPTION 'concurrent_modification'
+          USING ERRCODE = '40001',
+                DETAIL = json_build_object(
+                  'current_updated_at', v_current_updated_at
+                )::text;
+      END IF;
+    END;
   END IF;
 
   INSERT INTO public.legal_pages (slug, title, content_html, is_published, published_at, created_by, updated_by)
-  VALUES (
-    p_slug,
-    p_title,
-    p_content_html,
-    p_is_published,
-    CASE WHEN p_is_published THEN now() ELSE NULL END,
-    v_uid,
-    v_uid
-  )
+  VALUES (p_slug, p_title, p_content_html, p_is_published,
+          CASE WHEN p_is_published THEN now() ELSE NULL END, v_uid, v_uid)
   ON CONFLICT (slug) DO UPDATE SET
     title        = EXCLUDED.title,
     content_html = EXCLUDED.content_html,
@@ -2595,29 +2856,15 @@ BEGIN
     deleted_at   = NULL,
     deleted_by   = NULL
   RETURNING json_build_object(
-    'id',              id,
-    'slug',            slug,
-    'title',           title,
-    'content_html',    content_html,
-    'is_published',    is_published,
-    'published_at',    published_at,
-    'updated_at',      updated_at,
-    'updated_by',      updated_by,
+    'id', id, 'slug', slug, 'title', title, 'content_html', content_html,
+    'is_published', is_published, 'published_at', published_at,
+    'updated_at', updated_at, 'updated_by', updated_by,
     'updated_by_name', CASE
       WHEN updated_by IS NULL THEN NULL::text
       ELSE COALESCE(
-        (
-          SELECT COALESCE(
-            NULLIF(trim(concat_ws(' ', pr.first_name, pr.last_name)), ''),
-            pr.email
-          )
-          FROM public.profiles pr
-          WHERE pr.id = updated_by
-            AND pr.deleted_at IS NULL
-          LIMIT 1
-        ),
-        'Unknown user'
-      )
+        (SELECT COALESCE(NULLIF(trim(concat_ws(' ', pr.first_name, pr.last_name)), ''), pr.email)
+         FROM public.profiles pr WHERE pr.id = updated_by AND pr.deleted_at IS NULL LIMIT 1),
+        'Unknown user')
     END
   ) INTO v_result;
 
@@ -2626,10 +2873,10 @@ END;
 $$;
 
 
-ALTER FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean) OWNER TO "postgres";
+ALTER FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean, "p_expected_updated_at" timestamp with time zone, "p_actor_id" "uuid") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean) IS 'Create or update a legal page. Response includes updated_by_name from profiles. Admin-only.';
+COMMENT ON FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean, "p_expected_updated_at" timestamp with time zone, "p_actor_id" "uuid") IS 'Create or update a legal page (terms / privacy). Admin-only. service_role only: authenticated callers must go through the upsertLegalPageAction server action, which sanitizes HTML before invoking this RPC with the verified admin id.';
 
 
 
@@ -3843,40 +4090,54 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."auto_create_profile"() TO "anon";
-GRANT ALL ON FUNCTION "public"."auto_create_profile"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."auto_create_profile"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."auto_create_profile"() TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."broadcast_admin_users_change"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."broadcast_admin_users_change"() TO "anon";
+GRANT ALL ON FUNCTION "public"."broadcast_admin_users_change"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."broadcast_admin_users_change"() TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."broadcast_app_settings_change"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."broadcast_app_settings_change"() TO "anon";
+GRANT ALL ON FUNCTION "public"."broadcast_app_settings_change"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."broadcast_app_settings_change"() TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."broadcast_audit_log_insert"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."broadcast_audit_log_insert"() TO "anon";
+GRANT ALL ON FUNCTION "public"."broadcast_audit_log_insert"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."broadcast_audit_log_insert"() TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."broadcast_legal_pages_change"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."broadcast_legal_pages_change"() TO "anon";
+GRANT ALL ON FUNCTION "public"."broadcast_legal_pages_change"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."broadcast_legal_pages_change"() TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."broadcast_profile_change"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."broadcast_profile_change"() TO "anon";
+GRANT ALL ON FUNCTION "public"."broadcast_profile_change"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."broadcast_profile_change"() TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."bulk_insert_notifications"("p_rows" "jsonb") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."bulk_insert_notifications"("p_rows" "jsonb") TO "anon";
-GRANT ALL ON FUNCTION "public"."bulk_insert_notifications"("p_rows" "jsonb") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."bulk_insert_notifications"("p_rows" "jsonb") TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."check_and_record_webhook_event"("p_stripe_event_id" "text", "p_event_type" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."check_and_record_webhook_event"("p_stripe_event_id" "text", "p_event_type" "text") TO "anon";
+GRANT ALL ON FUNCTION "public"."check_and_record_webhook_event"("p_stripe_event_id" "text", "p_event_type" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."check_and_record_webhook_event"("p_stripe_event_id" "text", "p_event_type" "text") TO "service_role";
 
 
@@ -3893,40 +4154,48 @@ GRANT ALL ON FUNCTION "public"."complete_onboarding"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."confirm_user_file"("p_file_id" "uuid", "p_entity_type" "text", "p_entity_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."confirm_user_file"("p_file_id" "uuid", "p_entity_type" "text", "p_entity_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."confirm_user_file"("p_file_id" "uuid", "p_entity_type" "text", "p_entity_id" "uuid") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text", "p_type" "text", "p_metadata" "jsonb", "p_created_by" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text", "p_type" "text", "p_metadata" "jsonb", "p_created_by" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text", "p_type" "text", "p_metadata" "jsonb", "p_created_by" "uuid") TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."create_user_file"("p_bucket" "text", "p_storage_path" "text", "p_file_name" "text", "p_file_size" bigint, "p_mime_type" "text", "p_entity_type" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."create_user_file"("p_bucket" "text", "p_storage_path" "text", "p_file_name" "text", "p_file_size" bigint, "p_mime_type" "text", "p_entity_type" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."create_user_file"("p_bucket" "text", "p_storage_path" "text", "p_file_name" "text", "p_file_size" bigint, "p_mime_type" "text", "p_entity_type" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."deactivate_my_account"() FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."deactivate_my_account"() TO "anon";
 GRANT ALL ON FUNCTION "public"."deactivate_my_account"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."deactivate_my_account"() TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."deactivate_user"("p_user_id" "uuid") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."deactivate_user"("p_user_id" "uuid") TO "anon";
 GRANT ALL ON FUNCTION "public"."deactivate_user"("p_user_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."deactivate_user"("p_user_id" "uuid") TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") TO "anon";
-GRANT ALL ON FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."get_admin_audit_logs"("p_cursor" "text", "p_page_size" integer, "p_search" "text", "p_user_id" "uuid", "p_action" "text", "p_entity_type" "text", "p_date_from" timestamp with time zone, "p_date_to" timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."get_admin_audit_logs"("p_cursor" "text", "p_page_size" integer, "p_search" "text", "p_user_id" "uuid", "p_action" "text", "p_entity_type" "text", "p_date_from" timestamp with time zone, "p_date_to" timestamp with time zone) TO "anon";
 GRANT ALL ON FUNCTION "public"."get_admin_audit_logs"("p_cursor" "text", "p_page_size" integer, "p_search" "text", "p_user_id" "uuid", "p_action" "text", "p_entity_type" "text", "p_date_from" timestamp with time zone, "p_date_to" timestamp with time zone) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_admin_audit_logs"("p_cursor" "text", "p_page_size" integer, "p_search" "text", "p_user_id" "uuid", "p_action" "text", "p_entity_type" "text", "p_date_from" timestamp with time zone, "p_date_to" timestamp with time zone) TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."get_admin_users"("p_page" integer, "p_page_size" integer, "p_search" "text", "p_role" "text", "p_status" "text", "p_sort_by" "text", "p_sort_dir" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."get_admin_users"("p_page" integer, "p_page_size" integer, "p_search" "text", "p_role" "text", "p_status" "text", "p_sort_by" "text", "p_sort_dir" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."get_admin_users"("p_page" integer, "p_page_size" integer, "p_search" "text", "p_role" "text", "p_status" "text", "p_sort_by" "text", "p_sort_dir" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_admin_users"("p_page" integer, "p_page_size" integer, "p_search" "text", "p_role" "text", "p_status" "text", "p_sort_by" "text", "p_sort_dir" "text") TO "service_role";
 
@@ -4000,6 +4269,13 @@ REVOKE ALL ON FUNCTION "public"."get_push_tokens_for_users"("p_user_ids" "uuid"[
 GRANT ALL ON FUNCTION "public"."get_push_tokens_for_users"("p_user_ids" "uuid"[]) TO "anon";
 GRANT ALL ON FUNCTION "public"."get_push_tokens_for_users"("p_user_ids" "uuid"[]) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_push_tokens_for_users"("p_user_ids" "uuid"[]) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."get_security_definer_grants"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_security_definer_grants"() TO "anon";
+GRANT ALL ON FUNCTION "public"."get_security_definer_grants"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."get_security_definer_grants"() TO "service_role";
 
 
 
@@ -4088,6 +4364,7 @@ GRANT ALL ON FUNCTION "public"."hypopg_unhide_index"("indexid" "oid") TO "servic
 
 
 REVOKE ALL ON FUNCTION "public"."immutable_unaccent"("text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."immutable_unaccent"("text") TO "anon";
 GRANT ALL ON FUNCTION "public"."immutable_unaccent"("text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."immutable_unaccent"("text") TO "service_role";
 
@@ -4107,6 +4384,8 @@ GRANT ALL ON FUNCTION "public"."is_admin"() TO "service_role";
 
 
 REVOKE ALL ON FUNCTION "public"."is_last_active_admin"("p_user_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."is_last_active_admin"("p_user_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."is_last_active_admin"("p_user_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."is_last_active_admin"("p_user_id" "uuid") TO "service_role";
 
 
@@ -4117,27 +4396,27 @@ GRANT ALL ON FUNCTION "public"."is_org_admin"("p_org_id" "uuid") TO "service_rol
 
 
 
-GRANT ALL ON FUNCTION "public"."log_analytics_event"("p_user_id" "uuid", "p_event_name" "text", "p_properties" "jsonb", "p_session_id" "text") TO "anon";
+REVOKE ALL ON FUNCTION "public"."log_analytics_event"("p_user_id" "uuid", "p_event_name" "text", "p_properties" "jsonb", "p_session_id" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."log_analytics_event"("p_user_id" "uuid", "p_event_name" "text", "p_properties" "jsonb", "p_session_id" "text") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."log_audit_event"("p_user_id" "uuid", "p_action" "text", "p_entity_type" "text", "p_entity_id" "text", "p_before_data" "jsonb", "p_after_data" "jsonb", "p_ip_address" "text") TO "anon";
+REVOKE ALL ON FUNCTION "public"."log_audit_event"("p_user_id" "uuid", "p_action" "text", "p_entity_type" "text", "p_entity_id" "text", "p_before_data" "jsonb", "p_after_data" "jsonb", "p_ip_address" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."log_audit_event"("p_user_id" "uuid", "p_action" "text", "p_entity_type" "text", "p_entity_id" "text", "p_before_data" "jsonb", "p_after_data" "jsonb", "p_ip_address" "text") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."log_email"("p_to_email" "text", "p_subject" "text", "p_template" "text", "p_provider_id" "text", "p_status" "text", "p_error_message" "text", "p_metadata" "jsonb") TO "anon";
+REVOKE ALL ON FUNCTION "public"."log_email"("p_to_email" "text", "p_subject" "text", "p_template" "text", "p_provider_id" "text", "p_status" "text", "p_error_message" "text", "p_metadata" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."log_email"("p_to_email" "text", "p_subject" "text", "p_template" "text", "p_provider_id" "text", "p_status" "text", "p_error_message" "text", "p_metadata" "jsonb") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."log_event"("p_level" "text", "p_source" "text", "p_message" "text", "p_context" "jsonb") TO "anon";
+REVOKE ALL ON FUNCTION "public"."log_event"("p_level" "text", "p_source" "text", "p_message" "text", "p_context" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."log_event"("p_level" "text", "p_source" "text", "p_message" "text", "p_context" "jsonb") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."log_integration_event"("p_service" "text", "p_direction" "text", "p_status_code" integer, "p_request_summary" "text", "p_response_summary" "text", "p_duration_ms" integer) TO "anon";
+REVOKE ALL ON FUNCTION "public"."log_integration_event"("p_service" "text", "p_direction" "text", "p_status_code" integer, "p_request_summary" "text", "p_response_summary" "text", "p_duration_ms" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."log_integration_event"("p_service" "text", "p_direction" "text", "p_status_code" integer, "p_request_summary" "text", "p_response_summary" "text", "p_duration_ms" integer) TO "service_role";
 
 
@@ -4163,7 +4442,6 @@ GRANT ALL ON FUNCTION "public"."protect_profile_fields"() TO "service_role";
 
 
 REVOKE ALL ON FUNCTION "public"."reactivate_user"("p_user_id" "uuid") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."reactivate_user"("p_user_id" "uuid") TO "anon";
 GRANT ALL ON FUNCTION "public"."reactivate_user"("p_user_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."reactivate_user"("p_user_id" "uuid") TO "service_role";
 
@@ -4194,6 +4472,12 @@ GRANT ALL ON FUNCTION "public"."set_updated_at"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."soft_delete_user_file"("p_file_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."soft_delete_user_file"("p_file_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."soft_delete_user_file"("p_file_id" "uuid") TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."update_brand_settings"("p_brand_settings" "jsonb") TO "anon";
 GRANT ALL ON FUNCTION "public"."update_brand_settings"("p_brand_settings" "jsonb") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."update_brand_settings"("p_brand_settings" "jsonb") TO "service_role";
@@ -4219,7 +4503,6 @@ GRANT ALL ON FUNCTION "public"."update_my_profile"("p_first_name" "text", "p_las
 
 
 REVOKE ALL ON FUNCTION "public"."update_user_app_role"("p_user_id" "uuid", "p_new_role" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."update_user_app_role"("p_user_id" "uuid", "p_new_role" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."update_user_app_role"("p_user_id" "uuid", "p_new_role" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."update_user_app_role"("p_user_id" "uuid", "p_new_role" "text") TO "service_role";
 
@@ -4237,10 +4520,8 @@ GRANT ALL ON FUNCTION "public"."upsert_app_setting"("p_key" "text", "p_value" "j
 
 
 
-REVOKE ALL ON FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean) TO "anon";
-GRANT ALL ON FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean) TO "service_role";
+REVOKE ALL ON FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean, "p_expected_updated_at" timestamp with time zone, "p_actor_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."upsert_legal_page"("p_slug" "text", "p_title" "text", "p_content_html" "text", "p_is_published" boolean, "p_expected_updated_at" timestamp with time zone, "p_actor_id" "uuid") TO "service_role";
 
 
 
@@ -4431,6 +4712,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TAB
 
 
 
+
 --
 -- Dumped schema changes for auth and storage
 --
@@ -4513,4 +4795,3 @@ CREATE POLICY "temp_update" ON "storage"."objects" FOR UPDATE TO "authenticated"
 -- Restore search_path for seed.sql: the pg_dump header sets search_path='' (session-level)
 -- which would make unqualified table references in seed.sql fail if the CLI reuses the session.
 RESET search_path;
-
