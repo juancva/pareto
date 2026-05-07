@@ -32,7 +32,15 @@ export async function sendEmail({
 }: SendEmailParams): Promise<SendEmailResult> {
   const apiKey = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("RESEND_FROM_EMAIL") ?? "App <noreply@example.com>";
-  const recipients = Array.isArray(to) ? to : [to];
+  const recipients = (Array.isArray(to) ? to : [to]).filter((r) => r && r.trim().length > 0);
+
+  if (recipients.length === 0) {
+    logger.error("email", "sendEmail called with empty recipients", { subject });
+    return {
+      data: null,
+      error: { code: "EMAIL_003", message: "Invalid recipient." },
+    };
+  }
 
   if (!apiKey) {
     logger.info("email", "Dev fallback (no RESEND_API_KEY)", {
@@ -65,7 +73,7 @@ export async function sendEmail({
       });
       logger.info("integration:resend", "outbound email failed", {
         direction: "outbound",
-        statusCode: 400,
+        statusCode: (error as { statusCode?: number }).statusCode ?? 0,
         requestSummary: `Send to ${recipients.join(", ")}: ${subject}`,
         responseSummary: error.message,
         durationMs,
@@ -76,15 +84,16 @@ export async function sendEmail({
       };
     }
 
+    const id = data?.id ?? "unknown";
     logger.info("integration:resend", "outbound email sent", {
       direction: "outbound",
       statusCode: 200,
       requestSummary: `Send to ${recipients.join(", ")}: ${subject}`,
-      responseSummary: `id=${data!.id}`,
+      responseSummary: `id=${id}`,
       durationMs,
     });
 
-    return { data: { id: data!.id }, error: null };
+    return { data: { id }, error: null };
   } catch (err) {
     const durationMs = Date.now() - startTime;
     const message = err instanceof Error ? err.message : String(err);
