@@ -111,7 +111,14 @@ Deno.serve(async (req) => {
   }
 
   // ── Rate limit (IP-based, before auth to block brute-force) ─────────────
+  // Fail closed when no trusted IP header is present: pooling anonymous
+  // callers into a shared "unknown" bucket lets attackers strip headers to
+  // ride it and DoS legit users behind the same fallback. A 400 surfaces a
+  // misconfigured upstream loud and early instead of degrading silently.
   const rlKey = rateLimitKeyFromRequest(req, "send-email");
+  if (!rlKey) {
+    return envelopeError("VAL_006", "Missing client IP header", 400, { origin });
+  }
   const rlResult = checkRateLimit(rlKey, RATE_LIMIT_CONFIG);
   if (!rlResult.allowed) {
     return new Response(

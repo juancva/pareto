@@ -59,11 +59,41 @@ export interface RateLimitResult {
 }
 
 /**
- * Extract a rate limit key from a Deno Request.
- * Uses X-Forwarded-For (set by Supabase edge proxy), falls back to "unknown".
+ * Extract the client IP from a Deno Request, preferring headers that the
+ * platform proxy sets and clients cannot inject.
+ *
+ * Trust order:
+ *   1. cf-connecting-ip   (Cloudflare-set, never client-supplied)
+ *   2. x-real-ip          (canonical proxy header set by the closest trusted hop)
+ *   3. x-forwarded-for    (rightmost segment = appended by the closest trusted
+ *                          proxy; the leftmost segment is a client-controlled
+ *                          prefix when proxies append rather than overwrite)
+ *
+ * Returns null when none are present. The caller MUST fail closed (reject the
+ * request) rather than coalescing all anonymous callers into a single shared
+ * bucket, which lets attackers strip headers to ride that bucket and DoS legit
+ * users behind the same fallback.
  */
-export function rateLimitKeyFromRequest(req: Request, endpoint?: string): string {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+export function extractClientIp(req: Request): string | null {
+  const cf = req.headers.get("cf-connecting-ip")?.trim();
+  if (cf) return cf;
+
+  const real = req.headers.get("x-real-ip")?.trim();
+  if (real) return real;
+
+  const xff = req.headers.get("x-forwarded-for");
+  if (!xff) return null;
+  const segments = xff.split(",").map((s) => s.trim()).filter(Boolean);
+  return segments.length > 0 ? segments[segments.length - 1] : null;
+}
+
+/**
+ * Build a rate limit key from the trusted client IP plus an optional endpoint.
+ * Returns null when no trusted IP signal is present (caller must fail closed).
+ */
+export function rateLimitKeyFromRequest(req: Request, endpoint?: string): string | null {
+  const ip = extractClientIp(req);
+  if (!ip) return null;
   return endpoint ? `${ip}:${endpoint}` : ip;
 }
 
