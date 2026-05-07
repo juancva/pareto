@@ -9,7 +9,7 @@ Rules for deciding when code is shared and when it needs platform-specific varia
 | Category      | Shared (default)                                              | Platform split (.web.ts / .native.ts)            |
 | ------------- | ------------------------------------------------------------- | ------------------------------------------------ |
 | Logic         | Zod schemas, TS types, utility functions                      | Never                                            |
-| Data          | TanStack Query hooks (if client import is from @blueprint/db) | Supabase client (cookies vs AsyncStorage)        |
+| Data          | TanStack Query hooks (if client import is from @pareto/db) | Supabase client (cookies vs AsyncStorage)        |
 | Analytics     | Event names, property shapes                                  | PostHog SDK (posthog-js vs posthog-react-native) |
 | File handling | Validation logic, size limits                                 | Upload UI (react-dropzone vs expo-image-picker)  |
 | Storage       | Key names, serialization                                      | Secure storage (cookies vs expo-secure-store)    |

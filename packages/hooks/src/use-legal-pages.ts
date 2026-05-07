@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@blueprint/db";
-import { toAppError } from "@blueprint/db/errors";
+import { createClient } from "@pareto/db";
+import { toAppError } from "@pareto/db/errors";
 
 import { legalKeys } from "./query-keys/legal";
 import { CACHE_TIERS } from "./query-config";

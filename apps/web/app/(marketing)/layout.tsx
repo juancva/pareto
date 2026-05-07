@@ -35,7 +35,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
           title: section.title,
           links: section.links.map((link) => ({ ...link })),
         }))}
-        copyright={`\u00a9 ${MARKETING_COPYRIGHT_YEAR} Blueprint. All rights reserved.`}
+        copyright={`\u00a9 ${MARKETING_COPYRIGHT_YEAR} Pareto. All rights reserved.`}
         legalLinks={MARKETING_LEGAL_LINKS.map((link) => ({ ...link }))}
         socialLinks={MARKETING_SOCIAL_LINKS.map((s) => ({
           icon: <MarketingSocialIcon platform={s.platform} />,

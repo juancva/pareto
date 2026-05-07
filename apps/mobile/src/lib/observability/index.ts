@@ -1,5 +1,5 @@
 /**
- * Minimal observability shim for Blueprint mobile.
+ * Minimal observability shim for Pareto mobile.
  *
  * Phase 5: console-backed implementations. Phase 6+ swaps these for
  * posthog-react-native + Sentry without touching callers.
@@ -17,7 +17,7 @@ export type ErrorContext = Record<string, unknown>;
  */
 export function reportError(error: unknown, context?: ErrorContext): void {
   try {
-    console.error("[blueprint/mobile] error", {
+    console.error("[pareto/mobile] error", {
       message: error instanceof Error ? error.message : String(error),
       name: error instanceof Error ? error.name : undefined,
       ...(context ?? {}),
@@ -32,7 +32,7 @@ export type EventProps = Record<string, string | number | boolean | null>;
 /** Record a product analytics event. Non-blocking, best-effort. */
 export function trackEvent(name: string, props?: EventProps): void {
   try {
-    console.info("[blueprint/mobile] event", name, props ?? {});
+    console.info("[pareto/mobile] event", name, props ?? {});
   } catch {
     // swallow
   }

@@ -84,9 +84,9 @@ apps/mobile/
 
 ## Why src/ instead of default Expo layout
 
-The default Expo convention places `app/` at the package root. Blueprint moves everything under `src/` to:
+The default Expo convention places `app/` at the package root. Pareto moves everything under `src/` to:
 1. Keep route files (`src/app/`) separate from config files (`metro.config.js`, `tailwind.config.ts`)
-2. Match the project structure common in Next.js apps that fork Blueprint
+2. Match the project structure common in Next.js apps that fork Pareto
 3. Allow `assets/` to live at the root (standard Expo location) while source code is grouped
 
 ## Import alias

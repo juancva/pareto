@@ -8,14 +8,14 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 const DATA = [
   {
-    id: "fork-blueprint",
-    question: "How do I fork Blueprint?",
+    id: "fork-pareto",
+    question: "How do I fork Pareto?",
     answer:
-      "Visit the Blueprint GitHub repository, click Fork, and clone your fork locally. Run pnpm dev:start for the full local setup (Docker, Supabase, dev server). See the getting-started docs for step-by-step instructions.",
+      "Visit the Pareto GitHub repository, click Fork, and clone your fork locally. Run pnpm dev:start for the full local setup (Docker, Supabase, dev server). See the getting-started docs for step-by-step instructions.",
   },
   {
     id: "supabase-plan",
@@ -25,21 +25,21 @@ const DATA = [
   },
   {
     id: "commercial-use",
-    question: "Can I use Blueprint commercially?",
+    question: "Can I use Pareto commercially?",
     answer:
-      "Yes. Blueprint is open-source and MIT-licensed. You can use it for commercial projects, modify it freely, and ship it as a product without restrictions.",
+      "Yes. Pareto is open-source and MIT-licensed. You can use it for commercial projects, modify it freely, and ship it as a product without restrictions.",
   },
   {
     id: "customize-design",
     question: "How do I customize the design system?",
     answer:
-      "Blueprint uses shadcn/ui with OKLCH color tokens. Run pnpm dlx shadcn@latest init --preset b1Z5tkzpI (blue) or bIkeymG (neutral) to change the palette. Edit CSS variables in app/globals.css for fine-grained control.",
+      "Pareto uses shadcn/ui with OKLCH color tokens. Run pnpm dlx shadcn@latest init --preset b1Z5tkzpI (blue) or bIkeymG (neutral) to change the palette. Edit CSS variables in app/globals.css for fine-grained control.",
   },
   {
     id: "mobile-support",
     question: "Is there mobile app support?",
     answer:
-      "A React Native (Expo) app is on the roadmap as part of the monorepo migration. The current blueprint ships Next.js only. Follow the changelog to track when mobile support lands.",
+      "A React Native (Expo) app is on the roadmap as part of the monorepo migration. The current pareto ships Next.js only. Follow the changelog to track when mobile support lands.",
   },
 ];
 

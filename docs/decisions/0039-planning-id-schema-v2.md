@@ -29,6 +29,6 @@ The planning pipeline accumulated anti-pattern task IDs over time: decimal phase
 
 - All 5 planning skills enforce v2 via regex `^(0|[1-9][0-9]*)([A-Z])$` and a 16-check validation phase in audit-plan
 - Mid-plan insertions use "add next letter" or "renumber phases +1" instead of decimal phases
-- Existing blueprint-master plan migrated from v1 to v2 (43 tasks, 21 milestones, 72 Linear issues renamed)
+- Existing pareto-master plan migrated from v1 to v2 (43 tasks, 21 milestones, 72 Linear issues renamed)
 - Old plans with `schema_version: 1` or absent enter legacy mode with a migration warning
 - `parallel_groups` are now machine-parseable YAML blocks with `group_id`, `tasks`, `execution`, `isolation` fields

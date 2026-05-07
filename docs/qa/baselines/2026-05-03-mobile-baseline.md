@@ -12,7 +12,7 @@
 
 Mobile foundation is **strong on auth correctness, security, and structural patterns**, but ships with **gaps that block fork-readiness and dark-mode parity with web**. The 3-part auth pattern (`getSession` + `onAuthStateChange` + `AppState`) is correctly implemented (`auth-context.tsx`). PKCE OAuth is wired correctly (does not generate verifier client-side). expo-secure-store is the canonical token storage. Push notifications include device-id rotation on user change, retry caps with cooldown, and an open-redirect-safe deep-link allowlist. React Query bridges (`focusManager` ↔ `AppState`, `onlineManager` ↔ `NetInfo`) are idempotent and cold-start-safe.
 
-**Critical findings (3):** dark mode is non-functional in NativeWind despite `darkMode: "class"` (no class propagation, only `useColorScheme()` for tab tint); `app.json` `expo.owner` is the placeholder `"blueprint-owner"` and `_fork_checklist.tabBarIcon` note is stale (icons already shipped); offline cache persistence (MMKV / AsyncStorage + `persistQueryClient`) is not wired despite `mobile-offline-sync` standard requiring it for forks shipping in real network conditions.
+**Critical findings (3):** dark mode is non-functional in NativeWind despite `darkMode: "class"` (no class propagation, only `useColorScheme()` for tab tint); `app.json` `expo.owner` is the placeholder `"pareto-owner"` and `_fork_checklist.tabBarIcon` note is stale (icons already shipped); offline cache persistence (MMKV / AsyncStorage + `persistQueryClient`) is not wired despite `mobile-offline-sync` standard requiring it for forks shipping in real network conditions.
 
 **P0 auth correctness verdict: PASS.** All 7 items in `mobile-auth-pattern` rule are honored. No `@supabase/ssr`, no `next/headers`, no `'use server'`, no `localStorage`, no session polling. PKCE flow is correct.
 
@@ -21,7 +21,7 @@ Mobile foundation is **strong on auth correctness, security, and structural patt
 2. **[critical]** No offline cache (`persistQueryClient` not configured); breaks `frontend/mobile-offline-sync` standard. Users on poor networks see empty states after backgrounding instead of cached data.
 3. **[should-fix]** Universal hooks in `packages/hooks/src/*.ts` carry `"use client"` directive (`use-profile`, `use-notifications`, etc.) → harmless on mobile but signals web-bias; the hook for `useUpdateProfile` casts `supabase as any` (`use-profile.ts:101`), bypassing the typed `Database` generic.
 
-**Fork-readiness verdict: NOT READY.** `app.json.expo.owner = "blueprint-owner"`, `bundleIdentifier`/`package` use the literal `com.blueprint.mobile` placeholder, EAS `projectId` is missing, and `_fork_checklist` mentions "Install lucide-react-native" though it is already a dep. See Fork Checklist section.
+**Fork-readiness verdict: NOT READY.** `app.json.expo.owner = "pareto-owner"`, `bundleIdentifier`/`package` use the literal `com.pareto.mobile` placeholder, EAS `projectId` is missing, and `_fork_checklist` mentions "Install lucide-react-native" though it is already a dep. See Fork Checklist section.
 
 ---
 
@@ -39,13 +39,13 @@ Mobile foundation is **strong on auth correctness, security, and structural patt
 |---|-----------|----------|----------|---------|-----|
 | C1 | `apps/mobile/tailwind.config.ts:14-77` | NativeWind | `frontend/nativewind-conventions`, `frontend/design-tokens-sync` | Only `tokens.light.*` is fed into the config. `darkMode: "class"` is set but nothing toggles a `dark` class on the root and no `vars()` / `cssInterop` propagation exists. Result: every `dark:` className in the codebase silently no-ops. The `(app)/_layout.tsx` *does* read `useColorScheme()` for `tabBarActiveTintColor`, but the rest of the UI (cards, buttons, inputs) renders identical in light/dark. | Either (a) wire NativeWind's `vars()` API: provide `tokens.light` + `tokens.dark` as `vars()` styles on the root view driven by `useColorScheme()`; or (b) declare `darkMode: "media"` and use Tailwind's CSS-variable strategy with `tokens.dark` in `:root .dark { ... }` plus `useColorScheme` propagation. Reference: `agent-os/standards/frontend/design-tokens-sync.md`. |
 | C2 | `apps/mobile/src/lib/query-client.ts` (entire file) | Performance / UX | `frontend/mobile-offline-sync`, `react-query/mobile-query-client` | `setupQueryClientBridges()` correctly wires `focusManager` + `onlineManager` (NetInfo). However, `persistQueryClient` is NOT configured, and no `react-native-mmkv` or AsyncStorage adapter is installed. The standard mandates persistence so backgrounded users see cached data on resume; without it, every cold-start hits the network. | Add `@tanstack/react-query-persist-client` + `react-native-mmkv` (or `@react-native-async-storage/async-storage` for Expo Go compatibility), wrap `QueryClientProvider` with `PersistQueryClientProvider`, persist `STABLE`/`STATIC` tier queries only, exclude `auth.*` keys. Standard reference: `mobile-offline-sync` (NetInfo + MMKV + persistQueryClient). |
-| C3 | `apps/mobile/app.json:11,13,29` | Fork-readiness / Security | `frontend/fork-checklist-mobile` | `expo.owner: "blueprint-owner"` is a literal placeholder that EAS will reject on first build. `bundleIdentifier` / `package` use generic `com.blueprint.mobile` (publishing under this identifier collides with the template). No `extra.eas.projectId` → `Notifications.getExpoPushTokenAsync({ projectId })` resolves to `undefined`, which silently fails on Expo SDK 53+ (push tokens require an EAS project). The `_fork_checklist` field is informational but stale: `lucide-react-native` *is* already in `package.json` and `tabBarIcon` *is* already wired in `(app)/_layout.tsx`. | (a) Add a fork command (`scripts/fork-mobile.sh`) that prompts for owner/slug/scheme/identifier and rewrites `app.json`. (b) Document the EAS project-init step in `_fork_checklist`. (c) Drop the obsolete `lucide-react-native` install instruction. Cross-ref `frontend/fork-checklist-mobile` standard. |
+| C3 | `apps/mobile/app.json:11,13,29` | Fork-readiness / Security | `frontend/fork-checklist-mobile` | `expo.owner: "pareto-owner"` is a literal placeholder that EAS will reject on first build. `bundleIdentifier` / `package` use generic `com.pareto.mobile` (publishing under this identifier collides with the template). No `extra.eas.projectId` → `Notifications.getExpoPushTokenAsync({ projectId })` resolves to `undefined`, which silently fails on Expo SDK 53+ (push tokens require an EAS project). The `_fork_checklist` field is informational but stale: `lucide-react-native` *is* already in `package.json` and `tabBarIcon` *is* already wired in `(app)/_layout.tsx`. | (a) Add a fork command (`scripts/fork-mobile.sh`) that prompts for owner/slug/scheme/identifier and rewrites `app.json`. (b) Document the EAS project-init step in `_fork_checklist`. (c) Drop the obsolete `lucide-react-native` install instruction. Cross-ref `frontend/fork-checklist-mobile` standard. |
 
 ### Should-fix (8)
 
 | # | File:line | Category | Standard | Finding | Fix |
 |---|-----------|----------|----------|---------|-----|
-| S1 | `packages/hooks/src/use-profile.ts:1`, `use-notifications.ts:1`, +7 others | Cross-platform | `global/cross-platform-development`, `frontend/universal-component-pattern` | All hooks declare `"use client"` at the top of the file. RSC-only directive. Harmless on mobile (Metro ignores it), but it leaks Next.js-bias into the SSoT package, contradicting the package's universal contract. | Drop the `"use client"` directives. The hooks are universal by virtue of using only `@blueprint/db` (platform-resolved) and TanStack Query. The two web consumers must mark their parent screen file as `"use client"` already. |
+| S1 | `packages/hooks/src/use-profile.ts:1`, `use-notifications.ts:1`, +7 others | Cross-platform | `global/cross-platform-development`, `frontend/universal-component-pattern` | All hooks declare `"use client"` at the top of the file. RSC-only directive. Harmless on mobile (Metro ignores it), but it leaks Next.js-bias into the SSoT package, contradicting the package's universal contract. | Drop the `"use client"` directives. The hooks are universal by virtue of using only `@pareto/db` (platform-resolved) and TanStack Query. The two web consumers must mark their parent screen file as `"use client"` already. |
 | S2 | `packages/hooks/src/use-profile.ts:101` | Type safety | `global/code-quality` | `await (supabase as any).rpc("update_my_profile", ...)` casts the typed Supabase client to `any`. Defeats the `Database` generic for the most-mutated table in the app. | Generate the RPC types via `pnpm supabase:gen:types` and remove the cast. If the RPC is missing from the typed surface, the cast hides a real defect (RPC not in `database.types.ts`). |
 | S3 | `apps/mobile/src/app/(app)/notifications.tsx:231-242` | Performance | `frontend/react-native-patterns` (list-performance-virtualize) | `FlatList` lacks `getItemLayout` and `estimatedItemSize`. Notification rows render with variable height (1-3 lines body), so layout thrash on first render is acceptable, but `initialNumToRender={15}` + `removeClippedSubviews` is a Pareto floor. For the SSoT template, prefer `FlashList` (Shopify) with `estimatedItemSize` so forks scale to long feeds without re-architecting. | Add `@shopify/flash-list` to template deps and swap `FlatList` → `FlashList` with `estimatedItemSize={84}`. Same applies to `admin/users.tsx`. Standard: `react-native-best-practices` js-lists-flatlist-flashlist. |
 | S4 | `apps/mobile/src/app/(app)/account.tsx:225` | Performance | `frontend/react-native-patterns` (ui-expo-image) | `<Image>` uses `cachePolicy="none"` to bypass CDN cache after avatar update. Combined with the `key={avatarVersion}` remount, this hits the network on every screen mount even if the URL is unchanged. The intent is legit (force re-fetch after upsert) but the cache policy is set on every render, not only after a save. | Set `cachePolicy="memory-disk"` (default) and only bump `key` on save success. Cache invalidation is already handled by the version bump; double-disabling cache is wasteful. |
@@ -59,9 +59,9 @@ Mobile foundation is **strong on auth correctness, security, and structural patt
 | # | File:line | Finding |
 |---|-----------|---------|
 | N1 | `apps/mobile/src/app/(auth)/login.tsx:24` | Module-scope `const supabase = createClient()` is repeated in 4 files (login, sign-up, forgot-password, update-password, oauth.ts). Per `packages/db/client.native.ts`, the client is already a singleton. The repetition is harmless but wastes 4 lines per file; could be a single barrel re-export. |
-| N2 | `apps/mobile/src/app/(app)/account.tsx:108-110,118-122` | Manual `.trim()` on every save. Could move to a `trimNullable()` util in `@blueprint/utils`. |
+| N2 | `apps/mobile/src/app/(app)/account.tsx:108-110,118-122` | Manual `.trim()` on every save. Could move to a `trimNullable()` util in `@pareto/utils`. |
 | N3 | `apps/mobile/src/app/(app)/notifications.tsx:46-49` | `relativeTime()` returns `${months}mo ago` for the 30-365 day band, then `${years}y ago` for the >1y band. The intermediate band `if (days < 365)` should compute `months = Math.floor(days/30)` once. Minor logic shadowing. |
-| N4 | `apps/mobile/__mocks__/@blueprint/db.ts` | The mock auth doubles for both authenticated (signInWithPassword resolves with a session) and anonymous tests. A test that needs the unauthenticated path must `mockResolvedValueOnce({ data: { session: null }, error: null })` per call, which is brittle. Could ship two mock factories: `mockAuthenticated()` / `mockAnonymous()`. |
+| N4 | `apps/mobile/__mocks__/@pareto/db.ts` | The mock auth doubles for both authenticated (signInWithPassword resolves with a session) and anonymous tests. A test that needs the unauthenticated path must `mockResolvedValueOnce({ data: { session: null }, error: null })` per call, which is brittle. Could ship two mock factories: `mockAuthenticated()` / `mockAnonymous()`. |
 
 ### Pre-existing observations (non-blocking)
 
@@ -191,22 +191,22 @@ Cross-ref `app.json.expo.extra._fork_checklist`. Items that must change before a
 
 | Item | Current | Target | Source of truth |
 |------|---------|--------|-----------------|
-| `expo.owner` | `"blueprint-owner"` | Real EAS account / org slug | `app.json:11` |
-| `expo.slug` | `"blueprint-mobile"` | Project-specific slug | `app.json:4` |
-| `expo.scheme` | `"blueprint"` | Project scheme (impacts deep links: oauth callback, password recovery) | `app.json:8`; also referenced in `oauth.ts`, `forgot-password.tsx`, `update-password.tsx` |
-| `ios.bundleIdentifier` | `"com.blueprint.mobile"` | Project bundle ID | `app.json:13` |
-| `android.package` | `"com.blueprint.mobile"` | Project package | `app.json:29` |
-| `expo.name` | `"Blueprint"` | Project display name | `app.json:3` |
+| `expo.owner` | `"pareto-owner"` | Real EAS account / org slug | `app.json:11` |
+| `expo.slug` | `"pareto-mobile"` | Project-specific slug | `app.json:4` |
+| `expo.scheme` | `"pareto"` | Project scheme (impacts deep links: oauth callback, password recovery) | `app.json:8`; also referenced in `oauth.ts`, `forgot-password.tsx`, `update-password.tsx` |
+| `ios.bundleIdentifier` | `"com.pareto.mobile"` | Project bundle ID | `app.json:13` |
+| `android.package` | `"com.pareto.mobile"` | Project package | `app.json:29` |
+| `expo.name` | `"Pareto"` | Project display name | `app.json:3` |
 | Brand color `#208AEF` | `splash`, `adaptiveIcon.backgroundColor` | Project brand | `app.json:25,42` |
 | `extra.eas.projectId` | **missing** | EAS-provided UUID after `eas init` | Not set; required by `register.ts:104-106` for push tokens |
-| `MAESTRO_APP_ID` default | `com.blueprint.mobile` | Project bundle | `e2e/config.yaml`, `e2e/login.yaml` |
+| `MAESTRO_APP_ID` default | `com.pareto.mobile` | Project bundle | `e2e/config.yaml`, `e2e/login.yaml` |
 | `_fork_checklist` text | Mentions "Install lucide-react-native" + "add tabBarIcon" | These are already done; rewrite | `app.json:54` |
 | Splash assets / app icon | `assets/images/icon.png`, `splash-icon.png`, adaptive variants | Project brand assets | `assets/images/` |
 | Resend / push templates env | N/A on mobile (server-side) | Verify backend channel matches `default` Android channel | `register.ts:71-77` |
 | Deep-link safe routes | hardcoded `/(app)`, `/(app)/account`, `/(app)/notifications` | If fork adds new routes, update `SAFE_ROUTES` | `route-allowlist.ts:9-13` |
 | Toggle Dev Client vs Expo Go | Defaults to either; native modules (push, secure-store advanced, RevenueCat in future) require Dev Client | Document in `agent-os/standards/frontend/expo-dev-client-vs-go.md` | `eas.json` development profile is correctly set |
 
-**Fork tooling gap:** `scripts/create-project.sh` (referenced by Blueprint CLAUDE.md) does NOT yet rewrite mobile placeholders. Blocking for `main`-branch fork-from-Blueprint workflow.
+**Fork tooling gap:** `scripts/create-project.sh` (referenced by Pareto CLAUDE.md) does NOT yet rewrite mobile placeholders. Blocking for `main`-branch fork-from-Pareto workflow.
 
 ---
 
@@ -214,7 +214,7 @@ Cross-ref `app.json.expo.extra._fork_checklist`. Items that must change before a
 
 ### Metro config
 
-`apps/mobile/metro.config.js` is correct: `unstable_enablePackageExports = true` (required for `@blueprint/db` `.web.ts`/`.native.ts` resolution), `watchFolders` set to monorepo root, `nodeModulesPaths` includes both `apps/mobile/node_modules` and the root (pnpm hoisting). `withNativeWind({ input: "./src/global.css" })` wraps the config. **PASS.**
+`apps/mobile/metro.config.js` is correct: `unstable_enablePackageExports = true` (required for `@pareto/db` `.web.ts`/`.native.ts` resolution), `watchFolders` set to monorepo root, `nodeModulesPaths` includes both `apps/mobile/node_modules` and the root (pnpm hoisting). `withNativeWind({ input: "./src/global.css" })` wraps the config. **PASS.**
 
 ### Babel
 
@@ -228,12 +228,12 @@ Cross-ref `app.json.expo.extra._fork_checklist`. Items that must change before a
 
 | Pair | Files | Status |
 |------|-------|--------|
-| `@blueprint/db` | `client.web.ts` + `client.native.ts` + `client.ts` (shared types) | ✅ via `package.json` `exports` field |
-| `@blueprint/utils` | own `vitest` runner per docs | not audited in this pass; OK for Phase 1A |
+| `@pareto/db` | `client.web.ts` + `client.native.ts` + `client.ts` (shared types) | ✅ via `package.json` `exports` field |
+| `@pareto/utils` | own `vitest` runner per docs | not audited in this pass; OK for Phase 1A |
 
-### Universal hooks (`@blueprint/hooks`)
+### Universal hooks (`@pareto/hooks`)
 
-- All hooks consume `@blueprint/db` (platform-resolved) and TanStack Query. No web globals (`window`, `document`, `localStorage`). **PASS.**
+- All hooks consume `@pareto/db` (platform-resolved) and TanStack Query. No web globals (`window`, `document`, `localStorage`). **PASS.**
 - `"use client"` directives at file top are noise on mobile but harmless (S1).
 - No direct `react-native` import → portable.
 - No `next/*` import → portable.

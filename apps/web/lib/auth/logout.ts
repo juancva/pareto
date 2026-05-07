@@ -1,4 +1,4 @@
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 import { logError } from "@/lib/logging";
 
 /** Best-effort logout. Swallows errors so callers always proceed to redirect.

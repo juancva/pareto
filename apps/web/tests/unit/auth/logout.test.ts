@@ -12,7 +12,7 @@ const { mockSignOut } = vi.hoisted(() => ({
   mockSignOut: vi.fn(),
 }));
 
-vi.mock("@blueprint/db", () => ({
+vi.mock("@pareto/db", () => ({
   createClient: vi.fn(() => ({
     auth: { signOut: mockSignOut },
   })),

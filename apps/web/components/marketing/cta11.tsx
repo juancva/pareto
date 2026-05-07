@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 interface Cta11Button {
   text: string;
@@ -17,7 +17,7 @@ interface Cta11Props {
 }
 
 const Cta11 = ({
-  heading = "Fork Blueprint and ship your idea",
+  heading = "Fork Pareto and ship your idea",
   description = "A production-ready Next.js + Supabase boilerplate. Fork it, customize it, and launch your next project without starting from scratch.",
   buttons = [],
   className,

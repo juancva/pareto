@@ -4,7 +4,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 interface FaqItem {
   id: string;

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 
 /**
  * Subscribes to legal_page_changed broadcast events and refreshes the

@@ -1,6 +1,6 @@
 # UI Text Capitalization
 
-**Blueprint default:** use **sentence case** for all user-visible English strings (nav labels, page titles, buttons, form labels, table headers, dialog titles, toasts). Capitalize the first word and proper nouns only; keep acronyms as usual (API, MFA).
+**Pareto default:** use **sentence case** for all user-visible English strings (nav labels, page titles, buttons, form labels, table headers, dialog titles, toasts). Capitalize the first word and proper nouns only; keep acronyms as usual (API, MFA).
 
 **BAD:** `Save Changes`, `Audit Logs` (nav), `Forgot Password` (button).  
 **GOOD:** `Save changes`, `Audit logs`, `Forgot password`.
@@ -19,12 +19,12 @@
 
 ## Exceptions
 
-- **Proper nouns and product names:** Blueprint, Supabase, Next.js, GitHub.
+- **Proper nouns and product names:** Pareto, Supabase, Next.js, GitHub.
 - **Acronyms:** `API`, `URL`, `SSO` (do not lower-case).
 - **User-generated content:** never re-capitalize; display as stored.
 - **`aria-label` / `title`:** match the visible text rule next to the control (avoid Title Case in aria if the label is sentence case).
 
-## Fork variants (not Blueprint default)
+## Fork variants (not Pareto default)
 
 Teams may choose a different convention when forking. Do not mix styles without documenting the choice.
 
@@ -42,6 +42,6 @@ These rules apply to **English source strings** in the template. Translated loca
 
 ## Rules
 
-- Default **sentence case** for Blueprint; no Title Case in nav or `h1` unless the fork checklist selects hybrid/title mode.
+- Default **sentence case** for Pareto; no Title Case in nav or `h1` unless the fork checklist selects hybrid/title mode.
 - **`metadata.title` and `<h1>`** should use the **same** wording and casing (see `seo-basics`).
 - See also: `typography-spacing-system`, `admin-ui-patterns`, `naming-conventions`, `seo-basics`, `touch-target-minimum`

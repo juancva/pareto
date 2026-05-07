@@ -205,7 +205,7 @@ G1-G5 resolved in foundation cleanup (2026-03-27).
 | G1 | `Toaster` never mounted (toast calls silently failed) | `<Toaster richColors closeButton position="bottom-right">` added to `app/layout.tsx` | 2026-03-27 |
 | G2 | `app/error.tsx` used raw `<button>` instead of shadcn Button | Replaced with `<Button variant="outline">` | 2026-03-27 |
 | G3 | `update-password-form.tsx` used custom animate-pulse divs | Replaced with shadcn `<Skeleton>` component | 2026-03-27 |
-| G4 | Layout metadata said "Next.js and Supabase Starter Kit" | Updated to reflect Blueprint boilerplate | 2026-03-27 |
+| G4 | Layout metadata said "Next.js and Supabase Starter Kit" | Updated to reflect Pareto boilerplate | 2026-03-27 |
 | G5 | 9 demo/tutorial components present (hero, logos, deploy button, env warning, 5 tutorial components) | All deleted; pages replaced with minimal placeholders | 2026-03-27 |
 
 ---

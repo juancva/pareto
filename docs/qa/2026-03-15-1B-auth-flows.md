@@ -1,4 +1,4 @@
-# Blueprint QA Test Plan — Auth & Foundation
+# Pareto QA Test Plan — Auth & Foundation
 
 > Generated: 2026-03-15 | Branch: `dev` vs `main`
 > Target: `claude --chrome` (AI-executable)
@@ -18,13 +18,13 @@ Auth-only boilerplate: sign up, login, forgot password, update password, logout,
 1. Navigate to `http://localhost:3000`
 2. **Expected:** Page loads, shows "Next.js Supabase Starter" nav text, hero section, and footer with "Powered by Supabase"
 3. **Expected:** No console errors on load
-4. If server is not running, execute `cd /Users/juancamilovasquezardila/code/blueprint && pnpm dev` and wait for "Ready" message
+4. If server is not running, execute `cd /Users/juancamilovasquezardila/code/pareto && pnpm dev` and wait for "Ready" message
 
 ### TEST-002: Supabase local is running
 
 1. Navigate to `http://127.0.0.1:54323` (Supabase Studio)
 2. **Expected:** Studio dashboard loads
-3. If not running, execute `cd /Users/juancamilovasquezardila/code/blueprint && pnpm supabase:start`
+3. If not running, execute `cd /Users/juancamilovasquezardila/code/pareto && pnpm supabase:start`
 
 ### TEST-003: Inbucket is accessible
 

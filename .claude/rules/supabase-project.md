@@ -7,7 +7,7 @@
 
 ## Local (default)
 
-- **Project ID:** `blueprint` (from `supabase/config.toml`)
+- **Project ID:** `pareto` (from `supabase/config.toml`)
 - **URL:** `http://127.0.0.1:54321`
 - **Anon Key:** run `pnpm supabase:status` and copy the `anon key`
 

@@ -11,7 +11,7 @@ Authentication on native uses Supabase JS client (not @supabase/ssr) with secure
 
 ## Token Storage
 
-`expo-secure-store` stores the Supabase refresh token and access token in the device keychain (iOS Keychain, Android Keystore). The custom storage adapter lives in `@blueprint/db/client.native.ts` and implements Supabase's `SupportedStorage` interface.
+`expo-secure-store` stores the Supabase refresh token and access token in the device keychain (iOS Keychain, Android Keystore). The custom storage adapter lives in `@pareto/db/client.native.ts` and implements Supabase's `SupportedStorage` interface.
 
 ```
 createClient(url, key, {
@@ -33,7 +33,7 @@ createClient(url, key, {
 
 ## Password Recovery Deep Link
 
-The `apps/mobile/src/app/(auth)/update-password.tsx` screen handles the `blueprint://update-password` deep link fired after a password reset email is tapped.
+The `apps/mobile/src/app/(auth)/update-password.tsx` screen handles the `pareto://update-password` deep link fired after a password reset email is tapped.
 
 **Security rule (implemented 2026-04-10):** The screen relies EXCLUSIVELY on the `PASSWORD_RECOVERY` auth event to gate the password-update form. It does NOT fall back to `getSession()`.
 
@@ -50,11 +50,11 @@ Do not reintroduce a `getSession()` fallback on this screen.
 
 For Google/Apple sign-in, configure universal links so the OAuth callback returns to the app.
 
-1. Set `redirectTo` to the app's universal link (e.g., `com.blueprint.app://callback`)
+1. Set `redirectTo` to the app's universal link (e.g., `com.pareto.app://callback`)
 2. Register the scheme in `app.json` under `expo.scheme`
 3. Handle the redirect URL in `app/(auth)/callback.tsx` using `Linking.addEventListener`
 4. Supabase client processes the URL fragment to extract tokens
 
 ## Password Auth
 
-Email/password flows reuse `@blueprint/validators` (password-schemas.ts) for client-side validation. The Supabase calls (`signInWithPassword`, `signUp`, `resetPasswordForEmail`) are identical to web since they use the same JS client.
+Email/password flows reuse `@pareto/validators` (password-schemas.ts) for client-side validation. The Supabase calls (`signInWithPassword`, `signUp`, `resetPasswordForEmail`) are identical to web since they use the same JS client.

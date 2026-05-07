@@ -27,14 +27,9 @@ export interface BrandSettingsFieldsProps {
   onFontFamilyChange: (value: string) => void;
   onBorderRadiusChange: (value: number) => void;
   onLogoPathChange: (path: string | null) => void;
-  /** Hide the live preview strip (useful in compact contexts like a wizard) */
-  hidePreview?: boolean;
 }
 
-/**
- * Controlled brand settings fields without Card wrapper or save button.
- * Reusable in both the admin settings form and the onboarding wizard.
- */
+/** Reusable controlled component for the admin brand settings form. */
 export function BrandSettingsFields({
   appName,
   primaryColor,
@@ -46,7 +41,6 @@ export function BrandSettingsFields({
   onFontFamilyChange,
   onBorderRadiusChange,
   onLogoPathChange,
-  hidePreview = false,
 }: BrandSettingsFieldsProps) {
   // Live preview: apply changes to CSS vars as user edits
   useTokenPreview({ primaryColor, fontFamily, borderRadius });
@@ -133,19 +127,17 @@ export function BrandSettingsFields({
       </div>
 
       {/* Live preview */}
-      {!hidePreview && (
-        <div className="grid gap-2">
-          <Label>Preview</Label>
-          <div className="bg-muted/50 flex items-center gap-4 rounded-lg p-4">
-            <Button type="button" size="sm">
-              Sample button
-            </Button>
-            <span className="text-foreground text-sm">
-              {appName || "My App"} with {fontFamily}
-            </span>
-          </div>
+      <div className="grid gap-2">
+        <Label>Preview</Label>
+        <div className="bg-muted/50 flex items-center gap-4 rounded-lg p-4">
+          <Button type="button" size="sm">
+            Sample button
+          </Button>
+          <span className="text-foreground text-sm">
+            {appName || "My App"} with {fontFamily}
+          </span>
         </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -18,7 +18,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 // Interface for Pricing Package Data
 interface PricingPackage {

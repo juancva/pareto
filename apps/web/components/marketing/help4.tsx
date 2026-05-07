@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 const ticketSchema = z.object({
   email: z.string().min(1, "Email is required").email("Please enter a valid email"),

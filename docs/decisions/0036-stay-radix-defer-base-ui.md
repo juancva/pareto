@@ -13,7 +13,7 @@ CONTEXT: Phase 4A design research revealed shadcn/ui supports both Radix and Bas
 Superseded by ADR-0076 (2026-04-13). Base UI is now a valid option in shadcn/ui with
 identical import paths and 70+ components. The migration blockers below still apply as
 a "migration gate" in ADR-0076, but the philosophical decision has reversed: new projects
-default to Base UI; Blueprint will migrate when the 4 gates are verified.
+default to Base UI; Pareto will migrate when the 4 gates are verified.
 
 ~~Accepted (2026-03-29)~~
 
@@ -21,11 +21,11 @@ default to Base UI; Blueprint will migrate when the 4 gates are verified.
 
 shadcn/ui officially supports Base UI as a first-class primitive library alongside Radix since January 2026. Base UI offers theoretical advantages: explicit render props (more debuggable), 35-40% lighter bundle per component, single tree-shakeable package, active MUI team backing.
 
-The user requested evaluation of migrating Blueprint from Radix to Base UI.
+The user requested evaluation of migrating Pareto from Radix to Base UI.
 
 ## Decision
 
-**Stay on Radix.** Base UI migration is blocked by incompatibilities with Blueprint's core dependencies.
+**Stay on Radix.** Base UI migration is blocked by incompatibilities with Pareto's core dependencies.
 
 ## Blocking Issues (March 2026)
 

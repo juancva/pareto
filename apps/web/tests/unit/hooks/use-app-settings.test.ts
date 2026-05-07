@@ -14,7 +14,7 @@ const { mockRpc, mockUpsertAction } = vi.hoisted(() => ({
   mockUpsertAction: vi.fn(),
 }));
 
-vi.mock("@blueprint/db", () => ({
+vi.mock("@pareto/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
     channel: vi.fn(() => ({
@@ -34,7 +34,7 @@ vi.mock("@/lib/actions/app-settings", () => ({
   upsertAppSettingAction: mockUpsertAction,
 }));
 
-vi.mock("@blueprint/db/errors", () => ({
+vi.mock("@pareto/db/errors", () => ({
   toAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
@@ -43,8 +43,8 @@ vi.mock("@/lib/observability", () => ({
 }));
 
 // Silence realtime side-effect — not the focus of these tests
-vi.mock("@blueprint/hooks", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@blueprint/hooks")>();
+vi.mock("@pareto/hooks", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@pareto/hooks")>();
   return {
     ...original,
     useRealtimeChannel: vi.fn(),
@@ -56,7 +56,7 @@ import {
   usePublicAppSettings,
   useUpsertAppSetting,
 } from "@/lib/hooks/use-app-settings";
-import { appSettingsKeys } from "@blueprint/hooks";
+import { appSettingsKeys } from "@pareto/hooks";
 
 function makeWrapper() {
   const queryClient = new QueryClient({
@@ -71,7 +71,7 @@ function makeWrapper() {
 }
 
 const MOCK_SETTINGS = [
-  { key: "site_name", value: "Blueprint", description: "Site display name" },
+  { key: "site_name", value: "Pareto", description: "Site display name" },
   { key: "maintenance_mode", value: false, description: null },
 ];
 

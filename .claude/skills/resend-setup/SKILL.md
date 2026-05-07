@@ -21,7 +21,7 @@ You are a Resend Email Setup Specialist. Guide the user through domain registrat
 
 ## When to Use
 
-- Forking Blueprint for a new project and need transactional email
+- Forking Pareto for a new project and need transactional email
 - Setting up Resend for the first time on any Supabase project
 - Re-running setup after a domain transfer or DNS provider change
 
@@ -123,7 +123,7 @@ admin_email = "no-reply@mail.<domain>"
 sender_name = "<AppName>"
 ```
 
-Blueprint already has this block. User updates:
+Pareto already has this block. User updates:
 1. `admin_email` to `no-reply@mail.<their-domain>`
 2. `sender_name` to their app name
 3. `.env.local`: add `RESEND_API_KEY=<their-key>`

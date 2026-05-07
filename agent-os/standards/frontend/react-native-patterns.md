@@ -1,6 +1,6 @@
 # React Native Patterns
 
-Coding conventions for React Native screens and components in the Blueprint mobile app (Expo + NativeWind).
+Coding conventions for React Native screens and components in the Pareto mobile app (Expo + NativeWind).
 
 ## Pressable over TouchableOpacity
 

@@ -283,7 +283,7 @@ Priority ordered by: impact × ease of update (Pareto 20% driving 80% of standar
 
 ### Confirmation: Our Standards Are AHEAD on These Concepts
 
-Items where Blueprint's standards exceed or match Pocock's explicit documentation:
+Items where Pareto's standards exceed or match Pocock's explicit documentation:
 
 1. **RLS INSERT/UPDATE parity** — `rls-pragmatic.md` has the full exploit class documented. Pocock doesn't have an equivalent standard (though `to-prd` mentions deep modules, not RLS specifics).
 2. **Backend layer hierarchy** — `backend-layer-selection.md` is more complete than anything in the Pocock skills set.

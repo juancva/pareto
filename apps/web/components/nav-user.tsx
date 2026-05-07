@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PORTAL_ROUTES, ADMIN_ROUTES, AUTH_ROUTES } from "@/lib/routes";
-import type { AppRole } from "@blueprint/types";
+import type { AppRole } from "@pareto/types";
 import {
   LogOutIcon,
   SunIcon,

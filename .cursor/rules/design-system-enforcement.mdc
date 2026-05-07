@@ -325,7 +325,7 @@ Surface as `[improvement: should-fix]`: "Arbitrary `max-w-[{value}]` on layout c
 
 Flag any `<Toaster ... position="...">` in `app/layout.tsx` or any layout file where `position` is NOT `"top-right"`.
 
-Blueprint uses Sonner (`components/ui/sonner.tsx`). The required position is always `top-right`. Bottom positions are blocked by mobile nav bars and cookie banners.
+Pareto uses Sonner (`components/ui/sonner.tsx`). The required position is always `top-right`. Bottom positions are blocked by mobile nav bars and cookie banners.
 
 ```tsx
 // BAD

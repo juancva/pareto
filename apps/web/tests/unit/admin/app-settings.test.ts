@@ -53,13 +53,13 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
   it("accepts a valid app_name string value", async () => {
     const result = await upsertAppSettingAction({
       key: "app_name",
-      value: "Blueprint",
+      value: "Pareto",
       isPublic: true,
     });
     expect(result.error).toBeNull();
     expect(mockRpc).toHaveBeenCalledWith(
       "upsert_app_setting",
-      expect.objectContaining({ p_key: "app_name", p_value: "Blueprint" }),
+      expect.objectContaining({ p_key: "app_name", p_value: "Pareto" }),
     );
   });
 

@@ -39,12 +39,12 @@ import {
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { CursorPagination } from "@/components/data-table/cursor-pagination";
 import { columns } from "@/app/(app)/admin/audit-logs/columns";
-import { useAdminAuditLogs, type AuditLogEntry } from "@blueprint/hooks";
+import { useAdminAuditLogs, type AuditLogEntry } from "@pareto/hooks";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { getActionVariant } from "@/lib/admin/utils";
-import { getInitials } from "@blueprint/utils";
+import { getInitials } from "@pareto/utils";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 /* ------------------------------------------------------------------ */
 /*  Known filter options — derived from AUDIT_ACTIONS / ENTITY_TYPES   */

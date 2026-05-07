@@ -28,7 +28,7 @@ import { DataTablePagination } from "@/components/data-table/data-table-paginati
 import { FIXED_ADMIN_TABLE_PAGE_SIZE } from "@/components/data-table/table-pagination-shared";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 /** Tailwind responsive hide class for table header/cells (mobile width relief). */
 function columnMetaResponsiveHideClass(meta: unknown): string | undefined {
@@ -53,7 +53,7 @@ interface DataTableProps<TData, TValue> {
   hasActiveFilters?: boolean;
   /** Total page count for server-side pagination. */
   pageCount?: number;
-  /** Total row count across all pages (server-side). Enables compact or full total label in pagination; see `BLUEPRINT_PAGINATION_RANGE_COPY`. */
+  /** Total row count across all pages (server-side). Enables compact or full total label in pagination; see `PARETO_PAGINATION_RANGE_COPY`. */
   totalCount?: number;
   /** Callback for server-side pagination changes. */
   onPaginationChange?: (pagination: { pageIndex: number; pageSize: number }) => void;

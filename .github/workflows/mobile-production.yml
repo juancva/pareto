@@ -62,7 +62,7 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Type-check mobile app and its package dependencies
-        run: pnpm turbo typecheck --filter=@blueprint/mobile...
+        run: pnpm turbo typecheck --filter=@pareto/mobile...
 
       - name: Build production (iOS + Android)
         run: eas build --platform all --profile production --non-interactive

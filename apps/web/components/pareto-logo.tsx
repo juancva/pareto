@@ -1,6 +1,6 @@
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
-export function BlueprintLogo({ className }: { className?: string }) {
+export function ParetoLogo({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 78 90"

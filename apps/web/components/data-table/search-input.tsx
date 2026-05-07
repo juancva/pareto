@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 interface SearchInputProps {
   /** Debounced callback fired after 300ms of inactivity. */
@@ -45,7 +45,6 @@ export function SearchInput({
   // changes (e.g. droppedBelowThreshold clearing the URL) must not overwrite their text.
   useEffect(() => {
     if (document.activeElement !== inputRef.current) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setValue(defaultValue);
     }
   }, [defaultValue]);

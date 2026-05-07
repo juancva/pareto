@@ -7,7 +7,7 @@ import { MARKETING_SUPPORT_CHANNELS } from "@/lib/marketing/site-config";
 
 export const metadata: Metadata = {
   title: "Support",
-  description: "Get help with Blueprint. Browse community channels, FAQs, or submit a request.",
+  description: "Get help with Pareto. Browse community channels, FAQs, or submit a request.",
   robots: { index: false, follow: false },
 };
 
@@ -21,7 +21,7 @@ export default function SupportPage() {
           {
             icon: <MessageSquare className="size-5" />,
             title: MARKETING_SUPPORT_CHANNELS.discord.label,
-            description: "Chat with the Blueprint community in real time.",
+            description: "Chat with the Pareto community in real time.",
             articles: 0,
           },
           {

@@ -1,4 +1,4 @@
-# Files excluded when forking this blueprint into a new project.
+# Files excluded when forking this pareto into a new project.
 # Read by scripts/create-project.sh (rsync --exclude-from).
 # One path per line. Supports glob patterns.
 
@@ -16,10 +16,10 @@ node_modules
 # Supabase local state
 supabase/.temp
 
-# Blueprint-specific CLAUDE.md (forkers get CLAUDE.md.template renamed)
+# Pareto-specific CLAUDE.md (forkers get CLAUDE.md.template renamed)
 CLAUDE.md
 
-# Blueprint-specific content (not part of the template)
+# Pareto-specific content (not part of the template)
 dogfood-output
 memory
 MEMORY.md
@@ -28,19 +28,19 @@ skills-lock.json
 .worktreeinclude
 CHANGELOG.md
 
-# Agent OS (Blueprint-specific standards corpus)
+# Agent OS (Pareto-specific standards corpus)
 agent-os
 
-# Cursor IDE rules (Blueprint-specific)
+# Cursor IDE rules (Pareto-specific)
 .cursor
 
-# MCP server config (contains API keys and Blueprint-specific servers)
+# MCP server config (contains API keys and Pareto-specific servers)
 .mcp.json
 
-# QA reports (Blueprint-internal)
+# QA reports (Pareto-internal)
 docs/qa
 
-# Claude Code config (Blueprint-specific automation)
+# Claude Code config (Pareto-specific automation)
 # Forkers get a clean .claude/ with only settings.json (permissions)
 .claude/rules
 .claude/skills
@@ -50,7 +50,7 @@ docs/qa
 .claude/agent-memory
 .claude/worktrees
 
-# Blueprint-internal ADRs (process/tooling, not template architecture)
+# Pareto-internal ADRs (process/tooling, not template architecture)
 docs/decisions/0002-testing-in-phase-one.md
 docs/decisions/0004-phase-one-scope-user-location-sms-impersonation.md
 docs/decisions/0006-builder-specialization.md

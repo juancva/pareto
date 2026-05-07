@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Control, ControllerRenderProps, FieldValues, Path } from "react-hook-form";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { PasswordInput } from "@/components/auth/password-input";
 import { PasswordStrengthMeter } from "@/components/auth/password-strength-meter";

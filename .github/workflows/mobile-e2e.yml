@@ -16,7 +16,7 @@ jobs:
     env:
       MAESTRO_TEST_EMAIL: admin@test.com
       MAESTRO_TEST_PASSWORD: testpass123
-      MAESTRO_APP_ID: com.blueprint.mobile
+      MAESTRO_APP_ID: com.pareto.mobile
 
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +32,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run unit tests
-        run: pnpm --filter @blueprint/mobile test --ci
+        run: pnpm --filter @pareto/mobile test --ci
 
       - name: Install Maestro CLI
         run: |
@@ -48,7 +48,7 @@ jobs:
         run: |
           cd apps/mobile
           npx expo prebuild --platform ios --clean
-          xcodebuild -workspace ios/*.xcworkspace -scheme Blueprint -sdk iphonesimulator -configuration Debug -derivedDataPath build
+          xcodebuild -workspace ios/*.xcworkspace -scheme Pareto -sdk iphonesimulator -configuration Debug -derivedDataPath build
         env:
           EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           # Local Supabase anon key (public, ships with supabase init; not a secret)

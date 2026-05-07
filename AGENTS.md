@@ -1,4 +1,4 @@
-# Blueprint — AI Agent Conventions
+# Pareto — AI Agent Conventions
 
 Cross-tool conventions for AI coding agents (Codex, Cursor, Windsurf, Copilot, etc.).
 Distilled from `CLAUDE.md`. Full details there.

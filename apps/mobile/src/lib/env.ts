@@ -1,5 +1,5 @@
 /**
- * Environment variable validation for Blueprint mobile.
+ * Environment variable validation for Pareto mobile.
  *
  * Uses Zod (not t3-env, which is Next.js-only).
  * Expo only exposes vars prefixed with EXPO_PUBLIC_*.

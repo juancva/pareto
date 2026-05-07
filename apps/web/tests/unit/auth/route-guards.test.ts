@@ -56,7 +56,6 @@ const ACTIVE_PROFILE = {
   timezone: "America/Bogota",
   app_role: "standard" as const,
   is_active: true,
-  onboarding_completed_at: null,
   deactivated_at: null,
   created_at: "2025-03-01T08:00:00Z",
   updated_at: "2025-03-01T08:00:00Z",

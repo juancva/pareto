@@ -1,4 +1,4 @@
-# Blueprint QA Test Plan — Account Management (Phase 1C)
+# Pareto QA Test Plan — Account Management (Phase 1C)
 
 > Status: **Post-implementation + review-loop**
 > Target: `claude --chrome` (AI-executable, self-contained)

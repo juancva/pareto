@@ -31,8 +31,8 @@ beforeEach(() => {
 import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 
 const MOCK_SETTINGS = [
-  { key: "app_name", value: "Blueprint", is_public: true },
-  { key: "support_email", value: "hello@blueprint.dev", is_public: true },
+  { key: "app_name", value: "Pareto", is_public: true },
+  { key: "support_email", value: "hello@pareto.dev", is_public: true },
 ];
 
 describe("getPublicAppSettings", () => {
@@ -43,7 +43,7 @@ describe("getPublicAppSettings", () => {
       const result = await getPublicAppSettings();
 
       expect(result.raw).toEqual(MOCK_SETTINGS);
-      expect(result.supportEmail).toBe("hello@blueprint.dev");
+      expect(result.supportEmail).toBe("hello@pareto.dev");
     });
 
     it("returns the full raw array from the RPC", async () => {
@@ -70,7 +70,7 @@ describe("getPublicAppSettings", () => {
 
     it("falls back to default support email when support_email row is absent", async () => {
       mockRpc.mockResolvedValue({
-        data: [{ key: "app_name", value: "Blueprint", is_public: true }],
+        data: [{ key: "app_name", value: "Pareto", is_public: true }],
         error: null,
       });
 

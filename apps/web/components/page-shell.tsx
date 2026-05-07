@@ -1,4 +1,4 @@
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 import { Separator } from "@/components/ui/separator";
 
 interface PageShellProps {

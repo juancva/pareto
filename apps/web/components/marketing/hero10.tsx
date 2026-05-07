@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 interface Hero10Props {
   badge?: string;
@@ -17,7 +17,7 @@ interface Hero10Props {
 
 const Hero10 = ({
   badge = "Next.js + Supabase Boilerplate",
-  title = "Ship your SaaS faster with Blueprint",
+  title = "Ship your SaaS faster with Pareto",
   description = "The Pareto boilerplate: 20% of the setup that covers 80% of what you need. Auth, admin, payments, and more. Fork it and start building.",
   primaryCta = { label: "Get Started", href: "/sign-up" },
   secondaryCta = { label: "Log in", href: "/login" },

@@ -1,11 +1,11 @@
 /**
- * Forgot password screen (Blueprint mobile).
+ * Forgot password screen (Pareto mobile).
  *
  * Sends reset email via supabase.auth.resetPasswordForEmail with deep link
- * back to blueprint://update-password (configured via app.json expo.scheme).
+ * back to pareto://update-password (configured via app.json expo.scheme).
  */
-import { createClient } from "@blueprint/db";
-import { forgotPasswordSchema, type ForgotPasswordInput } from "@blueprint/validators";
+import { createClient } from "@pareto/db";
+import { forgotPasswordSchema, type ForgotPasswordInput } from "@pareto/validators";
 import * as Linking from "expo-linking";
 import { Link } from "expo-router";
 import React, { useState } from "react";

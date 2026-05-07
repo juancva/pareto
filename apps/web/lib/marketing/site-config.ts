@@ -8,7 +8,7 @@
 
 export const MARKETING_LOGO = {
   url: "/",
-  title: "Blueprint",
+  title: "Pareto",
 } as const;
 
 /**
@@ -96,13 +96,13 @@ export const MARKETING_SUPPORT_CHANNELS = {
   // TODO(fork): replace with your GitHub Discussions URL
   githubDiscussions: {
     label: "GitHub Discussions",
-    href: "https://github.com/your-org/blueprint/discussions",
+    href: "https://github.com/your-org/pareto/discussions",
     disabled: true,
   },
   // TODO(fork): replace with your GitHub Issues URL
   githubIssues: {
     label: "GitHub Issues",
-    href: "https://github.com/your-org/blueprint/issues",
+    href: "https://github.com/your-org/pareto/issues",
     disabled: true,
   },
 } as const;

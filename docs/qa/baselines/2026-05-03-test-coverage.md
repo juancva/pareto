@@ -372,7 +372,7 @@
 
 ## 7. Top 10 Highest-Leverage Tests to Write Next (Pareto)
 
-Ranked by: risk surface × ease of test × forkability value (Blueprint is a template — tests propagate to every fork).
+Ranked by: risk surface × ease of test × forkability value (Pareto is a template — tests propagate to every fork).
 
 | # | Test | Why High Leverage | Effort |
 |---|------|-------------------|--------|

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 import { Button } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
 

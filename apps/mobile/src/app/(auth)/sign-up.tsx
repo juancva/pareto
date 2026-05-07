@@ -1,12 +1,12 @@
 /**
- * Sign-up screen (Blueprint mobile).
+ * Sign-up screen (Pareto mobile).
  *
  * Parity with web: email/password/confirmPassword via supabase.auth.signUp.
  * Email confirmation is disabled in this template, so success routes into (app).
  * If projects re-enable confirmation, branch on `data.session == null`.
  */
-import { createClient } from "@blueprint/db";
-import { signUpSchema, type SignUpInput } from "@blueprint/validators";
+import { createClient } from "@pareto/db";
+import { signUpSchema, type SignUpInput } from "@pareto/validators";
 import { Link, useRouter } from "expo-router";
 import React, { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
@@ -64,7 +64,7 @@ export default function SignUpScreen() {
         return;
       }
       trackEvent("auth_signup_success");
-      // Email confirmation disabled in Blueprint template: session is present immediately.
+      // Email confirmation disabled in Pareto template: session is present immediately.
       if (data.session) {
         router.replace("/(app)");
       } else {
@@ -91,7 +91,7 @@ export default function SignUpScreen() {
           <View className="flex flex-col gap-6">
             <View className="flex flex-col gap-2">
               <Text className="text-2xl font-bold text-foreground">Create account</Text>
-              <Text className="text-muted-foreground">Sign up to get started with Blueprint</Text>
+              <Text className="text-muted-foreground">Sign up to get started with Pareto</Text>
             </View>
 
             <View className="flex flex-col gap-4">

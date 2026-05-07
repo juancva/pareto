@@ -1,20 +1,20 @@
 # Fork Checklist: Mobile App
 
-Update every field in this checklist before the first EAS build. Shipping with Blueprint defaults (`com.blueprint.mobile`, `blueprint://`) causes App Store rejection, Play Store conflicts, and broken OAuth deep links.
+Update every field in this checklist before the first EAS build. Shipping with Pareto defaults (`com.pareto.mobile`, `pareto://`) causes App Store rejection, Play Store conflicts, and broken OAuth deep links.
 
 ## The fork checklist
 
 Update all of these in `apps/mobile/app.json`:
 
 ```jsonc
-// BAD: Blueprint defaults left in place — App Store will reject, deep links will break
+// BAD: Pareto defaults left in place — App Store will reject, deep links will break
 {
   "expo": {
-    "name": "Blueprint",
-    "slug": "blueprint-mobile",
-    "scheme": "blueprint",
-    "ios": { "bundleIdentifier": "com.blueprint.mobile" },
-    "android": { "package": "com.blueprint.mobile" }
+    "name": "Pareto",
+    "slug": "pareto-mobile",
+    "scheme": "pareto",
+    "ios": { "bundleIdentifier": "com.pareto.mobile" },
+    "android": { "package": "com.pareto.mobile" }
   }
 }
 ```
@@ -32,19 +32,19 @@ Update all of these in `apps/mobile/app.json`:
 }
 ```
 
-| Field | Blueprint default | Where |
+| Field | Pareto default | Where |
 |-------|-----------------|-------|
-| `expo.name` | `"Blueprint"` | App name on device home screen |
-| `expo.slug` | `"blueprint-mobile"` | EAS project slug (must be unique) |
-| `expo.owner` | `"blueprint-owner"` | EAS account owner |
-| `expo.scheme` | `"blueprint"` | Deep link scheme (`blueprint://`) |
-| `expo.ios.bundleIdentifier` | `"com.blueprint.mobile"` | App Store identifier |
-| `expo.android.package` | `"com.blueprint.mobile"` | Play Store package name |
+| `expo.name` | `"Pareto"` | App name on device home screen |
+| `expo.slug` | `"pareto-mobile"` | EAS project slug (must be unique) |
+| `expo.owner` | `"pareto-owner"` | EAS account owner |
+| `expo.scheme` | `"pareto"` | Deep link scheme (`pareto://`) |
+| `expo.ios.bundleIdentifier` | `"com.pareto.mobile"` | App Store identifier |
+| `expo.android.package` | `"com.pareto.mobile"` | Play Store package name |
 | Brand color | `"#208AEF"` | `android.adaptiveIcon.backgroundColor` + splash `backgroundColor` |
 
 ## The `_fork_checklist` convention
 
-Blueprint embeds the checklist in `app.json` itself via `extra._fork_checklist`:
+Pareto embeds the checklist in `app.json` itself via `extra._fork_checklist`:
 
 ```jsonc
 // apps/mobile/app.json
@@ -75,7 +75,7 @@ After updating `app.json`:
 
 ## Rules
 
-- Never ship with `com.blueprint.mobile` as bundle identifier: App Store will reject it
+- Never ship with `com.pareto.mobile` as bundle identifier: App Store will reject it
 - `slug` must be unique per EAS project: duplicate slugs cause build conflicts
 - `scheme` must match the OAuth redirect URI registered in Supabase Auth settings for deep link sign-in
 - Update brand color in ALL three places: `adaptiveIcon.backgroundColor`, splash `backgroundColor` (Android), and any hardcoded icon assets

@@ -1,6 +1,6 @@
 "use client";
 import { Menu } from "lucide-react";
-import { BlueprintLogo } from "@/components/blueprint-logo";
+import { ParetoLogo } from "@/components/pareto-logo";
 import Link from "next/link";
 import type React from "react";
 import { useScrolled } from "@/lib/hooks/use-scrolled";
@@ -28,7 +28,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 const isInternalHref = (href: string) => href.startsWith("/") && !href.startsWith("//");
 
@@ -91,7 +91,7 @@ const Navbar2 = ({
         <nav aria-label="Main navigation" className="hidden justify-between lg:flex">
           {/* Logo */}
           <Link href={logo.url} className="flex items-center gap-2">
-            <BlueprintLogo className="size-8" />
+            <ParetoLogo className="size-8" />
             <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
           </Link>
           <div className="flex items-center gap-6">
@@ -122,7 +122,7 @@ const Navbar2 = ({
         <div className="block lg:hidden">
           <div className="flex items-center justify-between">
             <Link href={logo.url} className="flex items-center gap-2">
-              <BlueprintLogo className="size-8" />
+              <ParetoLogo className="size-8" />
               <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
             </Link>
             <Sheet>
@@ -140,7 +140,7 @@ const Navbar2 = ({
                 <SheetHeader>
                   <SheetTitle>
                     <Link href={logo.url} className="flex items-center gap-2">
-                      <BlueprintLogo className="size-8" />
+                      <ParetoLogo className="size-8" />
                       <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
                     </Link>
                   </SheetTitle>

@@ -6,10 +6,10 @@
  * - Upload avatar to Supabase Storage
  * - Sign out
  *
- * Uses @blueprint/hooks useProfile + useUpdateProfile which talk to the
+ * Uses @pareto/hooks useProfile + useUpdateProfile which talk to the
  * same get_my_profile / update_my_profile RPCs the web app uses.
  */
-import { useProfile, useUpdateProfile } from "@blueprint/hooks";
+import { useProfile, useUpdateProfile } from "@pareto/hooks";
 import { useRouter } from "expo-router";
 import { Settings, Shield } from "lucide-react-native";
 import { Image } from "expo-image";

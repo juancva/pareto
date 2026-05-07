@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HexColorPicker } from "react-colorful";
 
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -30,7 +30,6 @@ export function ColorPicker({ value, onChange, className }: ColorPickerProps) {
   // Focus-guarded to avoid clobbering active typing. See standard: frontend/useEffect-discipline.
   useEffect(() => {
     if (document.activeElement !== inputRef.current) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setInputValue(value);
     }
   }, [value]);

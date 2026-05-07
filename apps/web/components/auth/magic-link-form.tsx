@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import { z } from "zod/v4";
 import { Mail } from "lucide-react";
-import { cn } from "@blueprint/utils";
-import { createClient } from "@blueprint/db";
-import { handleAuthError } from "@blueprint/db/errors";
+import { cn } from "@pareto/utils";
+import { createClient } from "@pareto/db";
+import { handleAuthError } from "@pareto/db/errors";
 import { env } from "@/lib/env";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
-import { emailSchema } from "@blueprint/validators";
+import { emailSchema } from "@pareto/validators";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {

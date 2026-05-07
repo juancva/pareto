@@ -6,7 +6,7 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import React from "react";
 
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 
 import ForgotPasswordScreen from "@/app/(auth)/forgot-password";
 

@@ -3,7 +3,7 @@
  * @domain auth
  * @covers OAuth PKCE flow: browser open, code extraction, session exchange, cancel, browser throw, missing code
  */
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 import * as WebBrowser from "expo-web-browser";
 
 import { signInWithOAuth } from "@/lib/auth/oauth";
@@ -21,7 +21,7 @@ beforeEach(() => {
   mockExchangeCode.mockResolvedValue({ error: null });
   (WebBrowser.openAuthSessionAsync as jest.Mock).mockResolvedValue({
     type: "success",
-    url: "blueprint://auth/callback?code=test-auth-code",
+    url: "pareto://auth/callback?code=test-auth-code",
   });
 });
 
@@ -89,7 +89,7 @@ describe("signInWithOAuth", () => {
   it("handles callback URL without code param (access_denied)", async () => {
     (WebBrowser.openAuthSessionAsync as jest.Mock).mockResolvedValueOnce({
       type: "success",
-      url: "blueprint://auth/callback?error=access_denied",
+      url: "pareto://auth/callback?error=access_denied",
     });
 
     const result = await signInWithOAuth("github");

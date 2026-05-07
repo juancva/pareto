@@ -1,4 +1,4 @@
-import { useAdminUsers, type AdminUser } from "@blueprint/hooks";
+import { useAdminUsers, type AdminUser } from "@pareto/hooks";
 import React, { useCallback } from "react";
 import {
   ActivityIndicator,

@@ -11,7 +11,7 @@ files:
     status: active
     tech: [domain]
   - path: product/template-capabilities.md
-    context: "Load when documenting Blueprint's value, checking if a capability exists, or comparing to alternatives. Comprehensive reference of all template capabilities with AI-verifiable counts in frontmatter."
+    context: "Load when documenting Pareto's value, checking if a capability exists, or comparing to alternatives. Comprehensive reference of all template capabilities with AI-verifiable counts in frontmatter."
     priority: high
     status: active
     tech: [domain]
@@ -21,7 +21,7 @@ files:
     status: active
     tech: [domain]
   - path: product/fork-checklist-ui-copy.md
-    context: "Load when forking Blueprint and choosing UI capitalization (sentence vs hybrid vs title case). Human checklist with pros/cons; ties to agent-os ui-text-capitalization."
+    context: "Load when forking Pareto and choosing UI capitalization (sentence vs hybrid vs title case). Human checklist with pros/cons; ties to agent-os ui-text-capitalization."
     priority: medium
     status: active
     tech: [domain, nextjs]
@@ -36,7 +36,7 @@ files:
     status: active
     tech: [domain]
   - path: fork-guide.md
-    context: "Load when forking Blueprint to start a new project. Covers the full fork checklist: rename, env setup, Supabase project config, design system customization, and production launch steps."
+    context: "Load when forking Pareto to start a new project. Covers the full fork checklist: rename, env setup, Supabase project config, design system customization, and production launch steps."
     priority: high
     status: active
     tech: [domain, nextjs, supabase]
@@ -533,7 +533,7 @@ files:
     status: active
     tech: [nextjs, react-query]
   - path: architecture/patterns/admin-table-pagination.md
-    context: "Load when changing admin Users or Audit logs pagination, footer copy, rows-per-page visibility, FIXED_ADMIN_TABLE_PAGE_SIZE, or restoring full Showing-range text. Runbook: flags, files, search strings BLUEPRINT_PAGINATION_RANGE_COPY and BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI."
+    context: "Load when changing admin Users or Audit logs pagination, footer copy, rows-per-page visibility, FIXED_ADMIN_TABLE_PAGE_SIZE, or restoring full Showing-range text. Runbook: flags, files, search strings PARETO_PAGINATION_RANGE_COPY and PARETO_ADMIN_ROWS_PER_PAGE_UI."
     priority: high
     status: active
     tech: [nextjs]
@@ -559,7 +559,7 @@ files:
     status: active
     tech: [frontend]
   - path: design-system/comparison-with-upstream.md
-    context: "Load when understanding what Blueprint changed from the original Supabase starter template."
+    context: "Load when understanding what Pareto changed from the original Supabase starter template."
     priority: low
     status: active
     tech: [frontend, domain]
@@ -569,7 +569,7 @@ files:
     status: active
     tech: [frontend]
   - path: design-system/onboarding-brand-setup.md
-    context: "Load when forking Blueprint and customizing brand colors, fonts, and visual identity."
+    context: "Load when forking Pareto and customizing brand colors, fonts, and visual identity."
     priority: medium
     status: active
     tech: [frontend, domain]
@@ -1982,12 +1982,12 @@ files:
     tech: [nextjs, supabase]
 
   # ── Planning Artifacts (outside docs/, registered for AI discovery) ──────────
-  - path: ../agent-os/specs/blueprint-master/plan.md
-    context: "Load when executing or planning Blueprint phases. Master plan with 43 YAML task blocks across 10 phases (Phase 0 completed; 1A–3B not-started). Dependency chain: 0 → 1A → 1B → 1C → 1D → 2A/2B/2C → 3A/3B."
+  - path: ../agent-os/specs/pareto-master/plan.md
+    context: "Load when executing or planning Pareto phases. Master plan with 43 YAML task blocks across 10 phases (Phase 0 completed; 1A–3B not-started). Dependency chain: 0 → 1A → 1B → 1C → 1D → 2A/2B/2C → 3A/3B."
     priority: high
     status: active
     tech: [nextjs, supabase, domain]
-  - path: ../agent-os/specs/blueprint-master/plan-status.yml
+  - path: ../agent-os/specs/pareto-master/plan-status.yml
     context: "Load when checking execution progress or before running /execute-plan. Tracks phase and task completion. sync.tool=linear (PKO workspace, 43 issues PKO-5 to PKO-63, run /sync-plan to push updates)."
     priority: medium
     status: active

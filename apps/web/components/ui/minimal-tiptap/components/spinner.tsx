@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 type SpinnerProps = React.ComponentProps<"svg">;
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-import { BlueprintLogo } from "@/components/blueprint-logo";
-import { cn } from "@blueprint/utils";
+import { ParetoLogo } from "@/components/pareto-logo";
+import { cn } from "@pareto/utils";
 
 const isInternalHref = (href: string) => href.startsWith("/") && !href.startsWith("//");
 
@@ -86,7 +86,7 @@ const Footer7 = ({
               href={logo.url}
               className="flex items-center gap-2 transition-colors lg:justify-start"
             >
-              <BlueprintLogo className="size-8" />
+              <ParetoLogo className="size-8" />
               <span className="text-xl font-semibold">{logo.title}</span>
             </Link>
             <p className="text-muted-foreground max-w-sm text-sm">{description}</p>

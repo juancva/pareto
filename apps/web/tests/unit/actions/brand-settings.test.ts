@@ -40,7 +40,7 @@ const VALID_PAYLOAD = {
   primaryColor: "#1a2b3c",
   fontFamily: "Inter",
   borderRadius: 8,
-  appName: "Blueprint",
+  appName: "Pareto",
   logoPath: null,
 };
 

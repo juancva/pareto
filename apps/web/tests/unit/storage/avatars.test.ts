@@ -13,7 +13,7 @@ const { mockUpload, mockCreateSignedUrl } = vi.hoisted(() => ({
   mockCreateSignedUrl: vi.fn(),
 }));
 
-vi.mock("@blueprint/db", () => ({
+vi.mock("@pareto/db", () => ({
   createClient: vi.fn(() => ({
     storage: {
       from: vi.fn(() => ({

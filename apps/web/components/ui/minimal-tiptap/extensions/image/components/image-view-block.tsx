@@ -1,10 +1,10 @@
-/* eslint-disable react-hooks/refs, @next/next/no-img-element */
+/* eslint-disable react-hooks/refs, react-hooks/preserve-manual-memoization, @next/next/no-img-element */
 import * as React from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import type { ElementDimensions } from "../hooks/use-drag-resize";
 import { useDragResize } from "../hooks/use-drag-resize";
 import { ResizeHandle } from "./resize-handle";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 import { Controlled as ControlledZoom } from "react-medium-image-zoom";
 import { ActionButton, ActionWrapper, ImageActions } from "./image-actions";
 import { useImageActions } from "../hooks/use-image-actions";

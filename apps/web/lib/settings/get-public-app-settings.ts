@@ -3,7 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { createAnonServerClient } from "@/lib/supabase/anon";
 import { logError } from "@/lib/logging";
-import type { Database } from "@blueprint/types";
+import type { Database } from "@pareto/types";
 
 export const PUBLIC_APP_SETTINGS_TAG = "public-app-settings";
 

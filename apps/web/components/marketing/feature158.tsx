@@ -3,7 +3,7 @@ import { GitFork, Gauge, Database } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 const integrations: { id: string; icon: LucideIcon; title: string; text: string }[] = [
   {
@@ -35,12 +35,12 @@ const Feature158 = ({ className }: Feature158Props) => {
     <section className={cn("pt-16 pb-32", className)}>
       <div className="container">
         <div className="mb-12 flex flex-col items-center">
-          <Badge variant="outline">Why Blueprint</Badge>
+          <Badge variant="outline">Why Pareto</Badge>
           <h2 className="mb-6 text-center text-4xl font-semibold sm:text-5xl lg:text-6xl">
             Built differently for a reason
           </h2>
           <p className="text-center text-xl">
-            Three decisions that separate Blueprint from a generic starter kit.
+            Three decisions that separate Pareto from a generic starter kit.
           </p>
         </div>
         <div className="flex flex-col items-center">

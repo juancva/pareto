@@ -1,5 +1,5 @@
 /**
- * Web Supabase client for Blueprint.
+ * Web Supabase client for Pareto.
  *
  * Uses @supabase/ssr createBrowserClient (cookie-based session for Next.js).
  * Reads env vars directly from process.env — validation is handled by
@@ -7,7 +7,7 @@
  */
 
 import { createBrowserClient } from "@supabase/ssr";
-import type { Database } from "@blueprint/types/database";
+import type { Database } from "@pareto/types/database";
 
 export function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -15,7 +15,7 @@ export function createClient() {
 
   if (!url || !key) {
     throw new Error(
-      "[blueprint/db] Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+      "[pareto/db] Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
     );
   }
 

@@ -34,7 +34,7 @@ export async function sendEmail({
   tags,
 }: SendEmailOptions): Promise<SendEmailResult> {
   const apiKey = env.RESEND_API_KEY;
-  const from = env.RESEND_FROM_EMAIL ?? "Blueprint <noreply@example.com>";
+  const from = env.RESEND_FROM_EMAIL ?? "Pareto <noreply@example.com>";
   const recipients = Array.isArray(to) ? to : [to];
 
   // Dev fallback: log to console when no API key

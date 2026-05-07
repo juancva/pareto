@@ -1,5 +1,5 @@
 /**
- * Avatar upload for Blueprint mobile.
+ * Avatar upload for Pareto mobile.
  *
  * Picks an image via expo-image-picker, uploads it to the `avatars`
  * Supabase Storage bucket under `{userId}/avatar-{timestamp}.{ext}`, and

@@ -8,7 +8,7 @@ const SupportForm = () => {
   // TODO: replace with your handler (Edge Function, Resend, GitHub Issues API, etc.)
   const handleSubmit = async () => {
     toast.info(
-      "This form is not wired in the Blueprint template. See the fork checklist to connect it to your backend.",
+      "This form is not wired in the Pareto template. See the fork checklist to connect it to your backend.",
     );
   };
 

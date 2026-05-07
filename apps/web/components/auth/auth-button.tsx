@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { UserProfile } from "@blueprint/types";
+import type { UserProfile } from "@pareto/types";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";

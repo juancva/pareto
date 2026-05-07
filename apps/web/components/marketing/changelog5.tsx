@@ -6,14 +6,14 @@ import { useEffect, useRef, useState } from "react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 const changelogs = [
   {
     title: "v0.3.0 — Marketing routes",
     category: "marketing",
     date: "Apr 6, 2026",
-    author: "Blueprint",
+    author: "Pareto",
     role: "Template",
     image: null,
     description: (
@@ -36,7 +36,7 @@ const changelogs = [
     title: "v0.2.0 — Admin tools",
     category: "admin",
     date: "Mar 20, 2026",
-    author: "Blueprint",
+    author: "Pareto",
     role: "Template",
     image: null,
     description: (
@@ -58,7 +58,7 @@ const changelogs = [
     title: "v0.1.0 — Auth foundation",
     category: "auth",
     date: "Mar 1, 2026",
-    author: "Blueprint",
+    author: "Pareto",
     role: "Template",
     image: null,
     description: (
@@ -134,7 +134,7 @@ const Changelog5 = ({ className }: Changelog5Props) => {
             <div>
               <h1 className="text-4xl font-semibold">
                 Latest features and enhancements <br />{" "}
-                <span className="text-muted-foreground">Blueprint</span>
+                <span className="text-muted-foreground">Pareto</span>
               </h1>
               <div className="mt-10 flex flex-wrap items-center gap-4 text-sm">
                 <button

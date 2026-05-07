@@ -29,7 +29,7 @@ Consistency > personal preference.
 
 ## UI copy (admin screens)
 
-**Capitalization** is owned by **`frontend/ui-text-capitalization`**. Blueprint default is **sentence case** for nav, `h1`, `metadata.title`, and buttons (e.g. **Audit logs**, **App settings**), not Title Case.
+**Capitalization** is owned by **`frontend/ui-text-capitalization`**. Pareto default is **sentence case** for nav, `h1`, `metadata.title`, and buttons (e.g. **Audit logs**, **App settings**), not Title Case.
 
 **Default for list/table screens:** align **nav**, **page `<h1>`** (`PageShell` `title`), **`metadata.title`**, and **`kebab-case` route segments** with the underlying collection when it reads naturally (e.g. `audit_logs` → **`/admin/audit-logs`** + title **Audit logs**; users → **`/admin/users`** + title **Users**). Prefer **plural segments** for plural table names so URLs match the mental model.
 

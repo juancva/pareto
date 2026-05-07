@@ -55,7 +55,7 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 - "Patterns" are compositions (copy-paste), not always single-command installable
 - Keenthemes (commercial company) backing
 
-**Blueprint verdict:** High priority. Directly serves Blueprint's target app types (SaaS, admin dashboards, CRMs). Evaluate for component search order tier 5.
+**Pareto verdict:** High priority. Directly serves Pareto's target app types (SaaS, admin dashboards, CRMs). Evaluate for component search order tier 5.
 
 ---
 
@@ -84,7 +84,7 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 - Adds cost per fork/developer
 - Primary value is marketing pages, not app UI
 
-**February 2026 update:** shadcnblocks now supports Base UI as a drop-in alternative to Radix (`base-vega` and all Base UI presets). Same visual styles, different primitives underneath. The CLI auto-converts `asChild` to Base UI's `render` prop. Blueprint stays on `radix-vega` (ADR-0036); no action needed.
+**February 2026 update:** shadcnblocks now supports Base UI as a drop-in alternative to Radix (`base-vega` and all Base UI presets). Same visual styles, different primitives underneath. The CLI auto-converts `asChild` to Base UI's `render` prop. Pareto stays on `radix-vega` (ADR-0036); no action needed.
 
 **March 2026 update:** Figma Kit v2 released (included in Premium tier). All shadcn/ui components rebuilt with Figma variables (light/dark mode). 500+ Pro blocks with responsive variants (desktop, tablet, mobile).
 
@@ -94,7 +94,7 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 | ------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Settings Profile 1 | `npx shadcn add @shadcnblocks/settings-profile1` | Profile form with avatar upload, Full Name/Username/Email/Bio fields. Good reference for account settings pages. |
 
-**Blueprint verdict:** Medium priority. Valuable for forks that need marketing/landing pages. The free settings/profile blocks are also useful as starting points for app UI pages. Not essential for the boilerplate itself (Blueprint builds apps, not marketing sites). Consider recommending in fork setup guide.
+**Pareto verdict:** Medium priority. Valuable for forks that need marketing/landing pages. The free settings/profile blocks are also useful as starting points for app UI pages. Not essential for the boilerplate itself (Pareto builds apps, not marketing sites). Consider recommending in fork setup guide.
 
 ---
 
@@ -121,7 +121,7 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 - Not suited for app UI (forms, tables, dashboards)
 - Pro templates are narrow (AI startup, developer tools)
 
-**Blueprint verdict:** Medium priority. Include in design system search order for animated/marketing use cases. Use selectively, not as a dependency. Recommend for forks targeting consumer products with premium marketing sites.
+**Pareto verdict:** Medium priority. Include in design system search order for animated/marketing use cases. Use selectively, not as a dependency. Recommend for forks targeting consumer products with premium marketing sites.
 
 ---
 
@@ -146,7 +146,7 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 - Primarily marketing-page oriented
 - Not suitable for app UI
 
-**Blueprint verdict:** Low-medium priority. Situational: excellent for SaaS marketing sites, not for app dashboards. Lower priority than Magic UI for general-purpose due to strong visual identity.
+**Pareto verdict:** Low-medium priority. Situational: excellent for SaaS marketing sites, not for app dashboards. Lower priority than Magic UI for general-purpose due to strong visual identity.
 
 ---
 
@@ -169,7 +169,7 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 - Pro pricing not transparent
 - Smaller community
 
-**Blueprint verdict:** Low priority. Niche but interesting. Worth monitoring. Not a priority for Blueprint's current state.
+**Pareto verdict:** Low priority. Niche but interesting. Worth monitoring. Not a priority for Pareto's current state.
 
 ---
 
@@ -190,7 +190,7 @@ shadcn/ui's registry system allows third-party libraries to distribute component
 - No confirmed shadcn CLI install
 - Less community visibility
 
-**Blueprint verdict:** Watch, do not adopt yet. Revisit in 3-6 months once coss.com/ui stabilizes.
+**Pareto verdict:** Watch, do not adopt yet. Revisit in 3-6 months once coss.com/ui stabilizes.
 
 ---
 

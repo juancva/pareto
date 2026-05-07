@@ -10,7 +10,7 @@ DEPENDENCIES:
 TECH: [global, nextjs, supabase, expo, monorepo]
 ---
 
-# Blueprint Architecture Second-Pass 2026-05-05
+# Pareto Architecture Second-Pass 2026-05-05
 
 Phase 6A read-only audit. Vocabulary: module / interface / depth / seam / adapter / leverage / locality. Baseline reference: `2026-05-03-architecture-baseline.md`. This pass measures whether the Phase 3-5 deepening succeeded (modules deeper, callers simpler, no leakage) and whether the new Phase 5 modules (`lib/security/`, `_shared/email-html.ts`) clear the two-adapters bar.
 
@@ -26,13 +26,13 @@ Phase 6A read-only audit. Vocabulary: module / interface / depth / seam / adapte
 | Module count delta | n/a | -7 deleted (4 realtime hooks, posthog-client, column-meta, edge.ts) +2 added (rate-limit, email-html) | net -5 modules, higher depth |
 | Standards drift | mild | none observed | improved |
 
-Headline: **all 2 critical findings closed, 3 should-fix closed, 0 new critical introduced.** The Phase 3 consolidation (S1) and the Phase 5 hardening additions are architecturally clean. The four skipped items (S3, S4, S6, S7) remain deliberately open per ADR-0078 with explicit reopen criteria. Two new minor findings surface from Phase 5 work: a logic drift between two rate-limit copies (parallel evolution risk) and a duplicated TypeScript shape between the web shell and `@blueprint/hooks`.
+Headline: **all 2 critical findings closed, 3 should-fix closed, 0 new critical introduced.** The Phase 3 consolidation (S1) and the Phase 5 hardening additions are architecturally clean. The four skipped items (S3, S4, S6, S7) remain deliberately open per ADR-0078 with explicit reopen criteria. Two new minor findings surface from Phase 5 work: a logic drift between two rate-limit copies (parallel evolution risk) and a duplicated TypeScript shape between the web shell and `@pareto/hooks`.
 
 ## 1. Executive Summary
 
 - **Phase 3 S1 deepened correctly.** `useRealtimeChannel` (76 LOC) replaces 4 near-clones (~140 LOC deleted). The interface stays small (3 props: `channel`, `event`, `invalidateKey`) while the implementation absorbed the auth-listener (TOKEN_REFRESHED re-subscribe, SIGNED_OUT teardown) and ref-stabilized the invalidate key so callers can pass a fresh array per render. Caller call sites went from a 30-line file each to a single hook call. Real depth, not relocated complexity.
-- **Phase 3 S2 closed cleanly.** The pure-RPC query hooks (`useAdminUsers`, `useAppSettings`, `usePublicAppSettings`) live in `@blueprint/hooks`; the web shell re-exports them and keeps only the Server-Action-coupled mutations. Mobile admin TS errors are gone. `apps/web/lib/hooks/` is now exactly what it should be: web-coupled wrappers around Server Actions, plus utility hooks (`use-mobile`, `use-isomorphic-layout-effect`, `use-file-upload`, etc.). One small leak detected: an internal `AdminUsersResponse` interface is duplicated between the web shell and the package — see NTH-A.
-- **Phase 3 C1 closed.** `apps/web/lib/supabase/client.ts` is gone; web callers now use `@blueprint/db` only. Verified: `ls apps/web/lib/supabase/` shows `anon.ts`, `proxy.ts`, `server.ts`, `service.ts` only. The five-client surface is justified by five real seams (browser via package + 4 Next-only adapters).
+- **Phase 3 S2 closed cleanly.** The pure-RPC query hooks (`useAdminUsers`, `useAppSettings`, `usePublicAppSettings`) live in `@pareto/hooks`; the web shell re-exports them and keeps only the Server-Action-coupled mutations. Mobile admin TS errors are gone. `apps/web/lib/hooks/` is now exactly what it should be: web-coupled wrappers around Server Actions, plus utility hooks (`use-mobile`, `use-isomorphic-layout-effect`, `use-file-upload`, etc.). One small leak detected: an internal `AdminUsersResponse` interface is duplicated between the web shell and the package — see NTH-A.
+- **Phase 3 C1 closed.** `apps/web/lib/supabase/client.ts` is gone; web callers now use `@pareto/db` only. Verified: `ls apps/web/lib/supabase/` shows `anon.ts`, `proxy.ts`, `server.ts`, `service.ts` only. The five-client surface is justified by five real seams (browser via package + 4 Next-only adapters).
 - **Phase 3 C2 closed.** `apps/web/lib/supabase/edge.ts` (the Server-Action proxy) is deleted.
 - **Phase 5 new modules pass the two-adapters rule, with one caveat.** `apps/web/lib/security/rate-limit.ts` (Node) and `supabase/functions/_shared/rate-limit.ts` (Deno) are two real adapters at two real seams — justified. **But:** the Node copy evolved during the Phase 5B `/full-review-loop` (LRU-on-write, MAX_STORE_SIZE cap, `maybeCleanup`) while the Deno copy still has the original sweep. This is the failure mode the two-adapters rule warns about: parallel implementations drift. See SF-A.
 - **`_shared/email-html.ts` is a clean single-runtime extraction.** 3 internal callers in `send-email/index.ts` (`baseLayout`, `buttonHtml`, `escapeHtml`, `safeUrl`); zero callers elsewhere. Centralizing XSS-critical primitives in one module is the right shape regardless of leverage count, because the failure mode is silent.
@@ -65,7 +65,7 @@ None.
 
 ### Nice-to-have
 
-#### NTH-A. `AdminUsersResponse` interface duplicated across web shell and `@blueprint/hooks`
+#### NTH-A. `AdminUsersResponse` interface duplicated across web shell and `@pareto/hooks`
 
 - **Locations:**
   - `packages/hooks/src/use-admin-users.ts:43` — internal `AdminUsersResponse` (the canonical shape returned by the `get_admin_users` RPC).
@@ -86,11 +86,11 @@ Unchanged from baseline. Loud-fail at `packages/ui/src/index.ts` is documented a
 | Phase 3 candidate | Module before | Module after | Interface check | Implementation check | Verdict |
 |-------------------|---------------|--------------|-----------------|----------------------|---------|
 | **S1: Realtime hooks** | 4 files * 30-50 LOC, 1 invariant per file | `useRealtimeChannel` 76 LOC | 3 props (`channel`, `event`, `invalidateKey`). Trivial to read. | TOKEN_REFRESHED re-subscribe + SIGNED_OUT teardown + ref-stabilized invalidate key. Real complexity hidden behind the small interface. Two intentionally-out-of-scope cases (`useRealtimeProfile`, `useRealtimeNotifications`) documented in JSDoc. | **DEEP.** Real deepening. Caller call sites compress from a 30-line file each to a single hook call. The depth/leverage ratio improved measurably. |
-| **S2: Hook extraction** | `apps/web/lib/hooks/{use-admin-users,use-app-settings}.ts` mixed pure-RPC queries with Server-Action mutations | Pure queries in `packages/hooks/`; web shell re-exports + keeps only Server-Action mutations | Caller import path unchanged (`@/lib/hooks/use-admin-users`). Mobile gets clean access (`@blueprint/hooks`). | Web shell contains only what *requires* `next/`-coupled deps (`logAdminAction`, `upsertAppSettingAction`). Package is universal. | **CLEAN.** Mobile parity unblocked (mobile admin TS errors closed). The carve is now a real seam, not an artificial one. Minor SSoT issue noted in NTH-A. |
+| **S2: Hook extraction** | `apps/web/lib/hooks/{use-admin-users,use-app-settings}.ts` mixed pure-RPC queries with Server-Action mutations | Pure queries in `packages/hooks/`; web shell re-exports + keeps only Server-Action mutations | Caller import path unchanged (`@/lib/hooks/use-admin-users`). Mobile gets clean access (`@pareto/hooks`). | Web shell contains only what *requires* `next/`-coupled deps (`logAdminAction`, `upsertAppSettingAction`). Package is universal. | **CLEAN.** Mobile parity unblocked (mobile admin TS errors closed). The carve is now a real seam, not an artificial one. Minor SSoT issue noted in NTH-A. |
 | **S5: Pagination split** | One 66 LOC module mixing offset (deep) + cursor helpers (shallow) | Offset stays in `pagination-pages.ts`, cursor helpers inlined into `cursor-pagination.tsx` | Locality wins. Cursor helpers are tested next to their only caller (`cursor-pagination-helpers.test.ts`). | Offset module's 30 LOC algorithm preserved untouched. | **DEEP.** Locality > reuse when reuse never materialized. |
 | **N5: posthog-client delete** | 7 LOC indirection + index.ts | 0 LOC; index.ts imports `posthog-js` directly | One fewer module to learn. | Dynamic-import gating in `index.ts` preserved (the bundle-split invariant survives). | **CLEAN.** Two-adapters rule correctly applied: one SDK = no port = no wrapper. |
 | **N6: column-meta inline** | 9-line helper in its own file | Inlined into `data-table.tsx` | n/a | n/a | **CLEAN.** |
-| **C1: SSoT client** | 2 modules, 1 interface | 1 module (`@blueprint/db`) | All web files now use the same export. | n/a | **CLEAN.** Verified: `ls apps/web/lib/supabase/` returns 4 files, none of them `client.ts`. |
+| **C1: SSoT client** | 2 modules, 1 interface | 1 module (`@pareto/db`) | All web files now use the same export. | n/a | **CLEAN.** Verified: `ls apps/web/lib/supabase/` returns 4 files, none of them `client.ts`. |
 | **C2: dead Edge proxy** | 94 LOC, zero callers | deleted | n/a | n/a | **CLEAN.** |
 
 **Net Phase 3 result:** zero shallow modules introduced; net 5 modules removed (4 realtime hooks + posthog-client + column-meta + edge.ts, minus 1 added: useRealtimeChannel). Median module depth increased without flattening any of the deep modules already in place.
@@ -153,10 +153,10 @@ The Phase 5 closure doc lists 7 hardening properties. Audited each for "fork can
 
 | Original ID | Severity | Status | Reason |
 |-------------|----------|--------|--------|
-| C1 (SSoT clients) | Critical | Closed in `b0480d8` | Verified: `apps/web/lib/supabase/client.ts` deleted; web uses `@blueprint/db` |
+| C1 (SSoT clients) | Critical | Closed in `b0480d8` | Verified: `apps/web/lib/supabase/client.ts` deleted; web uses `@pareto/db` |
 | C2 (dead Edge proxy) | Critical | Closed in `b0480d8` | Verified: `edge.ts` deleted |
 | S1 (realtime hooks) | Should-fix | Closed in `9d173bd` | `useRealtimeChannel` deep, 3-prop interface |
-| S2 (hook leakage) | Should-fix | Closed in `091c96d` | Pure-RPC hooks in `@blueprint/hooks`; web shell re-exports |
+| S2 (hook leakage) | Should-fix | Closed in `091c96d` | Pure-RPC hooks in `@pareto/hooks`; web shell re-exports |
 | S3 (admin/utils mixed) | Should-fix | Open, deferred per ADR-0078 | Marginal leverage; reopen if 4th admin surface lands |
 | S4 (auth/ flat dir) | Should-fix | Open, deferred per ADR-0078 | Each small file has 1-3 callers; merging would force test rewrites for cosmetic locality |
 | S5 (pagination split) | Should-fix | Closed in `86c96a6` | Cursor helpers collocated with caller |
@@ -176,7 +176,7 @@ The Phase 5 closure doc lists 7 hardening properties. Audited each for "fork can
 | ID | Severity | Description | Suggested Phase 6 action |
 |----|----------|-------------|--------------------------|
 | SF-A | Should-fix | Rate-limit logic drift between Node and Deno copies | Port LRU-on-access + MAX_STORE_SIZE from Node to Deno; add cross-reference comments in both files |
-| NTH-A | Nice-to-have | `AdminUsersResponse` interface duplicated between web shell and `@blueprint/hooks` | Export the interface from the package; import it in the web shell |
+| NTH-A | Nice-to-have | `AdminUsersResponse` interface duplicated between web shell and `@pareto/hooks` | Export the interface from the package; import it in the web shell |
 
 ## 10. ADR Recommendations (top 3 for Phase 6B)
 
@@ -184,7 +184,7 @@ These are the load-bearing decisions from Phase 3-5 that Phase 6B should record 
 
 1. **ADR proposed: "Realtime hooks: one deep `useRealtimeChannel`, two intentional exceptions."** Records why `useRealtimeProfile` (user-scoped) and `useRealtimeNotifications` (postgres_changes) stay separate from the consolidated hook. Without this ADR, a future "consolidate everything" sweep will try to merge them and break the user-scope invariant. Sources: ADR-0078 §S1 entry, JSDoc in `useRealtimeChannel`, commit `9d173bd`.
 2. **ADR proposed: "Two-adapters rule for runtime-split utilities (rate-limit, email helpers)."** Records the policy: two real runtimes (Node + Deno) justify two parallel modules; single-runtime extraction is justified only when the failure mode is silent (XSS) or the caller count is high. Includes the maintenance rule "if you change one adapter, port to the other immediately or update the cross-reference comment". Sources: SF-A finding, ADR-0078 reopen criteria, Phase 5 closure doc §B-2.
-3. **ADR proposed (or update ADR-0059): "Hook ownership boundary: pure-RPC hooks in `@blueprint/hooks`; Server-Action-coupled mutations in `apps/web/lib/hooks/`; web shells re-export package hooks for caller stability."** Locks the carve that closed S2. Without it, a future addition will repeat the original mistake (mixing query + mutation in the web shell). Sources: ADR-0078 §S2, commit `091c96d`, second-pass §3.
+3. **ADR proposed (or update ADR-0059): "Hook ownership boundary: pure-RPC hooks in `@pareto/hooks`; Server-Action-coupled mutations in `apps/web/lib/hooks/`; web shells re-export package hooks for caller stability."** Locks the carve that closed S2. Without it, a future addition will repeat the original mistake (mixing query + mutation in the web shell). Sources: ADR-0078 §S2, commit `091c96d`, second-pass §3.
 
 ## 11. What is done well
 

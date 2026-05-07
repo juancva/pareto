@@ -168,21 +168,21 @@
 
 ### TC-14: Existing avatar_url values migrated to paths
 
-- [ ] Run: `docker exec supabase_db_blueprint psql -U postgres -d postgres -c "SELECT id, avatar_url FROM public.profiles WHERE avatar_url IS NOT NULL"`
+- [ ] Run: `docker exec supabase_db_pareto psql -U postgres -d postgres -c "SELECT id, avatar_url FROM public.profiles WHERE avatar_url IS NOT NULL"`
 - [ ] **Expected:** avatar_url values are relative paths (e.g., `uuid/avatar.webp`), NOT full URLs starting with `http`
-- [ ] Run: `docker exec supabase_db_blueprint psql -U postgres -d postgres -c "SELECT count(*) FROM public.profiles WHERE avatar_url LIKE 'http%'"`
+- [ ] Run: `docker exec supabase_db_pareto psql -U postgres -d postgres -c "SELECT count(*) FROM public.profiles WHERE avatar_url LIKE 'http%'"`
 - [ ] **Expected:** count = 0 (no un-migrated URLs remain)
 
 ### TC-15: Bucket configuration verified
 
-- [ ] Run: `docker exec supabase_db_blueprint psql -U postgres -d postgres -c "SELECT id, public FROM storage.buckets ORDER BY id"`
+- [ ] Run: `docker exec supabase_db_pareto psql -U postgres -d postgres -c "SELECT id, public FROM storage.buckets ORDER BY id"`
 - [ ] **Expected:**
   - `app-assets` | `t` (public)
   - `avatars` | `f` (private)
 
 ### TC-16: RLS policies correct
 
-- [ ] Run: `docker exec supabase_db_blueprint psql -U postgres -d postgres -c "SELECT policyname, cmd FROM pg_policies WHERE tablename = 'objects' AND schemaname = 'storage' ORDER BY policyname"`
+- [ ] Run: `docker exec supabase_db_pareto psql -U postgres -d postgres -c "SELECT policyname, cmd FROM pg_policies WHERE tablename = 'objects' AND schemaname = 'storage' ORDER BY policyname"`
 - [ ] **Expected:** 8 policies total:
   - Admins can delete app assets (DELETE)
   - Admins can update app assets (UPDATE)

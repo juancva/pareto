@@ -1,6 +1,6 @@
 ---
 TITLE: Design System Overview
-AI_CONTEXT: Load when understanding Blueprint's UI foundation, component library, theming, or design decisions. Entry point for all design system documentation.
+AI_CONTEXT: Load when understanding Pareto's UI foundation, component library, theming, or design decisions. Entry point for all design system documentation.
 DEPENDENCIES:
   - ./shadcn-ecosystem.md
   - ./tokens-and-theming.md
@@ -17,7 +17,7 @@ TECH: [frontend, domain]
 
 ## Foundation
 
-Blueprint uses **shadcn/ui** as its design system foundation with the following configuration:
+Pareto uses **shadcn/ui** as its design system foundation with the following configuration:
 
 | Setting      | Current Value                              | Notes                                                                       |
 | ------------ | ------------------------------------------ | --------------------------------------------------------------------------- |
@@ -45,7 +45,7 @@ shadcn/ui is a **component registry**, not a traditional UI library. Components 
 
 See [shadcn-ecosystem.md](./shadcn-ecosystem.md) for the full ecosystem map.
 
-## Current State (Blueprint)
+## Current State (Pareto)
 
 - **No brand colors.** The stone palette is the shadcn/ui default, ready for customization in each fork. Replace OKLCH values in `globals.css` `@theme inline {}` block to apply brand colors.
 - **33 components installed:** alert, alert-dialog, avatar, badge, button, calendar, card, checkbox, command, dialog, dropdown-menu, empty, field, form, input, input-group (custom), label, pagination, popover, scroll-area, select, separator, sheet, skeleton, sonner, spinner, switch, table, tabs, textarea, toggle, toggle-group, tooltip, user-avatar (custom).
@@ -62,7 +62,7 @@ The shadcn/ui ecosystem underwent a major update in December 2025 with CLI v4:
 5. **Style field format changed:** from `"new-york"` to `"radix-vega"` (library + preset).
 6. **New features:** MCP Server, Registry system, Skills, `shadcn migrate` command.
 
-Blueprint has completed this migration (preset code `b1Z5tkzpI`). The project now uses the current format: `"style": "radix-vega"`, OKLCH colors, stone base. See [migration-notes.md](./migration-notes.md) for the migration history.
+Pareto has completed this migration (preset code `b1Z5tkzpI`). The project now uses the current format: `"style": "radix-vega"`, OKLCH colors, stone base. See [migration-notes.md](./migration-notes.md) for the migration history.
 
 ## Sub-documents
 
@@ -70,7 +70,7 @@ Blueprint has completed this migration (preset code `b1Z5tkzpI`). The project no
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
 | [shadcn-ecosystem.md](./shadcn-ecosystem.md)                 | Full ecosystem: components, blocks, presets, create, CLI, registry, MCP, skills |
 | [tokens-and-theming.md](./tokens-and-theming.md)             | CSS tokens reference, HSL vs OKLCH, customization guide                         |
-| [comparison-with-upstream.md](./comparison-with-upstream.md) | Delta between Supabase starter and Blueprint                                    |
+| [comparison-with-upstream.md](./comparison-with-upstream.md) | Delta between Supabase starter and Pareto                                    |
 | [migration-notes.md](./migration-notes.md)                   | HSL to OKLCH, preset adoption, new components, downstream updates               |
 | [onboarding-brand-setup.md](./onboarding-brand-setup.md)     | Fork customization guide: colors, fonts, logo                                   |
 | [third-party-registries.md](./third-party-registries.md)     | Evaluation of shadcnblocks, Magic UI, ReUI, Aceternity, Cult UI, Origin UI      |

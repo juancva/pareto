@@ -8,7 +8,7 @@ module.exports = {
     "^@/assets/(.*)$": "<rootDir>/assets/$1",
   },
   transformIgnorePatterns: [
-    "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|nativewind|react-native-css-interop|@rn-primitives/.*|class-variance-authority|clsx|tailwind-merge|@blueprint/.*))",
+    "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|nativewind|react-native-css-interop|@rn-primitives/.*|class-variance-authority|clsx|tailwind-merge|@pareto/.*))",
   ],
   testPathIgnorePatterns: ["/node_modules/", "/e2e/"],
   collectCoverageFrom: [

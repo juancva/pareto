@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { BlueprintLogo } from "@/components/blueprint-logo";
+import { ParetoLogo } from "@/components/pareto-logo";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 
 export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
@@ -14,7 +14,7 @@ export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
           aria-label="Go to homepage"
           className="text-background relative z-10 flex w-fit items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         >
-          <BlueprintLogo />
+          <ParetoLogo />
           <span className="text-sm font-semibold tracking-tight">{MARKETING_LOGO.title}</span>
         </Link>
 
@@ -45,7 +45,7 @@ export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
           aria-label="Go to homepage"
           className="text-foreground mb-8 inline-flex min-h-11 items-center gap-2 rounded-sm px-2 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none lg:hidden"
         >
-          <BlueprintLogo />
+          <ParetoLogo />
           <span className="text-sm font-semibold tracking-tight">{MARKETING_LOGO.title}</span>
         </Link>
 

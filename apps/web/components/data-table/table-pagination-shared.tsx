@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 
-import { cn } from "@blueprint/utils";
-import { formatNumber } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
+import { formatNumber } from "@pareto/utils";
 import {
   PaginationContent,
   PaginationEllipsis,
@@ -25,10 +25,10 @@ import {
 export const TABLE_PAGE_SIZE_OPTIONS = [10, 20, 30, 50] as const;
 
 /**
- * Blueprint admin tables: hide the rows-per-page `<Select>` but keep server pagination using a
+ * Pareto admin tables: hide the rows-per-page `<Select>` but keep server pagination using a
  * fixed size. Set to `true` to show the control again (and wire URL state / hooks if you removed it).
  *
- * **Search:** `BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`
+ * **Search:** `PARETO_ADMIN_ROWS_PER_PAGE_UI`
  */
 /** Phase 1 preview: `true` surfaces rows-per-page. Set `false` after UX review if you want it hidden again. */
 export const SHOW_ADMIN_ROWS_PER_PAGE_SELECT = true;

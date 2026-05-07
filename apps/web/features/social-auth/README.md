@@ -1,6 +1,6 @@
 # Social Authentication
 
-Adds Google, GitHub, and other OAuth providers to Blueprint.
+Adds Google, GitHub, and other OAuth providers to Pareto.
 
 > **Status:** Manual installation. Automated CLI planned (see ADR-0027).
 

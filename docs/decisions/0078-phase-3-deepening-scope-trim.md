@@ -1,6 +1,6 @@
 ---
 TITLE: Phase 3 Deepening Scope Trim (Architecture Overhaul 2026-05)
-AI_CONTEXT: Records the closure decision for Phase 3 of the Blueprint architecture overhaul. Seven of the thirteen candidates from the 2026-05-03 architecture baseline were skipped under the leverage-and-anti-fragmentation gate. Read this ADR before reopening any of the skipped items so the prior reasoning does not get re-litigated.
+AI_CONTEXT: Records the closure decision for Phase 3 of the Pareto architecture overhaul. Seven of the thirteen candidates from the 2026-05-03 architecture baseline were skipped under the leverage-and-anti-fragmentation gate. Read this ADR before reopening any of the skipped items so the prior reasoning does not get re-litigated.
 DEPENDENCIES:
   - docs/qa/baselines/2026-05-03-architecture-baseline.md
   - agent-os/standards/global/software-fundamentals.md
@@ -34,7 +34,7 @@ This ADR records the closure decision: 6 candidates were deepened in commits, 7 
 
 | ID | Commit | Outcome |
 |----|--------|---------|
-| C1 | `b0480d8` | Closed SSoT collision on web Supabase browser client (deleted `apps/web/lib/supabase/client.ts`, callers point at `@blueprint/db`). |
+| C1 | `b0480d8` | Closed SSoT collision on web Supabase browser client (deleted `apps/web/lib/supabase/client.ts`, callers point at `@pareto/db`). |
 | C2 | `b0480d8` | Deleted dead `apps/web/lib/supabase/edge.ts` (Server-Action proxy with zero callers, violated `backend-layer-selection` Trigger D). |
 | N5 | `a61bafe` | Removed `lib/observability/posthog-client.ts` indirection (one-line wrapper, leverage <3). |
 | N6 | `3a0f8b6` | Inlined `columnMetaResponsiveHideClass` (9-line helper at one callsite). |
@@ -97,7 +97,7 @@ The seven items below were declined under the leverage-and-anti-fragmentation ga
 ## Consequences
 
 - **Phase 4 unblocked.** All P0/P1 modules in the test-coverage baseline (`docs/qa/baselines/2026-05-03-test-coverage.md`) are now stable enough to write interface-level tests against. The `lib/auth/` files that Phase 4 §4B targets are stable (they were declared "leave-alone" or "already deep"); only `redirect-by-role.ts` is a P1 gap to write a test for.
-- **Mobile parity.** S2 closed the highest-impact mobile blocker (`useAdminUsers` + `AdminUser` exported from `@blueprint/hooks`).
+- **Mobile parity.** S2 closed the highest-impact mobile blocker (`useAdminUsers` + `AdminUser` exported from `@pareto/hooks`).
 - **No new standards needed.** Phase 2 anti-fragmentation policy held; no new `*.md` standards were created in Phase 3.
 - **Future fork hygiene.** Forks inherit a slightly leaner `apps/web/lib/hooks/` (queries moved out, mutations stay) and a single `useRealtimeChannel` instead of four near-clones. Skipped items remain in the codebase exactly as they were on 2026-05-03; they are not "broken" by being skipped.
 

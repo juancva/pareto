@@ -12,7 +12,7 @@ DEPENDENCIES: []
 
 ## Context and Problem Statement
 
-The Blueprint marketing navbar (`Navbar2`, exported as `Navbar`) was static-positioned, scrolling off-screen on long-form pages like `/legal/terms`, `/docs`, `/changelog`, and `/features`. Users lost access to navigation and CTAs (Log in / Sign up) after scrolling a few hundred pixels — a known UX regression on content-heavy pages.
+The Pareto marketing navbar (`Navbar2`, exported as `Navbar`) was static-positioned, scrolling off-screen on long-form pages like `/legal/terms`, `/docs`, `/changelog`, and `/features`. Users lost access to navigation and CTAs (Log in / Sign up) after scrolling a few hundred pixels — a known UX regression on content-heavy pages.
 
 ## Considered Options
 

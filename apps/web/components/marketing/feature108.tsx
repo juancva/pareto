@@ -4,7 +4,7 @@ import { Layout, Pointer, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 interface TabContent {
   badge: string;

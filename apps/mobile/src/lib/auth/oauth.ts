@@ -1,8 +1,8 @@
 /**
- * Native OAuth (PKCE) for Blueprint mobile.
+ * Native OAuth (PKCE) for Pareto mobile.
  *
  * supabase-js owns the PKCE verifier/challenge when the client is created with
- * `flowType: 'pkce'` (the default in `@blueprint/db`'s native client). We must
+ * `flowType: 'pkce'` (the default in `@pareto/db`'s native client). We must
  * NOT generate or pass code_challenge ourselves: doing so creates a verifier
  * the SDK never stored, and the final exchange will fail.
  *
@@ -12,11 +12,11 @@
  *   3. Parse `code` from the callback URL
  *   4. supabase.auth.exchangeCodeForSession(code) -- SDK matches its own verifier
  *
- * Deep link: blueprint://auth/callback (app.json expo.scheme).
+ * Deep link: pareto://auth/callback (app.json expo.scheme).
  *
  * Security: never log tokens, code, or callback URL.
  */
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 

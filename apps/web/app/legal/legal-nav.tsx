@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 const LEGAL_LINKS = [
   { href: "/legal/terms", label: "Terms of Service" },

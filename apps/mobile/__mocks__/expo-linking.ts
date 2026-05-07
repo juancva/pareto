@@ -1,4 +1,4 @@
-export const createURL = jest.fn((path: string) => `blueprint://${path}`);
+export const createURL = jest.fn((path: string) => `pareto://${path}`);
 export const parse = jest.fn((url: string) => {
   const [, query] = url.split("?");
   const queryParams: Record<string, string> = {};

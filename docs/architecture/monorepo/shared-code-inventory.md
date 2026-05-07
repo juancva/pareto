@@ -9,7 +9,7 @@ TECH: [domain]
 
 Files moving from root to `packages/` during monorepo migration.
 
-## packages/types (@blueprint/types)
+## packages/types (@pareto/types)
 
 | Source                    | Notes                                      |
 | ------------------------- | ------------------------------------------ |
@@ -18,20 +18,20 @@ Files moving from root to `packages/` during monorepo migration.
 | `lib/auth/types.ts`       | UserProfile, JwtClaims, AppRole interfaces |
 | `lib/logging/types.ts`    | Logging payload types                      |
 
-## packages/validators (@blueprint/validators)
+## packages/validators (@pareto/validators)
 
 | Source                         | Notes                                 |
 | ------------------------------ | ------------------------------------- |
 | `lib/auth/password-schemas.ts` | Zod v4 schemas. Import path: `zod/v4` |
 
-## packages/utils (@blueprint/utils)
+## packages/utils (@pareto/utils)
 
 | Source                  | Notes                                   |
 | ----------------------- | --------------------------------------- |
 | `lib/utils.ts`          | `cn()` function (clsx + tailwind-merge) |
 | `lib/utils/initials.ts` | `getInitials()` string utility          |
 
-## packages/db (@blueprint/db)
+## packages/db (@pareto/db)
 
 | Source                   | Target             | Notes                                                       |
 | ------------------------ | ------------------ | ----------------------------------------------------------- |
@@ -39,15 +39,15 @@ Files moving from root to `packages/` during monorepo migration.
 | (new)                    | `client.native.ts` | createClient from @supabase/supabase-js + expo-secure-store |
 | `lib/supabase/errors.ts` | `errors.ts`        | Error mapping utilities, portable                           |
 
-## packages/hooks (@blueprint/hooks)
+## packages/hooks (@pareto/hooks)
 
 | Source                     | Change needed                                           |
 | -------------------------- | ------------------------------------------------------- |
-| `lib/hooks/use-*.ts` (all) | Swap import: `@/lib/supabase/client` to `@blueprint/db` |
+| `lib/hooks/use-*.ts` (all) | Swap import: `@/lib/supabase/client` to `@pareto/db` |
 | `lib/query-keys/*`         | Move as-is                                              |
 | `lib/query-config.ts`      | Move as-is (CACHE_TIERS)                                |
 
-## packages/config (@blueprint/config)
+## packages/config (@pareto/config)
 
 | Target                  | Content                                                    |
 | ----------------------- | ---------------------------------------------------------- |

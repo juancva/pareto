@@ -1,5 +1,5 @@
 /**
- * Root layout for Blueprint mobile.
+ * Root layout for Pareto mobile.
  *
  * Provides: AuthProvider, QueryClientProvider, theme, splash screen.
  * Navigation structure: (auth) for login/signup, (app) for authenticated screens.

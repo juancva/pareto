@@ -1,5 +1,5 @@
 ---
-TITLE: UI/UX Visual Audit — Blueprint Boilerplate
+TITLE: UI/UX Visual Audit — Pareto Boilerplate
 AI_CONTEXT: load-always
 DEPENDENCIES: []
 TECH: [nextjs, shadcn, tailwind]
@@ -7,7 +7,7 @@ TECH: [nextjs, shadcn, tailwind]
 
 # UI/UX Visual Audit
 
-Systematic visual audit of every page, tab, block, modal, drawer, and sheet in the Blueprint app.
+Systematic visual audit of every page, tab, block, modal, drawer, and sheet in the Pareto app.
 Goal: find better UI/UX alternatives in shadcnblocks, enforce design system consistency, and ensure structural quality.
 
 **Started:** 2026-04-05

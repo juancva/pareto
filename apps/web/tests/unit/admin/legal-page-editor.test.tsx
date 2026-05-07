@@ -42,7 +42,7 @@ vi.mock("@/components/ui/sonner", () => ({
 }));
 
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
-import { LegalPageConflictError } from "@blueprint/hooks";
+import { LegalPageConflictError } from "@pareto/hooks";
 
 beforeEach(() => {
   vi.clearAllMocks();

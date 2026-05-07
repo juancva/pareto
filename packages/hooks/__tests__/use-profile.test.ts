@@ -1,9 +1,9 @@
 /**
  * Unit tests for useProfile, useUpdateProfile, useUpdateOrganizationName
- * from @blueprint/hooks.
+ * from @pareto/hooks.
  * P1 — profile hooks are on the critical path for every authenticated page.
  *
- * @blueprint/db and @blueprint/db/errors are mocked; no real Supabase connection needed.
+ * @pareto/db and @pareto/db/errors are mocked; no real Supabase connection needed.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -18,13 +18,13 @@ const { mockRpc, mockToAppError } = vi.hoisted(() => ({
   mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
-vi.mock("@blueprint/db", () => ({
+vi.mock("@pareto/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
   })),
 }));
 
-vi.mock("@blueprint/db/errors", () => ({
+vi.mock("@pareto/db/errors", () => ({
   toAppError: mockToAppError,
   FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));
@@ -60,7 +60,6 @@ const VALID_PROFILE_RAW = {
   timezone: "America/Bogota",
   app_role: "standard" as const,
   is_active: true,
-  onboarding_completed_at: null,
   deactivated_at: null,
   created_at: "2025-01-15T10:00:00Z",
   updated_at: "2025-03-01T12:00:00Z",
@@ -114,7 +113,6 @@ describe("useProfile", () => {
       const d = result.current.data;
       expect(d.avatarUrl).toBe("https://cdn.example.com/avatars/maria.webp");
       expect(d.timezone).toBe("America/Bogota");
-      expect(d.onboardingCompletedAt).toBeNull();
       expect(d.deactivatedAt).toBeNull();
       expect(d.createdAt).toBe("2025-01-15T10:00:00Z");
       expect(d.updatedAt).toBe("2025-03-01T12:00:00Z");
@@ -153,7 +151,7 @@ describe("useProfile", () => {
 
     await waitFor(() => result.current.isError);
     expect(mockConsoleError).toHaveBeenCalledWith(
-      expect.stringContaining("[blueprint/hooks]"),
+      expect.stringContaining("[pareto/hooks]"),
       expect.objectContaining({ data: malformed }),
     );
   });

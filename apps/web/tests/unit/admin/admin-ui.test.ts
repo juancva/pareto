@@ -16,7 +16,7 @@ import { describe, it, expect } from "vitest";
 // P0: adminKeys query key factory
 // ---------------------------------------------------------------------------
 
-import { adminKeys } from "@blueprint/hooks";
+import { adminKeys } from "@pareto/hooks";
 
 describe("adminKeys", () => {
   it("all returns the base admin key", () => {
@@ -198,7 +198,7 @@ describe("getInitials (admin-component variant)", () => {
 // ---------------------------------------------------------------------------
 
 import type { ColumnDef } from "@tanstack/react-table";
-import type { AuditLogEntry } from "@blueprint/hooks";
+import type { AuditLogEntry } from "@pareto/hooks";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
 
 // Dynamic imports to avoid "use client" module evaluation issues in jsdom.

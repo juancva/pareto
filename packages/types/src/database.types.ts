@@ -367,7 +367,6 @@ export type Database = {
           id: string
           is_active: boolean
           last_name: string | null
-          onboarding_completed_at: string | null
           org_role: string
           organization_id: string | null
           timezone: string | null
@@ -388,7 +387,6 @@ export type Database = {
           id: string
           is_active?: boolean
           last_name?: string | null
-          onboarding_completed_at?: string | null
           org_role?: string
           organization_id?: string | null
           timezone?: string | null
@@ -409,7 +407,6 @@ export type Database = {
           id?: string
           is_active?: boolean
           last_name?: string | null
-          onboarding_completed_at?: string | null
           org_role?: string
           organization_id?: string | null
           timezone?: string | null
@@ -640,7 +637,6 @@ export type Database = {
         Args: { p_document_type: string; p_document_version: string }
         Returns: boolean
       }
-      complete_onboarding: { Args: never; Returns: undefined }
       confirm_user_file: {
         Args: { p_entity_id: string; p_entity_type: string; p_file_id: string }
         Returns: Json
@@ -737,6 +733,13 @@ export type Database = {
       get_push_tokens_for_users: {
         Args: { p_user_ids: string[] }
         Returns: Json
+      }
+      get_security_definer_grants: {
+        Args: never
+        Returns: {
+          function_name: string
+          grantee: string
+        }[]
       }
       get_unread_notification_count: { Args: never; Returns: number }
       hypopg: { Args: never; Returns: Record<string, unknown>[] }
@@ -900,7 +903,9 @@ export type Database = {
       }
       upsert_legal_page: {
         Args: {
+          p_actor_id?: string
           p_content_html: string
+          p_expected_updated_at?: string
           p_is_published: boolean
           p_slug: string
           p_title: string
