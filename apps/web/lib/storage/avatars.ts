@@ -1,6 +1,6 @@
 "use client";
 
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 import { AVATARS_BUCKET, SIGNED_URL_EXPIRY_SECONDS } from "@/lib/storage/constants";
 const MAX_SIZE_MB = 1;
 const MAX_DIMENSION = 400;

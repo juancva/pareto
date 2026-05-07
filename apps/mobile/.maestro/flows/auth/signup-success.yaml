@@ -1,6 +1,6 @@
 # Sign up with a new email and verify navigation.
 # Uses timestamp to avoid duplicate-email conflicts.
-appId: com.blueprint.mobile
+appId: com.pareto.mobile
 ---
 - launchApp
 - assertVisible: "Welcome back"
@@ -9,7 +9,7 @@ appId: com.blueprint.mobile
 - tapOn:
     text: "you@example.com"
     index: 0
-- inputText: "e2e-${Date.now()}@blueprint.dev"
+- inputText: "e2e-${Date.now()}@pareto.dev"
 - tapOn: "At least 8 characters"
 - inputText: "Test1234!"
 - tapOn: "Re-enter your password"

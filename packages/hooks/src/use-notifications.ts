@@ -2,11 +2,11 @@
 
 import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@blueprint/db";
-import { toAppError } from "@blueprint/db/errors";
+import { createClient } from "@pareto/db";
+import { toAppError } from "@pareto/db/errors";
 import { notificationKeys } from "./query-keys/notifications";
 import { CACHE_TIERS } from "./query-config";
-import type { Json } from "@blueprint/types";
+import type { Json } from "@pareto/types";
 
 // ---------------------------------------------------------------------------
 // Types

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { AppRole } from "@blueprint/types";
+import type { AppRole } from "@pareto/types";
 import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import {
   LayoutDashboardIcon,

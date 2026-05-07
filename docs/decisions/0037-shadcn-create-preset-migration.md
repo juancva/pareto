@@ -15,7 +15,7 @@ Accepted
 
 ## Context
 
-Blueprint uses shadcn/ui in legacy format: `"style": "new-york"`, HSL CSS variables with `hsl()` wrappers in `@theme {}`. The shadcn CLI v4 (Dec 2025, updated March 2026) introduced a new "create" system with:
+Pareto uses shadcn/ui in legacy format: `"style": "new-york"`, HSL CSS variables with `hsl()` wrappers in `@theme {}`. The shadcn CLI v4 (Dec 2025, updated March 2026) introduced a new "create" system with:
 
 - 5 visual styles (Vega, Nova, Maia, Lyra, Mira) replacing Default/New York
 - OKLCH color format replacing HSL (perceptually uniform, better for dark mode)
@@ -23,7 +23,7 @@ Blueprint uses shadcn/ui in legacy format: `"style": "new-york"`, HSL CSS variab
 - Shareable preset codes for reproducible design system configs
 - First-class font registry
 
-Blueprint has 27 components. Migration cost is minimal now but grows with every component added. Phase 4A (sidebar, breadcrumb, account page) should install components in the new format.
+Pareto has 27 components. Migration cost is minimal now but grows with every component added. Phase 4A (sidebar, breadcrumb, account page) should install components in the new format.
 
 ## Decision
 

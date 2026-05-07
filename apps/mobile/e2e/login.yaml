@@ -1,4 +1,4 @@
-appId: ${MAESTRO_APP_ID:-com.blueprint.mobile}
+appId: ${MAESTRO_APP_ID:-com.pareto.mobile}
 ---
 - launchApp
 - assertVisible: "Welcome back"

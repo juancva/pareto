@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-# Blueprint QA — Phase 18: Auth Enhancements + File Management
+# Pareto QA — Phase 18: Auth Enhancements + File Management
 #                           + Admin Portal + Legal
 # Generated: 2026-04-05 | Depth: Standard | Mode: agent-browser
 # Phase 0 (auto): Standard — detecté auth flows, file upload,
@@ -20,7 +20,7 @@ mkdir -p "$QA_DIR"
 ADMIN_EMAIL="${QA_ADMIN_EMAIL:-admin@test.com}";  ADMIN_PASS="${QA_ADMIN_PASS:-Password123!}"
 USER_EMAIL="${QA_USER_EMAIL:-member@test.com}";   USER_PASS="${QA_USER_PASS:-Password123!}"
 
-# Logout helper — Blueprint uses HTTP-only cookie sessions (NOT localStorage).
+# Logout helper — Pareto uses HTTP-only cookie sessions (NOT localStorage).
 # Use /logout route to clear auth state between role switches.
 logout() {
   agent-browser open "$BASE_URL/logout" && agent-browser wait --load networkidle 2>/dev/null || true
@@ -32,7 +32,7 @@ pass() { echo "  PASS: $1"; ((PASS++)); }
 fail() { echo "  FAIL: $1"; ((FAIL++)); }
 tc()   { echo ""; echo "── TC-$1: $2 ──"; }
 
-echo "=== Blueprint Phase 18 QA ==="
+echo "=== Pareto Phase 18 QA ==="
 echo "Server: $BASE_URL | Screenshots: $QA_DIR"
 
 # ============================================================
@@ -41,9 +41,9 @@ echo "Server: $BASE_URL | Screenshots: $QA_DIR"
 tc "001" "Auth two-panel layout — desktop"
 agent-browser --viewport 1440x900 open "$BASE_URL/login" && agent-browser wait --load networkidle
 agent-browser screenshot "$QA_DIR/tc-001-login-desktop.png"
-agent-browser get text body | grep -q "Blueprint" \
-  && pass "Blueprint wordmark visible in left panel" \
-  || fail "Blueprint wordmark missing — left panel may not render"
+agent-browser get text body | grep -q "Pareto" \
+  && pass "Pareto wordmark visible in left panel" \
+  || fail "Pareto wordmark missing — left panel may not render"
 
 # ============================================================
 # TC-002: Auth layout — mobile (left panel hidden)

@@ -11,7 +11,7 @@ Goal: lock the current security posture so future PRs can be measured against it
 
 ## Executive Summary
 
-Blueprint's security posture is **strong** for a forkable boilerplate. The Wave 3 hardening (April 2026) closed the previously known P0s: anon grants on admin/logging RPCs, search_path on SECURITY DEFINER, auto_create_profile execute, and the legal_pages devtools-bypass. The proxy.ts session pattern, server-action `withAction` wrapper, redirect validation, mobile auth (PKCE + expo-secure-store), and CSP headers all match or exceed the standards.
+Pareto's security posture is **strong** for a forkable boilerplate. The Wave 3 hardening (April 2026) closed the previously known P0s: anon grants on admin/logging RPCs, search_path on SECURITY DEFINER, auto_create_profile execute, and the legal_pages devtools-bypass. The proxy.ts session pattern, server-action `withAction` wrapper, redirect validation, mobile auth (PKCE + expo-secure-store), and CSP headers all match or exceed the standards.
 
 The remaining risks are concentrated in a small set of SECURITY DEFINER RPCs that are reachable by `authenticated` (or `anon`) but lack an internal auth gate and rely on an "internal-only" comment instead of a hard role check. These are exploitable by any logged-in user via raw `supabase.rpc(...)` calls from devtools, exactly the pattern Wave 3F closed for `upsert_legal_page`. Two of them (`bulk_insert_notifications`, `delete_stale_push_tokens`) are P0 because they let a regular user forge notifications for any other user (phishing surface) and delete arbitrary push tokens (DoS surface).
 

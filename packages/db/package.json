@@ -1,5 +1,5 @@
 {
-  "name": "@blueprint/db",
+  "name": "@pareto/db",
   "version": "0.0.0",
   "private": true,
   "exports": {
@@ -12,7 +12,7 @@
     "./types": "./src/client.ts"
   },
   "dependencies": {
-    "@blueprint/types": "workspace:*"
+    "@pareto/types": "workspace:*"
   },
   "peerDependencies": {
     "@supabase/supabase-js": ">=2.0.0",

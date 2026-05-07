@@ -12,7 +12,7 @@ STATUS: active
 
 # React Hooks Inventory
 
-All hooks are client-only (`"use client"`). Each creates a fresh `createClient()` inside `queryFn`/`mutationFn` — never stored in module scope (Fluid compute requirement). Error handling goes through `toAppError()` (`@blueprint/db/errors`), which maps PostgREST codes to user-friendly messages and reports raw errors via `reportError()`.
+All hooks are client-only (`"use client"`). Each creates a fresh `createClient()` inside `queryFn`/`mutationFn` — never stored in module scope (Fluid compute requirement). Error handling goes through `toAppError()` (`@pareto/db/errors`), which maps PostgREST codes to user-friendly messages and reports raw errors via `reportError()`.
 
 `QueryProvider` sets default `gcTime: CACHE_TIERS.GC` (10 min) so inactive queries stay in memory for navigations. ReactQueryDevtools loaded lazily via `next/dynamic` (`ssr: false`) to keep the dev bundle lean.
 
@@ -41,7 +41,7 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 
 ## Hooks — Universal (`packages/hooks/src/`)
 
-These hooks are platform-agnostic and exported from `@blueprint/hooks`. Safe to use in both `apps/web` and `apps/mobile`.
+These hooks are platform-agnostic and exported from `@pareto/hooks`. Safe to use in both `apps/web` and `apps/mobile`.
 
 ### P0 — Shipped
 
@@ -90,7 +90,7 @@ These hooks are platform-agnostic and exported from `@blueprint/hooks`. Safe to 
 
 ## Hooks — Web-only (`apps/web/lib/hooks/`)
 
-These hooks depend on Next.js APIs, the web observability layer, or browser-only behavior. They are NOT exported from `@blueprint/hooks` and must not be used in `apps/mobile`.
+These hooks depend on Next.js APIs, the web observability layer, or browser-only behavior. They are NOT exported from `@pareto/hooks` and must not be used in `apps/mobile`.
 
 ### Data Hooks (Web-only)
 

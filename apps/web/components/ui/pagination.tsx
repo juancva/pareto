@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 import { Button } from "@/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 

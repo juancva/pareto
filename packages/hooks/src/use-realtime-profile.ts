@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 import { profileKeys } from "./query-keys/profile";
 
 /**

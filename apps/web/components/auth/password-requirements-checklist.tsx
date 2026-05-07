@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
-import { PASSWORD_RULES } from "@blueprint/validators";
-import { cn } from "@blueprint/utils";
+import { PASSWORD_RULES } from "@pareto/validators";
+import { cn } from "@pareto/utils";
 
 export function PasswordRequirementsChecklist({
   password,

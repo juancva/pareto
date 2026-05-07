@@ -1,5 +1,5 @@
 /**
- * Auth context for Blueprint mobile.
+ * Auth context for Pareto mobile.
  *
  * Drives navigation: authenticated users see (app), others see (auth).
  * Uses supabase.auth.onAuthStateChange (not polling).
@@ -16,7 +16,7 @@ import React, {
 } from "react";
 import { Alert, AppState } from "react-native";
 
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 
 const supabase = createClient();
 

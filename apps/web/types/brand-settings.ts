@@ -29,6 +29,6 @@ export const DEFAULT_BRAND_SETTINGS: BrandSettings = {
   primaryColor: "#171717",
   fontFamily: "Geist Sans",
   borderRadius: 8,
-  appName: "Blueprint",
+  appName: "Pareto",
   logoPath: null,
 };

@@ -1,5 +1,5 @@
 {
-  "name": "@blueprint/types",
+  "name": "@pareto/types",
   "version": "0.0.0",
   "private": true,
   "peerDependencies": {

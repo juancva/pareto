@@ -1,6 +1,6 @@
 ---
 TITLE: Machine Setup — Full Development Environment
-AI_CONTEXT: Load when setting up a new machine for Blueprint development. Covers system tools, project setup, and verification.
+AI_CONTEXT: Load when setting up a new machine for Pareto development. Covers system tools, project setup, and verification.
 DEPENDENCIES:
   - ./local-setup.md
 TECH: [domain]
@@ -8,7 +8,7 @@ TECH: [domain]
 
 # Machine Setup
 
-Complete checklist for setting up any new machine to develop with Blueprint.
+Complete checklist for setting up any new machine to develop with Pareto.
 
 ## 1. System Tools
 
@@ -56,8 +56,8 @@ This covers: `settings.json`, MCP servers, agents, skills, commands, rules.
 ## 4. Project Setup
 
 ```bash
-git clone <repo-url> blueprint
-cd blueprint
+git clone <repo-url> pareto
+cd pareto
 pnpm install
 
 # Start local Supabase

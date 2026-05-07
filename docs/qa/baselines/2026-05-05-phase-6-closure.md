@@ -1,6 +1,6 @@
 ---
 TITLE: Phase 6 Closure Record (Architecture Overhaul 2026-05)
-AI_CONTEXT: Final phase of the Blueprint architecture overhaul (`~/.claude/plans/planea-como-mejoramos-para-luminous-walrus.md`). Records the perf regression check, the convergence-loop skip rationale, the lifecycle docs sync result, and the cross-project propagation outcome. Read this baseline before reopening any decision recorded in Phase 3 - 5 closure docs or in ADR-0078.
+AI_CONTEXT: Final phase of the Pareto architecture overhaul (`~/.claude/plans/planea-como-mejoramos-para-luminous-walrus.md`). Records the perf regression check, the convergence-loop skip rationale, the lifecycle docs sync result, and the cross-project propagation outcome. Read this baseline before reopening any decision recorded in Phase 3 - 5 closure docs or in ADR-0078.
 DEPENDENCIES:
   - 2026-05-03-perf-baseline.md
   - 2026-05-05-phase-5-closure.md
@@ -148,7 +148,7 @@ no ADR:
   mechanism-vs-config distinction.
 - **ADR-0080:** Two-adapters policy for runtime-split utilities (rate-limit,
   email-html). Documents the maintenance rule that surfaced as SF-A.
-- **ADR-0081:** Hooks carve (pure-RPC in `@blueprint/hooks`, Server-Action
+- **ADR-0081:** Hooks carve (pure-RPC in `@pareto/hooks`, Server-Action
   mutations in `apps/web/lib/hooks/`, web shell may re-export). Mechanism, not
   feature folder, drives placement.
 

@@ -1,1 +1,1 @@
-pnpm --filter @blueprint/web exec lint-staged
+pnpm --filter @pareto/web exec lint-staged

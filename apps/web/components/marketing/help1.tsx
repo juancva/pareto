@@ -11,7 +11,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 interface HelpCategory {
   icon: React.ReactNode;

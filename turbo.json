@@ -20,24 +20,24 @@
     "test": {
       "outputs": []
     },
-    "@blueprint/mobile#test": {
+    "@pareto/mobile#test": {
       "dependsOn": ["^build"],
       "inputs": ["src/**", "__tests__/**", "__mocks__/**", "jest.config.js", "jest.setup.ts", "package.json"],
       "outputs": ["coverage/**"],
       "cache": true
     },
-    "@blueprint/web#test": {
+    "@pareto/web#test": {
       "inputs": ["app/**", "components/**", "lib/**", "tests/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
       "outputs": ["coverage/**"],
       "cache": true
     },
-    "@blueprint/hooks#test": {
+    "@pareto/hooks#test": {
       "dependsOn": ["^build"],
       "inputs": ["src/**", "__tests__/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
       "outputs": ["coverage/**"],
       "cache": true
     },
-    "@blueprint/utils#test": {
+    "@pareto/utils#test": {
       "inputs": ["src/**", "__tests__/**", "vitest.config.ts", "package.json"],
       "outputs": ["coverage/**"],
       "cache": true

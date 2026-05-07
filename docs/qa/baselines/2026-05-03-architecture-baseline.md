@@ -1,6 +1,6 @@
 ---
 TITLE: Architecture Baseline 2026-05-03
-AI_CONTEXT: Phase 1A baseline of Blueprint architecture before the Phase 3 deepening overhaul. Read-only audit using Pocock/Ousterhout vocabulary (module, interface, depth, seam, adapter, leverage, locality). Use to measure Phase 3 progress.
+AI_CONTEXT: Phase 1A baseline of Pareto architecture before the Phase 3 deepening overhaul. Read-only audit using Pocock/Ousterhout vocabulary (module, interface, depth, seam, adapter, leverage, locality). Use to measure Phase 3 progress.
 DEPENDENCIES:
   - agent-os/standards/global/software-fundamentals.md
   - agent-os/standards/global/architecture-vocabulary.md
@@ -14,7 +14,7 @@ DEPENDENCIES:
 TECH: [global, nextjs, supabase, expo, monorepo]
 ---
 
-# Blueprint Architecture Baseline 2026-05-03
+# Pareto Architecture Baseline 2026-05-03
 
 Phase 1A read-only audit. Vocabulary: module / interface / implementation / depth / seam / adapter / leverage / locality (per `architecture-vocabulary.md`). Findings are tagged for Phase 3 categories: **deepen**, **extract**, **merge**, **delete**, **leave-alone**. Severity is independent of category.
 
@@ -22,7 +22,7 @@ Phase 1A read-only audit. Vocabulary: module / interface / implementation / dept
 
 - **5 near-clone realtime hooks** (`packages/hooks/use-realtime-*.ts` + `apps/web/lib/hooks/use-realtime-admin-users.ts`) are the highest-leverage shallow modules in the repo: 30-line side-effect hooks that differ only in a channel name and a query key. **5 callers, 1 pattern.** Top Phase 3 candidate.
 - **Two SSoT for the web Supabase browser client.** `apps/web/lib/supabase/client.ts` and `packages/db/src/client.web.ts` both export `createClient()` over `@supabase/ssr`, with apps/web split roughly 50/50 between them. Real risk: drift in cookie/session config that silently logs users out.
-- **Cross-app hook-package leakage.** `apps/web/lib/hooks/use-admin-users.ts` (web-only) and `packages/hooks/src/use-admin-audit-logs.ts` (universal) are sibling implementations of the same admin-list pattern but live in different layers. Re-using an admin pattern on mobile means rewriting it; this defeats the point of `@blueprint/hooks`.
+- **Cross-app hook-package leakage.** `apps/web/lib/hooks/use-admin-users.ts` (web-only) and `packages/hooks/src/use-admin-audit-logs.ts` (universal) are sibling implementations of the same admin-list pattern but live in different layers. Re-using an admin pattern on mobile means rewriting it; this defeats the point of `@pareto/hooks`.
 - **`auth/` is a flat directory of 9 mostly-shallow modules** (`logout.ts` 11 LOC, `login-reasons.ts` 11 LOC, `redirect-by-role.ts` 28 LOC, `redirect.ts` 29 LOC, `consent-config.ts` 18 LOC). Each has a real reason to exist, but they fragment the auth surface. Candidates for **merge** into `lib/auth/index.ts` with a richer interface.
 - **Healthy deep modules exist.** `withAction()` (auth + revalidate + error mapping), `requireRole()` (cache + redirect + role gate), `proxy.ts` (session refresh + public-route allowlist), `client.native.ts` (SecureStore adapter + singleton + env validation) all hide real complexity behind small interfaces. Phase 3 should preserve these; the goal is to raise the median, not flatten the ceiling.
 
@@ -34,9 +34,9 @@ Phase 1A read-only audit. Vocabulary: module / interface / implementation / dept
 
 #### C1. Two SSoT for web Supabase browser client
 - **Location:** `apps/web/lib/supabase/client.ts` (9 LOC) and `packages/db/src/client.web.ts` (23 LOC).
-- **Problem (vocab):** Two modules with the same interface `createClient(): SupabaseClient`. Both wrap `createBrowserClient` from `@supabase/ssr` with the same env vars. Callers split: `lib/supabase/client.ts` is imported by 16 web files (auth forms, account components, hooks); `@blueprint/db` (web target) is imported by 19 web files (most admin hooks, legal-realtime-watcher) and all mobile files. Net: same module, two seams.
+- **Problem (vocab):** Two modules with the same interface `createClient(): SupabaseClient`. Both wrap `createBrowserClient` from `@supabase/ssr` with the same env vars. Callers split: `lib/supabase/client.ts` is imported by 16 web files (auth forms, account components, hooks); `@pareto/db` (web target) is imported by 19 web files (most admin hooks, legal-realtime-watcher) and all mobile files. Net: same module, two seams.
 - **Impact (now or at scale):** A future change to cookie/session options (e.g., `auth.flowType`, custom cookie domain) lands in only one of the two. Symptom would be intermittent silent logouts on the half of the app that uses the un-updated client. Also forces every reviewer to remember which client a given file uses.
-- **Phase 3 category:** **delete** (`apps/web/lib/supabase/client.ts`) or **merge into** `@blueprint/db`.
+- **Phase 3 category:** **delete** (`apps/web/lib/supabase/client.ts`) or **merge into** `@pareto/db`.
 - **Leverage:** ~35 callers (16 + 19).
 
 #### C2. Edge Function proxy via Server Action (Trigger D)
@@ -67,9 +67,9 @@ Phase 1A read-only audit. Vocabulary: module / interface / implementation / dept
   - `apps/web/lib/hooks/use-app-settings.ts` (77 LOC, web-only)
   - vs `packages/hooks/src/use-admin-audit-logs.ts` (141 LOC, universal)
   - vs `packages/hooks/src/use-profile.ts` (139 LOC, universal)
-- **Problem (vocab):** Two parallel module families with the same interface shape (`useEntity()` returning RPC-backed React Query hook + Realtime subscription). One lives in `packages/hooks`, the other in `apps/web/lib/hooks`. The classifier appears to be "calls a server action?" (web-only) vs "pure RPC?" (universal). But that classifier is leaky: `useUpdateUserRole` and `useDeactivateUser` are pure RPC mutations and could live in `@blueprint/hooks`; only `logAdminAction` (`apps/web/lib/admin/server-actions.ts`) is web-coupled. Same for `useAppSettings`: only `useUpsertAppSetting` (which calls a Server Action) needs to be web-only. The current carve fragments the package boundary.
+- **Problem (vocab):** Two parallel module families with the same interface shape (`useEntity()` returning RPC-backed React Query hook + Realtime subscription). One lives in `packages/hooks`, the other in `apps/web/lib/hooks`. The classifier appears to be "calls a server action?" (web-only) vs "pure RPC?" (universal). But that classifier is leaky: `useUpdateUserRole` and `useDeactivateUser` are pure RPC mutations and could live in `@pareto/hooks`; only `logAdminAction` (`apps/web/lib/admin/server-actions.ts`) is web-coupled. Same for `useAppSettings`: only `useUpsertAppSetting` (which calls a Server Action) needs to be web-only. The current carve fragments the package boundary.
 - **Impact:** Mobile cannot reuse the admin user list/deactivate/role-change UI without rewriting. Forks pay this every time they want admin parity. Standard violation: per `monorepo-conventions.md`, `packages/hooks` should be the SSoT for query hooks; `apps/web/lib/hooks` should hold only web-coupled hooks (Server Actions, `next/navigation`).
-- **Phase 3 category:** **extract** the pure-RPC parts of `use-admin-users.ts` and `use-app-settings.ts` into `@blueprint/hooks`; keep the Server-Action-coupled mutations as thin web-only wrappers.
+- **Phase 3 category:** **extract** the pure-RPC parts of `use-admin-users.ts` and `use-app-settings.ts` into `@pareto/hooks`; keep the Server-Action-coupled mutations as thin web-only wrappers.
 - **Leverage:** 4 callers each.
 
 #### S3. `lib/admin/utils.ts` mixes 3 unrelated badge helpers
@@ -112,7 +112,7 @@ Phase 1A read-only audit. Vocabulary: module / interface / implementation / dept
 - **Locations:** `apps/mobile/src/lib/storage/avatar.native.ts` (referenced from `account.tsx:28`) vs `apps/web/lib/storage/avatars.ts` (73 LOC) + `apps/web/lib/storage/avatars-server.ts` (17 LOC) + `apps/web/lib/storage/file-actions.ts` (231 LOC) + `apps/web/lib/storage/constants.ts` (65 LOC).
 - **Problem (vocab):** The avatar/file upload pipeline is implemented twice: once for web (browser File API + image-compression npm) and once for native (Expo ImagePicker + native upload). The shared concept is "validate, compress, upload, link to entity". Today the only shared module is `constants.ts` (web-only path). The native side reaches into `EXPO_PUBLIC_SUPABASE_URL` directly to construct a public URL (`account.tsx:40`), bypassing any abstraction.
 - **Impact:** Two paths drift; a future change to MIME allowlist or path scheme must be applied twice. The avatar bucket structure (`{userId}/avatar.webp`) is duplicated as a string literal across both files, which is an SSoT violation.
-- **Phase 3 category:** **extract** path scheme + MIME constants to `@blueprint/config/storage` or `packages/db/src/storage.ts`. Leave the platform-specific upload runtimes platform-specific (real seam, two real adapters).
+- **Phase 3 category:** **extract** path scheme + MIME constants to `@pareto/config/storage` or `packages/db/src/storage.ts`. Leave the platform-specific upload runtimes platform-specific (real seam, two real adapters).
 - **Leverage:** Cross-platform: 2 platforms, 4-5 callers per platform.
 
 ### Nice-to-have
@@ -214,12 +214,12 @@ Ranked for Phase 3 input. Leverage = number of distinct call sites that benefit 
 
 | Concern | Evidence | Risk |
 |---------|----------|------|
-| Web app uses 2 SSoT for Supabase browser client | apps/web split between `lib/supabase/client.ts` (16 files) and `@blueprint/db` (19 files) | Critical (C1) |
-| Web-only hooks shadow `@blueprint/hooks` | `apps/web/lib/hooks/use-admin-users.ts` and `use-app-settings.ts` mix pure-RPC + Server-Action mutations | Mobile-parity blocker (S2) |
+| Web app uses 2 SSoT for Supabase browser client | apps/web split between `lib/supabase/client.ts` (16 files) and `@pareto/db` (19 files) | Critical (C1) |
+| Web-only hooks shadow `@pareto/hooks` | `apps/web/lib/hooks/use-admin-users.ts` and `use-app-settings.ts` mix pure-RPC + Server-Action mutations | Mobile-parity blocker (S2) |
 | Mobile reaches into `EXPO_PUBLIC_SUPABASE_URL` directly | `apps/mobile/src/app/(app)/account.tsx:40` constructs avatar URL via env var | Bypasses any future bucket abstraction |
 | Storage path scheme duplicated across web + mobile | `{userId}/avatar.webp` literal in both `lib/storage/avatars.ts` and mobile equivalent | SSoT drift (S7) |
 | Validation helpers stuck on web | `apps/web/lib/validation/string-validation.ts` not in `packages/validators` | Mobile schemas cannot reuse (S6) |
-| `@blueprint/hooks` re-exports `adminKeys`, `CACHE_TIERS` consumed by `apps/web/lib/hooks` | `apps/web/lib/hooks/use-admin-users.ts:7-8` | Not a problem yet, but signals the carve is artificial |
+| `@pareto/hooks` re-exports `adminKeys`, `CACHE_TIERS` consumed by `apps/web/lib/hooks` | `apps/web/lib/hooks/use-admin-users.ts:7-8` | Not a problem yet, but signals the carve is artificial |
 | `packages/db` exports both `createClient` (universal via platform resolution) AND apps/web has `lib/supabase/{server,proxy,service,anon,edge}.ts` | Platform resolution covers browser+native; server variants are app-only by necessity | Acceptable: server clients are Next.js-coupled by design |
 | `lib/marketing/site-config.ts` is read by `lib/supabase/proxy.ts` (edge runtime) | Sets a hidden import-purity invariant | Latent: a future contributor could break the proxy with an innocent edit (N3) |
 
@@ -230,13 +230,13 @@ A non-binding ordering for the deepening work, based on leverage * risk * effort
 1. **Quick wins (low risk, high signal):** Delete `posthog-client.ts` indirection (N5). Delete `lib/supabase/edge.ts` if no caller materializes (C2). Inline pagination cursor helpers (S5). Inline `column-meta.ts` (N6).
 2. **High-leverage merges:** Realtime hook family -> `useRealtimeChannel` (S1). `lib/auth/` small-file merge (S4). `lib/admin/utils.ts` collocation (S3).
 3. **SSoT consolidation:** Pick one web Supabase browser client (C1). Extract storage constants + path scheme to a shared location (S7). Extract validation helpers to `packages/validators` (S6).
-4. **Cross-package re-carve:** Move pure-RPC parts of `apps/web/lib/hooks/` into `@blueprint/hooks` (S2). This unblocks mobile admin parity for forks.
+4. **Cross-package re-carve:** Move pure-RPC parts of `apps/web/lib/hooks/` into `@pareto/hooks` (S2). This unblocks mobile admin parity for forks.
 5. **Two-audience extraction:** Split `marketing/site-config.ts` into proxy-safe routes module + UI-only config (N3).
 
 ## 7. ADR Recommendations
 
-- **New ADR (proposed):** "Hook ownership: pure-RPC hooks live in `@blueprint/hooks`; web-only Server-Action-coupled hooks live in `apps/web/lib/hooks`. Realtime invalidation is ONE deep hook." This formalizes the carve violated by S1+S2.
-- **Update ADR-0059** (`monorepo-structure-lock-contract`): add rule "exactly one Supabase browser client export across the workspace; web app re-exports from `@blueprint/db` rather than maintaining a parallel `lib/supabase/client.ts`." Closes C1 future-proof.
+- **New ADR (proposed):** "Hook ownership: pure-RPC hooks live in `@pareto/hooks`; web-only Server-Action-coupled hooks live in `apps/web/lib/hooks`. Realtime invalidation is ONE deep hook." This formalizes the carve violated by S1+S2.
+- **Update ADR-0059** (`monorepo-structure-lock-contract`): add rule "exactly one Supabase browser client export across the workspace; web app re-exports from `@pareto/db` rather than maintaining a parallel `lib/supabase/client.ts`." Closes C1 future-proof.
 
 ## 8. What Is Done Well (to preserve)
 

@@ -13,7 +13,7 @@ DEPENDENCIES:
 
 ## Context and Problem Statement
 
-Phase 4A evaluated whether to adopt platform auth components (Supabase UI `password-based-auth`, `social-auth`) or shadcn/ui login blocks for Blueprint's auth pages. Blueprint has 4 Supabase client variants (`lib/supabase/client.ts`, `server.ts`, `proxy.ts`, `service.ts`) with specific cookie handling via `proxy.ts`. The auth forms already work correctly with this architecture.
+Phase 4A evaluated whether to adopt platform auth components (Supabase UI `password-based-auth`, `social-auth`) or shadcn/ui login blocks for Pareto's auth pages. Pareto has 4 Supabase client variants (`lib/supabase/client.ts`, `server.ts`, `proxy.ts`, `service.ts`) with specific cookie handling via `proxy.ts`. The auth forms already work correctly with this architecture.
 
 ## Considered Options
 
@@ -25,7 +25,7 @@ Phase 4A evaluated whether to adopt platform auth components (Supabase UI `passw
 
 **Chosen:** Keep custom auth forms with login-02/signup-02 as layout reference.
 
-Supabase UI auth components bundle their own `createBrowserClient` from `@supabase/ssr`, which conflicts with Blueprint's 4-client architecture. Using them would create duplicate Supabase client instantiation, bypass `proxy.ts` session management, and introduce two cookie-handling strategies. shadcn login blocks are markup-only (no logic), so adopting them would mean deleting their content and pasting existing logic back in (net zero value).
+Supabase UI auth components bundle their own `createBrowserClient` from `@supabase/ssr`, which conflicts with Pareto's 4-client architecture. Using them would create duplicate Supabase client instantiation, bypass `proxy.ts` session management, and introduce two cookie-handling strategies. shadcn login blocks are markup-only (no logic), so adopting them would mean deleting their content and pasting existing logic back in (net zero value).
 
 ### Implementation Strategy (layout-first, logic-untouched)
 

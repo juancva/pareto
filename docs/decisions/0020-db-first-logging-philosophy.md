@@ -14,7 +14,7 @@ DEPENDENCIES:
 
 ## Context and Problem Statement
 
-Blueprint ships two independent logging systems: `lib/logging/` (4 Supabase tables via RPCs) and `lib/observability/` (PostHog client+server). Both were built but neither had a clear hierarchy. Developers didn't know when to use one, both, or which takes priority. Additionally, PostHog is a paid SaaS that could become unavailable if plans change, budgets shift, or the provider sunsets features.
+Pareto ships two independent logging systems: `lib/logging/` (4 Supabase tables via RPCs) and `lib/observability/` (PostHog client+server). Both were built but neither had a clear hierarchy. Developers didn't know when to use one, both, or which takes priority. Additionally, PostHog is a paid SaaS that could become unavailable if plans change, budgets shift, or the provider sunsets features.
 
 ## Considered Options
 

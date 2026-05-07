@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui";
 import * as React from "react";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 import { useAsRef } from "@/lib/hooks/use-as-ref";
 import { useLazyRef } from "@/lib/hooks/use-lazy-ref";
 

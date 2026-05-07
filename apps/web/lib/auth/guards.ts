@@ -13,7 +13,7 @@ import type {
   JwtClaims,
   RequireRoleOptions,
   UserProfile,
-} from "@blueprint/types/auth";
+} from "@pareto/types/auth";
 
 /**
  * Verifies the user is authenticated via JWT claims (no DB call).

@@ -148,15 +148,15 @@ frontend:
   number-formatting:
     description: "Comma thousands separator for all user-visible numbers (formatNumber), USD currency (formatCurrency), Intl.NumberFormat en-US"
   expo-app-src-layout:
-    description: "Blueprint mobile uses apps/mobile/src/ as source root. Three configs must align: tsconfig paths @/* -> ./src/*, tailwind content ./src/**/*.{ts,tsx}, metro withNativeWind input ./src/global.css"
+    description: "Pareto mobile uses apps/mobile/src/ as source root. Three configs must align: tsconfig paths @/* -> ./src/*, tailwind content ./src/**/*.{ts,tsx}, metro withNativeWind input ./src/global.css"
   expo-dev-client-vs-go:
-    description: "Dev Client is default for Blueprint mobile (native modules: RevenueCat, secure-store, push). Expo Go only for UI prototyping with zero native deps. Decision matrix, setup steps, CI rule."
+    description: "Dev Client is default for Pareto mobile (native modules: RevenueCat, secure-store, push). Expo Go only for UI prototyping with zero native deps. Decision matrix, setup steps, CI rule."
   expo-router-error-boundaries:
     description: "ErrorBoundary export in each Expo Router layout catches route-segment errors. Mobile equivalent of Next.js error.tsx. Integrates with reportError() wrapper for observability."
   expo-router-patterns:
     description: "Expo Router v4 file-based routing: route groups, auth guard, bottom tabs, deep linking, typed routes, splash screen, programmatic navigation"
   fork-checklist-mobile:
-    description: "Fields to change when forking Blueprint mobile: name, slug, owner, scheme, bundleIdentifier, package, brand color. _fork_checklist convention in app.json extra field."
+    description: "Fields to change when forking Pareto mobile: name, slug, owner, scheme, bundleIdentifier, package, brand color. _fork_checklist convention in app.json extra field."
   ai-design-system-gotchas:
     description: "Common AI-generated UI anti-patterns: token violations, over-abstraction, missing async states, verbose markup. Deferred sections for streaming/chat UI."
   universal-component-pattern:
@@ -319,7 +319,7 @@ integrations:
 
 react-query:
   mobile-query-client:
-    description: "React Query config for React Native: refetchOnWindowFocus must be false, focusManager via AppState, onlineManager via NetInfo, longer stale times for battery. CACHE_TIERS from @blueprint/hooks."
+    description: "React Query config for React Native: refetchOnWindowFocus must be false, focusManager via AppState, onlineManager via NetInfo, longer stale times for battery. CACHE_TIERS from @pareto/hooks."
   mutation-validation:
     description: "Validate mutation inputs with Zod at system boundary — 80/20 rule for validation"
   optimistic-updates:

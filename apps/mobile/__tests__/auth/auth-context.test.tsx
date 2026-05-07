@@ -23,7 +23,7 @@ import { render, act, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { AppState, type AppStateStatus } from "react-native";
 
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 
 const supabase = (createClient as jest.Mock)();

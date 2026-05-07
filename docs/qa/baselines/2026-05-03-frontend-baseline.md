@@ -1,5 +1,5 @@
 ---
-TITLE: Frontend Baseline Audit — Blueprint Monorepo
+TITLE: Frontend Baseline Audit — Pareto Monorepo
 PHASE: 1A — Architecture Overhaul
 DATE: 2026-05-03
 AUDITOR: frontend-reviewer agent (claude-sonnet-4-6)
@@ -12,7 +12,7 @@ STATUS: COMPLETE
 
 ## Executive Summary
 
-Blueprint is in strong frontend shape overall. The design system foundation is solid: Tailwind v4 container fix present, OKLCH semantic tokens in perfect 3-file sync (globals.css + tokens.ts + mobile tailwind.config.ts), marketing layout rhythm compliant, skip link and lang="en" present, focus-visible rings on all interactive elements, and ARIA patterns correct throughout web. No critical accessibility failures on web.
+Pareto is in strong frontend shape overall. The design system foundation is solid: Tailwind v4 container fix present, OKLCH semantic tokens in perfect 3-file sync (globals.css + tokens.ts + mobile tailwind.config.ts), marketing layout rhythm compliant, skip link and lang="en" present, focus-visible rings on all interactive elements, and ARIA patterns correct throughout web. No critical accessibility failures on web.
 
 The two actionable issues are: (1) a systemic touch-target shortfall in the mobile button primitive (40dp default vs. 44dp minimum), which cascades to every default-size button in the Expo app, and (2) hardcoded hex color defaults in one marketing SVG animation component. Both are isolated and fixable in a single pass.
 

@@ -1,5 +1,5 @@
 ---
-TITLE: Hooks Carve (Pure-RPC in @blueprint/hooks, Server-Action Mutations in apps/web/lib/hooks)
+TITLE: Hooks Carve (Pure-RPC in @pareto/hooks, Server-Action Mutations in apps/web/lib/hooks)
 AI_CONTEXT: Records Phase 3 S2 carve. Pure-RPC query hooks (and their realtime companions) live in `packages/hooks/` for cross-platform reuse (web + mobile). Web-only mutation wrappers that call Server Actions stay in `apps/web/lib/hooks/`. Future contributors must place new hooks based on this rule, not by feature folder.
 DEPENDENCIES:
   - packages/hooks/src/use-app-settings.ts
@@ -35,18 +35,18 @@ Two-layer carve based on what the hook calls:
 |---------------|-------------|------------------------|
 | Pure RPC (`supabase.rpc(...)` directly) | `packages/hooks/` | YES |
 | Server Action (`withAction(...)`, `'use server'`) | `apps/web/lib/hooks/` | NO (Next.js-only) |
-| Realtime broadcast / `postgres_changes` | `packages/hooks/` | YES (uses `createClient()` from `@blueprint/db` which platform-resolves) |
+| Realtime broadcast / `postgres_changes` | `packages/hooks/` | YES (uses `createClient()` from `@pareto/db` which platform-resolves) |
 
 Web pages import either layer freely. Mobile screens import only from `packages/hooks/`. Mutations on mobile go through Edge Functions (`supabase.functions.invoke`), not Server Actions; mobile-side mutation hooks live in `packages/hooks/` with that mechanism, never in `apps/web/lib/hooks/`.
 
-A third "web shell" thin layer is permitted: `apps/web/lib/hooks/use-app-settings.ts` may re-export from `@blueprint/hooks/use-app-settings` so existing web call sites do not break. This is a single re-export line, not duplicated logic.
+A third "web shell" thin layer is permitted: `apps/web/lib/hooks/use-app-settings.ts` may re-export from `@pareto/hooks/use-app-settings` so existing web call sites do not break. This is a single re-export line, not duplicated logic.
 
 ## Consequences
 
 **Positive:**
 - Cross-platform reuse is the default for query hooks. A new entity needs one query hook in `packages/hooks/` plus optional web mutation in `apps/web/lib/hooks/`.
 - The folder placement rule is mechanical (look at what the hook calls), so AI tools and humans put new files in the right place without thinking.
-- The realtime hooks (Phase 3 S1, `useRealtimeChannel`) live in `packages/hooks/` precisely because the `createClient()` from `@blueprint/db` handles the platform split.
+- The realtime hooks (Phase 3 S1, `useRealtimeChannel`) live in `packages/hooks/` precisely because the `createClient()` from `@pareto/db` handles the platform split.
 
 **Negative / accepted:**
 - Some duplication between the web shell `useAppSettings` (re-export) and the package `useAppSettings` (actual). Acceptable: it is a one-line re-export, not duplicated logic. Phase 6A flagged a minor shape duplication (`AdminUsersResponse` interface) which is a follow-up cleanup, not a structural problem.

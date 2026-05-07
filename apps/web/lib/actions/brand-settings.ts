@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod/v4";
-import type { Database } from "@blueprint/types";
+import type { Database } from "@pareto/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 

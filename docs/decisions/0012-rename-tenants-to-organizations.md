@@ -14,7 +14,7 @@ DEPENDENCIES:
 
 ## Context and Problem Statement
 
-Blueprint's core tables used "tenants" for the multi-tenant table. "Tenant" is infrastructure jargon (database/backend term) that rarely appears in user-facing UIs or modern SaaS APIs. Industry leaders in 2026 (Clerk, WorkOS, Auth0, Stripe) all use "organizations" for the same concept.
+Pareto's core tables used "tenants" for the multi-tenant table. "Tenant" is infrastructure jargon (database/backend term) that rarely appears in user-facing UIs or modern SaaS APIs. Industry leaders in 2026 (Clerk, WorkOS, Auth0, Stripe) all use "organizations" for the same concept.
 
 A boilerplate should use terminology that forked projects can expose directly in the UI without renaming, and that aligns with the SDKs teams are most likely to integrate.
 

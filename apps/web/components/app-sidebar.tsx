@@ -19,7 +19,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NavUser, type NavUserProps } from "@/components/nav-user";
-import type { AppRole } from "@blueprint/types/auth";
+import type { AppRole } from "@pareto/types/auth";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 

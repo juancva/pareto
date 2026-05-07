@@ -55,7 +55,7 @@ On 2026-04-06, the login page broke after `getPublicAppSettings()` called `creat
 2. server with cookies (`@/lib/supabase/server`)
 3. proxy (`@/lib/supabase/proxy`)
 4. service-role (`@/lib/supabase/service`)
-5. mobile (`@blueprint/db`)
+5. mobile (`@pareto/db`)
 6. anon server (cache-safe) (`@/lib/supabase/anon`)
 
 ## Enforcement behavior

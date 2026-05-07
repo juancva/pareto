@@ -4,7 +4,7 @@ import type { Content, Editor } from "@tiptap/react";
 import type { UseMinimalTiptapEditorProps } from "./hooks/use-minimal-tiptap";
 import { EditorContent, EditorContext } from "@tiptap/react";
 import { Separator } from "@/components/ui/separator";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 import { SectionOne } from "./components/section/one";
 import { SectionTwo } from "./components/section/two";
 import { SectionThree } from "./components/section/three";

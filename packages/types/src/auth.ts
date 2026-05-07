@@ -34,7 +34,6 @@ export interface UserProfile {
   timezone: string | null;
   app_role: AppRole;
   is_active: boolean;
-  onboarding_completed_at: string | null;
   deactivated_at: string | null;
   created_at: string;
   updated_at: string;

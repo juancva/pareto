@@ -1,13 +1,13 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@blueprint/db";
-import { toAppError, FALLBACK_MESSAGE } from "@blueprint/db/errors";
+import { createClient } from "@pareto/db";
+import { toAppError, FALLBACK_MESSAGE } from "@pareto/db/errors";
 
 import { profileKeys } from "./query-keys/profile";
 import { CACHE_TIERS } from "./query-config";
 import { useRealtimeProfile } from "./use-realtime-profile";
-import type { AppRole, OrgRole, UserProfile as ProfileRaw } from "@blueprint/types/auth";
+import type { AppRole, OrgRole, UserProfile as ProfileRaw } from "@pareto/types/auth";
 
 /** CamelCase DTO for UI consumption. Equivalent to ProfileDetail tier (see lib/types/dto-tiers.ts). */
 interface Profile {
@@ -21,7 +21,6 @@ interface Profile {
   timezone: string | null;
   appRole: AppRole;
   isActive: boolean;
-  onboardingCompletedAt: string | null;
   deactivatedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -51,7 +50,6 @@ function toProfile(raw: ProfileRaw): Profile {
     timezone: raw.timezone,
     appRole: raw.app_role,
     isActive: raw.is_active,
-    onboardingCompletedAt: raw.onboarding_completed_at,
     deactivatedAt: raw.deactivated_at,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
@@ -71,7 +69,7 @@ function useProfile() {
       if (error) throw toAppError(error);
       if (!data) return null;
       if (!isProfileRaw(data)) {
-        console.error("[blueprint/hooks] Unexpected profile shape from get_my_profile RPC", { data });
+        console.error("[pareto/hooks] Unexpected profile shape from get_my_profile RPC", { data });
         throw new Error(FALLBACK_MESSAGE);
       }
       return toProfile(data);
@@ -131,7 +129,7 @@ function useUpdateOrganizationName() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
     },
-    onError: (err) => console.error("[blueprint/hooks] useUpdateProfile mutation error", err),
+    onError: (err) => console.error("[pareto/hooks] useUpdateProfile mutation error", err),
   });
 }
 

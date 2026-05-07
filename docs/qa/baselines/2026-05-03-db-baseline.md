@@ -10,7 +10,7 @@
 
 ## Executive summary
 
-Blueprint's DB layer is in strong shape for a forkable boilerplate at the Staff Engineer floor. The schema, indexes, RLS, and RPC patterns reflect deliberate, recent hardening (Wave 3 security, Wave 3D search_path sweep, Wave 3F authenticated revoke). Anti-patterns the standards target most aggressively (`uuid::text ILIKE` in OR clauses, multi-table ILIKE OR via JOIN, missing GIN indexes for accent-insensitive search) are absent in current code: `get_admin_audit_logs` and `get_admin_users` already use the canonical UNION-split + immutable_unaccent + UUID-exact patterns documented in `database/query-anti-patterns`.
+Pareto's DB layer is in strong shape for a forkable boilerplate at the Staff Engineer floor. The schema, indexes, RLS, and RPC patterns reflect deliberate, recent hardening (Wave 3 security, Wave 3D search_path sweep, Wave 3F authenticated revoke). Anti-patterns the standards target most aggressively (`uuid::text ILIKE` in OR clauses, multi-table ILIKE OR via JOIN, missing GIN indexes for accent-insensitive search) are absent in current code: `get_admin_audit_logs` and `get_admin_users` already use the canonical UNION-split + immutable_unaccent + UUID-exact patterns documented in `database/query-anti-patterns`.
 
 Headline numbers:
 
@@ -84,7 +84,7 @@ None.
 **P2-2. `notifications.id` is bigint identity, not uuid (template inconsistency)**
 
 - File: `supabase/migrations/20260412172855_legal_pages_default_content.sql:2760`.
-- Standard: `database/primary-key-strategy` (Blueprint convention is uuid for user-data tables; bigint reserved for high-volume internal logs `system_logs`, `email_logs`).
+- Standard: `database/primary-key-strategy` (Pareto convention is uuid for user-data tables; bigint reserved for high-volume internal logs `system_logs`, `email_logs`).
 - Evidence: notifications is user-facing (mark_notification_read takes `bigint` IDs the client must remember), but it shares the bigint identity strategy with append-only logs. The COMMENT on `system_logs.id` justifies bigint as "append-only internal log, never exposed via API". Notifications IS exposed via API (the `mark_notification_read(p_notification_id bigint)` RPC).
 - Why this is P2 not P1: the bigint contract is already wired through the hook (`packages/hooks/src/use-notifications.ts:194`) and would be expensive to migrate. But the inconsistency makes the template less didactic: a forker copying notifications as a model for, say, "comments" or "messages" inherits a bigint where the project convention says uuid.
 - Fix: document the choice in `notifications` table COMMENT (e.g., "bigint chosen for ordered per-user feed; new mutable user-data tables should use uuid"), or migrate to uuid in a future major squash. Not urgent.
@@ -115,7 +115,7 @@ None.
   notifications.updated_by     -> NO INDEX
   ```
 - Why this is P2 not P1: all these `*_by` columns reference `auth.users`, which is small (typically thousands, not millions). The performance impact only matters on `DELETE FROM auth.users WHERE id = ...` (which runs the FK check across every audit table). On a forkable template, the user table starts empty.
-- Fix: add btree indexes on each `*_by` column, OR document the trade-off (audit columns deliberately unindexed because they are write-only outside cascade deletes). For Blueprint, recommend indexing because forkers will not know to add them later.
+- Fix: add btree indexes on each `*_by` column, OR document the trade-off (audit columns deliberately unindexed because they are write-only outside cascade deletes). For Pareto, recommend indexing because forkers will not know to add them later.
 
 **P2-4. `legal_pages` write paths bypass `set_updated_at` trigger but still update `updated_at` correctly**
 
@@ -282,4 +282,4 @@ No destructive operations (`DROP TABLE`, `DROP COLUMN`, `TRUNCATE`, `ALTER COLUM
 
 P1-1 (envelope drift) and P1-2 (search_path completeness) should land before the next milestone squash to keep the boilerplate's contract uniform across forks. P1-3 (audit-user triggers on notifications/user_files) is defense-in-depth and can ride along. P2 items are polish for the Staff-grade Pareto bar and not urgent for fork-readiness.
 
-The DB layer is one of Blueprint's strongest fork assets. The recent Wave 3 hardening sweeps (search_path, anon revoke, authenticated revoke, RLS FORCE) reflect deliberate, evidence-based work. No anti-patterns from `query-anti-patterns` are present in current code.
+The DB layer is one of Pareto's strongest fork assets. The recent Wave 3 hardening sweeps (search_path, anon revoke, authenticated revoke, RLS FORCE) reflect deliberate, evidence-based work. No anti-patterns from `query-anti-patterns` are present in current code.

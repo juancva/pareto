@@ -3,10 +3,10 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "@/components/ui/sonner";
-import { createClient } from "@blueprint/db";
-import { handleAuthError } from "@blueprint/db/errors";
+import { createClient } from "@pareto/db";
+import { handleAuthError } from "@pareto/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
-import { updatePasswordSchema, type UpdatePasswordValues } from "@blueprint/validators";
+import { updatePasswordSchema, type UpdatePasswordValues } from "@pareto/validators";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";

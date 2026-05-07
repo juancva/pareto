@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@blueprint/db";
-import { toAppError } from "@blueprint/db/errors";
+import { createClient } from "@pareto/db";
+import { toAppError } from "@pareto/db/errors";
 
 import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
@@ -140,6 +140,6 @@ export function useAdminAuditLogs(params: AuditLogParams) {
     },
     staleTime: CACHE_TIERS.STABLE,
     placeholderData: (prev: AuditLogsResponse | undefined) => prev,
-    meta: { errorHandler: (err: unknown) => console.error("[blueprint/hooks] query error", err) },
+    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }

@@ -16,7 +16,7 @@ export default function FeaturesPage() {
       <FeatureShowcase />
       <FeatureCompare />
       <CtaSection
-        heading="Fork Blueprint and ship your idea"
+        heading="Fork Pareto and ship your idea"
         description="A production-ready Next.js + Supabase boilerplate. Fork it, customize it, and launch your next project without starting from scratch."
       />
     </>

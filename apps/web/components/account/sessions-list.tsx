@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "@/components/ui/sonner";
-import { createClient } from "@blueprint/db";
-import { handleAuthError } from "@blueprint/db/errors";
+import { createClient } from "@pareto/db";
+import { handleAuthError } from "@pareto/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

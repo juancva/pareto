@@ -13,9 +13,9 @@ TECH: [nextjs, supabase]
 
 Accepted (2026-03-30)
 
-## Operational notes (Blueprint)
+## Operational notes (Pareto)
 
-Footer copy, hidden rows-per-page, and fixed page size for admin tables are documented in **`docs/architecture/patterns/admin-table-pagination.md`** (search **`BLUEPRINT_PAGINATION_RANGE_COPY`**, **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**).
+Footer copy, hidden rows-per-page, and fixed page size for admin tables are documented in **`docs/architecture/patterns/admin-table-pagination.md`** (search **`PARETO_PAGINATION_RANGE_COPY`**, **`PARETO_ADMIN_ROWS_PER_PAGE_UI`**).
 
 ## Context
 
@@ -52,7 +52,7 @@ Use **two pagination components** based on the data characteristics:
 
 - Rows-per-page selector (10, 20, 30, 50) when **`SHOW_ADMIN_ROWS_PER_PAGE_SELECT`** is true; visible from `lg` when shown
 - "Page X of Y" indicator **always** (including "Page 1 of 1") for the same control cluster on every page count and alignment with common table pagination anatomy (Carbon-style: items per page, range, current page, navigation)
-- Compact total label: `No results` / `1 result` / `{n} results` (full **Showing …** strings behind `BLUEPRINT_PAGINATION_RANGE_COPY` flags in code)
+- Compact total label: `No results` / `1 result` / `{n} results` (full **Showing …** strings behind `PARETO_PAGINATION_RANGE_COPY` flags in code)
 - Previous/Next navigation
 - Footer typography: summary / counts use semantic **muted** text; “Rows per page” and “Page X of Y” use **foreground** + **medium** weight (see `agent-os/standards/frontend/admin-ui-patterns.md`, “Pagination color and typography”)
 

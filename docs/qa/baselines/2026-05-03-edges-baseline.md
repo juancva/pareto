@@ -1,6 +1,6 @@
 # Edge Cases Baseline (2026-05-03)
 
-Read-only audit of Blueprint at HEAD on `dev`. Scope: web auth + actions + supabase clients + RQ hooks + proxy.ts; mobile auth + push; supabase Edge Functions; recent migrations. Standards applied: error-taxonomy, error-sanitization, async-ui-states, error-boundary-strategy, form-handler-guard, memory-leak-prevention, useEffect-discipline, realtime-cleanup, rls-silent-failures, auth-listener-sync-only, observability-environment.
+Read-only audit of Pareto at HEAD on `dev`. Scope: web auth + actions + supabase clients + RQ hooks + proxy.ts; mobile auth + push; supabase Edge Functions; recent migrations. Standards applied: error-taxonomy, error-sanitization, async-ui-states, error-boundary-strategy, form-handler-guard, memory-leak-prevention, useEffect-discipline, realtime-cleanup, rls-silent-failures, auth-listener-sync-only, observability-environment.
 
 This is **Phase 1A baseline**: catalog of edge cases that survive in production, not a remediation plan. Findings are sorted by severity, then by likelihood. Read-only: no fixes applied.
 
@@ -8,7 +8,7 @@ This is **Phase 1A baseline**: catalog of edge cases that survive in production,
 
 ## Executive Summary
 
-Blueprint shows **above-average robustness for a forkable template**: optimistic concurrency on legal pages, constant-time service-role compare on `send-push`, AbortController + Promise.allSettled on Expo fetch, retry+throttle on push registration, defensive Supabase error parsing in `with-action.ts`, and explicit "do not delete `useEffect` cleanup" race guards in profile/notifications realtime hooks. The base is **not a beginner template**; reviewers should look for second-order edges, not the obvious ones.
+Pareto shows **above-average robustness for a forkable template**: optimistic concurrency on legal pages, constant-time service-role compare on `send-push`, AbortController + Promise.allSettled on Expo fetch, retry+throttle on push registration, defensive Supabase error parsing in `with-action.ts`, and explicit "do not delete `useEffect` cleanup" race guards in profile/notifications realtime hooks. The base is **not a beginner template**; reviewers should look for second-order edges, not the obvious ones.
 
 The findings below cluster around four themes:
 

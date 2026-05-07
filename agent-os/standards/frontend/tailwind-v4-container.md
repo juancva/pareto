@@ -75,4 +75,4 @@ return (
 
 ## Origin
 
-2026-04-06 Blueprint landing page incident: navbar wordmark and hero glued to viewport left edge across multiple `/visual-qa` and `/frontend-review` runs. See feedback memory `feedback-validate-visual-changes-before-claiming-done` and `feedback-visual-qa-must-read-screenshots`.
+2026-04-06 Pareto landing page incident: navbar wordmark and hero glued to viewport left edge across multiple `/visual-qa` and `/frontend-review` runs. See feedback memory `feedback-validate-visual-changes-before-claiming-done` and `feedback-visual-qa-must-read-screenshots`.

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 
 interface UseRealtimeChannelOptions {
   /** Supabase Realtime channel name. Must be unique per stream (e.g. `app-settings-updates`). */

@@ -1,9 +1,9 @@
 /**
- * Unit tests for useUpsertLegalPage from @blueprint/hooks.
+ * Unit tests for useUpsertLegalPage from @pareto/hooks.
  * P1 — legal page upsert is on the admin write path; concurrency check is
  * the contract that protects against silent overwrites between admins (C5).
  *
- * @blueprint/db and @blueprint/db/errors are mocked; no real Supabase needed.
+ * @pareto/db and @pareto/db/errors are mocked; no real Supabase needed.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -16,11 +16,11 @@ const { mockRpc, mockToAppError } = vi.hoisted(() => ({
   mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
-vi.mock("@blueprint/db", () => ({
+vi.mock("@pareto/db", () => ({
   createClient: vi.fn(() => ({ rpc: mockRpc })),
 }));
 
-vi.mock("@blueprint/db/errors", () => ({
+vi.mock("@pareto/db/errors", () => ({
   toAppError: mockToAppError,
   FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));

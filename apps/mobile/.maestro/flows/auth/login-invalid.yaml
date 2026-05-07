@@ -1,5 +1,5 @@
 # Login with invalid credentials shows friendly error.
-appId: com.blueprint.mobile
+appId: com.pareto.mobile
 ---
 - launchApp
 - assertVisible: "Welcome back"

@@ -82,9 +82,9 @@ const BrandLogo = ({ className }: { className?: string }) => (
 Decorative logos: add `aria-hidden` to the SVG element.  
 Meaningful icons: add `aria-label` to the parent `<Link>` or button, not the SVG itself.
 
-## Code paths (Blueprint)
+## Code paths (Pareto)
 
-- Inline component: `components/blueprint-logo.tsx`
+- Inline component: `components/pareto-logo.tsx`
 - Usages: `components/marketing/navbar2.tsx`, `components/marketing/footer7.tsx`, `components/auth-split-layout.tsx`
 
 ---

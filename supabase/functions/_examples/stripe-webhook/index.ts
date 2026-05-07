@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
   // 4. Idempotency claim via RPC (atomic INSERT ... ON CONFLICT DO NOTHING).
   //    Returns true if this call recorded the event (process it), false if
   //    another invocation already claimed it (skip, return 200 to stop retries).
-  //    Using an RPC instead of .from().insert() keeps Blueprint's RPC-first rule
+  //    Using an RPC instead of .from().insert() keeps Pareto's RPC-first rule
   //    (.claude/rules/supabase.md) and guarantees atomicity under concurrent retries.
   const { data: isNew, error: claimError } = await supabase.rpc(
     'check_and_record_webhook_event',

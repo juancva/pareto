@@ -33,9 +33,9 @@ Error boundaries prevent one broken component from crashing the entire page.
 </ErrorBoundary>
 ```
 
-## Blueprint Pattern
+## Pareto Pattern
 
-In Next.js App Router, route-level boundaries use `error.tsx` files (default export, `"use client"`). Blueprint provides:
+In Next.js App Router, route-level boundaries use `error.tsx` files (default export, `"use client"`). Pareto provides:
 
 - **`ErrorState`** (`components/error-state.tsx`): reusable Alert-based error display with title, description, and optional retry button. Pure presentational.
 - **`useReportBoundaryError(error)`** (`lib/hooks/use-report-boundary-error.ts`): reports errors to observability. Use in every `error.tsx` file to avoid duplicating the `useEffect` + `reportError` pattern.

@@ -4,7 +4,7 @@ import { ChangelogSection } from "@/components/marketing";
 
 export const metadata: Metadata = {
   title: "Changelog",
-  description: "Release notes for Blueprint. See what shipped in each version.",
+  description: "Release notes for Pareto. See what shipped in each version.",
   robots: { index: false, follow: false },
 };
 

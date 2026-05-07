@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { HeroMain } from "@/components/marketing";
 
-const TITLE = "Blueprint: ship your SaaS faster";
+const TITLE = "Pareto: ship your SaaS faster";
 const DESCRIPTION =
   "Pareto boilerplate for Next.js + Supabase apps. Auth, admin, payments, and the 20% of scaffolding that covers 80% of what you need.";
 

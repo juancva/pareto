@@ -211,7 +211,7 @@ phases:
         started_at: "2026-04-08T00:00:00Z"
         completed_at: "2026-04-08T00:00:00Z"
         commit: null
-        notes: "SDK 55 (latest stable, upgraded from planned SDK 53). create-expo-app + Blueprint adaptations: @blueprint/mobile name, auth/app route groups, placeholders for fork checklist."
+        notes: "SDK 55 (latest stable, upgraded from planned SDK 53). create-expo-app + Pareto adaptations: @pareto/mobile name, auth/app route groups, placeholders for fork checklist."
       "3B":
         title: "Metro monorepo config"
         agent: "main-thread"
@@ -220,7 +220,7 @@ phases:
         started_at: "2026-04-08T00:00:00Z"
         completed_at: "2026-04-08T00:00:00Z"
         commit: null
-        notes: "unstable_enablePackageExports=true for @blueprint/db platform split. watchFolders + nodeModulesPaths for monorepo. withNativeWind wrapper."
+        notes: "unstable_enablePackageExports=true for @pareto/db platform split. watchFolders + nodeModulesPaths for monorepo. withNativeWind wrapper."
       "3C":
         title: "NativeWind v4 setup with shared tokens"
         agent: "main-thread"
@@ -229,7 +229,7 @@ phases:
         started_at: "2026-04-08T00:00:00Z"
         completed_at: "2026-04-08T00:00:00Z"
         commit: null
-        notes: "NativeWind v4 + Tailwind CSS v3 (NativeWind requires TW3, not TW4). Babel preset with jsxImportSource. Tokens imported from @blueprint/config. nativewind-env.d.ts for className types."
+        notes: "NativeWind v4 + Tailwind CSS v3 (NativeWind requires TW3, not TW4). Babel preset with jsxImportSource. Tokens imported from @pareto/config. nativewind-env.d.ts for className types."
       "3D":
         title: "Supabase auth on mobile (expo-secure-store)"
         agent: "main-thread"
@@ -256,7 +256,7 @@ phases:
         started_at: "2026-04-08T00:00:00Z"
         completed_at: "2026-04-08T00:00:00Z"
         commit: null
-        notes: "Template-only: eas.json with 3 profiles (dev/preview/production). No real Expo account. app.json owner=blueprint-owner as placeholder."
+        notes: "Template-only: eas.json with 3 profiles (dev/preview/production). No real Expo account. app.json owner=pareto-owner as placeholder."
       "3G":
         title: "Mobile dev workflow documentation"
         agent: "main-thread"

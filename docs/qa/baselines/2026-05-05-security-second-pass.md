@@ -115,7 +115,7 @@ Verdict: both P0s closed correctly. Defense in depth (REVOKE + role gate) means 
 
 - Verified `grep "cookies\|next/headers" packages/hooks/src/`: zero matches. No SSR boundary violations.
 - All hooks declare `"use client"`. Universal: web + mobile both consume.
-- `createClient` imported from `@blueprint/db`, which platform-resolves to `client.web.ts` (browser) or `client.native.ts` (mobile). Both clients are anon-key only; service role never reaches the hook layer.
+- `createClient` imported from `@pareto/db`, which platform-resolves to `client.web.ts` (browser) or `client.native.ts` (mobile). Both clients are anon-key only; service role never reaches the hook layer.
 
 **Test files (Phase 4):**
 

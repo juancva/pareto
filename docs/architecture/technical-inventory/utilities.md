@@ -99,7 +99,7 @@ Reusable Zod schema helpers for common string validation patterns. Import into f
 
 ## Shared Validators Package (`packages/validators/src/`)
 
-Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mobile/`). Consumed via `@blueprint/validators` workspace import.
+Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mobile/`). Consumed via `@pareto/validators` workspace import.
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
@@ -201,7 +201,7 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 
 ## File Management Server Actions
 
-All three actions delegate `user_files` mutations to SECURITY DEFINER RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`). RPC layer handles ownership enforcement and idempotency; audit logging stays in the server action layer via `logAudit()` (canonical Blueprint pattern). See `docs/architecture/technical-inventory/db-functions.md` (user_files domain section) for RPC specs.
+All three actions delegate `user_files` mutations to SECURITY DEFINER RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`). RPC layer handles ownership enforcement and idempotency; audit logging stays in the server action layer via `logAudit()` (canonical Pareto pattern). See `docs/architecture/technical-inventory/db-functions.md` (user_files domain section) for RPC specs.
 
 | Function                                           | File                          | Description                                                                                                                                                                                                                                                                                                                                  |
 | -------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

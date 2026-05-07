@@ -1,4 +1,4 @@
-import { useProfile } from "@blueprint/hooks";
+import { useProfile } from "@pareto/hooks";
 import { Stack, useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import { ActivityIndicator, View } from "react-native";

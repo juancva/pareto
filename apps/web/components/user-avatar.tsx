@@ -1,7 +1,7 @@
 "use client";
 
-import { cn } from "@blueprint/utils";
-import { getInitials } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
+import { getInitials } from "@pareto/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const SIZE_CLASSES = {

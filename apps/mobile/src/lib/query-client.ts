@@ -1,7 +1,7 @@
 /**
- * TanStack Query client for Blueprint mobile.
+ * TanStack Query client for Pareto mobile.
  *
- * Uses CACHE_TIERS from @blueprint/hooks for consistent cache behavior across platforms.
+ * Uses CACHE_TIERS from @pareto/hooks for consistent cache behavior across platforms.
  *
  * Bridges (focusManager + onlineManager) are wired via `setupQueryClientBridges()`,
  * which MUST be called once from the root layout inside a `useEffect`. This avoids
@@ -29,10 +29,10 @@ import {
   persistQueryClient,
   type Persister,
 } from "@tanstack/react-query-persist-client";
-import { CACHE_TIERS } from "@blueprint/hooks";
+import { CACHE_TIERS } from "@pareto/hooks";
 import { AppState, type AppStateStatus } from "react-native";
 
-const CACHE_KEY = "blueprint-query-cache";
+const CACHE_KEY = "pareto-query-cache";
 /** 24 hours; older entries are considered stale and discarded on restore. */
 const MAX_CACHE_AGE_MS = 1000 * 60 * 60 * 24;
 

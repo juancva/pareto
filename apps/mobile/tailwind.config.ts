@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 /**
- * NativeWind v4 Tailwind config for Blueprint mobile.
+ * NativeWind v4 Tailwind config for Pareto mobile.
  *
  * Colors reference CSS custom properties defined in `src/global.css` (both
  * `:root` light and `@media (prefers-color-scheme: dark)` dark blocks).

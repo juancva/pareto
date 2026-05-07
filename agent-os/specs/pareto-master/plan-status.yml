@@ -1,6 +1,6 @@
-plan: blueprint-master
+plan: pareto-master
 schema_version: 2
-plan_file: agent-os/specs/blueprint-master/plan.md
+plan_file: agent-os/specs/pareto-master/plan.md
 version: 7
 created_at: "2026-03-14"
 updated_at: "2026-04-05"
@@ -966,7 +966,7 @@ phases:
         status: completed
         agent: universal-builder
         depends_on: ["20B", "20C"]
-        description: "TanStack Query hooks en packages/hooks con CACHE_TIERS SSoT. query-client mobile importa desde @blueprint/hooks."
+        description: "TanStack Query hooks en packages/hooks con CACHE_TIERS SSoT. query-client mobile importa desde @pareto/hooks."
       "20E":
         title: "Mobile Auth Screens"
         status: completed
@@ -985,7 +985,7 @@ phases:
         completed_at: "2026-04-08"
         agent: mobile-builder
         commit: "d1e7219"
-        description: "login, sign-up, forgot-password, update-password screens with @blueprint/validators, friendlyAuthError, form components, observability shim."
+        description: "login, sign-up, forgot-password, update-password screens with @pareto/validators, friendlyAuthError, form components, observability shim."
       "5B-auth":
         title: "Wave 3 Phase 5B: OAuth PKCE (Apple + GitHub)"
         status: completed
@@ -999,7 +999,7 @@ phases:
         completed_at: "2026-04-08"
         agent: mobile-builder
         commit: "f4ded70"
-        description: "Account screen with @blueprint/hooks, FormData upload (Hermes workaround), stable filename with upsert, avatarVersion cache-bump."
+        description: "Account screen with @pareto/hooks, FormData upload (Hermes workaround), stable filename with upsert, avatarVersion cache-bump."
       "5D-auth":
         title: "Wave 3 Phase 5D: Docs sync + Maestro E2E flows"
         status: completed
@@ -1161,7 +1161,7 @@ phases:
         status: completed
         agent: ui-builder
         description: "Secciones pre-construidas: hero, pricing, features, CTA, testimonials, FAQ."
-        note: "Shipped 2026-04-06. 5 marketing routes with real Blueprint content (features, pricing, docs, changelog, support). 12 shadcnblocks Tier 1 blocks. Remaining: testimonials, gallery, team."
+        note: "Shipped 2026-04-06. 5 marketing routes with real Pareto content (features, pricing, docs, changelog, support). 12 shadcnblocks Tier 1 blocks. Remaining: testimonials, gallery, team."
       "6D-2":
         title: "Dashboard Widgets"
         status: not-started

@@ -12,7 +12,7 @@ DEPENDENCIES: []
 
 ## Context and Problem Statement
 
-Blueprint's data layer is protected by Supabase RLS policies. However, server actions and the edge function invoker had no explicit auth check before calling RPCs. An unauthenticated call would fail at the RLS layer with an opaque Postgres error rather than a clear 401, and still incur the round-trip cost of an RPC invocation.
+Pareto's data layer is protected by Supabase RLS policies. However, server actions and the edge function invoker had no explicit auth check before calling RPCs. An unauthenticated call would fail at the RLS layer with an opaque Postgres error rather than a clear 401, and still incur the round-trip cost of an RPC invocation.
 
 ## Considered Options
 
@@ -36,5 +36,5 @@ Blueprint's data layer is protected by Supabase RLS policies. However, server ac
 - Unauthenticated calls get a clear `"Authentication required"` error before any RPC is invoked.
 - No wasted RPC round-trips for unauthenticated requests.
 - RLS policies remain the authoritative data-layer enforcement — the guard does not replace them.
-- Forkers of Blueprint get consistent, readable error messages in all server actions out of the box.
+- Forkers of Pareto get consistent, readable error messages in all server actions out of the box.
 - New server actions and edge invokers must follow the same pattern (check `getUser()` first, return typed error if absent).

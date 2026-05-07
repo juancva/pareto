@@ -12,7 +12,7 @@ DEPENDENCIES: []
 
 ## Context and Problem Statement
 
-Blueprint is a boilerplate meant to be forked for new projects. Without a clean development workflow, forks inherit messy git history (WIP commits, fix-typo commits) and dozens of incremental migration files. The boilerplate needs a workflow where `main` is always clean and forkable, while development can be messy and iterative.
+Pareto is a boilerplate meant to be forked for new projects. Without a clean development workflow, forks inherit messy git history (WIP commits, fix-typo commits) and dozens of incremental migration files. The boilerplate needs a workflow where `main` is always clean and forkable, while development can be messy and iterative.
 
 ## Considered Options
 

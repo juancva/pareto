@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 import { reportError } from "@/lib/observability";
 import { Button } from "@/components/ui/button";
 import {

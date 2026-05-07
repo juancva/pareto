@@ -13,7 +13,7 @@ DEPENDENCIES:
 
 ## Context and Problem Statement
 
-Blueprint needs a standard pattern for URL-synced state (filters, pagination, search, tab deep-linking) that forks inherit. Manual `useSearchParams` + `router.push` wiring is verbose, error-prone, and inconsistent across components. Each fork would need to solve this independently, leading to divergent patterns and repeated boilerplate.
+Pareto needs a standard pattern for URL-synced state (filters, pagination, search, tab deep-linking) that forks inherit. Manual `useSearchParams` + `router.push` wiring is verbose, error-prone, and inconsistent across components. Each fork would need to solve this independently, leading to divergent patterns and repeated boilerplate.
 
 ## Considered Options
 

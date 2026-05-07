@@ -10,7 +10,7 @@ TECH: [nextjs, supabase, turborepo]
 
 # Monorepo Migration Playbook
 
-Replicable guide for converting any Next.js + Supabase single-package project into a Turborepo monorepo with shared packages. Tested on Blueprint (2026-04-07).
+Replicable guide for converting any Next.js + Supabase single-package project into a Turborepo monorepo with shared packages. Tested on Pareto (2026-04-07).
 
 ## Pre-conditions
 
@@ -418,7 +418,7 @@ export function cn(...inputs: ClassValue[]) {
 
 ### 4B: Design token validation
 
-The mobile `tailwind.config.ts` must map all 31 semantic keys from `packages/config/tailwind/tokens.ts`. Blueprint ships with all keys mapped. When forking, verify coverage:
+The mobile `tailwind.config.ts` must map all 31 semantic keys from `packages/config/tailwind/tokens.ts`. Pareto ships with all keys mapped. When forking, verify coverage:
 
 ```bash
 # Count keys in tokens.ts
@@ -464,14 +464,14 @@ ls src/components/ui/                  # 9 component files present
 
 ## Phase 5: Native Auth (~60 min)
 
-Replaces placeholder auth screens with production email/password + OAuth flows and real profile management. Reuses shared `@blueprint/db`, `@blueprint/validators`, and `@blueprint/hooks` contracts unchanged.
+Replaces placeholder auth screens with production email/password + OAuth flows and real profile management. Reuses shared `@pareto/db`, `@pareto/validators`, and `@pareto/hooks` contracts unchanged.
 
 ### What ships
 
-1. **Email/password forms** via plain `useState` + `schema.safeParse()` from `@blueprint/validators` (loginSchema, signUpSchema, forgotPasswordSchema, updatePasswordSchema). No `react-hook-form` (avoided to skip an extra dep).
+1. **Email/password forms** via plain `useState` + `schema.safeParse()` from `@pareto/validators` (loginSchema, signUpSchema, forgotPasswordSchema, updatePasswordSchema). No `react-hook-form` (avoided to skip an extra dep).
 2. **Form primitives** (`src/components/forms/`): `FormField`, `FormInput`, `FormError`. Margin-free; parent composes via `flex flex-col gap-*`.
 3. **OAuth PKCE (Apple + GitHub)** via `expo-crypto` (S256 code challenge) + `expo-web-browser` (`openAuthSessionAsync`). State generated locally, validated on return, code exchanged via `supabase.auth.exchangeCodeForSession`. Never logs tokens, code, or verifier.
-4. **Profile management** (`(app)/account.tsx`): real form backed by `useProfile` + `useUpdateProfile` from `@blueprint/hooks`. Same `get_my_profile` / `update_my_profile` RPCs the web app uses.
+4. **Profile management** (`(app)/account.tsx`): real form backed by `useProfile` + `useUpdateProfile` from `@pareto/hooks`. Same `get_my_profile` / `update_my_profile` RPCs the web app uses.
 5. **Avatar upload** (`src/lib/storage/avatar.native.ts`): `expo-image-picker` -> Supabase Storage `avatars` bucket at `{userId}/avatar.{ext}`. RLS shipped in earlier migrations.
 6. **Observability shim** (`src/lib/observability/index.ts`): console-backed `reportError` + `trackEvent`. Phase 6 swaps for `posthog-react-native` without touching callers.
 
@@ -483,7 +483,7 @@ npx expo install expo-crypto expo-image-picker
 
 ### Deep links
 
-Scheme `blueprint://` already declared in `app.json`. Password reset uses `Linking.createURL("/update-password")`, OAuth callback uses `Linking.createURL("/auth/callback")`. A `(auth)/auth/callback.tsx` route exists as a cold-start fallback.
+Scheme `pareto://` already declared in `app.json`. Password reset uses `Linking.createURL("/update-password")`, OAuth callback uses `Linking.createURL("/auth/callback")`. A `(auth)/auth/callback.tsx` route exists as a cold-start fallback.
 
 ### Phase 5 gotchas
 
@@ -498,7 +498,7 @@ Scheme `blueprint://` already declared in `app.json`. Password reset uses `Linki
 
 These were caught during two review iterations after Phase 5 shipped and are mandatory knowledge for any fork.
 
-7. **Do NOT generate the PKCE verifier manually.** An early draft called `expo-crypto.getRandomBytes(32)` and did a manual base64url encode for the OAuth `code_verifier`. This is wrong: `supabase-js` owns the PKCE verifier internally when you call `supabase.auth.signInWithOAuth({ ... })`. The correct pattern is to call `signInWithOAuth` to get the `url` and let the SDK manage the verifier; you only need to supply a `codeChallenge` and `codeChallengeMethod: 'S256'` if you are using a completely custom OAuth flow (not using the Supabase JS SDK). For Blueprint's flow, do not pass `codeVerifier` to `exchangeCodeForSession`; the SDK retrieves it from the session store.
+7. **Do NOT generate the PKCE verifier manually.** An early draft called `expo-crypto.getRandomBytes(32)` and did a manual base64url encode for the OAuth `code_verifier`. This is wrong: `supabase-js` owns the PKCE verifier internally when you call `supabase.auth.signInWithOAuth({ ... })`. The correct pattern is to call `signInWithOAuth` to get the `url` and let the SDK manage the verifier; you only need to supply a `codeChallenge` and `codeChallengeMethod: 'S256'` if you are using a completely custom OAuth flow (not using the Supabase JS SDK). For Pareto's flow, do not pass `codeVerifier` to `exchangeCodeForSession`; the SDK retrieves it from the session store.
 
 8. **PASSWORD_RECOVERY event race guard.** When the app deep-links back from a password-reset email, the `onAuthStateChange` listener may fire `PASSWORD_RECOVERY` before `getSession()` completes in `AuthProvider`. Without a mount-time guard, users land on `update-password` but the session is momentarily null, causing a premature redirect to login. Fix: in `update-password.tsx`, call `supabase.auth.getSession()` on mount and check for `session.user` before relying on `onAuthStateChange`. Only redirect when both are confirmed absent.
 
@@ -551,14 +551,14 @@ Adds cross-platform push notifications: Supabase-backed token registry, audit-fi
 4. **INSERT `notifications` FIRST, then send.** This preserves the audit trail even if Expo Push fails or the process crashes mid-batch.
 5. **`DeviceNotRegistered` cleanup** must delete by `token` (not `user_id`) so a user with multiple devices only loses the stale one.
 6. **`notifications` screen route hidden from tabs:** use `<Tabs.Screen name="notifications" options={{ href: null }} />` so Expo Router recognizes the file while keeping it off the tab bar.
-7. **findmyhome scope-mapping collision warning:** if findmyhome already has a `notifications` table or RPCs of the same name, resolve the collision by namespacing the Blueprint tables (e.g., `blueprint_notifications`) or by merging the schemas before porting. Verify before running the migration against a findmyhome database.
+7. **findmyhome scope-mapping collision warning:** if findmyhome already has a `notifications` table or RPCs of the same name, resolve the collision by namespacing the Pareto tables (e.g., `pareto_notifications`) or by merging the schemas before porting. Verify before running the migration against a findmyhome database.
 
 ### Verification
 
 ```bash
-pnpm --filter @blueprint/mobile typecheck   # 0 errors
-pnpm --filter @blueprint/mobile lint        # 0 warnings
-pnpm --filter @blueprint/validators test    # 56 passing
+pnpm --filter @pareto/mobile typecheck   # 0 errors
+pnpm --filter @pareto/mobile lint        # 0 warnings
+pnpm --filter @pareto/validators test    # 56 passing
 pnpm lint                                   # web + mobile turbo lint
 supabase db reset --local                   # Phase 6 migration applies clean
 supabase db lint --local --level warning    # Zero new warnings
@@ -572,25 +572,25 @@ Phase 6 manual: register a token from a Dev Client build, invoke `send-push` wit
 9. **Phase 5 (Native Auth):** No provider-specific config beyond renaming scheme (`findmyhome://`) in `app.json` and redirect URLs. OAuth providers (Apple, GitHub) must be enabled in the findmyhome Supabase project and redirect URLs registered as `findmyhome://auth/callback`. The `avatars` bucket must exist with the same RLS policies.
 
 **findmyhome substitution points for Phase 5:**
-- `avatars` bucket name: Blueprint uses `avatars`. Confirm findmyhome Supabase project uses the same name; if renamed, update `src/lib/storage/avatar.native.ts` bucket reference.
-- Profile hooks: Blueprint uses `useProfile` + `useUpdateProfile` from `@blueprint/hooks` backed by `get_my_profile` / `update_my_profile` RPCs. findmyhome may use different hook names or a different profile RPC shape. Verify before wiring `(app)/account.tsx`.
-- Avatar stable filename path: Blueprint stores at `{userId}/avatar.{ext}`. findmyhome RLS `storage.objects` policies must allow the same path pattern. Check the `foldername` expression in both projects' RLS INSERT/UPDATE policies.
+- `avatars` bucket name: Pareto uses `avatars`. Confirm findmyhome Supabase project uses the same name; if renamed, update `src/lib/storage/avatar.native.ts` bucket reference.
+- Profile hooks: Pareto uses `useProfile` + `useUpdateProfile` from `@pareto/hooks` backed by `get_my_profile` / `update_my_profile` RPCs. findmyhome may use different hook names or a different profile RPC shape. Verify before wiring `(app)/account.tsx`.
+- Avatar stable filename path: Pareto stores at `{userId}/avatar.{ext}`. findmyhome RLS `storage.objects` policies must allow the same path pattern. Check the `foldername` expression in both projects' RLS INSERT/UPDATE policies.
 - `friendlyAuthError` map (`src/lib/auth/error-messages.ts`): error codes are Supabase-generic, but any custom auth error messages may differ per project. Review and adapt.
 
 ## Scope mapping for findmyhome
 
-Replace `@blueprint/*` with `@findmyhome/*` (or `@pko/*` for shared scope).
+Replace `@pareto/*` with `@findmyhome/*` (or `@pko/*` for shared scope).
 Standards, skills, agents, and rules are user-scope: no need to recreate.
 
 ### Checklist
 
-1. Global find-replace `@blueprint/` to `@findmyhome/` in all `package.json`, imports, and tsconfig paths
+1. Global find-replace `@pareto/` to `@findmyhome/` in all `package.json`, imports, and tsconfig paths
 2. `app.json`: change `name`, `slug`, `scheme`, `owner`, `bundleIdentifier`, `package`, brand color (`#208AEF`)
 3. `eas.json`: no changes needed (profile structure is generic)
 4. `.env.example` and `.env.local`: update `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to findmyhome's Supabase project
 5. `metro.config.js`: no changes needed (resolves `@{scope}/db` via package.json exports)
 6. `tailwind.config.ts` (mobile): import tokens from `@findmyhome/config/tailwind/tokens`
-7. `packages/db/src/client.native.ts`: error messages say `[blueprint/db]`; replace with `[findmyhome/db]`
+7. `packages/db/src/client.native.ts`: error messages say `[pareto/db]`; replace with `[findmyhome/db]`
 8. Tab bar: update `tabBarActiveTintColor` token if brand color differs
 
 9. **Phase 4 (UI Primitives):** Run `npx @react-native-reusables/cli@latest add --styling-library nativewind --path src/components/ui button text input card avatar badge separator skeleton progress` from `apps/mobile/`. Fix `@/registry/nativewind/` import paths. Verify all 31 token keys are in `tailwind.config.ts`.
@@ -630,7 +630,7 @@ Add devDeps: `vitest` to both; `@vitejs/plugin-react`, `@testing-library/react`,
 
 ### Mocking Supabase client in hooks tests
 
-Hooks import `createClient` from `@blueprint/db` and `toAppError` from `@blueprint/db/errors`. Both must be mocked at the module level using `vi.hoisted` + `vi.mock` so the mock is established before the hook import resolves:
+Hooks import `createClient` from `@pareto/db` and `toAppError` from `@pareto/db/errors`. Both must be mocked at the module level using `vi.hoisted` + `vi.mock` so the mock is established before the hook import resolves:
 
 ```ts
 const { mockRpc, mockToAppError } = vi.hoisted(() => ({
@@ -638,8 +638,8 @@ const { mockRpc, mockToAppError } = vi.hoisted(() => ({
   mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
-vi.mock("@blueprint/db", () => ({ createClient: vi.fn(() => ({ rpc: mockRpc })) }));
-vi.mock("@blueprint/db/errors", () => ({ toAppError: mockToAppError, FALLBACK_MESSAGE: "..." }));
+vi.mock("@pareto/db", () => ({ createClient: vi.fn(() => ({ rpc: mockRpc })) }));
+vi.mock("@pareto/db/errors", () => ({ toAppError: mockToAppError, FALLBACK_MESSAGE: "..." }));
 ```
 
 Import the hook *after* the `vi.mock` calls. Vitest hoists `vi.mock` regardless of position, but placing mocks before imports communicates intent clearly.
@@ -669,8 +669,8 @@ The root `turbo.json` declares `"test": { "dependsOn": ["^build"] }`. Any packag
 
 Run per-package during development:
 ```bash
-pnpm --filter @blueprint/validators test
-pnpm --filter @blueprint/hooks test
+pnpm --filter @pareto/validators test
+pnpm --filter @pareto/hooks test
 ```
 
 Run all packages in parallel via Turborepo (after merging `turbo.json` changes from the parallel worktree):
@@ -680,8 +680,8 @@ pnpm turbo test
 
 ### Phase 8A notes for findmyhome scope mapping
 
-1. Replace `@blueprint/validators` and `@blueprint/hooks` with `@findmyhome/*` in mock paths inside test files
-2. The `vi.mock("@blueprint/db", ...)` call must match the actual package name used in the hook source
+1. Replace `@pareto/validators` and `@pareto/hooks` with `@findmyhome/*` in mock paths inside test files
+2. The `vi.mock("@pareto/db", ...)` call must match the actual package name used in the hook source
 3. `FALLBACK_MESSAGE` string in the mock should match whatever `@{scope}/db/errors` exports
 4. `profileKeys.mine()` query key is defined in `packages/hooks/src/query-keys/profile.ts` — import it from the package, not from the source path, to catch any future key renames
 5. `packages/hooks/package.json` ships `typecheck`, `test`, and `test:watch` scripts; the Turborepo `typecheck` and `test` tasks resolve the package without extra wiring. Mirror the same 3 scripts in any fork-renamed hooks package.
@@ -703,7 +703,7 @@ Three workflow files live under `.github/workflows/`. All use `pnpm/action-setup
 
 | File | Trigger | What it does |
 |------|---------|--------------|
-| `mobile-preview.yml` | Push to `dev` (narrowed paths: `apps/mobile/**`, `packages/db/**`, `packages/hooks/**`, `packages/types/**`, `packages/utils/**`, `packages/validators/**`, `packages/config/**`, `pnpm-lock.yaml`, the workflow file itself) | Runs `pnpm turbo typecheck --filter=@blueprint/mobile...` **unconditionally**, then (only if `EXPO_TOKEN` is present) runs `eas build --profile preview --platform all` |
+| `mobile-preview.yml` | Push to `dev` (narrowed paths: `apps/mobile/**`, `packages/db/**`, `packages/hooks/**`, `packages/types/**`, `packages/utils/**`, `packages/validators/**`, `packages/config/**`, `pnpm-lock.yaml`, the workflow file itself) | Runs `pnpm turbo typecheck --filter=@pareto/mobile...` **unconditionally**, then (only if `EXPO_TOKEN` is present) runs `eas build --profile preview --platform all` |
 | `mobile-production.yml` | Push to `main` (same narrowed paths) | Type-checks, builds production, then runs `eas submit --platform all`. Env `EXPO_APPLE_APP_SPECIFIC_PASSWORD` exposed to submit step for App Store Connect |
 | `eas-update.yml` | `workflow_dispatch` only | Publishes an OTA JS bundle to the chosen channel (preview or production). Inputs passed via env vars, not interpolated into shell |
 
@@ -732,17 +732,17 @@ For Google Play submission, EAS reads credentials from the EAS project configura
 
 ### 7B: Turborepo pipeline
 
-`turbo.json` test tasks (`test`, `test:critical`, `test:pr`, `test:ci`, `test:all`) **do not** declare `"dependsOn": ["^build"]`. The packages we test (`@blueprint/validators`, `@blueprint/hooks`) are pure TS consumed via `exports: "./src/index.ts"` with no build step — coupling tests to upstream builds would only add latency. Add `^build` back only when a tested package gains a real build output.
+`turbo.json` test tasks (`test`, `test:critical`, `test:pr`, `test:ci`, `test:all`) **do not** declare `"dependsOn": ["^build"]`. The packages we test (`@pareto/validators`, `@pareto/hooks`) are pure TS consumed via `exports: "./src/index.ts"` with no build step — coupling tests to upstream builds would only add latency. Add `^build` back only when a tested package gains a real build output.
 
-No `@blueprint/mobile#test` override is needed: `apps/mobile` declares its own no-op `"test": "echo 'no mobile tests yet' && exit 0"` script which Turborepo picks up via the global `test` task. Remove both the script and this note when real Vitest + React Native Testing Library coverage lands (Phase 8B).
+No `@pareto/mobile#test` override is needed: `apps/mobile` declares its own no-op `"test": "echo 'no mobile tests yet' && exit 0"` script which Turborepo picks up via the global `test` task. Remove both the script and this note when real Vitest + React Native Testing Library coverage lands (Phase 8B).
 
 `apps/mobile/package.json` also declares `"typecheck": "tsc --noEmit"` so the Turborepo `typecheck` task resolves the mobile app without special-casing.
 
 Root `package.json` gets two convenience scripts:
 
 ```json
-"typecheck:mobile": "turbo run typecheck --filter=@blueprint/mobile",
-"test:mobile": "turbo run test --filter=@blueprint/mobile"
+"typecheck:mobile": "turbo run typecheck --filter=@pareto/mobile",
+"test:mobile": "turbo run test --filter=@pareto/mobile"
 ```
 
 ### 7C: `.nvmrc`
@@ -767,7 +767,7 @@ turbo run build --dry
 
 After forking, update the workflow files:
 
-1. Replace `@blueprint/mobile` with `@findmyhome/mobile` (or the fork's scope) in all `--filter` flags inside the workflow `run:` steps.
+1. Replace `@pareto/mobile` with `@findmyhome/mobile` (or the fork's scope) in all `--filter` flags inside the workflow `run:` steps.
 2. Review the narrowed `paths:` trigger list — if the fork adds new mobile-consumed packages, append them so CI still fires on relevant diffs.
 3. Keep the `permissions:`, `concurrency:`, `Check EXPO_TOKEN`, and pinned `eas-version` blocks as-is; they are generic hardening.
 4. For `eas-update.yml`, keep the `UPDATE_CHANNEL` / `UPDATE_MESSAGE` env indirection — never inline `${{ inputs.* }}` into shell `run:` strings.
@@ -793,9 +793,9 @@ Added in Wave 3 (2026-04-09). Provides Jest + RNTL unit/component tests and Maes
 
 ```bash
 # Unit/component tests
-pnpm --filter @blueprint/mobile test          # Run all tests
-pnpm --filter @blueprint/mobile test:watch    # Watch mode
-pnpm --filter @blueprint/mobile test:ci       # CI mode with coverage
+pnpm --filter @pareto/mobile test          # Run all tests
+pnpm --filter @pareto/mobile test:watch    # Watch mode
+pnpm --filter @pareto/mobile test:ci       # CI mode with coverage
 
 # Maestro E2E (requires Maestro CLI + running app)
 curl -Ls "https://get.maestro.mobile.dev" | bash   # Install Maestro
@@ -808,7 +808,7 @@ maestro test apps/mobile/e2e/                       # All flows
 - Preset: `jest-expo/ios` (single-platform, avoids web project failures)
 - Custom matchers: loaded via `setupFilesAfterFramework` (RNTL extend-expect)
 - Module aliases: `@/*` resolves to `src/*`
-- Transform allowlist: includes all RN ecosystem packages (@rn-primitives, nativewind, @blueprint/*)
+- Transform allowlist: includes all RN ecosystem packages (@rn-primitives, nativewind, @pareto/*)
 
 ### Centralized mocks (`__mocks__/`)
 
@@ -816,7 +816,7 @@ Each native module has one mock file (SSoT). Tests import normally; Jest resolve
 
 | Mock | What it provides |
 |------|-----------------|
-| `@blueprint/db` | Supabase client with auth methods, from(), rpc() |
+| `@pareto/db` | Supabase client with auth methods, from(), rpc() |
 | `expo-secure-store` | In-memory key-value store |
 | `expo-notifications` | Permission and token stubs |
 | `expo-router` | useRouter, Link, Stack, Redirect |
@@ -839,14 +839,14 @@ Flows use env var injection for credentials: `${MAESTRO_TEST_EMAIL:-admin@test.c
 
 ### Turbo caching
 
-`turbo.json` includes a workspace override for `@blueprint/mobile#test` with explicit `inputs` (src, tests, mocks, config) and `outputs` (coverage). Cached by Turborepo.
+`turbo.json` includes a workspace override for `@pareto/mobile#test` with explicit `inputs` (src, tests, mocks, config) and `outputs` (coverage). Cached by Turborepo.
 
 ### Findmyhome fork notes
 
-When forking Blueprint for a new project:
+When forking Pareto for a new project:
 
 1. Update `apps/mobile/e2e/config.yaml` `appId` to match your `app.json` bundle identifier
 2. Update `.github/workflows/mobile-e2e.yml` `MAESTRO_APP_ID` env var
-3. Replace `@blueprint/mobile` with your scope in `pnpm --filter` commands
+3. Replace `@pareto/mobile` with your scope in `pnpm --filter` commands
 4. Seed users in `supabase/seed.sql` must match Maestro test credentials
 5. Add project-specific E2E flows for new screens in `apps/mobile/e2e/`

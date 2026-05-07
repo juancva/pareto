@@ -6,7 +6,7 @@
  * Public surface tested:
  *   - useRealtimeChannel({ channel, event, invalidateKey }): void
  *
- * Mock strategy: mock @blueprint/db createClient at the JS SDK boundary.
+ * Mock strategy: mock @pareto/db createClient at the JS SDK boundary.
  * No real Supabase connection. Capture the broadcast callback and auth listener
  * via the mock so we can fire events in-test.
  */
@@ -62,7 +62,7 @@ const {
   };
 });
 
-vi.mock("@blueprint/db", () => ({
+vi.mock("@pareto/db", () => ({
   createClient: vi.fn(() => ({
     channel: mockChannel,
     removeChannel: mockRemoveChannel,

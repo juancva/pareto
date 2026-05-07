@@ -1,11 +1,11 @@
-# Fork Guide: Creating a New Project from Blueprint
+# Fork Guide: Creating a New Project from Pareto
 
-How to create a new project using this blueprint as a starting point.
+How to create a new project using this pareto as a starting point.
 
 ## Quick Start (automated)
 
 ```bash
-cd ~/code/blueprint
+cd ~/code/pareto
 ./scripts/create-project.sh <project-name>
 ```
 
@@ -30,8 +30,8 @@ This single command handles everything: copy, cleanup, migration squash, git ini
 
 ## What the Script Does
 
-1. **Copies blueprint** using rsync with exclusions from `.templateignore`
-2. **Cleans blueprint-specific files** (dogfood-output, MEMORY.md)
+1. **Copies pareto** using rsync with exclusions from `.templateignore`
+2. **Cleans pareto-specific files** (dogfood-output, MEMORY.md)
 3. **Updates project identity** (package.json name, supabase config.toml project_id)
 4. **Squashes migrations** (57 iterative files into 3 clean domain-organized files)
 5. **Initializes git** with a clean commit on main
@@ -65,7 +65,7 @@ This single command handles everything: copy, cleanup, migration squash, git ini
 
 #### Phase C: Email provider setup
 
-Blueprint ships with Resend SMTP pre-configured in `supabase/config.toml`. Auth emails (signup confirmation, password reset, magic link) go through this SMTP by default.
+Pareto ships with Resend SMTP pre-configured in `supabase/config.toml`. Auth emails (signup confirmation, password reset, magic link) go through this SMTP by default.
 
 **If keeping Resend (recommended):**
 
@@ -133,9 +133,9 @@ If the script doesn't work for your setup, here are the manual steps:
 
 ```bash
 # 1. Copy with exclusions
-rsync -a --exclude-from=.templateignore ~/code/blueprint/ ~/code/<project-name>/
+rsync -a --exclude-from=.templateignore ~/code/pareto/ ~/code/<project-name>/
 
-# 2. Clean blueprint content
+# 2. Clean pareto content
 cd ~/code/<project-name>
 rm -rf dogfood-output
 : > MEMORY.md
@@ -149,7 +149,7 @@ rm -rf dogfood-output
 # 5. Init git
 git init -b main
 git add .
-git commit -m "chore: initial setup from blueprint"
+git commit -m "chore: initial setup from pareto"
 
 # 6. GitHub (optional)
 gh repo create <project-name> --private --source=. --push
@@ -159,11 +159,11 @@ git push -u origin dev
 
 ## .templateignore
 
-The `.templateignore` file in the blueprint root lists paths excluded during fork. Edit it when you add new blueprint-specific content that shouldn't leak into forks.
+The `.templateignore` file in the pareto root lists paths excluded during fork. Edit it when you add new pareto-specific content that shouldn't leak into forks.
 
 Current exclusions:
 
 - `.git`, `node_modules`, `.next`, `.turbo` (build/cache)
 - `.env.local` (secrets)
 - `.claude/settings.local.json`, `.claude/agent-memory`, `.claude/worktrees` (machine-specific)
-- `dogfood-output`, `MEMORY.md`, `AGENTS.md` (blueprint-specific content)
+- `dogfood-output`, `MEMORY.md`, `AGENTS.md` (pareto-specific content)

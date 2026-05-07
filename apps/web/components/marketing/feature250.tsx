@@ -7,7 +7,7 @@ import type { RefObject } from "react";
 import React, { useRef } from "react";
 import { useEffect, useId, useState } from "react";
 
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 interface Feature250Props {
   className?: string;
@@ -262,7 +262,7 @@ const AnimatedBeam: React.FC<AnimatedBeamProps> = ({
   curvature = 0,
   reverse = false, // Include the reverse prop
   direction = "horizontal",
-  duration = Math.random() * 3 + 4,
+  duration = 7,
   delay = 0,
   pathColor = "gray",
   pathWidth = 2,

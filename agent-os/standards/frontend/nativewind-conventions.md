@@ -1,6 +1,6 @@
 # NativeWind Conventions
 
-NativeWind v4 styling conventions for the Blueprint mobile app. NativeWind compiles Tailwind CSS to React Native StyleSheet objects at build time.
+NativeWind v4 styling conventions for the Pareto mobile app. NativeWind compiles Tailwind CSS to React Native StyleSheet objects at build time.
 
 ## className over StyleSheet
 
@@ -85,7 +85,7 @@ Import shared tokens from the config package. Never hardcode color hex values.
 
 ```ts
 // tailwind.config.ts in apps/mobile
-import { colors, spacing } from "@blueprint/config/tailwind/tokens";
+import { colors, spacing } from "@pareto/config/tailwind/tokens";
 
 export default {
   content: [
@@ -120,11 +120,11 @@ presets: [],
 The `content` array must include every directory that uses `className`:
 
 ```ts
-// Blueprint uses src/ directory layout
+// Pareto uses src/ directory layout
 content: ["./src/**/*.{ts,tsx}"],
 ```
 
-Note: Blueprint mobile uses `src/` as the source root (not `app/` at the package root). See `frontend/expo-app-src-layout` for the full directory structure.
+Note: Pareto mobile uses `src/` as the source root (not `app/` at the package root). See `frontend/expo-app-src-layout` for the full directory structure.
 
 Missing a path means classes in that directory are purged and silently fail.
 
@@ -151,7 +151,7 @@ const { withNativeWind } = require("nativewind/metro");
 
 const config = getDefaultConfig(__dirname);
 
-module.exports = withNativeWind(config, { input: "./src/global.css" }); // Blueprint: CSS entry in src/
+module.exports = withNativeWind(config, { input: "./src/global.css" }); // Pareto: CSS entry in src/
 ```
 
 Without this wrapper, `className` props are ignored at runtime.
@@ -191,7 +191,7 @@ This is the most common error when porting web components to React Native.
 - **className** for all styling, never `StyleSheet.create` or inline style objects
 - **Platform prefixes** (`ios:`, `android:`) only when platforms need different values
 - **dark:** prefix for dark mode, prefer semantic tokens when available
-- **Design tokens** from `@blueprint/config/tailwind/tokens`, never hardcoded hex values
+- **Design tokens** from `@pareto/config/tailwind/tokens`, never hardcoded hex values
 - **NativeWind preset** required in every `tailwind.config.ts`
 - **Content paths** must include all directories and consumed packages using className
 - **global.css** with Tailwind directives is mandatory

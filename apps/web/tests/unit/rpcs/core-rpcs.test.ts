@@ -26,7 +26,6 @@ const MOCK_PROFILE = {
   timezone: "America/Bogota",
   app_role: "standard",
   is_active: true,
-  onboarding_completed_at: null,
   deactivated_at: null,
   created_at: "2025-01-15T10:00:00Z",
   updated_at: "2025-01-15T10:00:00Z",

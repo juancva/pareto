@@ -1,5 +1,5 @@
 /**
- * Design token SSoT for Blueprint.
+ * Design token SSoT for Pareto.
  *
  * Extracted from apps/web/app/globals.css :root / .dark CSS custom properties.
  * Consumed by:

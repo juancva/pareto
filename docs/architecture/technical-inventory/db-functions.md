@@ -114,7 +114,7 @@ Shipped UI and server paths for platform admins, in-app notifications, and email
 
 ## RPC functions — user_files domain (file management)
 
-Functions that encapsulate `user_files` table mutations behind SECURITY DEFINER RPCs, enforcing ownership and idempotency. Audit logging stays in the server action layer (canonical Blueprint pattern). All three grant `EXECUTE` to `authenticated` only (no `anon`, no `PUBLIC`). ADR-0034 `search_path` order: `pg_temp, pg_catalog, public`. Consumer: `apps/web/lib/storage/file-actions.ts`.
+Functions that encapsulate `user_files` table mutations behind SECURITY DEFINER RPCs, enforcing ownership and idempotency. Audit logging stays in the server action layer (canonical Pareto pattern). All three grant `EXECUTE` to `authenticated` only (no `anon`, no `PUBLIC`). ADR-0034 `search_path` order: `pg_temp, pg_catalog, public`. Consumer: `apps/web/lib/storage/file-actions.ts`.
 
 | Function | Description | Inputs | Outputs | Auth | File |
 | -------- | ----------- | ------ | ------- | ---- | ---- |

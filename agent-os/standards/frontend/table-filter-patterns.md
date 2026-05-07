@@ -123,7 +123,7 @@ When using the Hybrid or Full Sheet pattern, the trigger button shows an active 
 | `data-table-filter`            | bazza/ui         | Linear-style advanced filters (text, number, date, option)  | `pnpm dlx shadcn@latest add https://ui.bazza.dev/r/filters` |
 | `tablecn`                      | sadmann7         | Full table template reference                               | Clone from github.com/sadmann7/shadcn-table                 |
 
-**Decision:** for simple 1-3 enum filters, use the inline Select pattern already in Blueprint. For advanced multi-select/faceted needs, evaluate bazza/ui before building custom.
+**Decision:** for simple 1-3 enum filters, use the inline Select pattern already in Pareto. For advanced multi-select/faceted needs, evaluate bazza/ui before building custom.
 
 ## See also
 

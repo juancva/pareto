@@ -485,13 +485,13 @@ Full standards: `agent-os/standards/database/query-anti-patterns.md`, `agent-os/
 
 ## 9. Auth Configuration (Non-Default Settings)
 
-These settings differ from Supabase defaults and must be applied to every new project forked from this blueprint.
+These settings differ from Supabase defaults and must be applied to every new project forked from this pareto.
 
 ### Email Confirmation — Disabled
 
-Supabase requires email confirmation by default. Blueprint disables it so users are logged in immediately after signup.
+Supabase requires email confirmation by default. Pareto disables it so users are logged in immediately after signup.
 
-| Setting                  | Supabase default | Blueprint   |
+| Setting                  | Supabase default | Pareto   |
 | ------------------------ | ---------------- | ----------- |
 | `enable_confirmations`   | `true`           | **`false`** |
 | `double_confirm_changes` | `true`           | **`false`** |
@@ -502,7 +502,7 @@ Supabase requires email confirmation by default. Blueprint disables it so users 
 
 ### Password Requirements
 
-| Setting        | Supabase default | Blueprint                                                         |
+| Setting        | Supabase default | Pareto                                                         |
 | -------------- | ---------------- | ----------------------------------------------------------------- |
 | Minimum length | 6 chars          | **8 chars**                                                       |
 | Complexity     | None             | **Lowercase + uppercase + digits** (`lower_upper_letters_digits`) |
@@ -528,7 +528,7 @@ See `features/social-auth/README.md` for the manual install guide (or `npx shadc
 
 ## 10. Storage Architecture
 
-Supabase Storage provides S3-compatible file storage managed via `storage.buckets` and `storage.objects` system tables. Blueprint ships with two buckets: `avatars` (private, authenticated read) and `app-assets` (public, admin-write). All storage patterns (bucket strategy, signed URLs, resumable uploads, RLS) are documented in `agent-os/standards/supabase/storage-and-images.md`. Storage RLS follows the same INSERT/UPDATE parity rule as core tables (Section 5).
+Supabase Storage provides S3-compatible file storage managed via `storage.buckets` and `storage.objects` system tables. Pareto ships with two buckets: `avatars` (private, authenticated read) and `app-assets` (public, admin-write). All storage patterns (bucket strategy, signed URLs, resumable uploads, RLS) are documented in `agent-os/standards/supabase/storage-and-images.md`. Storage RLS follows the same INSERT/UPDATE parity rule as core tables (Section 5).
 
 ### 9.1 Avatars Bucket
 
@@ -604,7 +604,7 @@ For implementation patterns (signed URLs, resumable uploads, image transforms), 
 
 ## 11. Setup Checklist
 
-Steps to get a project forked from this blueprint running end-to-end:
+Steps to get a project forked from this pareto running end-to-end:
 
 1. Fork or clone the repo
 2. Install dependencies: `pnpm install`
@@ -641,11 +641,11 @@ Steps to get a project forked from this blueprint running end-to-end:
 
 **`seed.sql` legal pages upsert fix (2026-04-12):** The `ON CONFLICT (slug) DO UPDATE` clause for `legal_pages` rows now explicitly includes `is_published = EXCLUDED.is_published`. Previously, conflicts only updated `title`, `content`, and `updated_at`, so re-seeding (via `supabase db reset`) would silently revert `is_published` to `false` for pages that had been published via the admin UI. Add `is_published` to the `DO UPDATE SET` list in any `seed.sql` upsert targeting `legal_pages` to preserve published state across resets.
 
-**SMTP provider (auth emails):** Blueprint configures Resend SMTP in `[auth.email.smtp]` inside `config.toml`. Auth emails (signup, password reset, magic link) route through `smtp.resend.com:465`. The `RESEND_API_KEY` env var is required locally. For production, configure the same values in Supabase Dashboard > Authentication > SMTP Settings. Fork guide Phase C and `docs/operations-sop/email-resend-setup.md` cover provider swap (Postmark, SendGrid, etc.).
+**SMTP provider (auth emails):** Pareto configures Resend SMTP in `[auth.email.smtp]` inside `config.toml`. Auth emails (signup, password reset, magic link) route through `smtp.resend.com:465`. The `RESEND_API_KEY` env var is required locally. For production, configure the same values in Supabase Dashboard > Authentication > SMTP Settings. Fork guide Phase C and `docs/operations-sop/email-resend-setup.md` cover provider swap (Postmark, SendGrid, etc.).
 
 ## 13. Rate Limiting
 
-Blueprint does not ship a custom rate limiter. Forkers must configure rate limiting appropriate to their traffic profile.
+Pareto does not ship a custom rate limiter. Forkers must configure rate limiting appropriate to their traffic profile.
 
 **Supabase built-in protections:**
 
@@ -661,4 +661,4 @@ Blueprint does not ship a custom rate limiter. Forkers must configure rate limit
 | Edge Functions | Custom rate limiter or Upstash `@upstash/ratelimit` | When exposing public endpoints |
 | RPC functions | `pg_rate_limiter` extension or application-level | When RPCs are called from untrusted clients |
 
-**Why Blueprint does not include a rate limiter:** Rate limiting configuration is deployment-specific (traffic volume, plan tier, CDN). Including a default would either be too permissive (useless) or too restrictive (breaks legitimate use). Instead, forkers should configure rate limiting as part of their pre-launch checklist (see `agent-os/standards/global/pre-launch-checklist.md`).
+**Why Pareto does not include a rate limiter:** Rate limiting configuration is deployment-specific (traffic volume, plan tier, CDN). Including a default would either be too permissive (useless) or too restrictive (breaks legitimate use). Instead, forkers should configure rate limiting as part of their pre-launch checklist (see `agent-os/standards/global/pre-launch-checklist.md`).

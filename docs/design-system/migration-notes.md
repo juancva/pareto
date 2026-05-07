@@ -1,6 +1,6 @@
 ---
 TITLE: Design System Migration Notes
-AI_CONTEXT: Load when planning design system upgrades, evaluating shadcn/ui changes, or deciding what to update in Blueprint's UI foundation.
+AI_CONTEXT: Load when planning design system upgrades, evaluating shadcn/ui changes, or deciding what to update in Pareto's UI foundation.
 DEPENDENCIES:
   - ./README.md
   - ./tokens-and-theming.md
@@ -64,9 +64,9 @@ Current: single Geist Sans for everything. New system supports separate heading 
 
 ## New Components to Evaluate
 
-Components in the current shadcn/ui registry that Blueprint has not installed:
+Components in the current shadcn/ui registry that Pareto has not installed:
 
-| Component             | Potential use in Blueprint                    |
+| Component             | Potential use in Pareto                    |
 | --------------------- | --------------------------------------------- |
 | Breadcrumb            | Admin portal navigation (Phase 1D)            |
 | Button Group          | Form actions, toolbar grouping                |
@@ -104,13 +104,13 @@ Components in the current shadcn/ui registry that Blueprint has not installed:
 }
 ```
 
-**Decision: Adopted (2026-03-27).** Added to Blueprint's `.mcp.json`. Provides real-time registry search. `/find-ui-components` retained for multi-registry orchestration (Supabase UI, Vercel AI Elements, third-party) and mockup generation that the MCP does not cover.
+**Decision: Adopted (2026-03-27).** Added to Pareto's `.mcp.json`. Provides real-time registry search. `/find-ui-components` retained for multi-registry orchestration (Supabase UI, Vercel AI Elements, third-party) and mockup generation that the MCP does not cover.
 
 ## Downstream Updates Reference
 
 Files, skills, agents, and rules that reference shadcn/ui. Project-level updates were applied as part of the radix-vega migration (2026-03-29). User-level and skills/agents updates are pending.
 
-### Project-level (Blueprint)
+### Project-level (Pareto)
 
 | File                              | Status                                     |
 | --------------------------------- | ------------------------------------------ |

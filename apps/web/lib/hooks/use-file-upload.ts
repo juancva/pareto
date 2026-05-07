@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 import { reportError } from "@/lib/observability";
 import { createUploadUrl } from "@/lib/storage/file-actions";
 import {

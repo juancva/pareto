@@ -1,7 +1,7 @@
 ---
 ID: PROD-FORK-UI
 TITLE: Fork checklist — UI copy and capitalization
-AI_CONTEXT: Load when forking Blueprint and deciding how human-visible English strings should be capitalized (nav, titles, buttons). Links to agent-os standard; records team choice for the fork.
+AI_CONTEXT: Load when forking Pareto and deciding how human-visible English strings should be capitalized (nav, titles, buttons). Links to agent-os standard; records team choice for the fork.
 DEPENDENCIES:
   - ../../agent-os/standards/frontend/ui-text-capitalization.md
 TECH: [domain, nextjs]
@@ -9,13 +9,13 @@ TECH: [domain, nextjs]
 
 # Fork checklist: UI copy and capitalization
 
-Blueprint ships with **sentence case** everywhere (nav, `h1`, `metadata.title`, buttons). Before you ship a fork, pick **one** convention and apply it consistently. The machine-readable rules live in **`agent-os/standards/frontend/ui-text-capitalization.md`**.
+Pareto ships with **sentence case** everywhere (nav, `h1`, `metadata.title`, buttons). Before you ship a fork, pick **one** convention and apply it consistently. The machine-readable rules live in **`agent-os/standards/frontend/ui-text-capitalization.md`**.
 
 ## Options
 
 | Option                                          | What you do                                                                       | Pros                                                                           | Cons                                                             |
 | ----------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| **A — Sentence everywhere** (Blueprint default) | First word + proper nouns only                                                    | One rule; matches Material Design 3 / Fluent; less visual noise on long labels | Can feel “soft” if stakeholders expect “enterprise” nav          |
+| **A — Sentence everywhere** (Pareto default) | First word + proper nouns only                                                    | One rule; matches Material Design 3 / Fluent; less visual noise on long labels | Can feel “soft” if stakeholders expect “enterprise” nav          |
 | **B — Hybrid**                                  | Title Case for **nav + page titles**; sentence for **buttons, body, form labels** | Stronger hierarchy at top level; familiar in some B2B products                 | Two rules; easy to drift (buttons vs links)                      |
 | **C — Title Case everywhere**                   | Capitalize Major Words in UI strings                                              | Very uniform “headline” look                                                   | Awkward on long buttons and sentences; not recommended for forms |
 
@@ -23,7 +23,7 @@ Blueprint ships with **sentence case** everywhere (nav, `h1`, `metadata.title`, 
 
 - [ ] We adopt option: **A** / **B** / **C** (circle one)
 - [ ] We updated visible strings in the fork to match
-- [ ] We updated `agent-os/standards/frontend/ui-text-capitalization.md` (or a fork-local doc) if our default differs from Blueprint
+- [ ] We updated `agent-os/standards/frontend/ui-text-capitalization.md` (or a fork-local doc) if our default differs from Pareto
 
 ## Notes
 
@@ -32,7 +32,7 @@ Blueprint ships with **sentence case** everywhere (nav, `h1`, `metadata.title`, 
 
 ## shadcnblocks Pro license
 
-Blueprint uses shadcnblocks as a Tier 1 component source. The Pro license ($149 one-time) is personal and non-transferable.
+Pareto uses shadcnblocks as a Tier 1 component source. The Pro license ($149 one-time) is personal and non-transferable.
 
 When forking:
 
@@ -45,7 +45,7 @@ If you do not need shadcnblocks blocks, you can remove the `@shadcnblocks` regis
 
 ## Marketing pages: wiring stubs
 
-Blueprint ships 5 marketing pages (`/features`, `/pricing`, `/docs`, `/changelog`, `/support`) with placeholder copy and explicit stubs for items forks must connect:
+Pareto ships 5 marketing pages (`/features`, `/pricing`, `/docs`, `/changelog`, `/support`) with placeholder copy and explicit stubs for items forks must connect:
 
 ### Support form (`components/marketing/support-form.tsx`)
 

@@ -13,7 +13,7 @@ DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 echo "Seeding $COUNT audit log rows in batches of $BATCH..."
 
 # Clean previous bulk audit data
-docker exec supabase_db_blueprint psql -U postgres -d postgres -c \
+docker exec supabase_db_pareto psql -U postgres -d postgres -c \
   "DELETE FROM public.audit_logs WHERE entity_id LIKE 'seed-audit-bulk-%';"
 
 OFFSET=1
@@ -21,7 +21,7 @@ while [ "$OFFSET" -le "$COUNT" ]; do
   END=$((OFFSET + BATCH - 1))
   if [ "$END" -gt "$COUNT" ]; then END=$COUNT; fi
 
-  docker exec supabase_db_blueprint psql -U postgres -d postgres -c "
+  docker exec supabase_db_pareto psql -U postgres -d postgres -c "
     WITH bulk_ids AS (
       SELECT array_agg(id ORDER BY id) AS ids
       FROM auth.users WHERE email LIKE 'bulk-%@test.com'
@@ -51,6 +51,6 @@ while [ "$OFFSET" -le "$COUNT" ]; do
   OFFSET=$((END + 1))
 done
 
-TOTAL=$(docker exec supabase_db_blueprint psql -U postgres -d postgres -t -c \
+TOTAL=$(docker exec supabase_db_pareto psql -U postgres -d postgres -t -c \
   "SELECT count(*) FROM audit_logs;")
 echo "Done. Total audit_logs rows: $TOTAL"

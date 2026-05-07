@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { createClient } from "@blueprint/db";
-import { handleAuthError } from "@blueprint/db/errors";
+import { createClient } from "@pareto/db";
+import { handleAuthError } from "@pareto/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
-import { emailSchema } from "@blueprint/validators";
+import { emailSchema } from "@pareto/validators";
 import { Mail } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

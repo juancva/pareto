@@ -13,7 +13,7 @@ DEPENDENCIES: []
 ## Context and Problem Statement
 
 The nav user menu dropdown exposes an "Account" link accessible to all authenticated users.
-Blueprint supports two roles: `admin` and `standard`. Admin users operate primarily within
+Pareto supports two roles: `admin` and `standard`. Admin users operate primarily within
 `/admin/*`; standard users within `/portal/*`. Sending all users to a single hardcoded route
 (`/portal/account`) breaks the navigation context for admins who spend most of their time
 in the admin area.

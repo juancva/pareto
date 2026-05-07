@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { toast } from "@/components/ui/sonner";
 import { Eye, Loader2 } from "lucide-react";
-import { LegalPageConflictError } from "@blueprint/hooks";
+import { LegalPageConflictError } from "@pareto/hooks";
 import { LastUpdatedCaption } from "@/components/last-updated-caption";
 import {
   AlertDialog,

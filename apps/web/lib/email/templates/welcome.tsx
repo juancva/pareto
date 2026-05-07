@@ -107,7 +107,7 @@ export function WelcomeEmail({ appName, userName, dashboardUrl, supportEmail }: 
 }
 
 WelcomeEmail.PreviewProps = {
-  appName: "Blueprint",
+  appName: "Pareto",
   userName: "Jane",
   dashboardUrl: "https://example.com/portal",
   supportEmail: "support@example.com",

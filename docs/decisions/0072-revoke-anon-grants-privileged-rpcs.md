@@ -14,7 +14,7 @@ DEPENDENCIES: []
 
 A security review found that 14 Supabase functions (logging RPCs, admin RPCs, and user-facing mutation RPCs) were callable by the `anon` role. While RLS and internal `auth.uid()` checks provide defense-in-depth, anon-callable logging functions enable DoS via fake audit trails, and anon-callable admin functions violate the principle of least privilege.
 
-This is especially critical for Blueprint as a forkable template: every fork inherits these grants.
+This is especially critical for Pareto as a forkable template: every fork inherits these grants.
 
 ## Decision Outcome
 

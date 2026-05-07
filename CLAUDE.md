@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Quality bar: Staff-grade Pareto** (Staff Engineer-level quality applied with Pareto effort: cover 80% of cases with 20% of effort, but make that 20% excellent. Never enterprise, never junior. The floor is excellent, not the ceiling.)
 
-**Non-negotiable pillars (every change must pass):** Blueprint is a forkable boilerplate, so slop propagates. Build at senior + Product-Minded Staff Engineer level on 4 pillars at all times: (1) **Performance** (cache by default, measure TTFB/LCP, no extra round-trips, Suspense + loading.tsx, prefetch), (2) **Security** (server-side validation, RLS parity, never trust frontend, least privilege), (3) **Modularity** (SSoT, RPC-first, deps inward, margin-free composable components, no business logic in UI), (4) **Scalability** (query patterns that survive 1M+ rows, GIN-friendly, pagination + DTO tiers, stateless functions). When in doubt: correct over shippable, but make correct also fast. No weak solutions. Every plan phase declares how to verify these pillars at close (`phase_metadata.smoke_checkpoint` + `review_tier`); without it, `/audit-plan` rejects the plan. Full rationale: `memory/feedback-template-pillars.md`.
+**Non-negotiable pillars (every change must pass):** Pareto is a forkable boilerplate, so slop propagates. Build at senior + Product-Minded Staff Engineer level on 4 pillars at all times: (1) **Performance** (cache by default, measure TTFB/LCP, no extra round-trips, Suspense + loading.tsx, prefetch), (2) **Security** (server-side validation, RLS parity, never trust frontend, least privilege), (3) **Modularity** (SSoT, RPC-first, deps inward, margin-free composable components, no business logic in UI), (4) **Scalability** (query patterns that survive 1M+ rows, GIN-friendly, pagination + DTO tiers, stateless functions). When in doubt: correct over shippable, but make correct also fast. No weak solutions. Every plan phase declares how to verify these pillars at close (`phase_metadata.smoke_checkpoint` + `review_tier`); without it, `/audit-plan` rejects the plan. Full rationale: `memory/feedback-template-pillars.md`.
 
 Pareto boilerplate: a personal Next.js + Supabase starter template with the 20-30% of functionality that applies to 70-80% of apps. Inspired by Bubble's built-in features and Airdev's Canvas framework. New projects fork from this base instead of starting from scratch.
 
@@ -64,11 +64,11 @@ pnpm build                          # Build all packages + apps
 pnpm lint                           # Lint all
 
 # App-specific
-pnpm --filter @blueprint/web dev    # Start Next.js dev server
-pnpm --filter @blueprint/mobile start  # Start Expo dev client
+pnpm --filter @pareto/web dev    # Start Next.js dev server
+pnpm --filter @pareto/mobile start  # Start Expo dev client
 
 # Package-specific
-pnpm --filter @blueprint/hooks build   # Build hooks package
+pnpm --filter @pareto/hooks build   # Build hooks package
 
 # Supabase (stays at root)
 pnpm supabase:gen:types             # Outputs to packages/types/database.types.ts
@@ -81,9 +81,9 @@ pnpm supabase:gen:types             # Outputs to packages/types/database.types.t
 npm install -g eas-cli
 
 # Development
-pnpm --filter @blueprint/mobile start     # Expo dev client
-pnpm --filter @blueprint/mobile ios       # iOS simulator
-pnpm --filter @blueprint/mobile android   # Android emulator
+pnpm --filter @pareto/mobile start     # Expo dev client
+pnpm --filter @pareto/mobile ios       # iOS simulator
+pnpm --filter @pareto/mobile android   # Android emulator
 
 # Builds (EAS)
 eas build --platform ios --profile preview      # Internal iOS build
@@ -128,13 +128,13 @@ main (ultra-clean, forkable)  ←── squash ──  dev (functional features)
 
 ### Supabase Local Development
 
-`pnpm supabase:start` / `:reset` / `:status` / `:stop`. Blueprint uses default ports (slot 0). `dev-start.sh` auto-injects Supabase keys into `apps/web/.env.local` on startup.
+`pnpm supabase:start` / `:reset` / `:status` / `:stop`. Pareto uses default ports (slot 0). `dev-start.sh` auto-injects Supabase keys into `apps/web/.env.local` on startup.
 
-**Port assignment system:** Each project forked via `create-project.sh` gets a unique port slot (slot N = offset +10*N). Blueprint stays at slot 0 (defaults). Slot map:
+**Port assignment system:** Each project forked via `create-project.sh` gets a unique port slot (slot N = offset +10*N). Pareto stays at slot 0 (defaults). Slot map:
 
 | Slot | Supabase API | DB | Studio | Next.js |
 |------|-------------|-----|--------|---------|
-| 0 (blueprint) | 54321 | 54322 | 54323 | 3000 |
+| 0 (pareto) | 54321 | 54322 | 54323 | 3000 |
 | 1 | 54331 | 54332 | 54333 | 3001 |
 | 2 | 54341 | 54342 | 54343 | 3002 |
 
@@ -172,14 +172,14 @@ ADRs: 0050 (RN adoption), 0051 (monorepo), 0052 (universal code sharing), 0059 (
 1. Tests live with the code: `packages/{pkg}/__tests__/` or `apps/{app}/tests/unit/`. Never both.
 2. `.env.example` lives in `apps/{app}/` (never root). Each app owns its own.
 3. `.npmrc` at root owns `node-linker`. `pnpm-workspace.yaml` ONLY declares `packages:`.
-4. Every tsconfig in packages/apps MUST extend `@blueprint/config/typescript/*`.
+4. Every tsconfig in packages/apps MUST extend `@pareto/config/typescript/*`.
 5. `turbo.json` test tasks MUST have explicit `inputs` per app (cache correctness).
 6. Dual test runner (Jest mobile + Vitest web) is intentional and canonical.
 7. No dir can exist as empty (delete it, don't leave as placeholder).
 8. `proxy.ts` in apps/web is intentional (Next.js 16 convention, not middleware.ts).
 9. `src/` wrapper in apps/mobile is intentional (NativeWind + Metro monorepo resolution).
 10. `packages/ui` stub is intentional loud-fail (ADR-0060).
-11. Root stays clean: only canonical monorepo files (`apps/`, `packages/`, `supabase/`, `scripts/`, `docs/`, config files). No ghost build outputs (`.next/` at root), no legacy single-app artifacts, no orphan config. `.templateignore` must cover all Blueprint-internal files that forkers should not receive.
+11. Root stays clean: only canonical monorepo files (`apps/`, `packages/`, `supabase/`, `scripts/`, `docs/`, config files). No ghost build outputs (`.next/` at root), no legacy single-app artifacts, no orphan config. `.templateignore` must cover all Pareto-internal files that forkers should not receive.
 
 ### Route Structure
 
@@ -300,13 +300,13 @@ Full pipeline and decision tree in global CLAUDE.md. Docs: `~/.claude/docs/plann
 ## PM Tool
 
 - **Tool:** Linear
-- **Project:** Blueprint Boilerplate
-- **URL:** https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7
+- **Project:** Pareto Boilerplate
+- **URL:** https://linear.app/pko/project/pareto-boilerplate-c6b533dd3cc7
 - **Workspace:** PKO (personal workspace)
 - **Team:** PKO (issues prefixed `PKO-`)
-- **MCP to use:** `linear-personal`: ALWAYS use this MCP for Blueprint and all PKO projects. NEVER use `linear-iquilez` here.
+- **MCP to use:** `linear-personal`: ALWAYS use this MCP for Pareto and all PKO projects. NEVER use `linear-iquilez` here.
 - **Sync:** `/sync-project-status`: bidirectional sync (auto-detecta Linear)
-- **Tracking file:** `agent-os/specs/blueprint-master/plan-status.yml`
+- **Tracking file:** `agent-os/specs/pareto-master/plan-status.yml`
 
 ## Commit Convention
 

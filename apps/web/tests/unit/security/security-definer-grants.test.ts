@@ -60,7 +60,6 @@ const AUTHENTICATED_ALLOW_LIST = new Set<string>([
 
   // User-facing RPCs: users must be authenticated to call these.
   "check_user_consent",
-  "complete_onboarding",
   "create_notification",
   "create_user_file",
   "confirm_user_file",

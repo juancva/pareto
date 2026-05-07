@@ -263,7 +263,7 @@ On the account page, switch between tabs and use browser navigation.
 - Sessions list only shows "Current session" (no detailed session metadata yet)
 - Notifications tab is a placeholder
 - Admin pages (`/admin/users`, `/admin/audit-logs`, `/admin/settings`) have a layout guard but no page content yet
-- The left panel on auth pages shows only "Blueprint" text (intentional placeholder for fork customization)
+- The left panel on auth pages shows only "Pareto" text (intentional placeholder for fork customization)
 - Portal home page is a placeholder with centered welcome text
 
 ## Your Report

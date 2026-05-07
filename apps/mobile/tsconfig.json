@@ -1,5 +1,5 @@
 {
-  "extends": "@blueprint/config/typescript/expo",
+  "extends": "@pareto/config/typescript/expo",
   "compilerOptions": {
     "paths": {
       "@/*": [

@@ -9,7 +9,7 @@ else
 fi
 
 # =============================================================================
-# create-project.sh: Create a new project from the blueprint template
+# create-project.sh: Create a new project from the pareto template
 #
 # Usage: ./scripts/create-project.sh <project-name> [--no-github] [--no-squash]
 #
@@ -21,14 +21,14 @@ fi
 #   New projects should use Base UI as the primitive: base-vega preset.
 #   pnpm dlx shadcn@latest init --style base-vega
 #
-#   If forking BEFORE Blueprint tags base-ui-complete, use the legacy Radix preset:
+#   If forking BEFORE Pareto tags base-ui-complete, use the legacy Radix preset:
 #   pnpm dlx shadcn@latest init --preset b1Z5tkzpI  (blue/Radix)
 #   pnpm dlx shadcn@latest init --preset bIkeymG    (neutral/Radix)
 #
 #   Standard: agent-os/standards/frontend/design-system-primitive.md
 # =============================================================================
 
-BLUEPRINT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+PARETO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT_NAME="${1:-}"
 CREATE_GITHUB=true
 SQUASH_MIGRATIONS=true
@@ -74,24 +74,24 @@ fi
 
 echo "All checks passed."
 
-# Step 1: Copy blueprint
+# Step 1: Copy pareto
 echo ""
-echo "=== Step 1: Copying blueprint to $TARGET_DIR ==="
+echo "=== Step 1: Copying pareto to $TARGET_DIR ==="
 mkdir -p "$TARGET_DIR"
 
-rsync -a --exclude-from="$BLUEPRINT_DIR/.templateignore" \
-  "$BLUEPRINT_DIR/" "$TARGET_DIR/"
+rsync -a --exclude-from="$PARETO_DIR/.templateignore" \
+  "$PARETO_DIR/" "$TARGET_DIR/"
 
 echo "Copied $(find "$TARGET_DIR" -type f | wc -l | tr -d ' ') files."
 
-# Step 2: Clean blueprint-specific content
+# Step 2: Clean pareto-specific content
 echo ""
-echo "=== Step 2: Cleaning blueprint-specific content ==="
+echo "=== Step 2: Cleaning pareto-specific content ==="
 
 # Clear files that should exist but be empty in new projects
 : > "$TARGET_DIR/MEMORY.md"
 
-# Rename CLAUDE.md.template to CLAUDE.md (Blueprint's CLAUDE.md is excluded)
+# Rename CLAUDE.md.template to CLAUDE.md (Pareto's CLAUDE.md is excluded)
 if [[ -f "$TARGET_DIR/CLAUDE.md.template" ]]; then
   mv "$TARGET_DIR/CLAUDE.md.template" "$TARGET_DIR/CLAUDE.md"
   echo "Created CLAUDE.md from template."
@@ -112,7 +112,7 @@ fi
 
 # Update supabase config.toml project_id
 if [[ -f "$TARGET_DIR/supabase/config.toml" ]]; then
-  sedi "s/project_id = \"blueprint\"/project_id = \"$PROJECT_NAME\"/" "$TARGET_DIR/supabase/config.toml"
+  sedi "s/project_id = \"pareto\"/project_id = \"$PROJECT_NAME\"/" "$TARGET_DIR/supabase/config.toml"
   echo "Updated supabase/config.toml project_id to '$PROJECT_NAME'."
 fi
 
@@ -127,8 +127,8 @@ echo "=== Step 2.5: Assigning unique ports ==="
 MAX_API_PORT=54321
 for toml in "$HOME/code/"*/supabase/config.toml; do
   [ -f "$toml" ] || continue
-  # Skip blueprint and the new project itself (may exist from a failed run)
-  [[ "$toml" == *"/blueprint/"* ]] && continue
+  # Skip pareto and the new project itself (may exist from a failed run)
+  [[ "$toml" == *"/pareto/"* ]] && continue
   [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
   # Read the API port specifically (scoped to [api] section)
   PORT_VAL=$(grep -A5 '^\[api\]' "$toml" | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+')
@@ -137,7 +137,7 @@ for toml in "$HOME/code/"*/supabase/config.toml; do
   fi
 done
 
-# Calculate slot: blueprint=0, first fork=1, etc.
+# Calculate slot: pareto=0, first fork=1, etc.
 SLOT=$(( (MAX_API_PORT - 54321) / 10 + 1 ))
 OFFSET=$(( SLOT * 10 ))
 DEV_PORT=$(( 3000 + SLOT ))
@@ -148,7 +148,7 @@ echo "  Port slot: $SLOT (offset +$OFFSET)"
 API_PORT_CHECK=$(( 54321 + OFFSET ))
 for toml in "$HOME/code/"*/supabase/config.toml; do
   [ -f "$toml" ] || continue
-  [[ "$toml" == *"/blueprint/"* ]] && continue
+  [[ "$toml" == *"/pareto/"* ]] && continue
   [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
   if grep -q "port = $API_PORT_CHECK" "$toml"; then
     echo "ERROR: Port $API_PORT_CHECK already in use by $toml. Aborting."
@@ -177,7 +177,7 @@ sedi -e "s|127.0.0.1:3000|127.0.0.1:${DEV_PORT}|g" \
 
 # Update DEV_PORT default and package filter in dev-start.sh
 sedi "s/DEV_PORT:-3000/DEV_PORT:-${DEV_PORT}/" "$TARGET_DIR/scripts/dev-start.sh"
-sedi "s/@blueprint\/web/@${PROJECT_NAME}\/web/g" "$TARGET_DIR/scripts/dev-start.sh"
+sedi "s/@pareto\/web/@${PROJECT_NAME}\/web/g" "$TARGET_DIR/scripts/dev-start.sh"
 
 # Update .env.local.example with correct ports
 if [ -f "$TARGET_DIR/.env.local.example" ]; then
@@ -209,27 +209,27 @@ if $SQUASH_MIGRATIONS; then
   echo ""
   echo "=== Step 3: Squashing migrations ==="
 
-  # Check if blueprint Supabase is running
-  BLUEPRINT_RUNNING=false
-  if cd "$BLUEPRINT_DIR" && supabase status >/dev/null 2>&1; then
-    BLUEPRINT_RUNNING=true
+  # Check if pareto Supabase is running
+  PARETO_RUNNING=false
+  if cd "$PARETO_DIR" && supabase status >/dev/null 2>&1; then
+    PARETO_RUNNING=true
   fi
 
-  if ! $BLUEPRINT_RUNNING; then
-    echo "Starting blueprint Supabase for schema dump..."
-    cd "$BLUEPRINT_DIR"
+  if ! $PARETO_RUNNING; then
+    echo "Starting pareto Supabase for schema dump..."
+    cd "$PARETO_DIR"
     supabase start >/dev/null 2>&1
     supabase db reset >/dev/null 2>&1
   fi
 
   # Generate dump
-  cd "$BLUEPRINT_DIR"
+  cd "$PARETO_DIR"
   DUMP_FILE=$(mktemp)
   supabase db dump --local --schema public > "$DUMP_FILE" 2>/dev/null
 
-  # Stop blueprint Supabase to free ports
-  echo "Stopping blueprint Supabase..."
-  cd "$BLUEPRINT_DIR"
+  # Stop pareto Supabase to free ports
+  echo "Stopping pareto Supabase..."
+  cd "$PARETO_DIR"
   supabase stop >/dev/null 2>&1
 
   # Count original migrations
@@ -257,12 +257,12 @@ if $SQUASH_MIGRATIONS; then
   cat > "$TARGET_DIR/supabase/migrations/${TS1}_extensions_and_functions.sql" << 'SQLEOF'
 -- =============================================================================
 -- Migration 1/3: Extensions and Functions
--- Squashed from blueprint. Extensions, helper functions, RPCs.
+-- Squashed from pareto. Extensions, helper functions, RPCs.
 -- =============================================================================
 
 SQLEOF
 
-  # Extract extensions from blueprint initial migration
+  # Extract extensions from pareto initial migration
   cat >> "$TARGET_DIR/supabase/migrations/${TS1}_extensions_and_functions.sql" << 'SQLEOF'
 CREATE EXTENSION IF NOT EXISTS "moddatetime" WITH SCHEMA "extensions";
 CREATE EXTENSION IF NOT EXISTS "pg_trgm" WITH SCHEMA "extensions";
@@ -295,7 +295,7 @@ SQLEOF
   sedi '1i\
 -- =============================================================================\
 -- Migration 2/3: Core Schema\
--- Squashed from blueprint. Tables, indexes, triggers, foreign keys.\
+-- Squashed from pareto. Tables, indexes, triggers, foreign keys.\
 -- =============================================================================\
 ' "$TARGET_DIR/supabase/migrations/${TS2}_core_schema.sql"
 
@@ -315,7 +315,7 @@ SQLEOF
   sedi '1i\
 -- =============================================================================\
 -- Migration 3/3: RLS, Policies, and Grants\
--- Squashed from blueprint. Row-level security, policies, role grants.\
+-- Squashed from pareto. Row-level security, policies, role grants.\
 -- =============================================================================\
 ' "$TARGET_DIR/supabase/migrations/${TS3}_rls_and_grants.sql"
 
@@ -340,7 +340,7 @@ echo "=== Step 4: Initializing git ==="
 cd "$TARGET_DIR"
 git init -b main >/dev/null 2>&1
 git add .
-git commit -m "chore: initial setup from blueprint" >/dev/null 2>&1
+git commit -m "chore: initial setup from pareto" >/dev/null 2>&1
 echo "Created initial commit on main."
 
 # Step 5: GitHub repo (optional)

@@ -1,10 +1,10 @@
 ---
-TITLE: Blueprint Master Plan
-AI_CONTEXT: Plan ejecutable con todas las fases del boilerplate Blueprint (Phases 0-8C). UI-first workflow (ADR-0026): backend first, then email, human QA, UI phases with design-first gates, then remaining features. Testing progresivo (Vitest Tier 1, E2E Tier 5, AI Testing Tier 6).
+TITLE: Pareto Master Plan
+AI_CONTEXT: Plan ejecutable con todas las fases del boilerplate Pareto (Phases 0-8C). UI-first workflow (ADR-0026): backend first, then email, human QA, UI phases with design-first gates, then remaining features. Testing progresivo (Vitest Tier 1, E2E Tier 5, AI Testing Tier 6).
 TECH: [nextjs, supabase, typescript]
 ---
 
-# Blueprint Master Plan — Phases 0-8C
+# Pareto Master Plan — Phases 0-8C
 
 ## Dependency Graph
 

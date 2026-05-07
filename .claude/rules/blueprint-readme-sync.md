@@ -3,9 +3,9 @@ paths:
   - "**"
 ---
 
-# Blueprint README Sync
+# Pareto README Sync
 
-When working in the Blueprint project and a capability changes, remind to update README.md.
+When working in the Pareto project and a capability changes, remind to update README.md.
 
 ## Trigger
 

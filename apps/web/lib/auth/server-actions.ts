@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { logError, logAudit, logAnalytics } from "@/lib/logging";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
-import type { ConsentDocumentType } from "@blueprint/types/auth";
+import type { ConsentDocumentType } from "@pareto/types/auth";
 
 /** Runtime validation for consent document types. SSoT: DB CHECK constraint. */
 const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"]);

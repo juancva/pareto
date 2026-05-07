@@ -1,5 +1,5 @@
 /**
- * Shared Supabase client types for @blueprint/db.
+ * Shared Supabase client types for @pareto/db.
  *
  * Platform-specific client creation lives in:
  *   - client.web.ts (browser, uses @supabase/ssr createBrowserClient)
@@ -7,7 +7,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@blueprint/types/database";
+import type { Database } from "@pareto/types/database";
 
-/** Typed Supabase client for Blueprint apps. */
-export type BlueprintClient = SupabaseClient<Database>;
+/** Typed Supabase client for Pareto apps. */
+export type ParetoClient = SupabaseClient<Database>;
