@@ -36,7 +36,13 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-import { isPublicRoute, PUBLIC_ROUTES, PUBLIC_FILES, updateSession } from "@/lib/supabase/proxy";
+import {
+  isApiRoute,
+  isPublicRoute,
+  PUBLIC_ROUTES,
+  PUBLIC_FILES,
+  updateSession,
+} from "@/lib/supabase/proxy";
 import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
 
 function makeRequest(pathname: string): NextRequest {
@@ -130,6 +136,31 @@ describe("isPublicRoute", () => {
     });
   });
 
+  describe("isApiRoute", () => {
+    it("returns true for /api exact", () => {
+      expect(isApiRoute("/api")).toBe(true);
+    });
+
+    it.each(["/api/ai/chat", "/api/health", "/api/v1/users"])(
+      "returns true for nested API path: %s",
+      (path) => {
+        expect(isApiRoute(path)).toBe(true);
+      },
+    );
+
+    it("returns false for /apitest (does not match /api/ prefix)", () => {
+      expect(isApiRoute("/apitest")).toBe(false);
+    });
+
+    it("returns false for /portal/api (substring, not prefix)", () => {
+      expect(isApiRoute("/portal/api")).toBe(false);
+    });
+
+    it("returns false for /portal/dashboard", () => {
+      expect(isApiRoute("/portal/dashboard")).toBe(false);
+    });
+  });
+
   describe("trailing slash edge cases", () => {
     it("treats /login/ as a child of /login (prefix match)", () => {
       expect(isPublicRoute("/login/")).toBe(true);
@@ -208,6 +239,27 @@ describe("updateSession", () => {
 
       expect(res.status).toBe(307);
       expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
+    });
+  });
+
+  describe("unauthenticated session on API route (must not redirect)", () => {
+    it("does not redirect /api/ai/chat when no session — handler enforces 401", async () => {
+      mockGetClaims.mockResolvedValue({ data: { claims: null } });
+      const req = makeRequest("/api/ai/chat");
+
+      const res = await updateSession(req);
+
+      expect(res.headers.get("location")).toBeNull();
+      expect(res.status).not.toBe(307);
+    });
+
+    it("does not redirect any /api/* path when no session", async () => {
+      mockGetClaims.mockResolvedValue({ data: { claims: null } });
+      const req = makeRequest("/api/v1/anything");
+
+      const res = await updateSession(req);
+
+      expect(res.headers.get("location")).toBeNull();
     });
   });
 
