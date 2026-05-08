@@ -66,7 +66,23 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
     <div className={className}>
       {/* User Profile (Expands Upwards) */}
       <Accordion type="single" collapsible className="w-full">
-        <AccordionItem value="user-menu" className="flex flex-col-reverse border-b-0">
+        <AccordionItem value="user-menu" className="border-b-0">
+          <AccordionTrigger className="hover:bg-muted min-h-11 items-center rounded-md px-2 py-2 hover:no-underline">
+            <div className="flex items-center gap-3 text-left">
+              <UserAvatar
+                src={user.avatarUrl}
+                firstName={user.firstName ?? undefined}
+                lastName={user.lastName ?? undefined}
+                email={user.email}
+                size="md"
+              />
+              <div className="grid min-w-0 flex-1 leading-tight">
+                <span className="truncate text-sm font-medium">{displayName}</span>
+                <span className="text-muted-foreground truncate text-xs">{user.email}</span>
+              </div>
+            </div>
+          </AccordionTrigger>
+
           <AccordionContent className="pt-2 pb-0 [&_a]:no-underline">
             <nav aria-label="Account" className="flex flex-col gap-1">
               {showAdminLink && (
@@ -98,22 +114,6 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
               </NavLink>
             </nav>
           </AccordionContent>
-
-          <AccordionTrigger className="hover:bg-muted min-h-11 items-center rounded-md px-2 py-2 hover:no-underline">
-            <div className="flex items-center gap-3 text-left">
-              <UserAvatar
-                src={user.avatarUrl}
-                firstName={user.firstName ?? undefined}
-                lastName={user.lastName ?? undefined}
-                email={user.email}
-                size="md"
-              />
-              <div className="grid min-w-0 flex-1 leading-tight">
-                <span className="truncate text-sm font-medium">{displayName}</span>
-                <span className="text-muted-foreground truncate text-xs">{user.email}</span>
-              </div>
-            </div>
-          </AccordionTrigger>
         </AccordionItem>
       </Accordion>
     </div>
