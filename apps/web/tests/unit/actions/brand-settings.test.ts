@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRequireAdmin, mockLogError, mockRpc, mockRevalidatePath } = vi.hoisted(() => ({
-  mockRequireAdmin: vi.fn(),
-  mockLogError: vi.fn(),
-  mockRpc: vi.fn(),
-  mockRevalidatePath: vi.fn(),
-}));
+const { mockRequireAdmin, mockLogError, mockLogAudit, mockRpc, mockRevalidatePath } = vi.hoisted(
+  () => ({
+    mockRequireAdmin: vi.fn(),
+    mockLogError: vi.fn(),
+    mockLogAudit: vi.fn(),
+    mockRpc: vi.fn(),
+    mockRevalidatePath: vi.fn(),
+  }),
+);
 
 vi.mock("@/lib/auth/action-guards", () => ({
   requireAuthAction: vi.fn(),
@@ -15,6 +18,7 @@ vi.mock("@/lib/auth/action-guards", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
+  logAudit: mockLogAudit,
 }));
 
 vi.mock("next/cache", () => ({
@@ -32,6 +36,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockRequireAdmin.mockResolvedValue(FAKE_CTX);
   mockRpc.mockResolvedValue({ data: null, error: null });
+  mockLogAudit.mockResolvedValue(undefined);
 });
 
 import { updateBrandSettingsAction } from "@/lib/actions/brand-settings";
@@ -129,6 +134,28 @@ describe("updateBrandSettingsAction", () => {
         "update_brand_settings",
         expect.objectContaining({ p_brand_settings: expect.any(Object) }),
       );
+    });
+
+    it("writes an audit entry post-rpc with the actor id and the new settings", async () => {
+      await updateBrandSettingsAction(VALID_PAYLOAD);
+
+      expect(mockLogAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: "u1",
+          action: "setting.updated",
+          entityType: "setting",
+          entityId: "brand_settings",
+          afterData: expect.objectContaining({ appName: "Pareto" }),
+        }),
+      );
+    });
+
+    it("does not write an audit entry when the RPC fails", async () => {
+      mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+
+      await updateBrandSettingsAction(VALID_PAYLOAD);
+
+      expect(mockLogAudit).not.toHaveBeenCalled();
     });
 
     it("accepts a logoPath string up to 500 characters", async () => {

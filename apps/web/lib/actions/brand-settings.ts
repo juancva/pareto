@@ -4,6 +4,8 @@ import { z } from "zod/v4";
 import type { Database } from "@pareto/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
+import { logAudit } from "@/lib/logging";
+import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 const brandSettingsSchema = z.object({
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -26,11 +28,24 @@ export async function updateBrandSettingsAction(raw: unknown) {
   if (!parsed.success) return actionFail("invalid_input", "Invalid brand settings.");
   const settings: BrandSettings = parsed.data;
 
-  return withAction("brand-settings.update", { guard: "admin" }, async ({ supabase }) => {
+  return withAction("brand-settings.update", { guard: "admin" }, async ({ supabase, user }) => {
     const { error } = await supabase.rpc("update_brand_settings", {
       p_brand_settings: settings as unknown as BrandSettingsArg,
     });
     if (error) throw error;
+
+    // Fire-and-forget: brand changes are admin-only and tenant-wide; auditing
+    // them gives forks the "who changed our look" answer without any extra
+    // server-side roundtrip in the happy path. Matches the pattern used by
+    // logAdminAction in apps/web/lib/hooks/use-admin-users.ts.
+    void logAudit({
+      userId: user.id,
+      action: AUDIT_ACTIONS.SETTING_UPDATED,
+      entityType: ENTITY_TYPES.SETTING,
+      entityId: "brand_settings",
+      afterData: settings,
+    });
+
     return null;
   });
 }
