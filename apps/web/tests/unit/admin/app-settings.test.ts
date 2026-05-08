@@ -8,12 +8,15 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRequireAdmin, mockLogError, mockRpc, mockRevalidateTag } = vi.hoisted(() => ({
-  mockRequireAdmin: vi.fn(),
-  mockLogError: vi.fn(),
-  mockRpc: vi.fn(),
-  mockRevalidateTag: vi.fn(),
-}));
+const { mockRequireAdmin, mockLogError, mockLogAudit, mockRpc, mockRevalidateTag } = vi.hoisted(
+  () => ({
+    mockRequireAdmin: vi.fn(),
+    mockLogError: vi.fn(),
+    mockLogAudit: vi.fn(),
+    mockRpc: vi.fn(),
+    mockRevalidateTag: vi.fn(),
+  }),
+);
 
 vi.mock("@/lib/auth/action-guards", () => ({
   requireAuthAction: vi.fn(),
@@ -23,6 +26,7 @@ vi.mock("@/lib/auth/action-guards", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
+  logAudit: mockLogAudit,
 }));
 
 vi.mock("next/cache", () => ({
@@ -45,6 +49,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockRequireAdmin.mockResolvedValue(FAKE_CTX);
   mockRpc.mockResolvedValue({ data: null, error: null });
+  mockLogAudit.mockResolvedValue(undefined);
 });
 
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
@@ -121,5 +126,40 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
     expect(result.data).toBeNull();
     expect(result.error?.code).toBe("invalid_input");
     expect(mockRpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("upsertAppSettingAction — audit trail", () => {
+  it("writes a fire-and-forget audit entry post-rpc with the key as entityId", async () => {
+    await upsertAppSettingAction({
+      key: "app_name",
+      value: "Pareto",
+      isPublic: true,
+    });
+
+    expect(mockLogAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "u1",
+        action: "setting.updated",
+        entityType: "setting",
+        entityId: "app_name",
+        afterData: expect.objectContaining({
+          value: "Pareto",
+          isPublic: true,
+        }),
+      }),
+    );
+  });
+
+  it("does not write an audit entry when the RPC fails", async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+
+    await upsertAppSettingAction({
+      key: "app_name",
+      value: "Pareto",
+      isPublic: true,
+    });
+
+    expect(mockLogAudit).not.toHaveBeenCalled();
   });
 });

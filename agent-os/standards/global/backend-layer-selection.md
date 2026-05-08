@@ -38,6 +38,56 @@ This replaces the older "RPC-first" phrasing. RPC wins for SQL-pure logic becaus
 
 Only use a Server Action if you can swear with ≥95% certainty the feature will still be web-only in 2 years. If uncertain: Edge Function or RPC. Server Actions are RSC-bound, cookie-based, and cannot be called from Expo. Choosing one for a flow that later needs mobile means throwaway work.
 
+## Mutation Routing: Web-Only vs Cross-Platform
+
+The hierarchy above answers "which layer". This section answers "given a mutation, which layer with which audit posture". Three concrete paths exist; choose by reach + audit need, not by where the previous mutation lived.
+
+### Decision matrix
+
+| Mutation reach | Audit need | Path | Where it lives | Audit how |
+|---|---|---|---|---|
+| Web-only (passes 2-year test) | strict (compliance, fintech, role changes) | **Server Action** | `apps/web/lib/actions/**` | `logAudit()` post-`rpc()` per ADR-0077, atomic with the action |
+| Cross-platform (web + mobile), SQL-pure | strict | **Edge Function** | `supabase/functions/{name}/index.ts` | `logAudit` RPC inside the function, atomic |
+| Cross-platform, SQL-pure, audit best-effort | best-effort | **RPC called from a hook** + fire-and-forget audit | hook in `packages/hooks/src/` (per ADR-0081), audit via thin server-action utility called from `onSuccess` | `void logAdminAction(...)` from a TS server action that resolves the actor id; tradeoff: not transactional, no Zod on the audit payload |
+| Cross-platform, audit best-effort, NOT SQL-pure | best-effort | **Edge Function** | same as above | same |
+| Cross-platform, NO audit at all | none | **RPC called from a hook** | hook in `packages/hooks/src/` | none (must be a deliberate, recorded decision; see "Anti-patterns") |
+
+### Decision rule
+
+For every new mutation, ask in order:
+
+1. **Will it ever run from mobile?** No → Server Action is on the table (subject to the 2-year test).
+2. **Is the change SQL-pure?** Yes → call an RPC. The hook layer is the only difference between "with audit" and "without".
+3. **Does compliance, fintech, or admin-role surface require audit?** Yes → the audit must be atomic with the mutation: Server Action (web-only) or Edge Function (cross-platform). Fire-and-forget from a hook is not "no audit", but it is not "strict audit" either; do not call it strict.
+4. **Is best-effort audit acceptable?** Yes → RPC from a hook in `packages/hooks/`, plus a thin server-action utility called fire-and-forget in `onSuccess`. Document the choice in the hook with a comment so future readers do not "fix" it back to strict.
+5. **Is the audit gap intentional?** Record it as a `deferred` ADR (per `~/.claude/skills/record-decision/SKILL.md`) with revisit triggers. Silent gaps are the failure mode this section prevents.
+
+### Anti-patterns
+
+```ts
+// BAD: cross-platform mutation written as a Server Action because "the previous one was".
+// The previous one was web-only. This one will be called from mobile in 6 weeks.
+// Mobile cannot reach 'use server'; you will rewrite as an Edge Function.
+
+// BAD: pure-RPC hook in packages/hooks/ that mutates auth, role, or money,
+//      with no audit at all, with no recorded ADR.
+// This is the silent-gap pattern. Either add fire-and-forget audit, or
+// promote to a Server Action / Edge Function with strict audit, or
+// record the gap as a deferred ADR. Pick one; do not pick "none, on accident".
+
+// BAD: Server Action that internally invokes supabase.functions.invoke('mutation').
+// Double hop, double cold start. If the logic belongs in Edge Function, mobile
+// should call it directly; web should too.
+```
+
+### Cross-references
+
+- ADR-0077 (audit placement: server-action layer post-rpc, never inside SECURITY DEFINER RPCs)
+- ADR-0081 (hooks carve: pure-RPC hooks in `packages/hooks/`, server-action wrappers in `apps/web/lib/hooks/`)
+- ADR-0082 (audit trail deferred as template default; concrete example of a `deferred` decision with revisit triggers)
+- `supabase/realtime-by-default` for the read side of cross-platform parity
+- `~/.claude/skills/record-decision/SKILL.md` for capturing intentional audit gaps
+
 ## Code Patterns
 
 ```ts
