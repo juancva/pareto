@@ -82,7 +82,7 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
               </div>
             </div>
           </AccordionTrigger>
-          <AccordionContent className="pt-2 pb-0">
+          <AccordionContent className="pt-2 pb-0 [&_a]:no-underline">
             <nav aria-label="Account" className="flex flex-col gap-1">
               <Link
                 href={isOnAdmin ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}
