@@ -5,8 +5,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileForm } from "@/components/account/profile-form";
 import { DangerZone } from "@/components/account/danger-zone";
-import { PasswordForm } from "@/components/account/password-form";
-import { EmailChangeForm } from "@/components/account/email-change-form";
+import { ChangePasswordDialog } from "@/components/account/change-password-dialog";
+import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
 import { SessionsList } from "@/components/account/sessions-list";
 import { NotificationsTab } from "@/components/account/notifications-tab";
 
@@ -80,21 +80,32 @@ export function AccountTabs({
       <TabsContent value="security" className="flex flex-col gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Password</CardTitle>
-            <CardDescription>Update your password.</CardDescription>
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-col gap-1.5">
+                <CardTitle>Password</CardTitle>
+                <CardDescription>
+                  Update your password. We recommend a strong, unique password.
+                </CardDescription>
+              </div>
+              <ChangePasswordDialog email={email} />
+            </div>
           </CardHeader>
-          <CardContent>
-            <PasswordForm />
-          </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Email address</CardTitle>
-            <CardDescription>Change the email associated with your account.</CardDescription>
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-col gap-1.5">
+                <CardTitle>Email address</CardTitle>
+                <CardDescription>Change the email associated with your account.</CardDescription>
+              </div>
+              <ChangeEmailDialog currentEmail={email} />
+            </div>
           </CardHeader>
           <CardContent>
-            <EmailChangeForm currentEmail={email} />
+            <p className="text-muted-foreground text-sm">
+              Current address: <span className="text-foreground font-medium">{email}</span>
+            </p>
           </CardContent>
         </Card>
 
