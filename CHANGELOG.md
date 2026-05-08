@@ -10,6 +10,14 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Removed (2026-05-08)
+
+- **Account `Session management` and `Danger zone` cards (Security tab).** `SessionsList` and `DangerZone` components deleted (`apps/web/components/account/sessions-list.tsx`, `danger-zone.tsx`). The "Sign out all other devices" button (`signOut({ scope: 'others' })`) and self-service deactivation dialog were product-specific features that did not belong in a forkable boilerplate.
+- **Notifications tab from `/portal/account`.** `NotificationsTab` component deleted (`apps/web/components/account/notifications-tab.tsx`). The tab rendered disabled Switch toggles with hardcoded defaults and no DB persistence; keeping it as a placeholder promised functionality the template did not have. `ACCOUNT_TABS` reduced to `["profile", "security"]`. The query param `?tab=notifications` now falls back to the default `profile` via `parseAsStringLiteral` validation.
+- **`deactivate_my_account()` RPC** (migration `20260508032823_drop_deactivate_my_account.sql`). It was the only caller of `DangerZone`. Admin-driven deactivation (`deactivate_user`, `reactivate_user`) and the `requireActiveUser` guard remain intact.
+- **`sessions_revoked` auth event type** (`AuthEventType` in `apps/web/lib/auth/server-actions.ts`) and **`SESSION_REVOKED` audit action** (`apps/web/lib/audit/types.ts`). No remaining emitters.
+- **Test blocks for removed code:** `deactivate_my_account RPC contract` (`apps/web/tests/unit/admin/admin-rpcs.test.ts`), the `SESSION_REVOKED` expectation (`apps/web/tests/unit/audit/audit-constants.test.ts`), and `deactivate_my_account` from the SECURITY DEFINER allow-list (`apps/web/tests/unit/security/security-definer-grants.test.ts`).
+
 ### Squash to main (2026-05-07)
 
 - **Architecture overhaul 2026-05 squashed to `main` as commit `4bf31e9`.** Tag `v0.5-architecture-overhaul-squashed` marks the milestone. 10 dev migrations consolidated into single baseline `20260505135208_squashed_baseline.sql` (4797 lines).

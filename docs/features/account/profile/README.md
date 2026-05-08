@@ -1,6 +1,6 @@
 ---
 TITLE: User Profile
-AI_CONTEXT: Load when working on the Profile tab of the account page — avatar upload, name fields, or the account deactivation danger zone.
+AI_CONTEXT: Load when working on the Profile tab of the account page — avatar upload and name fields.
 DEPENDENCIES:
   - ../README.md
   - fields.md
@@ -12,14 +12,11 @@ STATUS: implemented
 
 # User Profile
 
-The Profile tab renders two sections separated by a `<Separator />`:
-
-1. **Personal information** (`ProfileForm`) — avatar upload and first/last name fields.
-2. **Danger zone** (`DangerZone`) — account deactivation with typed confirmation.
+The Profile tab renders one section: **Personal information** (`ProfileForm`).
 
 ## ProfileForm
 
-**Component:** `components/account/profile-form.tsx`
+**Component:** `apps/web/components/account/profile-form.tsx`
 
 Receives `initialFirstName`, `initialLastName`, `avatarUrl`, `email`, and `userId` from the server-rendered page.
 
@@ -37,13 +34,6 @@ Receives `initialFirstName`, `initialLastName`, `avatarUrl`, `email`, and `userI
 - Saving submits only `firstName` / `lastName`. Avatar URL is updated separately via the upload handler (the hook treats `undefined` as "keep existing" and `null` as "clear to NULL").
 - Save button is right-aligned via `flex justify-end`.
 
-## DangerZone
+## What is NOT implemented (fork decisions)
 
-**Component:** `components/account/danger-zone.tsx`
-
-Rendered inside a `<Card className="border-destructive">` with `CardHeader` + `CardContent`.
-
-- Trigger button: `<Button variant="destructive">Deactivate account</Button>`.
-- Dialog: user must type the exact word `DELETE` into a text input before the confirm button enables.
-- **Backend status:** the `handleDeactivate` function is stubbed. The RPC call (`supabase.rpc('deactivate_my_account')`) is a TODO (task 1C-2). The dialog currently returns an error message: "Account deactivation is not yet available."
-- Data retention note: deactivation prevents sign-in but retains all data (user can contact support to restore).
+- **Self-service account deactivation:** the `Danger zone` Card was removed from the Profile tab on 2026-05-08 (see `../README.md` for context). Admin-driven deactivation remains via the admin users panel (`docs/features/account-deactivation.md`).
