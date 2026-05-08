@@ -10,6 +10,18 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Changed (2026-05-08, ADR-0083 admin settings cleanup)
+
+- **`/admin/settings` reduced from 5 tabs to 2 (Notifications, Legal).** Brand form (app name, primary color, font, border radius, logo), Auth & Security tab, Roles & Permissions tab, and Reset data Danger zone all removed as orphaned UI (persisted nothing or never wired). Brand identity is now fork-time per `docs/fork-checklist-brand.md`. ADR-0083.
+- **Notifications tab now real.** Two functional toggles backed by `app_settings`: `email_welcome_enabled` (gates welcome template) and `email_security_alert_enabled` (gates password-reset and email-change templates). Edge function `send-email` reads flags via service-role-only `get_notification_flag` RPC and skips with `email_logs.status='skipped'` when disabled. Optimistic UI + Realtime sync between admin sessions.
+- **Migration `20260508120000_admin_settings_cleanup.sql`:** drops `organizations.brand_settings` column, `update_brand_settings` and `get_my_brand_settings` RPCs; adds `get_notification_flags`, `update_notification_flag`, `get_notification_flag` RPCs.
+- **Deleted files:** `brand-settings-form.tsx`, `brand-settings-fields.tsx`, `use-token-preview.ts`, `lib/actions/brand-settings.ts`, `types/brand-settings.ts`, `tests/unit/actions/brand-settings.test.ts`. Seed updated to remove `brand_settings` from `organizations` insert.
+
+### Added (2026-05-08)
+
+- **`docs/fork-checklist-brand.md`:** SSoT table of every place a forker replaces brand identity tokens (app name, primary color, font, border radius, logo). Designed as input for a future clone-time skill that uses `AskUserQuestion` to substitute.
+- **Server action `lib/actions/notification-flags.ts`** + **hook `lib/hooks/use-notification-flags.ts`** (`useNotificationFlags`, `useToggleNotificationFlag`).
+
 ### Fixed
 
 - **`/admin/account` keeps admin URL context:** removed server redirect to `/portal/account`; admin and portal routes render the same account UI via `AccountSettingsView`. Nav Account `href` remains pathname-aware (`isOnAdmin`). Docs: ADR-0067 amendment, app-snapshot, inventory.
