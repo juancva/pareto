@@ -4,13 +4,10 @@ import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileForm } from "@/components/account/profile-form";
-import { DangerZone } from "@/components/account/danger-zone";
 import { PasswordForm } from "@/components/account/password-form";
 import { EmailChangeForm } from "@/components/account/email-change-form";
-import { SessionsList } from "@/components/account/sessions-list";
-import { NotificationsTab } from "@/components/account/notifications-tab";
 
-const ACCOUNT_TABS = ["profile", "security", "notifications"] as const;
+const ACCOUNT_TABS = ["profile", "security"] as const;
 
 interface AccountTabsProps {
   initialFirstName: string;
@@ -53,9 +50,6 @@ export function AccountTabs({
           <TabsTrigger className="flex-none" value="security">
             Security
           </TabsTrigger>
-          <TabsTrigger className="flex-none" value="notifications">
-            Notifications
-          </TabsTrigger>
         </TabsList>
       </div>
 
@@ -95,43 +89,6 @@ export function AccountTabs({
           </CardHeader>
           <CardContent>
             <EmailChangeForm currentEmail={email} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Session management</CardTitle>
-            <CardDescription>Manage your active sessions across devices.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SessionsList />
-          </CardContent>
-        </Card>
-
-        <Card className="border-destructive">
-          <CardHeader>
-            <CardTitle>Danger zone</CardTitle>
-            <CardDescription>
-              Deactivating your account will block sign-in. Your data is kept and can be restored by
-              contacting support.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DangerZone />
-          </CardContent>
-        </Card>
-      </TabsContent>
-
-      <TabsContent value="notifications">
-        <Card>
-          <CardHeader>
-            <CardTitle>Notification preferences</CardTitle>
-            <CardDescription>
-              Manage how you receive notifications across different areas.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <NotificationsTab />
           </CardContent>
         </Card>
       </TabsContent>

@@ -1,6 +1,6 @@
 ---
 TITLE: Account Security
-AI_CONTEXT: Load when working on the Security tab — password change, email change with confirmation flow, or session management.
+AI_CONTEXT: Load when working on the Security tab — password change or email change with confirmation flow.
 DEPENDENCIES:
   - ../README.md
 TECH:
@@ -11,17 +11,16 @@ STATUS: implemented
 
 # Account Security
 
-The Security tab contains three sections separated by `<Separator />` components:
+The Security tab contains two Cards:
 
 1. **Password** — change the account password.
 2. **Email address** — initiate an email change with a confirmation flow.
-3. **Session management** — view the current session and sign out all other devices.
 
 ## PasswordForm
 
-**Component:** `components/account/password-form.tsx`
+**Component:** `apps/web/components/account/password-form.tsx`
 
-Uses `react-hook-form` + `zodResolver` with `updatePasswordSchema` from `lib/auth/password-schemas.ts`. Mode is `onChange` so the submit button disables while the form is invalid.
+Uses `react-hook-form` + `zodResolver` with `updatePasswordSchema` from `apps/web/lib/auth/password-schemas.ts`. Mode is `onChange` so the submit button disables while the form is invalid.
 
 - Calls `supabase.auth.updateUser({ password })` directly from the client.
 - On success: fires `logAuthEvent("password_changed")` (fire-and-forget), toasts success, and resets the form.
@@ -30,7 +29,7 @@ Uses `react-hook-form` + `zodResolver` with `updatePasswordSchema` from `lib/aut
 
 ## EmailChangeForm
 
-**Component:** `components/account/email-change-form.tsx`
+**Component:** `apps/web/components/account/email-change-form.tsx`
 
 Manages a two-stage flow via local state (`confirmedEmail`).
 
@@ -48,19 +47,8 @@ Manages a two-stage flow via local state (`confirmedEmail`).
 - Clarifies the current address remains active until the new one is confirmed.
 - Provides a "Change a different address" link to reset back to the form.
 
-## SessionsList
+## What is NOT implemented (fork decisions)
 
-**Component:** `components/account/sessions-list.tsx`
-
-Renders a `<Card>` with `CardHeader` + `CardContent`. The action button lives inside `CardContent` (consistent with the Danger Zone Card pattern).
-
-- Displays the current session with an `Active` badge.
-- "Sign out all other devices" button opens an `<AlertDialog>` for confirmation before acting.
-- On confirm: calls `supabase.auth.signOut({ scope: "others" })`.
-- On success: fires `logAuthEvent("sessions_revoked")` and toasts success.
-- Errors surface inline via a `role="alert"` paragraph above the button.
-
-## What is NOT implemented
-
-- **2FA (TOTP):** No two-factor authentication enrollment or management.
-- **Active sessions list:** The UI shows only the current session. A full list of devices/sessions from Supabase Auth is not fetched or displayed.
+- **2FA (TOTP):** no two-factor authentication enrollment or management.
+- **Sessions list / sign out other devices:** the boilerplate previously shipped a `Session management` Card with a "Sign out all other devices" button (`signOut({ scope: "others" })`); it was removed on 2026-05-08 as a fork-decision feature. The Supabase API call remains available; forks can re-add the UI if multi-device session control is part of the product.
+- **Self-service account deactivation:** removed from the Security tab on the same date. See `../../account-deactivation.md` (admin-driven deactivation remains).

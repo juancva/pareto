@@ -13,39 +13,35 @@ STATUS: implemented
 
 # Account and Profile
 
-The account page lives at `/portal/account` and renders `AccountTabs` — a client component that manages tab state via URL params (`?tab=profile|security|notifications|files`) using nuqs with `history: "replace"`.
+The account page lives at `/portal/account` and renders `AccountTabs` — a client component that manages tab state via URL params (`?tab=profile|security`) using nuqs with `history: "replace"`. Unknown values fall back to `profile`.
 
 ## Tab structure
 
-| Tab           | Status      | Components                                        | Content                                                                                  |
-| ------------- | ----------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Profile       | Implemented | `ProfileForm`, `DangerZone`                       | Personal information section + Danger Zone card                                          |
-| Security      | Implemented | `PasswordForm`, `EmailChangeForm`, `SessionsList` | Password, email change, session management                                               |
-| Notifications | Implemented | `NotificationsTab`                                | 3-category Switch UI (Activity, Updates, Account). DB persistence is a fork enhancement. |
-| Files         | Stub        | `FilesTab`                                        | Not yet implemented                                                                      |
+| Tab      | Status      | Components                              | Content                                   |
+| -------- | ----------- | --------------------------------------- | ----------------------------------------- |
+| Profile  | Implemented | `ProfileForm`                           | Personal information (avatar, name)       |
+| Security | Implemented | `PasswordForm`, `EmailChangeForm`       | Password change + email change with OTP   |
 
 ## Layout pattern
 
-Each tab uses `space-y-8` to separate sections. Sections are wrapped in `<section aria-labelledby>` with an `<h3>` heading. Between independent sections, a `<Separator />` creates visual separation.
-
-The Danger Zone sits inside a `<Card className="border-destructive">` with `CardHeader` + `CardContent`, placed below a Separator at the bottom of the Profile tab.
+Each tab content uses `flex flex-col gap-6` to separate Cards. Each section is a `<Card>` with `<CardHeader>` + `<CardContent>` so the headers carry the section title and description and the content area renders the form.
 
 ## Server component
 
-`app/(app)/portal/account/page.tsx` fetches the authenticated user via `getClaims()` and the profile via an RPC before rendering `AccountTabs` with `initialFirstName`, `initialLastName`, `avatarUrl`, `email`, and `userId` props.
+`apps/web/app/(app)/portal/account/page.tsx` fetches the authenticated user via `getClaims()` and the profile via an RPC before rendering `AccountTabs` with `initialFirstName`, `initialLastName`, `avatarUrl`, `email`, and `userId` props.
 
-## What is NOT implemented
+## What is NOT implemented (fork decisions)
 
-- **Notifications tab DB persistence:** `NotificationsTab` renders a complete Switch-based preference UI but preferences are not persisted to the DB. Fork enhancement: create a `notification_preferences` table, RPC, and wire switches via `useMutation`.
-- **Files tab:** `FilesTab` renders a stub.
-- **2FA:** No TOTP or backup-codes flow implemented.
-- **Account deactivation backend:** The dialog UI exists in `DangerZone` but the RPC call (`deactivate_my_account`) is stubbed with a TODO (task 1C-2).
+- **Notifications preferences:** the boilerplate has no `user_notification_preferences` table, no preferences RPC, no UI. The earlier `Notifications` placeholder tab was removed on 2026-05-08 because disabled toggles with hardcoded defaults misled forkers about what shipped. Forks that need notification preferences should add the table, RPC, hook, and Switch UI as a feature.
+- **Self-service account deactivation:** no `Danger zone` UI. Admin-driven deactivation remains via `deactivate_user(uuid)` from the admin users panel (see `account-deactivation.md`).
+- **Sessions list / sign out other devices:** no UI. `supabase.auth.signOut({ scope: "others" })` is available if a fork chooses to add it.
+- **2FA (TOTP):** no two-factor authentication enrollment or management.
 
 ## Sub-docs
 
-- [profile/README.md](profile/README.md) — avatar upload, name fields, danger zone
-- [profile/fields.md](profile/fields.md) — profiles table fields
-- [security/README.md](security/README.md) — password change, email change, session management
+- [profile/README.md](profile/README.md) — avatar upload and name fields
+- [profile/fields.md](profile/fields.md) — `profiles` table fields
+- [security/README.md](security/README.md) — password change and email change with confirmation flow
 
 ## Related Standards
 

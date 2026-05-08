@@ -1,10 +1,8 @@
 ---
-TITLE: Account Deactivation
-AI_CONTEXT: load when working on deactivation, account management, or is_active field
+TITLE: Account Deactivation (admin only)
+AI_CONTEXT: load when working on admin-driven deactivation, account management, or the is_active field
 DEPENDENCIES:
-  - supabase/migrations/20260329014925_admin_rpcs.sql
-  - supabase/migrations/20260329021412_pg17_bypass_trigger_fix.sql
-  - components/account/danger-zone.tsx
+  - supabase/migrations/20260505135208_squashed_baseline.sql
   - lib/auth/guards.ts
 TECH: [supabase, nextjs]
 ---
@@ -13,19 +11,28 @@ TECH: [supabase, nextjs]
 
 ## What the boilerplate implements
 
-The boilerplate provides **self-service deactivation only**: a user can deactivate their own account. This is intentionally minimal. Each fork must decide what deactivation means in their product context.
+The boilerplate provides **admin-driven deactivation only**: an admin can deactivate or reactivate other users from the admin panel. Self-service deactivation (a user deactivating their own account from a `Danger zone` UI) is intentionally NOT included; it is a fork decision (support workflows, retention policy, audit requirements, GDPR scope all vary by product).
 
 ### What IS implemented
 
-- `deactivate_my_account()` RPC — sets `profiles.is_active = false`, `deactivated_at`, `deactivated_by`
-- `deactivate_user(uuid)` / `reactivate_user(uuid)` — admin-only RPCs
-- `requireActiveUser()` guard — blocks deactivated users at the Server Component layer
-- `?reason=deactivated` — redirects to login with an informational message
-- UI: DangerZone component in Account > Security tab
+- `deactivate_user(uuid)` / `reactivate_user(uuid)` admin RPCs (`SECURITY DEFINER`, last-active-admin guard)
+- `requireActiveUser()` guard (`apps/web/lib/auth/guards.ts`) blocks deactivated users at the Server Component layer
+- `?reason=deactivated` redirect-to-login screen with a dedicated blocking state (no form, no magic link); messages live in `apps/web/lib/auth/login-reasons.ts`
+- `is_active`, `deactivated_at`, `deactivated_by` columns on `profiles` (protected by `protect_profile_fields()` trigger; bypassed via `app.bypass_trigger` GUC, ADR-0034)
+- Audit actions `USER_DEACTIVATED` and `USER_REACTIVATED` (`apps/web/lib/audit/types.ts`) emitted by the admin RPCs
 
 ### What is NOT implemented (fork decisions)
 
-**1. Visibility of deactivated users to others**
+**1. Self-service deactivation**
+
+There is no UI that lets a user deactivate their own account. Forks that need it should:
+
+- Restore a `Danger zone` Card in `apps/web/components/account/account-tabs.tsx` (Security tab)
+- Add a `deactivate_my_account()` RPC mirroring `deactivate_user()` but acting on `auth.uid()`, with the same last-active-admin guard
+- Confirm via dialog (typed confirmation), sign out, and redirect to `/login?reason=deactivated`
+- Decide whether deactivation is reversible self-service (probably not), reversible admin-only, or hard delete after a grace window
+
+**2. Visibility of deactivated users to others**
 
 Current RLS on `profiles` does NOT filter by `is_active`. Teammates and org members can still query deactivated profiles. Each fork must decide:
 
@@ -47,7 +54,7 @@ AND (
 )
 ```
 
-**2. Content and references**
+**3. Content and references**
 
 Deactivation does NOT cascade to:
 
@@ -58,7 +65,7 @@ Deactivation does NOT cascade to:
 
 Each fork decides: soft-hide content, anonymize, or leave visible.
 
-**3. Notifications and emails**
+**4. Notifications and emails**
 
 No notification is sent on deactivation. Forks may want to:
 
@@ -66,19 +73,15 @@ No notification is sent on deactivation. Forks may want to:
 - Notify org admins
 - Trigger offboarding workflows
 
-**4. Login page UX**
+**5. Delete vs deactivate**
 
-When `requireActiveUser()` redirects to `/login?reason=deactivated`, the login form is replaced with a dedicated "account deactivated" state screen (no form, no magic link option). The blocking reasons and messages are defined in `lib/auth/login-reasons.ts`. The support email comes from `app_settings` (key: `support_email`, `is_public = true`) via server component prop. Forks may want to customize the message or add additional blocking reasons.
-
-**5. Delete vs. deactivate**
-
-Deactivation is reversible (admin can call `reactivate_user(uuid)`). For GDPR "right to be forgotten", you need a separate **delete** flow that anonymizes or removes PII. The `profiles.deleted_at` field exists for soft delete but the delete RPC and cascade logic are not implemented.
+Deactivation is reversible (admin can call `reactivate_user(uuid)`). For GDPR "right to be forgotten" you need a separate **delete** flow that anonymizes or removes PII. The `profiles.deleted_at` field exists for soft delete but the delete RPC and cascade logic are not implemented.
 
 ## Security considerations
 
 ### JWT window after deactivation
 
-After `deactivate_my_account()` runs, the user's Supabase JWT remains valid until it expires (up to 1 hour by default). During this window, `proxy.ts` would still consider the session valid (it calls `getClaims()`, which is JWT-only and does not verify DB state).
+After `deactivate_user()` runs, the target user's Supabase JWT remains valid until it expires (up to 1 hour by default). During this window, `proxy.ts` would still consider the session valid (it calls `getClaims()`, which is JWT-only and does not verify DB state).
 
 **This is mitigated by `requireActiveUser()`**, which is called in `(app)/layout.tsx` and verifies `is_active = true` in the database on every request. All protected routes go through this layout.
 
@@ -86,7 +89,9 @@ After `deactivate_my_account()` runs, the user's Supabase JWT remains valid unti
 
 ## Reactivation (admin only)
 
-Via SQL (local dev):
+Via the admin users panel: admins call `reactivate_user(uuid)` from the row action menu.
+
+Via SQL (local dev fallback):
 
 ```sql
 DO $$ BEGIN
@@ -97,15 +102,16 @@ DO $$ BEGIN
 END $$;
 ```
 
-Via app: admins call `reactivate_user(uuid)` from the admin users panel (when implemented).
-
 ## DB infrastructure reference
 
 | Artifact                                        | Location                                     | Notes                                |
 | ----------------------------------------------- | -------------------------------------------- | ------------------------------------ |
 | `is_active`, `deactivated_at`, `deactivated_by` | `profiles` table                             | Set by RPCs, protected by trigger    |
-| `deactivate_my_account()`                       | `20260329014925_admin_rpcs.sql`              | Self-service, SECURITY DEFINER       |
-| `deactivate_user(uuid)`                         | same                                         | Admin-only, blocks last active admin |
+| `deactivate_user(uuid)`                         | `20260505135208_squashed_baseline.sql`       | Admin-only, blocks last active admin |
 | `reactivate_user(uuid)`                         | same                                         | Admin-only                           |
-| `protect_profile_fields` trigger                | `20260329021412_pg17_bypass_trigger_fix.sql` | Bypass via `app.bypass_trigger` GUC  |
-| `requireActiveUser()`                           | `lib/auth/guards.ts`                         | Server Component enforcement         |
+| `protect_profile_fields` trigger                | `20260505135208_squashed_baseline.sql`       | Bypass via `app.bypass_trigger` GUC  |
+| `requireActiveUser()`                           | `apps/web/lib/auth/guards.ts`                | Server Component enforcement         |
+
+## History
+
+Earlier revisions of this doc described a `deactivate_my_account()` self-service RPC and a `DangerZone` UI. Both were removed on 2026-05-08 as part of the "trim template to fork-ready core" effort (see CHANGELOG `[Unreleased]` Removed). ADR-0034 (custom GUC trigger bypass) and ADR-0072 (revoke anon grants) remain valid for the surviving admin RPCs.
