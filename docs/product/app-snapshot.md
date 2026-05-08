@@ -116,6 +116,7 @@ Branch-level project evolution timeline. Complements CHANGELOG (release-oriented
 
 | Date | Branch | Feature | Notes |
 |------|--------|---------|-------|
+| 2026-05-07 | feat/adr-0082-audit-deferral | ADR-0082 audit deferral + security review hardening | logAudit added to brand/app/legal mutations; P1+P2x2+P3 security fixes; marketing copy tighten; ADR-0082 corrigendum |
 | 2026-05-05 | dev | architecture-overhaul-2026-05 | 6-phase overhaul: standards refresh + deepening + test surface + security hardening + closure docs (ADR-0078/0079/0080/0081) |
 
 ## Active Integrations
