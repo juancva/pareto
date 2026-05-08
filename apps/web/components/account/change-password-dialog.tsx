@@ -14,6 +14,15 @@ import { AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Form,
   FormControl,
   FormField,
@@ -24,15 +33,6 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PasswordInput } from "@/components/auth/password-input";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
-import {
-  ResponsiveDialog,
-  ResponsiveDialogContent,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-  ResponsiveDialogDescription,
-  ResponsiveDialogFooter,
-  ResponsiveDialogClose,
-} from "@/components/responsive-dialog";
 
 interface ChangePasswordDialogProps {
   email: string;
@@ -60,6 +60,16 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
 
   const onSubmit = async (values: ChangePasswordWithCurrentValues) => {
     if (form.formState.isSubmitting) return;
+
+    // Reject same-as-current up front. Prevents an unnecessary JWT rotation
+    // by signInWithPassword + updateUser when the user typed the same value.
+    if (values.currentPassword === values.password) {
+      form.setError("password", {
+        message: "New password must be different from current password",
+      });
+      return;
+    }
+
     try {
       const supabase = createClient();
 
@@ -78,11 +88,18 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
       const { error } = await supabase.auth.updateUser({ password: values.password });
       if (error) throw error;
 
-      // Step 3: Revoke other sessions (OWASP best practice after password change)
-      await supabase.auth.signOut({ scope: "others" });
+      // Step 3: Revoke other sessions (OWASP best practice after password change).
+      // If the revoke fails (network), the password is already changed; we MUST
+      // not lie to the user about other sessions being signed out.
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "others" });
 
       logAuthEvent("password_changed").catch(() => {});
-      toast.success("Password updated. All other sessions have been signed out.");
+      if (signOutError) {
+        logAuthEvent("password_signout_others_failed").catch(() => {});
+        toast.success("Password updated. Sign out of other devices manually.");
+      } else {
+        toast.success("Password updated. All other sessions have been signed out.");
+      }
       onOpenChange(false);
     } catch (err: unknown) {
       form.setError("root", { message: handleAuthError(err) });
@@ -90,20 +107,15 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
   };
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
-      <Button variant="outline" size="sm" onClick={() => onOpenChange(true)}>
-        Change
-      </Button>
-      <ResponsiveDialogContent className="sm:max-w-md">
-        <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>Change password</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>
-            Enter your current password and choose a new one.
-          </ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Change password</DialogTitle>
+          <DialogDescription>Enter your current password and choose a new one.</DialogDescription>
+        </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4 px-4 sm:px-0">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
             <FormField
               control={form.control}
               name="currentPassword"
@@ -136,27 +148,27 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
 
             {form.formState.errors.root && (
               <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
                 <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
               </Alert>
             )}
 
-            <ResponsiveDialogFooter>
-              <ResponsiveDialogClose asChild>
+            <DialogFooter>
+              <DialogClose asChild>
                 <Button type="button" variant="outline">
                   Cancel
                 </Button>
-              </ResponsiveDialogClose>
+              </DialogClose>
               <Button
                 type="submit"
                 disabled={form.formState.isSubmitting || !form.formState.isValid}
               >
                 {form.formState.isSubmitting ? "Updating..." : "Update password"}
               </Button>
-            </ResponsiveDialogFooter>
+            </DialogFooter>
           </form>
         </Form>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createClient } from "@pareto/db";
@@ -13,6 +13,15 @@ import {
 import { AlertCircle, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Form,
   FormControl,
   FormField,
@@ -23,15 +32,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PasswordInput } from "@/components/auth/password-input";
-import {
-  ResponsiveDialog,
-  ResponsiveDialogContent,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-  ResponsiveDialogDescription,
-  ResponsiveDialogFooter,
-  ResponsiveDialogClose,
-} from "@/components/responsive-dialog";
 
 interface ChangeEmailDialogProps {
   currentEmail: string;
@@ -41,6 +41,7 @@ interface ChangeEmailDialogProps {
 
 export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEmailDialogProps) {
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
 
   const form = useForm<ChangeEmailWithCurrentValues>({
     resolver: zodResolver(changeEmailWithCurrentSchema),
@@ -56,6 +57,11 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
     }
   }, [open, form]);
 
+  // Move focus to Done so screen readers announce the success Alert reliably.
+  useEffect(() => {
+    if (pendingEmail && doneRef.current) doneRef.current.focus();
+  }, [pendingEmail]);
+
   // Block close while submitting
   const handleOpenChange = (next: boolean) => {
     if (!next && form.formState.isSubmitting) return;
@@ -65,7 +71,10 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
   const onSubmit = async (values: ChangeEmailWithCurrentValues) => {
     if (form.formState.isSubmitting) return;
 
-    if (values.email.toLowerCase() === currentEmail.toLowerCase()) {
+    // NFC + lowercase to match send-email function's email comparison.
+    const newNorm = values.email.normalize("NFC").toLowerCase();
+    const currentNorm = currentEmail.normalize("NFC").toLowerCase();
+    if (newNorm === currentNorm) {
       form.setError("email", {
         message: "New email must be different from your current address",
       });
@@ -98,39 +107,33 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
   };
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
-      <Button variant="outline" size="sm" onClick={() => onOpenChange(true)}>
-        Change
-      </Button>
-      <ResponsiveDialogContent className="sm:max-w-md">
-        <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>Change email address</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Change email address</DialogTitle>
+          <DialogDescription>
             Enter your current password and the new email address.
-          </ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
+          </DialogDescription>
+        </DialogHeader>
 
         {pendingEmail ? (
-          <div className="flex flex-col gap-4 px-4 sm:px-0">
+          <div className="flex flex-col gap-4">
             <Alert>
-              <Mail className="h-4 w-4" />
+              <Mail className="h-4 w-4" aria-hidden="true" />
               <AlertDescription>
                 Check your email at <strong>{pendingEmail}</strong>. Your current address{" "}
                 <strong>{currentEmail}</strong> stays active until you confirm the change.
               </AlertDescription>
             </Alert>
-            <ResponsiveDialogFooter>
-              <Button type="button" onClick={() => onOpenChange(false)}>
+            <DialogFooter>
+              <Button ref={doneRef} type="button" onClick={() => onOpenChange(false)}>
                 Done
               </Button>
-            </ResponsiveDialogFooter>
+            </DialogFooter>
           </div>
         ) : (
           <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(onSubmit)}
-              className="flex flex-col gap-4 px-4 sm:px-0"
-            >
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
               <FormField
                 control={form.control}
                 name="currentPassword"
@@ -161,28 +164,28 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
 
               {form.formState.errors.root && (
                 <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
+                  <AlertCircle className="h-4 w-4" aria-hidden="true" />
                   <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
                 </Alert>
               )}
 
-              <ResponsiveDialogFooter>
-                <ResponsiveDialogClose asChild>
+              <DialogFooter>
+                <DialogClose asChild>
                   <Button type="button" variant="outline">
                     Cancel
                   </Button>
-                </ResponsiveDialogClose>
+                </DialogClose>
                 <Button
                   type="submit"
                   disabled={form.formState.isSubmitting || !form.formState.isValid}
                 >
                   {form.formState.isSubmitting ? "Sending..." : "Change email"}
                 </Button>
-              </ResponsiveDialogFooter>
+              </DialogFooter>
             </form>
           </Form>
         )}
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+      </DialogContent>
+    </Dialog>
   );
 }
