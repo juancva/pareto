@@ -10,6 +10,24 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added (feat/adr-0082-audit-deferral, 2026-05-07/08)
+
+- **`logAudit` on `update_brand_settings` server action (`ac6a32e`):** brand setting mutations now write to `audit_logs` (fire-and-forget, matching the `logAdminAction` pattern). Completes the admin-action audit trio: brand settings + legal pages + admin user mutations all audited.
+- **`logAudit` on `upsert_app_setting` and `upsert_legal_page` (`55efe13`):** partial restoration of admin-mutation audit coverage per ADR-0082 scope narrowing.
+- **Mutation Routing decision matrix in `agent-os/standards/global/backend-layer-selection.md`:** documents when to choose RPC vs Edge Function vs Route Handler vs Server Action, with the mobile-parity caveat.
+
+### Fixed (feat/adr-0082-audit-deferral, 2026-05-07/08)
+
+- **P1 `logAdminAction` injection vector closed (`85e2d68`):** `logAdminAction` server action now gates on `requireAdminAction()` + validates the `action` field against the `AUDIT_ACTIONS` whitelist via Zod, preventing an authenticated non-admin from poisoning the audit log with arbitrary action strings.
+- **P2 `logAuthEvent` Zod runtime validation (`85e2d68`):** auth event logging now validates the event shape at runtime, not just at compile time.
+- **P2 email two-adapters drift (ADR-0080, `ae5d964`):** Deno shim in `supabase/functions/_shared/` brought to parity with the Node `lib/email/` adapter. Both adapters now share identical caller-facing semantics per the two-adapters policy.
+- **P3 anon grants on profile RPCs (`85e2d68`, migration `20260508003322`):** `REVOKE EXECUTE` on `get_my_profile()` and `update_my_profile(...)` from `PUBLIC` and `anon`. Defense-in-depth: both functions already rejected anon callers at runtime via `auth.uid() IS NULL` guard (ERRCODE 28000); the GRANT layer now enforces the same at the DB level, per ADR-0072. Total privileged RPCs with anon grants revoked: 16 (was 14).
+
+### Refactor (feat/adr-0082-audit-deferral, 2026-05-07/08)
+
+- **Ghost `useUpsertLegalPage` hook removed (`f45cac6`):** hook was unused after the optimistic-concurrency refactor; removing it closes the stale export.
+- **Marketing mobile auth sheet flattened (`928a2c3`):** Navbar mobile sheet no longer nests the auth CTA in a sub-section; links are now flat for simpler rendering on small screens.
+
 ### Squash to main (2026-05-07)
 
 - **Architecture overhaul 2026-05 squashed to `main` as commit `4bf31e9`.** Tag `v0.5-architecture-overhaul-squashed` marks the milestone. 10 dev migrations consolidated into single baseline `20260505135208_squashed_baseline.sql` (4797 lines).
