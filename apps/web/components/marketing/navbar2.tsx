@@ -136,7 +136,7 @@ const Navbar2 = ({
                   <Menu className="size-4" />
                 </Button>
               </SheetTrigger>
-              <SheetContent className="overflow-y-auto">
+              <SheetContent className="flex flex-col overflow-y-auto">
                 <SheetHeader>
                   <SheetTitle>
                     <Link href={logo.url} className="flex items-center gap-2">
@@ -145,12 +145,18 @@ const Navbar2 = ({
                     </Link>
                   </SheetTitle>
                 </SheetHeader>
-                <div className="flex flex-col gap-6 p-4">
-                  <Accordion type="single" collapsible className="flex w-full flex-col gap-4">
-                    {menu.map((item) => renderMobileMenuItem(item))}
-                  </Accordion>
+                <div className="flex flex-1 flex-col gap-4 p-4">
+                  {menu.some((item) => item.items) ? (
+                    <Accordion type="single" collapsible className="flex w-full flex-col gap-1">
+                      {menu.map((item) => renderMobileMenuItem(item))}
+                    </Accordion>
+                  ) : (
+                    <nav aria-label="Pages" className="flex flex-col gap-1">
+                      {menu.map((item) => renderMobileMenuItem(item))}
+                    </nav>
+                  )}
 
-                  <div className="flex flex-col gap-3">
+                  <div className="mt-auto flex flex-col gap-3">
                     {authActions ?? (
                       <>
                         <Button asChild variant="outline" className="min-h-11">
@@ -209,11 +215,14 @@ const renderMenuItem = (item: MenuItem) => {
   );
 };
 
+const flatMobileItemClass =
+  "hover:bg-muted focus-visible:bg-muted flex min-h-11 items-center gap-3 rounded-md px-2 text-base font-medium transition-colors focus-visible:outline-none";
+
 const renderMobileMenuItem = (item: MenuItem) => {
   if (item.items) {
     return (
       <AccordionItem key={item.title} value={item.title} className="border-b-0">
-        <AccordionTrigger className="py-0 text-base font-semibold hover:no-underline">
+        <AccordionTrigger className="hover:bg-muted min-h-11 rounded-md px-2 py-0 text-base font-medium hover:no-underline">
           {item.title}
         </AccordionTrigger>
         <AccordionContent className="mt-2">
@@ -230,11 +239,11 @@ const renderMobileMenuItem = (item: MenuItem) => {
   return (
     <SheetClose asChild key={item.title}>
       {isInternalHref(item.url) ? (
-        <Link href={item.url} className="text-base font-semibold">
+        <Link href={item.url} className={flatMobileItemClass}>
           {item.title}
         </Link>
       ) : (
-        <a href={item.url} className="text-base font-semibold">
+        <a href={item.url} className={flatMobileItemClass}>
           {item.title}
         </a>
       )}

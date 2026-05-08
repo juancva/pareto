@@ -39,7 +39,7 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
-      <div className="flex items-center gap-3 px-1">
+      <div className="flex items-center gap-3 px-2">
         <UserAvatar
           src={user.avatarUrl}
           firstName={user.firstName ?? undefined}
@@ -72,7 +72,11 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
           <UserIcon aria-hidden="true" />
           Account
         </Link>
-        <Link href={AUTH_ROUTES.logout} className={itemClass}>
+        <Separator />
+        <Link
+          href={AUTH_ROUTES.logout}
+          className={cn(itemClass, "text-destructive [&>svg]:text-destructive")}
+        >
           <LogOutIcon aria-hidden="true" />
           Log out
         </Link>
