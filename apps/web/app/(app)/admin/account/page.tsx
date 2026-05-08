@@ -1,10 +1,8 @@
-import { redirect } from "next/navigation";
-import { PORTAL_ROUTES } from "@/lib/routes";
+import type { Metadata } from "next";
+import { AccountSettingsView } from "@/components/account/account-settings-view";
 
-/**
- * Admin account page — redirects to the shared portal account page.
- * Personal account settings are universal across roles.
- */
+export const metadata: Metadata = { title: "Account" };
+
 export default function AdminAccountPage() {
-  redirect(PORTAL_ROUTES.account);
+  return <AccountSettingsView />;
 }

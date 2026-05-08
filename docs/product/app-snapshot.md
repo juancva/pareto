@@ -181,7 +181,7 @@ All 12 tables are active and fully documented above.
 | `/admin/users`      | Auth (admin)  | User management: search, filter by role/status, assign app_role, activate/deactivate accounts.                                                                                                                  |
 | `/admin/audit-logs` | Auth (admin)  | Audit logs viewer: cursor pagination, filters (user, action, entity type, date range), Sheet panel for before/after JSON diff. Legacy `/admin/audit-log` (with or without trailing slash) redirects here (308). |
 | `/admin/settings`   | Auth (admin)  | Admin settings: 4 tabs (General + Danger zone, Auth & security, System notifications, Roles & permissions read-only).                                                                                           |
-| `/admin/account`    | Auth (admin)  | Account entry point for admin users — immediately redirects to `/portal/account`. Extensible: replace `redirect()` with admin-specific content when needed. See ADR-0067.                                       |
+| `/admin/account`    | Auth (admin)  | Same account settings UI as `/portal/account`; URL stays under `/admin/*`. Shared `AccountSettingsView` RSC. Nav Account link is pathname-aware. See ADR-0067 (amended 2026-05-07).                               |
 
 ## App Health
 

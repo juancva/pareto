@@ -10,6 +10,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Fixed
+
+- **`/admin/account` keeps admin URL context:** removed server redirect to `/portal/account`; admin and portal routes render the same account UI via `AccountSettingsView`. Nav Account `href` remains pathname-aware (`isOnAdmin`). Docs: ADR-0067 amendment, app-snapshot, inventory.
+
 ### Added (feat/adr-0082-audit-deferral, 2026-05-07/08)
 
 - **`logAudit` on `update_brand_settings` server action (`ac6a32e`):** brand setting mutations now write to `audit_logs` (fire-and-forget, matching the `logAdminAction` pattern). Completes the admin-action audit trio: brand settings + legal pages + admin user mutations all audited.

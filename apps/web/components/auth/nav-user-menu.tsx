@@ -136,7 +136,7 @@ export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
           ) : null}
           {showAdminLink || showPortalLink ? <DropdownMenuSeparator /> : null}
           <DropdownMenuItem asChild>
-            <Link href={role === "admin" ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}>
+            <Link href={isOnAdmin ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}>
               <UserIcon aria-hidden="true" />
               Account
             </Link>

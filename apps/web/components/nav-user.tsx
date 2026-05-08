@@ -156,7 +156,7 @@ export function NavUser({ user, appRole }: NavUserProps) {
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link
-                href={appRole === "admin" ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}
+                href={isOnAdmin ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}
                 onClick={() => {
                   setOpenMobile(false);
                 }}

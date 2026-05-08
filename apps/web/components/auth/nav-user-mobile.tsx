@@ -68,10 +68,7 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
             Portal
           </Link>
         ) : null}
-        <Link
-          href={role === "admin" ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}
-          className={itemClass}
-        >
+        <Link href={isOnAdmin ? ADMIN_ROUTES.account : PORTAL_ROUTES.account} className={itemClass}>
           <UserIcon aria-hidden="true" />
           Account
         </Link>

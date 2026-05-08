@@ -371,7 +371,7 @@ files:
     status: active
     tech: [frontend, nextjs]
   - path: decisions/0067-role-aware-account-routing.md
-    context: "Load when routing the Account link in nav menus across user roles. ADR 0067: admin → /admin/account (redirect to /portal/account); all other roles → /portal/account."
+    context: "Load when routing the Account link in nav menus across user roles. ADR 0067: pathname on /admin/* → /admin/account (same UI as portal, URL preserved); otherwise → /portal/account."
     priority: medium
     status: active
     tech: [frontend, nextjs]
