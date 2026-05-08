@@ -98,6 +98,25 @@ const TEMPLATES: Record<
   }),
 };
 
+/**
+ * Maps each email template to its admin-configurable flag in app_settings.
+ * Templates not listed here are sent unconditionally (no admin override).
+ *
+ * Why password-reset is NOT here: it is mandatory account-recovery flow.
+ * Allowing an admin to disable it would lock out users who forget passwords.
+ *
+ * Forks adding a new gateable template:
+ *   1. INSERT a new row in app_settings via upsert_app_setting()
+ *   2. Add the key to update_notification_flag() whitelist (migration)
+ *   3. Mirror it in apps/web/lib/actions/notification-flags.ts NOTIFICATION_FLAG_KEYS
+ *   4. Add a {template: flag_key} entry here
+ *   The notification-flag-consistency test enforces 1-4 stay in sync.
+ */
+const TEMPLATE_FLAG_MAP: Record<string, string> = {
+  "welcome": "email_welcome_enabled",
+  "email-change": "email_security_alert_enabled",
+};
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
 
@@ -206,6 +225,40 @@ Deno.serve(async (req) => {
     return envelopeError("VAL_003", "Unknown email template.", 400, { origin });
   }
 
+  // ── Notification flag gating (admin can disable categories) ──────────────
+  const serviceClient = createServiceClient();
+  const flagKey = TEMPLATE_FLAG_MAP[body.template];
+
+  if (flagKey) {
+    const { data: enabled, error: flagErr } = await serviceClient.rpc(
+      "get_notification_flag",
+      { p_key: flagKey },
+    );
+    if (flagErr) {
+      console.error("[send-email] Failed to read notification flag:", flagErr);
+      // Fail-open: treat unreadable flag as enabled so we never silently drop
+      // security-critical emails. The RPC itself fails-open if the row is
+      // missing; this branch handles infra errors (DB unreachable, etc.).
+    } else if (enabled === false) {
+      // Admin has disabled this category. Log as skipped and return 200 so
+      // callers cannot infer the gating from a different status code.
+      try {
+        await serviceClient.rpc("log_email", {
+          p_to_email: body.to,
+          p_subject: `[skipped] ${body.template}`,
+          p_template: body.template,
+          p_provider_id: null,
+          p_status: "skipped",
+          p_error_message: null,
+          p_metadata: { user_id: user.id, gated_by: flagKey },
+        });
+      } catch (logErr) {
+        console.error("[send-email] Failed to log skipped email:", logErr);
+      }
+      return envelopeOk({ id: null, skipped: true, gated_by: flagKey }, { origin });
+    }
+  }
+
   // Render template
   const { subject, html } = templateFn(body.props ?? {});
 
@@ -214,7 +267,6 @@ Deno.serve(async (req) => {
 
   // Log to email_logs (sent or failed). Single client + one helper call avoids
   // double construction and keeps the success/failure shapes in lock-step.
-  const serviceClient = createServiceClient();
   try {
     await serviceClient.rpc("log_email", {
       p_to_email: body.to,
@@ -234,6 +286,7 @@ Deno.serve(async (req) => {
   }
   return envelopeOk(result.data, { origin });
 });
+
 
 // --- Template HTML generators ---
 // Inline HTML strings for Deno (no React rendering in Edge Functions).
