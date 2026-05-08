@@ -6,7 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 
 export const metadata: Metadata = {
   title: "Docs",
-  description: "Pareto documentation: architecture, auth, RLS, recipes, deployment, and more.",
+  description:
+    "Pareto documentation: architecture, secure auth defaults, RLS, recipes, deployment, and quality gates.",
   robots: { index: false, follow: false },
 };
 
@@ -45,7 +46,8 @@ export default function DocsPage() {
           <div className="mx-auto flex max-w-5xl flex-col gap-6">
             <h1 className="text-3xl font-semibold lg:text-6xl">Pareto documentation</h1>
             <p className="text-muted-foreground text-balance lg:text-lg">
-              Everything you need to fork, customize, and ship your app with Pareto.
+              Architecture, auth, recipes, and deployment—everything you need to fork with
+              confidence and ship without undoing good defaults.
             </p>
           </div>
         </div>

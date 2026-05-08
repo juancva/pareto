@@ -15,7 +15,8 @@ const defaultUrl = process.env.VERCEL_URL
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
   title: { template: "%s | Pareto", default: "Pareto" },
-  description: "Pareto boilerplate for Next.js + Supabase apps",
+  description:
+    "Next.js + Supabase boilerplate with secure defaults and best practices baked in, not bolted on.",
 };
 
 const geistSans = Geist({

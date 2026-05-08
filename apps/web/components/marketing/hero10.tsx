@@ -17,8 +17,8 @@ interface Hero10Props {
 
 const Hero10 = ({
   badge = "Next.js + Supabase Boilerplate",
-  title = "Ship any app faster with Pareto",
-  description = "Built on the Pareto principle: the 20% of setup that covers 80% of what most apps need, from SaaS to marketplaces to internal tools. Auth, admin, payments, and more. Fork it and start building.",
+  title = "Start secure. Ship quality. Move fast.",
+  description = "Best practices baked in, not bolted on. The Pareto principle is the 20% of setup that covers most of what serious apps need, from SaaS to marketplaces to internal tools. Auth, admin, observability, and more. Fork it and start building.",
   primaryCta = { label: "Get Started", href: "/sign-up" },
   secondaryCta = { label: "Log in", href: "/login" },
   logosHeading = "Built with the modern stack",

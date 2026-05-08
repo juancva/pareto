@@ -18,7 +18,7 @@ interface Cta11Props {
 
 const Cta11 = ({
   heading = "Fork Pareto and ship your idea",
-  description = "A production-ready Next.js + Supabase boilerplate. Fork it, customize it, and launch your next project without starting from scratch.",
+  description = "A production-ready Next.js + Supabase base where best practices are baked in, not bolted on. Fork it, customize it, and ship without gluing auth and admin from scratch.",
   buttons = [],
   className,
 }: Cta11Props) => {

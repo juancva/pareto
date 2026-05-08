@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 
 import { HeroMain } from "@/components/marketing";
 
-const TITLE = "Pareto: ship your SaaS faster";
+const TITLE = "Pareto: start secure, ship quality, move fast";
 const DESCRIPTION =
-  "Pareto boilerplate for Next.js + Supabase apps. Auth, admin, payments, and the 20% of scaffolding that covers 80% of what you need.";
+  "Next.js + Supabase boilerplate with best practices baked in, not bolted on. Auth, admin, observability, and the 20% of scaffolding that covers most of what serious apps need.";
 
 export const metadata: Metadata = {
   title: TITLE,
