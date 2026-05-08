@@ -16,6 +16,8 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ### Added (feat/adr-0082-audit-deferral, 2026-05-07/08)
 
+- **Account security: password and email change moved to modal dialogs with current-password re-authentication.** `ChangePasswordDialog` and `ChangeEmailDialog` replace the old inline `PasswordForm` / `EmailChangeForm`. Both dialogs require re-auth via `signInWithPassword` before the change is applied (OWASP defense-in-depth). Password change also revokes all other active sessions. Old inline form components removed.
+
 - **`logAudit` on `update_brand_settings` server action (`ac6a32e`):** brand setting mutations now write to `audit_logs` (fire-and-forget, matching the `logAdminAction` pattern). Completes the admin-action audit trio: brand settings + legal pages + admin user mutations all audited.
 - **`logAudit` on `upsert_app_setting` and `upsert_legal_page` (`55efe13`):** partial restoration of admin-mutation audit coverage per ADR-0082 scope narrowing.
 - **Mutation Routing decision matrix in `agent-os/standards/global/backend-layer-selection.md`:** documents when to choose RPC vs Edge Function vs Route Handler vs Server Action, with the mobile-parity caveat.
