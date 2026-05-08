@@ -6,7 +6,6 @@ import { LayoutDashboardIcon, LogOutIcon, ShieldIcon, UserIcon } from "lucide-re
 import type { AppRole } from "@pareto/types";
 import { cn } from "@pareto/utils";
 
-import { Separator } from "@/components/ui/separator";
 import { UserAvatar } from "@/components/user-avatar";
 import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import {
@@ -64,32 +63,26 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
       : (user.firstName ?? user.email);
 
   return (
-    <div className={cn("flex flex-col gap-4", className)}>
-      {/* Primary Navigation Elements */}
-      {(showAdminLink || showPortalLink) && (
-        <>
-          <nav aria-label="Main Navigation" className="flex flex-col gap-1">
-            {showAdminLink && (
-              <NavLink href={ADMIN_ROUTES.users} icon={ShieldIcon}>
-                Admin Portal
-              </NavLink>
-            )}
-            {showPortalLink && (
-              <NavLink href={PORTAL_ROUTES.dashboard} icon={LayoutDashboardIcon}>
-                Portal
-              </NavLink>
-            )}
-          </nav>
-          <Separator />
-        </>
-      )}
-
+    <div className={className}>
       {/* User Profile (Expands Upwards) */}
       <Accordion type="single" collapsible className="w-full">
-        {/* flex-col-reverse puts the content above the trigger visually */}
         <AccordionItem value="user-menu" className="flex flex-col-reverse border-b-0">
           <AccordionContent className="pt-2 pb-0 [&_a]:no-underline">
             <nav aria-label="Account" className="flex flex-col gap-1">
+              {showAdminLink && (
+                <NavLink href={ADMIN_ROUTES.users} icon={ShieldIcon}>
+                  Admin Portal
+                </NavLink>
+              )}
+              {showPortalLink && (
+                <NavLink href={PORTAL_ROUTES.dashboard} icon={LayoutDashboardIcon}>
+                  Portal
+                </NavLink>
+              )}
+
+              {/* Optional separator if both app links and account links are present */}
+              {(showAdminLink || showPortalLink) && <div className="bg-border my-1 h-px" />}
+
               <NavLink
                 href={isOnAdmin ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}
                 icon={UserIcon}
