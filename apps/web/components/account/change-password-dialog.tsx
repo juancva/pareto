@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createClient } from "@pareto/db";
@@ -36,19 +36,16 @@ import {
 
 interface ChangePasswordDialogProps {
   email: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function ChangePasswordDialog({ email }: ChangePasswordDialogProps) {
-  const [open, setOpen] = useState(false);
-
+export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswordDialogProps) {
   const form = useForm<ChangePasswordWithCurrentValues>({
     resolver: zodResolver(changePasswordWithCurrentSchema),
     defaultValues: { currentPassword: "", password: "", confirmPassword: "" },
     mode: "onTouched",
   });
-
-  // Portal cleanup per modal-sheet-drawer-patterns
-  useEffect(() => () => setOpen(false), []);
 
   // Reset on close, but only when not mid-submit (avoids race with pending setError)
   useEffect(() => {
@@ -58,7 +55,7 @@ export function ChangePasswordDialog({ email }: ChangePasswordDialogProps) {
   // Block close while submitting to prevent unmount with pending promise
   const handleOpenChange = (next: boolean) => {
     if (!next && form.formState.isSubmitting) return;
-    setOpen(next);
+    onOpenChange(next);
   };
 
   const onSubmit = async (values: ChangePasswordWithCurrentValues) => {
@@ -86,7 +83,7 @@ export function ChangePasswordDialog({ email }: ChangePasswordDialogProps) {
 
       logAuthEvent("password_changed").catch(() => {});
       toast.success("Password updated. All other sessions have been signed out.");
-      setOpen(false);
+      onOpenChange(false);
     } catch (err: unknown) {
       form.setError("root", { message: handleAuthError(err) });
     }
@@ -94,7 +91,7 @@ export function ChangePasswordDialog({ email }: ChangePasswordDialogProps) {
 
   return (
     <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="sm" onClick={() => onOpenChange(true)}>
         Change
       </Button>
       <ResponsiveDialogContent className="sm:max-w-md">

@@ -35,10 +35,11 @@ import {
 
 interface ChangeEmailDialogProps {
   currentEmail: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function ChangeEmailDialog({ currentEmail }: ChangeEmailDialogProps) {
-  const [open, setOpen] = useState(false);
+export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEmailDialogProps) {
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
 
   const form = useForm<ChangeEmailWithCurrentValues>({
@@ -46,9 +47,6 @@ export function ChangeEmailDialog({ currentEmail }: ChangeEmailDialogProps) {
     defaultValues: { currentPassword: "", email: "" },
     mode: "onTouched",
   });
-
-  // Portal cleanup per modal-sheet-drawer-patterns
-  useEffect(() => () => setOpen(false), []);
 
   // Reset on close only when not mid-submit
   useEffect(() => {
@@ -61,7 +59,7 @@ export function ChangeEmailDialog({ currentEmail }: ChangeEmailDialogProps) {
   // Block close while submitting
   const handleOpenChange = (next: boolean) => {
     if (!next && form.formState.isSubmitting) return;
-    setOpen(next);
+    onOpenChange(next);
   };
 
   const onSubmit = async (values: ChangeEmailWithCurrentValues) => {
@@ -101,7 +99,7 @@ export function ChangeEmailDialog({ currentEmail }: ChangeEmailDialogProps) {
 
   return (
     <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="sm" onClick={() => onOpenChange(true)}>
         Change
       </Button>
       <ResponsiveDialogContent className="sm:max-w-md">
@@ -122,7 +120,7 @@ export function ChangeEmailDialog({ currentEmail }: ChangeEmailDialogProps) {
               </AlertDescription>
             </Alert>
             <ResponsiveDialogFooter>
-              <Button type="button" onClick={() => setOpen(false)}>
+              <Button type="button" onClick={() => onOpenChange(false)}>
                 Done
               </Button>
             </ResponsiveDialogFooter>

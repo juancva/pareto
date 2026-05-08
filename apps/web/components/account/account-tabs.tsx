@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,8 @@ import { SessionsList } from "@/components/account/sessions-list";
 import { NotificationsTab } from "@/components/account/notifications-tab";
 
 const ACCOUNT_TABS = ["profile", "security", "notifications"] as const;
+
+type SecurityDialog = "password" | "email" | null;
 
 interface AccountTabsProps {
   initialFirstName: string;
@@ -31,6 +34,7 @@ export function AccountTabs({
     "tab",
     parseAsStringLiteral(ACCOUNT_TABS).withDefault("profile").withOptions({ history: "replace" }),
   );
+  const [openDialog, setOpenDialog] = useState<SecurityDialog>(null);
 
   return (
     <Tabs
@@ -87,7 +91,11 @@ export function AccountTabs({
                   Update your password. We recommend a strong, unique password.
                 </CardDescription>
               </div>
-              <ChangePasswordDialog email={email} />
+              <ChangePasswordDialog
+                email={email}
+                open={openDialog === "password"}
+                onOpenChange={(next) => setOpenDialog(next ? "password" : null)}
+              />
             </div>
           </CardHeader>
         </Card>
@@ -99,7 +107,11 @@ export function AccountTabs({
                 <CardTitle>Email address</CardTitle>
                 <CardDescription>Change the email associated with your account.</CardDescription>
               </div>
-              <ChangeEmailDialog currentEmail={email} />
+              <ChangeEmailDialog
+                currentEmail={email}
+                open={openDialog === "email"}
+                onOpenChange={(next) => setOpenDialog(next ? "email" : null)}
+              />
             </div>
           </CardHeader>
           <CardContent>
