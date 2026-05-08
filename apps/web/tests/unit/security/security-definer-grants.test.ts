@@ -63,7 +63,6 @@ const AUTHENTICATED_ALLOW_LIST = new Set<string>([
   "create_notification",
   "create_user_file",
   "confirm_user_file",
-  "deactivate_my_account",
   "deactivate_user",
   "get_admin_audit_logs",
   "get_admin_users",

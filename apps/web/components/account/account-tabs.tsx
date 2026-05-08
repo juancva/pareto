@@ -1,17 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileForm } from "@/components/account/profile-form";
-import { DangerZone } from "@/components/account/danger-zone";
 import { ChangePasswordDialog } from "@/components/account/change-password-dialog";
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
-import { SessionsList } from "@/components/account/sessions-list";
-import { NotificationsTab } from "@/components/account/notifications-tab";
+import { AppearanceSettings } from "@/components/account/appearance-settings";
 
-const ACCOUNT_TABS = ["profile", "security", "notifications"] as const;
+const ACCOUNT_TABS = ["profile", "security", "appearance"] as const;
 
 type SecurityDialog = "password" | "email" | null;
 
@@ -36,16 +35,17 @@ export function AccountTabs({
   );
   const [openDialog, setOpenDialog] = useState<SecurityDialog>(null);
 
+  const handleTabChange = useCallback(
+    (value: string) => {
+      if ((ACCOUNT_TABS as readonly string[]).includes(value)) {
+        void setTab(value as (typeof ACCOUNT_TABS)[number]);
+      }
+    },
+    [setTab],
+  );
+
   return (
-    <Tabs
-      className="gap-6"
-      value={tab}
-      onValueChange={(value) => {
-        if ((ACCOUNT_TABS as readonly string[]).includes(value)) {
-          void setTab(value as (typeof ACCOUNT_TABS)[number]);
-        }
-      }}
-    >
+    <Tabs className="gap-6" value={tab} onValueChange={handleTabChange}>
       <div className="border-border/40 border-b pb-6">
         <TabsList
           className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
@@ -57,8 +57,8 @@ export function AccountTabs({
           <TabsTrigger className="flex-none" value="security">
             Security
           </TabsTrigger>
-          <TabsTrigger className="flex-none" value="notifications">
-            Notifications
+          <TabsTrigger className="flex-none" value="appearance">
+            Appearance
           </TabsTrigger>
         </TabsList>
       </div>
@@ -91,6 +91,14 @@ export function AccountTabs({
                   Update your password. We recommend a strong, unique password.
                 </CardDescription>
               </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setOpenDialog("password")}
+                aria-haspopup="dialog"
+              >
+                Change
+              </Button>
               <ChangePasswordDialog
                 email={email}
                 open={openDialog === "password"}
@@ -107,6 +115,14 @@ export function AccountTabs({
                 <CardTitle>Email address</CardTitle>
                 <CardDescription>Change the email associated with your account.</CardDescription>
               </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setOpenDialog("email")}
+                aria-haspopup="dialog"
+              >
+                Change
+              </Button>
               <ChangeEmailDialog
                 currentEmail={email}
                 open={openDialog === "email"}
@@ -120,43 +136,10 @@ export function AccountTabs({
             </p>
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Session management</CardTitle>
-            <CardDescription>Manage your active sessions across devices.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SessionsList />
-          </CardContent>
-        </Card>
-
-        <Card className="border-destructive">
-          <CardHeader>
-            <CardTitle>Danger zone</CardTitle>
-            <CardDescription>
-              Deactivating your account will block sign-in. Your data is kept and can be restored by
-              contacting support.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DangerZone />
-          </CardContent>
-        </Card>
       </TabsContent>
 
-      <TabsContent value="notifications">
-        <Card>
-          <CardHeader>
-            <CardTitle>Notification preferences</CardTitle>
-            <CardDescription>
-              Manage how you receive notifications across different areas.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <NotificationsTab />
-          </CardContent>
-        </Card>
+      <TabsContent value="appearance" className="flex flex-col gap-6">
+        <AppearanceSettings />
       </TabsContent>
     </Tabs>
   );
