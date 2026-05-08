@@ -69,8 +69,8 @@ const AUTHENTICATED_ALLOW_LIST = new Set<string>([
   "get_admin_users",
   "get_alert_email",
   "get_all_legal_pages",
-  "get_my_brand_settings",
   "get_my_notifications",
+  "get_notification_flags",
   "get_my_organization_id",
   "get_organization_members",
   "get_push_tokens_for_users", // called by send-push Edge Fn; has internal role gate
@@ -88,8 +88,8 @@ const AUTHENTICATED_ALLOW_LIST = new Set<string>([
   "record_consent",
   "register_push_token",
   "soft_delete_user_file",
-  "update_brand_settings",
   "update_member_role",
+  "update_notification_flag",
   "update_my_organization_name",
   "update_my_profile",
   "update_user_app_role",
@@ -112,7 +112,6 @@ const ANON_ALLOW_LIST = new Set<string>([
   // Public data accessible pre-auth
   "get_all_legal_pages",
   "get_alert_email",
-  "get_my_brand_settings",
   "check_and_record_webhook_event", // has internal gate
   "check_user_consent",
 
