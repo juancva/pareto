@@ -20,10 +20,9 @@ type AuthEventType =
   | "password_reset_completed"
   | "password_changed"
   | "email_change_requested"
-  | "sessions_revoked"
   | "magic_link_request";
 
-const ANALYTICS_EVENTS: ReadonlySet<AuthEventType> = new Set(["login", "signup"]);
+const ANALYTICS_EVENTS: ReadonlySet<AuthEventType> = new Set<AuthEventType>(["login", "signup"]);
 
 /**
  * Records an auth event in audit_logs and analytics_events (login/signup only).
