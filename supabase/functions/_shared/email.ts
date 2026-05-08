@@ -2,6 +2,11 @@
  * Resend wrapper for Deno Edge Functions.
  * Same pattern as lib/email/ but for the Deno runtime (cannot import from lib/).
  * Logging goes to stdout via logger (captured by Supabase platform logs).
+ *
+ * ADR-0080: Two-adapters policy. This Deno adapter and the Node adapter
+ * (apps/web/lib/email/index.ts) MUST keep the same caller-facing semantics.
+ * Any change to recipient handling, error codes, or guards must land in both
+ * files in the same review cycle.
  */
 import { Resend } from "npm:resend@6";
 

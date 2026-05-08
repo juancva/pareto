@@ -2,6 +2,11 @@
  * Centralized email sending utility for Next.js server-side code.
  * Wraps Resend SDK with logging, error handling, and dev fallback.
  * Edge Functions use their own wrapper in supabase/functions/_shared/email.ts.
+ *
+ * ADR-0080: Two-adapters policy. This Node adapter and the Deno adapter
+ * (supabase/functions/_shared/email.ts) MUST keep the same caller-facing
+ * semantics. Any change to recipient handling, error codes, or guards must
+ * land in both files in the same review cycle.
  */
 import "server-only";
 
@@ -35,7 +40,17 @@ export async function sendEmail({
 }: SendEmailOptions): Promise<SendEmailResult> {
   const apiKey = env.RESEND_API_KEY;
   const from = env.RESEND_FROM_EMAIL ?? "Pareto <noreply@example.com>";
-  const recipients = Array.isArray(to) ? to : [to];
+  const recipients = (Array.isArray(to) ? to : [to]).filter(
+    (r) => typeof r === "string" && r.trim().length > 0,
+  );
+
+  if (recipients.length === 0) {
+    void logError("email", "sendEmail called with empty recipients", { subject });
+    return {
+      data: null,
+      error: { code: "EMAIL_003", message: "Invalid recipient." },
+    };
+  }
 
   // Dev fallback: log to console when no API key
   if (!apiKey) {
