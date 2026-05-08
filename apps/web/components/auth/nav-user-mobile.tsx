@@ -88,7 +88,7 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
       <Accordion type="single" collapsible className="w-full">
         {/* flex-col-reverse puts the content above the trigger visually */}
         <AccordionItem value="user-menu" className="flex flex-col-reverse border-b-0">
-          <AccordionContent className="pt-0 pb-2 [&_a]:no-underline">
+          <AccordionContent className="pt-2 pb-0 [&_a]:no-underline">
             <nav aria-label="Account" className="flex flex-col gap-1">
               <NavLink
                 href={isOnAdmin ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}
