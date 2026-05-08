@@ -75,7 +75,10 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
         <Separator />
         <Link
           href={AUTH_ROUTES.logout}
-          className={cn(itemClass, "text-destructive [&>svg]:text-destructive")}
+          className={cn(
+            itemClass,
+            "text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10 [&>svg]:text-destructive",
+          )}
         >
           <LogOutIcon aria-hidden="true" />
           Log out

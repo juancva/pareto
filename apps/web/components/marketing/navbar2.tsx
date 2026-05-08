@@ -28,6 +28,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { Separator } from "@/components/ui/separator";
 import { cn } from "@pareto/utils";
 
 const isInternalHref = (href: string) => href.startsWith("/") && !href.startsWith("//");
@@ -159,6 +160,7 @@ const Navbar2 = ({
                   <div className="mt-auto flex flex-col gap-3">
                     {authActions ?? (
                       <>
+                        <Separator />
                         <Button asChild variant="outline" className="min-h-11">
                           <Link href={auth.login.url}>{auth.login.title}</Link>
                         </Button>
