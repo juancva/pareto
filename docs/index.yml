@@ -395,6 +395,11 @@ files:
     priority: medium
     status: active
     tech: [frontend, nextjs]
+  - path: decisions/0085-consent-audit-table-vs-boolean.md
+    context: "Load when working on consent capture, GDPR/SOC2 compliance, or considering schema for legal acceptance. ADR 0085: append-only user_consents audit table over boolean column on profiles (Article 7 evidentiary requirements, asymmetric reversibility)."
+    priority: medium
+    status: active
+    tech: [supabase, domain]
   - path: decisions/0073-progressive-depth-loop-skills.md
     context: "Load when building, reviewing, or modifying any loop/orchestrator skill. ADR 0073: Progressive depth as default. Cheap triage first, escalate on findings, --thorough for full depth."
     priority: medium
