@@ -1,3 +1,7 @@
+---
+paths: ["packages/**/*.ts", "packages/**/*.tsx"]
+---
+
 # Monorepo Import Guard
 
 When editing any file in `packages/**`, flag immediately if the file imports from these forbidden modules:

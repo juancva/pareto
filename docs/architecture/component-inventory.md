@@ -204,7 +204,7 @@ G1-G6 resolved.
 | G3 | `update-password-form.tsx` used custom animate-pulse divs | Replaced with shadcn `<Skeleton>` component | 2026-03-27 |
 | G4 | Layout metadata said "Next.js and Supabase Starter Kit" | Updated to reflect Pareto boilerplate | 2026-03-27 |
 | G5 | 9 demo/tutorial components present (hero, logos, deploy button, env warning, 5 tutorial components) | All deleted; pages replaced with minimal placeholders | 2026-03-27 |
-| G6 | `danger-zone.tsx` called non-existent `deactivate_my_account` RPC | Component and RPC removed (ADR-0083). Reintroduce as fork-time decision once GDPR/cascade rules are defined. | 2026-05-08 |
+| G6 | `danger-zone.tsx` called non-existent `deactivate_my_account` RPC | Component and RPC dropped via migration `20260508130000_drop_deactivate_my_account.sql`. Reintroduce as fork-time decision once GDPR/cascade rules are defined. | 2026-05-08 |
 
 ---
 

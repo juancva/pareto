@@ -28,6 +28,8 @@ Migration: `supabase/migrations/20260412204401_fix_search_path_security.sql`
 - **Admin functions (7):** `deactivate_user`, `reactivate_user`, `update_user_app_role`, `get_admin_users`, `get_admin_audit_logs`, `upsert_legal_page`, `bulk_insert_notifications`
 - **User mutation functions (2):** `deactivate_my_account`, `auto_create_profile`
 
+> **Note (2026-05-08):** `deactivate_my_account` was dropped via migration `20260508130000_drop_deactivate_my_account.sql`. The anon-revocation pattern in this ADR remains the standard for any future user-mutation RPC. Decision remains valid.
+
 ### Consequences
 
 - Unauthenticated callers cannot flood logging tables or invoke admin operations.

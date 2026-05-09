@@ -1,3 +1,7 @@
+---
+paths: ["apps/mobile/**/auth*", "apps/mobile/**/login*", "apps/mobile/**/sign-up*", "apps/mobile/lib/auth*"]
+---
+
 # Mobile Auth Pattern
 
 When editing auth-related files in `apps/mobile/**`, enforce mobile-specific auth patterns.

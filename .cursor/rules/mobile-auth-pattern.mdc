@@ -3,6 +3,7 @@ description: Mobile Auth Pattern
 alwaysApply: true
 ---
 
+
 # Mobile Auth Pattern
 
 When editing auth-related files in `apps/mobile/**`, enforce mobile-specific auth patterns.

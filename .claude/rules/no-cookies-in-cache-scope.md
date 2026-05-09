@@ -1,3 +1,7 @@
+---
+paths: ["apps/web/**/*.ts", "apps/web/**/*.tsx", "lib/**/*.ts", "lib/**/*.tsx"]
+---
+
 # No cookies() Inside Cache Scope
 
 Next.js 16 throws at runtime if `cookies()` (or any dynamic data source) is accessed inside `unstable_cache(...)` or a `'use cache'` function. Catch it at write time.
