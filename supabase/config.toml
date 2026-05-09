@@ -224,14 +224,16 @@ otp_expiry = 3600
 # Use a production-ready SMTP server
 # Default provider: Resend (smtp.resend.com). See docs/operations-sop/email-resend-setup.md.
 # Fork: replace with your provider (Postmark, SendGrid, etc.) and update CLAUDE.md + tech-stack.md.
-[auth.email.smtp]
-enabled = true
-host = "smtp.resend.com"
-port = 465
-user = "resend"
-pass = "env(RESEND_API_KEY)"
-admin_email = "no-reply@mail.findmyhome.dev"
-sender_name = "Pareto"
+# Disabled for local dev — Mailpit (http://127.0.0.1:54324) handles all emails without SMTP config.
+# Enable this section only when testing with a real SMTP provider (set RESEND_API_KEY in .env.local).
+# [auth.email.smtp]
+# enabled = true
+# host = "smtp.resend.com"
+# port = 465
+# user = "resend"
+# pass = "env(RESEND_API_KEY)"
+# admin_email = "no-reply@mail.findmyhome.dev"
+# sender_name = "Pareto"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

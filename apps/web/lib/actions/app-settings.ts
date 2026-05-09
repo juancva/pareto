@@ -55,8 +55,6 @@ const upsertAppSettingSchema = z.discriminatedUnion("key", [
   alertEmailVariant,
 ]);
 
-type UpsertAppSettingInput = z.infer<typeof upsertAppSettingSchema>;
-
 /**
  * Server action to upsert a global app setting via upsert_app_setting RPC.
  * Caller must be platform admin (RPC enforces this via SECURITY DEFINER + role check).
@@ -107,4 +105,3 @@ export async function upsertAppSettingAction(raw: unknown) {
   });
 }
 
-export type { UpsertAppSettingInput };

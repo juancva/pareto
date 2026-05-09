@@ -5,14 +5,12 @@ import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { logAudit } from "@/lib/logging";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
-import { NOTIFICATION_FLAG_KEYS, type NotificationFlagKey } from "@/lib/notifications/flag-keys";
+import { NOTIFICATION_FLAG_KEYS } from "@/lib/notifications/flag-keys";
 
 const updateNotificationFlagSchema = z.object({
   key: z.enum(NOTIFICATION_FLAG_KEYS),
   value: z.boolean(),
 });
-
-export type { NotificationFlagKey };
 
 /**
  * Server action to toggle a notification flag via update_notification_flag RPC.

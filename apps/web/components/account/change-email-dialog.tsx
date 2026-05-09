@@ -70,8 +70,6 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
   };
 
   const onSubmit = async (values: ChangeEmailWithCurrentValues) => {
-    if (form.formState.isSubmitting) return;
-
     // NFC + lowercase to match send-email function's email comparison.
     const newNorm = values.email.normalize("NFC").toLowerCase();
     const currentNorm = currentEmail.normalize("NFC").toLowerCase();
@@ -103,13 +101,13 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
       logAuthEvent("email_change_requested").catch(() => {});
       setPendingEmail(values.email);
     } catch (err: unknown) {
+      logAuthEvent("email_update_failed").catch(() => {});
       if (isAuthError(err)) {
         const code = err.code ?? "";
         if (code === "email_exists") {
           form.setError("email", { message: handleAuthError(err) });
           return;
         }
-        logAuthEvent("email_update_failed").catch(() => {});
       }
       form.setError("root", { message: handleAuthError(err) });
     }
@@ -127,7 +125,7 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
 
         {pendingEmail ? (
           <div className="flex flex-col gap-4">
-            <Alert>
+            <Alert role="status">
               <Mail className="h-4 w-4" aria-hidden="true" />
               <AlertDescription>
                 Check your email at <strong>{pendingEmail}</strong>. Your current address{" "}
@@ -142,9 +140,9 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
           </div>
         ) : (
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
               {form.formState.errors.root && (
-                <Alert variant="destructive">
+                <Alert variant="destructive" role="alert">
                   <AlertCircle className="h-4 w-4" aria-hidden="true" />
                   <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
                 </Alert>
