@@ -59,8 +59,6 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
   };
 
   const onSubmit = async (values: ChangePasswordWithCurrentValues) => {
-    if (form.formState.isSubmitting) return;
-
     // Reject same-as-current up front. Prevents an unnecessary JWT rotation
     // by signInWithPassword + updateUser when the user typed the same value.
     if (values.currentPassword === values.password) {
@@ -102,17 +100,13 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
       }
       onOpenChange(false);
     } catch (err: unknown) {
+      logAuthEvent("password_update_failed").catch(() => {});
       if (isAuthError(err)) {
         const code = err.code ?? "";
-        if (code === "weak_password") {
+        if (code === "weak_password" || code === "same_password") {
           form.setError("password", { message: handleAuthError(err) });
           return;
         }
-        if (code === "same_password") {
-          form.setError("password", { message: handleAuthError(err) });
-          return;
-        }
-        logAuthEvent("password_update_failed").catch(() => {});
       }
       form.setError("root", { message: handleAuthError(err) });
     }
@@ -129,7 +123,7 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
             {form.formState.errors.root && (
-              <Alert variant="destructive">
+              <Alert variant="destructive" role="alert">
                 <AlertCircle className="h-4 w-4" aria-hidden="true" />
                 <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
               </Alert>

@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
 import { NavUserMobile } from "@/components/auth/nav-user-mobile";
-import { ThemeSwitcher } from "@/components/theme-switcher";
 import { logError } from "@/lib/logging";
 
 export async function AuthButton() {
@@ -18,7 +17,6 @@ export async function AuthButton() {
     return (
       <>
         <div className="hidden items-center gap-2 lg:flex">
-          <ThemeSwitcher />
           <Button asChild size="sm" variant="outline">
             <Link href="/login">Log in</Link>
           </Button>

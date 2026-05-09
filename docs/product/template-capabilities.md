@@ -85,7 +85,7 @@ Complete auth flows, not just a login form.
 - **Magic link (passwordless) login:** `MagicLinkForm` with 4 async states (idle, loading, success, error), anti-enumeration protection, 60s resend cooldown
 - **OAuth providers (Apple, GitHub):** `OAuthButtons` component driven by `NEXT_PUBLIC_AUTH_PROVIDERS` env var; PKCE callback at `/callback`
 - **Auth modal:** `AuthModal` controlled Dialog for in-page auth without navigation; `LoginToggle` manages password vs magic-link toggle on `/login`
-- **Two-panel auth layout:** `AuthSplitLayout` with branded left panel (logo, testimonial, dot-grid pattern), form on right; mobile hides left panel
+- **Two-panel auth layout:** `AuthSplitLayout` with branded left panel (logo + dot-grid pattern), form on right; mobile hides left panel
 - **Session management** via `proxy.ts` (Next.js 16 pattern): refreshes JWT on every request with zero database calls using `getClaims()`
 - **Four Supabase client variants:** browser (client components), server (Server Components/Route Handlers), proxy (proxy.ts only), service (for logging RPCs)
 - **Route protection:** `PUBLIC_ROUTES` array in proxy.ts; everything else requires authentication

@@ -10,6 +10,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Changed (2026-05-09, terms acceptance ON by default)
+
+- **Terms of Service + Privacy Policy acceptance checkbox now ON by default in the template.** `apps/web/.env.example` ships with `NEXT_PUBLIC_TERMS_VERSION=1.0` and `NEXT_PUBLIC_PRIVACY_VERSION=1.0` uncommented (previously commented out, leaving fresh forks with a signup flow that bypassed consent). The full consent system (append-only `user_consents` audit table, `record_consent` RPC, `check_user_consent` RPC, `legal_pages` seed with placeholders, signup checkbox + clickable links to `/legal/terms` and `/legal/privacy`, server action wired to `onAuthStateChange("SIGNED_IN")`) was already implemented; this change activates it. ADR-0085 records the choice of audit-table storage over a boolean column on `profiles` (GDPR Article 7, SOC 2 readiness, asymmetric reversibility). Forks that explicitly want a consent-free signup must comment the two env vars back out.
+
 ### Changed (2026-05-09, security-alerts toggle removed)
 
 - **`Security alerts` toggle removed from `/admin/settings` Notifications tab.** Password-reset and email-change confirmation are mandatory security-alert flows: gating them would let an admin lock users out (forgotten password) or hide credential changes from the legitimate account owner. Both now emit unconditionally. The `email_security_alert_enabled` flag is removed from the migration seed, RPC whitelist (`update_notification_flag` `v_allowed_keys`), `NOTIFICATION_FLAG_KEYS`, the `NotificationFlags` interface, and `TEMPLATE_FLAG_MAP` in the `send-email` edge function. Notifications tab now ships exactly one functional toggle (`Welcome email`). ADR-0083 updated.

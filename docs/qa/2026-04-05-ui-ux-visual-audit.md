@@ -190,7 +190,7 @@ These are structurally the same type of page (settings-like) but visually incons
 
 | #    | Severity | Element                   | Issue                                                                                                                                        | Fix                                                                          |
 | ---- | -------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| 4A-1 | minor    | Split layout — left panel | Placeholder testimonial "Your Name, Founder, Your Company" is clearly fork content but has no visual indicator (comment or dev-mode overlay) | Add `{/* fork: replace testimonial */}` comment. Acceptable for boilerplate. |
+| 4A-1 | resolved | Split layout — left panel | Placeholder testimonial was fork noise (removed from `auth-split-layout.tsx` 2026-05-09). | N/A |
 | 4A-2 | minor    | No "Back to home"         | Auth pages have no way to navigate back to `/` without browser history                                                                       | Acceptable for boilerplate — forkers add their own nav.                      |
 
 #### Files
