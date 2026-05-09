@@ -83,7 +83,7 @@ const Navbar2 = ({
     <section
       className={cn(
         "bg-background/95 sticky top-0 z-50 py-4 backdrop-blur-sm",
-        scrolled && "border-border/40 border-b",
+        scrolled && "border-border-divider border-b",
         className,
       )}
     >
@@ -157,7 +157,7 @@ const Navbar2 = ({
                     </nav>
                   )}
 
-                  <div className="mt-auto flex flex-col gap-3">
+                  <div className="flex flex-col gap-3">
                     {authActions ?? (
                       <>
                         <Separator />

@@ -60,7 +60,7 @@ interface Feature190Props {
 
 const Feature190 = ({ className }: Feature190Props) => {
   return (
-    <section className={cn("py-32", className)}>
+    <section className={cn("py-20 md:py-24", className)}>
       <div className="container">
         <div className="flex flex-col items-center text-center">
           <h2 className="mb-4 text-4xl font-semibold tracking-tight sm:text-5xl">

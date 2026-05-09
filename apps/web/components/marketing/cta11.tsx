@@ -23,7 +23,7 @@ const Cta11 = ({
   className,
 }: Cta11Props) => {
   return (
-    <section className={cn("py-32", className)}>
+    <section className={cn("py-20 md:py-24", className)}>
       <div className="container">
         <div className="bg-accent flex w-full flex-col gap-10 overflow-hidden rounded-lg p-8 md:rounded-xl lg:flex-row lg:items-center lg:p-12">
           <div className="flex-1">
