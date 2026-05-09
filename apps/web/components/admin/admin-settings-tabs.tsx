@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, useTransition } from "react";
 import { AlertCircle } from "lucide-react";
 import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,23 +17,28 @@ import { useLegalPages, LegalPageConflictError, legalKeys } from "@pareto/hooks"
 import type { LegalPage } from "@pareto/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
+import { upsertAppSettingAction } from "@/lib/actions/app-settings";
 import {
   useNotificationFlags,
   useToggleNotificationFlag,
 } from "@/lib/hooks/use-notification-flags";
 import type { NotificationFlagKey } from "@/lib/notifications/flag-keys";
 
-const ADMIN_SETTINGS_TABS = ["notifications", "legal"] as const;
+const ADMIN_SETTINGS_TABS = ["general", "notifications", "legal"] as const;
 
 interface AdminSettingsTabsProps {
   initialLegalPages: LegalPage[];
+  initialAppName: string;
 }
 
-export function AdminSettingsTabs({ initialLegalPages }: AdminSettingsTabsProps) {
+export function AdminSettingsTabs({
+  initialLegalPages,
+  initialAppName,
+}: AdminSettingsTabsProps) {
   const [tab, setTab] = useQueryState(
     "tab",
     parseAsStringLiteral(ADMIN_SETTINGS_TABS)
-      .withDefault("notifications")
+      .withDefault("general")
       .withOptions({ history: "replace" }),
   );
 
@@ -46,11 +53,14 @@ export function AdminSettingsTabs({ initialLegalPages }: AdminSettingsTabsProps)
 
   return (
     <Tabs className="w-full min-w-0 gap-6" value={tab} onValueChange={handleTabChange}>
-      <div className="border-border/40 border-b pb-6">
+      <div className="border-border-divider border-b pb-6">
         <TabsList
           className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
           aria-label="Admin settings"
         >
+          <TabsTrigger className="flex-none" value="general">
+            General
+          </TabsTrigger>
           <TabsTrigger className="flex-none" value="notifications">
             Notifications
           </TabsTrigger>
@@ -60,12 +70,84 @@ export function AdminSettingsTabs({ initialLegalPages }: AdminSettingsTabsProps)
         </TabsList>
       </div>
 
+      <TabsContent value="general" className="flex flex-col gap-6">
+        <GeneralTabContent initialAppName={initialAppName} />
+      </TabsContent>
+
       <TabsContent value="notifications" className="flex flex-col gap-6">
         <NotificationsTabContent />
       </TabsContent>
 
       <LegalTabContent initialLegalPages={initialLegalPages} />
     </Tabs>
+  );
+}
+
+// ─── General tab ─────────────────────────────────────────────────────────────
+
+function GeneralTabContent({ initialAppName }: { initialAppName: string }) {
+  const [appName, setAppName] = useState(initialAppName);
+  const [savedName, setSavedName] = useState(initialAppName);
+  const [isPending, startTransition] = useTransition();
+
+  const trimmed = appName.trim();
+  const isValid = trimmed.length >= 1 && trimmed.length <= 100;
+  const isDirty = trimmed !== savedName;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isValid || !isDirty || isPending) return;
+    startTransition(async () => {
+      const result = await upsertAppSettingAction({
+        key: "app_name",
+        value: trimmed,
+        valueType: "string",
+        isPublic: true,
+      });
+      if (result.error) {
+        toast.error(result.error.message ?? "Could not save app name. Try again.");
+        return;
+      }
+      setSavedName(trimmed);
+      setAppName(trimmed);
+      toast.success("App name updated.");
+    });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Application name</CardTitle>
+        <CardDescription>
+          Displayed in the browser tab, sidebar, marketing footer, and outgoing emails.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+          <div className="grid gap-2">
+            <Label htmlFor="app-name">Application name</Label>
+            <Input
+              id="app-name"
+              value={appName}
+              onChange={(e) => setAppName(e.target.value)}
+              placeholder="My Application"
+              maxLength={100}
+              required
+              disabled={isPending}
+              aria-invalid={!isValid}
+            />
+            <p className="text-muted-foreground text-xs">
+              Between 1 and 100 characters.
+            </p>
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={!isValid || !isDirty || isPending}>
+              {isPending ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -239,7 +321,7 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
         <TabsList
           variant="line"
           aria-label="Legal pages"
-          className="border-border/40 w-full justify-start border-b"
+          className="border-border-divider w-full justify-start border-b"
         >
           <TabsTrigger
             value="terms"

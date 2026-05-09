@@ -1,24 +1,23 @@
 import { Suspense } from "react";
 
 import { AuthButton } from "@/components/auth/auth-button";
-import { Footer, Navbar, MarketingSocialIcon } from "@/components/marketing";
+import { Footer, Navbar } from "@/components/marketing";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   MARKETING_COPYRIGHT_YEAR,
-  MARKETING_DESCRIPTION,
-  MARKETING_FOOTER_SECTIONS,
   MARKETING_LEGAL_LINKS,
   MARKETING_LOGO,
-  MARKETING_PRIMARY_NAV,
-  MARKETING_SOCIAL_LINKS,
 } from "@/lib/marketing/site-config";
+import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 
-export default function MarketingLayout({ children }: { children: React.ReactNode }) {
+export default async function MarketingLayout({ children }: { children: React.ReactNode }) {
+  const { appName } = await getPublicAppSettings();
+
   return (
     <div className="flex min-h-svh flex-col">
       <Navbar
-        logo={MARKETING_LOGO}
-        menu={MARKETING_PRIMARY_NAV.map((item) => ({ ...item }))}
+        logo={{ ...MARKETING_LOGO, title: appName }}
+        menu={[]}
         authActions={
           <Suspense fallback={<Skeleton className="h-9 w-20" />}>
             <AuthButton />
@@ -29,20 +28,8 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         {children}
       </main>
       <Footer
-        logo={MARKETING_LOGO}
-        description={MARKETING_DESCRIPTION}
-        sections={MARKETING_FOOTER_SECTIONS.map((section) => ({
-          title: section.title,
-          links: section.links.map((link) => ({ ...link })),
-        }))}
-        copyright={`\u00a9 ${MARKETING_COPYRIGHT_YEAR} Pareto. All rights reserved.`}
+        copyright={`© ${MARKETING_COPYRIGHT_YEAR} ${appName}. All rights reserved.`}
         legalLinks={MARKETING_LEGAL_LINKS.map((link) => ({ ...link }))}
-        socialLinks={MARKETING_SOCIAL_LINKS.map((s) => ({
-          icon: <MarketingSocialIcon platform={s.platform} />,
-          href: s.href,
-          label: s.label,
-          disabled: s.disabled,
-        }))}
       />
     </div>
   );

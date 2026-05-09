@@ -5,19 +5,24 @@ import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
+import { AppSettingsRealtimeListener } from "@/components/realtime/app-settings-listener";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
   ? `https://${process.env.VERCEL_URL}`
   : "http://localhost:3000";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(defaultUrl),
-  title: { template: "%s | Pareto", default: "Pareto" },
-  description:
-    "Next.js + Supabase boilerplate with secure defaults and best practices baked in, not bolted on.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { appName } = await getPublicAppSettings();
+  return {
+    metadataBase: new URL(defaultUrl),
+    title: { template: `%s | ${appName}`, default: appName },
+    description:
+      "Next.js + Supabase boilerplate with secure defaults and best practices baked in, not bolted on.",
+  };
+}
 
 const geistSans = Geist({
   variable: "--font-sans",
