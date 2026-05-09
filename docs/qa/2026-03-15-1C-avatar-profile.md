@@ -469,7 +469,7 @@ Page layout: vertical sections separated by `<Separator />` — Profile, Passwor
 
 ## Known Limitations
 
-- **Deactivation RPC:** RESOLVED 2026-05-08. The `deactivate_my_account` RPC and `DangerZone` UI were removed (ADR-0083). Self-service deactivation is a fork-time decision once GDPR/cascade rules are defined.
+- **Deactivation RPC:** RESOLVED 2026-05-08. The `deactivate_my_account` RPC and `DangerZone` UI were removed via migration `20260508130000_drop_deactivate_my_account.sql`. Self-service deactivation is a fork-time decision once GDPR/cascade rules are defined.
 - **Image Transforms (Pro-tier only):** Avatar URLs use plain public URLs — no resize/crop transforms in local dev.
 - **No current password verification:** Password change does not require the current password (uses `supabase.auth.updateUser` which relies on the active session).
 - **Avatar removal is soft:** `removeAvatar()` in `avatars.ts` is a no-op — only the DB reference is cleared, file stays in storage permanently.

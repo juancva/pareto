@@ -136,7 +136,7 @@ None.
 
 - File: `supabase/migrations/20260412172855_legal_pages_default_content.sql:447-547`.
 - Why noted: PG17-safe pattern (ADR-0034 in MEMORY) bypasses `protect_profile_fields`. Documented and intentional. Listed for completeness so the next reviewer doesn't re-flag.
-- Update 2026-05-08: `deactivate_my_account` was dropped (ADR-0083); only the admin-only `deactivate_user(uuid)` retains this pattern.
+- Update 2026-05-08: `deactivate_my_account` was dropped via migration `20260508130000_drop_deactivate_my_account.sql`; only the admin-only `deactivate_user(uuid)` retains this pattern.
 
 **P3-3. `analytics_events` and `audit_logs` have no `created_by` audit field**
 

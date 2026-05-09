@@ -37,7 +37,7 @@ The Security tab renders two centered shadcn `Dialog` modals (not `ResponsiveDia
 
 ## Removed: Session management
 
-`SessionsList` was removed on 2026-05-08 (ADR-0083). Session revocation is now implicit: `ChangePasswordDialog` calls `signOut({ scope: "others" })` after a successful password change. Forks that need explicit session UI can reintroduce it.
+`SessionsList` was removed on 2026-05-08. Session revocation is now implicit: `ChangePasswordDialog` calls `signOut({ scope: "others" })` after a successful password change. Forks that need explicit session UI can reintroduce it.
 
 ## What is NOT implemented
 

@@ -28,7 +28,7 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `redirect.test.ts`          | `validateRedirectUrl()` open-redirect prevention — same-origin pass, external domain block, URL encoding tricks; 19 tests                                                      | P0       | pass   | `tests/unit/auth/redirect.test.ts`          |
 | `server-actions.test.ts`    | `recordConsentAction()` + `logAuthEvent()` server actions — consent persistence, auth event audit logging; 14 tests                                                            | P0       | pass   | `tests/unit/auth/server-actions.test.ts`    |
 | `validate-password.test.ts` | `validatePassword()` + `PASSWORD_RULES` — policy enforcement, all rule branches; 13 tests                                                                                      | P0       | pass   | `tests/unit/auth/validate-password.test.ts` |
-| `admin-rpcs.test.ts`        | Admin RPC contracts: `deactivate_user`, `reactivate_user`, `get_admin_users` call shapes, parameter types, and pagination shape (`deactivate_my_account` removed 2026-05-08, ADR-0083)        | P0       | pass   | `tests/unit/admin/admin-rpcs.test.ts`       |
+| `admin-rpcs.test.ts`        | Admin RPC contracts: `deactivate_user`, `reactivate_user`, `get_admin_users` call shapes, parameter types, and pagination shape (`deactivate_my_account` dropped 2026-05-08 via migration `20260508130000_drop_deactivate_my_account.sql`)        | P0       | pass   | `tests/unit/admin/admin-rpcs.test.ts`       |
 
 ## Unit Tests (P1 — Business Logic)
 
