@@ -77,10 +77,11 @@ Path stays at `/admin/settings`; no router migration needed.
 
 ## Why these specific notification flag choices
 
-We deliberately ship only 2 flags, not the original 5 toggles, to avoid repeating the mistake we just deleted. Each flag must gate REAL emit code:
+We deliberately ship only 1 flag, not the original 5 toggles, to avoid repeating the mistake we just deleted. Each flag must gate REAL emit code AND be safe to disable:
 
-- `email_welcome_enabled` -> `welcome` template
-- `email_security_alert_enabled` -> `password-reset` and `email-change` templates (grouped because they are the same security-alert intent)
+- `email_welcome_enabled` -> `welcome` template (marketing/onboarding nicety; safe to disable)
+
+Security-alert templates (`password-reset`, `email-change`) are NOT gateable: they are mandatory account-recovery flows. Disabling password-reset would lock users out; disabling email-change confirmation would hide credential changes from the legitimate account owner. Both emit unconditionally.
 
 The 3 placeholder flags from the old UI (new device login, new user admin email, system error admin email) had no emit code. Shipping them as DB rows would just push the "looks done but isn't" problem one layer deeper. Forks that wire the corresponding emit code add the flag at that point.
 
