@@ -123,6 +123,16 @@ For user-scoped data, use `private: true` on the broadcast trigger (requires JWT
 
 Channel authorization uses Supabase RLS on the `realtime` schema. No additional config needed when `postgres_changes` is used (RLS on the source table is the auth layer).
 
+### Server-rendered consumers (Next.js App Router)
+
+When the consumer is a server component reading data via `unstable_cache`/`'use cache'` (typical for SEO-critical layouts: sidebar, navbar, footer, root `<title>`), do NOT convert each consumer to a client component with `usePublicAppSettings`. That breaks SSR, multiplies subscriptions, and adds hydration flicker.
+
+Canonical pattern: mount ONE small client `<{Entity}RealtimeListener />` in the root layout. The listener subscribes to the broadcast channel and calls `router.refresh()` on event. Server fetches re-execute, every server-rendered consumer (current and future) picks up the new value live, no per-consumer wiring.
+
+Reference implementation: `apps/web/components/realtime/app-settings-listener.tsx` (covers `app_settings` for sidebar, marketing/legal navbar+footer, root title, and any future server consumer).
+
+Pair with `router.refresh()` inside the mutation success handler so the user who triggered the change sees their own update instantly, without waiting for the broadcast roundtrip.
+
 ### Cleanup (MANDATORY)
 
 Every `supabase.channel()` call MUST have a corresponding `supabase.removeChannel(channel)` in the useEffect cleanup. Leaking channels causes memory issues and stale subscriptions. Full cleanup patterns: `supabase/realtime-cleanup.md`.

@@ -10,6 +10,13 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added (2026-05-09)
+
+- **Admin General Settings tab** (`/admin/settings?tab=general`): `app_name` CRUD via `upsert_app_setting` RPC. Value propagates to root `<title>`, sidebar header (`AppSidebar`), and marketing navbar/footer (`Navbar2`, `Footer7`) via the cached `getPublicAppSettings()` server fetch. `AppSettingsRealtimeListener` (new side-effect component in `components/realtime/`) subscribes to the `app-settings-updates` broadcast channel in the root layout and calls `router.refresh()` so all server-rendered consumers update live across open tabs. Previously, the General tab had been removed per ADR-0083; this re-adds it with a focused, real scope.
+- **`border-divider` semantic token**: added to `packages/config/tailwind/tokens.ts`, `apps/web/app/globals.css`, `apps/mobile/src/global.css`, and `apps/mobile/tailwind.config.ts`. Light: `oklch(0.91 0.003 48.717)`, dark: `oklch(1 0 0 / 15%)`. Use `border-divider` for separator lines inside cards (tab bars, settings sections) that need less contrast than the default `border` token.
+- **Marketing surface reduced to single landing page**: removed `/features`, `/pricing`, `/docs`, `/changelog`, `/support` routes and their 13 shadcnblocks components (changelog5, faq1/10, feature108/158/250, help1/4, hero7, marketing-placeholder, pricing28, social-icon, support-form). Landing page (`/`) now renders `HeroMain` + `FeatureShowcase` + `CtaSection` (hero10, feature190, cta11). `site-config.ts` simplified; `MARKETING_SUPPORT_CHANNELS` removed.
+- **ADR-0085**: records consent storage decision (append-only `user_consents` audit table vs. boolean on `profiles`). Confirms GDPR Article 7 compliance rationale and SOC 2 readiness.
+
 ### Changed (2026-05-09, terms acceptance ON by default)
 
 - **Terms of Service + Privacy Policy acceptance checkbox now ON by default in the template.** `apps/web/.env.example` ships with `NEXT_PUBLIC_TERMS_VERSION=1.0` and `NEXT_PUBLIC_PRIVACY_VERSION=1.0` uncommented (previously commented out, leaving fresh forks with a signup flow that bypassed consent). The full consent system (append-only `user_consents` audit table, `record_consent` RPC, `check_user_consent` RPC, `legal_pages` seed with placeholders, signup checkbox + clickable links to `/legal/terms` and `/legal/privacy`, server action wired to `onAuthStateChange("SIGNED_IN")`) was already implemented; this change activates it. ADR-0085 records the choice of audit-table storage over a boolean column on `profiles` (GDPR Article 7, SOC 2 readiness, asymmetric reversibility). Forks that explicitly want a consent-free signup must comment the two env vars back out.

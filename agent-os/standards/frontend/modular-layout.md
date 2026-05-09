@@ -141,11 +141,12 @@ Use CSS Grid for equal-width card/stat layouts. Use Flexbox for variable-width c
 | ------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Page header   | `sticky top-0 z-10 bg-background`                                   | Needs explicit `bg-*` or content shows through                                       |
 | Filter bar    | `border-border-divider border-b pb-6`                               | Data tables: toolbar scrolls with content. Sidebar nav provides persistent wayfinding. |
-| Tab bar       | `border-border-divider border-b pb-6`                               | Tabbed settings (account, admin settings): tabs scroll with content. No sticky. |
+| Tab bar (pill `TabsList`, default variant) | _(none)_ — rely on `gap-6` on `<Tabs>` root | Segmented tabs carry their own chrome (`bg-muted`). No full-width `border-b` wrapper; avoids double separation. |
+| Tab bar (underline `TabsList`, `variant="line"`) | `border-border-divider border-b` on the line tablist | Secondary / nested tabs; underline variant needs a baseline rule. |
 | Table header  | `sticky top-0 z-10`                                                 | Applied to `<thead>` or header row                                                   |
 | Sidebar       | `sticky top-16 h-[calc(100vh-4rem)]`                                | Below page header (top = header height)                                              |
 
-**Toolbar and tab bars scroll with the page** (ADR-0066 superseded 2026-04-12). No sticky on filter bars or tab bars. The sidebar nav provides persistent wayfinding. Use `border-border-divider border-b pb-6` for the toolbar wrapper (`border-divider` token: slightly stronger than `border-border` at `/40` opacity).
+**Toolbar and tab bars scroll with the page** (ADR-0066 superseded 2026-04-12). No sticky on filter bars or primary tab rows. **Filter bars** use `border-border-divider border-b pb-6`. **Primary pill tabs** (default `TabsList`): no wrapper border or extra padding; spacing comes from `gap-*` on `<Tabs>`. **Line-variant** nested tabs: keep `border-b` on the `TabsList` as documented in content-area-layout.
 
 ### `fixed`
 
