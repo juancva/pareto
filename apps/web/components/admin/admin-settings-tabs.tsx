@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -86,6 +87,7 @@ export function AdminSettingsTabs({
 // ─── General tab ─────────────────────────────────────────────────────────────
 
 function GeneralTabContent({ initialAppName }: { initialAppName: string }) {
+  const router = useRouter();
   const [appName, setAppName] = useState(initialAppName);
   const [savedName, setSavedName] = useState(initialAppName);
   const [isPending, startTransition] = useTransition();
@@ -110,6 +112,11 @@ function GeneralTabContent({ initialAppName }: { initialAppName: string }) {
       }
       setSavedName(trimmed);
       setAppName(trimmed);
+      // Refresh server components so the admin sees the new app_name
+      // immediately in their own sidebar/title without waiting for the
+      // Realtime broadcast roundtrip. Other tabs/sessions are covered by
+      // <AppSettingsRealtimeListener /> mounted in the root layout.
+      router.refresh();
       toast.success("App name updated.");
     });
   };

@@ -386,7 +386,7 @@ files:
     status: active
     tech: [frontend, nextjs]
   - path: decisions/0070-sticky-marketing-navbar.md
-    context: "Load when implementing or modifying the marketing navbar, or deciding sticky vs static positioning for top navigation. ADR 0070: sticky + permanent border-b border-border/40, no JS scroll listener."
+    context: "Load when implementing or modifying the marketing navbar, or deciding sticky vs static positioning for top navigation. ADR 0070: sticky nav + conditional border-b border-border-divider via useScrolled() after 10px scroll."
     priority: medium
     status: active
     tech: [frontend, nextjs]

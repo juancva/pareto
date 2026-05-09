@@ -45,7 +45,7 @@ On tabbed settings surfaces (account, admin settings), the tab bar scrolls with 
 
 ```tsx
 <Tabs className="gap-6" value={tab} onValueChange={...}>
-  <div className="border-border/40 border-b pb-6">
+  <div className="border-border-divider border-b pb-6">
     <TabsList className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden">
       <TabsTrigger className="flex-none" value="general">General</TabsTrigger>
       <TabsTrigger className="flex-none" value="security">Security</TabsTrigger>

@@ -57,6 +57,7 @@ export default function RootLayout({
             >
               <NuqsAdapter>{children}</NuqsAdapter>
               <CookieConsentBanner />
+              <AppSettingsRealtimeListener />
               <Toaster richColors closeButton position="top-right" />
             </ThemeProvider>
           </QueryProvider>
