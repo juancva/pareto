@@ -46,7 +46,7 @@ export function AccountTabs({
 
   return (
     <Tabs className="gap-6" value={tab} onValueChange={handleTabChange}>
-      <div className="border-border/40 border-b pb-6">
+      <div className="border-border-divider border-b pb-6">
         <TabsList
           className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
           aria-label="Account settings"
