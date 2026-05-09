@@ -10,6 +10,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Changed (2026-05-09, security-alerts toggle removed)
+
+- **`Security alerts` toggle removed from `/admin/settings` Notifications tab.** Password-reset and email-change confirmation are mandatory security-alert flows: gating them would let an admin lock users out (forgotten password) or hide credential changes from the legitimate account owner. Both now emit unconditionally. The `email_security_alert_enabled` flag is removed from the migration seed, RPC whitelist (`update_notification_flag` `v_allowed_keys`), `NOTIFICATION_FLAG_KEYS`, the `NotificationFlags` interface, and `TEMPLATE_FLAG_MAP` in the `send-email` edge function. Notifications tab now ships exactly one functional toggle (`Welcome email`). ADR-0083 updated.
+
 ### Fixed (2026-05-09, post-review-loop)
 
 - **`ChangePasswordDialog` and `ChangeEmailDialog` now use plain `Dialog` (centered modal) instead of `ResponsiveDialog`.** `ResponsiveDialog` switches to a bottom-sheet `Drawer` when viewport drops below 768px; with DevTools open on a typical laptop, this threshold is easily crossed and account security forms rendered as bottom sheets on desktop. Account security forms are always behind auth and accessed on desktop-like surfaces, so a centered Dialog is the correct primitive. `ResponsiveDialog` stays reserved for marketing-facing overlays (e.g. `AuthModal`) where mobile is the expected audience. Padding `px-4 sm:px-0` removed from the form wrappers (it was a Drawer-vs-Dialog compensation, no longer needed inside `DialogContent`'s own `p-6`).
