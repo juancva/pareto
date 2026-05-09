@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { isAuthError } from "@supabase/supabase-js";
 import { createClient } from "@pareto/db";
 import { handleAuthError } from "@pareto/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
@@ -44,7 +45,6 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
   const form = useForm<ChangePasswordWithCurrentValues>({
     resolver: zodResolver(changePasswordWithCurrentSchema),
     defaultValues: { currentPassword: "", password: "", confirmPassword: "" },
-    mode: "onTouched",
   });
 
   // Reset on close, but only when not mid-submit (avoids race with pending setError)
@@ -102,6 +102,18 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
       }
       onOpenChange(false);
     } catch (err: unknown) {
+      if (isAuthError(err)) {
+        const code = err.code ?? "";
+        if (code === "weak_password") {
+          form.setError("password", { message: handleAuthError(err) });
+          return;
+        }
+        if (code === "same_password") {
+          form.setError("password", { message: handleAuthError(err) });
+          return;
+        }
+        logAuthEvent("password_update_failed").catch(() => {});
+      }
       form.setError("root", { message: handleAuthError(err) });
     }
   };
@@ -116,6 +128,13 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+            {form.formState.errors.root && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
+                <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
+              </Alert>
+            )}
+
             <FormField
               control={form.control}
               name="currentPassword"
@@ -146,23 +165,13 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
               )}
             />
 
-            {form.formState.errors.root && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" aria-hidden="true" />
-                <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-              </Alert>
-            )}
-
             <DialogFooter>
               <DialogClose asChild>
                 <Button type="button" variant="outline">
                   Cancel
                 </Button>
               </DialogClose>
-              <Button
-                type="submit"
-                disabled={form.formState.isSubmitting || !form.formState.isValid}
-              >
+              <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Updating..." : "Update password"}
               </Button>
             </DialogFooter>

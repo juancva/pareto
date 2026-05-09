@@ -18,20 +18,14 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/user-avatar";
+import { NavUserBase, NavUserProfile, getDisplayName } from "@/components/auth/nav-user-profile";
 
 export interface NavUserMenuProps {
-  user: {
-    firstName: string | null;
-    lastName: string | null;
-    email: string;
-    avatarUrl: string | null;
-  };
+  user: NavUserBase;
   role: AppRole;
   className?: string;
 }
@@ -48,10 +42,7 @@ export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
   // Standard users can navigate to the portal; admins use Admin Portal instead
   const showPortalLink = role !== "admin" && !isOnPortal;
 
-  const displayName =
-    user.firstName && user.lastName
-      ? `${user.firstName} ${user.lastName}`
-      : (user.firstName ?? user.email);
+  const displayName = getDisplayName(user);
 
   return (
     <div className={className}>
@@ -59,7 +50,7 @@ export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="hover:bg-muted focus-visible:ring-ring inline-flex h-10 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none md:rounded-md md:px-2"
+            className="hover:bg-muted focus-visible:ring-ring inline-flex h-11 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none md:rounded-md md:px-2"
             aria-label={`Open user menu for ${displayName}`}
           >
             <UserAvatar
@@ -84,19 +75,7 @@ export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
           sideOffset={4}
         >
           <DropdownMenuLabel className="p-0 font-normal">
-            <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-              <UserAvatar
-                src={user.avatarUrl}
-                firstName={user.firstName ?? undefined}
-                lastName={user.lastName ?? undefined}
-                email={user.email}
-                size="sm"
-              />
-              <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{displayName}</span>
-                <span className="text-muted-foreground truncate text-xs">{user.email}</span>
-              </div>
-            </div>
+            <NavUserProfile user={user} className="px-1 py-1.5" />
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           {showAdminLink || showPortalLink ? (

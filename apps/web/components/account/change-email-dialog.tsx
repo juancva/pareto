@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { isAuthError } from "@supabase/supabase-js";
 import { createClient } from "@pareto/db";
 import { handleAuthError } from "@pareto/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
@@ -12,6 +13,7 @@ import {
 } from "@pareto/validators";
 import { AlertCircle, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import {
   Dialog,
   DialogClose,
@@ -46,7 +48,6 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
   const form = useForm<ChangeEmailWithCurrentValues>({
     resolver: zodResolver(changeEmailWithCurrentSchema),
     defaultValues: { currentPassword: "", email: "" },
-    mode: "onTouched",
   });
 
   // Reset on close only when not mid-submit
@@ -102,6 +103,14 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
       logAuthEvent("email_change_requested").catch(() => {});
       setPendingEmail(values.email);
     } catch (err: unknown) {
+      if (isAuthError(err)) {
+        const code = err.code ?? "";
+        if (code === "email_exists") {
+          form.setError("email", { message: handleAuthError(err) });
+          return;
+        }
+        logAuthEvent("email_update_failed").catch(() => {});
+      }
       form.setError("root", { message: handleAuthError(err) });
     }
   };
@@ -134,6 +143,20 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
         ) : (
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+              {form.formState.errors.root && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" aria-hidden="true" />
+                  <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
+                </Alert>
+              )}
+
+              <div className="flex flex-col gap-4 pb-2">
+                <p className="text-sm text-muted-foreground">
+                  Current address: <span className="font-medium text-foreground">{currentEmail}</span>
+                </p>
+                <Separator />
+              </div>
+
               <FormField
                 control={form.control}
                 name="currentPassword"
@@ -162,23 +185,13 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
                 )}
               />
 
-              {form.formState.errors.root && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" aria-hidden="true" />
-                  <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-                </Alert>
-              )}
-
               <DialogFooter>
                 <DialogClose asChild>
                   <Button type="button" variant="outline">
                     Cancel
                   </Button>
                 </DialogClose>
-                <Button
-                  type="submit"
-                  disabled={form.formState.isSubmitting || !form.formState.isValid}
-                >
+                <Button type="submit" disabled={form.formState.isSubmitting}>
                   {form.formState.isSubmitting ? "Sending..." : "Change email"}
                 </Button>
               </DialogFooter>

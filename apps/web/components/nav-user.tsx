@@ -15,11 +15,8 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -29,15 +26,10 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { UserAvatar } from "@/components/user-avatar";
+import { NavUserBase, NavUserProfile } from "@/components/auth/nav-user-profile";
 
 export interface NavUserProps {
-  user: {
-    firstName: string | null;
-    lastName: string | null;
-    email: string;
-    avatarUrl: string | null;
-  };
+  user: NavUserBase;
   appRole: AppRole;
 }
 
@@ -50,11 +42,6 @@ export function NavUser({ user, appRole }: NavUserProps) {
   const showAdminLink = appRole === "admin" && !isOnAdmin;
   const showPortalLink = appRole === "admin" && !isOnPortal;
 
-  const displayName =
-    user.firstName && user.lastName
-      ? `${user.firstName} ${user.lastName}`
-      : (user.firstName ?? user.email);
-
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -64,17 +51,7 @@ export function NavUser({ user, appRole }: NavUserProps) {
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <UserAvatar
-                src={user.avatarUrl}
-                firstName={user.firstName ?? undefined}
-                lastName={user.lastName ?? undefined}
-                email={user.email}
-                size="sm"
-              />
-              <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{displayName}</span>
-                <span className="text-muted-foreground truncate text-xs">{user.email}</span>
-              </div>
+              <NavUserProfile user={user} className="flex-1" />
               <EllipsisVerticalIcon className="ml-auto size-4" aria-hidden="true" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
@@ -85,19 +62,7 @@ export function NavUser({ user, appRole }: NavUserProps) {
             sideOffset={4}
           >
             <DropdownMenuLabel className="p-0 font-normal">
-              <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                <UserAvatar
-                  src={user.avatarUrl}
-                  firstName={user.firstName ?? undefined}
-                  lastName={user.lastName ?? undefined}
-                  email={user.email}
-                  size="sm"
-                />
-                <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">{displayName}</span>
-                  <span className="text-muted-foreground truncate text-xs">{user.email}</span>
-                </div>
-              </div>
+              <NavUserProfile user={user} className="px-1 py-1.5" />
             </DropdownMenuLabel>
             {(showAdminLink || showPortalLink) && (
               <>
