@@ -2,19 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PORTAL_ROUTES, ADMIN_ROUTES, AUTH_ROUTES } from "@/lib/routes";
+import { PORTAL_ROUTES, ADMIN_ROUTES, AUTH_ROUTES, ACCOUNT_ROUTE } from "@/lib/routes";
 import type { AppRole } from "@pareto/types";
 import {
   LogOutIcon,
-  SunIcon,
-  MoonIcon,
-  MonitorIcon,
   EllipsisVerticalIcon,
   UserIcon,
   ShieldIcon,
   LayoutDashboardIcon,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 
 import {
   DropdownMenu,
@@ -47,7 +43,6 @@ export interface NavUserProps {
 
 export function NavUser({ user, appRole }: NavUserProps) {
   const { isMobile, setOpenMobile } = useSidebar();
-  const { setTheme, theme } = useTheme();
   const pathname = usePathname();
 
   const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
@@ -104,24 +99,6 @@ export function NavUser({ user, appRole }: NavUserProps) {
                 </div>
               </div>
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Theme</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
-                <DropdownMenuRadioItem value="light">
-                  <SunIcon aria-hidden="true" />
-                  Light
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="dark">
-                  <MoonIcon aria-hidden="true" />
-                  Dark
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="system">
-                  <MonitorIcon aria-hidden="true" />
-                  System
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
             {(showAdminLink || showPortalLink) && (
               <>
                 <DropdownMenuSeparator />
@@ -156,7 +133,7 @@ export function NavUser({ user, appRole }: NavUserProps) {
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link
-                href={isOnAdmin ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}
+                href={ACCOUNT_ROUTE}
                 onClick={() => {
                   setOpenMobile(false);
                 }}

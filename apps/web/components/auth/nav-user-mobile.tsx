@@ -7,7 +7,7 @@ import type { AppRole } from "@pareto/types";
 import { cn } from "@pareto/utils";
 
 import { UserAvatar } from "@/components/user-avatar";
-import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
+import { ACCOUNT_ROUTE, ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import {
   Accordion,
   AccordionContent,
@@ -64,7 +64,7 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
 
   return (
     <div className={className}>
-      {/* User Profile (Expands Upwards) */}
+      {/* User Profile */}
       <Accordion type="single" collapsible className="w-full">
         <AccordionItem value="user-menu" className="border-b-0">
           <AccordionTrigger className="hover:bg-muted min-h-11 items-center rounded-md px-2 py-2 hover:no-underline">
@@ -83,7 +83,8 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
             </div>
           </AccordionTrigger>
 
-          <AccordionContent className="pt-2 pb-0 [&_a]:no-underline">
+          <AccordionContent className="pt-0 pb-2 [&_a]:no-underline">
+            <div className="bg-border mx-2 mt-1 mb-2 h-px" />
             <nav aria-label="Account" className="flex flex-col gap-1">
               {showAdminLink && (
                 <NavLink href={ADMIN_ROUTES.users} icon={ShieldIcon}>
@@ -97,14 +98,14 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
               )}
 
               {/* Optional separator if both app links and account links are present */}
-              {(showAdminLink || showPortalLink) && <div className="bg-border my-1 h-px" />}
+              {(showAdminLink || showPortalLink) && <div className="bg-border mx-2 my-1 h-px" />}
 
-              <NavLink
-                href={isOnAdmin ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}
-                icon={UserIcon}
-              >
+              <NavLink href={ACCOUNT_ROUTE} icon={UserIcon}>
                 Account
               </NavLink>
+
+              <div className="bg-border mx-2 my-1 h-px" />
+
               <NavLink
                 href={AUTH_ROUTES.logout}
                 icon={LogOutIcon}

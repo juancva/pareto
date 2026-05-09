@@ -10,6 +10,19 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Fixed (2026-05-09, post-review-loop)
+
+- **`ChangePasswordDialog` and `ChangeEmailDialog` now use plain `Dialog` (centered modal) instead of `ResponsiveDialog`.** `ResponsiveDialog` switches to a bottom-sheet `Drawer` when viewport drops below 768px; with DevTools open on a typical laptop, this threshold is easily crossed and account security forms rendered as bottom sheets on desktop. Account security forms are always behind auth and accessed on desktop-like surfaces, so a centered Dialog is the correct primitive. `ResponsiveDialog` stays reserved for marketing-facing overlays (e.g. `AuthModal`) where mobile is the expected audience. Padding `px-4 sm:px-0` removed from the form wrappers (it was a Drawer-vs-Dialog compensation, no longer needed inside `DialogContent`'s own `p-6`).
+
+### Changed (2026-05-08, /portal/account simplification)
+
+- **`SessionsList` and `DangerZone` removed from `/portal/account`.** Both were placeholder UIs without a complete backing flow. Session revocation is now implicit (covered by `ChangePasswordDialog`'s `signOut({ scope: "others" })` after re-auth). Account deactivation kept its `deactivate_my_account()` RPC dropped via migration `20260508130000_drop_deactivate_my_account.sql`; restoration is a fork-time decision once GDPR/cascade rules are defined per project.
+- **Notifications tab replaced with Appearance tab in `/portal/account`.** New `AppearanceSettings` component houses theme switching (light/dark/system). User-level notification preferences are out of scope until a per-user `notification_preferences` table is designed; admin-level email gating already exists via `app_settings`.
+
+### Fixed (2026-05-08, mobile drawer UX polish)
+
+- **Mobile user drawer redesign.** Collapsible profile section (`NavUserMobile`), Admin Portal link inside the user accordion, removed underlines from profile links, sticky footer for destructive actions, standard downward expansion (matches platform conventions).
+
 ### Changed (2026-05-08, ADR-0083 admin settings cleanup)
 
 - **`/admin/settings` reduced from 5 tabs to 2 (Notifications, Legal).** Brand form (app name, primary color, font, border radius, logo), Auth & Security tab, Roles & Permissions tab, and Reset data Danger zone all removed as orphaned UI (persisted nothing or never wired). Brand identity is now fork-time per `docs/fork-checklist-brand.md`. ADR-0083.

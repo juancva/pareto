@@ -102,19 +102,20 @@ const TEMPLATES: Record<
  * Maps each email template to its admin-configurable flag in app_settings.
  * Templates not listed here are sent unconditionally (no admin override).
  *
- * Why password-reset is NOT here: it is mandatory account-recovery flow.
- * Allowing an admin to disable it would lock out users who forget passwords.
+ * Why password-reset and email-change are NOT here: both are mandatory
+ * account-recovery / security-alert flows. Allowing an admin to disable them
+ * would lock users out (forgotten password) or hide credential changes from
+ * the legitimate account owner.
  *
  * Forks adding a new gateable template:
  *   1. INSERT a new row in app_settings via upsert_app_setting()
  *   2. Add the key to update_notification_flag() whitelist (migration)
- *   3. Mirror it in apps/web/lib/actions/notification-flags.ts NOTIFICATION_FLAG_KEYS
+ *   3. Mirror it in apps/web/lib/notifications/flag-keys.ts NOTIFICATION_FLAG_KEYS
  *   4. Add a {template: flag_key} entry here
  *   The notification-flag-consistency test enforces 1-4 stay in sync.
  */
 const TEMPLATE_FLAG_MAP: Record<string, string> = {
   "welcome": "email_welcome_enabled",
-  "email-change": "email_security_alert_enabled",
 };
 
 Deno.serve(async (req) => {

@@ -1,5 +1,8 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { AccountSettingsView } from "@/components/account/account-settings-view";
 
-export default function AccountRedirectPage() {
-  redirect("/portal/account");
+export const metadata: Metadata = { title: "Account" };
+
+export default function AccountPage() {
+  return <AccountSettingsView />;
 }

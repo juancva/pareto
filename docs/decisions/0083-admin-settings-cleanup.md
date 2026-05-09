@@ -42,7 +42,7 @@ Honest but throws away the one signal that *some* admin-level config is reasonab
 ### Option C (chosen). Surgical separation: brand goes fork-time, notifications go real (minimal), auth/roles/reset go away
 
 - **Brand (color, font, radius, logo, app name):** delete admin UI. Document fork-time replacement points in `docs/fork-checklist-brand.md`. A future clone-time skill reads that table and runs `AskUserQuestion` to substitute. Industry research (ShipFast, MakerKit, Supastarter, Cal.com, next-forge) confirms zero major boilerplates ship a DB-driven brand admin UI for single-tenant SaaS.
-- **Notifications:** ship 2 flags (`email_welcome_enabled`, `email_security_alert_enabled`) backed by `app_settings`. Edge function reads them via service-role-only `get_notification_flag(p_key)` RPC and skips sends when disabled. UI shows 2 functional toggles with optimistic UI + realtime sync between admin sessions. Forks add more flags via existing `upsert_app_setting` RPC + `TEMPLATE_FLAG_MAP` extension.
+- **Notifications:** ship 1 flag (`email_welcome_enabled`) backed by `app_settings`. Edge function reads it via service-role-only `get_notification_flag(p_key)` RPC and skips sends when disabled. UI shows 1 functional toggle with optimistic UI + realtime sync between admin sessions. Security-alert templates (`password-reset`, `email-change`) emit unconditionally because they are mandatory account-recovery flows; gating them would let an admin lock users out. Forks add more flags via existing `upsert_app_setting` RPC + `TEMPLATE_FLAG_MAP` extension.
 - **Auth & Security:** delete the entire tab. The 3 controls were placeholders. Email confirmation is a Supabase config decision (`config.toml`), not a runtime app setting; password strength is a code decision (validator); session timeout requires Supabase config + custom enforcement. None of these belong in a runtime admin UI for a boilerplate.
 - **Roles & Permissions:** delete the entire tab. ADR-0046 already established RLS as the role model. The hardcoded matrix lied about Pareto's actual two-role system (`admin`, `standard`). Forks that want a richer permission UI should design it on real data, not a static array.
 - **Reset data button:** delete. RPC was never implemented; the UI showed a dialog that errored on submit. Hard delete + soft delete patterns already exist via per-entity admin actions.
@@ -54,7 +54,7 @@ Honest but throws away the one signal that *some* admin-level config is reasonab
 
 Resulting `/admin/settings` has 2 tabs:
 
-1. **Notifications:** 2 functional toggles backed by `app_settings`, gated in `send-email` edge function.
+1. **Notifications:** 1 functional toggle backed by `app_settings`, gated in `send-email` edge function.
 2. **Legal:** terms + privacy editors (unchanged).
 
 Path stays at `/admin/settings`; no router migration needed.
@@ -63,7 +63,7 @@ Path stays at `/admin/settings`; no router migration needed.
 
 - **Migration `20260508120000_admin_settings_cleanup.sql`:**
   - DROP `update_brand_settings(jsonb)`, `get_my_brand_settings()`, `organizations.brand_settings` column
-  - INSERT 2 rows in `app_settings`: `email_welcome_enabled`, `email_security_alert_enabled` (both default `true`, `is_public=false`)
+  - INSERT 1 row in `app_settings`: `email_welcome_enabled` (default `true`, `is_public=false`)
   - CREATE `get_notification_flags()` RPC (admin-only, returns jsonb)
   - CREATE `update_notification_flag(p_key, p_value)` RPC (admin-only, key whitelist server-side)
   - CREATE `get_notification_flag(p_key)` RPC (service_role only, fail-open)

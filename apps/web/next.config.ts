@@ -92,6 +92,16 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
       {
+        source: "/portal/account",
+        destination: "/account",
+        permanent: true,
+      },
+      {
+        source: "/admin/account",
+        destination: "/account",
+        permanent: true,
+      },
+      {
         source: "/terms",
         destination: "/legal/terms",
         permanent: true,

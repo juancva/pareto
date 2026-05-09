@@ -6,7 +6,7 @@ import { toAppError } from "@pareto/db/errors";
 import { useRealtimeChannel, CACHE_TIERS } from "@pareto/hooks";
 import { reportError } from "@/lib/observability";
 import { updateNotificationFlagAction } from "@/lib/actions/notification-flags";
-import type { NotificationFlagKey } from "@/lib/notifications/flag-keys";
+import { NOTIFICATION_FLAG_KEYS, type NotificationFlagKey } from "@/lib/notifications/flag-keys";
 
 /**
  * NotificationFlags
@@ -22,12 +22,10 @@ import type { NotificationFlagKey } from "@/lib/notifications/flag-keys";
  */
 export interface NotificationFlags {
   email_welcome_enabled: boolean;
-  email_security_alert_enabled: boolean;
 }
 
 const DEFAULT_FLAGS: NotificationFlags = {
   email_welcome_enabled: true,
-  email_security_alert_enabled: true,
 };
 
 /** TanStack Query key. Re-uses the app-settings root so any cross-cutting
@@ -59,8 +57,15 @@ export function useNotificationFlags() {
 
       // RPC returns jsonb (a JSON object). Merge over defaults so missing
       // keys fail-open as true (matches the edge function's fail-open).
-      const flags = (data ?? {}) as Partial<NotificationFlags>;
-      return { ...DEFAULT_FLAGS, ...flags };
+      // Filter to known keys so a fork that adds a flag in SQL before
+      // updating the TS types cannot leak unexpected shapes into cache.
+      const raw = (data ?? {}) as Record<string, unknown>;
+      const filtered: Partial<NotificationFlags> = {};
+      for (const key of NOTIFICATION_FLAG_KEYS) {
+        const value = raw[key];
+        if (typeof value === "boolean") filtered[key] = value;
+      }
+      return { ...DEFAULT_FLAGS, ...filtered };
     },
   });
 }

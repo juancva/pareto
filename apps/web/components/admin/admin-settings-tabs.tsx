@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "@/components/ui/sonner";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
 import { useLegalPages, LegalPageConflictError, legalKeys } from "@pareto/hooks";
@@ -33,16 +35,17 @@ export function AdminSettingsTabs({ initialLegalPages }: AdminSettingsTabsProps)
       .withOptions({ history: "replace" }),
   );
 
+  const handleTabChange = useCallback(
+    (value: string) => {
+      if ((ADMIN_SETTINGS_TABS as readonly string[]).includes(value)) {
+        void setTab(value as (typeof ADMIN_SETTINGS_TABS)[number]);
+      }
+    },
+    [setTab],
+  );
+
   return (
-    <Tabs
-      className="w-full min-w-0 gap-6"
-      value={tab}
-      onValueChange={(value) => {
-        if ((ADMIN_SETTINGS_TABS as readonly string[]).includes(value)) {
-          void setTab(value as (typeof ADMIN_SETTINGS_TABS)[number]);
-        }
-      }}
-    >
+    <Tabs className="w-full min-w-0 gap-6" value={tab} onValueChange={handleTabChange}>
       <div className="border-border/40 border-b pb-6">
         <TabsList
           className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
@@ -80,12 +83,6 @@ const NOTIFICATION_TOGGLES: ReadonlyArray<NotificationToggleItem> = [
     label: "Welcome email",
     description: "Send a welcome email to new users after sign-up.",
   },
-  {
-    key: "email_security_alert_enabled",
-    label: "Security alerts",
-    description:
-      "Notify users by email when their account credentials change (password reset, email change).",
-  },
 ];
 
 function NotificationsTabContent() {
@@ -104,20 +101,23 @@ function NotificationsTabContent() {
           sessions in real time.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="flex flex-col gap-4">
         {isLoading ? (
           <NotificationsLoading />
         ) : isError ? (
-          <p className="text-destructive text-sm" role="alert">
-            Could not load notification settings. Try refreshing the page.
-          </p>
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" aria-hidden="true" />
+            <AlertDescription>
+              Could not load notification settings. Try refreshing the page.
+            </AlertDescription>
+          </Alert>
         ) : (
           NOTIFICATION_TOGGLES.map((item) => {
             const checked = data?.[item.key] ?? true;
             return (
               <div
                 key={item.key}
-                className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
               >
                 <div className="min-w-0">
                   <Label htmlFor={item.key}>{item.label}</Label>
@@ -156,7 +156,7 @@ function NotificationsLoading() {
       {NOTIFICATION_TOGGLES.map((item) => (
         <div
           key={item.key}
-          className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+          className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
         >
           <div className="flex min-w-0 flex-col gap-2">
             <Skeleton className="h-4 w-full max-w-40" />
@@ -230,13 +230,17 @@ function LegalTabContent({ initialLegalPages }: { initialLegalPages: LegalPage[]
   const privacyPage = legalPages?.find((p) => p.slug === "privacy");
 
   return (
-    <TabsContent value="legal">
+    <TabsContent value="legal" className="flex flex-col gap-6">
       <Tabs
         value={subtab}
         onValueChange={(v) => setSubtab(v as (typeof LEGAL_SUBTABS)[number])}
         className="gap-6"
       >
-        <TabsList variant="line" aria-label="Legal pages" className="w-full justify-start border-b">
+        <TabsList
+          variant="line"
+          aria-label="Legal pages"
+          className="border-border/40 w-full justify-start border-b"
+        >
           <TabsTrigger
             value="terms"
             className="flex-none data-active:border-transparent data-active:bg-transparent"

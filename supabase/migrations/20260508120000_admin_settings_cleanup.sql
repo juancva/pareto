@@ -10,26 +10,34 @@
 --   - update_brand_settings(jsonb) RPC
 --
 -- In:
---   - 2 seeded rows in app_settings:
+--   - 1 seeded row in app_settings:
 --       email_welcome_enabled  (gates welcome email on signup)
---       email_security_alert_enabled  (gates email-change confirmation email)
 --   - get_notification_flags() RPC: admin-only, returns all gating flags
 --   - update_notification_flag(p_key, p_value) RPC: admin-only, key whitelist
 --   - get_notification_flag(p_key) RPC: service_role only, used by send-email
 --     edge function to gate sends
 --
--- Why only 2 flags (not 5 like the old placeholder UI):
+-- Why only 1 flag (not 5 like the old placeholder UI):
 --   The previous UI shipped 5 disabled toggles with no backend. We ship only
---   the flags that gate REAL email emit code (welcome.tsx, email-change.tsx).
---   Forks add more flags via upsert_app_setting() when they wire the
---   corresponding emission code. This avoids shipping new "looks done but
---   isn't" placeholders.
+--   the flags that gate REAL email emit code where admin-skip is safe. Welcome
+--   email is a marketing/onboarding nicety so it is gateable. Security-alert
+--   templates (password-reset, email-change) are mandatory account-recovery
+--   flows: gating them would let an admin lock users out, so they emit
+--   unconditionally. Forks add more flags via upsert_app_setting() when they
+--   wire the corresponding emission code.
 --
 -- Realtime: app_settings already has broadcast_app_settings_change trigger
 -- (baseline migration line 3472). The admin UI subscribes to that channel
 -- via use-notification-flags hook, so two admin sessions stay in sync.
 
 -- ─── Drop brand_settings column + RPCs ────────────────────────────────────────
+--
+-- DESTRUCTIVE: ALTER TABLE ... DROP COLUMN is irreversible. This is intentional
+-- for the Pareto baseline (the column was never wired into anything user-facing
+-- per ADR-0083). If your fork shipped Wave 3 with brand_settings populated AND
+-- depends on those values, copy them to a new column BEFORE applying this
+-- migration. There is no in-template backup step because the baseline never
+-- stored real data here.
 
 DROP FUNCTION IF EXISTS public.update_brand_settings(jsonb);
 DROP FUNCTION IF EXISTS public.get_my_brand_settings();
@@ -44,13 +52,6 @@ VALUES
     'email_welcome_enabled',
     'true'::jsonb,
     'Send a welcome email to new users after sign-up. Gates the welcome template in send-email edge function.',
-    'boolean',
-    false
-  ),
-  (
-    'email_security_alert_enabled',
-    'true'::jsonb,
-    'Notify users by email when their account credentials change (password reset, email change). Gates the email-change and password-reset templates.',
     'boolean',
     false
   )
@@ -106,8 +107,7 @@ AS $$
 DECLARE
   v_result public.app_settings;
   v_allowed_keys text[] := ARRAY[
-    'email_welcome_enabled',
-    'email_security_alert_enabled'
+    'email_welcome_enabled'
   ];
 BEGIN
   IF NOT public.is_admin() THEN
@@ -192,3 +192,12 @@ REVOKE EXECUTE ON FUNCTION public.get_notification_flag(text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.get_notification_flag(text) FROM anon;
 REVOKE EXECUTE ON FUNCTION public.get_notification_flag(text) FROM authenticated;
 GRANT EXECUTE ON FUNCTION public.get_notification_flag(text) TO service_role;
+
+-- ─── Index: support LIKE pattern in get_notification_flags ────────────────────
+-- get_notification_flags() filters by `key LIKE 'email\_%'`. With the default
+-- B-tree opclass this stays a seq scan; text_pattern_ops makes it index-able
+-- and survives forks that grow app_settings beyond a handful of rows.
+
+CREATE INDEX IF NOT EXISTS idx_app_settings_key_pattern
+  ON public.app_settings (key text_pattern_ops)
+  WHERE deleted_at IS NULL;

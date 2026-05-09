@@ -3,17 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { AppRole } from "@pareto/types";
-import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
+import { ACCOUNT_ROUTE, ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import {
   LayoutDashboardIcon,
   LogOutIcon,
-  MonitorIcon,
-  MoonIcon,
   ShieldIcon,
-  SunIcon,
   UserIcon,
+  ChevronDownIcon,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 
 import {
   DropdownMenu,
@@ -40,7 +37,6 @@ export interface NavUserMenuProps {
 }
 
 export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
-  const { setTheme, theme } = useTheme();
   // null guard: usePathname() can be null during certain transition states
   const pathname = usePathname() ?? "";
 
@@ -63,7 +59,7 @@ export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="focus-visible:ring-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
+            className="hover:bg-muted focus-visible:ring-ring inline-flex h-10 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none md:rounded-md md:px-2"
             aria-label={`Open user menu for ${displayName}`}
           >
             <UserAvatar
@@ -72,6 +68,13 @@ export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
               lastName={user.lastName ?? undefined}
               email={user.email}
               size="sm"
+            />
+            <div className="hidden min-w-0 flex-1 text-left leading-tight md:grid">
+              <span className="truncate font-medium">{displayName}</span>
+            </div>
+            <ChevronDownIcon
+              className="text-muted-foreground hidden size-4 md:block"
+              aria-hidden="true"
             />
           </button>
         </DropdownMenuTrigger>
@@ -96,24 +99,6 @@ export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Theme</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
-              <DropdownMenuRadioItem value="light">
-                <SunIcon aria-hidden="true" />
-                Light
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="dark">
-                <MoonIcon aria-hidden="true" />
-                Dark
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="system">
-                <MonitorIcon aria-hidden="true" />
-                System
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
           {showAdminLink || showPortalLink ? (
             <DropdownMenuGroup>
               {showAdminLink ? (
@@ -136,7 +121,7 @@ export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
           ) : null}
           {showAdminLink || showPortalLink ? <DropdownMenuSeparator /> : null}
           <DropdownMenuItem asChild>
-            <Link href={isOnAdmin ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}>
+            <Link href={ACCOUNT_ROUTE}>
               <UserIcon aria-hidden="true" />
               Account
             </Link>

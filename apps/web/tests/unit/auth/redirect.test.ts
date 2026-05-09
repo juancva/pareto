@@ -22,7 +22,7 @@ describe("validateRedirectUrl", () => {
     });
 
     it("returns the path unchanged for a nested route", () => {
-      expect(validateRedirectUrl("/portal/account/settings")).toBe("/portal/account/settings");
+      expect(validateRedirectUrl("/account/settings")).toBe("/account/settings");
     });
 
     it("preserves query params on a valid internal path", () => {
@@ -98,7 +98,7 @@ describe("validateRedirectUrl", () => {
     });
 
     it("returns the valid url (ignores fallback) when url is a safe internal path", () => {
-      expect(validateRedirectUrl("/portal/account", "/login")).toBe("/portal/account");
+      expect(validateRedirectUrl("/account", "/login")).toBe("/account");
     });
   });
 });
