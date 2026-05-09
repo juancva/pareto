@@ -660,7 +660,6 @@ export type Database = {
         }
         Returns: Json
       }
-      deactivate_my_account: { Args: never; Returns: undefined }
       deactivate_user: { Args: { p_user_id: string }; Returns: undefined }
       delete_stale_push_tokens: { Args: { p_pairs: Json }; Returns: number }
       get_admin_audit_logs: {
