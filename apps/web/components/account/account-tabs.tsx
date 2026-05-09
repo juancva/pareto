@@ -46,22 +46,20 @@ export function AccountTabs({
 
   return (
     <Tabs className="gap-6" value={tab} onValueChange={handleTabChange}>
-      <div className="border-border-divider border-b pb-6">
-        <TabsList
-          className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
-          aria-label="Account settings"
-        >
-          <TabsTrigger className="flex-none" value="profile">
-            Profile
-          </TabsTrigger>
-          <TabsTrigger className="flex-none" value="security">
-            Security
-          </TabsTrigger>
-          <TabsTrigger className="flex-none" value="appearance">
-            Appearance
-          </TabsTrigger>
-        </TabsList>
-      </div>
+      <TabsList
+        className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
+        aria-label="Account settings"
+      >
+        <TabsTrigger className="flex-none" value="profile">
+          Profile
+        </TabsTrigger>
+        <TabsTrigger className="flex-none" value="security">
+          Security
+        </TabsTrigger>
+        <TabsTrigger className="flex-none" value="appearance">
+          Appearance
+        </TabsTrigger>
+      </TabsList>
 
       <TabsContent value="profile" className="flex flex-col gap-6">
         <Card>

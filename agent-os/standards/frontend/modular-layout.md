@@ -141,12 +141,16 @@ Use CSS Grid for equal-width card/stat layouts. Use Flexbox for variable-width c
 | ------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Page header   | `sticky top-0 z-10 bg-background`                                   | Needs explicit `bg-*` or content shows through                                       |
 | Filter bar    | `border-border-divider border-b pb-6`                               | Data tables: toolbar scrolls with content. Sidebar nav provides persistent wayfinding. |
-| Tab bar (pill `TabsList`, default variant) | _(none)_ — rely on `gap-6` on `<Tabs>` root | Segmented tabs carry their own chrome (`bg-muted`). No full-width `border-b` wrapper; avoids double separation. |
-| Tab bar (underline `TabsList`, `variant="line"`) | `border-border-divider border-b` on the line tablist | Secondary / nested tabs; underline variant needs a baseline rule. |
+| Tab bar (pill, default `TabsList`)      | No `border-b` under primary row                                     | Account/admin settings top row: segmented control only.                               |
+| Tab bar (underline, `variant="line"`) | `border-border-divider border-b` on `TabsList`                      | Nested subtabs only (e.g., Legal > Terms / Privacy).                                  |
 | Table header  | `sticky top-0 z-10`                                                 | Applied to `<thead>` or header row                                                   |
 | Sidebar       | `sticky top-16 h-[calc(100vh-4rem)]`                                | Below page header (top = header height)                                              |
 
-**Toolbar and tab bars scroll with the page** (ADR-0066 superseded 2026-04-12). No sticky on filter bars or primary tab rows. **Filter bars** use `border-border-divider border-b pb-6`. **Primary pill tabs** (default `TabsList`): no wrapper border or extra padding; spacing comes from `gap-*` on `<Tabs>`. **Line-variant** nested tabs: keep `border-b` on the `TabsList` as documented in content-area-layout.
+**Toolbar and tab bars scroll with the page** (ADR-0066 superseded 2026-04-12). No sticky on filter bars or primary tab rows.
+
+- **Filter bars:** wrap in `border-border-divider border-b pb-6`.
+- **Pill tabs (default `TabsList`, account/admin primary row):** no `border-b` under the tablist; spacing to content via `gap-*` on `<Tabs>`.
+- **Line tabs (`TabsList variant="line"`):** apply `border-border-divider border-b` on the tablist for **nested** rows only. Triggers: `data-active:border-transparent data-active:bg-transparent` so only the underline shows.
 
 ### `fixed`
 

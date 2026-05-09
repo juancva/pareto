@@ -1,27 +1,27 @@
 ---
-TITLE: Account Deactivation
-AI_CONTEXT: load when working on deactivation, account management, or is_active field
+TITLE: Account Deactivation (fork-time reference)
+AI_CONTEXT: load when a fork needs to reintroduce account deactivation. Boilerplate ships without it as of 2026-05-08 (migration `20260508130000_drop_deactivate_my_account.sql`). Documents the fork decisions and prior implementation contract for reference.
 DEPENDENCIES:
-  - supabase/migrations/20260329014925_admin_rpcs.sql
-  - supabase/migrations/20260329021412_pg17_bypass_trigger_fix.sql
-  - components/account/danger-zone.tsx
   - lib/auth/guards.ts
 TECH: [supabase, nextjs]
+STATUS: removed
 ---
 
-# Account Deactivation
+# Account Deactivation (fork-time reference)
 
-## What the boilerplate implements
+> **Removed from boilerplate on 2026-05-08 (migration `20260508130000_drop_deactivate_my_account.sql`).** The `DangerZone` UI component and the `deactivate_my_account()` RPC were dropped via migration `20260508130000_drop_deactivate_my_account.sql`. Admin-only `deactivate_user(uuid)` / `reactivate_user(uuid)` RPCs still exist for emergency operator use. This document remains as a reference for forks that want to reintroduce self-service deactivation: it captures the fork-time decisions (RLS visibility, content cascading, GDPR delete vs deactivate) that any reintroduction must answer.
 
-The boilerplate provides **self-service deactivation only**: a user can deactivate their own account. This is intentionally minimal. Each fork must decide what deactivation means in their product context.
+## What the boilerplate implements (current)
 
-### What IS implemented
+- `deactivate_user(uuid)` / `reactivate_user(uuid)` admin-only RPCs (kept for emergency operator use)
+- `requireActiveUser()` guard blocks deactivated users at the Server Component layer
+- `?reason=deactivated` redirects to login with an informational message
+- `is_active`, `deactivated_at`, `deactivated_by` columns on `profiles`
 
-- `deactivate_my_account()` RPC — sets `profiles.is_active = false`, `deactivated_at`, `deactivated_by`
-- `deactivate_user(uuid)` / `reactivate_user(uuid)` — admin-only RPCs
-- `requireActiveUser()` guard — blocks deactivated users at the Server Component layer
-- `?reason=deactivated` — redirects to login with an informational message
-- UI: DangerZone component in Account > Security tab
+## What was removed (reintroduce as fork-time decision)
+
+- `deactivate_my_account()` self-service RPC
+- `DangerZone` UI in Account > Security tab
 
 ### What is NOT implemented (fork decisions)
 

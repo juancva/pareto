@@ -66,8 +66,6 @@ All built from scratch after the template.
 | `components/account/profile-form.tsx` | Edit name + upload/remove avatar | Button, Input, Label | Yes | Working | use-profile, avatars, observability, user-avatar |
 | `components/account/password-form.tsx` | Change password with strength meter | Button, Input, Label | Yes (bg-destructive, bg-primary for meter) | Working | supabase/client, errors, validate-password |
 | `components/account/email-change-form.tsx` | Change email with pending state | Button, Input, Label | Yes | Working | supabase/client, errors |
-| `components/account/sessions-list.tsx` | Current session + sign out others | Card, Badge, AlertDialog | Yes | Working | supabase/client, errors |
-| `components/account/danger-zone.tsx` | Deactivate account with typed confirmation | Dialog, Button, Input, Label | Yes | **Stub** (RPC missing) | supabase/client, errors |
 
 ### Auth
 
@@ -119,16 +117,16 @@ All built from scratch after the template.
 
 | Component | Used by | Status |
 |-----------|---------|--------|
-| alert-dialog | sessions-list | **Used** |
+| alert-dialog | (none) | Unused |
 | alert | (none) | Unused |
 | avatar | user-avatar | **Used** |
-| badge | sessions-list | **Used** |
+| badge | (none) | Unused |
 | button | Everywhere | **Used** |
 | calendar | (none) | Unused |
 | card | Auth forms, account, sign-up-success, error | **Used** |
 | checkbox | (none) | Unused |
 | command | (none) | Unused |
-| dialog | danger-zone | **Used** |
+| dialog | change-password-dialog, change-email-dialog | **Used** |
 | dropdown-menu | theme-switcher | **Used** |
 | form | (none; forms use manual Zod) | Unused |
 | input | Auth forms, account forms | **Used** |
@@ -190,11 +188,10 @@ Rule: `.claude/rules/protect-prebuilt-code.md`
 
 ## 8. Known Gaps (actionable)
 
-G1-G5 resolved in foundation cleanup (2026-03-27).
+G1-G6 resolved.
 
 | # | Gap | Severity | File |
 |---|-----|----------|------|
-| G6 | `danger-zone.tsx` calls non-existent `deactivate_my_account` RPC | Known stub | `components/account/danger-zone.tsx` |
 | G7 | 16 shadcn/ui components installed but unused | Nice-to-have | `components/ui/` |
 | G8 | `sign-up-success` page unused (email confirm disabled, redirect goes to /account) | Info | `app/(auth)/sign-up-success/page.tsx` |
 
@@ -207,6 +204,7 @@ G1-G5 resolved in foundation cleanup (2026-03-27).
 | G3 | `update-password-form.tsx` used custom animate-pulse divs | Replaced with shadcn `<Skeleton>` component | 2026-03-27 |
 | G4 | Layout metadata said "Next.js and Supabase Starter Kit" | Updated to reflect Pareto boilerplate | 2026-03-27 |
 | G5 | 9 demo/tutorial components present (hero, logos, deploy button, env warning, 5 tutorial components) | All deleted; pages replaced with minimal placeholders | 2026-03-27 |
+| G6 | `danger-zone.tsx` called non-existent `deactivate_my_account` RPC | Component and RPC removed (ADR-0083). Reintroduce as fork-time decision once GDPR/cascade rules are defined. | 2026-05-08 |
 
 ---
 
@@ -237,7 +235,6 @@ G1-G5 resolved in foundation cleanup (2026-03-27).
 
 ### Open Items
 
-1. **Implement `deactivate_my_account` RPC** — `danger-zone.tsx` calls it but the RPC is not yet in DB (G6, Phase 1D)
-2. **Audit forms** against `form-patterns.md` and `accessibility-baseline.md` — aria-invalid/aria-describedby added to all forms (2026-03-27); further audit for touch targets and async states still recommended
-3. **Remove or keep unused shadcn components** (G7) — 16 components unused; keep as forward-looking installs or remove to reduce bundle
-4. **Decide on shadcn preset migration** (Vega/Nova/etc.) per `docs/design-system/migration-notes.md`
+1. **Audit forms** against `form-patterns.md` and `accessibility-baseline.md`. aria-invalid/aria-describedby added to all forms (2026-03-27); further audit for touch targets and async states still recommended.
+2. **Remove or keep unused shadcn components** (G7). 16 components unused; keep as forward-looking installs or remove to reduce bundle.
+3. **Decide on shadcn preset migration** (Vega/Nova/etc.) per `docs/design-system/migration-notes.md`.

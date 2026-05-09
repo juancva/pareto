@@ -132,10 +132,11 @@ None.
 - Evidence: `set_updated_at` is a single `NEW.updated_at = now(); RETURN NEW;` block. PL/pgSQL adds a per-row function-call overhead; for a hot trigger function, switching to `LANGUAGE sql` allows the planner to inline, but trigger functions specifically are required to be plpgsql when they reference `NEW`/`OLD`. So this is N/A for trigger fns; flagging anyway because the COMMENT in `system_logs` references the choice and forkers may copy the pattern to non-trigger helpers.
 - Action: none. Documenting the trade-off.
 
-**P3-2. `deactivate_my_account` and `deactivate_user` use `set_config('app.bypass_trigger', ...)` for is_active updates**
+**P3-2. `deactivate_user` uses `set_config('app.bypass_trigger', ...)` for is_active updates**
 
 - File: `supabase/migrations/20260412172855_legal_pages_default_content.sql:447-547`.
 - Why noted: PG17-safe pattern (ADR-0034 in MEMORY) bypasses `protect_profile_fields`. Documented and intentional. Listed for completeness so the next reviewer doesn't re-flag.
+- Update 2026-05-08: `deactivate_my_account` was dropped (ADR-0083); only the admin-only `deactivate_user(uuid)` retains this pattern.
 
 **P3-3. `analytics_events` and `audit_logs` have no `created_by` audit field**
 
