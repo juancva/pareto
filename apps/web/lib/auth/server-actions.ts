@@ -19,7 +19,12 @@ const authEventTypeSchema = z.enum([
   "password_reset_requested",
   "password_reset_completed",
   "password_changed",
+  "password_reauth_failed",
+  "password_signout_others_failed",
+  "password_update_failed",
   "email_change_requested",
+  "email_reauth_failed",
+  "email_update_failed",
   "magic_link_request",
 ]);
 type AuthEventType = z.infer<typeof authEventTypeSchema>;

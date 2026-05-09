@@ -53,7 +53,6 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
 
   return (
     <div className={className}>
-      {/* User Profile */}
       <Accordion type="single" collapsible className="w-full">
         <AccordionItem value="user-menu" className="border-b-0">
           <AccordionTrigger className="hover:bg-muted min-h-11 items-center rounded-md px-2 py-2 hover:no-underline">
