@@ -4,7 +4,7 @@ plan_file: agent-os/specs/pareto-master/plan.md
 version: 7
 created_at: "2026-03-14"
 updated_at: "2026-04-05"
-last_synced: "2026-04-06T23:29:00Z"
+last_synced: "2026-05-10T19:14:00Z"
 
 phases:
   # === COMPLETED ===
@@ -1796,6 +1796,8 @@ sync:
     "W3-3D": { external_id: "PKO-268", last_pushed_status: "shipped" }
     "W3-3E": { external_id: "PKO-269", last_pushed_status: "shipped" }
     "W3-3F": { external_id: "PKO-270", last_pushed_status: "shipped" }
-  last_synced: "2026-05-02T17:20:00Z"
-  updated_at: "2026-05-02"
+    # Phase 20b umbrella (atomized into 21A-21F; closed 2026-05-10)
+    "20b": { external_id: "PKO-243", last_pushed_status: "shipped" }
+  last_synced: "2026-05-10T19:14:00Z"
+  updated_at: "2026-05-10"
 
