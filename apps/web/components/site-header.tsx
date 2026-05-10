@@ -48,9 +48,17 @@ function buildCrumbs(pathname: string): Crumb[] {
 interface NavUserSlotProps {
   user: NavUserBase;
   role: AppRole;
+  compact?: boolean;
 }
 
-function NavUserSlot({ user, role }: NavUserSlotProps) {
+function NavUserSlot({ user, role, compact = false }: NavUserSlotProps) {
+  if (compact) {
+    return (
+      <div className="ml-auto flex items-center">
+        <NavUserMenu user={user} role={role} compact />
+      </div>
+    );
+  }
   return (
     <div className="ml-auto flex items-center">
       <NavUserMenu user={user} role={role} className="hidden lg:flex" />
@@ -70,7 +78,7 @@ function SiteHeaderWithSidebar({ user, role }: Pick<SiteHeaderProps, "user" | "r
   const crumbs = buildCrumbs(pathname);
   const { state, isMobile } = useSidebar();
 
-  const showNavUser = user !== null && role !== null && state === "collapsed" && !isMobile;
+  const showNavUser = user !== null && role !== null && (isMobile || state === "collapsed");
 
   return (
     <header
@@ -113,7 +121,7 @@ function SiteHeaderWithSidebar({ user, role }: Pick<SiteHeaderProps, "user" | "r
             </Breadcrumb>
           </>
         )}
-        {showNavUser && <NavUserSlot user={user} role={role} />}
+        {showNavUser && <NavUserSlot user={user} role={role} compact />}
       </div>
     </header>
   );
@@ -159,7 +167,7 @@ function SiteHeaderStandalone({ user, role }: Pick<SiteHeaderProps, "user" | "ro
             </Breadcrumb>
           </>
         )}
-        {user !== null && role !== null && <NavUserSlot user={user} role={role} />}
+        {user !== null && role !== null && <NavUserSlot user={user} role={role} compact />}
       </div>
     </header>
   );

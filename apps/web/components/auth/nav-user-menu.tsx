@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { AppRole } from "@pareto/types";
+import { cn } from "@pareto/utils";
 import { ACCOUNT_ROUTE, ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import {
   LayoutDashboardIcon,
@@ -28,9 +29,10 @@ export interface NavUserMenuProps {
   user: NavUserBase;
   role: AppRole;
   className?: string;
+  compact?: boolean;
 }
 
-export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
+export function NavUserMenu({ user, role, className, compact = false }: NavUserMenuProps) {
   // null guard: usePathname() can be null during certain transition states
   const pathname = usePathname() ?? "";
 
@@ -50,7 +52,10 @@ export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="hover:bg-muted focus-visible:ring-ring inline-flex h-11 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none md:rounded-md md:px-2"
+            className={cn(
+              "hover:bg-muted focus-visible:ring-ring inline-flex h-11 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none",
+              !compact && "md:rounded-md md:px-2",
+            )}
             aria-label={`Open user menu for ${displayName}`}
           >
             <UserAvatar
@@ -60,13 +65,17 @@ export function NavUserMenu({ user, role, className }: NavUserMenuProps) {
               email={user.email}
               size="sm"
             />
-            <div className="hidden min-w-0 flex-1 text-left leading-tight md:grid">
-              <span className="truncate font-medium">{displayName}</span>
-            </div>
-            <ChevronDownIcon
-              className="text-muted-foreground hidden size-4 md:block"
-              aria-hidden="true"
-            />
+            {!compact && (
+              <>
+                <div className="hidden min-w-0 flex-1 text-left leading-tight md:grid">
+                  <span className="truncate font-medium">{displayName}</span>
+                </div>
+                <ChevronDownIcon
+                  className="text-muted-foreground hidden size-4 md:block"
+                  aria-hidden="true"
+                />
+              </>
+            )}
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
