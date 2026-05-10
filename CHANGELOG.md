@@ -16,6 +16,12 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **`/account` moved to dedicated `(account)/` route group** without `SidebarProvider`. URLs unchanged (`/account`, legacy `/portal/account` and `/admin/account` still redirect). Layout uses `h-svh` wrapper for scroll containment since there is no `SidebarProvider` to provide height bounds. Future settings-style sub-flows (billing, security, organization) should follow this pattern.
 - **`NavUserMenu` adds `compact` mode** (avatar + chevron only, no name/email). Used universally in headers across viewports; full-width `NavUserMobile` only in non-compact placements (currently only the desktop sidebar footer).
 - **`ParetoLogo` replaces `CommandIcon` in `AppSidebar`.** Brand mark now consistent across marketing, sidebar, and standalone header. `CommandIcon` was shadcn demo scaffolding, not a design recommendation.
+- **`Navbar2` gains `mobileTopBarSlot` prop.** Optional `React.ReactNode` injected into the mobile top bar alongside the hamburger. Sheet/hamburger renders only when `menu.length > 0` (hidden on auth-only pages). Marketing and legal layouts pass `AuthButtonCompact` in Suspense as the slot value.
+- **`AuthButtonCompact` added to `components/auth/auth-button.tsx`.** Handles both states: unauthenticated (Login + Sign up inline buttons) and authenticated (compact `NavUserMenu` with avatar + chevron). Uses `getAuthSession()` extracted with `React.cache()` so the session fetch is deduplicated per request when both `AuthButton` and `AuthButtonCompact` render in the same tree. `AuthButton` itself now renders desktop `NavUserMenu` only; mobile menu responsibility moved to `AuthButtonCompact`.
+
+### Fixed (2026-05-10, auth split layout token)
+
+- **`auth-split-layout.tsx` left panel background changed from `bg-foreground` to `bg-muted`.** `bg-foreground` rendered black in light mode and white in dark mode, colliding with text. `bg-muted` is the correct semantic token for a muted surface panel.
 
 ### Fixed (2026-05-10, mobile avatar visibility)
 
