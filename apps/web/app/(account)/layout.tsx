@@ -1,4 +1,5 @@
 import { requireActiveUser } from "@/lib/auth/guards";
+import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import { SiteHeader } from "@/components/site-header";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -7,7 +8,10 @@ export default async function AccountLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { profile } = await requireActiveUser();
+  const [{ profile }, { appName }] = await Promise.all([
+    requireActiveUser(),
+    getPublicAppSettings(),
+  ]);
 
   const navUser = {
     firstName: profile.first_name,
@@ -18,10 +22,17 @@ export default async function AccountLayout({
 
   return (
     <TooltipProvider>
-      <SiteHeader user={navUser} role={profile.app_role} hasSidebar={false} />
-      <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
-        {children}
-      </main>
+      <div className="flex h-svh flex-col overflow-hidden">
+        <SiteHeader
+          user={navUser}
+          role={profile.app_role}
+          hasSidebar={false}
+          appName={appName}
+        />
+        <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
+          {children}
+        </main>
+      </div>
     </TooltipProvider>
   );
 }
