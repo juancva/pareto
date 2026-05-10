@@ -366,6 +366,7 @@ export type Database = {
           last_name: string | null
           org_role: string
           organization_id: string | null
+          theme_preference: string
           timezone: string | null
           updated_at: string
           updated_by: string | null
@@ -386,6 +387,7 @@ export type Database = {
           last_name?: string | null
           org_role?: string
           organization_id?: string | null
+          theme_preference?: string
           timezone?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -406,6 +408,7 @@ export type Database = {
           last_name?: string | null
           org_role?: string
           organization_id?: string | null
+          theme_preference?: string
           timezone?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -860,6 +863,7 @@ export type Database = {
           p_clear_timezone?: boolean
           p_first_name?: string
           p_last_name?: string
+          p_theme_preference?: string
           p_timezone?: string
         }
         Returns: Json
