@@ -175,7 +175,7 @@ All 12 tables are active and fully documented above.
 | `/error`            | Public        | Auth error handler (at `app/(auth)/error/page.tsx`, distinct from root `app/error.tsx` error boundary)                                                                                                          |
 | `/logout`           | Public        | Signs out user and redirects to `/login`                                                                                                                                                                        |
 | `/portal`           | Auth required | Authenticated home / dashboard placeholder (no demo content; fork-ready). Default post-login destination.                                                                                                       |
-| `/account`          | Auth required | Account management with 3-tab interface (Profile, Security, Notifications) using nuqs URL state. Profile: avatar + name + danger zone. Security: password + email + sessions. Notifications: placeholder.       |
+| `/account`          | Auth required | Account management with 3-tab interface (Profile, Security, Appearance) using nuqs URL state. Lives in `(account)/` route group: standalone layout without sidebar, only `SiteHeader hasSidebar=false` (ParetoLogo + compact NavUser). ADR-0086.                                                                  |
 | `/legal`            | Public        | Index redirect — `redirect("/legal/terms")` via `app/legal/page.tsx` (ADR-0065 conformance).                                                                                                                    |
 | `/legal/terms`      | Public        | Terms of service with DB-driven content from `legal_pages` table; auto-refreshes via Realtime broadcast (`LegalRealtimeWatcher`); falls back to placeholder when unpublished                                    |
 | `/legal/privacy`    | Public        | Privacy policy with DB-driven content from `legal_pages` table; auto-refreshes via Realtime broadcast (`LegalRealtimeWatcher`); falls back to placeholder when unpublished                                      |
@@ -183,7 +183,6 @@ All 12 tables are active and fully documented above.
 | `/admin/users`      | Auth (admin)  | User management: search, filter by role/status, assign app_role, activate/deactivate accounts.                                                                                                                  |
 | `/admin/audit-logs` | Auth (admin)  | Audit logs viewer: cursor pagination, filters (user, action, entity type, date range), Sheet panel for before/after JSON diff. Legacy `/admin/audit-log` (with or without trailing slash) redirects here (308). |
 | `/admin/settings`   | Auth (admin)  | Admin settings: 4 tabs (General + Danger zone, Auth & security, System notifications, Roles & permissions read-only).                                                                                           |
-| `/admin/account`    | Auth (admin)  | Same account settings UI as `/portal/account`; URL stays under `/admin/*`. Shared `AccountSettingsView` RSC. Nav Account link is pathname-aware. See ADR-0067 (amended 2026-05-07).                               |
 
 ## App Health
 
