@@ -7,7 +7,13 @@ import { toAppError, FALLBACK_MESSAGE } from "@pareto/db/errors";
 import { profileKeys } from "./query-keys/profile";
 import { CACHE_TIERS } from "./query-config";
 import { useRealtimeProfile } from "./use-realtime-profile";
-import type { AppRole, OrgRole, UserProfile as ProfileRaw } from "@pareto/types/auth";
+import {
+  isThemePreference,
+  type AppRole,
+  type OrgRole,
+  type ThemePreference,
+  type UserProfile as ProfileRaw,
+} from "@pareto/types/auth";
 
 /** CamelCase DTO for UI consumption. Equivalent to ProfileDetail tier (see lib/types/dto-tiers.ts). */
 interface Profile {
@@ -19,6 +25,7 @@ interface Profile {
   lastName: string | null;
   avatarUrl: string | null;
   timezone: string | null;
+  themePreference: ThemePreference;
   appRole: AppRole;
   isActive: boolean;
   deactivatedAt: string | null;
@@ -39,6 +46,16 @@ function isProfileRaw(value: unknown): value is ProfileRaw {
 }
 
 function toProfile(raw: ProfileRaw): Profile {
+  let themePreference: ThemePreference;
+  if (isThemePreference(raw.theme_preference)) {
+    themePreference = raw.theme_preference;
+  } else {
+    console.error("[pareto/hooks] Unexpected theme_preference value from get_my_profile RPC", {
+      received: raw.theme_preference,
+    });
+    themePreference = "light";
+  }
+
   return {
     id: raw.id,
     organizationId: raw.organization_id,
@@ -48,6 +65,7 @@ function toProfile(raw: ProfileRaw): Profile {
     lastName: raw.last_name,
     avatarUrl: raw.avatar_url,
     timezone: raw.timezone,
+    themePreference,
     appRole: raw.app_role,
     isActive: raw.is_active,
     deactivatedAt: raw.deactivated_at,
@@ -78,12 +96,13 @@ function useProfile() {
   });
 }
 
-/** undefined = keep existing value, null = clear field to NULL. */
+/** undefined = keep existing value, null = clear field to NULL. theme_preference cannot be cleared (not nullable). */
 interface UpdateProfileParams {
   firstName?: string | null;
   lastName?: string | null;
   avatarUrl?: string | null;
   timezone?: string | null;
+  themePreference?: ThemePreference;
 }
 
 /** Updates the current user's profile fields. Pass null to clear a field. */
@@ -91,16 +110,23 @@ function useUpdateProfile() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ firstName, lastName, avatarUrl, timezone }: UpdateProfileParams) => {
+    mutationFn: async ({
+      firstName,
+      lastName,
+      avatarUrl,
+      timezone,
+      themePreference,
+    }: UpdateProfileParams) => {
       const supabase = createClient();
-      // RPC CASE logic: clear=true → NULL, value IS NOT NULL → update, value IS NULL+clear=false → keep existing.
+      // RPC CASE logic for nullable fields: clear=true -> NULL, value IS NOT NULL -> update, value IS NULL + clear=false -> keep existing.
       // undefined ?? null sends null + clear=false, which correctly falls through to "keep existing".
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any).rpc("update_my_profile", {
-        p_first_name: firstName ?? null,
-        p_last_name: lastName ?? null,
-        p_avatar_url: avatarUrl ?? null,
-        p_timezone: timezone ?? null,
+      // theme_preference has no clear path (NOT NULL column); null param means "keep existing".
+      const { data, error } = await supabase.rpc("update_my_profile", {
+        p_first_name: firstName ?? undefined,
+        p_last_name: lastName ?? undefined,
+        p_avatar_url: avatarUrl ?? undefined,
+        p_timezone: timezone ?? undefined,
+        p_theme_preference: themePreference ?? undefined,
         p_clear_first_name: firstName === null,
         p_clear_last_name: lastName === null,
         p_clear_avatar_url: avatarUrl === null,

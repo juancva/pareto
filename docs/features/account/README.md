@@ -21,7 +21,7 @@ The account page lives at `/portal/account` and renders `AccountTabs` — a clie
 | ------------- | ----------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Profile       | Implemented | `ProfileForm`                                       | Personal information section (avatar, first/last name)                                   |
 | Security      | Implemented | `ChangePasswordDialog`, `ChangeEmailDialog`         | Password change (re-auth + signOut others) and email change (re-auth + email confirm)    |
-| Appearance    | Implemented | `AppearanceSettings`                                | Theme switcher (light/dark/system) via next-themes                                       |
+| Appearance    | Implemented | `AppearanceSettings`, `ThemeSync`                   | Theme switcher (light/dark/system). Writes `profiles.theme_preference` via `useUpdateProfile` on every change. `ThemeSync` (mounted in `(app)` layout) hydrates next-themes from the DB value on load. |
 
 ## Layout pattern
 
@@ -29,7 +29,7 @@ Each tab uses `space-y-8` to separate sections. Sections are wrapped in `<sectio
 
 ## Server component
 
-`app/(app)/portal/account/page.tsx` fetches the authenticated user via `getClaims()` and the profile via an RPC before rendering `AccountTabs` with `initialFirstName`, `initialLastName`, `avatarUrl`, `email`, and `userId` props.
+`app/(app)/portal/account/page.tsx` fetches the authenticated user via `getClaims()` and the profile via `get_my_profile` RPC before rendering `AccountTabs` with `initialFirstName`, `initialLastName`, `avatarUrl`, `email`, `userId`, and `initialThemePreference` props. Theme hydration for the broader app shell is handled by `ThemeSync` (mounted in `(app)/layout.tsx`), not by the account page directly.
 
 ## What is NOT implemented
 

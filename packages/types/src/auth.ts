@@ -22,6 +22,14 @@ export type AppRole = "admin" | "standard";
 /** Organization-level roles stored in profiles.org_role column. */
 export type OrgRole = "owner" | "admin" | "member";
 
+/** UI theme preference. SSoT: DB CHECK on profiles.theme_preference. */
+export type ThemePreference = "light" | "dark" | "system";
+
+/** Type guard for ThemePreference. Use to narrow unknown values from RPCs or RadioGroup. */
+export function isThemePreference(value: unknown): value is ThemePreference {
+  return value === "light" || value === "dark" || value === "system";
+}
+
 /** Raw RPC response from get_my_profile() (snake_case). Transformed to Profile DTO in use-profile.ts. */
 export interface UserProfile {
   id: string;
@@ -32,6 +40,7 @@ export interface UserProfile {
   last_name: string | null;
   avatar_url: string | null;
   timezone: string | null;
+  theme_preference: ThemePreference;
   app_role: AppRole;
   is_active: boolean;
   deactivated_at: string | null;
