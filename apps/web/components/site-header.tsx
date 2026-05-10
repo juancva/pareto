@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ParetoLogo } from "@/components/pareto-logo";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import {
@@ -54,13 +55,13 @@ interface NavUserSlotProps {
 function NavUserSlot({ user, role, compact = false }: NavUserSlotProps) {
   if (compact) {
     return (
-      <div className="ml-auto flex items-center">
+      <div className="ml-auto flex shrink-0 items-center">
         <NavUserMenu user={user} role={role} compact />
       </div>
     );
   }
   return (
-    <div className="ml-auto flex items-center">
+    <div className="ml-auto flex shrink-0 items-center">
       <NavUserMenu user={user} role={role} className="hidden lg:flex" />
       <NavUserMobile user={user} role={role} className="lg:hidden" />
     </div>
@@ -71,6 +72,7 @@ interface SiteHeaderProps {
   user: NavUserBase | null;
   role: AppRole | null;
   hasSidebar: boolean;
+  appName?: string;
 }
 
 function SiteHeaderWithSidebar({ user, role }: Pick<SiteHeaderProps, "user" | "role">) {
@@ -127,55 +129,35 @@ function SiteHeaderWithSidebar({ user, role }: Pick<SiteHeaderProps, "user" | "r
   );
 }
 
-function SiteHeaderStandalone({ user, role }: Pick<SiteHeaderProps, "user" | "role">) {
-  const pathname = usePathname();
-  const crumbs = buildCrumbs(pathname);
-
+function SiteHeaderStandalone({
+  user,
+  role,
+  appName,
+}: Pick<SiteHeaderProps, "user" | "role" | "appName">) {
   return (
     <header
       aria-label="Page header"
       className="flex h-14 shrink-0 items-center gap-2 border-b"
     >
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
-        {crumbs.length > 0 && (
-          <>
-            <Breadcrumb>
-              <BreadcrumbList>
-                {crumbs.flatMap((crumb, index) => {
-                  const isLast = index === crumbs.length - 1;
-                  const item = (
-                    <BreadcrumbItem
-                      key={crumb.href}
-                      className={isLast ? undefined : "hidden md:block"}
-                    >
-                      {isLast ? (
-                        <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
-                      ) : (
-                        <BreadcrumbLink asChild>
-                          <Link href={crumb.href}>{crumb.label}</Link>
-                        </BreadcrumbLink>
-                      )}
-                    </BreadcrumbItem>
-                  );
-                  if (isLast) return [item];
-                  return [
-                    item,
-                    <BreadcrumbSeparator key={`sep-${crumb.href}`} className="hidden md:block" />,
-                  ];
-                })}
-              </BreadcrumbList>
-            </Breadcrumb>
-          </>
-        )}
+        <Link
+          href={MARKETING_LOGO.url}
+          className="hover:opacity-80 focus-visible:ring-ring inline-flex min-h-9 min-w-0 items-center gap-2 rounded-md p-1 transition-opacity focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <ParetoLogo className="size-5 shrink-0" />
+          <span className="truncate text-base font-semibold">
+            {appName?.trim() || MARKETING_LOGO.title}
+          </span>
+        </Link>
         {user !== null && role !== null && <NavUserSlot user={user} role={role} compact />}
       </div>
     </header>
   );
 }
 
-export function SiteHeader({ user, role, hasSidebar }: SiteHeaderProps) {
+export function SiteHeader({ user, role, hasSidebar, appName }: SiteHeaderProps) {
   if (hasSidebar) {
     return <SiteHeaderWithSidebar user={user} role={role} />;
   }
-  return <SiteHeaderStandalone user={user} role={role} />;
+  return <SiteHeaderStandalone user={user} role={role} appName={appName} />;
 }

@@ -10,6 +10,23 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Changed (2026-05-10, SiteHeader DRY + account standalone layout)
+
+- **`SiteHeader` consolidated to single component with `hasSidebar` + `compact` props** (ADR-0086). One source of truth across portal/admin/account/marketing-auth layouts: `hasSidebar=true` renders trigger + breadcrumbs + compact NavUser (when sidebar collapsed or mobile); `hasSidebar=false` renders ParetoLogo + appName link + compact NavUser always. New layouts must consume this component, not fork a third variant.
+- **`/account` moved to dedicated `(account)/` route group** without `SidebarProvider`. URLs unchanged (`/account`, legacy `/portal/account` and `/admin/account` still redirect). Layout uses `h-svh` wrapper for scroll containment since there is no `SidebarProvider` to provide height bounds. Future settings-style sub-flows (billing, security, organization) should follow this pattern.
+- **`NavUserMenu` adds `compact` mode** (avatar + chevron only, no name/email). Used universally in headers across viewports; full-width `NavUserMobile` only in non-compact placements (currently only the desktop sidebar footer).
+- **`ParetoLogo` replaces `CommandIcon` in `AppSidebar`.** Brand mark now consistent across marketing, sidebar, and standalone header. `CommandIcon` was shadcn demo scaffolding, not a design recommendation.
+- **`Navbar2` gains `mobileTopBarSlot` prop.** Optional `React.ReactNode` injected into the mobile top bar alongside the hamburger. Sheet/hamburger renders only when `menu.length > 0` (hidden on auth-only pages). Marketing and legal layouts pass `AuthButtonCompact` in Suspense as the slot value.
+- **`AuthButtonCompact` added to `components/auth/auth-button.tsx`.** Handles both states: unauthenticated (Login + Sign up inline buttons) and authenticated (compact `NavUserMenu` with avatar + chevron). Uses `getAuthSession()` extracted with `React.cache()` so the session fetch is deduplicated per request when both `AuthButton` and `AuthButtonCompact` render in the same tree. `AuthButton` itself now renders desktop `NavUserMenu` only; mobile menu responsibility moved to `AuthButtonCompact`.
+
+### Fixed (2026-05-10, auth split layout token)
+
+- **`auth-split-layout.tsx` left panel background changed from `bg-foreground` to `bg-muted`.** `bg-foreground` rendered black in light mode and white in dark mode, colliding with text. `bg-muted` is the correct semantic token for a muted surface panel.
+
+### Fixed (2026-05-10, mobile avatar visibility)
+
+- **Avatar now renders in `SiteHeader` on mobile regardless of sidebar state.** Previous condition (`state === "collapsed" && !isMobile`) blocked the avatar because the mobile sidebar is `offcanvas` Sheet, so `isMobile=true` was always set. New condition: `isMobile || state === "collapsed"`. Users on mobile can now reach the user menu without opening the sidebar Sheet. Accepted edge case: when the mobile Sheet is open, the avatar appears in both the header and the sidebar footer.
+
 ### Added (2026-05-10, theme persistence)
 
 - **`profiles.theme_preference` column** (`text NOT NULL DEFAULT 'light' CHECK IN (light, dark, system)`). Stores the user's UI theme choice as the server-of-record so it survives logout, follows the user across devices, and hydrates correctly on first login from a new browser. Migration `20260510193122_add_theme_preference_to_profiles.sql`.

@@ -400,6 +400,11 @@ files:
     priority: medium
     status: active
     tech: [supabase, domain]
+  - path: decisions/0086-site-header-dry-and-account-route-group.md
+    context: "Load when modifying SiteHeader, NavUserMenu, AppSidebar, app shell layouts, or adding a settings-style sub-flow. ADR 0086: SiteHeader is DRY with hasSidebar+compact props; (account) route group hosts sub-flows without sidebar; ParetoLogo is the brand mark everywhere; mobile avatar visibility fix."
+    priority: medium
+    status: active
+    tech: [nextjs, design]
   - path: decisions/0073-progressive-depth-loop-skills.md
     context: "Load when building, reviewing, or modifying any loop/orchestrator skill. ADR 0073: Progressive depth as default. Cheap triage first, escalate on findings, --thorough for full depth."
     priority: medium

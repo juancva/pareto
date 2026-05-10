@@ -53,7 +53,7 @@ export function NavUserMenu({ user, role, className, compact = false }: NavUserM
           <button
             type="button"
             className={cn(
-              "hover:bg-muted focus-visible:ring-ring inline-flex h-11 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none",
+              "hover:bg-muted focus-visible:ring-ring inline-flex h-11 items-center justify-center gap-1.5 rounded-full pr-2 pl-1 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none",
               !compact && "md:rounded-md md:px-2",
             )}
             aria-label={`Open user menu for ${displayName}`}
@@ -66,16 +66,17 @@ export function NavUserMenu({ user, role, className, compact = false }: NavUserM
               size="sm"
             />
             {!compact && (
-              <>
-                <div className="hidden min-w-0 flex-1 text-left leading-tight md:grid">
-                  <span className="truncate font-medium">{displayName}</span>
-                </div>
-                <ChevronDownIcon
-                  className="text-muted-foreground hidden size-4 md:block"
-                  aria-hidden="true"
-                />
-              </>
+              <div className="hidden min-w-0 flex-1 text-left leading-tight md:grid">
+                <span className="truncate font-medium">{displayName}</span>
+              </div>
             )}
+            <ChevronDownIcon
+              className={cn(
+                "text-muted-foreground size-4",
+                !compact && "hidden md:block",
+              )}
+              aria-hidden="true"
+            />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent

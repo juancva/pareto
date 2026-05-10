@@ -61,6 +61,8 @@ interface Navbar2Props {
   authActions?: React.ReactNode;
   /** Extra utility elements rendered next to auth buttons (e.g., ThemeSwitcher) */
   trailing?: React.ReactNode;
+  /** Slot rendered in mobile top bar, left of the SheetTrigger. Used for compact auth menu. */
+  mobileTopBarSlot?: React.ReactNode;
   className?: string;
 }
 
@@ -76,6 +78,7 @@ const Navbar2 = ({
   },
   authActions,
   trailing,
+  mobileTopBarSlot,
   className,
 }: Navbar2Props) => {
   const scrolled = useScrolled();
@@ -126,54 +129,61 @@ const Navbar2 = ({
               <ParetoLogo className="size-8" />
               <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
             </Link>
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="Open navigation menu"
-                  className="min-h-11 min-w-11"
-                >
-                  <Menu className="size-4" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent className="flex flex-col overflow-y-auto">
-                <SheetHeader>
-                  <SheetTitle>
-                    <Link href={logo.url} className="flex items-center gap-2">
-                      <ParetoLogo className="size-8" />
-                      <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
-                    </Link>
-                  </SheetTitle>
-                </SheetHeader>
-                <div className="flex flex-1 flex-col gap-4 p-4">
-                  {menu.some((item) => item.items) ? (
-                    <Accordion type="single" collapsible className="flex w-full flex-col gap-1">
-                      {menu.map((item) => renderMobileMenuItem(item))}
-                    </Accordion>
-                  ) : (
-                    <nav aria-label="Pages" className="flex flex-col gap-1">
-                      {menu.map((item) => renderMobileMenuItem(item))}
-                    </nav>
-                  )}
+            <div className="flex items-center gap-2">
+              {mobileTopBarSlot}
+              {menu.length > 0 && (
+                <Sheet>
+                  <SheetTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="Open navigation menu"
+                      className="min-h-11 min-w-11"
+                    >
+                      <Menu className="size-4" />
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent className="flex flex-col overflow-y-auto">
+                    <SheetHeader>
+                      <SheetTitle>
+                        <Link href={logo.url} className="flex items-center gap-2">
+                          <ParetoLogo className="size-8" />
+                          <span className="text-lg font-semibold tracking-tighter">
+                            {logo.title}
+                          </span>
+                        </Link>
+                      </SheetTitle>
+                    </SheetHeader>
+                    <div className="flex flex-1 flex-col gap-4 p-4">
+                      {menu.some((item) => item.items) ? (
+                        <Accordion type="single" collapsible className="flex w-full flex-col gap-1">
+                          {menu.map((item) => renderMobileMenuItem(item))}
+                        </Accordion>
+                      ) : (
+                        <nav aria-label="Pages" className="flex flex-col gap-1">
+                          {menu.map((item) => renderMobileMenuItem(item))}
+                        </nav>
+                      )}
 
-                  <div className="flex flex-col gap-3">
-                    {authActions ?? (
-                      <>
-                        <Separator />
-                        <Button asChild variant="outline" className="min-h-11">
-                          <Link href={auth.login.url}>{auth.login.title}</Link>
-                        </Button>
-                        <Button asChild className="min-h-11">
-                          <Link href={auth.signup.url}>{auth.signup.title}</Link>
-                        </Button>
-                      </>
-                    )}
-                    {trailing}
-                  </div>
-                </div>
-              </SheetContent>
-            </Sheet>
+                      <div className="flex flex-col gap-3">
+                        {authActions ?? (
+                          <>
+                            <Separator />
+                            <Button asChild variant="outline" className="min-h-11">
+                              <Link href={auth.login.url}>{auth.login.title}</Link>
+                            </Button>
+                            <Button asChild className="min-h-11">
+                              <Link href={auth.signup.url}>{auth.signup.title}</Link>
+                            </Button>
+                          </>
+                        )}
+                        {trailing}
+                      </div>
+                    </div>
+                  </SheetContent>
+                </Sheet>
+              )}
+            </div>
           </div>
         </div>
       </div>

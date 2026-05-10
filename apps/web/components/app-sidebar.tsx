@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CommandIcon, HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import { HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import { ParetoLogo } from "@/components/pareto-logo";
 
 import {
   Sidebar,
@@ -53,7 +54,7 @@ export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
               <Link href={MARKETING_LOGO.url} onClick={closeMobileSidebar}>
-                <CommandIcon className="size-5!" />
+                <ParetoLogo className="size-5!" />
                 <span className="text-base font-semibold">{appName}</span>
               </Link>
             </SidebarMenuButton>

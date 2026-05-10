@@ -9,7 +9,7 @@ import { isThemePreference } from "@pareto/types/auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { logError } from "@/lib/logging";
+import { reportError } from "@/lib/observability";
 
 export function AppearanceSettings() {
   const { theme, setTheme } = useTheme();
@@ -35,11 +35,10 @@ export function AppearanceSettings() {
           toast.error("Couldn't save theme preference", {
             description: "Theme is applied on this device but won't sync to others.",
           });
-          logError(
-            "appearance-settings.persist-theme",
-            error instanceof Error ? error.message : String(error),
-            { themePreference: value },
-          );
+          reportError(error, {
+            scope: "appearance-settings.persist-theme",
+            themePreference: value,
+          });
         },
       },
     );

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { LegalNav } from "./legal-nav";
 import { LegalRealtimeWatcher } from "./legal-realtime-watcher";
 
-import { AuthButton } from "@/components/auth/auth-button";
+import { AuthButton, AuthButtonCompact } from "@/components/auth/auth-button";
 import { Footer, Navbar } from "@/components/marketing";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -24,6 +24,11 @@ export default async function LegalLayout({ children }: { children: React.ReactN
         authActions={
           <Suspense fallback={<Skeleton className="h-9 w-20" />}>
             <AuthButton />
+          </Suspense>
+        }
+        mobileTopBarSlot={
+          <Suspense fallback={<Skeleton className="size-11 rounded-full" />}>
+            <AuthButtonCompact />
           </Suspense>
         }
       />
