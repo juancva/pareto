@@ -12,9 +12,12 @@ function lastPathSegment(pathname: string): string {
   return parts[parts.length - 1] ?? "";
 }
 
+/** Canonical account URL — shared by all roles. Not portal- or admin-prefixed. */
+export const ACCOUNT_ROUTE = "/account" as const;
+
 export const PORTAL_ROUTES = {
   dashboard: "/portal/dashboard",
-  account: "/portal/account",
+  account: ACCOUNT_ROUTE,
 } as const;
 
 export const AUTH_ROUTES = {
@@ -29,7 +32,7 @@ export const ADMIN_ROUTES = {
   /** Legacy segment; use only as a redirect `source`, not for new links. */
   auditLogLegacy: `${ADMIN_BASE}/audit-log`,
   settings: `${ADMIN_BASE}/settings`,
-  account: `${ADMIN_BASE}/account`,
+  account: ACCOUNT_ROUTE,
 } as const;
 
 /** Keys for `SiteHeader` `ROUTE_LABELS` under `/admin/*` (last URL segment per path). */

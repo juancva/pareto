@@ -3,6 +3,7 @@ description: Expo Env Prefix
 alwaysApply: true
 ---
 
+
 # Expo Env Prefix
 
 When editing files in `apps/mobile/**`, environment variables must use `EXPO_PUBLIC_*` prefix.

@@ -18,12 +18,12 @@ interface Cta11Props {
 
 const Cta11 = ({
   heading = "Fork Pareto and ship your idea",
-  description = "A production-ready Next.js + Supabase boilerplate. Fork it, customize it, and launch your next project without starting from scratch.",
+  description = "A production-ready Next.js + Supabase base where best practices are baked in, not bolted on. Fork it, customize it, and ship without gluing auth and admin from scratch.",
   buttons = [],
   className,
 }: Cta11Props) => {
   return (
-    <section className={cn("py-32", className)}>
+    <section className={cn("py-20 md:py-24", className)}>
       <div className="container">
         <div className="bg-accent flex w-full flex-col gap-10 overflow-hidden rounded-lg p-8 md:rounded-xl lg:flex-row lg:items-center lg:p-12">
           <div className="flex-1">

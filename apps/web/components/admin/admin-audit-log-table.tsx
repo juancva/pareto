@@ -265,7 +265,7 @@ export function AdminAuditLogTable() {
 
   return (
     <>
-      <div className="border-border/40 border-b pb-6">
+      <div className="border-border-divider border-b pb-6">
         <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
           <SearchInput
             placeholder="Search by user, action, or ID..."

@@ -10,6 +10,72 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added (2026-05-09)
+
+- **Admin General Settings tab** (`/admin/settings?tab=general`): `app_name` CRUD via `upsert_app_setting` RPC. Value propagates to root `<title>`, sidebar header (`AppSidebar`), and marketing navbar/footer (`Navbar2`, `Footer7`) via the cached `getPublicAppSettings()` server fetch. `AppSettingsRealtimeListener` (new side-effect component in `components/realtime/`) subscribes to the `app-settings-updates` broadcast channel in the root layout and calls `router.refresh()` so all server-rendered consumers update live across open tabs. Previously, the General tab had been removed per ADR-0083; this re-adds it with a focused, real scope.
+- **`border-divider` semantic token**: added to `packages/config/tailwind/tokens.ts`, `apps/web/app/globals.css`, `apps/mobile/src/global.css`, and `apps/mobile/tailwind.config.ts`. Light: `oklch(0.91 0.003 48.717)`, dark: `oklch(1 0 0 / 15%)`. Use as the Tailwind utility `border-border-divider` (the `border-` prefix is Tailwind's, the `border-divider` suffix is the token) for separator lines inside cards (tab bars, settings sections) that need less contrast than the default `border` token.
+- **Marketing surface reduced to single landing page**: removed `/features`, `/pricing`, `/docs`, `/changelog`, `/support` routes and their 13 shadcnblocks components (changelog5, faq1/10, feature108/158/250, help1/4, hero7, marketing-placeholder, pricing28, social-icon, support-form). Landing page (`/`) now renders `HeroMain` + `FeatureShowcase` + `CtaSection` (hero10, feature190, cta11). `site-config.ts` simplified; `MARKETING_SUPPORT_CHANNELS` removed.
+- **ADR-0085**: records consent storage decision (append-only `user_consents` audit table vs. boolean on `profiles`). Confirms GDPR Article 7 compliance rationale and SOC 2 readiness.
+
+### Changed (2026-05-09, terms acceptance ON by default)
+
+- **Terms of Service + Privacy Policy acceptance checkbox now ON by default in the template.** `apps/web/.env.example` ships with `NEXT_PUBLIC_TERMS_VERSION=1.0` and `NEXT_PUBLIC_PRIVACY_VERSION=1.0` uncommented (previously commented out, leaving fresh forks with a signup flow that bypassed consent). The full consent system (append-only `user_consents` audit table, `record_consent` RPC, `check_user_consent` RPC, `legal_pages` seed with placeholders, signup checkbox + clickable links to `/legal/terms` and `/legal/privacy`, server action wired to `onAuthStateChange("SIGNED_IN")`) was already implemented; this change activates it. ADR-0085 records the choice of audit-table storage over a boolean column on `profiles` (GDPR Article 7, SOC 2 readiness, asymmetric reversibility). Forks that explicitly want a consent-free signup must comment the two env vars back out.
+
+### Changed (2026-05-09, security-alerts toggle removed)
+
+- **`Security alerts` toggle removed from `/admin/settings` Notifications tab.** Password-reset and email-change confirmation are mandatory security-alert flows: gating them would let an admin lock users out (forgotten password) or hide credential changes from the legitimate account owner. Both now emit unconditionally. The `email_security_alert_enabled` flag is removed from the migration seed, RPC whitelist (`update_notification_flag` `v_allowed_keys`), `NOTIFICATION_FLAG_KEYS`, the `NotificationFlags` interface, and `TEMPLATE_FLAG_MAP` in the `send-email` edge function. Notifications tab now ships exactly one functional toggle (`Welcome email`). ADR-0083 updated.
+
+### Fixed (2026-05-09, post-review-loop)
+
+- **`ChangePasswordDialog` and `ChangeEmailDialog` now use plain `Dialog` (centered modal) instead of `ResponsiveDialog`.** `ResponsiveDialog` switches to a bottom-sheet `Drawer` when viewport drops below 768px; with DevTools open on a typical laptop, this threshold is easily crossed and account security forms rendered as bottom sheets on desktop. Account security forms are always behind auth and accessed on desktop-like surfaces, so a centered Dialog is the correct primitive. `ResponsiveDialog` stays reserved for marketing-facing overlays (e.g. `AuthModal`) where mobile is the expected audience. Padding `px-4 sm:px-0` removed from the form wrappers (it was a Drawer-vs-Dialog compensation, no longer needed inside `DialogContent`'s own `p-6`).
+
+### Changed (2026-05-08, /portal/account simplification)
+
+- **`SessionsList` and `DangerZone` removed from `/portal/account`.** Both were placeholder UIs without a complete backing flow. Session revocation is now implicit (covered by `ChangePasswordDialog`'s `signOut({ scope: "others" })` after re-auth). Account deactivation kept its `deactivate_my_account()` RPC dropped via migration `20260508130000_drop_deactivate_my_account.sql`; restoration is a fork-time decision once GDPR/cascade rules are defined per project. Component files deleted: `apps/web/components/account/sessions-list.tsx`, `danger-zone.tsx`.
+- **Notifications tab replaced with Appearance tab in `/portal/account`.** New `AppearanceSettings` component houses theme switching (light/dark/system). User-level notification preferences are out of scope until a per-user `notification_preferences` table is designed; admin-level email gating already exists via `app_settings`. `NotificationsTab` component deleted (`apps/web/components/account/notifications-tab.tsx`); `ACCOUNT_TABS` reduced to `["profile", "security", "appearance"]`; the query param `?tab=notifications` falls back to default `profile` via `parseAsStringLiteral` validation.
+- **`sessions_revoked` `AuthEventType` removed** (`apps/web/lib/auth/server-actions.ts`) and **`SESSION_REVOKED` audit action removed** (`apps/web/lib/audit/types.ts`). No remaining emitters after `SessionsList` deletion.
+- **Test blocks for removed code:** `deactivate_my_account RPC contract` (`apps/web/tests/unit/admin/admin-rpcs.test.ts`), the `SESSION_REVOKED` expectation (`apps/web/tests/unit/audit/audit-constants.test.ts`), and `deactivate_my_account` from the SECURITY DEFINER allow-list (`apps/web/tests/unit/security/security-definer-grants.test.ts`).
+
+### Fixed (2026-05-08, mobile drawer UX polish)
+
+- **Mobile user drawer redesign.** Collapsible profile section (`NavUserMobile`), Admin Portal link inside the user accordion, removed underlines from profile links, sticky footer for destructive actions, standard downward expansion (matches platform conventions).
+
+### Changed (2026-05-08, ADR-0083 admin settings cleanup)
+
+- **`/admin/settings` reduced from 5 tabs to 2 (Notifications, Legal).** Brand form (app name, primary color, font, border radius, logo), Auth & Security tab, Roles & Permissions tab, and Reset data Danger zone all removed as orphaned UI (persisted nothing or never wired). Brand identity is now fork-time per `docs/fork-checklist-brand.md`. ADR-0083.
+- **Notifications tab now real.** Two functional toggles backed by `app_settings`: `email_welcome_enabled` (gates welcome template) and `email_security_alert_enabled` (gates password-reset and email-change templates). Edge function `send-email` reads flags via service-role-only `get_notification_flag` RPC and skips with `email_logs.status='skipped'` when disabled. Optimistic UI + Realtime sync between admin sessions.
+- **Migration `20260508120000_admin_settings_cleanup.sql`:** drops `organizations.brand_settings` column, `update_brand_settings` and `get_my_brand_settings` RPCs; adds `get_notification_flags`, `update_notification_flag`, `get_notification_flag` RPCs.
+- **Deleted files:** `brand-settings-form.tsx`, `brand-settings-fields.tsx`, `use-token-preview.ts`, `lib/actions/brand-settings.ts`, `types/brand-settings.ts`, `tests/unit/actions/brand-settings.test.ts`. Seed updated to remove `brand_settings` from `organizations` insert.
+
+### Added (2026-05-08)
+
+- **`docs/fork-checklist-brand.md`:** SSoT table of every place a forker replaces brand identity tokens (app name, primary color, font, border radius, logo). Designed as input for a future clone-time skill that uses `AskUserQuestion` to substitute.
+- **Server action `lib/actions/notification-flags.ts`** + **hook `lib/hooks/use-notification-flags.ts`** (`useNotificationFlags`, `useToggleNotificationFlag`).
+
+### Fixed
+
+- **`/admin/account` keeps admin URL context:** removed server redirect to `/portal/account`; admin and portal routes render the same account UI via `AccountSettingsView`. Nav Account `href` remains pathname-aware (`isOnAdmin`). Docs: ADR-0067 amendment, app-snapshot, inventory.
+
+### Added (feat/adr-0082-audit-deferral, 2026-05-07/08)
+
+- **Account security: password and email change moved to modal dialogs with current-password re-authentication.** `ChangePasswordDialog` and `ChangeEmailDialog` replace the old inline `PasswordForm` / `EmailChangeForm`. Both dialogs require re-auth via `signInWithPassword` before the change is applied (OWASP defense-in-depth). Password change also revokes all other active sessions. Old inline form components removed.
+
+- **`logAudit` on `update_brand_settings` server action (`ac6a32e`):** brand setting mutations now write to `audit_logs` (fire-and-forget, matching the `logAdminAction` pattern). Completes the admin-action audit trio: brand settings + legal pages + admin user mutations all audited.
+- **`logAudit` on `upsert_app_setting` and `upsert_legal_page` (`55efe13`):** partial restoration of admin-mutation audit coverage per ADR-0082 scope narrowing.
+- **Mutation Routing decision matrix in `agent-os/standards/global/backend-layer-selection.md`:** documents when to choose RPC vs Edge Function vs Route Handler vs Server Action, with the mobile-parity caveat.
+
+### Fixed (feat/adr-0082-audit-deferral, 2026-05-07/08)
+
+- **P1 `logAdminAction` injection vector closed (`85e2d68`):** `logAdminAction` server action now gates on `requireAdminAction()` + validates the `action` field against the `AUDIT_ACTIONS` whitelist via Zod, preventing an authenticated non-admin from poisoning the audit log with arbitrary action strings.
+- **P2 `logAuthEvent` Zod runtime validation (`85e2d68`):** auth event logging now validates the event shape at runtime, not just at compile time.
+- **P2 email two-adapters drift (ADR-0080, `ae5d964`):** Deno shim in `supabase/functions/_shared/` brought to parity with the Node `lib/email/` adapter. Both adapters now share identical caller-facing semantics per the two-adapters policy.
+- **P3 anon grants on profile RPCs (`85e2d68`, migration `20260508003322`):** `REVOKE EXECUTE` on `get_my_profile()` and `update_my_profile(...)` from `PUBLIC` and `anon`. Defense-in-depth: both functions already rejected anon callers at runtime via `auth.uid() IS NULL` guard (ERRCODE 28000); the GRANT layer now enforces the same at the DB level, per ADR-0072. Total privileged RPCs with anon grants revoked: 16 (was 14).
+
+### Refactor (feat/adr-0082-audit-deferral, 2026-05-07/08)
+
+- **Ghost `useUpsertLegalPage` hook removed (`f45cac6`):** hook was unused after the optimistic-concurrency refactor; removing it closes the stale export.
+- **Marketing mobile auth sheet flattened (`928a2c3`):** Navbar mobile sheet no longer nests the auth CTA in a sub-section; links are now flat for simpler rendering on small screens.
+
 ### Squash to main (2026-05-07)
 
 - **Architecture overhaul 2026-05 squashed to `main` as commit `4bf31e9`.** Tag `v0.5-architecture-overhaul-squashed` marks the milestone. 10 dev migrations consolidated into single baseline `20260505135208_squashed_baseline.sql` (4797 lines).

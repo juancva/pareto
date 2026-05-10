@@ -1,3 +1,7 @@
+---
+paths: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.py", "**/*.xs", "supabase/**/*.sql"]
+---
+
 # Technical Inventory Sync on Create
 
 When creating a NEW artifact in any project that has `docs/architecture/technical-inventory/`:

@@ -32,9 +32,10 @@ const adminItems = [
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   user: NavUserProps["user"];
   appRole: AppRole;
+  appName: string;
 }
 
-export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
+export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps) {
   const pathname = usePathname();
   const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   const showAdminSection = appRole === "admin" && isOnAdmin;
@@ -53,7 +54,7 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
             <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
               <Link href={MARKETING_LOGO.url} onClick={closeMobileSidebar}>
                 <CommandIcon className="size-5!" />
-                <span className="text-base font-semibold">{MARKETING_LOGO.title}</span>
+                <span className="text-base font-semibold">{appName}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

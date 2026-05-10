@@ -5,6 +5,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@pareto/utils";
 
+/** Single-tone partner marks: brightness-0 unifies icon + wordmark to one ink color (no lighter glyphs). */
+const STACK_LOGO_CLASS =
+  "brightness-0 opacity-[0.82] dark:invert dark:opacity-[0.88]";
+
 interface Hero10Props {
   badge?: string;
   title?: string;
@@ -17,8 +21,8 @@ interface Hero10Props {
 
 const Hero10 = ({
   badge = "Next.js + Supabase Boilerplate",
-  title = "Ship your SaaS faster with Pareto",
-  description = "The Pareto boilerplate: 20% of the setup that covers 80% of what you need. Auth, admin, payments, and more. Fork it and start building.",
+  title = "Start secure. Ship quality. Move fast.",
+  description = "Best practices baked in, not bolted on. The Pareto principle is the 20% of setup that covers most of what serious apps need, from SaaS to marketplaces to internal tools. Auth, admin, observability, and more. Fork it and start building.",
   primaryCta = { label: "Get Started", href: "/sign-up" },
   secondaryCta = { label: "Log in", href: "/login" },
   logosHeading = "Built with the modern stack",
@@ -27,7 +31,7 @@ const Hero10 = ({
   return (
     <section aria-labelledby="hero-heading" className={cn("relative p-0", className)}>
       <div className="[mask-image:linear-gradient(to_right,theme(colors.border),transparent,transparent,theme(colors.border))] absolute h-full w-full bg-[url('/marketing/patterns/grid1.svg')] bg-contain bg-repeat opacity-100 lg:block"></div>
-      <div className="container py-28 md:py-32">
+      <div className="container py-20 md:py-24">
         <div className="mx-auto flex max-w-5xl flex-col items-center">
           <div className="z-10 mx-auto flex max-w-5xl flex-col items-center gap-6 text-center">
             <Badge variant="outline" className="rounded-sm shadow-sm">
@@ -56,48 +60,34 @@ const Hero10 = ({
 
             <div className="mt-12 flex flex-col items-center gap-4 lg:mt-16">
               <p className="text-muted-foreground text-center text-sm">{logosHeading}</p>
-              <div className="grid grid-cols-2 place-items-center items-center justify-center gap-6 opacity-80 md:grid-cols-4 md:gap-4">
+              <div className="grid grid-cols-2 place-items-center items-center justify-center gap-6 md:grid-cols-4 md:gap-4">
                 <Image
                   src="/marketing/logos/shadcn-ui-wordmark.svg"
                   alt="shadcn/ui"
                   width={120}
                   height={24}
-                  className="h-6 w-auto dark:invert"
+                  className={cn(STACK_LOGO_CLASS, "h-6 w-auto")}
                 />
                 <Image
                   src="/marketing/logos/vercel-wordmark.svg"
                   alt="Vercel"
                   width={100}
                   height={20}
-                  className="h-5 w-auto dark:invert"
+                  className={cn(STACK_LOGO_CLASS, "h-5 w-auto")}
                 />
                 <Image
                   src="/marketing/logos/supabase-wordmark.svg"
                   alt="Supabase"
                   width={140}
                   height={24}
-                  className="h-6 w-auto dark:hidden"
-                />
-                <Image
-                  src="/marketing/logos/supabase-wordmark-dark.svg"
-                  alt="Supabase"
-                  width={140}
-                  height={24}
-                  className="hidden h-6 w-auto dark:block"
+                  className={cn(STACK_LOGO_CLASS, "h-6 w-auto")}
                 />
                 <Image
                   src="/marketing/logos/tailwind-wordmark-light.svg"
                   alt="Tailwind CSS"
                   width={140}
                   height={20}
-                  className="h-5 w-auto dark:hidden"
-                />
-                <Image
-                  src="/marketing/logos/tailwind-wordmark-dark.svg"
-                  alt="Tailwind CSS"
-                  width={140}
-                  height={20}
-                  className="hidden h-5 w-auto dark:block"
+                  className={cn(STACK_LOGO_CLASS, "h-5 w-auto")}
                 />
               </div>
             </div>

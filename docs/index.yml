@@ -371,7 +371,7 @@ files:
     status: active
     tech: [frontend, nextjs]
   - path: decisions/0067-role-aware-account-routing.md
-    context: "Load when routing the Account link in nav menus across user roles. ADR 0067: admin → /admin/account (redirect to /portal/account); all other roles → /portal/account."
+    context: "Load when routing the Account link in nav menus across user roles. ADR 0067: pathname on /admin/* → /admin/account (same UI as portal, URL preserved); otherwise → /portal/account."
     priority: medium
     status: active
     tech: [frontend, nextjs]
@@ -386,10 +386,20 @@ files:
     status: active
     tech: [frontend, nextjs]
   - path: decisions/0070-sticky-marketing-navbar.md
-    context: "Load when implementing or modifying the marketing navbar, or deciding sticky vs static positioning for top navigation. ADR 0070: sticky + permanent border-b border-border/40, no JS scroll listener."
+    context: "Load when implementing or modifying the marketing navbar, or deciding sticky vs static positioning for top navigation. ADR 0070: sticky nav + conditional border-b border-border-divider via useScrolled() after 10px scroll."
     priority: medium
     status: active
     tech: [frontend, nextjs]
+  - path: decisions/0084-marketing-navbar-mobile-drawer-pattern.md
+    context: "Load when modifying navbar2.tsx mobile Sheet, nav-user-mobile.tsx, or choosing between vaul Drawer and shadcn Sheet for marketing navbar mobile menus. ADR 0084: Sheet with sticky-footer + Accordion user info + destructive Log out treatment."
+    priority: medium
+    status: active
+    tech: [frontend, nextjs]
+  - path: decisions/0085-consent-audit-table-vs-boolean.md
+    context: "Load when working on consent capture, GDPR/SOC2 compliance, or considering schema for legal acceptance. ADR 0085: append-only user_consents audit table over boolean column on profiles (Article 7 evidentiary requirements, asymmetric reversibility)."
+    priority: medium
+    status: active
+    tech: [supabase, domain]
   - path: decisions/0073-progressive-depth-loop-skills.md
     context: "Load when building, reviewing, or modifying any loop/orchestrator skill. ADR 0073: Progressive depth as default. Cheap triage first, escalate on findings, --thorough for full depth."
     priority: medium

@@ -10,6 +10,8 @@ decision: Use custom GUC app.bypass_trigger instead of set_config('role', 'servi
 
 Admin RPCs (`deactivate_user`, `reactivate_user`, `deactivate_my_account`) need to modify `is_active` on `profiles`, which is protected by the `protect_profile_fields()` trigger. The trigger checks `current_setting('role', true) = 'service_role'` to allow bypass.
 
+> **Note (2026-05-08):** `deactivate_my_account` was dropped via migration `20260508130000_drop_deactivate_my_account.sql`. The custom GUC pattern in this ADR still applies to `deactivate_user(uuid)` and `reactivate_user(uuid)` and any future SECURITY DEFINER function that bypasses `protect_profile_fields`. Decision remains valid.
+
 The established pattern (from `supabase/security-definer-trigger-bypass` standard and `update_member_role`) was `set_config('role', 'service_role', true)` inside SECURITY DEFINER functions.
 
 PostgreSQL 17 (used by Supabase Docker as of 2026-03) restricts `set_config('role', ...)` inside SECURITY DEFINER functions with error: "cannot set parameter 'role' within security-definer function".

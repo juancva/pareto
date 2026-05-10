@@ -5,6 +5,8 @@ import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
 import { createServiceClient } from "@/lib/supabase/service";
+import { logAudit } from "@/lib/logging";
+import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 const upsertLegalPageSchema = z.object({
   slug: z.enum(["terms", "privacy"]),
@@ -99,6 +101,25 @@ export async function upsertLegalPageAction(raw: unknown) {
       const { data, error } = await rpc("upsert_legal_page", rpcArgs);
       if (error) throw error;
       const row = data as UpsertLegalPageRpcRow;
+
+      // Compliance-grade audit: legal pages (terms, privacy) are the kind of
+      // content forks must be able to prove "who changed it and when". Fire-
+      // and-forget so a logging failure never rolls back a legitimate edit;
+      // the RPC itself is atomic, the audit is best-effort observability.
+      // entityType=SETTING with entityId=`legal_page:{slug}` keeps the audit
+      // schema compact (no new entity constant for a single use case).
+      void logAudit({
+        userId: user.id,
+        action: AUDIT_ACTIONS.SETTING_UPDATED,
+        entityType: ENTITY_TYPES.SETTING,
+        entityId: `legal_page:${input.slug}`,
+        afterData: {
+          slug: row.slug,
+          title: row.title,
+          isPublished: row.is_published,
+        },
+      });
+
       return {
         slug: row.slug,
         title: row.title,

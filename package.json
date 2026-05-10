@@ -6,6 +6,8 @@
     "dev:mobile": "turbo run dev --filter=@pareto/mobile",
     "dev:all": "turbo run dev",
     "dev:start": "./scripts/dev-start.sh",
+    "dev:fresh": "rm -rf apps/web/.next && pnpm dev",
+    "clean:next": "rm -rf apps/web/.next",
     "build": "turbo run build",
     "start": "turbo run start --filter=@pareto/web",
     "lint": "turbo run lint",

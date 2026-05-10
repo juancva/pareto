@@ -37,13 +37,14 @@ const MOCK_SETTINGS = [
 
 describe("getPublicAppSettings", () => {
   describe("happy path", () => {
-    it("returns raw settings array and extracts supportEmail", async () => {
+    it("returns raw settings array and extracts supportEmail + appName", async () => {
       mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
 
       const result = await getPublicAppSettings();
 
       expect(result.raw).toEqual(MOCK_SETTINGS);
       expect(result.supportEmail).toBe("hello@pareto.dev");
+      expect(result.appName).toBe("Pareto");
     });
 
     it("returns the full raw array from the RPC", async () => {
@@ -88,8 +89,40 @@ describe("getPublicAppSettings", () => {
     });
   });
 
+  describe("appName extraction", () => {
+    it("extracts app_name from the settings array", async () => {
+      mockRpc.mockResolvedValue({
+        data: [{ key: "app_name", value: "Acme Inc", is_public: true }],
+        error: null,
+      });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.appName).toBe("Acme Inc");
+    });
+
+    it("falls back to 'Pareto' when app_name row is absent", async () => {
+      mockRpc.mockResolvedValue({
+        data: [{ key: "support_email", value: "x@y.com", is_public: true }],
+        error: null,
+      });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.appName).toBe("Pareto");
+    });
+
+    it("falls back to 'Pareto' when raw array is empty", async () => {
+      mockRpc.mockResolvedValue({ data: [], error: null });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.appName).toBe("Pareto");
+    });
+  });
+
   describe("RPC error fallback", () => {
-    it("returns empty raw array and default supportEmail on RPC error (does NOT throw)", async () => {
+    it("returns empty raw array, default supportEmail and default appName on RPC error (does NOT throw)", async () => {
       mockRpc.mockResolvedValue({
         data: null,
         error: { message: "RLS denied", code: "PGRST301" },
@@ -101,6 +134,7 @@ describe("getPublicAppSettings", () => {
 
       expect(result.raw).toEqual([]);
       expect(result.supportEmail).toBe("support@example.com");
+      expect(result.appName).toBe("Pareto");
     });
 
     it("calls logError when RPC returns an error", async () => {

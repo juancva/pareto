@@ -41,22 +41,27 @@ Always apply these classes for horizontal scroll safety on narrow viewports:
 
 ### Tab bar (tabbed settings pages)
 
-On tabbed settings surfaces (account, admin settings), the tab bar scrolls with the page content. No sticky behavior (ADR-0066 superseded 2026-04-12). The sidebar nav provides persistent wayfinding.
+On tabbed settings surfaces (account, admin settings), the tab bar scrolls with the page content. No sticky behavior (ADR-0066 superseded 2026-04-12). **Primary row:** default `TabsList` (segmented pills on `bg-muted`). Do **not** add `border-b` under the primary row; the rail carries separation. Spacing to content comes from `gap-6` (or similar) on `<Tabs>`.
 
 ```tsx
 <Tabs className="gap-6" value={tab} onValueChange={...}>
-  <div className="border-border/40 border-b pb-6">
-    <TabsList className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden">
-      <TabsTrigger className="flex-none" value="general">General</TabsTrigger>
-      <TabsTrigger className="flex-none" value="security">Security</TabsTrigger>
-    </TabsList>
-  </div>
+  <TabsList
+    className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
+    aria-label="Account settings"
+  >
+    <TabsTrigger className="flex-none" value="profile">
+      Profile
+    </TabsTrigger>
+    {/* ... */}
+  </TabsList>
 
-  <TabsContent value="general" className="flex flex-col gap-6">
+  <TabsContent value="profile" className="flex flex-col gap-6">
     {/* content */}
   </TabsContent>
 </Tabs>
 ```
+
+Use **`variant="line"`** only for **secondary** rows inside a panel (e.g., Legal > Terms / Privacy), not for General / Notifications / Legal.
 
 ### Secondary tabs (two-level navigation)
 
@@ -65,7 +70,7 @@ When a tab panel needs to navigate between 2-5 sub-sections (e.g., Legal > Terms
 ```tsx
 <TabsContent value="legal">
   <Tabs value={subtab} onValueChange={...} className="gap-6">
-    <TabsList variant="line" className="w-full justify-start border-b">
+    <TabsList variant="line" className="border-border-divider w-full justify-start border-b">
       <TabsTrigger value="terms" className="flex-none data-active:border-transparent data-active:bg-transparent">
         Terms of Service
       </TabsTrigger>

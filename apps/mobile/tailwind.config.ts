@@ -64,6 +64,7 @@ export default {
           foreground: "var(--popover-foreground)",
         },
         border: "var(--border)",
+        "border-divider": "var(--border-divider)",
         input: "var(--input)",
         ring: "var(--ring)",
         chart1: "var(--chart-1)",

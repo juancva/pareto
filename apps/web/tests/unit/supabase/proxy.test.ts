@@ -92,8 +92,8 @@ describe("isPublicRoute", () => {
       expect(isPublicRoute("/admin/users")).toBe(false);
     });
 
-    it("returns false for /portal/account", () => {
-      expect(isPublicRoute("/portal/account")).toBe(false);
+    it("returns false for /account", () => {
+      expect(isPublicRoute("/account")).toBe(false);
     });
 
     it("returns false for /settings", () => {

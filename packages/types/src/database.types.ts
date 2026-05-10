@@ -309,7 +309,6 @@ export type Database = {
       }
       organizations: {
         Row: {
-          brand_settings: Json | null
           created_at: string
           created_by: string | null
           deleted_at: string | null
@@ -323,7 +322,6 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
-          brand_settings?: Json | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
@@ -337,7 +335,6 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          brand_settings?: Json | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
@@ -663,7 +660,6 @@ export type Database = {
         }
         Returns: Json
       }
-      deactivate_my_account: { Args: never; Returns: undefined }
       deactivate_user: { Args: { p_user_id: string }; Returns: undefined }
       delete_stale_push_tokens: { Args: { p_pairs: Json }; Returns: number }
       get_admin_audit_logs: {
@@ -704,13 +700,14 @@ export type Database = {
         }[]
       }
       get_legal_page: { Args: { p_slug: string }; Returns: Json }
-      get_my_brand_settings: { Args: never; Returns: Json }
       get_my_notifications: {
         Args: { p_page?: number; p_page_size?: number }
         Returns: Json
       }
       get_my_organization_id: { Args: never; Returns: string }
       get_my_profile: { Args: never; Returns: Json }
+      get_notification_flag: { Args: { p_key: string }; Returns: boolean }
+      get_notification_flags: { Args: never; Returns: Json }
       get_organization_members: {
         Args: {
           p_org_id: string
@@ -849,7 +846,6 @@ export type Database = {
         Returns: Json
       }
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json }
-      update_brand_settings: { Args: { p_brand_settings: Json }; Returns: Json }
       update_member_role: {
         Args: { p_new_role: string; p_org_id: string; p_user_id: string }
         Returns: Json
@@ -867,6 +863,29 @@ export type Database = {
           p_timezone?: string
         }
         Returns: Json
+      }
+      update_notification_flag: {
+        Args: { p_key: string; p_value: boolean }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          description: string | null
+          id: string
+          is_public: boolean
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: Json
+          value_type: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "app_settings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       update_user_app_role: {
         Args: { p_new_role: string; p_user_id: string }

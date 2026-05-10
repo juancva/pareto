@@ -3,7 +3,7 @@ import type { UserProfile } from "@pareto/types";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
-import { ThemeSwitcher } from "@/components/theme-switcher";
+import { NavUserMobile } from "@/components/auth/nav-user-mobile";
 import { logError } from "@/lib/logging";
 
 export async function AuthButton() {
@@ -15,15 +15,24 @@ export async function AuthButton() {
 
   if (!user) {
     return (
-      <div className="flex items-center gap-2">
-        <ThemeSwitcher />
-        <Button asChild size="sm" variant="outline">
-          <Link href="/login">Log in</Link>
-        </Button>
-        <Button asChild size="sm">
-          <Link href="/sign-up">Sign up</Link>
-        </Button>
-      </div>
+      <>
+        <div className="hidden items-center gap-2 lg:flex">
+          <Button asChild size="sm" variant="outline">
+            <Link href="/login">Log in</Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link href="/sign-up">Sign up</Link>
+          </Button>
+        </div>
+        <div className="flex flex-col gap-3 lg:hidden">
+          <Button asChild className="min-h-11 w-full" variant="outline">
+            <Link href="/login">Log in</Link>
+          </Button>
+          <Button asChild className="min-h-11 w-full">
+            <Link href="/sign-up">Sign up</Link>
+          </Button>
+        </div>
+      </>
     );
   }
 
@@ -37,15 +46,18 @@ export async function AuthButton() {
   }
   const typedProfile = profile as UserProfile | null;
 
+  const userProps = {
+    firstName: typedProfile?.first_name ?? null,
+    lastName: typedProfile?.last_name ?? null,
+    email: user.email ?? "",
+    avatarUrl: typedProfile?.avatar_url ?? null,
+  };
+  const role = typedProfile?.app_role ?? "standard";
+
   return (
-    <NavUserMenu
-      user={{
-        firstName: typedProfile?.first_name ?? null,
-        lastName: typedProfile?.last_name ?? null,
-        email: user.email ?? "",
-        avatarUrl: typedProfile?.avatar_url ?? null,
-      }}
-      role={typedProfile?.app_role ?? "standard"}
-    />
+    <>
+      <NavUserMenu user={userProps} role={role} className="hidden lg:flex" />
+      <NavUserMobile user={userProps} role={role} className="lg:hidden" />
+    </>
   );
 }

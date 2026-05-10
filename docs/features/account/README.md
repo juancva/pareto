@@ -17,18 +17,15 @@ The account page lives at `/portal/account` and renders `AccountTabs` — a clie
 
 ## Tab structure
 
-| Tab           | Status      | Components                                        | Content                                                                                  |
-| ------------- | ----------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Profile       | Implemented | `ProfileForm`, `DangerZone`                       | Personal information section + Danger Zone card                                          |
-| Security      | Implemented | `PasswordForm`, `EmailChangeForm`, `SessionsList` | Password, email change, session management                                               |
-| Notifications | Implemented | `NotificationsTab`                                | 3-category Switch UI (Activity, Updates, Account). DB persistence is a fork enhancement. |
-| Files         | Stub        | `FilesTab`                                        | Not yet implemented                                                                      |
+| Tab           | Status      | Components                                          | Content                                                                                  |
+| ------------- | ----------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Profile       | Implemented | `ProfileForm`                                       | Personal information section (avatar, first/last name)                                   |
+| Security      | Implemented | `ChangePasswordDialog`, `ChangeEmailDialog`         | Password change (re-auth + signOut others) and email change (re-auth + email confirm)    |
+| Appearance    | Implemented | `AppearanceSettings`                                | Theme switcher (light/dark/system) via next-themes                                       |
 
 ## Layout pattern
 
 Each tab uses `space-y-8` to separate sections. Sections are wrapped in `<section aria-labelledby>` with an `<h3>` heading. Between independent sections, a `<Separator />` creates visual separation.
-
-The Danger Zone sits inside a `<Card className="border-destructive">` with `CardHeader` + `CardContent`, placed below a Separator at the bottom of the Profile tab.
 
 ## Server component
 
@@ -36,16 +33,15 @@ The Danger Zone sits inside a `<Card className="border-destructive">` with `Card
 
 ## What is NOT implemented
 
-- **Notifications tab DB persistence:** `NotificationsTab` renders a complete Switch-based preference UI but preferences are not persisted to the DB. Fork enhancement: create a `notification_preferences` table, RPC, and wire switches via `useMutation`.
-- **Files tab:** `FilesTab` renders a stub.
 - **2FA:** No TOTP or backup-codes flow implemented.
-- **Account deactivation backend:** The dialog UI exists in `DangerZone` but the RPC call (`deactivate_my_account`) is stubbed with a TODO (task 1C-2).
+- **Account deactivation backend:** UI (`DangerZone`) removed and RPC `deactivate_my_account` dropped 2026-05-08 via migration `20260508130000_drop_deactivate_my_account.sql`. Reintroduce as a fork-time decision once GDPR/cascade rules are defined.
+- **Notifications tab:** Removed (2026-05-08); reintroduce per fork once DB persistence layer is wired.
 
 ## Sub-docs
 
-- [profile/README.md](profile/README.md) — avatar upload, name fields, danger zone
-- [profile/fields.md](profile/fields.md) — profiles table fields
-- [security/README.md](security/README.md) — password change, email change, session management
+- [profile/README.md](profile/README.md) - avatar upload, name fields
+- [profile/fields.md](profile/fields.md) - profiles table fields
+- [security/README.md](security/README.md) - password change, email change
 
 ## Related Standards
 
