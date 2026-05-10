@@ -95,39 +95,51 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
             <AlertDialogHeader>
               <AlertDialogTitle>Reset password</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you would like to reset{" "}
+                Reset password for{" "}
                 <span className="text-foreground font-medium">{userDisplayName(user)}</span>
-                {"'s password? An email with a reset link will be sent to "}
+                {" ("}
                 <span className="text-foreground font-medium">{user.email}</span>
-                {" to create a new password."}
+                {"). Either send them a reset email or copy a one-time link to share manually."}
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={resetPwd.isPending}>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleReset} disabled={resetPwd.isPending}>
+            <AlertDialogFooter className="gap-3 sm:gap-3">
+              <AlertDialogCancel
+                variant="ghost"
+                disabled={resetPwd.isPending || isGeneratingLink}
+              >
+                Cancel
+              </AlertDialogCancel>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleGetLink}
+                disabled={isGeneratingLink || resetPwd.isPending}
+                className="min-w-[8rem]"
+              >
+                {isGeneratingLink ? (
+                  <>
+                    <Spinner className="mr-2" aria-hidden="true" />
+                    Generating...
+                  </>
+                ) : (
+                  "Get reset link"
+                )}
+              </Button>
+              <AlertDialogAction
+                onClick={handleReset}
+                disabled={resetPwd.isPending || isGeneratingLink}
+                className="min-w-[9rem]"
+              >
                 {resetPwd.isPending ? (
                   <>
-                    <Spinner className="mr-2" />
+                    <Spinner className="mr-2" aria-hidden="true" />
                     Sending...
                   </>
                 ) : (
-                  "Reset"
+                  "Send reset email"
                 )}
               </AlertDialogAction>
             </AlertDialogFooter>
-            <div className="text-center text-sm">
-              <span className="text-muted-foreground">Not working? </span>
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                className="h-auto p-0 text-sm underline underline-offset-4"
-                onClick={handleGetLink}
-                disabled={isGeneratingLink || resetPwd.isPending}
-              >
-                {isGeneratingLink ? "Generating..." : "Get reset password link"}
-              </Button>
-            </div>
           </>
         ) : (
           <RecoveryLinkView
