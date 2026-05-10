@@ -4,6 +4,7 @@
  */
 
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
@@ -54,8 +55,21 @@ export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
     const { data, error } = await supabase.rpc("get_my_profile");
     // Supabase client errors (network, etc.) — treat as unauthenticated
     if (error || !data) {
+      // Forensic context for the "silent logout on admin mutation" investigation.
+      // Captures whether sb-* cookies were present and which JWT-related claim
+      // information the proxy.ts getClaims() saw at the time of failure.
+      const cookieStore = await cookies();
+      const sbCookies = cookieStore
+        .getAll()
+        .filter((c) => c.name.startsWith("sb-"))
+        .map((c) => c.name);
+      const { data: claimData } = await supabase.auth.getClaims();
       void logError("auth/guards", error?.message ?? "get_my_profile returned no data", {
         code: error?.code,
+        sb_cookies_present: sbCookies,
+        sb_cookie_count: sbCookies.length,
+        has_claims: !!claimData?.claims,
+        claims_sub: claimData?.claims?.sub ?? null,
       });
       rpcFailed = true;
     } else {

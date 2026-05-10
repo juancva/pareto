@@ -50,24 +50,30 @@ function useUpdateUserRole() {
   });
 }
 
+type AdminMutationStatus = { status: "ok" | "no_change"; user_id: string };
+
 function useDeactivateUser() {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useMutation<AdminMutationStatus, Error, string>({
     mutationFn: async (userId: string) => {
       const supabase = createClient();
-      const { error } = await supabase.rpc("deactivate_user", {
+      const { data, error } = await supabase.rpc("deactivate_user", {
         p_user_id: userId,
       });
       if (error) throw toAppError(error);
+      return data as unknown as AdminMutationStatus;
     },
-    onSuccess: (_data, userId) => {
+    onSuccess: (data, userId) => {
       queryClient.invalidateQueries({ queryKey: adminKeys.users() });
-      void logAdminAction({
-        action: AUDIT_ACTIONS.USER_DEACTIVATED,
-        entityType: ENTITY_TYPES.USER,
-        entityId: userId,
-      });
+      // Skip audit on no-op (stale UI click on an already-deactivated user).
+      if (data?.status === "ok") {
+        void logAdminAction({
+          action: AUDIT_ACTIONS.USER_DEACTIVATED,
+          entityType: ENTITY_TYPES.USER,
+          entityId: userId,
+        });
+      }
     },
     onError: (err) => reportError(err),
   });
@@ -76,21 +82,24 @@ function useDeactivateUser() {
 function useReactivateUser() {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useMutation<AdminMutationStatus, Error, string>({
     mutationFn: async (userId: string) => {
       const supabase = createClient();
-      const { error } = await supabase.rpc("reactivate_user", {
+      const { data, error } = await supabase.rpc("reactivate_user", {
         p_user_id: userId,
       });
       if (error) throw toAppError(error);
+      return data as unknown as AdminMutationStatus;
     },
-    onSuccess: (_data, userId) => {
+    onSuccess: (data, userId) => {
       queryClient.invalidateQueries({ queryKey: adminKeys.users() });
-      void logAdminAction({
-        action: AUDIT_ACTIONS.USER_REACTIVATED,
-        entityType: ENTITY_TYPES.USER,
-        entityId: userId,
-      });
+      if (data?.status === "ok") {
+        void logAdminAction({
+          action: AUDIT_ACTIONS.USER_REACTIVATED,
+          entityType: ENTITY_TYPES.USER,
+          entityId: userId,
+        });
+      }
     },
     onError: (err) => reportError(err),
   });

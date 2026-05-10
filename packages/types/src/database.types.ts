@@ -673,7 +673,7 @@ export type Database = {
         }
         Returns: Json
       }
-      deactivate_user: { Args: { p_user_id: string }; Returns: undefined }
+      deactivate_user: { Args: { p_user_id: string }; Returns: Json }
       delete_stale_push_tokens: { Args: { p_pairs: Json }; Returns: number }
       get_admin_audit_logs: {
         Args: {
@@ -844,7 +844,7 @@ export type Database = {
         Args: { p_notification_id: number }
         Returns: Json
       }
-      reactivate_user: { Args: { p_user_id: string }; Returns: undefined }
+      reactivate_user: { Args: { p_user_id: string }; Returns: Json }
       record_consent: {
         Args: {
           p_document_type: string
