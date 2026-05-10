@@ -628,6 +628,16 @@ export type Database = {
       }
     }
     Functions: {
+      admin_update_user_profile: {
+        Args: {
+          p_avatar_url?: string
+          p_clear_avatar?: boolean
+          p_first_name?: string
+          p_last_name?: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       bulk_insert_notifications: { Args: { p_rows: Json }; Returns: Json }
       check_and_record_webhook_event: {
         Args: { p_event_type: string; p_stripe_event_id: string }
