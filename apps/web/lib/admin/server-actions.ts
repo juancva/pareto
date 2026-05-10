@@ -103,33 +103,51 @@ type AdminUserActionResult<T> = { data: T; error: null } | { data: null; error: 
  * email or password. Mirrors update_user_app_role's "blocks self-change and
  * last-admin demotion" pattern.
  *
- * Reason: this project has `double_confirm_changes = false` in supabase/config.toml,
- * so auth.admin.updateUserById({ email }) changes the email instantly. Allowing
- * admin-on-admin would enable a one-step account takeover.
+ * The target is keyed by the same identifier the downstream SDK will use:
+ * - generateLink({ type: "recovery" }) keys by email -> pass { email }
+ * - updateUserById(id) keys by id -> pass { id }
  *
- * Self (actor === target) is always allowed: an admin may reset/change their
- * own credentials.
+ * This prevents the bypass where client passes a non-admin id but an admin email
+ * (or vice versa): the lookup matches what the SDK actually acts on.
+ *
+ * Fail-closed: on DB error or missing profile, return cannot_modify_admin.
  */
 async function assertCanModifyUser(
   actorUserId: string,
-  targetUserId: string,
-): Promise<{ ok: true } | { ok: false; error: "cannot_modify_admin" }> {
-  if (actorUserId === targetUserId) return { ok: true };
+  target: { id: string } | { email: string },
+): Promise<
+  | { ok: true; targetUserId: string }
+  | { ok: false; error: "cannot_modify_admin" | "internal_error" }
+> {
   const supabase = createServiceClient();
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("app_role")
-    .eq("id", targetUserId)
-    .maybeSingle();
+  const query = supabase.from("profiles").select("id, app_role");
+  const lookup =
+    "id" in target ? query.eq("id", target.id) : query.eq("email", target.email);
+  const { data, error } = await lookup.maybeSingle();
+
   if (error) {
-    void logError("assertCanModifyUser", error.message, { targetUserId });
-    // Fail-open on infrastructure error: caller's own auth.admin.* call will
-    // also fail if the user does not exist; this is not an escalation path.
-    return { ok: true };
+    void logError("assertCanModifyUser", error.message, {
+      key: "id" in target ? "id" : "email",
+    });
+    return { ok: false, error: "internal_error" };
   }
-  if (!data) return { ok: true };
+  if (!data) {
+    // Target profile missing: fail-closed. The auth user may still exist (e.g.
+    // generateLink resolves by email regardless of profile), so allowing the op
+    // would leave the admin guard inspecting nothing while the SDK acts.
+    void logError("assertCanModifyUser", "target_profile_missing", {
+      key: "id" in target ? "id" : "email",
+    });
+    return { ok: false, error: "cannot_modify_admin" };
+  }
+
+  // Self-modification is always allowed, but only AFTER we have a verified id
+  // from the DB. Self-check is done on the server-resolved id, not on a
+  // client-supplied value.
+  if (data.id === actorUserId) return { ok: true, targetUserId: data.id };
+
   if (data.app_role === "admin") return { ok: false, error: "cannot_modify_admin" };
-  return { ok: true };
+  return { ok: true, targetUserId: data.id };
 }
 
 /**
@@ -144,7 +162,9 @@ function mapAuthError(err: { code?: string; message?: string } | null): AdminUse
 }
 
 const recoveryLinkInputSchema = z.object({
-  userId: z.uuid(),
+  // email is the SDK key for generateLink; userId is intentionally not
+  // accepted because it would be ignored anyway (target is resolved server-side
+  // from the email to avoid a userId-vs-email mismatch bypass).
   email: z.email(),
 });
 
@@ -152,6 +172,11 @@ const recoveryLinkInputSchema = z.object({
  * Generates a password recovery link for a target user. Admin-initiated.
  * The link is returned to the admin (not emailed) so they can share it
  * out-of-band when the user is not receiving emails.
+ *
+ * Security: the target is resolved from `email` (the SDK key for generateLink).
+ * The admin-on-admin guard runs against that resolved target, preventing the
+ * "non-admin userId + admin email" bypass that would otherwise let an attacker
+ * mint a recovery link for an admin account.
  */
 export async function generateRecoveryLinkAction(
   input: unknown,
@@ -164,7 +189,7 @@ export async function generateRecoveryLinkAction(
   const ctx = await requireAdminAction();
   if ("error" in ctx) return { data: null, error: "forbidden" };
 
-  const guard = await assertCanModifyUser(ctx.user.id, parsed.data.userId);
+  const guard = await assertCanModifyUser(ctx.user.id, { email: parsed.data.email });
   if (!guard.ok) return { data: null, error: guard.error };
 
   try {
@@ -185,7 +210,7 @@ export async function generateRecoveryLinkAction(
       userId: ctx.user.id,
       action: AUDIT_ACTIONS.USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
-      entityId: parsed.data.userId,
+      entityId: guard.targetUserId,
     });
 
     return { data: { actionLink: data.properties.action_link }, error: null };
@@ -221,12 +246,12 @@ export async function changeUserEmailAction(
   const ctx = await requireAdminAction();
   if ("error" in ctx) return { data: null, error: "forbidden" };
 
-  const guard = await assertCanModifyUser(ctx.user.id, parsed.data.userId);
+  const guard = await assertCanModifyUser(ctx.user.id, { id: parsed.data.userId });
   if (!guard.ok) return { data: null, error: guard.error };
 
   try {
     const supabase = createServiceClient();
-    const { error } = await supabase.auth.admin.updateUserById(parsed.data.userId, {
+    const { error } = await supabase.auth.admin.updateUserById(guard.targetUserId, {
       email: parsed.data.newEmail,
     });
     if (error) {
@@ -238,7 +263,7 @@ export async function changeUserEmailAction(
       userId: ctx.user.id,
       action: AUDIT_ACTIONS.USER_EMAIL_CHANGE_EMAIL_SENT_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
-      entityId: parsed.data.userId,
+      entityId: guard.targetUserId,
       afterData: { new_email: parsed.data.newEmail },
     });
 

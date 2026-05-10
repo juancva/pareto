@@ -42,6 +42,7 @@ import {
   type AdminUser,
 } from "@/lib/hooks/use-admin-users";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
+import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
 
 /* ------------------------------------------------------------------ */
 /*  Sort column ID to RPC field mapping                                */
@@ -66,7 +67,7 @@ type DialogAction =
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
-export function AdminUsersTable() {
+export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
   const [filters, setFilters] = useQueryStates(
     {
       search: parseAsString.withDefault(""),
@@ -81,12 +82,14 @@ export function AdminUsersTable() {
   );
   const [dialog, setDialog] = useState<DialogAction | null>(null);
   const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
+  const [resetPwdTarget, setResetPwdTarget] = useState<AdminUser | null>(null);
 
   // Portal cleanup: close overlay on unmount to prevent removeChild crash.
   useEffect(() => {
     return () => {
       setDialog(null);
       setEditTarget(null);
+      setResetPwdTarget(null);
     };
   }, []);
 
@@ -140,6 +143,18 @@ export function AdminUsersTable() {
           ...col,
           cell: ({ row }) => {
             const user = row.original;
+            // Privilege guard mirrors the server-side check: an admin cannot
+            // reset another admin's password. Defense in depth; the Server
+            // Action is still the SSoT.
+            const isOtherAdmin =
+              user.appRole === "admin" && user.id !== currentUserId;
+            const hasEmail = !!user.email;
+            const resetDisabled = !hasEmail || isOtherAdmin;
+            const resetDisabledReason = !hasEmail
+              ? "User has no email"
+              : isOtherAdmin
+                ? "Cannot reset another admin's password"
+                : undefined;
             return (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -150,6 +165,13 @@ export function AdminUsersTable() {
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={() => setEditTarget(user)}>
                     Edit user
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={resetDisabled}
+                    onSelect={() => setResetPwdTarget(user)}
+                    title={resetDisabledReason}
+                  >
+                    Reset password
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   {user.isActive ? (
@@ -170,7 +192,7 @@ export function AdminUsersTable() {
           },
         };
       }),
-    [setEditTarget, setDialog],
+    [currentUserId],
   );
 
   const handlePaginationChange = useCallback(
@@ -353,6 +375,14 @@ export function AdminUsersTable() {
 
       {/* Edit user dialog */}
       <EditUserDialog user={editTarget} onClose={() => setEditTarget(null)} />
+
+      {/* Reset password dialog */}
+      {resetPwdTarget && (
+        <ResetPasswordDialog
+          user={resetPwdTarget}
+          onClose={() => setResetPwdTarget(null)}
+        />
+      )}
     </>
   );
 }

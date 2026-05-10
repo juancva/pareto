@@ -75,8 +75,11 @@ beforeEach(() => {
   mockRequireAdminAction.mockResolvedValue(ADMIN_CTX);
   mockLogAudit.mockResolvedValue(undefined);
   mockLogError.mockResolvedValue(undefined);
-  // Default: target is a standard user.
-  mockProfileSelect.mockResolvedValue({ data: { app_role: "standard" }, error: null });
+  // Default: target is a standard user. Profile always returns { id, app_role }.
+  mockProfileSelect.mockResolvedValue({
+    data: { id: STANDARD_TARGET, app_role: "standard" },
+    error: null,
+  });
   mockGenerateLink.mockResolvedValue({
     data: { properties: { action_link: "https://example.test/recovery?token=abc" } },
     error: null,
@@ -94,10 +97,7 @@ describe("generateRecoveryLinkAction", () => {
     it("returns forbidden when caller is not admin (no audit, no Supabase call)", async () => {
       mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);
 
-      const res = await generateRecoveryLinkAction({
-        userId: STANDARD_TARGET,
-        email: "user@example.com",
-      });
+      const res = await generateRecoveryLinkAction({ email: "user@example.com" });
 
       expect(res).toEqual({ data: null, error: "forbidden" });
       expect(mockGenerateLink).not.toHaveBeenCalled();
@@ -107,44 +107,66 @@ describe("generateRecoveryLinkAction", () => {
 
   describe("admin-on-admin guard (P0 security)", () => {
     it("blocks an admin from generating a reset link for another admin", async () => {
-      mockProfileSelect.mockResolvedValue({ data: { app_role: "admin" }, error: null });
-
-      const res = await generateRecoveryLinkAction({
-        userId: ADMIN_TARGET,
-        email: "other-admin@example.com",
+      mockProfileSelect.mockResolvedValue({
+        data: { id: ADMIN_TARGET, app_role: "admin" },
+        error: null,
       });
+
+      const res = await generateRecoveryLinkAction({ email: "other-admin@example.com" });
 
       expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
       expect(mockGenerateLink).not.toHaveBeenCalled();
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
 
-    it("allows admin to reset their own password (self === target)", async () => {
-      // Even though target would be admin, self bypasses the guard.
-      mockProfileSelect.mockResolvedValue({ data: { app_role: "admin" }, error: null });
-
-      const res = await generateRecoveryLinkAction({
-        userId: ADMIN_ACTOR,
-        email: "self-admin@example.com",
+    it("allows admin to reset their own password (self === server-resolved target)", async () => {
+      // Profile lookup returns the actor's own id. Self-check happens against
+      // the resolved id, not against a client-supplied value.
+      mockProfileSelect.mockResolvedValue({
+        data: { id: ADMIN_ACTOR, app_role: "admin" },
+        error: null,
       });
 
+      const res = await generateRecoveryLinkAction({ email: "self-admin@example.com" });
+
       expect(res.error).toBeNull();
-      expect(mockProfileSelect).not.toHaveBeenCalled(); // self-shortcut skips the profiles query
       expect(mockGenerateLink).toHaveBeenCalledOnce();
+    });
+
+    it("fails closed when target profile is missing (auth user with no profile row)", async () => {
+      // SEC-P0: previously the guard returned ok:true here, letting an attacker
+      // pass any unknown email through. Now it must reject.
+      mockProfileSelect.mockResolvedValue({ data: null, error: null });
+
+      const res = await generateRecoveryLinkAction({ email: "phantom@example.com" });
+
+      expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
+      expect(mockGenerateLink).not.toHaveBeenCalled();
+    });
+
+    it("fails closed on a profile-lookup DB error (no silent privilege grant)", async () => {
+      mockProfileSelect.mockResolvedValue({
+        data: null,
+        error: { message: "connection_refused" },
+      });
+
+      const res = await generateRecoveryLinkAction({ email: "user@example.com" });
+
+      expect(res).toEqual({ data: null, error: "internal_error" });
+      expect(mockGenerateLink).not.toHaveBeenCalled();
     });
   });
 
   describe("happy path", () => {
-    it("returns the action link and writes the audit row", async () => {
-      const res = await generateRecoveryLinkAction({
-        userId: STANDARD_TARGET,
-        email: "user@example.com",
-      });
+    it("returns the action link and writes the audit row with the server-resolved entityId", async () => {
+      const res = await generateRecoveryLinkAction({ email: "user@example.com" });
 
       expect(res).toEqual({
         data: { actionLink: "https://example.test/recovery?token=abc" },
         error: null,
       });
+      // entityId comes from the profile lookup, NOT from any client-supplied
+      // field. The client cannot influence the audit subject.
       expect(mockLogAudit).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: ADMIN_ACTOR,
@@ -157,11 +179,8 @@ describe("generateRecoveryLinkAction", () => {
   });
 
   describe("input validation", () => {
-    it("rejects non-uuid userId without contacting Supabase", async () => {
-      const res = await generateRecoveryLinkAction({
-        userId: "not-a-uuid",
-        email: "user@example.com",
-      });
+    it("rejects malformed email without contacting Supabase", async () => {
+      const res = await generateRecoveryLinkAction({ email: "not-an-email" });
 
       expect(res).toEqual({ data: null, error: "invalid_input" });
       expect(mockRequireAdminAction).not.toHaveBeenCalled();
@@ -201,6 +220,12 @@ describe("changeUserEmailAction", () => {
     });
 
     it("allows admin to change their own email", async () => {
+      // Self-check runs against the server-resolved profile row.
+      mockProfileSelect.mockResolvedValue({
+        data: { id: ADMIN_ACTOR, app_role: "admin" },
+        error: null,
+      });
+
       const res = await changeUserEmailAction({
         userId: ADMIN_ACTOR,
         newEmail: "self-new@example.com",
@@ -210,6 +235,18 @@ describe("changeUserEmailAction", () => {
       expect(mockUpdateUserById).toHaveBeenCalledWith(ADMIN_ACTOR, {
         email: "self-new@example.com",
       });
+    });
+
+    it("fails closed when target profile is missing", async () => {
+      mockProfileSelect.mockResolvedValue({ data: null, error: null });
+
+      const res = await changeUserEmailAction({
+        userId: STANDARD_TARGET,
+        newEmail: "new@example.com",
+      });
+
+      expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
+      expect(mockUpdateUserById).not.toHaveBeenCalled();
     });
   });
 
