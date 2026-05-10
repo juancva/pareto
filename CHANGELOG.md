@@ -10,6 +10,18 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added (2026-05-10, theme persistence)
+
+- **`profiles.theme_preference` column** (`text NOT NULL DEFAULT 'light' CHECK IN (light, dark, system)`). Stores the user's UI theme choice as the server-of-record so it survives logout, follows the user across devices, and hydrates correctly on first login from a new browser. Migration `20260510193122_add_theme_preference_to_profiles.sql`.
+- **`get_my_profile()` returns `theme_preference`** and **`update_my_profile(...)` accepts `p_theme_preference`** (validates value IN `light | dark | system`, defense-in-depth REVOKE from PUBLIC/anon re-applied per ADR-0072). Migration `20260510193143_extend_profile_rpcs_theme.sql`.
+- **`ThemeSync` component** (`apps/web/components/theme-sync.tsx`): mounted under `(app)` layout; reads `useProfile()` once per mount and calls `setTheme(profile.themePreference)` to override the localStorage value `next-themes` loaded. Anon users keep the default + localStorage path unchanged.
+- **`AppearanceSettings` persists on change**: `onValueChange` now calls `updateProfile.mutate({ themePreference })`. Theme is applied client-side first (`setTheme`) so the UI never waits on the round-trip. Confirmation via `sonner`: `toast.success("Theme updated")` on persist; `toast.error("Couldn't save theme preference")` with a description on failure (cross-device sync won't apply, local theme still active). Errors are also logged via `logError` for observability.
+- **`useUpdateProfile` accepts `themePreference`** in `packages/hooks/src/use-profile.ts`. `Profile` DTO now exposes `themePreference: ThemePreference`. New `ThemePreference` union type in `@pareto/types/auth`.
+
+### Changed (2026-05-10, default theme)
+
+- **Root `<ThemeProvider>` `defaultTheme` changed from `system` to `light`.** New users (anon + first login) now arrive in light mode by default. `system` remains a user-selectable option in `/portal/account?tab=appearance`. Rationale: the template targets apps where a deliberate light entry point reads more product-y than respecting OS dark mode (which surprises users on auto-switch).
+
 ### Added (2026-05-09)
 
 - **Admin General Settings tab** (`/admin/settings?tab=general`): `app_name` CRUD via `upsert_app_setting` RPC. Value propagates to root `<title>`, sidebar header (`AppSidebar`), and marketing navbar/footer (`Navbar2`, `Footer7`) via the cached `getPublicAppSettings()` server fetch. `AppSettingsRealtimeListener` (new side-effect component in `components/realtime/`) subscribes to the `app-settings-updates` broadcast channel in the root layout and calls `router.refresh()` so all server-rendered consumers update live across open tabs. Previously, the General tab had been removed per ADR-0083; this re-adds it with a focused, real scope.
