@@ -1,10 +1,11 @@
 /**
  * Unit tests for lib/hooks/use-admin-users.ts
- * P1 — admin mutations call logAdminAction server action on success, which is the audit trail.
+ * P1 — admin mutations behaviour and audit trail contract.
  *
  * useAdminUsers: calls get_admin_users RPC with filter params, maps snake_case to camelCase.
  * useUpdateUserRole: calls update_user_app_role RPC and fires logAdminAction with before/after data.
- * useDeactivateUser / useReactivateUser: call respective RPCs and fire logAdminAction.
+ * useDeactivateUser / useReactivateUser: call respective RPCs; audit log is written atomically
+ *   inside each RPC transaction — logAdminAction is NOT called from the client for these two.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -271,7 +272,7 @@ describe("useDeactivateUser", () => {
     expect(mockRpc).toHaveBeenCalledWith("deactivate_user", { p_user_id: "user-444" });
   });
 
-  it("fires logAdminAction on success", async () => {
+  it("does not call logAdminAction on success (audit is atomic inside the RPC)", async () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
     const { Wrapper } = makeWrapper();
 
@@ -279,9 +280,7 @@ describe("useDeactivateUser", () => {
     result.current.mutate("user-444");
 
     await waitFor(() => result.current.isSuccess);
-    expect(mockLogAdminAction).toHaveBeenCalledWith(
-      expect.objectContaining({ entityId: "user-444" }),
-    );
+    expect(mockLogAdminAction).not.toHaveBeenCalled();
   });
 
   it("throws toAppError when RPC returns an error", async () => {
@@ -313,7 +312,7 @@ describe("useReactivateUser", () => {
     expect(mockRpc).toHaveBeenCalledWith("reactivate_user", { p_user_id: "user-666" });
   });
 
-  it("fires logAdminAction on success", async () => {
+  it("does not call logAdminAction on success (audit is atomic inside the RPC)", async () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
     const { Wrapper } = makeWrapper();
 
@@ -321,9 +320,7 @@ describe("useReactivateUser", () => {
     result.current.mutate("user-666");
 
     await waitFor(() => result.current.isSuccess);
-    expect(mockLogAdminAction).toHaveBeenCalledWith(
-      expect.objectContaining({ entityId: "user-666" }),
-    );
+    expect(mockLogAdminAction).not.toHaveBeenCalled();
   });
 
   it("throws toAppError when RPC returns an error", async () => {

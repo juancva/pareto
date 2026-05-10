@@ -60,13 +60,9 @@ function useDeactivateUser() {
       });
       if (error) throw toAppError(error);
     },
-    onSuccess: (_data, userId) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.users() });
-      void logAdminAction({
-        action: AUDIT_ACTIONS.USER_DEACTIVATED,
-        entityType: ENTITY_TYPES.USER,
-        entityId: userId,
-      });
+      // Audit log is written atomically inside the deactivate_user RPC transaction.
     },
     onError: (err) => reportError(err),
   });
@@ -83,13 +79,9 @@ function useReactivateUser() {
       });
       if (error) throw toAppError(error);
     },
-    onSuccess: (_data, userId) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.users() });
-      void logAdminAction({
-        action: AUDIT_ACTIONS.USER_REACTIVATED,
-        entityType: ENTITY_TYPES.USER,
-        entityId: userId,
-      });
+      // Audit log is written atomically inside the reactivate_user RPC transaction.
     },
     onError: (err) => reportError(err),
   });
