@@ -5,8 +5,7 @@ import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
 import { adminKeys } from "@pareto/hooks";
 import { reportError } from "@/lib/observability";
-import { logAdminAction, changeUserEmailAction } from "@/lib/admin/server-actions";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
+import { changeUserEmailAction } from "@/lib/admin/server-actions";
 
 // Re-export for dialog convenience — consumers only need one import path.
 export { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
@@ -25,6 +24,11 @@ interface UpdateProfileInput {
   clearAvatar?: boolean;
 }
 
+/**
+ * Admin updates another user's profile via `admin_update_user_profile` RPC.
+ * Audit logging is server-side (inside the RPC, atomic with the UPDATE) so
+ * it cannot be bypassed by closing the tab between the response and onSuccess.
+ */
 export function useAdminUpdateProfile() {
   const queryClient = useQueryClient();
 
@@ -41,17 +45,8 @@ export function useAdminUpdateProfile() {
       if (error) throw toAppError(error);
       return data;
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.users() });
-      void logAdminAction({
-        action: AUDIT_ACTIONS.PROFILE_UPDATED,
-        entityType: ENTITY_TYPES.USER,
-        entityId: variables.userId,
-        afterData: {
-          first_name: variables.firstName,
-          last_name: variables.lastName,
-        },
-      });
     },
     onError: (err) => reportError(err),
   });

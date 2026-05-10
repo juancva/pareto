@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,21 +47,29 @@ interface EditUserDialogProps {
 
 /**
  * Admin modal for editing a user's profile, role, and email.
- * Serial mutation order on submit: profile -> role -> email.
+ *
+ * On submit, the three independent mutations (profile, role, email) run in
+ * parallel via Promise.all. They write to different columns/rows and do not
+ * depend on each other's results. Failure semantics use Promise.allSettled
+ * under the hood (we Promise.all then inspect): a partial failure rolls up
+ * into submitError without rolling back successful writes (no cross-layer
+ * transaction is available).
  */
 export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [appRole, setAppRole] = useState<"admin" | "standard">("standard");
-  // Display URL for avatar (signed URL after upload, or null for removed/no avatar)
+  /** Display URL for avatar (signed URL after upload, or null for removed/no avatar). */
   const [avatarDisplayUrl, setAvatarDisplayUrl] = useState<string | null>(null);
-  // Whether avatar was changed: null=removed, string=new signed URL, undefined=unchanged
-  const [avatarChanged, setAvatarChanged] = useState<boolean>(false);
-  // Track whether the avatar was cleared (null) vs. uploaded (truthy)
+  /** True when the avatar was touched this session (upload or remove). */
+  const [avatarChanged, setAvatarChanged] = useState(false);
+  /** True when the avatar was removed (null). False when uploaded or unchanged. */
   const [avatarCleared, setAvatarCleared] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"firstName" | "lastName" | "email" | "appRole", string>>>({});
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<"firstName" | "lastName" | "email" | "appRole", string>>
+  >({});
   const [showEmailConfirm, setShowEmailConfirm] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -70,18 +79,18 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
 
   const isPending = updateProfile.isPending || updateEmail.isPending || updateRole.isPending;
 
-  // Sync form to user when dialog opens
+  // Sync form to user when dialog opens or target changes.
   useEffect(() => {
+    setAvatarChanged(false);
+    setAvatarCleared(false);
+    setFieldErrors({});
+    setSubmitError(null);
     if (user) {
       setFirstName(user.firstName ?? "");
       setLastName(user.lastName ?? "");
       setEmail(user.email);
       setAppRole(user.appRole);
       setAvatarDisplayUrl(user.avatarUrl);
-      setAvatarChanged(false);
-      setAvatarCleared(false);
-      setFieldErrors({});
-      setSubmitError(null);
     }
   }, [user]);
 
@@ -118,7 +127,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     );
   };
 
-  const executeSubmit = async (includeEmail: boolean) => {
+  const executeSubmit = async ({ includeEmail }: { includeEmail: boolean }) => {
     setSubmitError(null);
 
     const profileChanged =
@@ -128,33 +137,43 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     const roleChanged = appRole !== user.appRole;
     const emailChanged = includeEmail && email !== user.email;
 
-    try {
-      if (profileChanged) {
-        await updateProfile.mutateAsync({
+    // Run the three mutations in parallel. They are independent (different
+    // RPCs/Server Actions, different tables/columns). Promise.allSettled lets
+    // us roll partial failures into submitError without aborting the others.
+    const tasks: Array<Promise<unknown>> = [];
+    if (profileChanged) {
+      tasks.push(
+        updateProfile.mutateAsync({
           userId: user.id,
           firstName,
           lastName,
-          avatarUrl: avatarCleared ? undefined : avatarChanged ? `${user.id}/avatar.webp` : undefined,
+          avatarUrl: avatarChanged && !avatarCleared ? `${user.id}/avatar.webp` : undefined,
           clearAvatar: avatarCleared,
-        });
-        toast.success("Profile updated.");
-      }
-
-      if (roleChanged) {
-        await updateRole.mutateAsync({ userId: user.id, newRole: appRole });
-        toast.success(`Role changed to ${appRole}.`);
-      }
-
-      if (emailChanged) {
-        await updateEmail.mutateAsync({ userId: user.id, newEmail: email });
-        toast.success("Email change initiated. User will receive a confirmation email.");
-      }
-
-      onClose();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
-      setSubmitError(message);
+        }),
+      );
     }
+    if (roleChanged) {
+      tasks.push(updateRole.mutateAsync({ userId: user.id, newRole: appRole }));
+    }
+    if (emailChanged) {
+      tasks.push(updateEmail.mutateAsync({ userId: user.id, newEmail: email }));
+    }
+
+    const results = await Promise.allSettled(tasks);
+    const failures = results.filter(
+      (r): r is PromiseRejectedResult => r.status === "rejected",
+    );
+
+    if (failures.length === 0) {
+      toast.success("Changes saved.");
+      onClose();
+      return;
+    }
+
+    const message = failures
+      .map((f) => (f.reason instanceof Error ? f.reason.message : String(f.reason)))
+      .join(" / ");
+    setSubmitError(message || "Something went wrong. Please try again.");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -173,17 +192,17 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
       return;
     }
 
-    await executeSubmit(false);
+    await executeSubmit({ includeEmail: false });
   };
 
   const handleEmailConfirm = async () => {
+    await executeSubmit({ includeEmail: true });
     setShowEmailConfirm(false);
-    await executeSubmit(true);
   };
 
   const handleEmailSkip = async () => {
     setShowEmailConfirm(false);
-    await executeSubmit(false);
+    await executeSubmit({ includeEmail: false });
   };
 
   return (
@@ -200,6 +219,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
             <DialogDescription>{user.email}</DialogDescription>
           </DialogHeader>
 
+          {/* gap-4 is correct in dialog context (gap-6 is for full-page forms) */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <AvatarUploader
               userId={user.id}
@@ -219,13 +239,17 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 autoComplete="off"
-                aria-describedby={fieldErrors.firstName ? "edit-first-name-error" : undefined}
+                aria-invalid={!!fieldErrors.firstName}
+                aria-describedby="edit-first-name-error"
               />
-              {fieldErrors.firstName && (
-                <p id="edit-first-name-error" role="alert" className="text-destructive text-sm">
-                  {fieldErrors.firstName}
-                </p>
-              )}
+              <p
+                id="edit-first-name-error"
+                role="alert"
+                aria-live="assertive"
+                className="text-destructive min-h-5 text-sm"
+              >
+                {fieldErrors.firstName ?? ""}
+              </p>
             </div>
 
             <div className="grid gap-2">
@@ -236,13 +260,17 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 autoComplete="off"
-                aria-describedby={fieldErrors.lastName ? "edit-last-name-error" : undefined}
+                aria-invalid={!!fieldErrors.lastName}
+                aria-describedby="edit-last-name-error"
               />
-              {fieldErrors.lastName && (
-                <p id="edit-last-name-error" role="alert" className="text-destructive text-sm">
-                  {fieldErrors.lastName}
-                </p>
-              )}
+              <p
+                id="edit-last-name-error"
+                role="alert"
+                aria-live="assertive"
+                className="text-destructive min-h-5 text-sm"
+              >
+                {fieldErrors.lastName ?? ""}
+              </p>
             </div>
 
             <div className="grid gap-2">
@@ -251,7 +279,11 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 value={appRole}
                 onValueChange={(v) => setAppRole(v as "admin" | "standard")}
               >
-                <SelectTrigger id="edit-role" aria-describedby={fieldErrors.appRole ? "edit-role-error" : undefined}>
+                <SelectTrigger
+                  id="edit-role"
+                  aria-invalid={!!fieldErrors.appRole}
+                  aria-describedby="edit-role-error"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -259,11 +291,14 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                   <SelectItem value="standard">Standard</SelectItem>
                 </SelectContent>
               </Select>
-              {fieldErrors.appRole && (
-                <p id="edit-role-error" role="alert" className="text-destructive text-sm">
-                  {fieldErrors.appRole}
-                </p>
-              )}
+              <p
+                id="edit-role-error"
+                role="alert"
+                aria-live="assertive"
+                className="text-destructive min-h-5 text-sm"
+              >
+                {fieldErrors.appRole ?? ""}
+              </p>
             </div>
 
             <div className="grid gap-2">
@@ -274,23 +309,34 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="off"
-                aria-describedby={fieldErrors.email ? "edit-email-error" : "edit-email-hint"}
+                aria-invalid={!!fieldErrors.email}
+                aria-describedby="edit-email-hint edit-email-error"
               />
               <p id="edit-email-hint" className="text-muted-foreground text-xs">
-                Changes take effect immediately after user confirms.
+                Changes take effect immediately. The user is not notified.
               </p>
-              {fieldErrors.email && (
-                <p id="edit-email-error" role="alert" className="text-destructive text-sm">
-                  {fieldErrors.email}
-                </p>
-              )}
+              <p
+                id="edit-email-error"
+                role="alert"
+                aria-live="assertive"
+                className="text-destructive min-h-5 text-sm"
+              >
+                {fieldErrors.email ?? ""}
+              </p>
             </div>
 
-            {submitError && (
-              <p role="alert" className="text-destructive text-sm">
-                {submitError}
-              </p>
-            )}
+            <div
+              role="alert"
+              aria-live="assertive"
+              aria-atomic="true"
+              className={
+                submitError
+                  ? "border-destructive/30 bg-destructive/5 rounded-md border px-3 py-2"
+                  : "min-h-0"
+              }
+            >
+              {submitError && <p className="text-destructive text-sm">{submitError}</p>}
+            </div>
 
             <DialogFooter>
               <Button
@@ -302,29 +348,49 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 Cancel
               </Button>
               <Button type="submit" disabled={isPending || isUploading}>
-                {isPending ? "Saving..." : "Save changes"}
+                {isPending ? (
+                  <>
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save changes"
+                )}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Email change confirmation */}
-      <AlertDialog open={showEmailConfirm} onOpenChange={setShowEmailConfirm}>
+      {/* Email change confirmation. Pending guard prevents double-submit and
+          stops ESC from closing while mutations are in-flight. */}
+      <AlertDialog
+        open={showEmailConfirm}
+        onOpenChange={(open) => {
+          if (!open && !isPending) setShowEmailConfirm(false);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Change email address?</AlertDialogTitle>
             <AlertDialogDescription>
-              Change email from <strong>{user.email}</strong> to <strong>{email}</strong>? The user
-              will receive a confirmation email. This takes effect immediately after confirmation.
+              Change email from <strong>{user.email}</strong> to <strong>{email}</strong>?
+              This takes effect immediately. The user is not notified.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleEmailSkip}>
+            <AlertDialogCancel onClick={handleEmailSkip} disabled={isPending}>
               Skip email change
             </AlertDialogCancel>
-            <AlertDialogAction onClick={handleEmailConfirm}>
-              Yes, change email
+            <AlertDialogAction onClick={handleEmailConfirm} disabled={isPending}>
+              {isPending ? (
+                <>
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                "Yes, change email"
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -115,8 +115,10 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
     switch (dialog.type) {
       case "deactivate":
         deactivate.mutate(dialog.user.id, {
-          onSuccess: () => {
-            toast.success("User deactivated");
+          onSuccess: (data) => {
+            toast.success(
+              data?.status === "no_change" ? "User was already deactivated" : "User deactivated",
+            );
             setDialog(null);
           },
           onError: () => toast.error("Something went wrong. Please try again."),
@@ -124,8 +126,10 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
         break;
       case "reactivate":
         reactivate.mutate(dialog.user.id, {
-          onSuccess: () => {
-            toast.success("User reactivated");
+          onSuccess: (data) => {
+            toast.success(
+              data?.status === "no_change" ? "User was already active" : "User reactivated",
+            );
             setDialog(null);
           },
           onError: () => toast.error("Something went wrong. Please try again."),
@@ -249,8 +253,8 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
   /* Dialog description text */
   const dialogTitle = dialog
     ? dialog.type === "deactivate"
-      ? "Deactivate User"
-      : "Reactivate User"
+      ? "Deactivate user"
+      : "Reactivate user"
     : "";
 
   const dialogDescription = dialog

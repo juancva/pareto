@@ -21,7 +21,7 @@ const ADMIN_AUDIT_ACTIONS = [
   AUDIT_ACTIONS.SETTING_UPDATED,
   AUDIT_ACTIONS.USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN,
   AUDIT_ACTIONS.USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN,
-  AUDIT_ACTIONS.USER_EMAIL_CHANGE_EMAIL_SENT_BY_ADMIN,
+  AUDIT_ACTIONS.USER_EMAIL_CHANGED_BY_ADMIN,
 ] as const;
 
 const ADMIN_ENTITY_TYPES = [
@@ -226,14 +226,14 @@ const changeEmailInputSchema = z.object({
 });
 
 /**
- * Changes a user's email. Admin-initiated.
+ * Changes a user's email. Admin-initiated. With `double_confirm_changes = false`
+ * (current project state) the change is INSTANT and NO email is sent to either
+ * address. The audit row captures both old and new email so the takeover is
+ * forensically reconstructible.
  *
- * Behavior depends on Supabase auth settings:
- * - `double_confirm_changes = false` (current project state): change is
- *   instant; no confirmation email is sent.
- * - `double_confirm_changes = true`: Supabase sends confirmation requests
- *   to both old and new email. No code changes needed; the dialog copy
- *   should be adjusted in that case.
+ * Toggling `double_confirm_changes = true` in supabase/config.toml switches
+ * Supabase to send confirmation requests to both addresses; the dialog copy
+ * would need to be updated to match that flow.
  */
 export async function changeUserEmailAction(
   input: unknown,
@@ -251,6 +251,20 @@ export async function changeUserEmailAction(
 
   try {
     const supabase = createServiceClient();
+
+    // Capture old email BEFORE the update so the audit row carries both
+    // sides of the change (forensic requirement for an account-takeover-class
+    // primitive). Fail-closed if the lookup fails or returns no user.
+    const { data: existing, error: lookupError } =
+      await supabase.auth.admin.getUserById(guard.targetUserId);
+    if (lookupError || !existing?.user) {
+      void logError("changeUserEmailAction", lookupError?.message ?? "user_not_found", {
+        code: lookupError?.code,
+      });
+      return { data: null, error: "internal_error" };
+    }
+    const oldEmail = existing.user.email ?? null;
+
     const { error } = await supabase.auth.admin.updateUserById(guard.targetUserId, {
       email: parsed.data.newEmail,
     });
@@ -261,10 +275,11 @@ export async function changeUserEmailAction(
 
     await logAudit({
       userId: ctx.user.id,
-      action: AUDIT_ACTIONS.USER_EMAIL_CHANGE_EMAIL_SENT_BY_ADMIN,
+      action: AUDIT_ACTIONS.USER_EMAIL_CHANGED_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
       entityId: guard.targetUserId,
-      afterData: { new_email: parsed.data.newEmail },
+      beforeData: { email: oldEmail },
+      afterData: { email: parsed.data.newEmail },
     });
 
     return { data: { ok: true }, error: null };

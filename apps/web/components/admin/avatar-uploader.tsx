@@ -96,7 +96,7 @@ export function AvatarUploader({
             variant="outline"
             size="sm"
             disabled={isUploading}
-            className="min-w-[120px]"
+            className="min-h-11 min-w-32"
             onClick={() => fileInputRef.current?.click()}
           >
             {isUploading ? (
@@ -108,8 +108,15 @@ export function AvatarUploader({
               "Upload photo"
             )}
           </Button>
-          {currentAvatarUrl && !isUploading && (
-            <Button type="button" variant="ghost" size="sm" onClick={handleRemove}>
+          {currentAvatarUrl && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-11"
+              disabled={isUploading}
+              onClick={handleRemove}
+            >
               Remove
             </Button>
           )}
@@ -118,7 +125,7 @@ export function AvatarUploader({
           ref={fileInputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif"
-          aria-label="Upload profile photo"
+          aria-hidden="true"
           className="sr-only"
           tabIndex={-1}
           onChange={handleUpload}

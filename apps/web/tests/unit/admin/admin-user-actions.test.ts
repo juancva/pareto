@@ -14,6 +14,7 @@ const {
   mockLogError,
   mockGenerateLink,
   mockUpdateUserById,
+  mockGetUserById,
   mockProfileSelect,
 } = vi.hoisted(() => ({
   mockRequireAdminAction: vi.fn(),
@@ -21,6 +22,7 @@ const {
   mockLogError: vi.fn(),
   mockGenerateLink: vi.fn(),
   mockUpdateUserById: vi.fn(),
+  mockGetUserById: vi.fn(),
   mockProfileSelect: vi.fn(),
 }));
 
@@ -43,6 +45,7 @@ vi.mock("@/lib/supabase/service", () => ({
       admin: {
         generateLink: mockGenerateLink,
         updateUserById: mockUpdateUserById,
+        getUserById: mockGetUserById,
       },
     },
     from: () => ({
@@ -85,6 +88,10 @@ beforeEach(() => {
     error: null,
   });
   mockUpdateUserById.mockResolvedValue({ data: { user: { id: STANDARD_TARGET } }, error: null });
+  mockGetUserById.mockResolvedValue({
+    data: { user: { id: STANDARD_TARGET, email: "old@example.com" } },
+    error: null,
+  });
 });
 
 import {
@@ -264,10 +271,11 @@ describe("changeUserEmailAction", () => {
       expect(mockLogAudit).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: ADMIN_ACTOR,
-          action: "user.email_change_email_sent_by_admin",
+          action: "user.email_changed_by_admin",
           entityType: "user",
           entityId: STANDARD_TARGET,
-          afterData: { new_email: "new@example.com" },
+          beforeData: { email: "old@example.com" },
+          afterData: { email: "new@example.com" },
         }),
       );
     });
