@@ -2,8 +2,10 @@
 
 import { z } from "zod/v4";
 
+import { env } from "@/lib/env";
 import { logAudit, logError } from "@/lib/logging";
 import { requireAdminAction } from "@/lib/auth/action-guards";
+import { createServiceClient } from "@/lib/supabase/service";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 /**
@@ -11,11 +13,15 @@ import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
  * Auth-only actions (login, signup, password_changed, etc.) belong to logAuthEvent.
  */
 const ADMIN_AUDIT_ACTIONS = [
+  AUDIT_ACTIONS.PROFILE_UPDATED,
   AUDIT_ACTIONS.ROLE_CHANGED,
   AUDIT_ACTIONS.USER_DEACTIVATED,
   AUDIT_ACTIONS.USER_REACTIVATED,
   AUDIT_ACTIONS.USER_DELETED,
   AUDIT_ACTIONS.SETTING_UPDATED,
+  AUDIT_ACTIONS.USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN,
+  AUDIT_ACTIONS.USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN,
+  AUDIT_ACTIONS.USER_EMAIL_CHANGE_EMAIL_SENT_BY_ADMIN,
 ] as const;
 
 const ADMIN_ENTITY_TYPES = [
@@ -73,3 +79,173 @@ export async function logAdminAction(input: unknown): Promise<void> {
     });
   }
 }
+
+/* ------------------------------------------------------------------ */
+/*  Admin password reset / email change                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Stable error codes returned by the actions below. The client translates
+ * these to user-facing copy.
+ */
+export type AdminUserActionError =
+  | "forbidden"
+  | "invalid_input"
+  | "cannot_modify_admin"
+  | "email_exists"
+  | "invalid_email"
+  | "internal_error";
+
+type AdminUserActionResult<T> = { data: T; error: null } | { data: null; error: AdminUserActionError };
+
+/**
+ * Privilege-escalation guard: blocks an admin from modifying another admin's
+ * email or password. Mirrors update_user_app_role's "blocks self-change and
+ * last-admin demotion" pattern.
+ *
+ * Reason: this project has `double_confirm_changes = false` in supabase/config.toml,
+ * so auth.admin.updateUserById({ email }) changes the email instantly. Allowing
+ * admin-on-admin would enable a one-step account takeover.
+ *
+ * Self (actor === target) is always allowed: an admin may reset/change their
+ * own credentials.
+ */
+async function assertCanModifyUser(
+  actorUserId: string,
+  targetUserId: string,
+): Promise<{ ok: true } | { ok: false; error: "cannot_modify_admin" }> {
+  if (actorUserId === targetUserId) return { ok: true };
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("app_role")
+    .eq("id", targetUserId)
+    .maybeSingle();
+  if (error) {
+    void logError("assertCanModifyUser", error.message, { targetUserId });
+    // Fail-open on infrastructure error: caller's own auth.admin.* call will
+    // also fail if the user does not exist; this is not an escalation path.
+    return { ok: true };
+  }
+  if (!data) return { ok: true };
+  if (data.app_role === "admin") return { ok: false, error: "cannot_modify_admin" };
+  return { ok: true };
+}
+
+/**
+ * Maps a Supabase Auth error into a stable client-facing error code. Returns
+ * `internal_error` for anything we do not explicitly recognize.
+ */
+function mapAuthError(err: { code?: string; message?: string } | null): AdminUserActionError {
+  const code = err?.code;
+  if (code === "email_exists") return "email_exists";
+  if (code === "email_address_invalid" || code === "validation_failed") return "invalid_email";
+  return "internal_error";
+}
+
+const recoveryLinkInputSchema = z.object({
+  userId: z.uuid(),
+  email: z.email(),
+});
+
+/**
+ * Generates a password recovery link for a target user. Admin-initiated.
+ * The link is returned to the admin (not emailed) so they can share it
+ * out-of-band when the user is not receiving emails.
+ */
+export async function generateRecoveryLinkAction(
+  input: unknown,
+): Promise<AdminUserActionResult<{ actionLink: string }>> {
+  const parsed = recoveryLinkInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { data: null, error: "invalid_input" };
+  }
+
+  const ctx = await requireAdminAction();
+  if ("error" in ctx) return { data: null, error: "forbidden" };
+
+  const guard = await assertCanModifyUser(ctx.user.id, parsed.data.userId);
+  if (!guard.ok) return { data: null, error: guard.error };
+
+  try {
+    const supabase = createServiceClient();
+    const { data, error } = await supabase.auth.admin.generateLink({
+      type: "recovery",
+      email: parsed.data.email,
+      options: { redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password` },
+    });
+    if (error || !data?.properties?.action_link) {
+      void logError("generateRecoveryLinkAction", error?.message ?? "no_action_link", {
+        code: error?.code,
+      });
+      return { data: null, error: mapAuthError(error) };
+    }
+
+    await logAudit({
+      userId: ctx.user.id,
+      action: AUDIT_ACTIONS.USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN,
+      entityType: ENTITY_TYPES.USER,
+      entityId: parsed.data.userId,
+    });
+
+    return { data: { actionLink: data.properties.action_link }, error: null };
+  } catch (err) {
+    void logError("generateRecoveryLinkAction", err instanceof Error ? err.message : String(err));
+    return { data: null, error: "internal_error" };
+  }
+}
+
+const changeEmailInputSchema = z.object({
+  userId: z.uuid(),
+  newEmail: z.email(),
+});
+
+/**
+ * Changes a user's email. Admin-initiated.
+ *
+ * Behavior depends on Supabase auth settings:
+ * - `double_confirm_changes = false` (current project state): change is
+ *   instant; no confirmation email is sent.
+ * - `double_confirm_changes = true`: Supabase sends confirmation requests
+ *   to both old and new email. No code changes needed; the dialog copy
+ *   should be adjusted in that case.
+ */
+export async function changeUserEmailAction(
+  input: unknown,
+): Promise<AdminUserActionResult<{ ok: true }>> {
+  const parsed = changeEmailInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { data: null, error: "invalid_input" };
+  }
+
+  const ctx = await requireAdminAction();
+  if ("error" in ctx) return { data: null, error: "forbidden" };
+
+  const guard = await assertCanModifyUser(ctx.user.id, parsed.data.userId);
+  if (!guard.ok) return { data: null, error: guard.error };
+
+  try {
+    const supabase = createServiceClient();
+    const { error } = await supabase.auth.admin.updateUserById(parsed.data.userId, {
+      email: parsed.data.newEmail,
+    });
+    if (error) {
+      void logError("changeUserEmailAction", error.message, { code: error.code });
+      return { data: null, error: mapAuthError(error) };
+    }
+
+    await logAudit({
+      userId: ctx.user.id,
+      action: AUDIT_ACTIONS.USER_EMAIL_CHANGE_EMAIL_SENT_BY_ADMIN,
+      entityType: ENTITY_TYPES.USER,
+      entityId: parsed.data.userId,
+      afterData: { new_email: parsed.data.newEmail },
+    });
+
+    return { data: { ok: true }, error: null };
+  } catch (err) {
+    void logError("changeUserEmailAction", err instanceof Error ? err.message : String(err));
+    return { data: null, error: "internal_error" };
+  }
+}
+

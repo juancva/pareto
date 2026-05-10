@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
+import { env } from "@/lib/env";
 import { reportError } from "@/lib/observability";
 import { adminKeys } from "@pareto/hooks";
 import { logAdminAction } from "@/lib/admin/server-actions";
@@ -95,4 +96,30 @@ function useReactivateUser() {
   });
 }
 
-export { useUpdateUserRole, useDeactivateUser, useReactivateUser };
+function useResetUserPassword() {
+  return useMutation({
+    mutationFn: async ({ userId, email }: { userId: string; email: string }) => {
+      const supabase = createClient();
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
+      });
+      if (error) throw error;
+      return { userId, email };
+    },
+    onSuccess: ({ userId }) => {
+      void logAdminAction({
+        action: AUDIT_ACTIONS.USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN,
+        entityType: ENTITY_TYPES.USER,
+        entityId: userId,
+      });
+    },
+    onError: (err) => reportError(err),
+  });
+}
+
+export {
+  useUpdateUserRole,
+  useDeactivateUser,
+  useReactivateUser,
+  useResetUserPassword,
+};

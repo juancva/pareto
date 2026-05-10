@@ -23,6 +23,17 @@ vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
 }));
 
+vi.mock("@/lib/env", () => ({
+  env: { NEXT_PUBLIC_SITE_URL: "https://example.test" },
+}));
+
+vi.mock("@/lib/supabase/service", () => ({
+  createServiceClient: () => ({
+    auth: { admin: { generateLink: vi.fn(), updateUserById: vi.fn() } },
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: vi.fn() }) }) }),
+  }),
+}));
+
 const BASE_PARAMS = {
   action: "setting.updated" as const,
   entityType: "setting" as const,

@@ -37,11 +37,11 @@ import { SearchInput } from "@/components/data-table/search-input";
 import { columns as baseColumns } from "@/app/(app)/admin/users/columns";
 import {
   useAdminUsers,
-  useUpdateUserRole,
   useDeactivateUser,
   useReactivateUser,
   type AdminUser,
 } from "@/lib/hooks/use-admin-users";
+import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 
 /* ------------------------------------------------------------------ */
 /*  Sort column ID to RPC field mapping                                */
@@ -59,7 +59,6 @@ const SORT_COLUMN_MAP: Record<string, string> = {
 /* ------------------------------------------------------------------ */
 
 type DialogAction =
-  | { type: "changeRole"; user: AdminUser; newRole: "admin" | "standard" }
   | { type: "deactivate"; user: AdminUser }
   | { type: "reactivate"; user: AdminUser };
 
@@ -81,10 +80,14 @@ export function AdminUsersTable() {
     { history: "replace" },
   );
   const [dialog, setDialog] = useState<DialogAction | null>(null);
+  const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
 
   // Portal cleanup: close overlay on unmount to prevent removeChild crash.
   useEffect(() => {
-    return () => setDialog(null);
+    return () => {
+      setDialog(null);
+      setEditTarget(null);
+    };
   }, []);
 
   const { data, isLoading, isError, refetch } = useAdminUsers({
@@ -98,28 +101,15 @@ export function AdminUsersTable() {
   });
 
   const hasActiveFilters = !!(filters.search || filters.role || filters.status);
-  const updateRole = useUpdateUserRole();
   const deactivate = useDeactivateUser();
   const reactivate = useReactivateUser();
 
-  const isPending = updateRole.isPending || deactivate.isPending || reactivate.isPending;
+  const isPending = deactivate.isPending || reactivate.isPending;
 
   const handleConfirm = useCallback(() => {
     if (!dialog || isPending) return;
 
     switch (dialog.type) {
-      case "changeRole":
-        updateRole.mutate(
-          { userId: dialog.user.id, newRole: dialog.newRole },
-          {
-            onSuccess: () => {
-              toast.success(`Role updated to ${dialog.newRole}`);
-              setDialog(null);
-            },
-            onError: () => toast.error("Something went wrong. Please try again."),
-          },
-        );
-        break;
       case "deactivate":
         deactivate.mutate(dialog.user.id, {
           onSuccess: () => {
@@ -139,7 +129,7 @@ export function AdminUsersTable() {
         });
         break;
     }
-  }, [dialog, isPending, updateRole, deactivate, reactivate]);
+  }, [dialog, isPending, deactivate, reactivate]);
 
   /* Build columns with action cell (memoized to avoid column model rebuild on every render) */
   const columnsWithActions = useMemo<ColumnDef<AdminUser>[]>(
@@ -150,7 +140,6 @@ export function AdminUsersTable() {
           ...col,
           cell: ({ row }) => {
             const user = row.original;
-            const targetRole = user.appRole === "admin" ? "standard" : "admin";
             return (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -159,10 +148,8 @@ export function AdminUsersTable() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onSelect={() => setDialog({ type: "changeRole", user, newRole: targetRole })}
-                  >
-                    Change role to {targetRole}
+                  <DropdownMenuItem onSelect={() => setEditTarget(user)}>
+                    Edit user
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   {user.isActive ? (
@@ -183,7 +170,7 @@ export function AdminUsersTable() {
           },
         };
       }),
-    [setDialog],
+    [setEditTarget, setDialog],
   );
 
   const handlePaginationChange = useCallback(
@@ -239,19 +226,15 @@ export function AdminUsersTable() {
 
   /* Dialog description text */
   const dialogTitle = dialog
-    ? dialog.type === "changeRole"
-      ? "Change User Role"
-      : dialog.type === "deactivate"
-        ? "Deactivate User"
-        : "Reactivate User"
+    ? dialog.type === "deactivate"
+      ? "Deactivate User"
+      : "Reactivate User"
     : "";
 
   const dialogDescription = dialog
-    ? dialog.type === "changeRole"
-      ? `Change ${dialog.user.email} role to "${dialog.newRole}"?`
-      : dialog.type === "deactivate"
-        ? `Deactivate ${dialog.user.email}? They will lose access immediately.`
-        : `Reactivate ${dialog.user.email}? They will regain access.`
+    ? dialog.type === "deactivate"
+      ? `Deactivate ${dialog.user.email}? They will lose access immediately.`
+      : `Reactivate ${dialog.user.email}? They will regain access.`
     : "";
 
   if (isError) {
@@ -343,7 +326,7 @@ export function AdminUsersTable() {
         />
       </div>
 
-      {/* Confirmation dialog */}
+      {/* Deactivate / Reactivate confirmation dialog */}
       <AlertDialog
         open={dialog !== null}
         onOpenChange={(open) => {
@@ -367,6 +350,9 @@ export function AdminUsersTable() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Edit user dialog */}
+      <EditUserDialog user={editTarget} onClose={() => setEditTarget(null)} />
     </>
   );
 }

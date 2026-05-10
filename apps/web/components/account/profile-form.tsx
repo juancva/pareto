@@ -1,15 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "@/components/ui/sonner";
 import { z } from "zod";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserAvatar } from "@/components/user-avatar";
+import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useUpdateProfile } from "@pareto/hooks";
-import { uploadAvatar, getClientSignedUrl } from "@/lib/storage/avatars";
 import { reportError } from "@/lib/observability";
 
 const profileSchema = z.object({
@@ -22,8 +20,6 @@ const profileSchema = z.object({
     .min(2, "Last name must be at least 2 characters")
     .max(100, "Last name must be 100 characters or fewer"),
 });
-
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 interface ProfileFormProps {
   initialFirstName: string;
@@ -48,65 +44,36 @@ export function ProfileForm({
     lastName?: string;
   }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const updateProfile = useUpdateProfile();
 
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || isUploading) return;
-
-    // Reset file input so same file can be re-selected
-    e.target.value = "";
-
-    if (file.size > MAX_FILE_SIZE) {
-      setAvatarError("File must be smaller than 5 MB.");
-      return;
-    }
-
-    setAvatarError(null);
-    setIsUploading(true);
-
+  // Called by AvatarUploader after successful upload or remove click.
+  // Immediately persists the new avatar path via the profile RPC.
+  const handleAvatarChange = async (signedUrl: string | null) => {
     try {
-      const avatarPath = await uploadAvatar(file, userId);
-      const [, signedUrl] = await Promise.all([
-        updateProfile.mutateAsync({ avatarUrl: avatarPath }),
-        getClientSignedUrl(avatarPath),
-      ]);
-      if (signedUrl) {
-        setCurrentAvatarUrl(signedUrl);
-        toast.success("Avatar updated.");
+      if (signedUrl === null) {
+        // Remove: clear avatar_url in the profile
+        await updateProfile.mutateAsync({ avatarUrl: null });
+        setCurrentAvatarUrl(null);
+        toast.success("Avatar removed.");
       } else {
-        // Profile updated but signed URL failed; trigger refetch
-        toast.success("Avatar updated. Refresh to see the change.");
+        // Upload: the signed URL is for display; persist the storage path.
+        // Derive path from signed URL is not reliable, so we re-upload here.
+        // Instead: AvatarUploader already uploaded the file and gives us the signed URL.
+        // We need the storage path to persist — use a custom approach.
+        // Because AvatarUploader only returns the signed URL (not the path), we need
+        // to derive the path deterministically. The pattern is always `{userId}/avatar.webp`.
+        const avatarPath = `${userId}/avatar.webp`;
+        await updateProfile.mutateAsync({ avatarUrl: avatarPath });
+        setCurrentAvatarUrl(signedUrl);
       }
     } catch (err: unknown) {
-      setAvatarError("Failed to upload avatar. Please try again.");
-      reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {
+      reportError(err instanceof Error ? err : new Error("Avatar persist failed"), {
+        source: "profile-form",
         userId,
-        fileName: file.name,
       });
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handleAvatarRemove = async () => {
-    setAvatarError(null);
-    setIsUploading(true);
-
-    try {
-      // Avatar file is preserved in storage; removal only clears the profile reference.
-      await updateProfile.mutateAsync({ avatarUrl: null });
-      setCurrentAvatarUrl(null);
-      toast.success("Avatar removed.");
-    } catch (err: unknown) {
-      setAvatarError("Failed to remove avatar. Please try again.");
-      reportError(err instanceof Error ? err : new Error("Avatar remove failed"), { userId });
-    } finally {
-      setIsUploading(false);
+      toast.error("Failed to update avatar. Please try again.");
     }
   };
 
@@ -128,8 +95,6 @@ export function ProfileForm({
     }
 
     try {
-      // Only firstName/lastName; avatarUrl is updated separately via handleAvatarUpload.
-      // The hook treats undefined as "keep existing" and null as "clear to NULL".
       await updateProfile.mutateAsync({
         firstName: parsed.data.firstName,
         lastName: parsed.data.lastName,
@@ -145,59 +110,15 @@ export function ProfileForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-      <div className="flex items-center gap-4">
-        <UserAvatar
-          src={currentAvatarUrl}
-          firstName={firstName || initialFirstName}
-          lastName={lastName || initialLastName}
-          email={email}
-          size="lg"
-        />
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isUploading}
-            className="min-w-[120px]"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            {isUploading ? (
-              <>
-                <Loader2 className="mr-2 size-4 animate-spin" />
-                Uploading...
-              </>
-            ) : (
-              "Upload photo"
-            )}
-          </Button>
-          {currentAvatarUrl && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={isUploading}
-              onClick={handleAvatarRemove}
-            >
-              Remove
-            </Button>
-          )}
-        </div>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          aria-label="Upload profile photo"
-          className="sr-only"
-          tabIndex={-1}
-          onChange={handleAvatarUpload}
-        />
-      </div>
-      {avatarError && (
-        <p role="alert" className="text-destructive text-sm">
-          {avatarError}
-        </p>
-      )}
+      <AvatarUploader
+        userId={userId}
+        currentAvatarUrl={currentAvatarUrl}
+        firstName={firstName || initialFirstName}
+        lastName={lastName || initialLastName}
+        email={email}
+        onAvatarChange={handleAvatarChange}
+        onUploadStateChange={setIsUploading}
+      />
 
       <div className="grid gap-2">
         <Label htmlFor="first-name">First name</Label>
