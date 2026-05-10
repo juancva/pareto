@@ -3,17 +3,47 @@
 import * as React from "react";
 import { useTheme } from "next-themes";
 import { LaptopIcon, MoonIcon, SunIcon } from "lucide-react";
+import { toast } from "sonner";
+import { useUpdateProfile } from "@pareto/hooks";
+import { isThemePreference } from "@pareto/types/auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { logError } from "@/lib/logging";
 
 export function AppearanceSettings() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
+  const updateProfile = useUpdateProfile();
 
   React.useEffect(() => {
     setMounted(true);
   }, []);
+
+  const handleChange = (value: string) => {
+    if (!isThemePreference(value)) return;
+    setTheme(value);
+    updateProfile.mutate(
+      { themePreference: value },
+      {
+        onSuccess: () => {
+          toast.success("Theme updated");
+        },
+        onError: (error) => {
+          // Theme already applied client-side; DB persistence failed.
+          // Toast surfaces it because cross-device sync won't work for this change.
+          toast.error("Couldn't save theme preference", {
+            description: "Theme is applied on this device but won't sync to others.",
+          });
+          logError(
+            "appearance-settings.persist-theme",
+            error instanceof Error ? error.message : String(error),
+            { themePreference: value },
+          );
+        },
+      },
+    );
+  };
 
   if (!mounted) {
     return (
@@ -47,8 +77,8 @@ export function AppearanceSettings() {
       </CardHeader>
       <CardContent>
         <RadioGroup
-          defaultValue={theme}
-          onValueChange={(value) => setTheme(value)}
+          value={theme}
+          onValueChange={handleChange}
           className="grid max-w-md grid-cols-1 gap-4 sm:grid-cols-3"
         >
           <Label
