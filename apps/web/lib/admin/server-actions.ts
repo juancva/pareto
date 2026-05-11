@@ -197,6 +197,10 @@ export async function generateRecoveryLinkAction(
     const { data, error } = await supabase.auth.admin.generateLink({
       type: "recovery",
       email: parsed.data.email,
+      // Admin-initiated generateLink emits an OTP-style token whose return URL
+      // carries #access_token in the hash. /update-password is a client page
+      // and supabase-js picks up the hash via detectSessionInUrl. Routing
+      // through /callback would lose the hash (servers do not see fragments).
       options: { redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password` },
     });
     if (error || !data?.properties?.action_link) {
@@ -216,6 +220,70 @@ export async function generateRecoveryLinkAction(
     return { data: { actionLink: data.properties.action_link }, error: null };
   } catch (err) {
     void logError("generateRecoveryLinkAction", err instanceof Error ? err.message : String(err));
+    return { data: null, error: "internal_error" };
+  }
+}
+
+const sendResetEmailInputSchema = z.object({
+  email: z.email(),
+});
+
+/**
+ * Admin-initiated "send password reset email". The email is dispatched by
+ * Supabase via its template (same as the public /forgot-password flow), but
+ * the trigger is gated by the admin guard and the audit row is written
+ * server-side. Mirrors generateRecoveryLinkAction so both reset paths share
+ * the same guard and audit trail.
+ *
+ * Why a Server Action: doing this client-side leaves three gaps - (1) the
+ * admin-on-admin guard is unenforced, (2) the audit row is written from the
+ * browser (DevTools can forge entity_id), (3) the redirectTo lives in client
+ * code where it can drift from the canonical /callback?next=... route.
+ */
+export async function sendPasswordResetEmailAction(
+  input: unknown,
+): Promise<AdminUserActionResult<{ ok: true }>> {
+  const parsed = sendResetEmailInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { data: null, error: "invalid_input" };
+  }
+
+  const ctx = await requireAdminAction();
+  if ("error" in ctx) return { data: null, error: "forbidden" };
+
+  const guard = await assertCanModifyUser(ctx.user.id, { email: parsed.data.email });
+  if (!guard.ok) return { data: null, error: guard.error };
+
+  try {
+    const supabase = createServiceClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+      // Service-client (no PKCE) -> Supabase emits an OTP token whose redirect
+      // returns with #access_token in the URL hash. The /update-password page
+      // is a client component that picks up the hash via supabase-js
+      // detectSessionInUrl and fires PASSWORD_RECOVERY. Server callback route
+      // cannot help here (browsers do not send hash fragments to servers).
+      redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
+    });
+    if (error) {
+      void logError("sendPasswordResetEmailAction", error.message, {
+        code: error.code,
+      });
+      return { data: null, error: mapAuthError(error) };
+    }
+
+    await logAudit({
+      userId: ctx.user.id,
+      action: AUDIT_ACTIONS.USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN,
+      entityType: ENTITY_TYPES.USER,
+      entityId: guard.targetUserId,
+    });
+
+    return { data: { ok: true }, error: null };
+  } catch (err) {
+    void logError(
+      "sendPasswordResetEmailAction",
+      err instanceof Error ? err.message : String(err),
+    );
     return { data: null, error: "internal_error" };
   }
 }

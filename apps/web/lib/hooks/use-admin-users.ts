@@ -3,10 +3,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
-import { env } from "@/lib/env";
 import { reportError } from "@/lib/observability";
 import { adminKeys } from "@pareto/hooks";
-import { logAdminAction } from "@/lib/admin/server-actions";
+import { logAdminAction, sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 // Re-export query hook and types so existing web imports keep working.
@@ -107,21 +106,17 @@ function useReactivateUser() {
 
 function useResetUserPassword() {
   return useMutation({
-    mutationFn: async ({ userId, email }: { userId: string; email: string }) => {
-      const supabase = createClient();
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
-      });
-      if (error) throw error;
-      return { userId, email };
+    mutationFn: async ({ email }: { userId: string; email: string }) => {
+      const res = await sendPasswordResetEmailAction({ email });
+      if (res.error || !res.data) {
+        // Surface the stable error code so the dialog can render specific
+        // copy for cannot_modify_admin vs generic failures.
+        throw new Error(res.error ?? "internal_error");
+      }
+      return res.data;
     },
-    onSuccess: ({ userId }) => {
-      void logAdminAction({
-        action: AUDIT_ACTIONS.USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN,
-        entityType: ENTITY_TYPES.USER,
-        entityId: userId,
-      });
-    },
+    // No client-side audit log: the Server Action writes the audit row
+    // server-side so entity_id cannot be forged from DevTools.
     onError: (err) => reportError(err),
   });
 }

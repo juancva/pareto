@@ -16,6 +16,7 @@ const {
   mockUpdateUserById,
   mockGetUserById,
   mockProfileSelect,
+  mockResetPasswordForEmail,
 } = vi.hoisted(() => ({
   mockRequireAdminAction: vi.fn(),
   mockLogAudit: vi.fn(),
@@ -24,6 +25,7 @@ const {
   mockUpdateUserById: vi.fn(),
   mockGetUserById: vi.fn(),
   mockProfileSelect: vi.fn(),
+  mockResetPasswordForEmail: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/action-guards", () => ({
@@ -42,6 +44,7 @@ vi.mock("@/lib/env", () => ({
 vi.mock("@/lib/supabase/service", () => ({
   createServiceClient: () => ({
     auth: {
+      resetPasswordForEmail: mockResetPasswordForEmail,
       admin: {
         generateLink: mockGenerateLink,
         updateUserById: mockUpdateUserById,
@@ -92,11 +95,13 @@ beforeEach(() => {
     data: { user: { id: STANDARD_TARGET, email: "old@example.com" } },
     error: null,
   });
+  mockResetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
 });
 
 import {
   generateRecoveryLinkAction,
   changeUserEmailAction,
+  sendPasswordResetEmailAction,
 } from "@/lib/admin/server-actions";
 
 describe("generateRecoveryLinkAction", () => {
@@ -192,6 +197,90 @@ describe("generateRecoveryLinkAction", () => {
       expect(res).toEqual({ data: null, error: "invalid_input" });
       expect(mockRequireAdminAction).not.toHaveBeenCalled();
       expect(mockGenerateLink).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe("sendPasswordResetEmailAction", () => {
+  describe("admin guard", () => {
+    it("returns forbidden when caller is not admin (no email sent, no audit)", async () => {
+      mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);
+
+      const res = await sendPasswordResetEmailAction({ email: "user@example.com" });
+
+      expect(res).toEqual({ data: null, error: "forbidden" });
+      expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
+      expect(mockLogAudit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("admin-on-admin guard (P0 security)", () => {
+    it("blocks an admin from triggering a reset email for another admin", async () => {
+      mockProfileSelect.mockResolvedValue({
+        data: { id: ADMIN_TARGET, app_role: "admin" },
+        error: null,
+      });
+
+      const res = await sendPasswordResetEmailAction({ email: "other-admin@example.com" });
+
+      expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
+      expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
+      expect(mockLogAudit).not.toHaveBeenCalled();
+    });
+
+    it("fails closed when target profile is missing", async () => {
+      mockProfileSelect.mockResolvedValue({ data: null, error: null });
+
+      const res = await sendPasswordResetEmailAction({ email: "phantom@example.com" });
+
+      expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
+      expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("happy path", () => {
+    it("sends reset email and writes audit row with server-resolved entityId", async () => {
+      const res = await sendPasswordResetEmailAction({ email: "user@example.com" });
+
+      expect(res).toEqual({ data: { ok: true }, error: null });
+      // Service-client (no PKCE) emits OTP tokens whose redirect carries the
+      // session in the URL hash. /update-password is a client page that
+      // picks the hash up via supabase-js detectSessionInUrl.
+      expect(mockResetPasswordForEmail).toHaveBeenCalledWith("user@example.com", {
+        redirectTo: "https://example.test/update-password",
+      });
+      expect(mockLogAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: ADMIN_ACTOR,
+          action: "user.password_reset_email_sent_by_admin",
+          entityType: "user",
+          entityId: STANDARD_TARGET,
+        }),
+      );
+    });
+  });
+
+  describe("input validation", () => {
+    it("rejects malformed email without contacting Supabase", async () => {
+      const res = await sendPasswordResetEmailAction({ email: "not-an-email" });
+
+      expect(res).toEqual({ data: null, error: "invalid_input" });
+      expect(mockRequireAdminAction).not.toHaveBeenCalled();
+      expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("error mapping", () => {
+    it("maps an SDK error to internal_error and skips the audit row", async () => {
+      mockResetPasswordForEmail.mockResolvedValue({
+        data: null,
+        error: { message: "rate limit", code: "over_email_send_rate_limit" },
+      });
+
+      const res = await sendPasswordResetEmailAction({ email: "user@example.com" });
+
+      expect(res).toEqual({ data: null, error: "internal_error" });
+      expect(mockLogAudit).not.toHaveBeenCalled();
     });
   });
 });

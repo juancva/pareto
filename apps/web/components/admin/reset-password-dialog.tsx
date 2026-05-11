@@ -46,8 +46,13 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
           onClose();
         },
         onError: (err) => {
-          // Rate limit is the most common reason a reset can fail in prod.
           const message = err instanceof Error ? err.message : "";
+          if (message === "cannot_modify_admin") {
+            toast.error("You cannot reset another admin's password.");
+            onClose();
+            return;
+          }
+          // Rate limit is the most common reason a reset can fail in prod.
           if (/rate.?limit|too.?many/i.test(message)) {
             toast.error("Too many reset attempts. Please wait a minute and try again.");
           } else {
