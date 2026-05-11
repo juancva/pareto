@@ -59,13 +59,27 @@ export function AvatarUploader({
     setAvatarError(null);
     setUploading(true);
 
+    const globalTimeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Upload timed out. Please try again.")), 30_000)
+    );
+
     try {
-      const avatarPath = await uploadAvatar(file, userId);
-      const signedUrl = await getClientSignedUrl(avatarPath);
+      const [, signedUrl] = await Promise.race([
+        (async () => {
+          const path = await uploadAvatar(file, userId);
+          const url = await getClientSignedUrl(path);
+          return [path, url] as const;
+        })(),
+        globalTimeout,
+      ]);
       onAvatarChange(signedUrl);
       toast.success("Avatar updated.");
     } catch (err: unknown) {
-      setAvatarError("Failed to upload avatar. Please try again.");
+      setAvatarError(
+        err instanceof Error && err.message.includes("timed out")
+          ? err.message
+          : "Failed to upload avatar. Please try again."
+      );
       reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {
         userId,
         fileName: file.name,

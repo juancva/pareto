@@ -37,12 +37,19 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   const supabase = createClient();
 
   const { default: imageCompression } = await import("browser-image-compression");
-  const compressed = await imageCompression(file, {
-    maxSizeMB: MAX_SIZE_MB,
-    maxWidthOrHeight: MAX_DIMENSION,
-    useWebWorker: true,
-    fileType: "image/webp",
-  });
+
+  const compressionTimeout = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error("Image compression timed out. Please try a smaller image.")), 15_000)
+  );
+  const compressed = await Promise.race([
+    imageCompression(file, {
+      maxSizeMB: MAX_SIZE_MB,
+      maxWidthOrHeight: MAX_DIMENSION,
+      useWebWorker: true,
+      fileType: "image/webp",
+    }),
+    compressionTimeout,
+  ]);
 
   if (compressed.size === 0) {
     throw new Error("Image compression produced an empty file");
