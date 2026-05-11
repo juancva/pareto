@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
-import { uploadAvatar, getClientSignedUrl } from "@/lib/storage/avatars";
+import { uploadAvatar, getPublicAvatarUrl } from "@/lib/storage/avatars";
 import { reportError } from "@/lib/observability";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -79,15 +79,15 @@ export function AvatarUploader({
     );
 
     try {
-      const [, signedUrl] = await Promise.race([
+      const publicUrl = await Promise.race([
         (async () => {
           const path = await uploadAvatar(file, userId);
-          const url = await getClientSignedUrl(path);
-          return [path, url] as const;
+          // Cache-bust so the browser re-fetches after upsert (same URL otherwise).
+          return `${getPublicAvatarUrl(path)}?t=${Date.now()}`;
         })(),
         globalTimeout,
       ]);
-      onAvatarChange(signedUrl);
+      onAvatarChange(publicUrl);
       toast.success("Avatar updated.");
     } catch (err: unknown) {
       setAvatarError(toUserMessage(err));

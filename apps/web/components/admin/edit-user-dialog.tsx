@@ -31,8 +31,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
+import { getPublicAvatarUrl } from "@/lib/storage/avatars";
 import {
   useAdminUpdateProfile,
   useAdminUpdateEmail,
@@ -91,7 +91,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
       setLastName(user.lastName ?? "");
       setEmail(user.email);
       setAppRole(user.appRole);
-      setAvatarDisplayUrl(user.avatarUrl);
+      setAvatarDisplayUrl(user.avatarUrl ? getPublicAvatarUrl(user.avatarUrl) : null);
     }
   }, [user]);
 
@@ -274,8 +274,6 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
               </p>
             </div>
 
-            <Separator />
-
             <div className="grid gap-2">
               <Label htmlFor="edit-email">Email</Label>
               <Input
@@ -299,8 +297,6 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 {fieldErrors.email ?? ""}
               </p>
             </div>
-
-            <Separator />
 
             <div className="grid gap-2">
               <Label htmlFor="edit-role">Role</Label>

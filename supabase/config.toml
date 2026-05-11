@@ -122,7 +122,10 @@ file_size_limit = "50MiB"
 allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "image/webp", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]
 
 [storage.buckets.avatars]
-public = false
+# Avatars are intentionally shareable: any user with the URL can view.
+# Public bucket avoids signed-URL machinery in every consumer (admin table,
+# account page, dialog) and matches the convention of most SaaS apps.
+public = true
 file_size_limit = "5MiB"
 allowed_mime_types = ["image/jpeg", "image/png", "image/webp", "image/gif"]
 

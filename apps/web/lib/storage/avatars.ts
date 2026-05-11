@@ -7,7 +7,7 @@
 // This is NOT a license to use supabase.from() for base tables from the client.
 
 import { createClient } from "@pareto/db";
-import { AVATARS_BUCKET, SIGNED_URL_EXPIRY_SECONDS } from "@/lib/storage/constants";
+import { AVATARS_BUCKET } from "@/lib/storage/constants";
 const MAX_SIZE_MB = 1;
 const MAX_DIMENSION = 400;
 
@@ -73,14 +73,19 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   return path;
 }
 
-/** Creates a client-side signed URL for immediate display after upload. Returns null on failure. */
-export async function getClientSignedUrl(path: string): Promise<string | null> {
+/**
+ * Returns the public URL for an avatar path. Synchronous — no network roundtrip.
+ * The avatars bucket is public (see migration 20260511044515_avatars_bucket_public).
+ * RLS on storage.objects still enforces WHO can write; reads are unauthenticated.
+ */
+export function getPublicAvatarUrl(path: string): string {
   const supabase = createClient();
-  const { data, error } = await supabase.storage
-    .from(AVATARS_BUCKET)
-    .createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error) return null;
-  return data.signedUrl;
+  return supabase.storage.from(AVATARS_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+/** @deprecated Avatars bucket is public; use getPublicAvatarUrl instead. Kept for tests. */
+export async function getClientSignedUrl(path: string): Promise<string | null> {
+  return getPublicAvatarUrl(path);
 }
 
 // Avatar files are preserved in storage by design. Callers set avatar_url to null via RPC.

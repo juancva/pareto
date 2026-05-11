@@ -6,8 +6,10 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
-import { useUpdateProfile } from "@pareto/hooks";
+import { useProfile, useUpdateProfile } from "@pareto/hooks";
+import { getPublicAvatarUrl } from "@/lib/storage/avatars";
 import { reportError } from "@/lib/observability";
 
 const profileSchema = z.object({
@@ -21,24 +23,35 @@ const profileSchema = z.object({
     .max(100, "Last name must be 100 characters or fewer"),
 });
 
-interface ProfileFormProps {
-  initialFirstName: string;
-  initialLastName: string;
-  avatarUrl: string | null;
-  email?: string;
-  userId: string;
-}
+export function ProfileForm() {
+  const { data: profile, isLoading, isError, refetch } = useProfile();
+  const updateProfile = useUpdateProfile();
 
-export function ProfileForm({
-  initialFirstName,
-  initialLastName,
-  avatarUrl,
-  email,
-  userId,
-}: ProfileFormProps) {
-  const [firstName, setFirstName] = useState(initialFirstName);
-  const [lastName, setLastName] = useState(initialLastName);
-  const [currentAvatarUrl, setCurrentAvatarUrl] = useState(avatarUrl);
+  // Local override survives until the user reloads the page; lets us cache-bust
+  // freshly-uploaded avatars (upsert: true means same URL otherwise).
+  const [avatarOverride, setAvatarOverride] = useState<string | null>(null);
+  const avatarPath = profile?.avatarUrl ?? null;
+  const avatarUrl =
+    avatarOverride ?? (avatarPath ? getPublicAvatarUrl(avatarPath) : null);
+
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  // Dirty flags survive Tab transitions; pure focus checks would briefly leave
+  // activeElement on document.body during blur->focus, letting realtime overwrite
+  // in-progress edits. Cleared after a successful save.
+  const [firstNameDirty, setFirstNameDirty] = useState(false);
+  const [lastNameDirty, setLastNameDirty] = useState(false);
+  // Track last server values we've absorbed into local state so render-time sync
+  // only fires when the server value actually changed (React 19 idiom: adjust
+  // state during render instead of useEffect + setState). `undefined` sentinel
+  // means "never synced" so a real null from the server is distinguishable from
+  // initial state and gets absorbed.
+  const [lastSyncedFirstName, setLastSyncedFirstName] = useState<string | null | undefined>(
+    undefined,
+  );
+  const [lastSyncedLastName, setLastSyncedLastName] = useState<string | null | undefined>(
+    undefined,
+  );
   const [fieldErrors, setFieldErrors] = useState<{
     firstName?: string;
     lastName?: string;
@@ -46,38 +59,77 @@ export function ProfileForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
-  const updateProfile = useUpdateProfile();
+  // Trade-off: once dirty, local state wins over any server update (realtime or
+  // post-save refetch) until the user submits successfully. If the user abandons
+  // edits without saving and the profile is updated elsewhere (admin, other device),
+  // the stale draft persists. Acceptable for the personal profile surface; revisit
+  // with a "discard local changes?" banner if the surface ever shows shared data.
+  if (profile && profile.firstName !== lastSyncedFirstName) {
+    setLastSyncedFirstName(profile.firstName);
+    if (!firstNameDirty) setFirstName(profile.firstName ?? "");
+  }
+  if (profile && profile.lastName !== lastSyncedLastName) {
+    setLastSyncedLastName(profile.lastName);
+    if (!lastNameDirty) setLastName(profile.lastName ?? "");
+  }
 
-  // Called by AvatarUploader after successful upload or remove click.
-  // Immediately persists the new avatar path via the profile RPC.
-  const handleAvatarChange = async (signedUrl: string | null) => {
+  if (isLoading || !profile) {
+    return (
+      <div className="flex flex-col gap-6" aria-busy="true" aria-live="polite">
+        <div className="flex items-center gap-4">
+          <Skeleton className="size-16 rounded-full" />
+          <Skeleton className="h-9 w-32" />
+        </div>
+        <div className="grid gap-2">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+        <div className="grid gap-2">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+        <div className="flex justify-end">
+          <Skeleton className="h-9 w-28" />
+        </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div role="alert" className="flex flex-col gap-3">
+        <p className="text-destructive text-sm">Failed to load your profile.</p>
+        <div>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const handleAvatarChange = async (publicUrl: string | null) => {
     try {
-      if (signedUrl === null) {
-        // Remove: clear avatar_url in the profile
+      if (publicUrl === null) {
         await updateProfile.mutateAsync({ avatarUrl: null });
-        setCurrentAvatarUrl(null);
+        setAvatarOverride(null);
         toast.success("Avatar removed.");
       } else {
-        // Upload: the signed URL is for display; persist the storage path.
-        // Derive path from signed URL is not reliable, so we re-upload here.
-        // Instead: AvatarUploader already uploaded the file and gives us the signed URL.
-        // We need the storage path to persist — use a custom approach.
-        // Because AvatarUploader only returns the signed URL (not the path), we need
-        // to derive the path deterministically. The pattern is always `{userId}/avatar.webp`.
-        const avatarPath = `${userId}/avatar.webp`;
-        await updateProfile.mutateAsync({ avatarUrl: avatarPath });
-        setCurrentAvatarUrl(signedUrl);
+        const newAvatarPath = `${profile.id}/avatar.webp`;
+        await updateProfile.mutateAsync({ avatarUrl: newAvatarPath });
+        // publicUrl already carries a cache-bust query param from the uploader.
+        setAvatarOverride(publicUrl);
       }
     } catch (err: unknown) {
       reportError(err instanceof Error ? err : new Error("Avatar persist failed"), {
         source: "profile-form",
-        userId,
+        userId: profile.id,
       });
       toast.error("Failed to update avatar. Please try again.");
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (updateProfile.isPending || isUploading) return;
     setSubmitError(null);
@@ -99,6 +151,10 @@ export function ProfileForm({
         firstName: parsed.data.firstName,
         lastName: parsed.data.lastName,
       });
+      // Local state now matches server: clear dirty so future realtime updates
+      // can sync without colliding with stale "in-progress" guards.
+      setFirstNameDirty(false);
+      setLastNameDirty(false);
       toast.success("Profile updated.");
     } catch (err: unknown) {
       reportError(err instanceof Error ? err : new Error("Profile update failed"), {
@@ -109,13 +165,17 @@ export function ProfileForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+    <form
+      onSubmit={handleSubmit}
+      aria-busy={updateProfile.isPending}
+      className="flex flex-col gap-6"
+    >
       <AvatarUploader
-        userId={userId}
-        currentAvatarUrl={currentAvatarUrl}
-        firstName={firstName || initialFirstName}
-        lastName={lastName || initialLastName}
-        email={email}
+        userId={profile.id}
+        currentAvatarUrl={avatarUrl}
+        firstName={firstName || (profile.firstName ?? "")}
+        lastName={lastName || (profile.lastName ?? "")}
+        email={profile.email}
         onAvatarChange={handleAvatarChange}
         onUploadStateChange={setIsUploading}
       />
@@ -126,12 +186,16 @@ export function ProfileForm({
           id="first-name"
           type="text"
           value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
+          onChange={(e) => {
+            setFirstName(e.target.value);
+            if (!firstNameDirty) setFirstNameDirty(true);
+          }}
           autoComplete="given-name"
+          aria-invalid={Boolean(fieldErrors.firstName)}
           aria-describedby={fieldErrors.firstName ? "first-name-error" : undefined}
         />
         {fieldErrors.firstName && (
-          <p id="first-name-error" role="alert" className="text-destructive text-sm">
+          <p id="first-name-error" className="text-destructive text-sm">
             {fieldErrors.firstName}
           </p>
         )}
@@ -143,12 +207,16 @@ export function ProfileForm({
           id="last-name"
           type="text"
           value={lastName}
-          onChange={(e) => setLastName(e.target.value)}
+          onChange={(e) => {
+            setLastName(e.target.value);
+            if (!lastNameDirty) setLastNameDirty(true);
+          }}
           autoComplete="family-name"
+          aria-invalid={Boolean(fieldErrors.lastName)}
           aria-describedby={fieldErrors.lastName ? "last-name-error" : undefined}
         />
         {fieldErrors.lastName && (
-          <p id="last-name-error" role="alert" className="text-destructive text-sm">
+          <p id="last-name-error" className="text-destructive text-sm">
             {fieldErrors.lastName}
           </p>
         )}
@@ -161,7 +229,11 @@ export function ProfileForm({
       )}
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={updateProfile.isPending || isUploading}>
+        <Button
+          type="submit"
+          disabled={updateProfile.isPending || isUploading}
+          aria-busy={updateProfile.isPending}
+        >
           {updateProfile.isPending ? "Saving..." : "Save changes"}
         </Button>
       </div>
