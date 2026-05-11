@@ -283,12 +283,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
       : "Reactivate user"
     : "";
 
-  const dialogDescription = dialog
-    ? dialog.type === "deactivate"
-      ? `Deactivate ${dialog.user.email}? They will lose access immediately.`
-      : `Reactivate ${dialog.user.email}? They will regain access.`
-    : "";
-
   if (isError) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 py-12">
@@ -388,7 +382,19 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{dialogTitle}</AlertDialogTitle>
-            <AlertDialogDescription>{dialogDescription}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {dialog ? (
+                dialog.type === "deactivate" ? (
+                  <>
+                    Deactivate <span className="text-foreground font-medium">{dialog.user.email}</span>? This user will lose access immediately.
+                  </>
+                ) : (
+                  <>
+                    Reactivate <span className="text-foreground font-medium">{dialog.user.email}</span>? This user will regain access.
+                  </>
+                )
+              ) : null}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
@@ -397,7 +403,11 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
               onClick={handleConfirm}
               disabled={isPending}
             >
-              {isPending ? "Processing..." : "Confirm"}
+              {isPending
+                ? "Processing..."
+                : dialog?.type === "deactivate"
+                  ? "Deactivate"
+                  : "Reactivate"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

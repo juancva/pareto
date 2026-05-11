@@ -200,17 +200,18 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     setShowEmailConfirm(false);
   };
 
-  const handleEmailSkip = async () => {
+  const handleEmailCancel = () => {
     setShowEmailConfirm(false);
-    await executeSubmit({ includeEmail: false });
+    // Edit dialog reopens automatically (open={user !== null && !showEmailConfirm}).
+    // No mutations, no toast — user returns to the form to review their changes.
   };
 
   return (
     <>
       <Dialog
-        open={user !== null}
+        open={user !== null && !showEmailConfirm}
         onOpenChange={(open) => {
-          if (!open && !isPending) onClose();
+          if (!open && !isPending && !showEmailConfirm) onClose();
         }}
       >
         <DialogContent className="sm:max-w-lg">
@@ -373,13 +374,15 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Change email address?</AlertDialogTitle>
             <AlertDialogDescription>
-              Change email from <strong>{user.email}</strong> to <strong>{email}</strong>?
+              Change email from{" "}
+              <span className="text-foreground font-medium">{user.email}</span> to{" "}
+              <span className="text-foreground font-medium">{email}</span>?
               This takes effect immediately. The user is not notified.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleEmailSkip} disabled={isPending}>
-              Skip email change
+            <AlertDialogCancel onClick={handleEmailCancel} disabled={isPending}>
+              Cancel
             </AlertDialogCancel>
             <AlertDialogAction onClick={handleEmailConfirm} disabled={isPending}>
               {isPending ? (
@@ -388,7 +391,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                   Saving...
                 </>
               ) : (
-                "Yes, change email"
+                "Change email"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>
