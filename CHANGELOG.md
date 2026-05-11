@@ -10,6 +10,25 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added (2026-05-10, user activity tracking)
+
+- **`user_activity` table** (one row per user: `user_id` PK + `last_active_at`). `fillfactor 80` + no secondary index for HOT (Heap-Only Tuple) updates: every UPDATE happens in-place without rewriting any index. Isolates write amplification away from `profiles` (which has heavy GIN/btree indexes for search). Migration `20260511035408_user_activity_tracking.sql`.
+- **`touch_user_activity()` RPC** (SECURITY DEFINER). Throttled writer: ON CONFLICT WHERE clause skips the UPDATE if the row was written less than 5 minutes ago. No-op for unauthenticated callers. Called fire-and-forget from `apps/web/lib/supabase/proxy.ts` after every authenticated, non-public, non-API request. Achieves ~99% write reduction vs an un-throttled per-request UPDATE.
+- **`get_admin_users` RPC** now returns `last_sign_in_at` (LEFT JOIN `auth.users`, native Supabase auth column) and `last_active_at` (LEFT JOIN `user_activity`) per row. Sort whitelist unchanged: those two columns are intentionally not sortable (any btree on them would invalidate the HOT-update guarantee).
+- **Admin users table** shows Last active and Last login columns with relative time (`5m ago` / `2h ago`) + tooltip with the exact local timestamp. Activity under 5 minutes renders as a green "Active now" badge.
+
+### Added (2026-05-10, admin edit user + reset password)
+
+- **Edit user dialog** (`components/admin/edit-user-dialog.tsx`): admin can edit profile fields (first name, last name), role (admin/standard), and email for any user from `/admin/users`. DRY `AvatarUploader` component shared between account page and admin dialog. Mutations: `changeUserEmailAction` + `update_user_app_role` RPC + `admin_update_user_profile` RPC.
+- **Admin reset password** (`components/admin/reset-password-dialog.tsx`): dual-CTA dialog — "Send reset email" (dispatches email via Server Action) or "Get reset link" (admin copies one-time link). Both paths enforce admin-on-admin guard (`assertCanModifyUser`). Recovery link shown in read-only input with copy + check icon.
+- **P0 test: `adoptHashSession`** (`tests/unit/auth/update-password-form.test.tsx`, 7 tests): covers happy path, wrong type, missing tokens, `setSession` error, no-hash, SSR guard. Closes P0 auth-flow coverage gap identified by `/test-audit diff`.
+
+### Fixed (2026-05-10, admin password reset security + UX)
+
+- **`sendPasswordResetEmailAction` Server Action** added to `lib/admin/server-actions.ts`. Moves the "send reset email" path from client-side `resetPasswordForEmail` + client-side `logAdminAction` to a Server Action that: (1) enforces `assertCanModifyUser` admin-on-admin guard, (2) writes the audit row server-side with the server-resolved `entity_id` (closes audit-log-forgery vector via DevTools). Consumed by refactored `useResetUserPassword` hook.
+- **`UpdatePasswordForm` hash-adoption effect**: admin-generated OTP recovery links carry `#access_token + #refresh_token + #type=recovery` in the URL hash. `@supabase/ssr` ignores hash fragments (hardcoded `flowType: "pkce"`). A `useEffect` now parses the hash on mount, calls `supabase.auth.setSession`, and cleans the hash via `history.replaceState`. Without this, admin-initiated recovery links landed on `/update-password` with no session and returned `AuthApiError: Auth session missing`.
+- **Radix Tooltip on disabled "Reset password" action** in admin users table. Replaced native HTML `title` attribute (1.5s browser delay, unstyled) with a Radix `Tooltip` wrapped in a focusable `<span>` (bypasses `pointer-events: none` on disabled `DropdownMenuItem`). Tooltip "Cannot reset another admin's password" now renders in ~150ms with project design system styling.
+
 ### Changed (2026-05-10, SiteHeader DRY + account standalone layout)
 
 - **`SiteHeader` consolidated to single component with `hasSidebar` + `compact` props** (ADR-0086). One source of truth across portal/admin/account/marketing-auth layouts: `hasSidebar=true` renders trigger + breadcrumbs + compact NavUser (when sidebar collapsed or mobile); `hasSidebar=false` renders ParetoLogo + appName link + compact NavUser always. New layouts must consume this component, not fork a third variant.
