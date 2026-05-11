@@ -43,6 +43,12 @@ import {
 } from "@/lib/hooks/use-admin-users";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 /* ------------------------------------------------------------------ */
 /*  Sort column ID to RPC field mapping                                */
@@ -170,13 +176,33 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
                   <DropdownMenuItem onSelect={() => setEditTarget(user)}>
                     Edit user
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={resetDisabled}
-                    onSelect={() => setResetPwdTarget(user)}
-                    title={resetDisabledReason}
-                  >
-                    Reset password
-                  </DropdownMenuItem>
+                  {resetDisabled && resetDisabledReason ? (
+                    // Radix Tooltip does not fire over a disabled menu item
+                    // because the item has pointer-events: none. Wrap the
+                    // item in a focusable span so the Tooltip trigger picks
+                    // up hover and keyboard focus. aria-disabled mirrors the
+                    // disabled state for screen readers.
+                    <TooltipProvider delayDuration={150}>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span tabIndex={0} className="block">
+                            <DropdownMenuItem
+                              disabled
+                              aria-disabled="true"
+                              onSelect={(e) => e.preventDefault()}
+                            >
+                              Reset password
+                            </DropdownMenuItem>
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent side="left">{resetDisabledReason}</TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  ) : (
+                    <DropdownMenuItem onSelect={() => setResetPwdTarget(user)}>
+                      Reset password
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                   {user.isActive ? (
                     <DropdownMenuItem
