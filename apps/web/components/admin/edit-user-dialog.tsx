@@ -274,34 +274,6 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="edit-role">Role</Label>
-              <Select
-                value={appRole}
-                onValueChange={(v) => setAppRole(v as "admin" | "standard")}
-              >
-                <SelectTrigger
-                  id="edit-role"
-                  aria-invalid={!!fieldErrors.appRole}
-                  aria-describedby="edit-role-error"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="standard">Standard</SelectItem>
-                </SelectContent>
-              </Select>
-              <p
-                id="edit-role-error"
-                role="alert"
-                aria-live="assertive"
-                className="text-destructive min-h-0 text-sm empty:hidden"
-              >
-                {fieldErrors.appRole ?? ""}
-              </p>
-            </div>
-
-            <div className="grid gap-2">
               <Label htmlFor="edit-email">Email</Label>
               <Input
                 id="edit-email"
@@ -322,6 +294,35 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 className="text-destructive min-h-0 text-sm empty:hidden"
               >
                 {fieldErrors.email ?? ""}
+              </p>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="edit-role">Role</Label>
+              <Select
+                value={appRole}
+                onValueChange={(v) => setAppRole(v as "admin" | "standard")}
+              >
+                <SelectTrigger
+                  id="edit-role"
+                  aria-invalid={!!fieldErrors.appRole}
+                  aria-describedby="edit-role-error"
+                  className="w-40"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="standard">Standard</SelectItem>
+                </SelectContent>
+              </Select>
+              <p
+                id="edit-role-error"
+                role="alert"
+                aria-live="assertive"
+                className="text-destructive min-h-0 text-sm empty:hidden"
+              >
+                {fieldErrors.appRole ?? ""}
               </p>
             </div>
 
