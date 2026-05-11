@@ -75,11 +75,12 @@ export function AvatarUploader({
       onAvatarChange(signedUrl);
       toast.success("Avatar updated.");
     } catch (err: unknown) {
-      setAvatarError(
-        err instanceof Error && err.message.includes("timed out")
-          ? err.message
-          : "Failed to upload avatar. Please try again."
-      );
+      const msg = err instanceof Error ? err.message : String(err);
+      // Surface real error message (RLS denial, network, etc.) instead of generic fallback
+      // so the user can see what's actually failing.
+      setAvatarError(`Failed to upload avatar: ${msg}`);
+      // eslint-disable-next-line no-console
+      console.error("[AvatarUploader] upload failed", { userId, fileName: file.name, error: err });
       reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {
         userId,
         fileName: file.name,
