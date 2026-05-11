@@ -10,6 +10,18 @@ import { reportError } from "@/lib/observability";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
+/** Map raw upload errors to user-friendly messages. Raw error still goes to reportError. */
+function toUserMessage(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/bucket not found/i.test(msg)) return "Avatar storage is misconfigured. Contact support.";
+  if (/row-level security|not authorized|permission/i.test(msg))
+    return "You do not have permission to upload this avatar.";
+  if (/payload too large|exceeded|too large/i.test(msg)) return "File is too large.";
+  if (/timed out/i.test(msg)) return msg;
+  if (/network|fetch/i.test(msg)) return "Network error. Check your connection and try again.";
+  return "Failed to upload avatar. Please try again.";
+}
+
 export interface AvatarUploaderProps {
   userId: string;
   currentAvatarUrl: string | null;
@@ -59,6 +71,9 @@ export function AvatarUploader({
     setAvatarError(null);
     setUploading(true);
 
+    // 30s global timeout. Promise.race does not cancel the inner upload, so an
+    // orphaned {userId}/avatar.webp may persist on timeout. Acceptable trade-off:
+    // RLS scopes the path to the user/admin, upsert: true overwrites on retry.
     const globalTimeout = new Promise<never>((_, reject) =>
       setTimeout(() => reject(new Error("Upload timed out. Please try again.")), 30_000)
     );
@@ -75,15 +90,11 @@ export function AvatarUploader({
       onAvatarChange(signedUrl);
       toast.success("Avatar updated.");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      // Surface real error message (RLS denial, network, etc.) instead of generic fallback
-      // so the user can see what's actually failing.
-      setAvatarError(`Failed to upload avatar: ${msg}`);
-      // eslint-disable-next-line no-console
-      console.error("[AvatarUploader] upload failed", { userId, fileName: file.name, error: err });
+      setAvatarError(toUserMessage(err));
       reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {
         userId,
         fileName: file.name,
+        stage: "avatar-upload",
       });
     } finally {
       setUploading(false);

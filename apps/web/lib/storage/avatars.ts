@@ -1,5 +1,11 @@
 "use client";
 
+// Storage uploads go directly through supabase.storage from the client.
+// This is the Supabase Storage RLS pattern: bucket policies on storage.objects
+// (see squashed baseline + 20260510214510_admin_update_user_profile_and_avatar_storage_rls.sql)
+// enforce that a user can only write to {auth.uid()}/* unless public.is_admin().
+// This is NOT a license to use supabase.from() for base tables from the client.
+
 import { createClient } from "@pareto/db";
 import { AVATARS_BUCKET, SIGNED_URL_EXPIRY_SECONDS } from "@/lib/storage/constants";
 const MAX_SIZE_MB = 1;
@@ -38,21 +44,18 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
 
   const { default: imageCompression } = await import("browser-image-compression");
 
-  // useWebWorker: false avoids the worker hanging inside Radix Dialog portals
-  // (admin Edit user dialog). Main-thread compression of <5MB images at 400px
-  // is fast enough (~500ms) and works reliably in all contexts.
-  const compressionTimeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error("Image compression timed out. Please try a smaller image.")), 15_000)
-  );
-  const compressed = await Promise.race([
-    imageCompression(file, {
-      maxSizeMB: MAX_SIZE_MB,
-      maxWidthOrHeight: MAX_DIMENSION,
-      useWebWorker: false,
-      fileType: "image/webp",
-    }),
-    compressionTimeout,
-  ]);
+  // useWebWorker: false — symptomatic workaround. With useWebWorker: true the
+  // compression promise never resolves when invoked from inside a Radix Dialog
+  // portal (admin Edit user). CSP is not the cause (worker-src 'self' blob: is
+  // present in next.config.ts). Suspected: Next.js Turbopack worker chunking +
+  // dynamic import. Main-thread compression of a 400px webp from <5MB input is
+  // ~300-800ms on desktop, up to 2-4s on low-end mobile. Tracked as DEBT.
+  const compressed = await imageCompression(file, {
+    maxSizeMB: MAX_SIZE_MB,
+    maxWidthOrHeight: MAX_DIMENSION,
+    useWebWorker: false,
+    fileType: "image/webp",
+  });
 
   if (compressed.size === 0) {
     throw new Error("Image compression produced an empty file");

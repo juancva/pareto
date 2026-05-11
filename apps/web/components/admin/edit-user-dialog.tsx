@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import {
   useAdminUpdateProfile,
@@ -246,7 +247,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 id="edit-first-name-error"
                 role="alert"
                 aria-live="assertive"
-                className="text-destructive min-h-0 text-sm empty:hidden"
+                className="text-destructive text-sm empty:hidden"
               >
                 {fieldErrors.firstName ?? ""}
               </p>
@@ -267,11 +268,13 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 id="edit-last-name-error"
                 role="alert"
                 aria-live="assertive"
-                className="text-destructive min-h-0 text-sm empty:hidden"
+                className="text-destructive text-sm empty:hidden"
               >
                 {fieldErrors.lastName ?? ""}
               </p>
             </div>
+
+            <Separator />
 
             <div className="grid gap-2">
               <Label htmlFor="edit-email">Email</Label>
@@ -291,11 +294,13 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 id="edit-email-error"
                 role="alert"
                 aria-live="assertive"
-                className="text-destructive min-h-0 text-sm empty:hidden"
+                className="text-destructive text-sm empty:hidden"
               >
                 {fieldErrors.email ?? ""}
               </p>
             </div>
+
+            <Separator />
 
             <div className="grid gap-2">
               <Label htmlFor="edit-role">Role</Label>
@@ -320,24 +325,22 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 id="edit-role-error"
                 role="alert"
                 aria-live="assertive"
-                className="text-destructive min-h-0 text-sm empty:hidden"
+                className="text-destructive text-sm empty:hidden"
               >
                 {fieldErrors.appRole ?? ""}
               </p>
             </div>
 
-            <div
-              role="alert"
-              aria-live="assertive"
-              aria-atomic="true"
-              className={
-                submitError
-                  ? "border-destructive/30 bg-destructive/5 rounded-md border px-3 py-2"
-                  : "min-h-0"
-              }
-            >
-              {submitError && <p className="text-destructive text-sm">{submitError}</p>}
-            </div>
+            {submitError && (
+              <div
+                role="alert"
+                aria-live="assertive"
+                aria-atomic="true"
+                className="border-destructive/30 bg-destructive/5 mt-4 rounded-md border px-3 py-2"
+              >
+                <p className="text-destructive text-sm">{submitError}</p>
+              </div>
+            )}
 
             <DialogFooter>
               <Button
