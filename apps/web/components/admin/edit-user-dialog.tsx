@@ -32,7 +32,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
-import { getPublicAvatarUrl } from "@/lib/storage/avatars";
 import {
   useAdminUpdateProfile,
   useAdminUpdateEmail,
@@ -91,7 +90,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
       setLastName(user.lastName ?? "");
       setEmail(user.email);
       setAppRole(user.appRole);
-      setAvatarDisplayUrl(user.avatarUrl ? getPublicAvatarUrl(user.avatarUrl) : null);
+      setAvatarDisplayUrl(user.avatarUrl);
     }
   }, [user]);
 

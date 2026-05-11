@@ -2,7 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
+import type { ParetoClient } from "@pareto/db/types";
 import { toAppError } from "@pareto/db/errors";
+import { getPublicStorageUrl } from "@pareto/db/storage";
+
+const AVATARS_BUCKET = "avatars";
 
 import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
@@ -68,14 +72,14 @@ export interface AuditLogParams {
 /*  Mapping                                                            */
 /* ------------------------------------------------------------------ */
 
-function toAuditLogEntry(raw: AuditLogEntryRaw): AuditLogEntry {
+function toAuditLogEntry(raw: AuditLogEntryRaw, supabase: ParetoClient): AuditLogEntry {
   return {
     id: raw.id,
     userId: raw.user_id,
     userFirstName: raw.user_first_name,
     userLastName: raw.user_last_name,
     userEmail: raw.user_email,
-    userAvatarUrl: raw.user_avatar_url,
+    userAvatarUrl: raw.user_avatar_url ? getPublicStorageUrl(supabase, AVATARS_BUCKET, raw.user_avatar_url) : null,
     action: raw.action,
     entityType: raw.entity_type,
     entityId: raw.entity_id,
@@ -132,7 +136,7 @@ export function useAdminAuditLogs(params: AuditLogParams) {
       };
 
       return {
-        data: (raw.data ?? []).map(toAuditLogEntry),
+        data: (raw.data ?? []).map((r) => toAuditLogEntry(r, supabase)),
         hasMore: Boolean(raw.has_more),
         nextCursor: raw.next_cursor,
         totalCount: raw.total_count ?? undefined,

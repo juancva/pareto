@@ -2,7 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
+import type { ParetoClient } from "@pareto/db/types";
 import { toAppError } from "@pareto/db/errors";
+import { getPublicStorageUrl } from "@pareto/db/storage";
+
+const AVATARS_BUCKET = "avatars";
 
 import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
@@ -24,6 +28,8 @@ interface AdminUserRaw {
   is_active: boolean;
   created_at: string;
   deactivated_at: string | null;
+  last_sign_in_at: string | null;
+  last_active_at: string | null;
 }
 
 /** CamelCase DTO for UI consumption. */
@@ -38,6 +44,8 @@ export interface AdminUser {
   isActive: boolean;
   createdAt: string;
   deactivatedAt: string | null;
+  lastSignInAt: string | null;
+  lastActiveAt: string | null;
 }
 
 export interface AdminUsersResponse {
@@ -64,18 +72,20 @@ export interface AdminUsersParams {
 /*  Mapping                                                            */
 /* ------------------------------------------------------------------ */
 
-function toAdminUser(raw: AdminUserRaw): AdminUser {
+function toAdminUser(raw: AdminUserRaw, supabase: ParetoClient): AdminUser {
   return {
     id: raw.id,
     email: raw.email,
     firstName: raw.first_name,
     lastName: raw.last_name,
-    avatarUrl: raw.avatar_url,
+    avatarUrl: raw.avatar_url ? getPublicStorageUrl(supabase, AVATARS_BUCKET, raw.avatar_url) : null,
     appRole: raw.app_role,
     orgRole: raw.org_role,
     isActive: raw.is_active,
     createdAt: raw.created_at,
     deactivatedAt: raw.deactivated_at,
+    lastSignInAt: raw.last_sign_in_at,
+    lastActiveAt: raw.last_active_at,
   };
 }
 
@@ -127,7 +137,7 @@ export function useAdminUsers(params?: AdminUsersParams) {
         total_pages: number;
       };
       return {
-        users: (raw.data ?? []).map(toAdminUser),
+        users: (raw.data ?? []).map((r) => toAdminUser(r, supabase)),
         total: raw.total,
         page: raw.page,
         pageSize: raw.page_size,

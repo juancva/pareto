@@ -8,7 +8,6 @@ import { DataTableColumnHeader } from "@/components/data-table/data-table-column
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
 import { getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
 import { getInitials } from "@pareto/utils";
-import { getPublicAvatarUrl } from "@/lib/storage/avatars";
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -76,9 +75,7 @@ export const columns: ColumnDef<AdminUser>[] = [
       return (
         <div className="flex min-w-0 items-center gap-3">
           <Avatar className="size-8 shrink-0">
-            {user.avatarUrl && (
-              <AvatarImage src={getPublicAvatarUrl(user.avatarUrl)} alt={fullName} />
-            )}
+            {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={fullName} />}
             <AvatarFallback className="text-xs">
               {getInitials(user.firstName, user.lastName)}
             </AvatarFallback>

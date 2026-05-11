@@ -384,6 +384,8 @@ supabase:
     description: "proxy.ts vs middleware.ts, getClaims() vs getUser(), adding public routes"
   storage-and-images:
     description: "Bucket strategy, image optimization, signed URLs, resumable uploads (TUS), RLS for storage.objects, React Native upload via FormData REST API (supabase-js .upload() broken on Hermes)"
+  storage-url-composition:
+    description: "DTO fields exposing a storage object must contain a full URL composed once in the hook mapper via getPublicStorageUrl (public) or createSignedUrl (private). UI consumers never see raw paths. ADR-0087"
   type-generation:
     description: "supabase gen types workflow, Database types in clients, regenerate after schema changes"
   type-safe-rpc:

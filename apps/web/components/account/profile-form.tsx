@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useProfile, useUpdateProfile } from "@pareto/hooks";
-import { getPublicAvatarUrl } from "@/lib/storage/avatars";
 import { reportError } from "@/lib/observability";
 
 const profileSchema = z.object({
@@ -30,9 +29,7 @@ export function ProfileForm() {
   // Local override survives until the user reloads the page; lets us cache-bust
   // freshly-uploaded avatars (upsert: true means same URL otherwise).
   const [avatarOverride, setAvatarOverride] = useState<string | null>(null);
-  const avatarPath = profile?.avatarUrl ?? null;
-  const avatarUrl =
-    avatarOverride ?? (avatarPath ? getPublicAvatarUrl(avatarPath) : null);
+  const avatarUrl = avatarOverride ?? profile?.avatarUrl ?? null;
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
