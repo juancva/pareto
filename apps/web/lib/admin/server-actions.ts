@@ -220,8 +220,11 @@ export async function generateRecoveryLinkAction(
   }
 }
 
+// Accept any UUID-format string. z.uuid() in zod v4 enforces the v1-v8 version
+// nibble, which rejects seeded fixture UUIDs (e.g. 00000000-0000-0000-0000-000000000011).
+// Real auth ids are gen_random_uuid() v4 and pass either way.
 const changeEmailInputSchema = z.object({
-  userId: z.uuid(),
+  userId: z.guid(),
   newEmail: z.email(),
 });
 
