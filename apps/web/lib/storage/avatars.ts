@@ -38,6 +38,9 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
 
   const { default: imageCompression } = await import("browser-image-compression");
 
+  // useWebWorker: false avoids the worker hanging inside Radix Dialog portals
+  // (admin Edit user dialog). Main-thread compression of <5MB images at 400px
+  // is fast enough (~500ms) and works reliably in all contexts.
   const compressionTimeout = new Promise<never>((_, reject) =>
     setTimeout(() => reject(new Error("Image compression timed out. Please try a smaller image.")), 15_000)
   );
@@ -45,7 +48,7 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
     imageCompression(file, {
       maxSizeMB: MAX_SIZE_MB,
       maxWidthOrHeight: MAX_DIMENSION,
-      useWebWorker: true,
+      useWebWorker: false,
       fileType: "image/webp",
     }),
     compressionTimeout,
