@@ -246,7 +246,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 id="edit-first-name-error"
                 role="alert"
                 aria-live="assertive"
-                className="text-destructive min-h-5 text-sm"
+                className="text-destructive min-h-0 text-sm empty:hidden"
               >
                 {fieldErrors.firstName ?? ""}
               </p>
@@ -267,7 +267,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 id="edit-last-name-error"
                 role="alert"
                 aria-live="assertive"
-                className="text-destructive min-h-5 text-sm"
+                className="text-destructive min-h-0 text-sm empty:hidden"
               >
                 {fieldErrors.lastName ?? ""}
               </p>
@@ -295,7 +295,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 id="edit-role-error"
                 role="alert"
                 aria-live="assertive"
-                className="text-destructive min-h-5 text-sm"
+                className="text-destructive min-h-0 text-sm empty:hidden"
               >
                 {fieldErrors.appRole ?? ""}
               </p>
@@ -319,7 +319,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 id="edit-email-error"
                 role="alert"
                 aria-live="assertive"
-                className="text-destructive min-h-5 text-sm"
+                className="text-destructive min-h-0 text-sm empty:hidden"
               >
                 {fieldErrors.email ?? ""}
               </p>
