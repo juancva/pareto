@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
+import { logError } from "@/lib/logging";
 import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
 
 /**
@@ -96,14 +97,23 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Last-active tracking: authenticated, non-API, non-public requests bump
-  // user_activity.last_active_at. The RPC self-throttles to one UPDATE per 5
-  // minutes via ON CONFLICT WHERE, so calling on every request is cheap.
+  // user_activity.last_active_at. The RPC self-throttles to one UPDATE per
+  // minute via ON CONFLICT WHERE, so calling on every request is cheap.
   // Fire-and-forget: never await, never let a failure break the response.
+  // Invariant: any new top-level route prefix that should NOT count as
+  // user-facing activity (e.g., a future internal poller) MUST be added to
+  // PUBLIC_ROUTES or PUBLIC_FILES, or the isApiRoute() prefix, before
+  // mounting under (app).
   if (user && !isApiRoute(request.nextUrl.pathname) && !isPublicRoute(request.nextUrl.pathname)) {
     void supabase.rpc("touch_user_activity").then(({ error }) => {
       if (error) {
-        // Silent: don't surface to the user, don't break navigation.
-        console.warn("[proxy] touch_user_activity failed", error.message);
+        // Route through structured logging (system_logs) instead of
+        // console.warn so a sustained regression is detectable in
+        // production; the user-facing silence is preserved (no throw).
+        void logError("touch_user_activity", error.message, {
+          path: request.nextUrl.pathname,
+          code: (error as { code?: string }).code ?? null,
+        });
       }
     });
   }

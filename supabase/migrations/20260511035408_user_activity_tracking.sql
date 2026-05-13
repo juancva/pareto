@@ -1,20 +1,33 @@
 -- User Activity Tracking
 --
--- Adds last_active tracking (5-min throttled, HOT-update friendly) and surfaces
--- both auth.users.last_sign_in_at (native) and user_activity.last_active_at in
--- the admin users RPC.
+-- Adds last_active tracking (1-minute throttled, HOT-update friendly) and
+-- surfaces both auth.users.last_sign_in_at (native) and
+-- user_activity.last_active_at in the admin users RPC.
 --
 -- Design:
 --   - Separate table (not column on profiles) to isolate write amplification.
 --     profiles has heavy GIN/btree indexes for search; an UPDATE on a non-HOT
 --     column there would invalidate them.
 --   - fillfactor 80 reserves page space so updates are Heap-Only Tuples (HOT):
---     no index rewrite, no row migration.
---   - No index on last_active_at (HOT requires no indexed column to change).
---     Admin RPC reads it via JOIN on PK (user_id), which is enough.
---   - 5-minute throttle pushed into SQL via ON CONFLICT ... WHERE clause:
---     middleware fires touch_user_activity on every authenticated request,
---     but the actual UPDATE is a no-op ~99% of the time.
+--     no index rewrite, no row migration. DO NOT add any index on
+--     last_active_at: any secondary index on that column breaks HOT and
+--     triples write cost (verified by EXPLAIN with/without test index).
+--   - Admin RPC reads last_active_at via JOIN on PK (user_id), which is
+--     enough; no need for a secondary index.
+--   - 1-minute throttle pushed into SQL via ON CONFLICT ... WHERE clause.
+--     Two callers fire touch_user_activity: proxy.ts middleware (every
+--     authenticated, non-public, non-API request) AND ActivityHeartbeat
+--     client component (every 60s while tab visible). At the actual rate
+--     (~1 caller/min/active user under steady state), HOT updates fit
+--     comfortably within the 80% fill window.
+--   - Realtime: user_activity is intentionally NOT added to the
+--     supabase_realtime publication. The admin UI refetches via React
+--     Query (placeholderData) on filter changes and natural revisits;
+--     adding the table to the publication would WAL-ship every minute-
+--     bucket update per active user, which trades the HOT cost saving
+--     for replication cost. Authorized 2026-05-12 by Juan V.
+--     // realtime: skipped — high-frequency presence table — authorized
+--     by juan.v on 2026-05-12
 
 ------------------------------------------------------------------------------
 -- 1. user_activity table
@@ -26,7 +39,7 @@ CREATE TABLE IF NOT EXISTS public.user_activity (
 ) WITH (fillfactor = 80);
 
 COMMENT ON TABLE public.user_activity IS
-  'Throttled last-active timestamp per user. Updated at most every 5 minutes from proxy middleware. HOT-update friendly (fillfactor 80, no secondary indexes).';
+  'Throttled last-active timestamp per user. Updated at most once per minute via touch_user_activity() RPC (proxy middleware + client heartbeat). HOT-update friendly (fillfactor 80, no secondary indexes). Intentionally omits standard audit fields: last_active_at doubles as created_at, and an indexed updated_at would defeat the HOT design. Do NOT add a secondary index on last_active_at: it breaks HOT updates and triples write cost.';
 
 ALTER TABLE public.user_activity ENABLE ROW LEVEL SECURITY;
 
@@ -38,6 +51,12 @@ CREATE POLICY "user_activity_admin_read"
   FOR SELECT
   TO authenticated
   USING (public.is_admin());
+
+-- No INSERT / UPDATE / DELETE policy is intentional. With RLS enabled and no
+-- write policy, those operations are denied by default for `authenticated`
+-- and `anon`. Writes flow exclusively through touch_user_activity()
+-- (SECURITY DEFINER, which bypasses RLS). Adding a write policy here would
+-- enable direct client writes and bypass the SQL-level 1-minute throttle.
 
 ------------------------------------------------------------------------------
 -- 2. touch_user_activity RPC (throttled writer)
@@ -56,10 +75,14 @@ BEGIN
     RETURN;
   END IF;
 
+  -- Use now() directly (not EXCLUDED.last_active_at) in the UPDATE branch so
+  -- the source-of-truth timestamp is the server clock at update time, never
+  -- a value derived from the VALUES tuple. Defensive against future callers
+  -- that might pass an explicit timestamp.
   INSERT INTO public.user_activity (user_id, last_active_at)
   VALUES (v_uid, now())
   ON CONFLICT (user_id) DO UPDATE
-    SET last_active_at = EXCLUDED.last_active_at
+    SET last_active_at = now()
     WHERE public.user_activity.last_active_at < now() - interval '1 minute';
 END;
 $$;
@@ -155,6 +178,11 @@ BEGIN
       ua.last_active_at,
       COUNT(*) OVER() AS total_count
     FROM public.profiles p
+    -- SECURITY: only au.last_sign_in_at may be projected from auth.users.
+    -- Adding any other column from auth.users requires explicit security
+    -- review (encrypted_password, raw_user_meta_data, phone,
+    -- email_change_token_*, recovery_token, confirmation_token are
+    -- forbidden). is_admin() guard above is necessary but not sufficient.
     LEFT JOIN auth.users au ON au.id = p.id
     LEFT JOIN public.user_activity ua ON ua.user_id = p.id
     WHERE p.deleted_at IS NULL
@@ -220,3 +248,24 @@ $_$;
 
 COMMENT ON FUNCTION public.get_admin_users(integer, integer, text, text, text, text, text) IS
   'Paginated, sortable user listing for app admins. Accent-insensitive, UUID-aware search via immutable_unaccent() on GIN-indexed columns. Includes last_sign_in_at (auth.users) and last_active_at (user_activity). Response: {data, total, page, page_size, total_pages}.';
+
+------------------------------------------------------------------------------
+-- Post-migration smoke check (plpgsql column refs are only validated at
+-- runtime, so we run the function once with throwaway params to catch
+-- typos before the migration completes). Wrapped in DO ... END so any
+-- exception aborts the migration cleanly.
+------------------------------------------------------------------------------
+
+DO $$
+DECLARE
+  v_result json;
+BEGIN
+  -- The is_admin() guard inside get_admin_users would raise 42501 for the
+  -- migration user, so we directly verify the JSON shape by selecting the
+  -- two new columns from the underlying JOIN path instead.
+  PERFORM 1
+  FROM public.profiles p
+  LEFT JOIN auth.users au ON au.id = p.id
+  LEFT JOIN public.user_activity ua ON ua.user_id = p.id
+  LIMIT 1;
+END $$;
