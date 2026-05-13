@@ -10,12 +10,24 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
-### Added (2026-05-10, user activity tracking)
+### Fixed (2026-05-12, admin confirm dialog UX)
+
+- **Edit user -- email confirm dialog:** Stacked overlay anti-pattern removed. Parent "Edit user" dialog now hides (stays mounted, form state preserved) while the email-change confirm is open; only one overlay visible at a time. On Cancel the form reappears with the user's in-progress changes intact.
+- **Edit user -- "Skip email change" false success:** Clicking Skip previously called `executeSubmit({ includeEmail: false })` which fired `toast.success("Changes saved.")` even when no mutations ran (e.g., only email was changed). Replaced with a pure Cancel: no mutations, no toast.
+- **Edit user -- button labels:** "Skip email change" → "Cancel", "Yes, change email" → "Change email". Matches the imperative-verb convention used by all other admin confirm dialogs.
+- **All admin confirm dialogs -- emphasis typography:** Variable values (email addresses) inside `AlertDialogDescription` now use `<span className="text-foreground font-medium">` instead of bare `<strong>` (which inherited `muted-foreground` and rendered as bold-gray) or `text-foreground` alone. Pattern codified in `agent-os/standards/frontend/modal-sheet-drawer-patterns.md`.
+- **Deactivate/Reactivate confirm -- button label:** Action button changed from "Confirm" to "Deactivate" / "Reactivate". Consistent with imperative-verb standard.
+
+### Added (2026-05-11, user activity tracking)
+
+Three-layer tracking system for presence and login visibility in the admin portal. Full design + rationale: `docs/features/admin/user-activity-tracking.md`.
 
 - **`user_activity` table** (one row per user: `user_id` PK + `last_active_at`). `fillfactor 80` + no secondary index for HOT (Heap-Only Tuple) updates: every UPDATE happens in-place without rewriting any index. Isolates write amplification away from `profiles` (which has heavy GIN/btree indexes for search). Migration `20260511035408_user_activity_tracking.sql`.
-- **`touch_user_activity()` RPC** (SECURITY DEFINER). Throttled writer: ON CONFLICT WHERE clause skips the UPDATE if the row was written less than 5 minutes ago. No-op for unauthenticated callers. Called fire-and-forget from `apps/web/lib/supabase/proxy.ts` after every authenticated, non-public, non-API request. Achieves ~99% write reduction vs an un-throttled per-request UPDATE.
+- **`touch_user_activity()` RPC** (SECURITY DEFINER). Throttled writer: ON CONFLICT WHERE clause skips the UPDATE if the row was written less than 1 minute ago. No-op for unauthenticated callers. Achieves ~99% write reduction vs an un-throttled per-request UPDATE.
+- **`apps/web/lib/supabase/proxy.ts`** now calls `touch_user_activity` fire-and-forget after every authenticated, non-public, non-API request (server-side; captures route navigations and Server Actions).
+- **`ActivityHeartbeat` component** (`apps/web/components/activity-heartbeat.tsx`) mounted under `(app)` layout. Pings `touch_user_activity` every 60 seconds while `document.visibilityState === "visible"`. Captures presence that the proxy middleware misses: React Query refetches that hit Supabase directly, modal interactions, time spent reading a single page.
 - **`get_admin_users` RPC** now returns `last_sign_in_at` (LEFT JOIN `auth.users`, native Supabase auth column) and `last_active_at` (LEFT JOIN `user_activity`) per row. Sort whitelist unchanged: those two columns are intentionally not sortable (any btree on them would invalidate the HOT-update guarantee).
-- **Admin users table** shows Last active and Last login columns with relative time (`5m ago` / `2h ago`) + tooltip with the exact local timestamp. Activity under 5 minutes renders as a green "Active now" badge.
+- **Admin users table** shows Last active and Last login columns with relative time (`5m ago` / `2h ago`) + tooltip with exact local timestamp. Activity within the last 2 minutes renders a green dot indicator (`bg-success` 8px circle) next to the relative time. Last login never shows the dot (login is a discrete event, not a presence signal).
 
 ### Added (2026-05-10, admin edit user + reset password)
 
