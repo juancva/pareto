@@ -66,6 +66,10 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   const { error } = await supabase.storage.from(AVATARS_BUCKET).upload(path, compressed, {
     upsert: true,
     contentType: "image/webp",
+    // 60s cache so other tabs / next page-load see the new avatar within a
+    // minute. Default 3600s causes browsers to serve stale upserted avatars
+    // for up to an hour. Reviewers: see code-review Should-fix #2 (ADR-0087 PR).
+    cacheControl: "60",
   });
 
   if (error) throw error;

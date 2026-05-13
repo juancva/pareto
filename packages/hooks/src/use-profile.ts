@@ -4,9 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
 import type { ParetoClient } from "@pareto/db/types";
 import { toAppError, FALLBACK_MESSAGE } from "@pareto/db/errors";
-import { getPublicStorageUrl } from "@pareto/db/storage";
-
-const AVATARS_BUCKET = "avatars";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
 
 import { profileKeys } from "./query-keys/profile";
 import { CACHE_TIERS } from "./query-config";
@@ -67,7 +65,7 @@ function toProfile(raw: ProfileRaw, supabase: ParetoClient): Profile {
     email: raw.email,
     firstName: raw.first_name,
     lastName: raw.last_name,
-    avatarUrl: raw.avatar_url ? getPublicStorageUrl(supabase, AVATARS_BUCKET, raw.avatar_url) : null,
+    avatarUrl: raw.avatar_url ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url) : null,
     timezone: raw.timezone,
     themePreference,
     appRole: raw.app_role,

@@ -10,6 +10,13 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Fixed (2026-05-12, admin avatar upload flow)
+
+- **Avatar upload stuck on "Uploading..."**: The Radix Dialog web worker blocked the upload progress event, causing the UI to hang indefinitely. Resolved by using a direct upload path that does not depend on the Dialog's execution context. Root causes also included a missing `avatars` Storage bucket and raw storage paths being passed directly as `<img src>` (no public URL composition).
+- **Signed URLs replaced with public URLs for avatars**: The `avatars` bucket is now public (was private with signed URLs). Signed URLs expired after 300 seconds, causing avatars to break on page re-visit. Public bucket URLs are permanent and composable in hook mappers without a client round-trip. ADR-0087.
+- **`getPublicStorageUrl` helper added** to `packages/db/src/storage.ts` (exported as `@pareto/db/storage`): composes a permanent public URL from a bucket name + storage path using only the Supabase project URL. No async call required. Used by `useAdminUsers`, `useProfile`, and `useAdminAuditLogs` mappers to compose avatar URLs at the data layer instead of the UI layer.
+- **ADR-0087 and `agent-os/standards/supabase/storage-url-composition.md`** added: documents when to use public vs. signed URLs and the mapper-level URL composition pattern.
+
 ### Fixed (2026-05-12, admin confirm dialog UX)
 
 - **Edit user -- email confirm dialog:** Stacked overlay anti-pattern removed. Parent "Edit user" dialog now hides (stays mounted, form state preserved) while the email-change confirm is open; only one overlay visible at a time. On Cancel the form reappears with the user's in-progress changes intact.

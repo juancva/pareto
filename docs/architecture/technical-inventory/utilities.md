@@ -28,6 +28,12 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 | ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `env` (validated env object) | `lib/env.ts` | t3-env schema for all env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_OBSERVABILITY_ENABLED`, server keys). Throws at startup if required vars are missing. |
 
+## Shared DB package (`packages/db/src/`)
+
+| Export | File | Description |
+| ------ | ---- | ----------- |
+| `getPublicStorageUrl(bucket, path)` | `packages/db/src/storage.ts` | Composes a permanent public URL for a Supabase Storage object using only the project URL and bucket/path. No async call, no client instance required. Platform-agnostic (web + mobile). Exported as `@pareto/db/storage`. Use in hook mappers to compose avatar and asset URLs at the data layer. Replaces signed-URL generation for public buckets. ADR-0087. |
+
 ## Shared utils package (`packages/utils/src/`)
 
 | Export | File | Description |
@@ -157,6 +163,18 @@ Cached helpers for reading app settings from Server Components and Server Action
 | ------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `upsertAppSettingAction(input)` | `lib/actions/app-settings.ts` | Server Action. Creates or updates a global `app_settings` row via `upsert_app_setting` RPC. On success, calls `revalidateTag(PUBLIC_APP_SETTINGS_TAG)` when the setting has `isPublic = true`. Consumed by `useUpsertAppSetting` hook. Admin-only (enforced by RPC). |
 
+## Admin User Server Actions
+
+Server Actions in `apps/web/lib/admin/server-actions.ts`. All gated by `requireAdminAction()` (active user + `app_role=admin`). Use `AdminUserActionResult<T>` as return type: `{data: T, error: null} | {data: null, error: AdminUserActionError}`. Stable error codes: `"forbidden" | "invalid_input" | "cannot_modify_admin" | "email_exists" | "invalid_email" | "internal_error"`.
+
+| Export | File | Description |
+| --- | --- | --- |
+| `logAdminAction(input)` | `lib/admin/server-actions.ts` | Fire-and-forget Server Action; records an admin audit row to `audit_logs` via `logAudit()`; validates input with Zod (action from `ADMIN_AUDIT_ACTIONS` whitelist, entityType, entityId, optional before/after data); resolves `userId` server-side (prevents DevTools forgery); never throws. |
+| `generateRecoveryLinkAction(input)` | `lib/admin/server-actions.ts` | Generates an OTP-style password recovery link via `supabase.auth.admin.generateLink` (emits hash-fragment token, not PKCE code); enforces `assertCanModifyUser` guard; writes `USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN` audit row server-side; returns `{actionLink}` to the admin (not emailed). |
+| `sendPasswordResetEmailAction(input)` | `lib/admin/server-actions.ts` | Admin-initiated password reset email via `supabase.auth.resetPasswordForEmail` (service client, OTP token flow); enforces `assertCanModifyUser` guard (blocks admin-on-admin resets); writes `USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN` audit row server-side; redirects to `/update-password` (hash fragment URL). |
+| `changeEmailAction(input)` | `lib/admin/server-actions.ts` | Admin changes another user's email via `supabase.auth.admin.updateUserById`; enforces `assertCanModifyUser` guard; writes `USER_EMAIL_CHANGED_BY_ADMIN` audit row server-side. |
+| `assertCanModifyUser(actorUserId, target)` | `lib/admin/server-actions.ts` | Internal guard (not exported). Blocks admin-on-admin modifications by checking the target's `app_role` from `profiles`; accepts `{id}` or `{email}` target keyed on the same identifier the downstream SDK uses; fail-closed on DB error or missing profile. |
+
 ## Email Utilities
 
 | Function             | File                 | Description                                                                                                                                                                                                                                       |
@@ -192,8 +210,8 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 | `SIGNED_URL_EXPIRY_SECONDS`  | `lib/storage/constants.ts`      | Shared constant: signed URL TTL in seconds (300). SSoT for both client and server URL generation.                                                                                                |
 | `uploadAvatar(file, userId)` | `lib/storage/avatars.ts`        | Validates MIME type via magic bytes (JPEG, PNG, WebP, GIF), compresses via `browser-image-compression` (1 MB, 400px, WebP), upserts to `avatars/{userId}/avatar.webp` bucket path. Browser-only. |
 | `removeAvatar(_userId)`      | `lib/storage/avatars.ts`        | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal.                                    |
-| `getClientSignedUrl(userId)` | `lib/storage/avatars.ts`        | Generates a signed URL for the caller's avatar via the Supabase browser client. Uses `SIGNED_URL_EXPIRY_SECONDS`. Returns `string \| null`. Browser-only.                                        |
-| `getAvatarSignedUrl(userId)` | `lib/storage/avatars-server.ts` | Generates a signed URL for any user's avatar via the Supabase server client. Uses `SIGNED_URL_EXPIRY_SECONDS`. Returns `string \| null`. Server-only (Server Components, Route Handlers).        |
+| `getPublicAvatarUrl(userId)` | `lib/storage/avatars.ts`        | Composes a permanent public URL for a user's avatar by delegating to `getPublicStorageUrl` from `@pareto/db/storage`. No async call required. Browser-safe. Replaces the deprecated `getClientSignedUrl`. |
+| `getClientSignedUrl(userId)` | `lib/storage/avatars.ts`        | **Deprecated.** Generates a signed URL for the caller's avatar via the Supabase browser client. Replaced by `getPublicAvatarUrl` following the `avatars` bucket becoming public (ADR-0087). |
 | `FILES_BUCKET`               | `lib/storage/constants.ts`      | Shared constant: bucket name `"files"`. Import from here — never hardcode.                                                                                                                       |
 | `TEMP_BUCKET`                | `lib/storage/constants.ts`      | Shared constant: bucket name `"temp"`. Import from here — never hardcode.                                                                                                                        |
 | `FILE_UPLOAD_MIME_TYPES`     | `lib/storage/constants.ts`      | Readonly array of allowed MIME types for file uploads (PDF, JPG, PNG, WebP, DOCX, XLSX). SSoT for client and server validation.                                                                  |

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useProfile, useUpdateProfile } from "@pareto/hooks";
+import { getPublicAvatarUrl } from "@/lib/storage/avatars";
 import { reportError } from "@/lib/observability";
 
 const profileSchema = z.object({
@@ -26,10 +27,15 @@ export function ProfileForm() {
   const { data: profile, isLoading, isError, refetch } = useProfile();
   const updateProfile = useUpdateProfile();
 
-  // Local override survives until the user reloads the page; lets us cache-bust
-  // freshly-uploaded avatars (upsert: true means same URL otherwise).
-  const [avatarOverride, setAvatarOverride] = useState<string | null>(null);
-  const avatarUrl = avatarOverride ?? profile?.avatarUrl ?? null;
+  // SSoT for avatar display: server path (stored as `${userId}/avatar.webp`) is
+  // resolved to a public URL on every render, with `profile.updatedAt` as a cache
+  // buster. The bucket is public and `upsert: true` means the same URL is reused
+  // across uploads -- without the cache-bust the browser would serve the stale
+  // bytes after a re-upload from admin or from the user themselves.
+  const avatarUrl =
+    profile?.avatarUrl != null
+      ? `${getPublicAvatarUrl(profile.avatarUrl)}?v=${encodeURIComponent(profile.updatedAt)}`
+      : null;
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -105,17 +111,17 @@ export function ProfileForm() {
     );
   }
 
-  const handleAvatarChange = async (publicUrl: string | null) => {
+  const handleAvatarChange = async (_publicUrl: string | null) => {
     try {
-      if (publicUrl === null) {
+      if (_publicUrl === null) {
         await updateProfile.mutateAsync({ avatarUrl: null });
-        setAvatarOverride(null);
         toast.success("Avatar removed.");
       } else {
         const newAvatarPath = `${profile.id}/avatar.webp`;
         await updateProfile.mutateAsync({ avatarUrl: newAvatarPath });
-        // publicUrl already carries a cache-bust query param from the uploader.
-        setAvatarOverride(publicUrl);
+        // useUpdateProfile.onSuccess invalidates profileKeys.mine() -> useProfile
+        // refetches -> profile.updatedAt advances -> derived avatarUrl cache-bust
+        // query string changes -> browser reloads the new image.
       }
     } catch (err: unknown) {
       reportError(err instanceof Error ? err : new Error("Avatar persist failed"), {
@@ -189,13 +195,16 @@ export function ProfileForm() {
           }}
           autoComplete="given-name"
           aria-invalid={Boolean(fieldErrors.firstName)}
-          aria-describedby={fieldErrors.firstName ? "first-name-error" : undefined}
+          aria-describedby="first-name-error"
         />
-        {fieldErrors.firstName && (
-          <p id="first-name-error" className="text-destructive text-sm">
-            {fieldErrors.firstName}
-          </p>
-        )}
+        <p
+          id="first-name-error"
+          role="alert"
+          aria-live="assertive"
+          className="text-destructive text-sm empty:hidden"
+        >
+          {fieldErrors.firstName ?? ""}
+        </p>
       </div>
 
       <div className="grid gap-2">
@@ -210,13 +219,16 @@ export function ProfileForm() {
           }}
           autoComplete="family-name"
           aria-invalid={Boolean(fieldErrors.lastName)}
-          aria-describedby={fieldErrors.lastName ? "last-name-error" : undefined}
+          aria-describedby="last-name-error"
         />
-        {fieldErrors.lastName && (
-          <p id="last-name-error" className="text-destructive text-sm">
-            {fieldErrors.lastName}
-          </p>
-        )}
+        <p
+          id="last-name-error"
+          role="alert"
+          aria-live="assertive"
+          className="text-destructive text-sm empty:hidden"
+        >
+          {fieldErrors.lastName ?? ""}
+        </p>
       </div>
 
       {submitError && (

@@ -4,9 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
 import type { ParetoClient } from "@pareto/db/types";
 import { toAppError } from "@pareto/db/errors";
-import { getPublicStorageUrl } from "@pareto/db/storage";
-
-const AVATARS_BUCKET = "avatars";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
 
 import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
@@ -78,7 +76,7 @@ function toAdminUser(raw: AdminUserRaw, supabase: ParetoClient): AdminUser {
     email: raw.email,
     firstName: raw.first_name,
     lastName: raw.last_name,
-    avatarUrl: raw.avatar_url ? getPublicStorageUrl(supabase, AVATARS_BUCKET, raw.avatar_url) : null,
+    avatarUrl: raw.avatar_url ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url) : null,
     appRole: raw.app_role,
     orgRole: raw.org_role,
     isActive: raw.is_active,

@@ -4,9 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
 import type { ParetoClient } from "@pareto/db/types";
 import { toAppError } from "@pareto/db/errors";
-import { getPublicStorageUrl } from "@pareto/db/storage";
-
-const AVATARS_BUCKET = "avatars";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
 
 import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
@@ -79,7 +77,7 @@ function toAuditLogEntry(raw: AuditLogEntryRaw, supabase: ParetoClient): AuditLo
     userFirstName: raw.user_first_name,
     userLastName: raw.user_last_name,
     userEmail: raw.user_email,
-    userAvatarUrl: raw.user_avatar_url ? getPublicStorageUrl(supabase, AVATARS_BUCKET, raw.user_avatar_url) : null,
+    userAvatarUrl: raw.user_avatar_url ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.user_avatar_url) : null,
     action: raw.action,
     entityType: raw.entity_type,
     entityId: raw.entity_id,

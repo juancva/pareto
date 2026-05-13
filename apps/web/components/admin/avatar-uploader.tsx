@@ -17,7 +17,7 @@ function toUserMessage(err: unknown): string {
   if (/row-level security|not authorized|permission/i.test(msg))
     return "You do not have permission to upload this avatar.";
   if (/payload too large|exceeded|too large/i.test(msg)) return "File is too large.";
-  if (/timed out/i.test(msg)) return msg;
+  if (/timed out/i.test(msg)) return "Upload timed out. Please try again.";
   if (/network|fetch/i.test(msg)) return "Network error. Check your connection and try again.";
   return "Failed to upload avatar. Please try again.";
 }
