@@ -117,6 +117,7 @@ Branch-level project evolution timeline. Complements CHANGELOG (release-oriented
 
 | Date | Branch | Feature | Notes |
 |------|--------|---------|-------|
+| 2026-05-12 | feat/admin-edit-user-dialog | User activity tracking (Last active + Last login) | Three-layer presence: proxy middleware + ActivityHeartbeat (60s) + SQL throttle 1min. `user_activity` table HOT-update design (fillfactor 80, no index). Green dot <2min. Full-review-loop 2 passes, 13 findings resolved. `docs/features/admin/user-activity-tracking.md`. |
 | 2026-05-10 | feat/admin-edit-user-dialog | Admin Edit User dialog + Reset Password flow | Edit profile/email/role from /admin/users. Dual-CTA reset password (email + one-time link). Admin-on-admin guard on all mutation paths. `adoptHashSession` fallback for OTP recovery URLs. 7 new P0 tests. |
 | 2026-05-10 | feat/site-header-compact-nav | SiteHeader DRY + AuthButtonCompact + mobile marketing auth | Consolidated SiteHeader (hasSidebar prop), AuthButtonCompact + mobileTopBarSlot in Navbar2, (account) standalone route group, auth-split-layout bg-muted fix. ADR-0086. |
 | 2026-05-10 | feat-theme-persistence | Theme preference DB persistence | `profiles.theme_preference` column; `ThemeSync` hydration component; `useProfile`/`useUpdateProfile` DTO update; write-on-change `AppearanceSettings`; `defaultTheme` changed to `'light'` |
