@@ -507,6 +507,21 @@ export type Database = {
         }
         Relationships: []
       }
+      user_activity: {
+        Row: {
+          last_active_at: string
+          user_id: string
+        }
+        Insert: {
+          last_active_at?: string
+          user_id: string
+        }
+        Update: {
+          last_active_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_consents: {
         Row: {
           accepted: boolean
@@ -859,6 +874,7 @@ export type Database = {
         Returns: Json
       }
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json }
+      touch_user_activity: { Args: never; Returns: undefined }
       update_member_role: {
         Args: { p_new_role: string; p_org_id: string; p_user_id: string }
         Returns: Json

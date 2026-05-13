@@ -95,6 +95,19 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Last-active tracking: authenticated, non-API, non-public requests bump
+  // user_activity.last_active_at. The RPC self-throttles to one UPDATE per 5
+  // minutes via ON CONFLICT WHERE, so calling on every request is cheap.
+  // Fire-and-forget: never await, never let a failure break the response.
+  if (user && !isApiRoute(request.nextUrl.pathname) && !isPublicRoute(request.nextUrl.pathname)) {
+    void supabase.rpc("touch_user_activity").then(({ error }) => {
+      if (error) {
+        // Silent: don't surface to the user, don't break navigation.
+        console.warn("[proxy] touch_user_activity failed", error.message);
+      }
+    });
+  }
+
   // IMPORTANT: You *must* return the supabaseResponse object as it is.
   // If you're creating a new response object with NextResponse.next() make sure to:
   // 1. Pass the request in it, like so:

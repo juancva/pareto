@@ -487,6 +487,11 @@ files:
     priority: high
     status: active
     tech: [nextjs, expo]
+  - path: architecture/monorepo/structure.md
+    context: "Load when proposing folder structure changes, adding new apps/packages, or verifying the structure lock contract (ADR-0059). Canonical layout with top-5 most-violated rules."
+    priority: high
+    status: active
+    tech: [nextjs, expo, domain]
   - path: architecture/monorepo/migration-playbook.md
     context: "Load when working on the Turborepo monorepo, shared packages, Expo mobile app, or cross-platform code. Includes 13 gotchas from Phase 3 implementation."
     priority: high
@@ -760,6 +765,11 @@ files:
     priority: high
     status: stub
     tech: [nextjs, supabase]
+  - path: features/admin/user-activity-tracking.md
+    context: "Load when working on user presence/last-active/last-login UI, the admin users table dot indicator, write-amplification in Postgres, or extending the three-layer activity capture (proxy middleware + client heartbeat + SQL throttle)."
+    priority: high
+    status: active
+    tech: [nextjs, supabase, react]
   - path: features/admin/analytics/README.md
     context: "Load when implementing Admin Analytics."
     priority: high
@@ -961,10 +971,10 @@ files:
     status: stub
     tech: [supabase]
   - path: features/auth/session/proxy-pattern.md
-    context: "Load when implementing Proxy Pattern (proxy.ts)."
+    context: "Load when implementing or editing proxy.ts, session refresh, PUBLIC_FILES/PUBLIC_ROUTES bypass logic, or any Supabase client variant selection. Includes five-client reference and SEO-file bypass rules."
     priority: critical
-    status: stub
-    tech: [supabase]
+    status: active
+    tech: [supabase, nextjs]
   - path: features/auth/session/realtime-kick-out.md
     context: "Load when implementing Realtime Kick-Out."
     priority: critical
