@@ -25,6 +25,7 @@ export function ActivityHeartbeat() {
 
     function ping() {
       if (document.visibilityState !== "visible") return;
+      // entity-hook-ssot: bypass — fire-and-forget heartbeat, produces no UI state, no hook needed — authorized by juancva on 2026-05-13
       void supabase.rpc("touch_user_activity").then((result) => {
         // Guard prevents a late-resolving promise from logging after the
         // component has already unmounted (orphaned closure in dev Strict

@@ -120,6 +120,7 @@ async function assertCanModifyUser(
   | { ok: false; error: "cannot_modify_admin" | "internal_error" }
 > {
   const supabase = createServiceClient();
+  // entity-hook-ssot: bypass — service-role server action, no React Query context. Reads only 2 columns (id, app_role) for an admin guard check; extracting an RPC adds overhead without value for this narrow auth use case — authorized by juancva on 2026-05-13
   const query = supabase.from("profiles").select("id, app_role");
   const lookup =
     "id" in target ? query.eq("id", target.id) : query.eq("email", target.email);
