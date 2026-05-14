@@ -492,7 +492,7 @@ files:
     priority: high
     status: active
     tech: [nextjs, expo, domain]
-  - path: architecture/monorepo/migration-playbook.md
+  - path: archive/2026-05/migration-playbook.md
     context: "Load when working on the Turborepo monorepo, shared packages, Expo mobile app, or cross-platform code. Includes 13 gotchas from Phase 3 implementation."
     priority: high
     status: active

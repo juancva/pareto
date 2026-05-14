@@ -61,4 +61,4 @@ Full contract (all 11 items): `docs/decisions/0059-monorepo-structure-lock-contr
 - `docs/architecture/monorepo/shared-code-inventory.md`
 - `docs/architecture/monorepo/web-only-inventory.md`
 - `docs/architecture/monorepo/mobile-audit-checklist.md`
-- `docs/architecture/monorepo/migration-playbook.md`
+- `docs/archive/2026-05/migration-playbook.md`
