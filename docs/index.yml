@@ -1995,12 +1995,12 @@ files:
     tech: [nextjs]
 
   # ── QA Test Plans ───────────────────────────────────────────────────────────
-  - path: qa/2026-03-15-1B-auth-flows.md
+  - path: archive/2026-05/qa-2026-03/2026-03-15-1B-auth-flows.md
     context: "Load when testing auth flows (login, sign-up, forgot-password, OAuth, session management). QA test plan for Phase 1B."
     priority: medium
     status: active
     tech: [nextjs, supabase]
-  - path: qa/2026-03-15-1C-avatar-profile.md
+  - path: archive/2026-05/qa-2026-03/2026-03-15-1C-avatar-profile.md
     context: "Load when testing account management features (avatar upload, profile edit, email change, password change, sessions, danger zone). QA test plan for Phase 1C."
     priority: medium
     status: active
