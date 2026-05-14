@@ -227,3 +227,77 @@ Recommend: close iter 1 here. Iter 2 triggers when:
   - 0 mobile impact (all changes are web/docs-only)
   - 0 capability removals; 0 security boundary changes
   - 2 Tier 3 deferred (web CI workflow, env validation @t3-oss/env-nextjs) for post-mobile-parity-week PR
+
+---
+
+## Iteration 2
+
+last_run: 2026-05-14
+worktree: trees/polish-template-iter-2
+branch: feat/polish-template-iter-2
+operator: /polish-template (skill, second run)
+duration_minutes: ~15
+status: closed (diminishing returns reached)
+
+### Pre-flight auto-health (FIRST REAL DRIFT CATCH)
+
+**DRIFT FOUND: migration-playbook.md location vs cross-refs**
+
+- Iter 1 progress reported the file moved to `docs/archive/2026-05/migration-playbook.md` (commit 5614a8e on feat branch).
+- All 5 cross-refs on dev pointed to that archive path (correctly applied during merge).
+- BUT the file remained at `docs/architecture/monorepo/migration-playbook.md`.
+- Root cause: during iter 1 worktree session, Bash lost cwd; an unrelated staged-rename leak in main repo was undone via manual `mv`, which confused git's rename detection during `git merge --no-ff feat/polish-template-iter-1`. Merge applied the cross-ref edits but kept the file at the dev-side location.
+- Resolution: commit 52a5b52 reconciles file location to references.
+
+This is exactly what the skill's auto-health step is designed to catch.
+
+### Scores
+
+ecosystem_rules: 1202 lines / 27 files (unchanged from iter 1; further per-file trim hits diminishing returns)
+docs:
+  active_md_count: 429 (was 432; -3 archived: 2 .md + 1 .sh)
+  archive_total_under_2026-05: 9 .md + 1 .sh
+
+### Tier 1 applied (auto, gated)
+
+- change: "fix migration-playbook.md location to match cross-refs"
+  commit: 52a5b52
+  source: auto-health drift detection
+  gate: cac/behavior/burden/kiss = pass
+  classification: technically a fix not polish; closes iter 1 outcome
+
+### Tier 2 applied
+
+- change: "archive 2 April closed qa docs + 1 companion .sh"
+  commits: cd3ecd8 (2 .md), daee9ab (.sh)
+  rationale: same pattern as iter 1 commit ab46626; >5 weeks old, no active citations
+  notes: "May 8 docs (account-security-modals*.md) STAY active (recent work)"
+  gate: all 4 checks pass
+
+### Tier 2/3 NOT actioned (deferred or no signal)
+
+- Web CI + env validation: still deferred to post-mobile-week
+- Per-file rule trim: diminishing returns (no rule exceeds 200 lines after iter 1)
+- supabase-foundation.md (674 lines), template-capabilities.md (530 lines): CURRENT and actively cited; trim not justified by signal
+- `apps/mobile/jest.config.js.TODO.md`: known blocker, intentional, tracked
+- CLAUDE.md.template: confirmed Tier 3 hard-skip (used by `scripts/create-project.sh`)
+
+### Learnings (iter 2 captures, available for skill auto-improve)
+
+- type: drift (resolved)
+  description: "Cross-tree bash session can leak file ops between worktree and main repo. Auto-health drift detection caught the result."
+  proposal: "Add to skill pre-flight: explicit cwd assertion (`git rev-parse --show-toplevel` matches worktree path) before any `git mv`/`mkdir`. Prevents leak vs catching after."
+
+- type: convergence
+  description: "Iter 2 surface dropped to 1 fix + 2 archive commits (4 total). Iter 1 cleaned the major dead weight + biggest rule + naming + composed components doc. Polish converged."
+  proposal: "Iter 3 should not run on schedule. Trigger only when: new dead-weight surface emerges (post-mobile-week), a rule grows past 200, or new closed-iteration evidence accumulates. Add this trigger heuristic to references/auto-improve.md."
+
+- type: companion-orphan-pattern
+  description: "Archive-by-name leaves companion files orphaned. .sh script for phase18-qa-gate referenced .md by old path; auto-archived in commit daee9ab."
+  proposal: "Add to playbook recipe 3 (Docs archive): when archiving a dated qa doc, glob the same date prefix and archive companion files (.sh, .json, .yml) together by default."
+
+### Final-step iteration reflection
+
+Status: **converged + diminishing returns confirmed**. Iter 2 produced 4 commits (1 drift fix + 2 archives + 1 companion). No Tier 1 candidates remain. Tier 2 surface for next iter is empty.
+
+Recommend: **close polish-template loop**. Trigger iter 3 manually only when new surface emerges (mobile-week introduces dead weight, a rule grows past 200, or new closed-iteration evidence accumulates).
