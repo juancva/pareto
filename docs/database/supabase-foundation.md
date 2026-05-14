@@ -57,6 +57,7 @@ END $$;
 | `push_tokens`      | Device push tokens per user. Upserted by `register_push_token` RPC on app foreground. Columns: `id uuid`, `user_id`, `token text` (unique per user), `platform` (ios/android CHECK), `device_id text`, `last_seen_at`, `created_at`, `updated_at`. Stale tokens (DeviceNotRegistered) removed by `send-push` edge function. Migration: `20260409004028`.                         | P1    | Shipped |
 | `legal_pages`      | Admin-editable legal content pages. `slug` (unique, e.g. `terms`, `privacy`), `title`, `content` (HTML text), `is_published` (boolean, default false). Standard audit fields. Admin-only write via `upsert_legal_page()` RPC. Public read (anon + authenticated) via `get_legal_page()` and `get_all_legal_pages()` RPCs. Migration: `20260405*`.                                | P1    | Shipped |
 | `stripe_webhook_events` | Idempotency ledger for Stripe webhook events. `stripe_event_id text UNIQUE`, `event_type text`, `processed_at timestamptz`, `created_at timestamptz`. RLS enabled; no authenticated/anon policies (service_role only). Used by `check_and_record_webhook_event()` RPC. Part of the backend-layer scaffold examples (ADR-0062). Migration: `20260409233649_stripe_webhook_events.sql`. | P1    | Shipped |
+| `user_activity`    | Throttled last-active timestamp per user. `user_id uuid PRIMARY KEY` (FK auth.users ON DELETE CASCADE), `last_active_at timestamptz`. `fillfactor 80`, no secondary index: HOT-update friendly. RLS admin-only read. Updated via `touch_user_activity()` RPC (SECURITY DEFINER) from two coordinated sources: (1) `proxy.ts` middleware on every authenticated, non-public, non-API request (server-side; captures navigations + Server Actions); (2) `ActivityHeartbeat` client component on a 60s timer while tab is visible (captures React Query refetches, modal usage, page dwell time). ON CONFLICT WHERE clause throttles actual writes to one per 1 minute per user. Distinguishes from `push_tokens.last_seen_at` (device-level): `user_activity.last_active_at` is user-session level. Migration: `20260511035408_user_activity_tracking.sql`. Full design: `docs/features/admin/user-activity-tracking.md`. | P1    | Shipped |
 
 ### Two-Tier Role System
 
@@ -172,7 +173,7 @@ All use `app.bypass_trigger` custom GUC to bypass `protect_profile_fields()` for
 | `is_last_active_admin(p_user_id)`                                           | VOLATILE | **DEFINER** | Returns true if user is the only active platform admin; uses `FOR UPDATE` lock to prevent TOCTOU race; shared by deactivation RPCs                                                                                                                                                                                                                                                                                                 |
 | `deactivate_user(p_user_id)`                                                | VOLATILE | **DEFINER** | Admin deactivates another user; blocks self-deactivation via this route and last-admin removal; app-admin-only                                                                                                                                                                                                                                                                                                                     |
 | `reactivate_user(p_user_id)`                                                | VOLATILE | **DEFINER** | Admin reactivates a deactivated user; clears `deactivated_at` and `deactivated_by`; app-admin-only                                                                                                                                                                                                                                                                                                                                 |
-| `get_admin_users(page, page_size, search, role, status, sort_by, sort_dir)` | STABLE   | **DEFINER** | Paginated user listing for admins; response envelope `{data, total, page, page_size, total_pages}`; supports search by name, email, and UUID + role + status filters + dynamic sort via CASE/WHEN (injection-safe); sortable columns: `created_at`, `first_name`, `last_name`, `email`, `app_role`; defaults to `created_at DESC`; `page_size` clamped to 100 max; pg_trgm GIN indexes on `profiles(first_name, last_name, email)` |
+| `get_admin_users(page, page_size, search, role, status, sort_by, sort_dir)` | STABLE   | **DEFINER** | Paginated user listing for admins; response envelope `{data, total, page, page_size, total_pages}`; each row includes `last_sign_in_at` (LEFT JOIN `auth.users`, native Supabase auth column) and `last_active_at` (LEFT JOIN `user_activity`); supports search by name, email, and UUID + role + status filters + dynamic sort via CASE/WHEN (injection-safe); sortable columns: `created_at`, `first_name`, `last_name`, `email`, `app_role`, `is_active` (NOT `last_active_at` or `last_sign_in_at`: would require an index incompatible with HOT updates); defaults to `created_at DESC`; `page_size` clamped to 100 max; pg_trgm GIN indexes on `profiles(first_name, last_name, email)` |
 
 ### Admin Portal RPCs (Shipped, Phase 16)
 
@@ -180,6 +181,8 @@ All use `app.bypass_trigger` custom GUC to bypass `protect_profile_fields()` for
 | --------------------------------------------------------------------------------------------------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `get_admin_audit_logs(cursor, page_size, search, user_id, action, entity_type, date_from, date_to)` | STABLE   | **DEFINER** | Cursor-paginated audit log listing; response envelope `{data, has_more, next_cursor, total_count}` (flat, no nested pagination object); keyset on `(created_at DESC, id DESC)`; trgm-indexed text search on user name/email, action, entity type/ID, and audit log UUID; filtered COUNT(\*) for total_count; JOINs profiles for display fields; app-admin-only |
 | `update_user_app_role(p_user_id, p_new_role)`                                                       | VOLATILE | **DEFINER** | Updates a user's `app_role`; guards self-demotion and last-admin removal; uses `app.bypass_trigger` GUC; app-admin-only                                                                                                                                                                                                                                        |
+| `admin_update_user_profile(p_user_id, p_first_name, p_last_name, p_avatar_url, p_clear_avatar)`     | VOLATILE | **DEFINER** | Admin updates another user's profile fields; null args + `p_clear_avatar=false` = keep existing (null semantics); `p_clear_avatar=true` sets avatar_url to NULL; `is_admin()` guard; PG17 `set_config` bypass pattern; returns flat snake_case `{id, first_name, last_name, avatar_url, updated_at}`; app-admin-only                                          |
+| `touch_user_activity()`                                                                             | VOLATILE | **DEFINER** | Bumps `user_activity.last_active_at` for the calling user. Self-throttling: ON CONFLICT WHERE clause skips the UPDATE if the row was written less than 1 minute ago. Called fire-and-forget from (1) `proxy.ts` middleware on every authenticated request and (2) `ActivityHeartbeat` client component every 60s while tab is visible. Returns void. No-op if `auth.uid()` is null.                                              |
 
 ### Notification RPCs (Shipped, Phase 2A + upgraded Phase 6A)
 
@@ -531,35 +534,43 @@ Supabase Storage provides S3-compatible file storage managed via `storage.bucket
 
 ### 9.1 Avatars Bucket
 
-Migrations: `supabase/migrations/20260316045508_avatar_storage.sql`, `supabase/migrations/20260329014601_storage_architecture.sql`
+Migrations: `supabase/migrations/20260316045508_avatar_storage.sql`, `supabase/migrations/20260329014601_storage_architecture.sql`, `supabase/migrations/20260510214510_admin_update_user_profile_and_avatar_storage_rls.sql`, `supabase/migrations/20260511043402_create_avatars_bucket.sql`, `supabase/migrations/20260511044515_avatars_bucket_public.sql`
 
-| Setting            | Value                                         |
-| ------------------ | --------------------------------------------- |
-| Bucket name        | `avatars`                                     |
-| Access             | Private (signed URLs for authenticated users) |
-| Max file size      | 5 MB                                          |
-| Allowed MIME types | `image/*`                                     |
+| Setting            | Value                                                             |
+| ------------------ | ----------------------------------------------------------------- |
+| Bucket name        | `avatars`                                                         |
+| Access             | Public (any URL holder can read; RLS still controls writes)       |
+| Max file size      | 5 MB                                                              |
+| Allowed MIME types | `image/jpeg`, `image/png`, `image/webp`, `image/gif`              |
+
+Public bucket per ADR-0087: avatars are intentionally shareable, public-read eliminates the signed-URL roundtrip in every consumer. RLS continues to enforce who can write.
 
 #### File path pattern
 
-`{user_id}/avatar.webp` — one file per user, always named `avatar.webp`. Upserted on upload (no versioning needed).
+`{user_id}/avatar.webp` — one file per user, always named `avatar.webp`. Upserted on upload (no versioning needed). Cache-busting is handled client-side via a `?t={timestamp}` query string appended in the uploader (see `apps/web/components/admin/avatar-uploader.tsx`).
 
 #### RLS Policies
 
-| Policy           | Operation | Target          | Rule                                                          |
-| ---------------- | --------- | --------------- | ------------------------------------------------------------- |
-| `avatars_select` | SELECT    | `authenticated` | All authenticated users can read                              |
-| `avatars_insert` | INSERT    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text` — owner only |
-| `avatars_update` | UPDATE    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text` — owner only |
-| `avatars_delete` | DELETE    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text` — owner only |
+| Policy                                 | Operation | Target          | Rule                                                                                |
+| -------------------------------------- | --------- | --------------- | ----------------------------------------------------------------------------------- |
+| `Authenticated users can view avatars` | SELECT    | `authenticated` | All authenticated users can read                                                    |
+| `User or admin can upload avatar`      | INSERT    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text OR public.is_admin()`               |
+| `User or admin can update avatar`      | UPDATE    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text OR public.is_admin()`               |
+| `User or admin can delete avatar`      | DELETE    | `authenticated` | `storage.foldername(name)[1] = auth.uid()::text OR public.is_admin()`               |
+
+Admin override added in migration `20260510214510`: admins can manage any user's avatar via the admin edit-user flow.
 
 **`removeAvatar` is a no-op by design:** The file is never deleted from storage. Only `avatar_url` is cleared via `update_my_profile()` RPC. This prevents accidental data loss and avoids re-upload on accidental removal.
 
+#### URL composition (ADR-0087)
+
+DB column `profiles.avatar_url` stores the **path** (`{userId}/avatar.webp`), not a URL. Hook mappers (`useProfile`, `useAdminUsers`, `useAdminAuditLogs`) convert path -> public URL via `getPublicStorageUrl(client, "avatars", path)` from `@pareto/db/storage`. UI consumers receive a ready-to-render `avatarUrl: string | null`. Standard: `agent-os/standards/supabase/storage-url-composition.md`.
+
 #### Client utilities
 
-- `lib/storage/avatars.ts` (client): `uploadAvatar()`, `removeAvatar()`, `getClientSignedUrl()`
-- `lib/storage/avatars-server.ts` (server): `getAvatarSignedUrl()`
-- `lib/storage/constants.ts`: shared `AVATARS_BUCKET`, `SIGNED_URL_EXPIRY_SECONDS`
+- `lib/storage/avatars.ts` (client): `uploadAvatar()`, `getPublicAvatarUrl()`
+- `lib/storage/constants.ts`: shared `AVATARS_BUCKET`
+- `@pareto/db/storage`: shared `getPublicStorageUrl(client, bucket, path)` helper used by hook mappers
 
 ### 9.2 App Assets Bucket
 

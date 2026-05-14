@@ -507,6 +507,21 @@ export type Database = {
         }
         Relationships: []
       }
+      user_activity: {
+        Row: {
+          last_active_at: string
+          user_id: string
+        }
+        Insert: {
+          last_active_at?: string
+          user_id: string
+        }
+        Update: {
+          last_active_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_consents: {
         Row: {
           accepted: boolean
@@ -628,6 +643,16 @@ export type Database = {
       }
     }
     Functions: {
+      admin_update_user_profile: {
+        Args: {
+          p_avatar_url?: string
+          p_clear_avatar?: boolean
+          p_first_name?: string
+          p_last_name?: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       bulk_insert_notifications: { Args: { p_rows: Json }; Returns: Json }
       check_and_record_webhook_event: {
         Args: { p_event_type: string; p_stripe_event_id: string }
@@ -663,7 +688,7 @@ export type Database = {
         }
         Returns: Json
       }
-      deactivate_user: { Args: { p_user_id: string }; Returns: undefined }
+      deactivate_user: { Args: { p_user_id: string }; Returns: Json }
       delete_stale_push_tokens: { Args: { p_pairs: Json }; Returns: number }
       get_admin_audit_logs: {
         Args: {
@@ -834,7 +859,7 @@ export type Database = {
         Args: { p_notification_id: number }
         Returns: Json
       }
-      reactivate_user: { Args: { p_user_id: string }; Returns: undefined }
+      reactivate_user: { Args: { p_user_id: string }; Returns: Json }
       record_consent: {
         Args: {
           p_document_type: string
@@ -849,6 +874,7 @@ export type Database = {
         Returns: Json
       }
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json }
+      touch_user_activity: { Args: never; Returns: undefined }
       update_member_role: {
         Args: { p_new_role: string; p_org_id: string; p_user_id: string }
         Returns: Json

@@ -1,7 +1,13 @@
 "use client";
 
+// Storage uploads go directly through supabase.storage from the client.
+// This is the Supabase Storage RLS pattern: bucket policies on storage.objects
+// (see squashed baseline + 20260510214510_admin_update_user_profile_and_avatar_storage_rls.sql)
+// enforce that a user can only write to {auth.uid()}/* unless public.is_admin().
+// This is NOT a license to use supabase.from() for base tables from the client.
+
 import { createClient } from "@pareto/db";
-import { AVATARS_BUCKET, SIGNED_URL_EXPIRY_SECONDS } from "@/lib/storage/constants";
+import { AVATARS_BUCKET } from "@/lib/storage/constants";
 const MAX_SIZE_MB = 1;
 const MAX_DIMENSION = 400;
 
@@ -37,10 +43,17 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   const supabase = createClient();
 
   const { default: imageCompression } = await import("browser-image-compression");
+
+  // useWebWorker: false — symptomatic workaround. With useWebWorker: true the
+  // compression promise never resolves when invoked from inside a Radix Dialog
+  // portal (admin Edit user). CSP is not the cause (worker-src 'self' blob: is
+  // present in next.config.ts). Suspected: Next.js Turbopack worker chunking +
+  // dynamic import. Main-thread compression of a 400px webp from <5MB input is
+  // ~300-800ms on desktop, up to 2-4s on low-end mobile. Tracked as DEBT.
   const compressed = await imageCompression(file, {
     maxSizeMB: MAX_SIZE_MB,
     maxWidthOrHeight: MAX_DIMENSION,
-    useWebWorker: true,
+    useWebWorker: false,
     fileType: "image/webp",
   });
 
@@ -53,6 +66,10 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   const { error } = await supabase.storage.from(AVATARS_BUCKET).upload(path, compressed, {
     upsert: true,
     contentType: "image/webp",
+    // 60s cache so other tabs / next page-load see the new avatar within a
+    // minute. Default 3600s causes browsers to serve stale upserted avatars
+    // for up to an hour. Reviewers: see code-review Should-fix #2 (ADR-0087 PR).
+    cacheControl: "60",
   });
 
   if (error) throw error;
@@ -60,14 +77,19 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   return path;
 }
 
-/** Creates a client-side signed URL for immediate display after upload. Returns null on failure. */
-export async function getClientSignedUrl(path: string): Promise<string | null> {
+/**
+ * Returns the public URL for an avatar path. Synchronous — no network roundtrip.
+ * The avatars bucket is public (see migration 20260511044515_avatars_bucket_public).
+ * RLS on storage.objects still enforces WHO can write; reads are unauthenticated.
+ */
+export function getPublicAvatarUrl(path: string): string {
   const supabase = createClient();
-  const { data, error } = await supabase.storage
-    .from(AVATARS_BUCKET)
-    .createSignedUrl(path, SIGNED_URL_EXPIRY_SECONDS);
-  if (error) return null;
-  return data.signedUrl;
+  return supabase.storage.from(AVATARS_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+/** @deprecated Avatars bucket is public; use getPublicAvatarUrl instead. Kept for tests. */
+export async function getClientSignedUrl(path: string): Promise<string | null> {
+  return getPublicAvatarUrl(path);
 }
 
 // Avatar files are preserved in storage by design. Callers set avatar_url to null via RPC.

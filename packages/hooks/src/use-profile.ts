@@ -2,7 +2,9 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
+import type { ParetoClient } from "@pareto/db/types";
 import { toAppError, FALLBACK_MESSAGE } from "@pareto/db/errors";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
 
 import { profileKeys } from "./query-keys/profile";
 import { CACHE_TIERS } from "./query-config";
@@ -45,7 +47,7 @@ function isProfileRaw(value: unknown): value is ProfileRaw {
   );
 }
 
-function toProfile(raw: ProfileRaw): Profile {
+function toProfile(raw: ProfileRaw, supabase: ParetoClient): Profile {
   let themePreference: ThemePreference;
   if (isThemePreference(raw.theme_preference)) {
     themePreference = raw.theme_preference;
@@ -63,7 +65,9 @@ function toProfile(raw: ProfileRaw): Profile {
     email: raw.email,
     firstName: raw.first_name,
     lastName: raw.last_name,
-    avatarUrl: raw.avatar_url,
+    avatarUrl: raw.avatar_url
+      ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url, raw.updated_at)
+      : null,
     timezone: raw.timezone,
     themePreference,
     appRole: raw.app_role,
@@ -90,7 +94,7 @@ function useProfile() {
         console.error("[pareto/hooks] Unexpected profile shape from get_my_profile RPC", { data });
         throw new Error(FALLBACK_MESSAGE);
       }
-      return toProfile(data);
+      return toProfile(data, supabase);
     },
     staleTime: CACHE_TIERS.STABLE,
   });
@@ -155,7 +159,7 @@ function useUpdateOrganizationName() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
     },
-    onError: (err) => console.error("[pareto/hooks] useUpdateProfile mutation error", err),
+    onError: (err) => console.error("[pareto/hooks] useUpdateOrganizationName mutation error", err),
   });
 }
 

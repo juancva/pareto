@@ -15,6 +15,9 @@ export const AUDIT_ACTIONS = {
   SETTING_UPDATED: "setting.updated",
   PASSWORD_CHANGED: "user.password_changed",
   EMAIL_CHANGE_REQUESTED: "user.email_change_requested",
+  USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN: "user.password_reset_email_sent_by_admin",
+  USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN: "user.password_reset_link_generated_by_admin",
+  USER_EMAIL_CHANGED_BY_ADMIN: "user.email_changed_by_admin",
 } as const;
 
 export const ENTITY_TYPES = {

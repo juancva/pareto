@@ -37,11 +37,18 @@ import { SearchInput } from "@/components/data-table/search-input";
 import { columns as baseColumns } from "@/app/(app)/admin/users/columns";
 import {
   useAdminUsers,
-  useUpdateUserRole,
   useDeactivateUser,
   useReactivateUser,
   type AdminUser,
 } from "@/lib/hooks/use-admin-users";
+import { EditUserDialog } from "@/components/admin/edit-user-dialog";
+import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 /* ------------------------------------------------------------------ */
 /*  Sort column ID to RPC field mapping                                */
@@ -59,7 +66,6 @@ const SORT_COLUMN_MAP: Record<string, string> = {
 /* ------------------------------------------------------------------ */
 
 type DialogAction =
-  | { type: "changeRole"; user: AdminUser; newRole: "admin" | "standard" }
   | { type: "deactivate"; user: AdminUser }
   | { type: "reactivate"; user: AdminUser };
 
@@ -67,7 +73,7 @@ type DialogAction =
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
-export function AdminUsersTable() {
+export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
   const [filters, setFilters] = useQueryStates(
     {
       search: parseAsString.withDefault(""),
@@ -81,10 +87,16 @@ export function AdminUsersTable() {
     { history: "replace" },
   );
   const [dialog, setDialog] = useState<DialogAction | null>(null);
+  const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
+  const [resetPwdTarget, setResetPwdTarget] = useState<AdminUser | null>(null);
 
   // Portal cleanup: close overlay on unmount to prevent removeChild crash.
   useEffect(() => {
-    return () => setDialog(null);
+    return () => {
+      setDialog(null);
+      setEditTarget(null);
+      setResetPwdTarget(null);
+    };
   }, []);
 
   const { data, isLoading, isError, refetch } = useAdminUsers({
@@ -98,32 +110,21 @@ export function AdminUsersTable() {
   });
 
   const hasActiveFilters = !!(filters.search || filters.role || filters.status);
-  const updateRole = useUpdateUserRole();
   const deactivate = useDeactivateUser();
   const reactivate = useReactivateUser();
 
-  const isPending = updateRole.isPending || deactivate.isPending || reactivate.isPending;
+  const isPending = deactivate.isPending || reactivate.isPending;
 
   const handleConfirm = useCallback(() => {
     if (!dialog || isPending) return;
 
     switch (dialog.type) {
-      case "changeRole":
-        updateRole.mutate(
-          { userId: dialog.user.id, newRole: dialog.newRole },
-          {
-            onSuccess: () => {
-              toast.success(`Role updated to ${dialog.newRole}`);
-              setDialog(null);
-            },
-            onError: () => toast.error("Something went wrong. Please try again."),
-          },
-        );
-        break;
       case "deactivate":
         deactivate.mutate(dialog.user.id, {
-          onSuccess: () => {
-            toast.success("User deactivated");
+          onSuccess: (data) => {
+            toast.success(
+              data?.status === "no_change" ? "User was already deactivated" : "User deactivated",
+            );
             setDialog(null);
           },
           onError: () => toast.error("Something went wrong. Please try again."),
@@ -131,15 +132,17 @@ export function AdminUsersTable() {
         break;
       case "reactivate":
         reactivate.mutate(dialog.user.id, {
-          onSuccess: () => {
-            toast.success("User reactivated");
+          onSuccess: (data) => {
+            toast.success(
+              data?.status === "no_change" ? "User was already active" : "User reactivated",
+            );
             setDialog(null);
           },
           onError: () => toast.error("Something went wrong. Please try again."),
         });
         break;
     }
-  }, [dialog, isPending, updateRole, deactivate, reactivate]);
+  }, [dialog, isPending, deactivate, reactivate]);
 
   /* Build columns with action cell (memoized to avoid column model rebuild on every render) */
   const columnsWithActions = useMemo<ColumnDef<AdminUser>[]>(
@@ -150,7 +153,18 @@ export function AdminUsersTable() {
           ...col,
           cell: ({ row }) => {
             const user = row.original;
-            const targetRole = user.appRole === "admin" ? "standard" : "admin";
+            // Privilege guard mirrors the server-side check: an admin cannot
+            // reset another admin's password. Defense in depth; the Server
+            // Action is still the SSoT.
+            const isOtherAdmin =
+              user.appRole === "admin" && user.id !== currentUserId;
+            const hasEmail = !!user.email;
+            const resetDisabled = !hasEmail || isOtherAdmin;
+            const resetDisabledReason = !hasEmail
+              ? "User has no email"
+              : isOtherAdmin
+                ? "Cannot reset another admin's password"
+                : undefined;
             return (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -159,11 +173,36 @@ export function AdminUsersTable() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onSelect={() => setDialog({ type: "changeRole", user, newRole: targetRole })}
-                  >
-                    Change role to {targetRole}
+                  <DropdownMenuItem onSelect={() => setEditTarget(user)}>
+                    Edit user
                   </DropdownMenuItem>
+                  {resetDisabled && resetDisabledReason ? (
+                    // Radix Tooltip does not fire over a disabled menu item
+                    // because the item has pointer-events: none. Wrap the
+                    // item in a focusable span so the Tooltip trigger picks
+                    // up hover and keyboard focus. aria-disabled mirrors the
+                    // disabled state for screen readers.
+                    <TooltipProvider delayDuration={150}>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span tabIndex={0} className="block">
+                            <DropdownMenuItem
+                              disabled
+                              aria-disabled="true"
+                              onSelect={(e) => e.preventDefault()}
+                            >
+                              Reset password
+                            </DropdownMenuItem>
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent side="left">{resetDisabledReason}</TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  ) : (
+                    <DropdownMenuItem onSelect={() => setResetPwdTarget(user)}>
+                      Reset password
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                   {user.isActive ? (
                     <DropdownMenuItem
@@ -183,7 +222,7 @@ export function AdminUsersTable() {
           },
         };
       }),
-    [setDialog],
+    [currentUserId],
   );
 
   const handlePaginationChange = useCallback(
@@ -239,19 +278,9 @@ export function AdminUsersTable() {
 
   /* Dialog description text */
   const dialogTitle = dialog
-    ? dialog.type === "changeRole"
-      ? "Change User Role"
-      : dialog.type === "deactivate"
-        ? "Deactivate User"
-        : "Reactivate User"
-    : "";
-
-  const dialogDescription = dialog
-    ? dialog.type === "changeRole"
-      ? `Change ${dialog.user.email} role to "${dialog.newRole}"?`
-      : dialog.type === "deactivate"
-        ? `Deactivate ${dialog.user.email}? They will lose access immediately.`
-        : `Reactivate ${dialog.user.email}? They will regain access.`
+    ? dialog.type === "deactivate"
+      ? "Deactivate user"
+      : "Reactivate user"
     : "";
 
   if (isError) {
@@ -343,7 +372,7 @@ export function AdminUsersTable() {
         />
       </div>
 
-      {/* Confirmation dialog */}
+      {/* Deactivate / Reactivate confirmation dialog */}
       <AlertDialog
         open={dialog !== null}
         onOpenChange={(open) => {
@@ -353,7 +382,19 @@ export function AdminUsersTable() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{dialogTitle}</AlertDialogTitle>
-            <AlertDialogDescription>{dialogDescription}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {dialog ? (
+                dialog.type === "deactivate" ? (
+                  <>
+                    Deactivate <span className="text-foreground font-medium">{dialog.user.email}</span>? This user will lose access immediately.
+                  </>
+                ) : (
+                  <>
+                    Reactivate <span className="text-foreground font-medium">{dialog.user.email}</span>? This user will regain access.
+                  </>
+                )
+              ) : null}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
@@ -362,11 +403,26 @@ export function AdminUsersTable() {
               onClick={handleConfirm}
               disabled={isPending}
             >
-              {isPending ? "Processing..." : "Confirm"}
+              {isPending
+                ? "Processing..."
+                : dialog?.type === "deactivate"
+                  ? "Deactivate"
+                  : "Reactivate"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Edit user dialog */}
+      <EditUserDialog user={editTarget} onClose={() => setEditTarget(null)} />
+
+      {/* Reset password dialog */}
+      {resetPwdTarget && (
+        <ResetPasswordDialog
+          user={resetPwdTarget}
+          onClose={() => setResetPwdTarget(null)}
+        />
+      )}
     </>
   );
 }

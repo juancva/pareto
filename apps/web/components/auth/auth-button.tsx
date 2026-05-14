@@ -2,6 +2,7 @@ import { cache } from "react";
 import Link from "next/link";
 import type { UserProfile } from "@pareto/types";
 import type { AppRole } from "@pareto/types";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
@@ -33,7 +34,14 @@ const getAuthSession = cache(async (): Promise<AuthSession | null> => {
       firstName: typedProfile?.first_name ?? null,
       lastName: typedProfile?.last_name ?? null,
       email: claims.email ?? "",
-      avatarUrl: typedProfile?.avatar_url ?? null,
+      avatarUrl: typedProfile?.avatar_url
+        ? getPublicStorageUrl(
+            supabase,
+            STORAGE_BUCKETS.AVATARS,
+            typedProfile.avatar_url,
+            typedProfile.updated_at,
+          )
+        : null,
     },
     role: typedProfile?.app_role ?? "standard",
   };

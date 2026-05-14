@@ -19,7 +19,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Separator } from "@/components/ui/separator";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
@@ -42,7 +42,6 @@ import { columns } from "@/app/(app)/admin/audit-logs/columns";
 import { useAdminAuditLogs, type AuditLogEntry } from "@pareto/hooks";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { getActionVariant } from "@/lib/admin/utils";
-import { getInitials } from "@pareto/utils";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 import { cn } from "@pareto/utils";
 
@@ -461,21 +460,14 @@ export function AdminAuditLogTable() {
                   {selectedEntry.userId ? (
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="flex min-w-0 items-center gap-2">
-                        <Avatar className="size-6 shrink-0">
-                          {selectedEntry.userAvatarUrl && (
-                            <AvatarImage
-                              src={selectedEntry.userAvatarUrl}
-                              alt={
-                                [selectedEntry.userFirstName, selectedEntry.userLastName]
-                                  .filter(Boolean)
-                                  .join(" ") || "User"
-                              }
-                            />
-                          )}
-                          <AvatarFallback className="text-xs">
-                            {getInitials(selectedEntry.userFirstName, selectedEntry.userLastName)}
-                          </AvatarFallback>
-                        </Avatar>
+                        <UserAvatar
+                          src={selectedEntry.userAvatarUrl}
+                          firstName={selectedEntry.userFirstName ?? undefined}
+                          lastName={selectedEntry.userLastName ?? undefined}
+                          email={selectedEntry.userEmail ?? undefined}
+                          size="sm"
+                          className="size-6 shrink-0"
+                        />
                         <span className="truncate text-sm">
                           {[selectedEntry.userFirstName, selectedEntry.userLastName]
                             .filter(Boolean)

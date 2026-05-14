@@ -52,10 +52,43 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
       }
     });
 
-    // Fallback: if PASSWORD_RECOVERY hasn't fired by the time getSession resolves,
-    // the link is expired or the user navigated here directly.
-    supabase.auth.getSession().then(() => {
-      setHasSession((current) => current ?? false);
+    // Manually adopt an OTP-style recovery URL: #access_token=...&type=recovery.
+    // @supabase/ssr hardcodes flowType: "pkce" so it only processes ?code= query
+    // params, not hash fragments. Admin-generated recovery links (from
+    // generateLink / resetPasswordForEmail invoked server-side) use the hash
+    // fragment flow, so without this manual adoption the session is never
+    // established and the form shows "Link expired".
+    const adoptHashSession = async (): Promise<boolean> => {
+      if (typeof window === "undefined") return false;
+      const hash = window.location.hash.startsWith("#")
+        ? window.location.hash.slice(1)
+        : "";
+      if (!hash) return false;
+      const params = new URLSearchParams(hash);
+      const accessToken = params.get("access_token");
+      const refreshToken = params.get("refresh_token");
+      const type = params.get("type");
+      if (!accessToken || !refreshToken || type !== "recovery") return false;
+      const { error } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+      if (error) return false;
+      // Clean the hash so a refresh does not re-trigger adoption or leak the
+      // tokens via window.location.
+      window.history.replaceState(null, "", window.location.pathname);
+      setHasSession(true);
+      return true;
+    };
+
+    adoptHashSession().then((adopted) => {
+      if (adopted) return;
+      // Fallback: if PASSWORD_RECOVERY did not fire and there was no hash to
+      // adopt by the time getSession resolves, the link is expired or the user
+      // navigated here directly.
+      supabase.auth.getSession().then(() => {
+        setHasSession((current) => current ?? false);
+      });
     });
 
     return () => subscription.unsubscribe();

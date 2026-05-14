@@ -1,13 +1,12 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
 import { getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
-import { getInitials } from "@pareto/utils";
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -20,6 +19,7 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
 function formatRelativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const minutes = Math.floor(diff / 60_000);
+  if (minutes < 1) return "Just now";
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
@@ -28,6 +28,39 @@ function formatRelativeTime(iso: string): string {
   const months = Math.floor(days / 30);
   if (months < 12) return `${months}mo ago`;
   return `${Math.floor(months / 12)}y ago`;
+}
+
+// Active-now window: 2 minutes. Matches the client-side heartbeat (60s while
+// tab visible) + SQL throttle (1 min), with a grace buffer to avoid flicker
+// when a heartbeat is delayed by tab visibility changes or network jitter.
+function isActiveNow(iso: string): boolean {
+  return Date.now() - new Date(iso).getTime() < 2 * 60_000;
+}
+
+function renderTimestampCell(iso: string | null, options?: { activeNow?: boolean }) {
+  if (!iso) {
+    return <span className="text-muted-foreground/60 text-sm">—</span>;
+  }
+  const showDot = options?.activeNow && isActiveNow(iso);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="text-muted-foreground inline-flex cursor-default items-center gap-2 text-sm">
+          {showDot && (
+            <span
+              aria-label="Active now"
+              className="bg-success size-2 shrink-0 rounded-full"
+            />
+          )}
+          {formatRelativeTime(iso)}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        <p>{DATE_FORMATTER.format(new Date(iso))}</p>
+        {showDot && <p className="text-xs">Active in the last 5 minutes</p>}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 export const columns: ColumnDef<AdminUser>[] = [
@@ -40,12 +73,14 @@ export const columns: ColumnDef<AdminUser>[] = [
       const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ") || "Unnamed";
       return (
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar className="size-8 shrink-0">
-            {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={fullName} />}
-            <AvatarFallback className="text-xs">
-              {getInitials(user.firstName, user.lastName)}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar
+            src={user.avatarUrl}
+            firstName={user.firstName ?? undefined}
+            lastName={user.lastName ?? undefined}
+            email={user.email}
+            size="sm"
+            className="shrink-0"
+          />
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-sm font-medium">{fullName}</span>
             <span className="text-muted-foreground truncate text-xs">{user.email}</span>
@@ -86,6 +121,22 @@ export const columns: ColumnDef<AdminUser>[] = [
         </Badge>
       );
     },
+  },
+  {
+    id: "last_active",
+    header: () => <span className="text-sm font-medium">Last active</span>,
+    accessorKey: "lastActiveAt",
+    meta: { hideBelowLg: true },
+    enableSorting: false,
+    cell: ({ row }) => renderTimestampCell(row.original.lastActiveAt, { activeNow: true }),
+  },
+  {
+    id: "last_login",
+    header: () => <span className="text-sm font-medium">Last login</span>,
+    accessorKey: "lastSignInAt",
+    meta: { hideBelowLg: true },
+    enableSorting: false,
+    cell: ({ row }) => renderTimestampCell(row.original.lastSignInAt),
   },
   {
     id: "joined",

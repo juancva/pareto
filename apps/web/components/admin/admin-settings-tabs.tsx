@@ -19,11 +19,9 @@ import type { LegalPage } from "@pareto/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
-import {
-  useNotificationFlags,
-  useToggleNotificationFlag,
-} from "@/lib/hooks/use-notification-flags";
-import type { NotificationFlagKey } from "@/lib/notifications/flag-keys";
+import { useNotificationFlags } from "@pareto/hooks";
+import type { NotificationFlagKey } from "@pareto/hooks";
+import { useToggleNotificationFlag } from "@/lib/hooks/use-notification-flags";
 
 const ADMIN_SETTINGS_TABS = ["general", "notifications", "legal"] as const;
 

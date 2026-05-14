@@ -43,8 +43,11 @@ function useRealtimeProfile(): void {
         channel = null;
       }
 
+      // Private channel: server-side RLS on realtime.messages enforces that
+      // only the topic owner can receive messages on user:{uid}:profile.
+      // Migration 20260514040329 adds the broadcast trigger + RLS policy.
       const ch = supabase
-        .channel(`user:${userId}:profile`)
+        .channel(`user:${userId}:profile`, { config: { private: true } })
         .on("broadcast", { event: "profile_updated" }, () => {
           queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
         })
