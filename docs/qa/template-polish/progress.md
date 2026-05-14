@@ -6,21 +6,23 @@ last_run: 2026-05-14
 worktree: trees/polish-template-iter-1
 branch: feat/polish-template-iter-1
 operator: /polish-template (skill, first run, manual orchestration)
-duration_minutes: in-progress
+duration_minutes: ~45
+status: closed pending user decision on rule trim + Tier 3
 
 ## Scores
 
 template_readiness:
   baseline: 6/10 PASS, 4 WARN (per /template-readiness sub-agent run)
-  current: same (audit-only this phase)
-  delta: 0
+  current: 6/10 PASS, 4 WARN (no Tier 3 capability changes this iter)
+  delta: 0 (polish iter, not capability iter)
 ecosystem_rules:
   files_count: 27
-  total_lines: 1427
+  total_lines: 1427 (unchanged: rule-trim deferred for user greenlight)
   largest_outlier: design-system-enforcement.md (392 lines, 27% of total budget in one file)
-docs_count:
-  total_md: 437
-  one_time_records_in_active_tree: 16+ (migration-playbook.md + docs/qa/baselines/* + dated docs/qa/*)
+docs:
+  total_md_active: 432 (was 437, -5 archived this iter)
+  archived_this_iter: 7 files (1 migration-playbook + 6 qa/2026-03)
+  archive_total_md: 6+ files moved to docs/archive/2026-05/
 
 ## Audit findings vs plan expectations
 
@@ -104,7 +106,43 @@ That is the entire Tier 1 surface for iter 1. Tier 2 has 4 candidates pending us
 
 ## Tier 1 applied (auto)
 
-- (none yet; awaiting user decision on the single candidate)
+- (none applied; the only Tier 1 candidate, design-system-enforcement.md trim, is awaiting user greenlight to spend a /artifact-scorer cycle on it)
+
+## Tier 2 applied (user-confirmed)
+
+- change: "archive migration-playbook.md to docs/archive/2026-05/"
+  files_moved: 1
+  cross_refs_updated: 5 (CHANGELOG, docs/index.yml, docs/product/app-snapshot.md x2, docs/product/template-capabilities.md, docs/architecture/monorepo/structure.md)
+  commit: 5614a8e
+  gate:
+    cac: pass | "active DAC tree no longer points to historical record as if current"
+    behavior: pass | "doc-only move, no code dep"
+    burden: pass | "48KB one-time record, all 5 phases of migration closed"
+    kiss: pass | "removes navigation noise"
+
+- change: "archive 6 docs/qa/2026-03-*.md to docs/archive/2026-05/qa-2026-03/"
+  files_moved: 6
+  cross_refs_updated: 1 (docs/index.yml, 2 path entries)
+  commit: ab46626
+  gate:
+    cac: pass | "DAC navigation no longer surfaces 2-month-old QA snapshots as current"
+    behavior: pass | "doc-only move"
+    burden: pass | "all bands shipped + stable"
+    kiss: pass | "active tree shows current state only"
+  notes: "baselines/2026-05-* NOT moved (cited from immutable ADRs 0078/0079/0081; baselines/ subfolder already functions as their archive)"
+
+- change: "rename navbar2.tsx -> navbar.tsx (file + identifier + re-export)"
+  files_moved: 1 (navbar2.tsx -> navbar.tsx)
+  files_modified: 1 (marketing/index.ts)
+  identifier_renames: Navbar2Props -> NavbarProps, const Navbar2 -> Navbar, export { Navbar2 } -> export { Navbar }
+  commit: 00412f3
+  gate:
+    cac: pass | "single source of truth, no misleading 2-suffix"
+    behavior: pass | "external consumers import { Navbar } from @/components/marketing, unchanged"
+    burden: pass | "naming-as-context anti-pattern; AI reading marketing/ would assume there is or was a navbar"
+    kiss: pass | "one name, one file"
+  consumers_verified: ["app/(marketing)/layout.tsx", "app/legal/layout.tsx"]
+  ts_check: "pre-existing tsconfig issues in worktree (no pnpm install); module resolution OK; no NEW errors introduced"
 
 ## Learnings (iter 1, no action proposals yet per plan)
 
@@ -120,6 +158,52 @@ That is the entire Tier 1 surface for iter 1. Tier 2 has 4 candidates pending us
   description: "Audit caught navbar2.tsx via plan reference, not via dead-weight scanner (it's not dead, it's misnamed). Pure dead-weight scanners do not catch naming-as-context issues. Phase A may need a 'naming hygiene' sub-step from iter 2 onwards."
   proposal: null (iter 1 captures only)
 
+## Tier 3 surfaced (user decision required, none applied)
+
+### T3-A: Web CI workflow
+
+- Finding: `/template-readiness` flagged WARN (no `.github/workflows/web-ci.yml`; only 4 EAS mobile workflows exist)
+- Mobile-impact: zero (web-only feature)
+- Recommendation: defer to after mobile-parity week (this is a capability addition, not polish)
+- Suggested PR scope: lint + typecheck + test:critical on PR, separate PR
+
+### T3-B: Env validation via @t3-oss/env-nextjs
+
+- Finding: `/template-readiness` flagged WARN (CORE feature missing); apps/web/lib/env.ts not present
+- Mobile-impact: zero (Next.js-specific; mobile uses Expo `EXPO_PUBLIC_*` + manifest extra)
+- Recommendation: defer; same reasoning as T3-A
+
+### T3-C: minimal-tiptap reusability investigation (NO CODE CHANGE; surface only)
+
+**Status: feature ALREADY shipped, just undocumented.** The user wants a DRY rich-text-input drop-in. It exists.
+
+- Existing wrapper: `apps/web/components/rich-text-editor.tsx` (60 lines, 1 file)
+- API: `<RichTextEditor content={html} onChange={(html) => ...} placeholder="..." editable={true} className={...} />`
+- Implementation:
+  - `dynamic` import of MinimalTiptapEditor with `ssr: false`
+  - Skeleton loading state during chunk fetch
+  - Coerces `Content` (Tiptap) to plain HTML string for ergonomics
+  - Default `editorContentClassName="min-h-64 p-4"`
+- Bundle behavior: tiptap (~3,504 lines + tiptap deps) only loads client-side after the route hydrates. Marketing pages and other code paths do NOT pay the cost unless they use this component.
+- Current consumers: 1 (`apps/web/components/admin/legal-page-editor.tsx`)
+- Legal pages NOT at risk: legal pages render markdown/HTML stored in DB; they consume the editor only for ADMIN editing (legal-page-editor), not for public reading.
+
+Recommendations (no code work needed for the core ask):
+1. Document `<RichTextEditor>` in `docs/design-system/` and `docs/architecture/technical-inventory/` (DAC). Fork developers should find this within 30 seconds.
+2. Add 1 example usage to docs (e.g., "use anywhere a content editor is needed: blog drafts, product descriptions, comment box, support tickets, internal notes").
+3. (Optional, iter 2 if desired) Inline DRY proposals for the `minimal-tiptap/` internal package: 5 numbered section components (`SectionOne` through `SectionFive`) could share a common `ToolbarSection` factory; defer until there is a real signal beyond aesthetics.
+
+Mobile-impact: zero. minimal-tiptap is web-only (depends on `@tiptap/react`). Mobile parity for rich-text would need a separate React Native solution (e.g., `react-native-pell-rich-editor` or a custom Tiptap-via-WebView). Out of scope for this iteration; flagged as a separate Tier 3 design decision for the mobile parity week.
+
+## Final-step iteration reflection
+
+Status: **diminishing returns + scope-clarity reached**. Tier 1 surface effectively empty (1 borderline candidate awaiting user decision). Tier 2 cleanly executed (3 commits). Tier 3 deferred with justification (mobile-parity week prioritization).
+
+Recommend: close iter 1 here. Iter 2 triggers when:
+- User greenlights design-system-enforcement.md trim, OR
+- After mobile-parity week, when web-CI and env-validation Tier 3 items are scoped, OR
+- New polish surface emerges (e.g., post-mobile-parity another sweep on apps/mobile/ artifacts).
+
 ## History
 
-- iter_1: audit phase complete, 0 dead weight remaining (already cleaned), 1 Tier 1 candidate pending, 4 Tier 2 + 2 Tier 3 surfaced for user decision.
+- iter_1: 4 commits (audit + 3 Tier 2). 7 docs archived (5 line delta in active tree). 1 file renamed for naming hygiene. 0 capability changes. 0 mobile impact. 1 Tier 1 (rule trim) deferred for user greenlight. 3 Tier 3 (web CI, env validation, tiptap docs) surfaced with mobile-impact analysis.
