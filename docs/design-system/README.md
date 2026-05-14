@@ -75,6 +75,49 @@ Pareto has completed this migration (preset code `b1Z5tkzpI`). The project now u
 | [onboarding-brand-setup.md](./onboarding-brand-setup.md)     | Fork customization guide: colors, fonts, logo                                   |
 | [third-party-registries.md](./third-party-registries.md)     | Evaluation of shadcnblocks, Magic UI, ReUI, Aceternity, Cult UI, Origin UI      |
 
+## Component search order
+
+**Always search in this order before building custom components:**
+
+1. shadcn/ui (installed in `components/ui/`, read-only)
+2. Supabase UI
+3. Vercel AI Elements / AI SDK hooks
+4. Magic UI
+5. Custom (ask first before building)
+
+Install via CLI only (`pnpm dlx shadcn@latest add <component>`). Never copy-paste component code.
+
+## UI/UX pipeline
+
+`/ux-patterns` > `/find-ui-components` > `/design-first-ui` > `/frontend-review` + design-reviewer > `/visual-qa` (single) / `/visual-qa-loop` (fix+revalidate) > `/web-qa`
+
+Single screen audit: `/visual-design-audit`. Whole-app: `/ui-ux-review-loop`.
+
+## Rules
+
+- Semantic tokens only (`bg-background`, `text-foreground`, `text-muted-foreground`). Never hardcoded colors.
+- Dark mode: CSS vars + `next-themes` (`defaultTheme="system"`). Use `dark:` variants, never conditional render.
+- Sidebar = global nav. Tabs = section. Sub-items = data lists.
+- Spacing: 8px grid, `PageShell`, gap over space-y.
+- UI copy: sentence case for visible English. Standard: `frontend/ui-text-capitalization`.
+- Marketing blocks: keep shadcnblocks file names; semantic aliases via `components/marketing/index.ts`.
+- Preset: `radix-vega` (OKLCH); target `base-vega` (ADR-0076). Pre-migration forks: `b1Z5tkzpI` (blue/Radix) or `bIkeymG` (neutral).
+- Standard: `frontend/design-system-primitive`.
+
+## Self-validate (CRITICAL)
+
+Never claim a CSS/UI fix done without capturing a screenshot (agent-browser headless or `/visual-qa`) and reading the PNG. Iterate up to 2x before escalating.
+
+## Layout patterns
+
+- Marketing pages: sticky-footer wrapper (`<div className="flex min-h-svh flex-col">` + `<main className="flex-1">`)
+- Layout rhythm: navbar/footer `py-*` ratio 1:1 to 1:3 max. Standard: `frontend/marketing-layout-rhythm`.
+- Tailwind v4 container: declare `@utility container { margin-inline: auto; width: 100%; max-width: ... }` in globals.css. Standard: `frontend/tailwind-v4-container`.
+
+## Mobile design system
+
+Mobile uses react-native-reusables + NativeWind + SafeAreaView + expo-router. All UI/UX skills are platform-aware: files in `apps/mobile/` and `.native.tsx` route to native checklist (`react-native-review-checklist`). Mobile visual QA: `/mobile-visual-qa` (xcrun + multimodal).
+
 ## Visual QA
 
 | Platform | Skill | What it does |

@@ -145,7 +145,7 @@ Avatar storage and file uploads shipped.
 - **Magic bytes MIME validation:** client-side file header verification (JPEG, PNG, WebP RIFF+WEBP, GIF) before compression; rejects non-image files regardless of extension
 - **Two-layer image optimization:** client-side WebP compression via `browser-image-compression` + server-side transforms via Supabase (Pro Plan+)
 - **Storage constants SSoT** (`lib/storage/constants.ts`): central definitions for allowed buckets, allowed MIME types (PDF, JPEG, PNG, WebP, DOCX, XLSX), 50 MB file size cap, MIME-to-extension and MIME-to-label maps, image compression options, and upload retry delays. All upload code reads from this file — no magic strings or numbers elsewhere.
-- **Server-side signed-URL utility** (`lib/storage/avatars-server.ts`): `getAvatarSignedUrl()` generates a 1-hour signed URL for private avatar access in Server Components and Route Handlers. Distinct from the client-side `getAvatarPublicUrl()` used in the upload flow.
+- **Cross-platform avatar URL helper** (`packages/db/src/storage.ts`): `getPublicStorageUrl(client, bucket, path, version?)` returns the public URL with an optional cache-bust token. Consumers (`useProfile`, `useAdminUsers`, `useAdminAuditLogs`, `auth-button`) pass `profile.updated_at` so a re-upload to the same path produces a new URL and the browser refetches.
 - **Storage standard:** bucket strategy (public/private), signed URLs for private files, resumable uploads (TUS) for large files, RLS patterns for `storage.objects` (see `agent-os/standards/supabase/storage-and-images.md`)
 - Files: `supabase/migrations/`, `lib/storage/`, `components/file-upload/`, `lib/hooks/use-file-upload.ts`
 

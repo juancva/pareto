@@ -1,0 +1,36 @@
+{
+  "workspaces": {
+    "apps/web": {
+      "entry": [
+        "app/**/page.tsx",
+        "app/**/layout.tsx",
+        "app/**/route.ts",
+        "app/**/loading.tsx",
+        "app/**/error.tsx",
+        "app/**/not-found.tsx",
+        "app/**/opengraph-image.tsx",
+        "app/**/twitter-image.tsx",
+        "app/**/icon.tsx",
+        "middleware.ts",
+        "instrumentation.ts",
+        "next.config.{js,ts,mjs}"
+      ],
+      "project": ["**/*.{ts,tsx}!"],
+      "ignore": ["components/ui/**", "**/*.d.ts"]
+    },
+    "apps/mobile": {
+      "entry": ["app/**/*.{ts,tsx}", "App.{ts,tsx}", "metro.config.js"],
+      "project": ["**/*.{ts,tsx}!"]
+    },
+    "supabase/functions/*": {
+      "entry": ["index.ts"],
+      "project": ["**/*.ts"]
+    },
+    "packages/*": {
+      "entry": ["src/index.ts", "src/index.tsx"],
+      "project": ["src/**/*.{ts,tsx}!"]
+    }
+  },
+  "ignoreExportsUsedInFile": true,
+  "ignoreBinaries": ["supabase", "eas", "expo"]
+}
