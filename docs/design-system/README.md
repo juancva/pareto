@@ -87,6 +87,20 @@ Pareto has completed this migration (preset code `b1Z5tkzpI`). The project now u
 
 Install via CLI only (`pnpm dlx shadcn@latest add <component>`). Never copy-paste component code.
 
+## Composed components beyond shadcn
+
+Wrappers built on top of `components/ui/` primitives, ready to drop in. Inventory: [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md).
+
+| Component | File | Use it for |
+|---|---|---|
+| `<RichTextEditor>` | `components/rich-text-editor.tsx` | **Any rich-text input.** Dynamic import (`ssr: false`) of `MinimalTiptapEditor` with skeleton loading. API: `<RichTextEditor content={html} onChange={(html) => ...} placeholder="..." editable={true} className="..." editorContentClassName="min-h-64 p-4" />`. Bundle cost (~3,500 lines + tiptap deps) loads only on routes that consume it. Drop into: blog drafts, product descriptions, comments, support tickets, internal notes, knowledge base, legal page editor (current consumer). |
+| `<PageShell>` | `components/page-shell.tsx` | Standard `app/(app)/` page wrapper (handles padding, max-width, h1, description, separator). Avoids the `mx-auto flex w-full ... gap-* px-* py-*` repetition flagged by design-system-enforcement Check 6. |
+| `<DataTablePagination>` / `<CursorPagination>` | `components/data-table/` | Pagination footers for offset (admin tables) and cursor (feeds) flows. Margin-free per Check 6; parent uses `flex flex-col gap-4`. |
+| `<UserAvatar>` | `components/ui/user-avatar.tsx` | shadcn Avatar wrapper that handles fallback initials + cache-busting on URL change. |
+| `<ColorPicker>` | `components/color-picker.tsx` | Hex picker (`react-colorful` + Popover) with focus-guarded external value sync (Check 23). |
+
+Search order before building custom: shadcn primitive -> composed component above -> Supabase UI -> Vercel AI Elements -> Magic UI -> custom (with `/find-ui-components` evidence + user approval).
+
 ## UI/UX pipeline
 
 `/ux-patterns` > `/find-ui-components` > `/design-first-ui` > `/frontend-review` + design-reviewer > `/visual-qa` (single) / `/visual-qa-loop` (fix+revalidate) > `/web-qa`
