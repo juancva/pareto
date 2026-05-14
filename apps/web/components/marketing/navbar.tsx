@@ -41,7 +41,7 @@ interface MenuItem {
   items?: MenuItem[];
 }
 
-interface Navbar2Props {
+interface NavbarProps {
   logo?: {
     url: string;
     title: string;
@@ -66,7 +66,7 @@ interface Navbar2Props {
   className?: string;
 }
 
-const Navbar2 = ({
+const Navbar = ({
   logo = {
     url: "/",
     title: "Brand",
@@ -80,7 +80,7 @@ const Navbar2 = ({
   trailing,
   mobileTopBarSlot,
   className,
-}: Navbar2Props) => {
+}: NavbarProps) => {
   const scrolled = useScrolled();
   return (
     <section
@@ -288,4 +288,4 @@ const SubMenuLink = ({ item }: { item: MenuItem }) => {
   );
 };
 
-export { Navbar2 };
+export { Navbar };

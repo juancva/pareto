@@ -8,7 +8,7 @@
  */
 
 // Layout
-export { Navbar2 as Navbar } from "./navbar2";
+export { Navbar } from "./navbar";
 export { Footer7 as Footer } from "./footer7";
 
 // Home (long-landing: hero + features + cta)
