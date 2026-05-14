@@ -15,20 +15,10 @@ const ACCOUNT_TABS = ["profile", "security", "appearance"] as const;
 type SecurityDialog = "password" | "email" | null;
 
 interface AccountTabsProps {
-  initialFirstName: string;
-  initialLastName: string;
-  avatarUrl: string | null;
   email: string;
-  userId: string;
 }
 
-export function AccountTabs({
-  initialFirstName,
-  initialLastName,
-  avatarUrl,
-  email,
-  userId,
-}: AccountTabsProps) {
+export function AccountTabs({ email }: AccountTabsProps) {
   const [tab, setTab] = useQueryState(
     "tab",
     parseAsStringLiteral(ACCOUNT_TABS).withDefault("profile").withOptions({ history: "replace" }),
@@ -68,13 +58,7 @@ export function AccountTabs({
             <CardDescription>Update your name and profile photo.</CardDescription>
           </CardHeader>
           <CardContent>
-            <ProfileForm
-              initialFirstName={initialFirstName}
-              initialLastName={initialLastName}
-              avatarUrl={avatarUrl}
-              email={email}
-              userId={userId}
-            />
+            <ProfileForm />
           </CardContent>
         </Card>
       </TabsContent>

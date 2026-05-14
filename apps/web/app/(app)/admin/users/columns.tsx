@@ -1,13 +1,12 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
 import { getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
-import { getInitials } from "@pareto/utils";
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -74,12 +73,14 @@ export const columns: ColumnDef<AdminUser>[] = [
       const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ") || "Unnamed";
       return (
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar className="size-8 shrink-0">
-            {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={fullName} />}
-            <AvatarFallback className="text-xs">
-              {getInitials(user.firstName, user.lastName)}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar
+            src={user.avatarUrl}
+            firstName={user.firstName ?? undefined}
+            lastName={user.lastName ?? undefined}
+            email={user.email}
+            size="sm"
+            className="shrink-0"
+          />
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-sm font-medium">{fullName}</span>
             <span className="text-muted-foreground truncate text-xs">{user.email}</span>

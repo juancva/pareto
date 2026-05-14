@@ -18,11 +18,19 @@ export const STORAGE_BUCKETS = {
  *
  * URL composition is delegated to the Supabase client so it stays in sync with
  * whatever `supabaseUrl` was used to construct the client (local, preview, prod).
+ *
+ * `version`: optional cache-bust token (typically a row's `updated_at`). With
+ * `upsert: true` uploads the same path returns the same public URL, so the
+ * browser can serve stale bytes after a re-upload. Passing the row's update
+ * timestamp produces a new query string on every change, forcing a refetch.
  */
 export function getPublicStorageUrl(
   client: ParetoClient,
   bucket: string,
   path: string,
+  version?: string | number | null,
 ): string {
-  return client.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+  const url = client.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+  if (version == null || version === "") return url;
+  return `${url}?v=${encodeURIComponent(String(version))}`;
 }
