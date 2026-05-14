@@ -65,7 +65,9 @@ function toProfile(raw: ProfileRaw, supabase: ParetoClient): Profile {
     email: raw.email,
     firstName: raw.first_name,
     lastName: raw.last_name,
-    avatarUrl: raw.avatar_url ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url) : null,
+    avatarUrl: raw.avatar_url
+      ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url, raw.updated_at)
+      : null,
     timezone: raw.timezone,
     themePreference,
     appRole: raw.app_role,
@@ -157,7 +159,7 @@ function useUpdateOrganizationName() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
     },
-    onError: (err) => console.error("[pareto/hooks] useUpdateProfile mutation error", err),
+    onError: (err) => console.error("[pareto/hooks] useUpdateOrganizationName mutation error", err),
   });
 }
 

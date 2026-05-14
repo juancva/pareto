@@ -8,8 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
-import { useProfile, useUpdateProfile } from "@pareto/hooks";
-import { getPublicAvatarUrl } from "@/lib/storage/avatars";
+import { useProfile, useUpdateProfile, useServerSyncedField } from "@pareto/hooks";
 import { reportError } from "@/lib/observability";
 
 const profileSchema = z.object({
@@ -23,58 +22,31 @@ const profileSchema = z.object({
     .max(100, "Last name must be 100 characters or fewer"),
 });
 
+const FIELD_KEYS = ["firstName", "lastName"] as const;
+type FieldKey = (typeof FIELD_KEYS)[number];
+
+function isFieldKey(value: unknown): value is FieldKey {
+  return typeof value === "string" && (FIELD_KEYS as readonly string[]).includes(value);
+}
+
 export function ProfileForm() {
   const { data: profile, isLoading, isError, refetch } = useProfile();
   const updateProfile = useUpdateProfile();
 
-  // SSoT for avatar display: server path (stored as `${userId}/avatar.webp`) is
-  // resolved to a public URL on every render, with `profile.updatedAt` as a cache
-  // buster. The bucket is public and `upsert: true` means the same URL is reused
-  // across uploads -- without the cache-bust the browser would serve the stale
-  // bytes after a re-upload from admin or from the user themselves.
-  const avatarUrl =
-    profile?.avatarUrl != null
-      ? `${getPublicAvatarUrl(profile.avatarUrl)}?v=${encodeURIComponent(profile.updatedAt)}`
-      : null;
+  // useProfile() maps raw.avatar_url -> full public URL with updated_at cache-bust
+  // baked in by getPublicStorageUrl (packages/db/src/storage.ts).
+  const avatarUrl = profile?.avatarUrl ?? null;
 
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  // Dirty flags survive Tab transitions; pure focus checks would briefly leave
-  // activeElement on document.body during blur->focus, letting realtime overwrite
-  // in-progress edits. Cleared after a successful save.
-  const [firstNameDirty, setFirstNameDirty] = useState(false);
-  const [lastNameDirty, setLastNameDirty] = useState(false);
-  // Track last server values we've absorbed into local state so render-time sync
-  // only fires when the server value actually changed (React 19 idiom: adjust
-  // state during render instead of useEffect + setState). `undefined` sentinel
-  // means "never synced" so a real null from the server is distinguishable from
-  // initial state and gets absorbed.
-  const [lastSyncedFirstName, setLastSyncedFirstName] = useState<string | null | undefined>(
-    undefined,
-  );
-  const [lastSyncedLastName, setLastSyncedLastName] = useState<string | null | undefined>(
-    undefined,
-  );
-  const [fieldErrors, setFieldErrors] = useState<{
-    firstName?: string;
-    lastName?: string;
-  }>({});
+  // useServerSyncedField encapsulates the dirty-flag + render-time sync pattern
+  // (see packages/hooks/src/use-server-synced-field.ts). `undefined` from the
+  // server is treated as "not yet loaded"; nulls are absorbed as empty strings
+  // via the fallback arg.
+  const firstNameField = useServerSyncedField(profile?.firstName ?? undefined, "");
+  const lastNameField = useServerSyncedField(profile?.lastName ?? undefined, "");
+
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-
-  // Trade-off: once dirty, local state wins over any server update (realtime or
-  // post-save refetch) until the user submits successfully. If the user abandons
-  // edits without saving and the profile is updated elsewhere (admin, other device),
-  // the stale draft persists. Acceptable for the personal profile surface; revisit
-  // with a "discard local changes?" banner if the surface ever shows shared data.
-  if (profile && profile.firstName !== lastSyncedFirstName) {
-    setLastSyncedFirstName(profile.firstName);
-    if (!firstNameDirty) setFirstName(profile.firstName ?? "");
-  }
-  if (profile && profile.lastName !== lastSyncedLastName) {
-    setLastSyncedLastName(profile.lastName);
-    if (!lastNameDirty) setLastName(profile.lastName ?? "");
-  }
 
   if (isLoading || !profile) {
     return (
@@ -111,9 +83,9 @@ export function ProfileForm() {
     );
   }
 
-  const handleAvatarChange = async (_publicUrl: string | null) => {
+  const handleAvatarChange = async (publicUrl: string | null) => {
     try {
-      if (_publicUrl === null) {
+      if (publicUrl === null) {
         await updateProfile.mutateAsync({ avatarUrl: null });
         toast.success("Avatar removed.");
       } else {
@@ -138,12 +110,15 @@ export function ProfileForm() {
     setSubmitError(null);
     setFieldErrors({});
 
-    const parsed = profileSchema.safeParse({ firstName, lastName });
+    const parsed = profileSchema.safeParse({
+      firstName: firstNameField.value,
+      lastName: lastNameField.value,
+    });
     if (!parsed.success) {
-      const errors: { firstName?: string; lastName?: string } = {};
+      const errors: Partial<Record<FieldKey, string>> = {};
       for (const issue of parsed.error.issues) {
-        const field = issue.path[0] as "firstName" | "lastName";
-        errors[field] = issue.message;
+        const field = issue.path[0];
+        if (isFieldKey(field)) errors[field] = issue.message;
       }
       setFieldErrors(errors);
       return;
@@ -156,8 +131,8 @@ export function ProfileForm() {
       });
       // Local state now matches server: clear dirty so future realtime updates
       // can sync without colliding with stale "in-progress" guards.
-      setFirstNameDirty(false);
-      setLastNameDirty(false);
+      firstNameField.resetDirty();
+      lastNameField.resetDirty();
       toast.success("Profile updated.");
     } catch (err: unknown) {
       reportError(err instanceof Error ? err : new Error("Profile update failed"), {
@@ -168,16 +143,12 @@ export function ProfileForm() {
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      aria-busy={updateProfile.isPending}
-      className="flex flex-col gap-6"
-    >
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       <AvatarUploader
         userId={profile.id}
         currentAvatarUrl={avatarUrl}
-        firstName={firstName || (profile.firstName ?? "")}
-        lastName={lastName || (profile.lastName ?? "")}
+        firstName={firstNameField.value || (profile.firstName ?? "")}
+        lastName={lastNameField.value || (profile.lastName ?? "")}
         email={profile.email}
         onAvatarChange={handleAvatarChange}
         onUploadStateChange={setIsUploading}
@@ -188,19 +159,15 @@ export function ProfileForm() {
         <Input
           id="first-name"
           type="text"
-          value={firstName}
-          onChange={(e) => {
-            setFirstName(e.target.value);
-            if (!firstNameDirty) setFirstNameDirty(true);
-          }}
+          value={firstNameField.value}
+          onChange={(e) => firstNameField.setValue(e.target.value)}
           autoComplete="given-name"
           aria-invalid={Boolean(fieldErrors.firstName)}
           aria-describedby="first-name-error"
         />
         <p
           id="first-name-error"
-          role="alert"
-          aria-live="assertive"
+          aria-live="polite"
           className="text-destructive text-sm empty:hidden"
         >
           {fieldErrors.firstName ?? ""}
@@ -212,19 +179,15 @@ export function ProfileForm() {
         <Input
           id="last-name"
           type="text"
-          value={lastName}
-          onChange={(e) => {
-            setLastName(e.target.value);
-            if (!lastNameDirty) setLastNameDirty(true);
-          }}
+          value={lastNameField.value}
+          onChange={(e) => lastNameField.setValue(e.target.value)}
           autoComplete="family-name"
           aria-invalid={Boolean(fieldErrors.lastName)}
           aria-describedby="last-name-error"
         />
         <p
           id="last-name-error"
-          role="alert"
-          aria-live="assertive"
+          aria-live="polite"
           className="text-destructive text-sm empty:hidden"
         >
           {fieldErrors.lastName ?? ""}

@@ -22,6 +22,7 @@ interface AuditLogEntryRaw {
   user_last_name: string | null;
   user_email: string | null;
   user_avatar_url: string | null;
+  user_updated_at: string | null;
   action: string;
   entity_type: string | null;
   entity_id: string | null;
@@ -77,7 +78,14 @@ function toAuditLogEntry(raw: AuditLogEntryRaw, supabase: ParetoClient): AuditLo
     userFirstName: raw.user_first_name,
     userLastName: raw.user_last_name,
     userEmail: raw.user_email,
-    userAvatarUrl: raw.user_avatar_url ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.user_avatar_url) : null,
+    userAvatarUrl: raw.user_avatar_url
+      ? getPublicStorageUrl(
+          supabase,
+          STORAGE_BUCKETS.AVATARS,
+          raw.user_avatar_url,
+          raw.user_updated_at,
+        )
+      : null,
     action: raw.action,
     entityType: raw.entity_type,
     entityId: raw.entity_id,
@@ -140,7 +148,9 @@ export function useAdminAuditLogs(params: AuditLogParams) {
         totalCount: raw.total_count ?? undefined,
       };
     },
-    staleTime: CACHE_TIERS.STABLE,
+    // REALTIME tier: audit logs are append-only and broadcast invalidates on insert.
+    // STABLE would let cross-tab navigation miss new entries for up to 5 min.
+    staleTime: CACHE_TIERS.REALTIME,
     placeholderData: (prev: AuditLogsResponse | undefined) => prev,
     meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });

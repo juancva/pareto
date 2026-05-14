@@ -25,6 +25,7 @@ interface AdminUserRaw {
   org_role: "owner" | "admin" | "member";
   is_active: boolean;
   created_at: string;
+  updated_at: string;
   deactivated_at: string | null;
   last_sign_in_at: string | null;
   last_active_at: string | null;
@@ -76,7 +77,9 @@ function toAdminUser(raw: AdminUserRaw, supabase: ParetoClient): AdminUser {
     email: raw.email,
     firstName: raw.first_name,
     lastName: raw.last_name,
-    avatarUrl: raw.avatar_url ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url) : null,
+    avatarUrl: raw.avatar_url
+      ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url, raw.updated_at)
+      : null,
     appRole: raw.app_role,
     orgRole: raw.org_role,
     isActive: raw.is_active,
@@ -142,7 +145,10 @@ export function useAdminUsers(params?: AdminUsersParams) {
         totalPages: raw.total_pages,
       };
     },
-    staleTime: CACHE_TIERS.STABLE,
+    // REALTIME tier: this query is backed by a Realtime broadcast (above) that
+    // invalidates on user_updated. STABLE (5min) would let cross-tab navigation
+    // see stale rows after a role/email change. Realtime is the freshness source.
+    staleTime: CACHE_TIERS.REALTIME,
     placeholderData: (prev) => prev,
     meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
