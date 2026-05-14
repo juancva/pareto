@@ -17,8 +17,9 @@ template_readiness:
   delta: 0 (polish iter, not capability iter)
 ecosystem_rules:
   files_count: 27
-  total_lines: 1427 (unchanged: rule-trim deferred for user greenlight)
-  largest_outlier: design-system-enforcement.md (392 lines, 27% of total budget in one file)
+  total_lines: 1202 (was 1427, -225 / -15.7% via single-file trim)
+  largest_outlier_before: design-system-enforcement.md (392 lines, 27% of total budget)
+  largest_after_trim: design-system-enforcement.md (167 lines, 14% of budget; still largest, but no longer dominant)
 docs:
   total_md_active: 432 (was 437, -5 archived this iter)
   archived_this_iter: 7 files (1 migration-playbook + 6 qa/2026-03)
@@ -104,9 +105,18 @@ That is the entire Tier 1 surface for iter 1. Tier 2 has 4 candidates pending us
 
 - None auto-applied. Single Tier 1 candidate (rule trim) deferred for user greenlight given small queue.
 
-## Tier 1 applied (auto)
+## Tier 1 applied (auto, gated)
 
-- (none applied; the only Tier 1 candidate, design-system-enforcement.md trim, is awaiting user greenlight to spend a /artifact-scorer cycle on it)
+- change: "trim .claude/rules/design-system-enforcement.md from 392 -> 167 lines (-57%)"
+  files_modified: 2 (.claude/rules/design-system-enforcement.md + .cursor/rules/design-system-enforcement.mdc mirror)
+  commits: bc2e173 (rule), 418c87a (cursor mirror)
+  bug_fixed: "numbering bug (Check 28 + 29 duplicates, Check 27 out of order) renumbered sequentially 1-31"
+  gate:
+    cac: pass | "denser, scannable; AI reading rule finds the right check faster; numbering bug fixed prevents ambiguous reviewer output"
+    behavior: pass | "all 31 checks preserved (verified by ### grep), same triggers + severities + standards refs; rule-doc only, no runtime impact"
+    burden: pass | "27% of total rules budget in one file = real signal; numbering bug is real signal"
+    kiss: pass | "225 lines removed without losing a single check; no companion file needed"
+  notes: "Aggregate rules budget still over 300-line target documented in .claude/rules/documentation.md (1202 lines / 27 files), but no single rule now exceeds 200 lines. Further trim is per-file work for future iters."
 
 ## Tier 2 applied (user-confirmed)
 
@@ -173,9 +183,9 @@ That is the entire Tier 1 surface for iter 1. Tier 2 has 4 candidates pending us
 - Mobile-impact: zero (Next.js-specific; mobile uses Expo `EXPO_PUBLIC_*` + manifest extra)
 - Recommendation: defer; same reasoning as T3-A
 
-### T3-C: minimal-tiptap reusability investigation (NO CODE CHANGE; surface only)
+### T3-C: minimal-tiptap reusability documentation (DONE in this iter, commit 6bbe3ac)
 
-**Status: feature ALREADY shipped, just undocumented.** The user wants a DRY rich-text-input drop-in. It exists.
+**Status: feature ALREADY shipped; was undocumented at design-system entry; now surfaced.** The user wants a DRY rich-text drop-in. It exists, and now `docs/design-system/README.md` has a "Composed components beyond shadcn" section listing it explicitly with API + use cases.
 
 - Existing wrapper: `apps/web/components/rich-text-editor.tsx` (60 lines, 1 file)
 - API: `<RichTextEditor content={html} onChange={(html) => ...} placeholder="..." editable={true} className={...} />`
@@ -206,4 +216,14 @@ Recommend: close iter 1 here. Iter 2 triggers when:
 
 ## History
 
-- iter_1: 4 commits (audit + 3 Tier 2). 7 docs archived (5 line delta in active tree). 1 file renamed for naming hygiene. 0 capability changes. 0 mobile impact. 1 Tier 1 (rule trim) deferred for user greenlight. 3 Tier 3 (web CI, env validation, tiptap docs) surfaced with mobile-impact analysis.
+- iter_1 (closed 2026-05-14): 8 commits total.
+  - 1 audit doc + 3 Tier 2 (doc archives + navbar rename) + 1 close
+  - +1 Tier 1 (design-system-enforcement.md trim 392 -> 167) + 1 cursor mirror sync
+  - +1 Tier 3-C (composed components catalog in design-system/README.md, surfaces RichTextEditor)
+  - 7 docs archived (active tree 437 -> 432)
+  - rules budget 1427 -> 1202 (-225 lines)
+  - largest single rule 392 -> 167 (no rule now exceeds 200 lines)
+  - 1 numbering bug fixed (Check 28+29 duplicates in design-system-enforcement.md)
+  - 0 mobile impact (all changes are web/docs-only)
+  - 0 capability removals; 0 security boundary changes
+  - 2 Tier 3 deferred (web CI workflow, env validation @t3-oss/env-nextjs) for post-mobile-parity-week PR
