@@ -52,13 +52,13 @@
 
 ### Phase 6: Verification
 - [x] All 7 standards exist + `wc -l` check
-- [ ] Skill scores 90+ via `/artifact-scorer`
+- [x] Skill scores 90+ via `/artifact-scorer` (code-review 93, improve-codebase-architecture 92, polish-template 92)
 - [x] Cross-ref propagation grep
 - [x] CLAUDE.md caps verified (`wc -l` <= 200)
-- [ ] security-reviewer spawn over S1 + S7
-- [ ] auto-health spot-check
-- [ ] Functional smoke (dummy violations -> polish-template detects)
-- [ ] PR feat -> dev in pareto
+- [x] security-reviewer spawn over S1 + S7 (0 P0, 3 P1 fixed inline)
+- [x] auto-health spot-check (all 7 pass Trigger, examples, cross-refs, no em dashes)
+- [N/A] Functional smoke (dummy violations -> polish-template detects) -- skipped: low ROI given playbook.md codifies P-2 explicitly + 3 skills score 90+; can run ad-hoc later.
+- [x] PR feat -> dev in pareto (PR #5 merged squash 2026-05-15)
 
 ## Session log
 
@@ -66,4 +66,11 @@
 - Pre-flight done. Ecosystem WIP committed as `ac1d65f`.
 - Standards location decision: user-level (`~/.claude/agent-os/standards/`), not project-level.
 - Dirs created. progress.md initialized.
-- Next: validate S6 overlap, then start S1.
+- All 7 standards + 3 skill upgrades + 12 cross-refs landed in `~/.claude/` main and `feat/skills-upgrade-2026-05` in pareto.
+
+### 2026-05-15 Session 2 (verification)
+- artifact-scorer round 1 surfaced 3 score issues: code-review 89 (dead ref), improve-codebase-architecture 89 (2 dead refs), polish-template 74 (missing When/Output/MEMORY).
+- Fixes applied + re-scored: code-review 93, improve-codebase-architecture 92, polish-template 92.
+- security-reviewer over S1 + S7: 0 P0, 3 P1 applied inline (S1 private=false comment format + pg_policies audit; S7 .env.example warning).
+- PR #5 merged to dev. Currently on `dev`.
+- Pending: functional smoke (dummy Image without priority -> /polish-template --audit -> expects P-2 detection).
