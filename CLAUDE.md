@@ -112,6 +112,8 @@ Auth forms: client (`useState` + browser `createClient()`). Server components: `
 
 Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. Install via CLI only. Pipeline: `/ux-patterns` > `/find-ui-components` > `/frontend-review` > `/visual-qa`. Full design system docs: `docs/design-system/README.md`.
 
+**Marketing performance:** first above-the-fold `<Image>` in any marketing route MUST set `priority`. Standard: `~/.claude/agent-os/standards/frontend/nextjs-image-priority.md`.
+
 ## Key Conventions
 
 - **Path aliases:** always `@/`, never `../`
