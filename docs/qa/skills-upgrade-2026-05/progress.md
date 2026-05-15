@@ -27,34 +27,34 @@
 - [x] S7 `global/dev-vs-prod-config-split.md`
 
 ### Phase 2: polish-template
-- [ ] P-1 vendor placeholder check (Tier 1)
-- [ ] P-2 first marketing Image priority (Tier 1)
-- [ ] P-3 config.toml dev defaults check (Tier 2)
-- [ ] P-4 sibling-drift in realtime broadcasts (Tier 2)
-- [ ] P-5 stale worktree post-run (Tier 2, pre-flight)
-- [ ] Cross-ref S2 in code-review Step 5.5
-- [ ] Cross-ref S6 in template-readiness (post-overlap-check)
+- [x] P-1 vendor placeholder check (Tier 1)
+- [x] P-2 first marketing Image priority (Tier 1)
+- [x] P-3 config.toml dev defaults check (Tier 2)
+- [x] P-4 sibling-drift in realtime broadcasts (Tier 2)
+- [x] P-5 stale worktree post-run (Tier 2, pre-flight)
+- [x] Cross-ref S2 in code-review Step 5.5
+- [x] Cross-ref S6 in template-readiness (post-overlap-check)
 
 ### Phase 3: improve-codebase-architecture
-- [ ] A-1 cross-platform purity in universal packages (DEEPENING.md)
-- [ ] A-2 sibling families (DEEPENING.md)
-- [ ] A-3 hypothetical seam documented as ADR (DEEPENING.md)
-- [ ] LANGUAGE.md +2 glossary entries (sibling family, hypothetical seam)
-- [ ] Cross-ref S4 in plan-review-loop checklist Over-engineering
+- [x] A-1 cross-platform purity in universal packages (DEEPENING.md)
+- [x] A-2 sibling families (DEEPENING.md)
+- [x] A-3 hypothetical seam documented as ADR (DEEPENING.md)
+- [x] LANGUAGE.md +2 glossary entries (sibling family, hypothetical seam)
+- [x] Cross-ref S4 in plan-review-loop checklist Over-engineering
 
 ### Phase 4: code-review
-- [ ] CR-1 response envelope drift (Step 5.85)
-- [ ] CR-2 FORCE RLS consistency (Supabase-Specific)
-- [ ] CR-3 heavy dep static import (Step 5.5)
-- [ ] CR-4 staleTime: 0 + realtime (Supabase-Specific)
-- [ ] Cross-ref S1 in `~/.claude/rules/realtime-by-default.md`
-- [ ] Cross-ref S5 in auto-health.md (optional Trigger)
+- [x] CR-1 response envelope drift (Step 5.85)
+- [x] CR-2 FORCE RLS consistency (Supabase-Specific)
+- [x] CR-3 heavy dep static import (Step 5.5)
+- [x] CR-4 staleTime: 0 + realtime (Supabase-Specific)
+- [x] Cross-ref S1 in `~/.claude/rules/realtime-by-default.md`
+- [x] Cross-ref S5 in code-review Step 8 (auto-health skipped, optional) (optional Trigger)
 
 ### Phase 6: Verification
-- [ ] All 7 standards exist + `wc -l` check
+- [x] All 7 standards exist + `wc -l` check
 - [ ] Skill scores 90+ via `/artifact-scorer`
-- [ ] Cross-ref propagation grep
-- [ ] CLAUDE.md caps verified (`wc -l` <= 200)
+- [x] Cross-ref propagation grep
+- [x] CLAUDE.md caps verified (`wc -l` <= 200)
 - [ ] security-reviewer spawn over S1 + S7
 - [ ] auto-health spot-check
 - [ ] Functional smoke (dummy violations -> polish-template detects)
