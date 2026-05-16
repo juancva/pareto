@@ -420,3 +420,40 @@ s3_region = "env(S3_REGION)"
 s3_access_key = "env(S3_ACCESS_KEY)"
 # Configures AWS_SECRET_ACCESS_KEY for S3 bucket
 s3_secret_key = "env(S3_SECRET_KEY)"
+
+# ============================================================================
+# Production override block
+#
+# When `supabase link --project-ref <prod-ref>` is set to a project tagged as
+# `production` in `supabase/config.toml`, the values below override the local
+# defaults above. This is the dev/prod split required by
+# `agent-os/standards/global/dev-vs-prod-config-split`.
+#
+# WHY this block exists:
+# Local dev runs with relaxed auth (no email confirmation, 1s rate limits,
+# no reauth for password change) so iteration is fast and Mailpit catches
+# everything. Pushing those values to production would let attackers create
+# unverified accounts, brute-force passwords, and spam auth emails.
+#
+# FORK CHECKLIST when going live (uncomment the block below):
+# 1. Set `project_id` to your production Supabase project ref (20 lowercase chars).
+# 2. Replace `<FILL_IN_PROD_DOMAIN>` with your real domain (e.g. https://app.example.com).
+# 3. Run `supabase db push --project-ref <prod-ref>` to apply.
+# 4. Verify in Supabase dashboard: Auth > Settings > "Confirm email" is ON.
+# 5. Verify Auth > Rate limits show production values, not 1s.
+# ============================================================================
+
+# [remotes.production]
+# project_id = "abcdefghijklmnopqrst"
+#
+# [remotes.production.auth]
+# site_url = "https://<FILL_IN_PROD_DOMAIN>"
+# additional_redirect_urls = ["https://<FILL_IN_PROD_DOMAIN>/**"]
+#
+# [remotes.production.auth.email]
+# # Force email confirmation: signups must verify the address before they can log in.
+# enable_confirmations = true
+# # Require reauth or recent login before password change (defense against session hijack).
+# secure_password_change = true
+# # Throttle email sends to 60s minimum so an attacker cannot flood mailboxes.
+# max_frequency = "60s"
