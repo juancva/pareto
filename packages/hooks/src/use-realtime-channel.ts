@@ -50,7 +50,12 @@ export function useRealtimeChannel({
 
     const subscribe = () =>
       supabase
-        .channel(channel)
+        // Private channel: server emits broadcasts with private=true and a
+        // SELECT policy on realtime.messages gates who can subscribe. ACL is
+        // enforced server-side by the "Admin realtime topics" policy; this
+        // flag is the client opt-in required for the gate to apply.
+        // Without it the client never passes the gate and receives zero events.
+        .channel(channel, { config: { private: true } })
         .on("broadcast", { event }, () => {
           queryClient.invalidateQueries({ queryKey: invalidateKeyRef.current });
         })

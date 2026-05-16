@@ -8,9 +8,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // --- Hoisted mocks (must be declared before imports) ---
 
-const { mockUpload, mockCreateSignedUrl } = vi.hoisted(() => ({
+const { mockUpload, mockCreateSignedUrl, mockGetPublicUrl } = vi.hoisted(() => ({
   mockUpload: vi.fn().mockResolvedValue({ error: null }),
   mockCreateSignedUrl: vi.fn(),
+  mockGetPublicUrl: vi.fn(() => ({ data: { publicUrl: "" } })),
 }));
 
 vi.mock("@pareto/db", () => ({
@@ -19,6 +20,7 @@ vi.mock("@pareto/db", () => ({
       from: vi.fn(() => ({
         upload: mockUpload,
         createSignedUrl: mockCreateSignedUrl,
+        getPublicUrl: mockGetPublicUrl,
       })),
     },
   })),
@@ -28,7 +30,7 @@ vi.mock("browser-image-compression", () => ({
   default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
-import { uploadAvatar, getClientSignedUrl } from "@/lib/storage/avatars";
+import { uploadAvatar, getClientSignedUrl, getPublicAvatarUrl } from "@/lib/storage/avatars";
 
 /**
  * jsdom's File polyfill does not chain `slice().arrayBuffer()` reliably.
@@ -121,32 +123,42 @@ describe("uploadAvatar", () => {
   });
 });
 
-describe("getClientSignedUrl", () => {
+describe("getPublicAvatarUrl", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("returns the signed URL on success", async () => {
-    mockCreateSignedUrl.mockResolvedValue({
-      data: { signedUrl: "https://cdn.example.com/signed/avatar.webp?token=xyz" },
-      error: null,
+  it("returns the public URL from storage.getPublicUrl", () => {
+    mockGetPublicUrl.mockReturnValue({
+      data: { publicUrl: "https://cdn.example.com/avatars/user-123/avatar.webp" },
     });
 
-    const url = await getClientSignedUrl("user-123/avatar.webp");
+    const url = getPublicAvatarUrl("user-123/avatar.webp");
 
-    expect(url).toBe("https://cdn.example.com/signed/avatar.webp?token=xyz");
-    expect(mockCreateSignedUrl).toHaveBeenCalledWith("user-123/avatar.webp", 3600);
+    expect(url).toBe("https://cdn.example.com/avatars/user-123/avatar.webp");
+    expect(mockGetPublicUrl).toHaveBeenCalledWith("user-123/avatar.webp");
+  });
+});
+
+// The exported `getClientSignedUrl` is deprecated and delegates to
+// getPublicAvatarUrl. One regression test pins the delegation so removing
+// the deprecated wrapper later is a deliberate decision, not silent drift.
+
+describe("getClientSignedUrl (deprecated)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
-  it("returns null when storage returns an error", async () => {
-    mockCreateSignedUrl.mockResolvedValue({
-      data: null,
-      error: { message: "Object not found" },
+  it("delegates to getPublicAvatarUrl (no longer signs)", async () => {
+    mockGetPublicUrl.mockReturnValue({
+      data: { publicUrl: "https://cdn.example.com/avatars/user-123/avatar.webp" },
     });
 
     const url = await getClientSignedUrl("user-123/avatar.webp");
 
-    expect(url).toBeNull();
+    expect(url).toBe("https://cdn.example.com/avatars/user-123/avatar.webp");
+    expect(mockGetPublicUrl).toHaveBeenCalledWith("user-123/avatar.webp");
+    expect(mockCreateSignedUrl).not.toHaveBeenCalled();
   });
 });
 
