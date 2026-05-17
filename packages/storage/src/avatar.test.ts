@@ -26,7 +26,7 @@ vi.mock("browser-image-compression", () => ({
   default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
-import { uploadAvatar, getClientSignedUrl, getPublicAvatarUrl } from "./avatar";
+import { uploadAvatar, getPublicAvatarUrl } from "./avatar";
 
 function withArrayBuffer(file: File, bytes: Uint8Array): File {
   const proxy = file as File & { slice: File["slice"] };
@@ -133,17 +133,3 @@ describe("getPublicAvatarUrl", () => {
   });
 });
 
-describe("getClientSignedUrl (deprecated)", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("delegates to getPublicAvatarUrl", async () => {
-    mockGetPublicUrl.mockReturnValue({
-      data: { publicUrl: "https://cdn.example.com/avatars/user-123/avatar.webp" },
-    });
-
-    const url = await getClientSignedUrl("user-123/avatar.webp");
-
-    expect(url).toBe("https://cdn.example.com/avatars/user-123/avatar.webp");
-    expect(mockGetPublicUrl).toHaveBeenCalledWith("user-123/avatar.webp");
-  });
-});

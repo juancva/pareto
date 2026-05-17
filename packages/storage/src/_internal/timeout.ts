@@ -11,8 +11,8 @@
  * Races a promise against a timeout. Rejects with an error message that
  * toUploadUserMessage will correctly classify as a timeout.
  */
-export function withUploadTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timeoutId: ReturnType<typeof setTimeout>;
+export async function withUploadTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
   const timeout = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(() => {
@@ -20,5 +20,9 @@ export function withUploadTimeout<T>(promise: Promise<T>, ms: number): Promise<T
     }, ms);
   });
 
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timeoutId));
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
+  }
 }

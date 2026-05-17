@@ -30,7 +30,7 @@ vi.mock("browser-image-compression", () => ({
   default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
-import { uploadAvatar, getClientSignedUrl, getPublicAvatarUrl } from "@/lib/storage/avatars";
+import { uploadAvatar, getPublicAvatarUrl } from "@/lib/storage/avatars";
 
 /**
  * jsdom's File polyfill does not chain `slice().arrayBuffer()` reliably.
@@ -141,28 +141,6 @@ describe("getPublicAvatarUrl", () => {
 
     expect(url).toBe("https://cdn.example.com/avatars/user-123/avatar.webp");
     expect(mockGetPublicUrl).toHaveBeenCalledWith("user-123/avatar.webp");
-  });
-});
-
-// The exported `getClientSignedUrl` is deprecated and delegates to
-// getPublicAvatarUrl. One regression test pins the delegation so removing
-// the deprecated wrapper later is a deliberate decision, not silent drift.
-
-describe("getClientSignedUrl (deprecated)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("delegates to getPublicAvatarUrl (no longer signs)", async () => {
-    mockGetPublicUrl.mockReturnValue({
-      data: { publicUrl: "https://cdn.example.com/avatars/user-123/avatar.webp" },
-    });
-
-    const url = await getClientSignedUrl("user-123/avatar.webp");
-
-    expect(url).toBe("https://cdn.example.com/avatars/user-123/avatar.webp");
-    expect(mockGetPublicUrl).toHaveBeenCalledWith("user-123/avatar.webp");
-    expect(mockCreateSignedUrl).not.toHaveBeenCalled();
   });
 });
 

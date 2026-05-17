@@ -72,9 +72,4 @@ export function getPublicAvatarUrl(path: string): string {
   return supabase.storage.from(AVATARS_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
-/** @deprecated Avatars bucket is public; use getPublicAvatarUrl instead. Kept for tests. */
-export async function getClientSignedUrl(path: string): Promise<string | null> {
-  return getPublicAvatarUrl(path);
-}
-
 // Avatar files are preserved in storage by design. Callers set avatar_url to null via RPC.
