@@ -10,6 +10,19 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security (2026-05-17, storage RPC hardening)
+
+- **`entity_type` allowlist in `create_user_file` + `confirm_user_file`** (migration `20260517163827`). Both RPCs now raise ERRCODE 22023 (`invalid_parameter_value`) for any `entity_type` value outside the known set: `general`, `documents`, `invoices`, `receipts`, `avatars`, `attachments`. NULL remains valid in `create_user_file` (unlinked upload flow). Defense in depth: closes the case where an authenticated caller bypasses the Edge Function and passes arbitrary entity_type values directly to the RPC. ADR-0090 post-review-loop hardening.
+
+### Changed (2026-05-17, storage post-review-loop polish, ADR-0090)
+
+- **`EdgeFunctionEnvelope<T>` type** extracted to `packages/storage/src/_internal/types.ts`. Three inlined envelope casts in `file.ts` replaced with the shared generic. DRY at 3.
+- **Dynamic upload timeout**: `uploadFile` now uses `Math.max(30_000, fileSizeBytes / 1_000)` (~1s per KB, 30s floor). Covers mobile slow connections for large files.
+- **Conditional retry button** in `file-upload.tsx`: Retry is hidden for validation errors (wrong MIME, size limit) and shown only for network/server errors. `VALIDATION_ERROR_MESSAGES` exported from `@pareto/storage` makes the coupling explicit.
+- **`file.test.ts` seam refactor**: mocks moved from internal `_internal/` modules to external seams (`@pareto/db` + `browser-image-compression`). Real magic bytes via `withArrayBuffer` helper. 45 tests pass.
+- **Deno IDE diagnostics**: `supabase/functions/deno.json` added. Silences "Cannot find name 'Deno'" across all Edge Functions in IDE without touching source files.
+- **Pre-existing `react-hooks/set-state-in-effect` warnings resolved**: 5 project-code files use inline `eslint-disable-next-line` with reason comments; 3 Tiptap vendor files use ESLint glob override to avoid merge-conflict risk on upgrades. Lint: 0 errors, 0 warnings.
+
 ### Changed (2026-05-17, storage shared core + Edge Functions, ADR-0090)
 
 - **New `@pareto/storage` package**: cross-platform upload module (web + mobile). Two adapters (`uploadAvatar`, `uploadFile`/`linkFile`/`deleteFile`) share a private `_internal/` core (validate-image, compress-image, error-messages, timeout, constants). Both adapters inherit the seven hardening lessons from avatar upload by construction.

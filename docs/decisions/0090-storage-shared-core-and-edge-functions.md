@@ -121,6 +121,50 @@ Reopen when any of:
 - Granular upload progress becomes required at scale (then replace `useFileUpload` internals with XHR-tracked uploads or TUS).
 - Server-side magic-byte verification becomes a fork-default requirement (then port `validateImageMagicBytes` to a Deno utility under `_shared/`).
 
+## Post-review-loop hardening (2026-05-17)
+
+Closed in the same session as the `/full-review-loop` findings.
+
+**A1. Deno IDE diagnostics** — `supabase/functions/deno.json` added with `compilerOptions.lib` including Deno globals. Silences "Cannot find name 'Deno'" across all Edge Functions without touching source files.
+
+**A2. EdgeFunctionEnvelope type** — `packages/storage/src/_internal/types.ts` added. Three inlined envelope casts in `file.ts` replaced with the shared type. DRY at 3.
+
+**A3. Indeterminate progress bar** — `<Progress>` in `file-upload.tsx` kept without `value` (stays indeterminate). Comment added: signed-URL upload exposes no byte-level events. Prevents future engineers from "fixing" it by wiring `value=0`.
+
+**A4. Conditional retry button** — `VALIDATION_ERROR_MESSAGES` exported from `_internal/error-messages.ts` and re-exported from `packages/storage/src/index.ts`. `file-upload.tsx` imports it and hides the Retry button for validation errors (wrong MIME, size over limit) while showing it for network/server errors. Coupling is explicit via the shared constant.
+
+**A5. Dynamic upload timeout** — `uploadFile` in `file.ts` now uses `Math.max(30_000, fileSizeBytes / 1_000)` (~1s per KB, 30s floor) instead of a fixed 30s constant. Covers mobile slow connections for large files without changing the common case.
+
+**A6. Pre-existing lint warnings** — `react-hooks/set-state-in-effect` warnings silenced across 8 files. Strategy: inline `eslint-disable-next-line` with reason comment for 5 project-code files; ESLint `overrides` glob (`components/ui/minimal-tiptap/**`) for 3 Tiptap vendor files (avoids merge-conflict risk on Tiptap upgrades). Result: 0 warnings, 0 errors.
+
+**B1. file.test.ts seam boundary** — Mocks moved from `_internal/validate-image` + `_internal/compress-image` (internal seams) to `@pareto/db` + `browser-image-compression` (external seams). Real magic bytes passed via `withArrayBuffer` helper (same pattern as `avatar.test.ts`). 45 tests pass including 2 new magic-byte tests.
+
+**C1. entity_type allowlist in RPCs** — `create_user_file` and `confirm_user_file` now raise ERRCODE 22023 (`invalid_parameter_value`) for entity_type values outside the known set: `general`, `documents`, `invoices`, `receipts`, `avatars`, `attachments`. NULL is still valid in `create_user_file` (unlinked upload). Defense in depth: closes the case where an authenticated caller bypasses the Edge Function.
+
+**C2. Audit-in-transaction: hardening recipes for forks**
+
+The original reviewer flagged that `log_event` in `confirm_user_file` and `soft_delete_user_file` runs fire-and-forget (`.catch()` logs a warning on failure). For the boilerplate 80% case this is correct: a logging failure should not roll back a legitimate file confirmation. However, for fintech/HIPAA/regulated forks where audit completeness is a hard compliance requirement, the following hardening recipe applies:
+
+_Transactional audit recipe:_
+
+```sql
+-- In confirm_user_file, replace the fire-and-forget log_event call with an inline INSERT:
+INSERT INTO public.system_logs (
+  event_type, actor_id, entity_type, entity_id, metadata
+) VALUES (
+  'file_confirmed', v_uid, p_entity_type, p_entity_id,
+  json_build_object('file_id', p_file_id)
+);
+-- This INSERT happens inside the same transaction as the UPDATE on user_files.
+-- If logging fails, the whole transaction rolls back — the file is NOT marked confirmed.
+-- Trade-off: a degraded logging system blocks legitimate uploads. Accept only when
+-- compliance mandates audit completeness over UX availability.
+```
+
+The same pattern applies to `soft_delete_user_file`. The Edge Function callers would remove their `.then(() => logEvent(...)).catch(...)` calls since the RPC handles audit atomically.
+
+**Do not apply C2 to the boilerplate.** This recipe is opt-in for forks where regulatory compliance outweighs the UX degradation risk.
+
 ## Related
 
 - ADR-0033: Private-default storage with entity naming (avatars later reversed to public per ADR-0087)
