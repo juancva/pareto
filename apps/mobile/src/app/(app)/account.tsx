@@ -11,7 +11,7 @@
  */
 import { useProfile, useUpdateProfile } from "@pareto/hooks";
 import { useRouter } from "expo-router";
-import { Settings, Shield } from "lucide-react-native";
+import { LayoutDashboard, ScrollText, Settings, Shield } from "lucide-react-native";
 import { Image } from "expo-image";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
@@ -315,6 +315,15 @@ export default function AccountScreen() {
               <View className="flex flex-col gap-2">
                 <Text className="text-sm font-medium text-muted-foreground">Admin</Text>
                 <Pressable
+                  onPress={() => router.push("/(app)/admin/dashboard")}
+                  className="min-h-11 flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
+                  accessibilityRole="button"
+                  accessibilityLabel="Admin dashboard"
+                >
+                  <LayoutDashboard size={18} className="text-muted-foreground" />
+                  <Text className="flex-1 font-medium text-card-foreground">Dashboard</Text>
+                </Pressable>
+                <Pressable
                   onPress={() => router.push("/(app)/admin/users")}
                   className="min-h-11 flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
                   accessibilityRole="button"
@@ -322,6 +331,15 @@ export default function AccountScreen() {
                 >
                   <Shield size={18} className="text-muted-foreground" />
                   <Text className="flex-1 font-medium text-card-foreground">Manage users</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push("/(app)/admin/audit-logs")}
+                  className="min-h-11 flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
+                  accessibilityRole="button"
+                  accessibilityLabel="Audit logs"
+                >
+                  <ScrollText size={18} className="text-muted-foreground" />
+                  <Text className="flex-1 font-medium text-card-foreground">Audit logs</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => router.push("/(app)/admin/settings")}

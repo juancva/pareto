@@ -46,7 +46,9 @@ export default function AdminLayout() {
         headerBackTitle: "Back",
       }}
     >
+      <Stack.Screen name="dashboard" options={{ title: "Dashboard" }} />
       <Stack.Screen name="users" options={{ title: "Users" }} />
+      <Stack.Screen name="audit-logs" options={{ title: "Audit logs" }} />
       <Stack.Screen name="settings" options={{ title: "Settings" }} />
     </Stack>
   );
