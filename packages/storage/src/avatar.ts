@@ -18,6 +18,7 @@
  */
 
 import { createClient } from "@pareto/db";
+import type { ParetoClient } from "@pareto/db/types";
 import { AVATARS_BUCKET, UPSERT_CACHE_CONTROL } from "./_internal/constants";
 import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
@@ -26,6 +27,14 @@ import { withUploadTimeout } from "./_internal/timeout";
 
 const AVATAR_MAX_DIMENSION = 400;
 const UPLOAD_TIMEOUT_MS = 30_000;
+
+// Module-scoped client so repeated callers (avatar lists in admin/comments)
+// do not re-parse cookies and re-wire fetch per call.
+let cachedClient: ParetoClient | null = null;
+function client(): ParetoClient {
+  if (!cachedClient) cachedClient = createClient();
+  return cachedClient;
+}
 
 /**
  * Compresses and uploads the user's avatar.
@@ -43,13 +52,11 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   });
 
   const path = `${userId}/avatar.webp`;
-  const supabase = createClient();
 
-  const upload = supabase.storage.from(AVATARS_BUCKET).upload(path, compressed, {
+  const upload = client().storage.from(AVATARS_BUCKET).upload(path, compressed, {
     upsert: true,
     contentType: "image/webp",
-    // L2: 60s cache for upsert. Default 3600s causes stale avatar display for
-    // up to an hour after an upsert. See commits 7acf28c, 0ebd99d.
+    // L2 cache-control: see UPSERT_CACHE_CONTROL constant for rationale.
     cacheControl: UPSERT_CACHE_CONTROL,
   });
 
@@ -68,8 +75,7 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
  * RLS on storage.objects still enforces WHO can write; reads are unauthenticated.
  */
 export function getPublicAvatarUrl(path: string): string {
-  const supabase = createClient();
-  return supabase.storage.from(AVATARS_BUCKET).getPublicUrl(path).data.publicUrl;
+  return client().storage.from(AVATARS_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
 // Avatar files are preserved in storage by design. Callers set avatar_url to null via RPC.

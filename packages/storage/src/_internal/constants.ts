@@ -59,23 +59,3 @@ export const MIME_LABELS: Record<string, string> = {
  */
 export const UPSERT_CACHE_CONTROL = "60";
 
-/** Image compression options for browser-image-compression.
- * useWebWorker:false — L1 lesson from avatar upload: workers hang inside Radix
- * Dialog portals (Next.js Turbopack + dynamic import interaction). Main-thread
- * compression of a 400px webp is 300-800ms on desktop, acceptable.
- * See commits 1c246c3, 7acf28c. */
-export const IMAGE_COMPRESSION_OPTIONS = {
-  maxSizeMB: 1,
-  maxWidthOrHeight: 1920,
-  // L1: useWebWorker:false required — web workers hang inside Radix Dialog
-  // portals due to Next.js Turbopack worker chunking + dynamic import.
-  // DO NOT change to true without verifying Dialog upload still works.
-  useWebWorker: false,
-  fileType: "image/webp" as const,
-};
-
-/** Maximum retry attempts for failed uploads. */
-export const UPLOAD_MAX_RETRIES = 2;
-
-/** Retry delays in milliseconds. Must have exactly UPLOAD_MAX_RETRIES entries. */
-export const UPLOAD_RETRY_DELAYS_MS = [1000, 3000] as const;

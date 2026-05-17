@@ -12,7 +12,4 @@ export {
   MIME_EXTENSIONS,
   MIME_LABELS,
   UPSERT_CACHE_CONTROL,
-  IMAGE_COMPRESSION_OPTIONS,
-  UPLOAD_MAX_RETRIES,
-  UPLOAD_RETRY_DELAYS_MS,
 } from "@pareto/storage/internal/constants";

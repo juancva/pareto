@@ -85,10 +85,18 @@ export async function uploadFile(
     await validateImageMagicBytes(file);
   }
 
-  // Optional compression for images (L1: useWebWorker:false default)
+  // Optional compression for images (L1: useWebWorker:false default).
+  // compressImage forces image/webp output. If a caller narrows `mime` to
+  // exclude webp, re-validate after compression so the rejection surfaces
+  // client-side instead of from the Edge Function.
   let fileToUpload: File = file;
   if (compressIfImage && isImageMime(file.type)) {
     fileToUpload = await compressImage(file);
+    if (!allowedMime.includes(fileToUpload.type as (typeof FILE_UPLOAD_MIME_TYPES)[number])) {
+      throw new Error(
+        "The compressed image format is not allowed. Disable compressIfImage or include image/webp in `mime`.",
+      );
+    }
   }
 
   const supabase = createClient();

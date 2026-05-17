@@ -9,7 +9,7 @@ const PATTERNS: Array<{ test: (err: unknown) => boolean; message: string }> = [
   {
     // Row-Level Security violation
     test: (err) =>
-      isPostgrestError(err, "42501") || containsMessage(err, "RLS") || containsMessage(err, "row-level security"),
+      hasErrorCode(err, "42501") || containsMessage(err, "RLS") || containsMessage(err, "row-level security"),
     message: "You don't have permission to perform this action.",
   },
   {
@@ -42,7 +42,7 @@ const PATTERNS: Array<{ test: (err: unknown) => boolean; message: string }> = [
   },
 ];
 
-function isPostgrestError(err: unknown, code: string): boolean {
+function hasErrorCode(err: unknown, code: string): boolean {
   return typeof err === "object" && err !== null && "code" in err && (err as { code: unknown }).code === code;
 }
 
