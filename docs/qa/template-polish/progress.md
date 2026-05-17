@@ -385,3 +385,75 @@ Recommend: **freeze polish-template loop**. Do not run iter 4 until a concrete n
   - 0 mobile impact
   - 0 security boundary changes
   - 0 capability changes
+
+---
+
+## iter 3 (manual deep-work pass) — 2026-05-17
+
+last_run: 2026-05-17
+worktree: trees/polish-template-iter-3
+branch: feat/polish-template-iter-3
+operator: manual continuation from handoff prompt (different scope than /polish-template audit run of 2026-05-16)
+status: Phase 1 closed (3/3 sub-phases), Phase 2 deferred to `trees/deepen-storage`, Phase 3 next
+
+### Scope clarification
+
+This iter is the **manual deep-work pass** described in plan
+`~/.claude/plans/improve-codebase-architecture-o-no-memoized-glade.md`. Different
+from the `/polish-template` automated audit closed on 2026-05-16 ("terminal
+convergence reached"). That run scanned `.claude/` and template-readiness surface;
+this run targets the should-fix tech debt called out in the Quality Ledger.
+
+### Phase 1 outcomes
+
+- **1A (auth forms humanized) — closed.** `useAuthForm` hook (`apps/web/lib/auth/use-auth-form.ts`)
+  centralizes `handleAuthError` from `@pareto/db/errors` for all 5 auth forms
+  (login, sign-up, forgot-password, update-password, magic-link). ProfileForm uses
+  `handleError`, `change-email-dialog` and `change-password-dialog` already use
+  `handleAuthError`. Commit `7c051b9` (ProfileForm migration).
+- **1B (RPC-first for user_files) — already shipped in Wave 2A.** Ledger entry
+  ("user_files RPC bypass, PKO-216") was stale. ADR-0077 confirms the 3 SECURITY
+  DEFINER RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`)
+  already exist; `apps/web/lib/storage/file-actions.ts` delegates to them.
+  Remaining `.from(bucket)` calls in that file are Storage API (binary side),
+  not table access. Roadmap-ideas PKO-216 entry needs a status update to
+  reflect this.
+- **1C (auth rate limiting, Opción A) — closed.** Commit `30b67e4` tightened
+  `supabase/config.toml` `[auth.rate_limit]` block (`sign_in_sign_ups` 30 -> 10,
+  OTP/magic-link verifications lowered, `email_sent` reduced). No middleware,
+  zero new code, code-as-context bar preserved.
+
+### Smoke checkpoint
+
+`pnpm test:critical` -> 36/36 green (6 suites, 2 of 2 cached via Turbo, 112ms).
+Web auth + mobile auth flows verified.
+
+### Ledger updates
+
+- Security dim: yellow -> green (Phase 1 closed, no open security work in core
+  template scope; PKO-216/PKO-217 stale and can be closed in Linear sync).
+- Code dim: still yellow (Phase 3 review since `7e29ba8` pending).
+- Architecture dim: still yellow (Phase 2 in-flight in `trees/deepen-storage`,
+  intentionally not touched per handoff).
+- Docs dim: green.
+- Tests dim: still yellow (no E2E framework, PKO-15).
+
+### Learnings
+
+- type: stale_ledger_premise
+  description: "Quality Ledger and roadmap-ideas.md both referenced `user_files` RPC bypass as Phase 1B should-fix work, but the refactor had already shipped in Wave 2A (ADR-0077). The handoff prompt inherited the stale premise, and the planning skill that built the iter-3 plan extrapolated phases without re-validating against the current state."
+  proposal: "Before generating a polish plan from the Quality Ledger, run a quick verification pass: for each `pending item`, grep the codebase for the symptom (here, `.from('user_files')`). If symptom is absent, mark the ledger entry as already-closed-elsewhere and skip the phase. Add this as a Phase 0 step in `/polish-template` and any planner that consumes the ledger."
+
+- type: phase_already_closed_before_iter
+  description: "Phase 1B premise was false BEFORE this iter began. Tier 0 verification (sub-paso 1B.0 caller analysis) caught it immediately. The plan said `requires diseño + revisión humana antes de migration` but the actual answer was `no work needed`."
+  proposal: "Sub-paso X.0 verification (caller analysis, grep, foundation check) should be MANDATORY for every Phase that proposes a migration or RPC refactor. The plan already had this as a sub-step; the lesson is that it must run BEFORE planning effort, not as the first task of execution."
+
+### Next
+
+- Phase 2 (architecture deepening, packages/ deep-modules): in-flight in
+  `trees/deepen-storage` worktree — do not touch.
+- Phase 3 (full review since `7e29ba8`): next available work in this worktree.
+  Run `/full-review-loop --since 7e29ba8` or scope manually to files touched in
+  this iter (`docs/qa/template-quality-ledger.md`, `supabase/config.toml`,
+  `apps/web/components/account/profile-form.tsx`, and the propagated polish-template
+  standard if not already reviewed).
