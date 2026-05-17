@@ -1,3 +1,13 @@
+/**
+ * Unit tests for packages/storage/src/file.ts
+ * P2 — storage utility coverage.
+ *
+ * Mocks only external seams: @pareto/db (supabase client) and
+ * browser-image-compression (the npm dependency). Internal _internal/
+ * modules run with real implementations; image tests use real magic bytes
+ * so validateImageMagicBytes exercises actual byte-inspection logic.
+ */
+
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // ----------------------------------------------------------------
@@ -17,17 +27,49 @@ vi.mock("@pareto/db", () => ({
   }),
 }));
 
-vi.mock("./_internal/validate-image", () => ({
-  validateImageMagicBytes: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock("./_internal/compress-image", () => ({
-  compressImage: vi.fn().mockImplementation((file: File) => Promise.resolve(file)),
+// Mock at the external npm seam; compressImage wraps this internally.
+vi.mock("browser-image-compression", () => ({
+  default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
 // ----------------------------------------------------------------
 // Helpers
 // ----------------------------------------------------------------
+
+/**
+ * Attaches a custom arrayBuffer() to a File so magic-byte validation
+ * reads the supplied bytes instead of the browser Blob implementation.
+ * Mirrors the helper in avatar.test.ts.
+ */
+function withArrayBuffer(file: File, bytes: Uint8Array): File {
+  const proxy = file as File & { slice: File["slice"] };
+  const originalSlice = proxy.slice.bind(proxy);
+  proxy.slice = ((start?: number, end?: number, contentType?: string) => {
+    const blob = originalSlice(start, end, contentType);
+    const slicedBytes = bytes.slice(start ?? 0, end ?? bytes.length);
+    Object.defineProperty(blob, "arrayBuffer", {
+      value: () =>
+        Promise.resolve(
+          slicedBytes.buffer.slice(
+            slicedBytes.byteOffset,
+            slicedBytes.byteOffset + slicedBytes.byteLength,
+          ),
+        ),
+    });
+    return blob;
+  }) as File["slice"];
+  return proxy;
+}
+
+function makeJpegFile(name = "photo.jpg"): File {
+  const header = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  return withArrayBuffer(new File([header], name, { type: "image/jpeg" }), header);
+}
+
+function makePngFile(name = "photo.png"): File {
+  const header = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  return withArrayBuffer(new File([header], name, { type: "image/png" }), header);
+}
 
 function makeFile(
   name = "document.pdf",
@@ -42,9 +84,8 @@ function makeFile(
 // Import after mocks
 // ----------------------------------------------------------------
 
+import imageCompression from "browser-image-compression";
 import { uploadFile, linkFile, deleteFile } from "./file";
-import * as validateImageModule from "./_internal/validate-image";
-import * as compressImageModule from "./_internal/compress-image";
 
 // ----------------------------------------------------------------
 // uploadFile
@@ -104,8 +145,7 @@ describe("uploadFile", () => {
     expect(mockInvoke).not.toHaveBeenCalled();
   });
 
-  it("runs validateImageMagicBytes for image MIME types", async () => {
-    const validateSpy = vi.spyOn(validateImageModule, "validateImageMagicBytes");
+  it("accepts JPEG with valid magic bytes (real validateImageMagicBytes)", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: {
         data: { token: "tok", path: "uid/avatars/img.jpg", fileId: "img-uuid" },
@@ -115,14 +155,29 @@ describe("uploadFile", () => {
     });
     mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
 
-    const file = makeFile("photo.jpg", "image/jpeg", 512);
-    await uploadFile(file);
+    const file = makeJpegFile();
+    const result = await uploadFile(file);
 
-    expect(validateSpy).toHaveBeenCalledWith(file);
+    expect(result.fileId).toBe("img-uuid");
   });
 
-  it("does NOT run validateImageMagicBytes for non-image MIME types", async () => {
-    const validateSpy = vi.spyOn(validateImageModule, "validateImageMagicBytes");
+  it("accepts PNG with valid magic bytes (real validateImageMagicBytes)", async () => {
+    mockInvoke.mockResolvedValueOnce({
+      data: {
+        data: { token: "tok", path: "uid/avatars/img.png", fileId: "png-uuid" },
+        error: null,
+      },
+      error: null,
+    });
+    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
+
+    const file = makePngFile();
+    const result = await uploadFile(file);
+
+    expect(result.fileId).toBe("png-uuid");
+  });
+
+  it("skips magic-byte check for non-image MIME types (PDF succeeds without magic bytes)", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: {
         data: { token: "tok", path: "uid/general/doc.pdf", fileId: "pdf-uuid" },
@@ -132,44 +187,56 @@ describe("uploadFile", () => {
     });
     mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
 
+    // Plain Uint8Array, no magic bytes — would fail image validation if checked
+    const file = makeFile("doc.pdf", "application/pdf", 512);
+    const result = await uploadFile(file);
+
+    expect(result.fileId).toBe("pdf-uuid");
+  });
+
+  it("calls browser-image-compression for images when compressIfImage is true (default)", async () => {
+    mockInvoke.mockResolvedValueOnce({
+      data: {
+        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: "img-uuid" },
+        error: null,
+      },
+      error: null,
+    });
+    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
+
+    const file = makeJpegFile("photo.jpg");
+    await uploadFile(file, { compressIfImage: true });
+
+    expect(imageCompression).toHaveBeenCalled();
+  });
+
+  it("does NOT call browser-image-compression when compressIfImage is false", async () => {
+    mockInvoke.mockResolvedValueOnce({
+      data: {
+        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: "img-uuid" },
+        error: null,
+      },
+      error: null,
+    });
+    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
+
+    const file = makeJpegFile("photo.jpg");
+    await uploadFile(file, { compressIfImage: false });
+
+    expect(imageCompression).not.toHaveBeenCalled();
+  });
+
+  it("does NOT call browser-image-compression for non-image files", async () => {
+    mockInvoke.mockResolvedValueOnce({
+      data: { data: { token: "tok", path: "uid/general/doc.pdf", fileId: "f1" }, error: null },
+      error: null,
+    });
+    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
+
     const file = makeFile("doc.pdf", "application/pdf", 512);
     await uploadFile(file);
 
-    expect(validateSpy).not.toHaveBeenCalled();
-  });
-
-  it("compresses images when compressIfImage is true (default)", async () => {
-    const compressSpy = vi.spyOn(compressImageModule, "compressImage");
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/avatars/img.png", fileId: "png-uuid" },
-        error: null,
-      },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makeFile("photo.png", "image/png", 1024);
-    await uploadFile(file, { compressIfImage: true });
-
-    expect(compressSpy).toHaveBeenCalledWith(file);
-  });
-
-  it("skips compression when compressIfImage is false", async () => {
-    const compressSpy = vi.spyOn(compressImageModule, "compressImage");
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/avatars/img.png", fileId: "png-uuid" },
-        error: null,
-      },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makeFile("photo.png", "image/png", 1024);
-    await uploadFile(file, { compressIfImage: false });
-
-    expect(compressSpy).not.toHaveBeenCalled();
+    expect(imageCompression).not.toHaveBeenCalled();
   });
 
   it("throws user-friendly message when EF returns an error envelope", async () => {
@@ -203,8 +270,6 @@ describe("uploadFile", () => {
       },
       error: null,
     });
-    // The storage SDK returns "Payload too large" for 413 responses.
-    // toUploadUserMessage matches that substring to "file is too large".
     mockUploadToSignedUrl.mockResolvedValueOnce({
       error: { message: "Payload too large", status: 413 },
     });
