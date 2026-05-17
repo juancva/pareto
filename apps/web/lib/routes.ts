@@ -6,6 +6,17 @@
  */
 
 const ADMIN_BASE = "/admin";
+const PORTAL_BASE = "/portal";
+
+/** True when pathname is `/admin` or anywhere under it. */
+export function isUnderAdmin(pathname: string): boolean {
+  return pathname === ADMIN_BASE || pathname.startsWith(`${ADMIN_BASE}/`);
+}
+
+/** True when pathname is `/portal` or anywhere under it. */
+export function isUnderPortal(pathname: string): boolean {
+  return pathname === PORTAL_BASE || pathname.startsWith(`${PORTAL_BASE}/`);
+}
 
 function lastPathSegment(pathname: string): string {
   const parts = pathname.split("/").filter(Boolean);

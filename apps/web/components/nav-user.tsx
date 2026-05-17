@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PORTAL_ROUTES, ADMIN_ROUTES, AUTH_ROUTES, ACCOUNT_ROUTE } from "@/lib/routes";
+import {
+  PORTAL_ROUTES,
+  ADMIN_ROUTES,
+  AUTH_ROUTES,
+  ACCOUNT_ROUTE,
+  isUnderAdmin,
+  isUnderPortal,
+} from "@/lib/routes";
 import type { AppRole } from "@pareto/types";
 import {
   LogOutIcon,
@@ -37,10 +44,8 @@ export function NavUser({ user, appRole }: NavUserProps) {
   const { isMobile, setOpenMobile } = useSidebar();
   const pathname = usePathname();
 
-  const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-  const isOnPortal = pathname === "/portal" || pathname.startsWith("/portal/");
-  const showAdminLink = appRole === "admin" && !isOnAdmin;
-  const showPortalLink = appRole === "admin" && !isOnPortal;
+  const showAdminLink = appRole === "admin" && !isUnderAdmin(pathname);
+  const showPortalLink = appRole === "admin" && !isUnderPortal(pathname);
 
   return (
     <SidebarMenu>
