@@ -148,7 +148,9 @@ The original reviewer flagged that `log_event` in `confirm_user_file` and `soft_
 _Transactional audit recipe:_
 
 ```sql
--- In confirm_user_file, replace the fire-and-forget log_event call with an inline INSERT:
+-- In confirm_user_file, replace the fire-and-forget log_event call with an inline INSERT.
+-- Forks must add their convention's audit columns (e.g., created_by, updated_by) if the
+-- target log table requires them; the snippet shows only the minimal payload.
 INSERT INTO public.system_logs (
   event_type, actor_id, entity_type, entity_id, metadata
 ) VALUES (
