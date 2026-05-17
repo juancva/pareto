@@ -10,6 +10,13 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Added (2026-05-16, Mobile Parity Week Phases 4-6)
+
+- **Mobile legal pages (Phase 4):** `apps/mobile/src/app/(app)/legal/[slug].tsx` — dynamic route rendering DB-driven legal content (terms, privacy) via `useLegalPages` canonical hook. `htmlparser2` + `domhandler` parse the server HTML into a React Native `ScrollView` tree (no WebView). Deep-link accessible from account screen. P1 tests (7): loading, error, content render, empty/unpublished fallback.
+- **Mobile admin dashboard (Phase 5):** `apps/mobile/src/app/(app)/admin/dashboard.tsx` — welcome placeholder mirroring web `/admin/dashboard`. Role gate enforced by `admin/_layout.tsx` (`useProfile` + redirect for non-admin/error). Stack.Screen registered for `dashboard` and `audit-logs`. Account screen updated with admin section links (Dashboard, Audit logs).
+- **Mobile admin audit logs (Phase 6, realtime):** `apps/mobile/src/app/(app)/admin/audit-logs.tsx` — cursor-paginated audit log viewer with Previous/Next navigation, parity with web `AdminAuditLogTable`. Consumes canonical `useAdminAuditLogs` from `@pareto/hooks` which subscribes to the `admin-audit-logs-updates` broadcast channel (`event: audit_log_created`, `staleTime: REALTIME`). Actor label fallback: full name → email → "System". P1 tests (8): loading, error, empty, list render, actor fallback, cursor advance/return, disabled states, canonical hook consumption (entity-hook-ssot contract).
+- **Mobile Parity Week — cumulative:** 14 suites / 78 tests (up from 12/69 pre-week). 8 PRs merged (#6-#13). Screens ported: auth flows, auth error, sign-up success, legal pages, admin dashboard, admin audit logs. All hooks consumed from `packages/hooks/` (entity-hook-ssot). Realtime applied to every mutable-data screen (audit logs) per `realtime-by-default` rule.
+
 ### Security (2026-05-16, realtime broadcast ACL hardening)
 
 - **`realtime.messages` RLS policy: `realtime_broadcast_private`** (migration `20260515225949`). Requires `private = true` on every message sent via `realtime.send()`. Prevents unauthenticated or cross-tenant listeners from subscribing to arbitrary broadcast channels. All 4 broadcast trigger functions (`broadcast_profile_change`, `broadcast_admin_users_change`, `broadcast_audit_log_insert`, `broadcast_legal_pages_change`) already passed `private: true`; this policy enforces it as a transport-level constraint.
