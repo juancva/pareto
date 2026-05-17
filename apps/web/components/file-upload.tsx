@@ -199,7 +199,7 @@ export function FileUpload({
               Uploading…
             </span>
           </div>
-          <Progress aria-label="Upload progress" />
+          <Progress value={progress} aria-label="Upload progress" />
         </div>
       )}
 

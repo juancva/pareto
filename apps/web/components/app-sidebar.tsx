@@ -22,7 +22,7 @@ import {
 import { NavUser, type NavUserProps } from "@/components/nav-user";
 import type { AppRole } from "@pareto/types/auth";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
-import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES, PORTAL_ROUTES, isUnderAdmin } from "@/lib/routes";
 
 const adminItems = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
@@ -38,9 +38,9 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
 
 export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps) {
   const pathname = usePathname();
-  const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-  const showAdminSection = appRole === "admin" && isOnAdmin;
-  const dashboardUrl = isOnAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
+  const onAdmin = isUnderAdmin(pathname);
+  const showAdminSection = appRole === "admin" && onAdmin;
+  const dashboardUrl = onAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
   const { setOpenMobile } = useSidebar();
 
   const closeMobileSidebar = React.useCallback(() => {

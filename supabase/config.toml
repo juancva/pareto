@@ -235,13 +235,18 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = false
 # If enabled, users need to confirm their email address before signing in.
-# Production uses true — local dev uses false for convenience (Inbucket catches all emails anyway)
-enable_confirmations = false
+# Default ships TRUE (prod-safe): a fork running `supabase db push` without
+# editing this file gets verified-signup mode. For local dev, Mailpit at
+# http://127.0.0.1:54324 captures all confirmation emails so the flow works
+# offline. To run un-confirmed local sign-ups, flip to false in your own
+# .gitignored config override (not in this committed file).
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-# 1s for local dev speed — production should use 60s+
-max_frequency = "1s"
+# Default 60s: prod-safe rate limit to slow account-enumeration and mailbox-spam.
+# Local dev can lower this in a gitignored override; do NOT lower it in the committed file.
+max_frequency = "60s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
@@ -286,12 +291,14 @@ max_frequency = "5s"
 # [auth.sms.test_otp]
 # 4152127777 = "123456"
 
-# Configure logged in session timeouts.
-# [auth.sessions]
+# Configure logged in session timeouts. Defaults bias toward sensible safety
+# for a generic template; forks holding sensitive data should tighten, forks
+# building consumer apps can relax.
+[auth.sessions]
 # Force log out after the specified duration.
-# timebox = "24h"
+timebox = "24h"
 # Force log out if the user has been inactive longer than the specified duration.
-# inactivity_timeout = "8h"
+inactivity_timeout = "8h"
 
 # This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
 # [auth.hook.before_user_created]
