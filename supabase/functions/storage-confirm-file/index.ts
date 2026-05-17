@@ -1,0 +1,203 @@
+/**
+ * storage-confirm-file
+ *
+ * Replaces the `confirmFileUpload` Server Action for cross-platform use.
+ * Links a previously uploaded file to an entity. Idempotent: re-confirming
+ * the same (entity_type, entity_id) returns success without re-logging audit.
+ * Different entity returns conflict (40001).
+ *
+ * Rate limit: 20 uploads/min per user (key: "storage:{userId}").
+ * Auth: Bearer JWT from Authorization header; validated via getUser().
+ *
+ * Input:  { fileId, entityType, entityId }
+ * Output: { data: { confirmed: true }, error: null }
+ *
+ * ADR-0062, ADR-0089, ADR-0090.
+ */
+
+import { corsHeaders } from "../_shared/cors.ts";
+import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
+import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
+import { logger } from "../_shared/logger.ts";
+import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
+
+const SOURCE = "storage-confirm-file";
+
+const RATE_LIMIT_CONFIG = { maxRequests: 20, windowSeconds: 60 };
+
+const ALLOWED_ENTITY_TYPES = new Set([
+  "general",
+  "documents",
+  "invoices",
+  "receipts",
+  "avatars",
+  "attachments",
+]);
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const adminSupabase = createServiceClient();
+
+async function trackError(message: string, context: Record<string, unknown>) {
+  logger.error(SOURCE, message, context);
+  try {
+    await adminSupabase.rpc("log_event", {
+      p_level: "error",
+      p_source: SOURCE,
+      p_message: message,
+      p_context: context,
+    });
+  } catch (err) {
+    logger.error(SOURCE, "log_event RPC failed", { err: String(err) });
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("Origin");
+
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders(origin) });
+  }
+
+  if (req.method !== "POST") {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
+
+  // 1. Auth
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return envelopeError("unauthorized", "Missing or invalid Authorization header", 401, {
+      origin,
+    });
+  }
+
+  const supabase = createAuthClient(authHeader);
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return envelopeError("unauthorized", "Unauthorized", 401, { origin });
+  }
+
+  // 2. Rate limit
+  const rateLimitKey = `storage:${user.id}`;
+  const rateLimitResult = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIG);
+  const rlHeaders = { ...corsHeaders(origin), ...rateLimitHeaders(rateLimitResult) };
+
+  if (!rateLimitResult.allowed) {
+    const retryAfter = Math.ceil((rateLimitResult.resetAt - Date.now()) / 1000);
+    return new Response(
+      JSON.stringify({
+        data: null,
+        error: { code: "rate_limit_exceeded", message: "Too many uploads. Please slow down." },
+      }),
+      {
+        status: 429,
+        headers: {
+          ...rlHeaders,
+          "Content-Type": "application/json",
+          "Retry-After": String(retryAfter),
+        },
+      },
+    );
+  }
+
+  // 3. Parse body
+  let body: { fileId?: unknown; entityType?: unknown; entityId?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return envelopeError("invalid_body", "Invalid JSON body", 400, { origin });
+  }
+
+  const { fileId, entityType, entityId } = body;
+
+  // 4. Validate
+  if (typeof fileId !== "string" || !UUID_RE.test(fileId)) {
+    return envelopeError("not_found", "File not found.", 404, { origin });
+  }
+  if (typeof entityType !== "string" || !ALLOWED_ENTITY_TYPES.has(entityType)) {
+    return envelopeError("invalid_entity_type", "Invalid entity type.", 400, { origin });
+  }
+  if (typeof entityId !== "string" || !UUID_RE.test(entityId)) {
+    return envelopeError("invalid_entity_id", "Invalid entity ID format.", 400, { origin });
+  }
+
+  // 5. Business logic
+  try {
+    const { data, error } = await supabase.rpc("confirm_user_file", {
+      p_file_id: fileId,
+      p_entity_type: entityType,
+      p_entity_id: entityId,
+    });
+
+    if (error) {
+      // Different entity already confirmed (RAISE EXCEPTION ERRCODE 40001)
+      if (error.code === "40001") {
+        return envelopeError(
+          "already_confirmed_different",
+          "This file has already been confirmed for a different entity.",
+          409,
+          { origin },
+        );
+      }
+      // Not found / not owned (P0002)
+      if (error.code === "P0002") {
+        return envelopeError("not_found", "File not found.", 404, { origin });
+      }
+      // RLS violation
+      if (error.code === "42501") {
+        return envelopeError("forbidden", "Not authorized.", 403, { origin });
+      }
+
+      await trackError("confirm_user_file RPC failed", {
+        user_id: user.id,
+        fileId,
+        error: error.message,
+        code: error.code,
+      });
+      return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
+    }
+
+    const result = data as { confirmed: boolean; was_idempotent: boolean } | null;
+    if (!result?.confirmed) {
+      await trackError("confirm_user_file returned unexpected payload", {
+        user_id: user.id,
+        fileId,
+        data,
+      });
+      return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
+    }
+
+    // Audit log for first-time confirms (not idempotent re-confirms)
+    if (!result.was_idempotent) {
+      try {
+        await adminSupabase.rpc("log_event", {
+          p_level: "info",
+          p_source: SOURCE,
+          p_message: "file_confirmed",
+          p_context: {
+            user_id: user.id,
+            file_id: fileId,
+            entity_type: entityType,
+            entity_id: entityId,
+          },
+        });
+      } catch (err) {
+        // Best-effort audit log; do not fail the confirm
+        logger.warn(SOURCE, "audit log_event failed", { err: String(err) });
+      }
+    }
+
+    return envelopeOk({ confirmed: true as const }, { origin });
+  } catch (err) {
+    await trackError("Unexpected error in storage-confirm-file", {
+      user_id: user.id,
+      fileId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
+  }
+});
