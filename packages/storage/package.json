@@ -1,0 +1,22 @@
+{
+  "name": "@pareto/storage",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@pareto/db": "workspace:*",
+    "browser-image-compression": "^2.0.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.0.0",
+    "happy-dom": "^20.8.9",
+    "vitest": "^4.1.0"
+  }
+}
