@@ -10,6 +10,14 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security (2026-05-17, handleError allowlist hardening)
+
+- **`handleError` (`packages/db/src/errors.ts`) now allowlists user-facing messages.** Previous logic returned any `err.message` for plain `Error` instances on the trust convention "hooks throw via `toAppError` / `toAuthError`." `/full-review-loop` (Phase 3) flagged this as a structural info-disclosure vector: a future hook bypassing the mapping helpers would leak raw PostgrestError messages (column names, query hints, stack traces) to UI toasts. New behavior: `USER_FACING_MESSAGES` set derived from `ERROR_MESSAGES` + `AUTH_ERROR_MESSAGES` + `FALLBACK_MESSAGE`; any `Error.message` outside the set falls back to `FALLBACK_MESSAGE` with `reportError` telemetry. Current call sites unchanged (all pass through mapping helpers); defense-in-depth against template regressions. Companion comments added to `supabase/config.toml` `email_sent = 2` (SMTP cap warning) and `apps/web/components/account/profile-form.tsx` (toast vs. setSubmitError rationale).
+
+### Roadmap (2026-05-17, PKO security trifecta closed)
+
+- **PKO-216 + PKO-217 + PKO-218 all closed.** `docs/product/roadmap-ideas.md` Security hardening row moved from `backlog` to `shipped` (100% coverage). Linear tickets transitioned to Done in workspace PKO with resolution comments. Iter-3 polish pass verified the work landed.
+
 ### Docs (2026-05-17, stale tech-debt cleanup)
 
 - **PKO-216 closed in scope: user_files already RPC-first.** Verification during the iter-3 polish pass confirmed `apps/web/lib/storage/file-actions.ts` mutates `user_files` exclusively through `create_user_file`, `confirm_user_file`, and `soft_delete_user_file` (migration `20260502030938_user_files_rpcs.sql`). No `supabase.from('user_files')` calls remain; the only `.from()` references in the storage layer are Supabase Storage API (`supabase.storage.from(bucket)`), which targets S3 buckets, not the `user_files` table, and therefore does not bypass RLS. Technical inventory already reflects the three RPCs. Removed the matching tech-debt item from `docs/product/app-snapshot.md`; Linear ticket close deferred to session-end batch.
