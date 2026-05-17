@@ -74,7 +74,11 @@ The `@pareto/storage` `file.ts` adapter invokes them via `supabase.functions.inv
 
 ### 3. Rate-limit hardening
 
-The three EF apply `_shared/rate-limit.ts` with key `storage:{user.id}` and config `{ maxRequests: 20, windowSeconds: 60 }`. Exceeded calls return HTTP 429 with `Retry-After` and rate-limit headers. Threshold is generous enough to never block legitimate UX yet tight enough to throttle abuse. The previous Server Actions had no rate limit.
+The three EF apply `_shared/rate-limit.ts` with a **per-operation key** (`storage:create:{user.id}`, `storage:confirm:{user.id}`, `storage:delete:{user.id}`) and config `{ maxRequests: 20, windowSeconds: 60 }`. Per-operation keys prevent a flood on one operation from starving sibling operations (the normal upload flow uses create + confirm, so a shared key would halve the legitimate user's quota). Exceeded calls return HTTP 429 with `Retry-After` and rate-limit headers. Threshold is generous enough to never block legitimate UX yet tight enough to throttle abuse. The previous Server Actions had no rate limit.
+
+### 4. Upload URL ordering
+
+`storage-create-upload-url` runs the `create_user_file` RPC **first**, then mints the signed URL. If the RPC fails (auth, RLS, validation), no orphan signed URL exists. If the signed URL minting fails after the RPC succeeds, the orphan `user_files` row carries `is_confirmed = false` and is queryable by a janitor cron. This trade favors the recoverable failure mode (DB row that can be cleaned) over the unrecoverable one (signed URL that bypasses the `user_files` audit trail).
 
 ## Lessons applied to the file flow (by construction)
 

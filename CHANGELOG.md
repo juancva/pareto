@@ -17,7 +17,11 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **Three Server Actions deleted** (`createUploadUrl`, `confirmFileUpload`, `deleteFile` in `lib/storage/file-actions.ts`). Replaced by Edge Functions. ADR-0064 Decision 2 superseded; Decisions 1, 3, 4, 5 remain in force.
 - **`apps/web/lib/storage/avatars.ts` and `constants.ts`** become re-export shims pointing at `@pareto/storage`. Zero changes at caller sites (`admin/avatar-uploader.tsx`, `components/file-upload.tsx`).
 - **`useFileUpload` hook**: thinned to a React-state wrapper over `uploadFile`. Progress simplifies to 0 -> 100 (no granular byte progress; documented as known limitation).
-- **Rate limit (NEW)**: storage endpoints now reject 20+ uploads/min per user with HTTP 429 + `Retry-After`. Previously unrate-limited; closes a DoS vector forks would have inherited open.
+- **Rate limit (NEW)**: storage endpoints reject 20+ uploads/min per user with HTTP 429 + `Retry-After`. **Per-operation keys** (`storage:create:{user.id}`, `storage:confirm:{user.id}`, `storage:delete:{user.id}`) prevent a flood on one operation from starving sibling operations. Previously unrate-limited; closes a DoS vector forks would have inherited open.
+- **Upload URL ordering hardened**: `storage-create-upload-url` now calls `create_user_file` RPC first, then mints the signed URL. Eliminates orphan signed URLs when the RPC fails on auth or RLS.
+- **Audit logs in confirm + delete are fire-and-forget**: the response no longer blocks on best-effort `log_event` RPC latency. Failures still surface via `logger.warn` for observability.
+- **`avatar.ts` memoizes the Supabase client at module scope**: callers rendering many avatars (admin user list, comment threads) no longer rebuild the client per call.
+- **`useFileUpload` hook stabilized**: `upload` callback identity is now stable (empty deps); inputs flow via a ref synced in `useEffect`. Consumers passing inline `accept` arrays no longer trigger re-wiring of the dropzone on every parent render.
 - **Deprecated `getClientSignedUrl` removed** (no production callers; deprecated alias of `getPublicAvatarUrl`).
 
 ### Security (2026-05-16, realtime broadcast ACL hardening)
