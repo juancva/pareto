@@ -225,6 +225,8 @@ global:
     description: "Deploy often, deploy safely — environment promotion, rollback strategy, preview deploys"
   e2e-playwright-patterns:
     description: "Page Object Model + data-testid + fast auth for 3-5 critical Playwright flows"
+  entity-hook-ssot:
+    description: "Every domain entity has ONE canonical hook in packages/hooks/src/ — DTO mapping, URL derivation, realtime, cache-bust included. No direct supabase.from() from components. always-on"
   env-management:
     description: "t3-env + Zod build-time validation, NEXT_PUBLIC_ rules, .env.example, secrets rotation"
   env-validation:
@@ -340,6 +342,8 @@ supabase:
     description: "RPC and Edge Function versioning — evolve without breaking existing clients"
   auth-flow:
     description: "Auth route structure, client-side form pattern, emailRedirectTo, protected routes"
+  auth-hooks:
+    description: "Supabase Auth Hooks (Send Email, Send SMS, Custom Access Token): when to use, Edge Function contract, security requirements, test patterns"
   auth-listener-sync-only:
     description: "NEVER use async/await inside onAuthStateChange — sync state only"
   background-jobs-async:

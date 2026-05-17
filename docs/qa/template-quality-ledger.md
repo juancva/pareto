@@ -45,6 +45,8 @@ Not tracked yet. Add a row when one of these accumulates concrete pending items:
 | 2    | 2026-05-14 | converged   | Migration-playbook reconciliation, 2 archives, diminishing returns reached  |
 | 3    | 2026-05-17 | green       | Phase 1 closed: 1A auth-forms humanized (`handleError` SSoT + USER_FACING_MESSAGES allowlist hardening); 1B RPC user_files already shipped in Wave 2A (stale ledger entry); 1C rate limits tightened in `config.toml`. Phase 2 closed: architecture audit APPROVE (0 shallow modules in `packages/`, 0 SSoT violations across 7 entities). Phase 3 closed: full-review-loop 4 reviewers in parallel; 3 "should-fix" findings (F1/F2/F3) revealed iter-3 was 12 commits behind dev; merged dev into iter-3 (commit 810abc1) auto-resolved them by inheriting PR #14 fixes; F4 ruled non-actionable; smoke 36/36 green. Merged to dev as PR #10. |
 | 4    | 2026-05-17 | converged   | Minimal surface: 1 Tier 1 commit (index `template-polish-discipline` standard, 4c6e71b). 0 Tier 2/3. 28 rules / 1274 lines (no growth). ADRs fresh (0090 latest). QA docs clean (3 files, none archivable). Terminal convergence maintained. |
+| 5    | 2026-05-17 | converged   | 1 Tier 1 commit (226e8a1): indexed 2 orphan standards (`supabase/auth-hooks`, `global/entity-hook-ssot`). Recurring pattern: 3 iters in a row found orphan standards from focused PRs missing index.yml update. `deepen-storage` (29 commits) in-flight, primary trigger for iter-6. |
+| 6    | 2026-05-17 | converged   | Audit-only. 0 Tier 1 (PR #17 covers orphan fix; no new surface since iter-5, same-session). Terminal convergence. Next trigger: `deepen-storage` merge. |
 
 ## Cross-references
 

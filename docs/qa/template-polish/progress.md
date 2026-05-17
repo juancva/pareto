@@ -451,6 +451,117 @@ Next iter triggers: new tech stack addition, rule grows past 200 lines, deepen-s
 
 ---
 
+## Iteration 5
+
+last_run: 2026-05-17
+worktree: trees/polish-template-iter-5
+branch: feat/polish-template-iter-5
+operator: /polish-template /loop (skill, fifth run)
+duration_minutes: ~20
+status: closed (1 Tier 1 commit, converged)
+
+### Trigger
+
+User explicit `/polish-template /loop`. State since iter-4 (9a742f5, same day):
+- `deepen-storage`: 28 commits in-flight, NOT merged. Per skill policy: "active feature in flight = polish after it lands."
+- Dev HEAD unchanged since iter-4.
+
+### Pre-flight auto-health
+
+- No stale `polish-template-*` worktrees.
+- Worktree nesting bug on first creation attempt (relative path inside deepen-storage cwd); fixed with absolute path.
+
+### Phase A audit findings
+
+**False positives (rejected):**
+- `apps/mobile/jest.config.js.TODO.md`: referenced as "known blocker" in iter-2/3 notes; `git log --all` confirms file NEVER existed. Hallucinated reference in progress notes — no action.
+
+**Real findings (Tier 1):**
+- T1: `supabase/auth-hooks.md` + `global/entity-hook-ssot.md` absent from `agent-os/standards/index.yml`
+
+**No Tier 2/3:** Rules 1274 lines (unchanged), 0 archivable QA docs, 0 ADR freshness triggers, T3-A web CI deferred (4th iter).
+
+### Tier 1 applied (auto, gated)
+
+- change: "index auth-hooks + entity-hook-ssot in agent-os/standards/index.yml"
+  files_modified: 1
+  commit: 226e8a1
+  gate: cac/behavior/burden/kiss = pass
+  note: "entity-hook-ssot is explicitly cited in CLAUDE.md under Entity hook SSoT; was completely invisible in the standards navigation."
+
+### Learnings (iter 5)
+
+- type: recurring_orphan_standard_pattern
+  description: "Three iters in a row have found orphan standards (iter-4: template-polish-discipline; iter-5: auth-hooks + entity-hook-ssot). All created in focused PRs without updating index.yml."
+  proposal: "Standard creation convention: index.yml entry is part of the standard's definition. Add to playbook: when creating any agent-os/standards/*.md, add index.yml entry in the SAME commit."
+
+- type: worktree_nesting_gotcha
+  description: "git worktree add with relative path resolves from CWD. Inside another worktree = nested incorrectly."
+  proposal: "Pre-flight step 2: always use absolute path in git worktree add. Template: `git -C {repo_root} worktree add {repo_root}/trees/{name} -b feat/{name} dev`."
+
+- type: hallucinated_file_in_progress_notes
+  description: "jest.config.js.TODO.md cited as deferred in iter-2 + iter-3 notes; git log shows it never existed. Progress notes that cite specific files as deferred should anchor with the creation commit hash."
+  proposal: "Deferred items in progress.md should include `origin_commit:` field for file-backed claims."
+
+### Final-step iteration reflection
+
+Status: **converged**. 1 Tier 1 commit. Third iter confirming index-orphan is the primary recurring polish surface. All other dimensions stable.
+
+Next iter triggers:
+- `deepen-storage` merges to dev (28-commit surface, primary trigger)
+- New standard created without index entry
+- Rule grows past 200 lines
+
+### History
+
+- iter_5 (closed 2026-05-17): 2 commits (1 Tier 1 + tracking docs).
+
+---
+
+## Iteration 6
+
+last_run: 2026-05-17
+worktree: trees/polish-template-iter-5 (appended; audit-only, no new surface)
+branch: feat/polish-template-iter-5
+operator: /polish-template /loop (sixth run, same-session continuation)
+duration_minutes: ~5
+status: closed (terminal convergence, audit-only)
+
+### Trigger
+
+User explicit `/polish-template /loop` (same session as iter-5 close). State since iter-5:
+- PR #17 (iter-5) open and mergeable.
+- `deepen-storage`: 29 commits in-flight, NOT merged. Primary next trigger.
+- No new commits on dev since iter-5.
+
+### Phase A audit findings
+
+**Rules:** 1274 lines / 28 files. No rule exceeds 200 lines. No growth.
+**QA docs:** 3 files (2 May-8 results + ledger). None archivable (<30 days).
+**ADRs:** 0090 most recent. No freshness triggers.
+**Standards orphans:** auth-hooks + entity-hook-ssot already fixed in PR #17.
+**Dead weight:** none.
+**New surface:** NONE. iter-5 was same day; everything stable.
+
+### Tier 1 applied
+
+None. Zero actionable surface on dev that PR #17 does not already cover.
+
+### Final-step iteration reflection
+
+Status: **terminal convergence**. Third `/polish-template` audit-only run in a row after iter-5 closed same-session. PR #17 is the only pending action (human merge).
+
+Next iter triggers:
+- `deepen-storage` merges to dev (29-commit surface, primary trigger)
+- New standard created without index entry (same recurring pattern)
+- Rule grows past 200 lines
+
+### History
+
+- iter_6 (closed 2026-05-17): 0 code commits (audit-only, appended to PR #17 progress.md).
+
+---
+
 ## iter 3 (manual deep-work pass) — 2026-05-17
 
 last_run: 2026-05-17
