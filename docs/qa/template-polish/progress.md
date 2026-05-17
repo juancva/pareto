@@ -301,3 +301,87 @@ docs:
 Status: **converged + diminishing returns confirmed**. Iter 2 produced 4 commits (1 drift fix + 2 archives + 1 companion). No Tier 1 candidates remain. Tier 2 surface for next iter is empty.
 
 Recommend: **close polish-template loop**. Trigger iter 3 manually only when new surface emerges (mobile-week introduces dead weight, a rule grows past 200, or new closed-iteration evidence accumulates).
+
+---
+
+## Iteration 3
+
+last_run: 2026-05-16
+worktree: trees/polish-template-iter-3
+branch: feat/polish-template-iter-3
+operator: /polish-template (skill, third run) + /decide-for-me (user delegated decisions)
+duration_minutes: ~10
+status: closed (converged, plateau confirmed)
+
+### Trigger for this iter
+
+User manual invocation. Surface introduced since iter 2 (2026-05-14):
+- 3 mobile PRs merged (auth-error screen, sign-up-success screen, logout confirmation dialog)
+- 1 security hardening PR + DAC sync
+- 1 mobile dev infra fix (test pipeline pin)
+
+### Pre-flight auto-health
+
+- Worktree state: clean. `cross-platform-parity` and `wave3-push` worktrees present but outside polish-template scope (not `polish-template-iter-*` pattern).
+- Iter 2 outcomes (drift fix + 2 archives + companion .sh): all merged to dev cleanly. No drift detected this iter.
+
+### Phase A audit findings
+
+3 parallel agents (template-readiness, dead-weight, context-optimize) returned:
+
+**False positives caught and rejected:**
+- "Em-dashes in CLAUDE.md lines 73, 85": FALSE POSITIVE. Lines contain `--filter`, `--noEmit`, `--squash` CLI flags, not prose em-dashes. Grep `\-\-\|—` confirmed zero prose em-dashes.
+- "No middleware.ts in apps/web/": FALSE POSITIVE. Project uses custom `lib/supabase/proxy.ts` pattern per ADR (auth middleware). Documented in CLAUDE.md "Session (proxy.ts)" section.
+- "Archive docs/qa/baselines/": FALSE POSITIVE. Iter 2 already evaluated; baselines/ subfolder functions as its own archive section, phase-5/phase-6 closure files cited from `docs/product/app-snapshot.md`, others are evidence records for immutable ADRs 0078/0079/0081.
+
+**Real findings (all classified as Tier 2/3):**
+- T2-A: 3 QA suggestion rules overlap on trigger (`suggest-web-qa`, `suggest-qa-tests`, `suggest-smoke-test`)
+- T2-B: `docs/architecture/mobile/native-auth-flow.md` (60 lines) does not mention 3 new mobile auth screens
+- T3-A: web CI workflow still missing (same WARN as iter 1/2)
+
+### Tier 1 applied (auto, gated)
+
+**0 items.** Second consecutive iter with empty Tier 1 surface. Polish work has plateaued.
+
+### Tier 2/3 decided via /decide-for-me (standard mode)
+
+All 3 items DEFERRED with citations:
+
+- T2-A → DEFER. Citation: KISS > YAGNI > DRY (CLAUDE.md). Each rule covers distinct lifecycle moment; fusion couples them. "If it ain't broke."
+- T2-B → DEFER to `/update-docs` separate session. Citation: project CLAUDE.md "DAC Sync post-feature". This is docs work, not polish-template scope.
+- T3-A → DEFER (3rd consecutive iter). Citation: iter 1+2 progress.md same reasoning. Mobile parity work still active.
+
+### Learnings (iter 3 captures)
+
+- type: plateau_confirmed
+  description: "Second consecutive iter with 0 Tier 1 items. Audit increasingly returns false positives (em-dashes, middleware, baselines) because the template has already been polished. The signal-to-noise ratio of automated audit is degrading as the template matures."
+  proposal: "Polish-template skill could benefit from a 'maturity gate': if last 2 iters have 0 Tier 1 commits AND template-readiness score unchanged, skip Phase A entirely and ask the user to name a specific concern. Avoid wasting an audit cycle on a converged template."
+
+- type: false_positive_resilience
+  description: "Audit agents flagged 3 confident-sounding false positives that contradicted documented project decisions (proxy.ts ADR, baselines archive evaluation in iter 2). Manual verification with Glob + Read prevented bad fixes."
+  proposal: "Phase A audit results should always cross-check against existing `docs/decisions/` ADRs and prior `progress.md` entries before classifying as Tier 1. Add this step to the playbook."
+
+- type: convergence_signal
+  description: "When /decide-for-me classifies 100% of detected decisions as DEFER, polish-template has reached terminal convergence for this surface area. Next iter should only trigger from genuinely new surface (new tech stack addition, new domain entity, new closed phase)."
+  proposal: "Add to references/auto-improve.md: 'terminal convergence' heuristic = 2 iters with 0 Tier 1 + 100% defer rate on Tier 2/3."
+
+### Final-step iteration reflection
+
+Status: **terminal convergence reached**. Iter 3 produced 0 commits (audit deliverable will be this progress.md update only, committed as `chore(template-polish): iter 3 audit (converged, 0 changes)`). Both /polish-template and /decide-for-me confirm no actionable surface remains.
+
+Recommend: **freeze polish-template loop**. Do not run iter 4 until a concrete new surface emerges:
+- New tech stack addition (e.g., a billing layer, a new ORM, a new auth provider)
+- A rule grows past 200 lines
+- A new architecture phase closes (architecture overhaul Phase 7+, mobile-parity-week closure)
+- User explicitly identifies a specific polish concern that bypasses audit
+
+### History
+
+- iter_3 (closed 2026-05-16): 1 commit total (audit-only progress.md update).
+  - 0 Tier 1 (empty surface for 2nd consecutive iter)
+  - 0 Tier 2 (3 candidates, all deferred via /decide-for-me with citations)
+  - 0 Tier 3 (1 candidate deferred for 3rd time, same reasoning)
+  - 3 false positives caught and rejected (em-dashes, middleware.ts, baselines archive)
+  - 0 mobile impact
+  - 0 security boundary changes
+  - 0 capability changes
