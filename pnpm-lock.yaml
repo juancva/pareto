@@ -233,6 +233,9 @@ importers:
       '@pareto/hooks':
         specifier: workspace:*
         version: link:../../packages/hooks
+      '@pareto/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@pareto/types':
         specifier: workspace:*
         version: link:../../packages/types
