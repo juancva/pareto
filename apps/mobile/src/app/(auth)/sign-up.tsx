@@ -65,10 +65,11 @@ export default function SignUpScreen() {
       }
       trackEvent("auth_signup_success");
       // Email confirmation disabled in Pareto template: session is present immediately.
+      // Forks that re-enable confirmation in Supabase will land on /sign-up-success.
       if (data.session) {
         router.replace("/(app)");
       } else {
-        router.replace("/(auth)/login");
+        router.replace("/(auth)/sign-up-success");
       }
     } catch (err) {
       setFormError("Something went wrong. Please try again.");
