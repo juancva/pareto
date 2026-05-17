@@ -292,6 +292,8 @@ global:
     description: "After upgrading a core dependency, document gotchas and new features categorized by agent beneficiary in a memory file"
   stress-testing-basics:
     description: "k6 load testing: baseline (10 VUs), stress (50 VUs), spike (100 concurrent). Red flags and thresholds"
+  template-polish-discipline:
+    description: "Forkable templates use 2 artifacts (progress.md log + quality-ledger.md state, 5 dimensions). Trigger iters by signal (not calendar). Inviolable order: fix real debt -> deepen architecture -> review -> cosmetic -> docs -> verify"
   testing-strategy:
     description: "TDD for critical logic, 80/20 for CRUD. Vitest setup, file org, mocking. Two-layer RLS testing: client SDK (anon key) for hook behavior, pgTAP + supabase-test-helpers for per-policy proofs (throws_ok for INSERT, lives_ok + value check for UPDATE silent filter)"
   this-project-structure:
