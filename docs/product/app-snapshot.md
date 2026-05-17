@@ -203,7 +203,6 @@ All 12 tables are active and fully documented above.
 | ------------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------- | --------------------- |
 | No E2E test framework                                                                                         | nice-to-have | [PKO-15](https://linear.app/pko/issue/PKO-15)   | Phase 3F (Playwright) |
 | No CI/CD pipeline                                                                                             | nice-to-have | —                                               | Backlog               |
-| Security: RPC-first refactor needed for user_files (5 direct `.from()` calls bypass RLS intent)               | should-fix   | [PKO-216](https://linear.app/pko/issue/PKO-216) | Backlog               |
 | Security P2-1: Next.js CSP uses `unsafe-inline` — nonce-based CSP not stable in Next 16 yet; track Next.js release notes | nice-to-have | — | When Next CSP nonce API stabilizes |
 | Security P2-2: No per-user push notification budget cap — service-role bearer already bounds the threat; optional pre-launch hardening | nice-to-have | — | Pre-launch optional |
 | Perf P1: Vercel App Router buffers full request body before `MAX_BODY_BYTES` check — platform-level; needs Edge Middleware Content-Length cap (Vercel proxy.ts middleware) | should-fix | — | Backlog |

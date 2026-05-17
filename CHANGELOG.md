@@ -10,6 +10,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Docs (2026-05-17, stale tech-debt cleanup)
+
+- **PKO-216 closed in scope: user_files already RPC-first.** Verification during the iter-3 polish pass confirmed `apps/web/lib/storage/file-actions.ts` mutates `user_files` exclusively through `create_user_file`, `confirm_user_file`, and `soft_delete_user_file` (migration `20260502030938_user_files_rpcs.sql`). No `supabase.from('user_files')` calls remain; the only `.from()` references in the storage layer are Supabase Storage API (`supabase.storage.from(bucket)`), which targets S3 buckets, not the `user_files` table, and therefore does not bypass RLS. Technical inventory already reflects the three RPCs. Removed the matching tech-debt item from `docs/product/app-snapshot.md`; Linear ticket close deferred to session-end batch.
+
 ### Security (2026-05-17, auth brute-force baseline)
 
 - **Supabase Auth rate limits tightened** (`supabase/config.toml`, `[auth.rate_limit]`). `sign_in_sign_ups` and `token_verifications` lowered from the Supabase defaults of 30 / 5 min per IP to 10 / 5 min per IP (120/h). Legitimate users rarely need more than 2-3 attempts; 10 leaves room for typos while making credential stuffing and OTP grinding visibly slower. `token_refresh` left at 150 (not a brute-force vector; SDK chatter). Inline comments document the rationale so forks understand what they are loosening if they raise the values. Resolves the "Application-level rate limiting missing on auth endpoints" tech-debt item (PKO-217); no application middleware or CAPTCHA dependency required.
