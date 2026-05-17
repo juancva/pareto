@@ -53,6 +53,9 @@ const MIME_EXTENSIONS: Record<string, string> = {
 };
 const FILE_UPLOAD_MAX_SIZE_BYTES = 52_428_800; // 50 MB
 
+// service-only: do not setSession on this client. Shared across concurrent
+// requests in the same Deno isolate; only used for log_event RPC writes
+// to system_logs (no auth state attached).
 const adminSupabase = createServiceClient();
 
 async function trackError(message: string, context: Record<string, unknown>) {
@@ -115,8 +118,9 @@ Deno.serve(async (req: Request) => {
     return envelopeError("unauthorized", "Unauthorized", 401, { origin });
   }
 
-  // 2. Rate limit
-  const rateLimitKey = `storage:${user.id}`;
+  // 2. Rate limit (per-operation key to prevent a single op from exhausting
+  // the bucket for sibling ops like delete/confirm)
+  const rateLimitKey = `storage:create:${user.id}`;
   const rateLimitResult = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIG);
   const rlHeaders = { ...corsHeaders(origin), ...rateLimitHeaders(rateLimitResult) };
 
@@ -175,31 +179,16 @@ Deno.serve(async (req: Request) => {
     return envelopeError("invalid_file_name", "fileName is required.", 400, { origin });
   }
 
-  // 5. Business logic
+  // 5. Business logic.
+  // Order: create_user_file RPC FIRST (DB row + ownership check via SECURITY
+  // DEFINER), then mint the signed upload URL. If the RPC fails, no orphan
+  // signed URL exists. If signed URL minting fails after the RPC succeeds, the
+  // orphan row is is_confirmed=false + queryable (janitor cleanup pattern).
   try {
     const safeName = sanitizeFileName(fileName);
     const ext = MIME_EXTENSIONS[mimeType] ?? "bin";
     const folder = typeof entityType === "string" ? entityType : "general";
     const storagePath = `${user.id}/${folder}/${crypto.randomUUID()}.${ext}`;
-
-    const { data: signedData, error: signedError } = await supabase.storage
-      .from(bucket)
-      .createSignedUploadUrl(storagePath, { upsert: false });
-
-    if (signedError || !signedData) {
-      await trackError("createSignedUploadUrl failed", {
-        user_id: user.id,
-        bucket,
-        storagePath,
-        error: signedError?.message ?? "No signed URL returned",
-      });
-      return envelopeError(
-        "signed_url_failed",
-        "Could not prepare the upload. Please try again.",
-        500,
-        { origin },
-      );
-    }
 
     const { data: rpcData, error: rpcError } = await supabase.rpc("create_user_file", {
       p_bucket: bucket,
@@ -232,6 +221,26 @@ Deno.serve(async (req: Request) => {
     if (!fileId) {
       await trackError("create_user_file did not return file_id", { user_id: user.id });
       return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
+    }
+
+    const { data: signedData, error: signedError } = await supabase.storage
+      .from(bucket)
+      .createSignedUploadUrl(storagePath, { upsert: false });
+
+    if (signedError || !signedData) {
+      await trackError("createSignedUploadUrl failed (orphan user_files row left for janitor)", {
+        user_id: user.id,
+        bucket,
+        storagePath,
+        fileId,
+        error: signedError?.message ?? "No signed URL returned",
+      });
+      return envelopeError(
+        "signed_url_failed",
+        "Could not prepare the upload. Please try again.",
+        500,
+        { origin },
+      );
     }
 
     return envelopeOk(

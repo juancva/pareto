@@ -36,6 +36,9 @@ const ALLOWED_ENTITY_TYPES = new Set([
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// service-only: do not setSession on this client. Shared across concurrent
+// requests in the same Deno isolate; only used for log_event RPC writes
+// to system_logs (no auth state attached).
 const adminSupabase = createServiceClient();
 
 async function trackError(message: string, context: Record<string, unknown>) {
@@ -81,8 +84,9 @@ Deno.serve(async (req: Request) => {
     return envelopeError("unauthorized", "Unauthorized", 401, { origin });
   }
 
-  // 2. Rate limit
-  const rateLimitKey = `storage:${user.id}`;
+  // 2. Rate limit (per-operation key to prevent a single op from exhausting
+  // the bucket for sibling ops like create/delete)
+  const rateLimitKey = `storage:confirm:${user.id}`;
   const rateLimitResult = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIG);
   const rlHeaders = { ...corsHeaders(origin), ...rateLimitHeaders(rateLimitResult) };
 
@@ -114,7 +118,10 @@ Deno.serve(async (req: Request) => {
 
   const { fileId, entityType, entityId } = body;
 
-  // 4. Validate
+  // 4. Validate.
+  // Note: invalid UUID format maps to 404 (not 400) on purpose. Same code as
+  // P0002 below so callers cannot distinguish "garbage input" from "valid UUID
+  // not owned by me", which defeats enumeration probes.
   if (typeof fileId !== "string" || !UUID_RE.test(fileId)) {
     return envelopeError("not_found", "File not found.", 404, { origin });
   }
@@ -171,10 +178,11 @@ Deno.serve(async (req: Request) => {
       return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
     }
 
-    // Audit log for first-time confirms (not idempotent re-confirms)
+    // Audit log for first-time confirms (not idempotent re-confirms).
+    // Fire-and-forget: do not block the happy-path response on log RPC latency.
     if (!result.was_idempotent) {
-      try {
-        await adminSupabase.rpc("log_event", {
+      adminSupabase
+        .rpc("log_event", {
           p_level: "info",
           p_source: SOURCE,
           p_message: "file_confirmed",
@@ -184,11 +192,11 @@ Deno.serve(async (req: Request) => {
             entity_type: entityType,
             entity_id: entityId,
           },
-        });
-      } catch (err) {
-        // Best-effort audit log; do not fail the confirm
-        logger.warn(SOURCE, "audit log_event failed", { err: String(err) });
-      }
+        })
+        .then(({ error }) => {
+          if (error) logger.warn(SOURCE, "audit log_event failed", { err: error.message });
+        })
+        .catch((err) => logger.warn(SOURCE, "audit log_event threw", { err: String(err) }));
     }
 
     return envelopeOk({ confirmed: true as const }, { origin });
