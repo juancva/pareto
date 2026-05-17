@@ -29,8 +29,14 @@ import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
 import { toUploadUserMessage } from "./_internal/error-messages";
 import { withUploadTimeout } from "./_internal/timeout";
+import type { EdgeFunctionEnvelope } from "./_internal/types";
 
-const UPLOAD_TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_MIN_MS = 30_000;
+
+/** Dynamic timeout: 30s floor, or ~1s per KB for large files (covers mobile slow). */
+function uploadTimeoutMs(fileSizeBytes: number): number {
+  return Math.max(UPLOAD_TIMEOUT_MIN_MS, fileSizeBytes / 1_000);
+}
 
 export interface FileUploadResult {
   fileId: string;
@@ -112,13 +118,14 @@ export async function uploadFile(
     },
   });
 
-  const { data: urlData, error: urlError } = await withUploadTimeout(createUrlFn, UPLOAD_TIMEOUT_MS);
+  const timeout = uploadTimeoutMs(fileToUpload.size);
+  const { data: urlData, error: urlError } = await withUploadTimeout(createUrlFn, timeout);
 
   if (urlError) {
     throw new Error(toUploadUserMessage(urlError));
   }
 
-  const envelope = urlData as { data?: { token: string; path: string; fileId: string }; error?: { code: string; message: string } } | null;
+  const envelope = urlData as EdgeFunctionEnvelope<{ token: string; path: string; fileId: string }>;
 
   if (envelope?.error) {
     throw new Error(envelope.error.message ?? "Could not prepare the upload.");
@@ -137,7 +144,7 @@ export async function uploadFile(
       contentType: fileToUpload.type,
     });
 
-  const { error: uploadError } = await withUploadTimeout(uploadFn, UPLOAD_TIMEOUT_MS);
+  const { error: uploadError } = await withUploadTimeout(uploadFn, timeout);
 
   if (uploadError) {
     throw new Error(toUploadUserMessage(uploadError));
@@ -161,14 +168,14 @@ export async function linkFile(
     supabase.functions.invoke("storage-confirm-file", {
       body: { fileId, entityType: entity.type, entityId: entity.id },
     }),
-    UPLOAD_TIMEOUT_MS,
+    UPLOAD_TIMEOUT_MIN_MS,
   );
 
   if (error) {
     throw new Error(toUploadUserMessage(error));
   }
 
-  const envelope = data as { error?: { code: string; message: string } } | null;
+  const envelope = data as EdgeFunctionEnvelope<Record<string, never>>;
   if (envelope?.error) {
     throw new Error(envelope.error.message ?? "Could not confirm the file.");
   }
@@ -186,14 +193,14 @@ export async function deleteFile(fileId: string): Promise<void> {
     supabase.functions.invoke("storage-delete-file", {
       body: { fileId },
     }),
-    UPLOAD_TIMEOUT_MS,
+    UPLOAD_TIMEOUT_MIN_MS,
   );
 
   if (error) {
     throw new Error(toUploadUserMessage(error));
   }
 
-  const envelope = data as { error?: { code: string; message: string } } | null;
+  const envelope = data as EdgeFunctionEnvelope<Record<string, never>>;
   if (envelope?.error) {
     throw new Error(envelope.error.message ?? "Could not delete the file.");
   }

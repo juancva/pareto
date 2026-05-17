@@ -5,6 +5,7 @@ import { useDropzone } from "react-dropzone";
 import { CheckCircle, FileUp, RotateCcw, Upload, XCircle } from "lucide-react";
 
 import { cn } from "@pareto/utils";
+import { VALIDATION_ERROR_MESSAGES } from "@pareto/storage";
 import { useFileUpload } from "@/lib/hooks/use-file-upload";
 import {
   FILE_UPLOAD_MAX_SIZE_BYTES,
@@ -199,6 +200,7 @@ export function FileUpload({
               Uploading…
             </span>
           </div>
+          {/* Progress is indeterminate by design: signed-URL upload exposes no byte-level events. */}
           <Progress aria-label="Upload progress" />
         </div>
       )}
@@ -222,10 +224,14 @@ export function FileUpload({
           <XCircle className="text-destructive size-5" aria-hidden="true" />
           <p className="text-destructive text-sm">{error ?? "Upload failed"}</p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={handleRetry}>
-              <RotateCcw className="size-4" aria-hidden="true" />
-              Retry
-            </Button>
+            {/* Only retryable errors show the Retry button. Validation errors
+                (wrong MIME type, file too large) cannot succeed on retry. */}
+            {error && !VALIDATION_ERROR_MESSAGES.some((msg) => error.startsWith(msg)) && (
+              <Button variant="outline" size="sm" onClick={handleRetry}>
+                <RotateCcw className="size-4" aria-hidden="true" />
+                Retry
+              </Button>
+            )}
             <Button variant="ghost" size="sm" onClick={handleReset}>
               Cancel
             </Button>

@@ -65,6 +65,20 @@ function isStatusCode(err: unknown, code: number): boolean {
 }
 
 /**
+ * Exact error strings produced by uploadFile for validation failures (client-side,
+ * before any network call). Used by UI components to distinguish retryable errors
+ * (network, server) from non-retryable ones (wrong MIME type, file too large).
+ * Coupling is intentional: the constant makes the coupling explicit and type-safe.
+ */
+export const VALIDATION_ERROR_MESSAGES: readonly string[] = [
+  "This file type is not supported.",
+  // Size error uses a dynamic maxMB suffix; match via startsWith in callers
+  // or add the specific size string. For broad matching we export the prefix.
+  "File must be smaller than",
+  "The compressed image format is not allowed. Disable compressIfImage or include image/webp in `mime`.",
+] as const;
+
+/**
  * Maps a raw error from Supabase storage or the upload flow to a
  * user-friendly string. Always returns a non-empty string.
  */

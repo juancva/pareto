@@ -79,6 +79,7 @@ export function LegalPageEditor({
   // would race against the in-flight RPC's expected baseline.
   useEffect(() => {
     if (!isSaving && content === initialContent) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset editor baseline on prop change when clean
       setExpectedUpdatedAt(updatedAt);
     }
   }, [updatedAt, content, initialContent, isSaving]);
