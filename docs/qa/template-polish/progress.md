@@ -559,6 +559,54 @@ Next iter triggers:
 ### History
 
 - iter_6 (closed 2026-05-17): 0 code commits (audit-only, appended to PR #17 progress.md).
+- iter_7 (closed 2026-05-17): 1 code commit (index dev-principles orphan standard).
+
+---
+
+## Iteration 7
+
+last_run: 2026-05-17
+branch: feat/full-review-loop-iter-5 (inline, no separate worktree; single-file trivial fix)
+operator: /polish-template /loop (seventh run)
+duration_minutes: ~5
+status: closed (1 Tier 1 commit)
+
+### Trigger
+
+User explicit `/polish-template /loop`. State since iter-6:
+- 4 commits on `feat/full-review-loop-iter-5` (security hardening, code/frontend review fixes, dev-principles.md added)
+- `deepen-storage`: still in-flight, NOT merged (primary next trigger)
+
+### Phase A audit findings
+
+**Real findings (Tier 1):**
+- T1: `global/dev-principles.md` created in commit `b845331` but absent from `agent-os/standards/index.yml`. Grep confirmed "dev-principles" returns nothing in index. Same recurring orphan-standard pattern (iters 4, 5, 6).
+
+**False positives:** none detected this iter.
+
+**All other dimensions unchanged:**
+- Rules: 1274 lines / 28 files. No rule exceeds 200 lines.
+- QA docs: 3 files (2 May-8 results + ledger). None archivable (<30 days old).
+- ADRs: 0090 most recent. No freshness triggers.
+- Standards orphans: 0 remaining after fix (python3 yaml comparison verified).
+
+### Tier 1 applied (auto, gated)
+
+- change: "index dev-principles in agent-os/standards/index.yml"
+  files_modified: 1
+  commit: 087124b
+  gate:
+    cac: pass | "standard cited in CLAUDE.md but invisible in standards navigation; indexing makes it discoverable"
+    behavior: pass | "index-only change, no runtime impact"
+    burden: pass | "file was created in this PR without its index entry; concrete gap not cosmetic"
+    kiss: pass | "2 lines added to fix the orphan"
+  worktree: skipped | "single-file trivial fix, fix must land in same PR as the file it indexes"
+
+### Final-step iteration reflection
+
+Status: **converged**. Same recurring pattern: orphan standard from PR that forgot index entry. 4 iters in a row with only this class of finding (4: template-polish-discipline, 5: auth-hooks + entity-hook-ssot, 6: audit-only, 7: dev-principles).
+
+Primary next trigger: `deepen-storage` merges to dev (primary surface). Secondary: any new standard created without index entry.
 
 ---
 
