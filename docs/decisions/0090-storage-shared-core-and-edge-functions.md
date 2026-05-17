@@ -161,7 +161,23 @@ INSERT INTO public.system_logs (
 -- compliance mandates audit completeness over UX availability.
 ```
 
-The same pattern applies to `soft_delete_user_file`. The Edge Function callers would remove their `.then(() => logEvent(...)).catch(...)` calls since the RPC handles audit atomically.
+**Critical for forks copy-pasting this recipe:** do NOT wrap the INSERT in `BEGIN ... EXCEPTION WHEN OTHERS THEN ... END;` or any exception handler that swallows the failure. The whole point of the transactional pattern is that a logging failure aborts the parent operation; a `WHEN OTHERS` block defeats the guarantee and silently downgrades the function back to fire-and-forget behavior. Verify the existing `log_event` helper does not internally swallow exceptions before relying on it; if it does, inline the raw `INSERT` as shown above.
+
+The same pattern applies to `soft_delete_user_file`:
+
+```sql
+-- In soft_delete_user_file, after the UPDATE that sets deleted_at, add:
+INSERT INTO public.system_logs (
+  event_type, actor_id, entity_type, entity_id, metadata
+) VALUES (
+  'file_deleted', v_uid, v_entity_type, v_entity_id,
+  json_build_object('file_id', p_file_id, 'bucket', v_bucket, 'storage_path', v_storage_path)
+);
+-- Same transactional semantics: if this INSERT fails, the soft-delete UPDATE rolls back
+-- and the caller sees an error instead of an orphaned audit gap.
+```
+
+The Edge Function callers would remove their `.then(() => logEvent(...)).catch(...)` calls since the RPC handles audit atomically.
 
 **Do not apply C2 to the boilerplate.** This recipe is opt-in for forks where regulatory compliance outweighs the UX degradation risk.
 

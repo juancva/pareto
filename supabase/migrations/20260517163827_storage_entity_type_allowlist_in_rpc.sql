@@ -6,6 +6,35 @@
 -- Defense in depth: closes the case where an authenticated caller invokes the RPC
 -- directly (bypassing the Edge Function) with an arbitrary entity_type value.
 -- ERRCODE 22023 = invalid_parameter_value (standard PostgreSQL code).
+--
+-- The allowlist is centralized in _is_valid_entity_type() so both RPCs (and any
+-- future caller) reference one canonical set. Forks extend the boilerplate by
+-- editing the helper rather than tracking down N inline IN-lists.
+
+CREATE OR REPLACE FUNCTION "public"."_is_valid_entity_type"("p_value" "text")
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+PARALLEL SAFE
+-- SECURITY INVOKER (default): runs as calling user, correct for pure helpers.
+-- search_path: pg_catalog first (standard for INVOKER), no pg_temp needed here
+-- since IMMUTABLE sql functions cannot access temp objects.
+SET "search_path" TO 'pg_catalog', 'public'
+AS $$
+  SELECT p_value IN (
+    'general', 'documents', 'invoices', 'receipts', 'avatars', 'attachments'
+  );
+$$;
+
+COMMENT ON FUNCTION "public"."_is_valid_entity_type"("p_value" "text") IS
+  'Boilerplate allowlist for user_files.entity_type. Forks extend or replace this single function instead of tracking multiple inline IN-lists. NULL-in returns NULL; callers must handle NULL semantics explicitly.';
+
+-- The two SECURITY DEFINER RPCs above call this helper at function-owner privilege.
+-- Restrict direct invocation to authenticated + service_role only (consistent with callers).
+REVOKE ALL ON FUNCTION "public"."_is_valid_entity_type"("text") FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION "public"."_is_valid_entity_type"("text") TO authenticated;
+GRANT EXECUTE ON FUNCTION "public"."_is_valid_entity_type"("text") TO "service_role";
+
 
 CREATE OR REPLACE FUNCTION "public"."create_user_file"(
   "p_bucket"       "text",
@@ -50,9 +79,7 @@ BEGIN
   END IF;
 
   -- Allowlist: only accept known entity_type values (NULL is allowed for unlinked uploads).
-  IF p_entity_type IS NOT NULL AND p_entity_type NOT IN (
-    'general', 'documents', 'invoices', 'receipts', 'avatars', 'attachments'
-  ) THEN
+  IF p_entity_type IS NOT NULL AND NOT public._is_valid_entity_type(p_entity_type) THEN
     RAISE EXCEPTION 'Invalid entity_type: %', p_entity_type
       USING ERRCODE = '22023';
   END IF;
@@ -122,9 +149,7 @@ BEGIN
   END IF;
 
   -- Allowlist: entity_type must be a known value (defense in depth against direct RPC callers).
-  IF p_entity_type NOT IN (
-    'general', 'documents', 'invoices', 'receipts', 'avatars', 'attachments'
-  ) THEN
+  IF NOT public._is_valid_entity_type(p_entity_type) THEN
     RAISE EXCEPTION 'Invalid entity_type: %', p_entity_type
       USING ERRCODE = '22023';
   END IF;
