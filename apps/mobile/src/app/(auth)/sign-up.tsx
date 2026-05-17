@@ -20,8 +20,6 @@ import { Text } from "@/components/ui/text";
 import { friendlyAuthError } from "@/lib/auth/error-messages";
 import { reportError, trackEvent } from "@/lib/observability";
 
-const supabase = createClient();
-
 type FieldErrors = Partial<Record<keyof SignUpInput, string>>;
 
 export default function SignUpScreen() {
@@ -48,6 +46,9 @@ export default function SignUpScreen() {
     setFieldErrors({});
     setIsPending(true);
     try {
+      // Construct client lazily inside the handler. Module-scope clients couple
+      // import-time execution to side-effects and break Jest mocking of @pareto/db.
+      const supabase = createClient();
       const { data, error } = await supabase.auth.signUp({
         email: parsed.data.email,
         password: parsed.data.password,
