@@ -1,0 +1,85 @@
+---
+description: Full Review Before Merge
+alwaysApply: true
+---
+
+# Full Review Before Merge
+
+**Policy:** Before merging ANY feature branch to `dev` (or `dev` to `main`), `/full-review-loop` MUST have run on the diff in the current session. Skipping requires explicit user authorization.
+
+## Trigger
+
+Flag when about to:
+
+1. Run `gh pr merge` for any PR with feature changes (not docs-only, not config-only, not test-only)
+2. Run `git merge` from `feat/*`, `fix/*`, `refactor/*`, or `hotfix/*` into `dev`
+3. Run `git merge --squash dev` into `main`
+4. Suggest the user merge via PR UI
+
+## Pre-merge gate
+
+Before the merge command runs, verify ONE of these:
+
+1. `/full-review-loop` was invoked earlier in this session AND the branch being merged is the same branch reviewed.
+2. The PR description contains "Reviewed by /full-review-loop on YYYY-MM-DD" with a date within the last 7 days.
+3. User explicitly authorized skip in this conversation (typed something like "skip review", "merge without review", "trivial change").
+
+## Flag (critical)
+
+If none of the above are true:
+
+```
+[full-review-before-merge: critical] About to merge PR #{N} ({title}) without /full-review-loop.
+
+This branch touches feature code (.ts/.tsx/.sql) and has not been reviewed in this session.
+Per project policy, /full-review-loop is the pre-merge quality gate. Skipping creates the
+same gap that motivated the retroactive review of Mobile Parity Week (2026-05-17): 11 findings
+across code/security/mobile/architecture surfaced AFTER 8 PRs were already on dev.
+
+Options:
+1. Run /full-review-loop now (recommended)
+2. Authorize skip explicitly: state why this PR is trivial enough to skip
+   (single-file fix, copy-only, docs-only, config-only)
+3. Cancel the merge
+```
+
+## Skip when
+
+- PR diff is docs-only (`.md` files only), config-only (`.env.example`, `package.json` scripts), or test-only
+- PR is a hotfix on `hotfix/*` branch with explicit user authorization in conversation
+- Diff is < 5 lines and visually inspected in conversation
+- User explicitly said "skip review" or "trivial" referencing this specific merge
+
+## Authorization syntax
+
+To skip explicitly, the user should say one of:
+- "Skip review, trivial change"
+- "Merge without review, copy-only"
+- "Skip review-loop"
+
+These count as explicit authorization for the current merge only. Do NOT extrapolate to subsequent merges.
+
+## Why this rule exists
+
+On 2026-05-16/17, the Pareto template shipped 8 Mobile Parity Week PRs to `dev` without `/full-review-loop` running once. A retroactive review surfaced:
+
+- 2 critical bugs (cursor pagination race in audit logs, htmlparser2 attribute mis-attribution in legal renderer)
+- 6 should-fix items (role gate flash, implicit paragraph state machine, scheme guards, cache policy regression, DRY violations, module-scope clients)
+- 3 nice-to-have items
+
+All would have been caught pre-merge if `/full-review-loop` had run on each PR. The retroactive review required:
+
+- Creating a separate branch (`chore/mobile-parity-week-review`)
+- A 9th PR (#14)
+- Rebasing local `dev` after squash conflicts
+- 3 Linear tickets (PKO-277, PKO-278, PKO-279)
+- 2 docs commits
+
+Future incidents of this type carry the same cost. Catching at write-time (this rule) is cheaper than retroactive cleanup.
+
+## Cross-references
+
+- Skill: `/full-review-loop` (canonical pre-merge gate, orchestrates code/security/frontend/performance/design/mobile reviewers)
+- Rule: `~/.claude/rules/verification-before-claims.md` (sister rule: prove it works before saying done)
+- Memory: feedback-prefer-review-loop (always recommend the loop variant)
+- Project log: PKO-277 "Mobile Parity Week" includes the process note in its description
