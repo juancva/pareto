@@ -518,6 +518,50 @@ Next iter triggers:
 
 ---
 
+## Iteration 6
+
+last_run: 2026-05-17
+worktree: trees/polish-template-iter-5 (appended; audit-only, no new surface)
+branch: feat/polish-template-iter-5
+operator: /polish-template /loop (sixth run, same-session continuation)
+duration_minutes: ~5
+status: closed (terminal convergence, audit-only)
+
+### Trigger
+
+User explicit `/polish-template /loop` (same session as iter-5 close). State since iter-5:
+- PR #17 (iter-5) open and mergeable.
+- `deepen-storage`: 29 commits in-flight, NOT merged. Primary next trigger.
+- No new commits on dev since iter-5.
+
+### Phase A audit findings
+
+**Rules:** 1274 lines / 28 files. No rule exceeds 200 lines. No growth.
+**QA docs:** 3 files (2 May-8 results + ledger). None archivable (<30 days).
+**ADRs:** 0090 most recent. No freshness triggers.
+**Standards orphans:** auth-hooks + entity-hook-ssot already fixed in PR #17.
+**Dead weight:** none.
+**New surface:** NONE. iter-5 was same day; everything stable.
+
+### Tier 1 applied
+
+None. Zero actionable surface on dev that PR #17 does not already cover.
+
+### Final-step iteration reflection
+
+Status: **terminal convergence**. Third `/polish-template` audit-only run in a row after iter-5 closed same-session. PR #17 is the only pending action (human merge).
+
+Next iter triggers:
+- `deepen-storage` merges to dev (29-commit surface, primary trigger)
+- New standard created without index entry (same recurring pattern)
+- Rule grows past 200 lines
+
+### History
+
+- iter_6 (closed 2026-05-17): 0 code commits (audit-only, appended to PR #17 progress.md).
+
+---
+
 ## iter 3 (manual deep-work pass) — 2026-05-17
 
 last_run: 2026-05-17
