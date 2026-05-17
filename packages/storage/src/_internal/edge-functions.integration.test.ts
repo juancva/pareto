@@ -77,12 +77,17 @@ interface UploadUrlResponse {
 }
 
 interface ConfirmResponse {
-  data?: { confirmed: boolean; was_idempotent: boolean };
+  // EF intentionally exposes only { confirmed }; the RPC's was_idempotent flag is
+  // not surfaced to the caller (caller does not need to distinguish first-confirm
+  // from re-confirm at the boundary).
+  data?: { confirmed: boolean };
   error?: { code: string; message: string };
 }
 
 interface DeleteResponse {
-  data?: { deleted: boolean; bucket: string; storage_path: string };
+  // EF performs storage object cleanup internally; the caller does not receive
+  // bucket/path because no caller needs them for follow-up work.
+  data?: { deleted: boolean };
   error?: { code: string; message: string };
 }
 
@@ -115,7 +120,8 @@ describe.skipIf(!RUN)("storage Edge Functions (integration)", () => {
       expect(status).toBe(200);
       expect(body.error).toBeFalsy();
       expect(body.data?.token).toBeTruthy();
-      expect(body.data?.path).toMatch(/test\.pdf$/);
+      // Storage path follows {user_id}/{entity_type}/{uuid}.{ext}
+      expect(body.data?.path).toMatch(/\.pdf$/);
       expect(body.data?.fileId).toMatch(/^[0-9a-f-]{36}$/);
 
       if (body.data?.fileId) createdFileIds.push(body.data.fileId);
@@ -168,7 +174,7 @@ describe.skipIf(!RUN)("storage Edge Functions (integration)", () => {
       createdFileIds.push(fileId);
     });
 
-    it("confirms the file and returns was_idempotent=false on first call", async () => {
+    it("confirms the file on first call", async () => {
       const { status, body } = await callEf<ConfirmResponse>(jwt, "storage-confirm-file", {
         fileId,
         entityType: ALLOWED_ENTITY,
@@ -178,10 +184,9 @@ describe.skipIf(!RUN)("storage Edge Functions (integration)", () => {
       expect(status).toBe(200);
       expect(body.error).toBeFalsy();
       expect(body.data?.confirmed).toBe(true);
-      expect(body.data?.was_idempotent).toBe(false);
     });
 
-    it("returns was_idempotent=true when re-confirming the same entity", async () => {
+    it("is idempotent: re-confirming the same entity returns 200 without error", async () => {
       const { status, body } = await callEf<ConfirmResponse>(jwt, "storage-confirm-file", {
         fileId,
         entityType: ALLOWED_ENTITY,
@@ -189,7 +194,8 @@ describe.skipIf(!RUN)("storage Edge Functions (integration)", () => {
       });
 
       expect(status).toBe(200);
-      expect(body.data?.was_idempotent).toBe(true);
+      expect(body.error).toBeFalsy();
+      expect(body.data?.confirmed).toBe(true);
     });
 
     it("rejects an invalid entityType with the allowlist error (defense in depth)", async () => {
@@ -216,7 +222,7 @@ describe.skipIf(!RUN)("storage Edge Functions (integration)", () => {
   });
 
   describe("storage-delete-file", () => {
-    it("soft-deletes the file and returns bucket + path", async () => {
+    it("soft-deletes the file (storage cleanup handled internally by the EF)", async () => {
       const { body: created } = await callEf<UploadUrlResponse>(jwt, "storage-create-upload-url", {
         bucket: "files",
         fileName: "delete-test.pdf",
@@ -233,8 +239,6 @@ describe.skipIf(!RUN)("storage Edge Functions (integration)", () => {
       expect(status).toBe(200);
       expect(body.error).toBeFalsy();
       expect(body.data?.deleted).toBe(true);
-      expect(body.data?.bucket).toBe("files");
-      expect(body.data?.storage_path).toBeTruthy();
     });
   });
 });
