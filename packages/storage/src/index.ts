@@ -1,1 +1,1 @@
-// Exports are added as adapters are implemented.
+export { uploadAvatar, getPublicAvatarUrl, getClientSignedUrl } from "./avatar";

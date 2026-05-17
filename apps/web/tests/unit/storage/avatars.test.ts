@@ -93,11 +93,15 @@ describe("uploadAvatar", () => {
   });
 
   it("should throw when storage returns an error", async () => {
+    // Storage errors are mapped to user-friendly messages by toUploadUserMessage.
+    // "Storage quota exceeded" matches no known pattern, so falls back to the default.
     const storageError = new Error("Storage quota exceeded");
     mockUpload.mockResolvedValue({ error: storageError });
 
     const mockFile = makeJpegFile();
-    await expect(uploadAvatar(mockFile, "user-123")).rejects.toThrow("Storage quota exceeded");
+    await expect(uploadAvatar(mockFile, "user-123")).rejects.toThrow(
+      "Upload failed. Please try again.",
+    );
   });
 
   it("should throw when file has invalid magic bytes (not a real image)", async () => {
