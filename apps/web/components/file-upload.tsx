@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 
 interface FileUploadProps {
   /** Storage bucket name. Defaults to the files bucket. */
-  bucket?: string;
+  bucket?: "files" | "temp";
   /** Entity type for path generation (e.g., "documents", "invoices"). */
   entityType?: string;
   /** Callback fired after a successful upload with fileId and path. */

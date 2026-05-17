@@ -1,16 +1,21 @@
 "use client";
 
+/**
+ * React state wrapper around @pareto/storage's uploadFile.
+ * Owns: isUploading, progress, error, retry, reset.
+ * Delegates: signed-URL flow, compression, validation, timeouts -> uploadFile().
+ *
+ * Cross-platform note: the underlying uploadFile function is shared with mobile.
+ * This hook is web-only (useState/useCallback/useRef) and lives in apps/web/lib/hooks.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createClient } from "@pareto/db";
+import { uploadFile } from "@pareto/storage";
 import { reportError } from "@/lib/observability";
-import { createUploadUrl } from "@/lib/storage/file-actions";
 import {
   FILES_BUCKET,
   FILE_UPLOAD_MAX_SIZE_BYTES,
   FILE_UPLOAD_MIME_TYPES,
-  IMAGE_COMPRESSION_OPTIONS,
-  UPLOAD_MAX_RETRIES,
-  UPLOAD_RETRY_DELAYS_MS,
 } from "@/lib/storage/constants";
 
 // ---------------------------------------------------------------------------
@@ -19,7 +24,7 @@ import {
 
 interface UseFileUploadOptions {
   /** Storage bucket name. Defaults to FILES_BUCKET ("files"). */
-  bucket?: string;
+  bucket?: "files" | "temp";
   /** Maximum file size in bytes. Defaults to FILE_UPLOAD_MAX_SIZE_BYTES. */
   maxSize?: number;
   /** Allowed MIME types. Defaults to FILE_UPLOAD_MIME_TYPES. */
@@ -48,27 +53,6 @@ interface UseFileUploadReturn {
   reset: () => void;
   /** Retries the last failed upload. Returns result or null on failure. */
   retry: () => Promise<UploadResult | null>;
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function isImageMime(mime: string): boolean {
-  return mime.startsWith("image/");
-}
-
-async function compressImage(file: File): Promise<File> {
-  const { default: imageCompression } = await import("browser-image-compression");
-  const compressed = await imageCompression(file, IMAGE_COMPRESSION_OPTIONS);
-  if (compressed.size === 0) {
-    throw new Error("Image compression produced an empty file.");
-  }
-  return compressed as File;
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 // ---------------------------------------------------------------------------
@@ -105,7 +89,9 @@ export function useFileUpload(options?: UseFileUploadOptions): UseFileUploadRetu
       setError(null);
       setProgress(0);
 
-      // --- Client-side validation (fast fail) ---
+      // Fast-fail: client-side validation before any network call.
+      // uploadFile does the same checks, but doing them here lets us
+      // return null (hook contract) instead of throwing.
       if (!acceptSet.current.has(file.type)) {
         setError("This file type is not supported.");
         return null;
@@ -119,72 +105,28 @@ export function useFileUpload(options?: UseFileUploadOptions): UseFileUploadRetu
       setIsUploading(true);
 
       try {
-        // --- Optional image compression ---
-        let fileToUpload: File = file;
-        if (compressImages && isImageMime(file.type)) {
-          fileToUpload = await compressImage(file);
-        }
-
-        // --- Get signed upload URL via Server Action ---
-        const result = await createUploadUrl(
+        const result = await uploadFile(file, {
           bucket,
-          file.name,
-          fileToUpload.type,
-          fileToUpload.size,
+          mime: accept,
+          maxSize,
+          compressIfImage: compressImages,
           entityType,
-        );
+        });
 
-        if (result.error) {
-          setError(result.error.message);
-          return null;
-        }
-
-        const { token, path, fileId } = result.data;
-
-        // --- Upload to storage with retries ---
-        let lastUploadError: Error | null = null;
-
-        for (let attempt = 0; attempt <= UPLOAD_MAX_RETRIES; attempt++) {
-          if (attempt > 0) {
-            await delay(UPLOAD_RETRY_DELAYS_MS[attempt - 1]);
-          }
-
-          try {
-            const supabase = createClient();
-            const { error: uploadError } = await supabase.storage
-              .from(bucket)
-              .uploadToSignedUrl(path, token, fileToUpload, {
-                contentType: fileToUpload.type,
-              });
-
-            if (uploadError) {
-              lastUploadError = new Error(uploadError.message);
-              continue;
-            }
-
-            // Success
-            setProgress(100);
-            return { fileId, path };
-          } catch (err) {
-            lastUploadError = err instanceof Error ? err : new Error(String(err));
-          }
-        }
-
-        // All retries exhausted
-        setError("Upload failed after multiple attempts. Please try again.");
-        if (lastUploadError) {
-          reportError(lastUploadError, { source: "useFileUpload", bucket });
-        }
-        return null;
+        setProgress(100);
+        return result;
       } catch (err) {
         const message = err instanceof Error ? err.message : "An unexpected error occurred.";
         setError(message);
+        if (err instanceof Error) {
+          reportError(err, { source: "useFileUpload", bucket });
+        }
         return null;
       } finally {
         setIsUploading(false);
       }
     },
-    [bucket, maxSize, compressImages, entityType],
+    [bucket, maxSize, accept, compressImages, entityType],
   );
 
   const retry = useCallback(async (): Promise<UploadResult | null> => {
