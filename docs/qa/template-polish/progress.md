@@ -388,6 +388,69 @@ Recommend: **freeze polish-template loop**. Do not run iter 4 until a concrete n
 
 ---
 
+## Iteration 4
+
+last_run: 2026-05-17
+worktree: trees/polish-template-iter-4
+branch: feat/polish-template-iter-4
+operator: /polish-template /loop (skill, fourth run)
+duration_minutes: ~15
+status: closed (converged, minimal surface)
+
+### Trigger
+
+User explicit `/polish-template /loop` invocation. Post-PR-#10 new surface:
+- `template-polish-discipline.md` standard added in PR #10 but index entry missing
+- Rule removals since iter-3 (`full-review-before-merge` removed, cursor mirror cleaned up)
+- Docs sync commits (`template-capabilities`, `app-snapshot` updates)
+
+### Pre-flight auto-health
+
+- Stale worktree: `trees/polish-template-iter-3` (merged in PR #10, 0 days old, not auto-removed per 7-day policy)
+- Iter-3 work fully merged to dev at commit `96d6732`
+- Iter-4 worktree created correctly from dev HEAD
+
+### Phase A audit findings
+
+**False positives (rejected):**
+- session-start gitStatus showed `template-polish-discipline.md` as untracked: FALSE POSITIVE. File was committed in PR #10 (`96d6732`); gitStatus captured before PR merge updated local dev.
+
+**Real findings:**
+- T1: `agent-os/standards/index.yml` missing `template-polish-discipline` entry (orphan standard)
+- Rules: 28 files / 1274 lines; largest = design-system-enforcement.md 167 lines. No growth vs iter-3.
+- QA docs: 3 files (ledger + 2 May-8 results). No archiving warranted (<30 days old).
+- ADRs: 0090 most recent, all <127 lines. No freshness triggers.
+- Dead weight: none. No stale refs to removed `full-review-before-merge` rule.
+
+### Tier 1 applied (auto, gated)
+
+- change: "index template-polish-discipline in agent-os/standards/index.yml"
+  files_modified: 1
+  commit: 4c6e71b
+  gate: cac/behavior/burden/kiss = pass
+
+### Tier 2/3
+
+None detected. T3-A (web CI workflow) still deferred (same as iter-1/2/3).
+
+### Learnings (iter 4 captures)
+
+- type: gitStatus_timing_artifact
+  description: "Session-start gitStatus snapshot was captured when local dev was at b4bd7df (before PR #10 merge). By the time commands ran, dev had advanced to 96d6732 (PR #10 squash merge). The untracked file `template-polish-discipline.md` appeared in gitStatus but was already committed. Verification via git show HEAD:{path} immediately revealed the false positive."
+  proposal: "Phase A audit should cross-check untracked/modified files against `git show HEAD:{path}` before classifying as orphan/missing. A file that appears untracked in gitStatus but exists in HEAD is a timing artifact, not dead weight."
+
+### Final-step iteration reflection
+
+Status: **converged**. 1 Tier 1 commit (index gap). All dimensions unchanged. Terminal convergence maintained.
+
+Next iter triggers: new tech stack addition, rule grows past 200 lines, deepen-storage merges, PKO-278/279 promotes to closed phase.
+
+### History
+
+- iter_4 (closed 2026-05-17): 3 commits (1 Tier 1 index fix + ledger + progress log).
+
+---
+
 ## iter 3 (manual deep-work pass) — 2026-05-17
 
 last_run: 2026-05-17
