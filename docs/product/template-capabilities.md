@@ -313,7 +313,7 @@ Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **76 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
+- **89 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation
@@ -365,7 +365,12 @@ Modular feature system and established patterns.
 - **Error handling:** user-friendly messages for auth, loading/error/empty states for every async operation
 - **Auth guards:** composable guards for JWT check, active user, role-based access
 - **Feature flags:** client (`PostHogFeatureFlag`) + server (`isFeatureEnabled()`) via PostHog (opt-in)
-- **16 React Query hooks:** `useProfile`, `useUpdateProfile`, `useUpdateOrganizationName`, `useAppSettings`, `usePublicAppSettings`, `useUpsertAppSetting`, `useNotifications`, `useUnreadCount`, `useMarkRead`, `useMarkAllRead`, `useFileUpload`, `useAdminUsers`, `useUpdateUserRole`, `useDeactivateUser`, `useReactivateUser`, `useAdminAuditLogs` + Realtime hooks (`useRealtimeAppSettings`) with optimistic updates, cache invalidation, `CACHE_TIERS` stale-time presets, and query key factories. Verify: `docs/architecture/technical-inventory/hooks.md`
+- **17+ React Query hooks** split by ADR-0088 (entity-hook SSoT): shared queries live in `packages/hooks/` (consumed by web + mobile), web-only mutations live in `apps/web/lib/hooks/`. CACHE_TIERS stale-time presets, optimistic updates, query key factories. Verify: `docs/architecture/technical-inventory/hooks.md`
+  - **Shared queries (`packages/hooks/`):** `useProfile`, `useUpdateProfile`, `useAppSettings`, `usePublicAppSettings`, `useAdminUsers`, `useAdminAuditLogs`, `useLegalPages`, `useNotifications`, `useUnreadCount`, `useMarkRead`, `useMarkAllRead`, `useNotificationFlags`, `useHorizontalOverflow`, `useServerSyncedField`, `useRealtimeChannel`, `useRealtimeProfile`
+  - **Web-only mutations (`apps/web/lib/hooks/`):** `useFileUpload`, `useAdminUpdateUser`, `useUpsertAppSetting`, `useUpdateUserRole`, `useDeactivateUser`, `useReactivateUser`, `useUpdateOrganizationName`. Web-only because the file-upload / admin-mutation surfaces are web-only today.
+  - **`useRealtimeChannel` (universal broadcast invalidation):** replaces the 4 near-clone realtime hooks (ADR-0078). Pass `channel`, `event`, `invalidateKey`; the hook handles `TOKEN_REFRESHED` re-subscribe, `SIGNED_OUT` teardown, and `private: true` ACL flag.
+  - **`useServerSyncedField` (controlled input helper):** syncs a field value from the server without clobbering an active user input. The `document.activeElement` guard prevents the classic React bug where a parent refetch wipes what the user is typing.
+  - **`useNotificationFlags` (admin toggles):** read/update `app_settings` flags like `email_welcome_enabled`. Backs the Notifications tab in `/admin/settings`.
 - **4 query key factories** (`lib/query-keys/`): `profileKeys`, `appSettingsKeys`, `notificationKeys`, `adminKeys`. No raw string keys anywhere in `useQuery` calls. Verify: `lib/query-keys/*.ts`
 - **Path aliases:** always `@/` (never relative `../`)
 - **Named exports:** all components use named exports (no `export default`)
@@ -517,9 +522,13 @@ Turborepo monorepo with shared packages and Expo mobile scaffold.
 - **Mobile push notifications (Wave 3 Phase 6):** `usePushRegistration()` hook requests APNs/FCM permission on mount and on `AppState` resume (24h throttle). Registers token via `register_push_token` RPC. `NotificationBell` component in tab header shows unread count. Wired to `useUnreadCount()` from `@pareto/hooks`. `send-push` Edge Function handles server-side delivery (audit-first, batched 100/request, stale token cleanup). Dev Client mandatory for native push modules.
 - **Zod env validation:** `env.ts` imported as side-effect in `_layout.tsx` for fail-fast startup. `zod` is a direct dependency (not transitive)
 - **EAS configuration:** 3 profiles (development/simulator, preview/internal, production/store). Template infrastructure; forks create their own Expo account
+- **Mobile admin portal (Mobile Parity Week, Phases 5-6):** `apps/mobile/src/app/(app)/admin/` with `dashboard.tsx`, `users.tsx`, `audit-logs.tsx`, `settings.tsx`. Role gate centralized in `_layout.tsx` (useProfile + redirect, fail-closed on error). Audit logs use cursor pagination + Realtime invalidation via canonical `useAdminAuditLogs` hook (`admin-audit-logs-updates` broadcast channel).
+- **Pattern: mobile-admin defers mutations to web.** Settings screen on mobile renders a "managed on web" info card instead of duplicating the mutation forms. Reusable for forks that extend the admin surface without rewriting forms per platform. Aligned with `agent-os/standards/global/cross-platform-development.md` (Web-First Parity Flow).
+- **Mobile legal pages (Mobile Parity Week, Phase 4):** `apps/mobile/src/app/(app)/legal/[slug].tsx` renders DB-driven legal content via `useLegalPages` + a custom `legal-html-renderer.tsx` (htmlparser2 + domhandler turn server-sanitized HTML into a React Native ScrollView tree, no WebView dependency). Realtime broadcast invalidates the cache so admin edits propagate live.
+- **Mobile auth parity screens (Mobile Parity Week):** `(auth)/error.tsx` (deep-link error landing with friendly code mapping), `(auth)/sign-up-success.tsx` (post-signup confirmation when email verification is enabled), native `Alert.alert` sign-out confirmation on account screen (parity with web `AlertDialog`).
 - **Migration playbook** (`docs/archive/2026-05/migration-playbook.md`): 5-phase step-by-step guide tested on Pareto, reusable for forks. Phase 5 includes 13 gotchas covering PKCE ownership, race guards, Hermes FormData workaround, and stable avatar filenames
 - **Structure Audit (ADR-0063, 2026-04-09):** 33 findings cleaned. Tests consolidated per package (own vitest runners for hooks + utils). `.npmrc` owns pnpm config. All tsconfigs extend shared base. Marketing blocks have semantic aliases. packages/ui is a loud-fail stub. 11-rule structure contract enforced (including root cleanliness first-impression test).
-- **ADRs:** 0050 (React Native adoption), 0051 (monorepo with Turborepo), 0052 (universal code sharing strategy), 0059 (structure lock contract), 0063 (structure audit cleanup), 0065 (route group index page convention)
+- **ADRs:** 0050 (React Native adoption), 0051 (monorepo with Turborepo), 0052 (universal code sharing strategy), 0059 (structure lock contract), 0063 (structure audit cleanup), 0065 (route group index page convention), 0078 (`useRealtimeChannel` consolidation), 0088 (entity-hook SSoT), 0089 (cross-platform feature parity)
 - Files: `apps/mobile/`, `packages/`, `turbo.json`, `pnpm-workspace.yaml`, `.npmrc`
 
 ---
