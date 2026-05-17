@@ -10,6 +10,28 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security (2026-05-17, iter-5 security hardening migration)
+
+- **`push_tokens` FORCE ROW LEVEL SECURITY** (`20260517163000_security_hardening_iter_5.sql`). `push_tokens` was the only user-data table without FORCE RLS applied. Now consistent with all other data tables. Closing the last gap in the template FORCE RLS coverage.
+- **8 FKs to `auth.users` changed from ON DELETE CASCADE / RESTRICT to ON DELETE SET NULL.** Affected columns: `analytics_events.user_id`, `audit_logs.user_id`, `notifications.created_by`, `notifications.updated_by`, `user_consents.created_by`, `user_files.created_by`, `user_files.deleted_by`, `user_files.updated_by`. SET NULL preserves the log/audit records when a user is deleted; CASCADE was silently deleting compliance-grade data.
+- **Auth email confirmations enabled** (`supabase/config.toml`): `[auth.email] enable_confirmations = true` (was false) and `max_frequency = "60s"` (was "1s"). Prevents email enumeration and OTP flooding. Prod-safe defaults for forks.
+- **Session security defaults configured** (`supabase/config.toml`): `[auth.sessions] timebox = "24h"`, `inactivity_timeout = "8h"`. Limits session lifetime and enforces re-auth after 8 hours of inactivity. Template ships with sensible security defaults instead of Supabase's unlimited defaults.
+
+### Added (2026-05-17, iter-5 code quality)
+
+- **`NotFoundView` shared component** (`apps/web/components/not-found-view.tsx`). Deduplicates the two `not-found.tsx` implementations (public `/` and authenticated `(app)/`). Both not-found pages now import from this single component, eliminating copy-paste drift risk.
+- **`dev-principles.md` standard** (`agent-os/standards/global/dev-principles.md`). Sister of `software-fundamentals.md`; codifies the KISS/YAGNI/DRY axis with explicit priority ordering (KISS > YAGNI > DRY), the measurable-cost anti-spam rule for reviewers, composition-over-inheritance, guard clauses, naming conventions, and the backend layer hierarchy. Referenced in CLAUDE.md Code quality section.
+
+### Removed (2026-05-17, iter-5 dead code)
+
+- **`apps/web/lib/schemas/legal-page.ts` deleted.** Dead code with 0 imports. The legal page schema was superseded by the hook-layer validation. No consumers; no replacement needed.
+
+### Changed (2026-05-17, iter-5 utility improvements)
+
+- **`formatCurrency` and `formatPrice`** now accept optional `locale` and `currency` parameters (defaults: `en-US` / `USD` unchanged). Forks targeting non-US markets can pass locale/currency without forking the utility.
+- **`sanitizeSearchQuery` JSDoc corrected.** Previous docstring said "strips" special characters; the function escapes them for SQL LIKE patterns. Clarified to avoid misuse.
+- **`proxy.ts` matcher comment trimmed.** Removed stale inline comments that referenced removed routes.
+
 ### Security (2026-05-17, handleError allowlist hardening)
 
 - **`handleError` (`packages/db/src/errors.ts`) now allowlists user-facing messages.** Previous logic returned any `err.message` for plain `Error` instances on the trust convention "hooks throw via `toAppError` / `toAuthError`." `/full-review-loop` (Phase 3) flagged this as a structural info-disclosure vector: a future hook bypassing the mapping helpers would leak raw PostgrestError messages (column names, query hints, stack traces) to UI toasts. New behavior: `USER_FACING_MESSAGES` set derived from `ERROR_MESSAGES` + `AUTH_ERROR_MESSAGES` + `FALLBACK_MESSAGE`; any `Error.message` outside the set falls back to `FALLBACK_MESSAGE` with `reportError` telemetry. Current call sites unchanged (all pass through mapping helpers); defense-in-depth against template regressions. Companion comments added to `supabase/config.toml` `email_sent = 2` (SMTP cap warning) and `apps/web/components/account/profile-form.tsx` (toast vs. setSubmitError rationale).

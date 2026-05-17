@@ -213,6 +213,8 @@ global:
     description: "Shared vs platform-specific rules: decision matrix, Metro resolution, package exports, UI separation, web-first parity flow (DB to UI ordered steps), anti-patterns, enforcement"
   code-quality:
     description: "KISS > YAGNI > DRY, guard clauses, RORO pattern, comment policy, anti-AI-slop checklist"
+  dev-principles:
+    description: "Sister of software-fundamentals. KISS > YAGNI > DRY priority order, measurable-cost rule for reviewers, composition over inheritance, guard clauses. Anti-spam guardrail: only flag violations that cost something measurable."
   response-shaping:
     description: "Named DTO tiers (Ref, Summary, Detail) for API responses. Define types upfront, implement mappers on-demand"
   visual-regression:
