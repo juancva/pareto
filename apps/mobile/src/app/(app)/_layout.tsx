@@ -143,6 +143,15 @@ export default function AppLayout() {
           title: "Admin",
         }}
       />
+      <Tabs.Screen
+        name="legal/[slug]"
+        options={{
+          // Hidden from tab bar; reached via deep link or "Legal" entry
+          // points (e.g., sign-up footer, account screen).
+          href: null,
+          title: "Legal",
+        }}
+      />
     </Tabs>
   );
 }
