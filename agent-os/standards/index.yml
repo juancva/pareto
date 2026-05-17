@@ -210,7 +210,7 @@ global:
   ci-test-gates:
     description: "Which tests block merge (P0 unit + integration), which run post-merge (E2E)"
   cross-platform-development:
-    description: "Shared vs platform-specific file rules: decision matrix, Metro resolution, package exports, UI separation"
+    description: "Shared vs platform-specific rules: decision matrix, Metro resolution, package exports, UI separation, web-first parity flow (DB to UI ordered steps), anti-patterns, enforcement"
   code-quality:
     description: "KISS > YAGNI > DRY, guard clauses, RORO pattern, comment policy, anti-AI-slop checklist"
   response-shaping:

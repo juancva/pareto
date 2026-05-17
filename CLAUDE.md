@@ -20,6 +20,8 @@ Rule (path-scoped): `.claude/rules/backend-layer-selection.md`.
 
 **Entity hook SSoT:** every domain entity has ONE canonical hook in `packages/hooks/src/`; client code MUST go through it (DTO mapping, URL derivation, realtime, cache-bust all included). Standard: `agent-os/standards/global/entity-hook-ssot.md`. Rule: `.claude/rules/entity-hook-ssot.md`. ADR: `docs/decisions/0088-entity-hook-ssot.md`.
 
+**Cross-platform parity:** features that touch both web and mobile follow web-first parity. DB/RPC + hooks + validators + types + utils live in `packages/`; UI implemented per surface (shadcn for web, reusables for mobile, tokens shared). Order: migration -> typegen -> validator -> hook -> web UI -> mobile UI. Standard: `agent-os/standards/global/cross-platform-development.md` (Web-First Parity Flow). Rule: `.claude/rules/cross-platform-parity.md`. ADR: `docs/decisions/0089-cross-platform-feature-parity.md`.
+
 ## Commands
 
 ```bash
