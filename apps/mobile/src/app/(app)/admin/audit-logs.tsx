@@ -82,7 +82,9 @@ const AuditLogRow = React.memo(function AuditLogRow({ item }: AuditLogRowProps) 
 });
 
 export default function AdminAuditLogsScreen() {
-  const [cursorStack, setCursorStack] = useState<string[]>([]);
+  // Cursor stack uses (string | null) to avoid the empty-string sentinel.
+  // null = first page; strings = cursors returned by the RPC.
+  const [cursorStack, setCursorStack] = useState<(string | null)[]>([]);
   const [currentCursor, setCurrentCursor] = useState<string | null>(null);
 
   const { data, isLoading, isRefetching, error, refetch } = useAdminAuditLogs({
@@ -93,18 +95,23 @@ export default function AdminAuditLogsScreen() {
   const entries = data?.data ?? [];
   const hasNext = data?.hasMore ?? false;
   const hasPrevious = cursorStack.length > 0;
+  // While a page is in-flight, freeze navigation: data still reflects the previous
+  // cursor, so a second Next press would push the same currentCursor twice and desync
+  // the stack. Realtime invalidation can also leave data temporarily stale relative
+  // to currentCursor; freezing keeps stack and request in lockstep.
+  const isPaginating = isLoading || isRefetching;
 
   const handleNext = useCallback(() => {
-    if (!data?.nextCursor) return;
-    setCursorStack((prev) => [...prev, currentCursor ?? ""]);
+    if (isPaginating || !data?.nextCursor) return;
+    setCursorStack((prev) => [...prev, currentCursor]);
     setCurrentCursor(data.nextCursor);
-  }, [data?.nextCursor, currentCursor]);
+  }, [data?.nextCursor, currentCursor, isPaginating]);
 
   const handlePrevious = useCallback(() => {
-    const prevCursor = cursorStack[cursorStack.length - 1];
-    setCurrentCursor(prevCursor === "" ? null : (prevCursor ?? null));
+    if (isPaginating || cursorStack.length === 0) return;
+    setCurrentCursor(cursorStack[cursorStack.length - 1] ?? null);
     setCursorStack((prev) => prev.slice(0, -1));
-  }, [cursorStack]);
+  }, [cursorStack, isPaginating]);
 
   const renderItem = useCallback<ListRenderItem<AuditLogEntry>>(
     ({ item }) => <AuditLogRow item={item} />,
@@ -166,17 +173,19 @@ export default function AdminAuditLogsScreen() {
           <View className="mt-4 flex flex-row items-center justify-between gap-2">
             <Pressable
               onPress={handlePrevious}
-              disabled={!hasPrevious}
+              disabled={!hasPrevious || isPaginating}
               className={`min-h-11 min-w-11 flex-1 items-center justify-center rounded-lg px-4 py-2 ${
-                hasPrevious ? "bg-secondary" : "bg-muted"
+                hasPrevious && !isPaginating ? "bg-secondary" : "bg-muted"
               }`}
               accessibilityRole="button"
               accessibilityLabel="Previous page"
-              accessibilityState={{ disabled: !hasPrevious }}
+              accessibilityState={{ disabled: !hasPrevious || isPaginating }}
             >
               <Text
                 className={
-                  hasPrevious ? "font-medium text-secondary-foreground" : "font-medium text-muted-foreground"
+                  hasPrevious && !isPaginating
+                    ? "font-medium text-secondary-foreground"
+                    : "font-medium text-muted-foreground"
                 }
               >
                 Previous
@@ -184,17 +193,19 @@ export default function AdminAuditLogsScreen() {
             </Pressable>
             <Pressable
               onPress={handleNext}
-              disabled={!hasNext}
+              disabled={!hasNext || isPaginating}
               className={`min-h-11 min-w-11 flex-1 items-center justify-center rounded-lg px-4 py-2 ${
-                hasNext ? "bg-primary" : "bg-muted"
+                hasNext && !isPaginating ? "bg-primary" : "bg-muted"
               }`}
               accessibilityRole="button"
               accessibilityLabel="Next page"
-              accessibilityState={{ disabled: !hasNext }}
+              accessibilityState={{ disabled: !hasNext || isPaginating }}
             >
               <Text
                 className={
-                  hasNext ? "font-medium text-primary-foreground" : "font-medium text-muted-foreground"
+                  hasNext && !isPaginating
+                    ? "font-medium text-primary-foreground"
+                    : "font-medium text-muted-foreground"
                 }
               >
                 Next

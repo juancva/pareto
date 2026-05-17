@@ -39,6 +39,8 @@ interface ParsedDoc {
 }
 
 const HEADING_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+const BLOCK_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6", "p", "blockquote", "ul", "ol"]);
+const SAFE_HREF_SCHEME = /^(https?:|mailto:)/i;
 
 function parseLegalHtml(html: string): ParsedDoc {
   const blocks: Block[] = [];
@@ -67,8 +69,13 @@ function parseLegalHtml(html: string): ParsedDoc {
   }
 
   const handler: Partial<Handler> = {
-    onopentag(name) {
+    onopentag(name, attribs) {
       const tag = name.toLowerCase();
+      // Block-level open: close any pending implicit paragraph before pushing
+      // the new block. Otherwise an implicit paragraph created by stray text
+      // remains as currentBlock and the inline-target heuristic mis-routes
+      // subsequent text into it.
+      if (BLOCK_TAGS.has(tag)) currentBlock = null;
       if (HEADING_TAGS.has(tag)) {
         const level = Number(tag.slice(1)) as 1 | 2 | 3 | 4 | 5 | 6;
         pushBlock({ kind: "heading", level, children: [] });
@@ -99,14 +106,17 @@ function parseLegalHtml(html: string): ParsedDoc {
         return;
       }
       if (tag === "a") {
-        inlineStack.push({ tag: "a", href: "", children: [] });
+        // Read href directly from attribs (the onopentag arg). The previous
+        // onattribute handler is fragile: htmlparser2 fires attribute events
+        // for malformed inputs in ways that can mis-attribute href to a
+        // sibling/child frame. attribs is the canonical source.
+        const rawHref = (attribs?.href ?? "").trim();
+        // Defense-in-depth: web sanitizer already filters schemes, but reject
+        // unsafe schemes at parse time so a hostile payload renders as plain
+        // text instead of a tappable underlined "link" with a silent no-op.
+        const href = SAFE_HREF_SCHEME.test(rawHref) ? rawHref : "";
+        inlineStack.push({ tag: "a", href, children: [] });
         return;
-      }
-    },
-    onattribute(attrName, value) {
-      if (attrName.toLowerCase() === "href" && inlineStack.length > 0) {
-        const top = inlineStack[inlineStack.length - 1];
-        if (top.tag === "a") top.href = value;
       }
     },
     ontext(text) {
@@ -183,6 +193,15 @@ function InlineRun({ nodes }: { nodes: Inline[] }) {
           return <Text key={idx}>{"\n"}</Text>;
         }
         if (node.kind === "link") {
+          // Empty href = parse-time scheme rejection. Render as plain Text so
+          // assistive tech does not announce a non-functional "link".
+          if (!node.href) {
+            return (
+              <Text key={idx}>
+                <InlineRun nodes={node.children} />
+              </Text>
+            );
+          }
           return (
             <Text
               key={idx}

@@ -48,8 +48,20 @@ export function useRealtimeChannel({
   useEffect(() => {
     const supabase = createClient();
 
-    const subscribe = () =>
-      supabase
+    // Dev-only silent-failure guard. Two-layer ACL (private=true + SELECT
+    // policy on realtime.messages) means a channel without a matching policy
+    // subscribes successfully but never receives events. The UI looks healthy
+    // while invalidation never fires. In dev, log a warning after 30s of
+    // silence so the missing policy surfaces during development instead of
+    // production. Skipped in production: avoids noisy logs and accidental PII.
+    const isDev = typeof process !== "undefined" && process.env?.NODE_ENV !== "production";
+    let sawEvent = false;
+    let silenceTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const subscribe = () => {
+      sawEvent = false;
+      if (silenceTimer) clearTimeout(silenceTimer);
+      const ch = supabase
         // Private channel: server emits broadcasts with private=true and a
         // SELECT policy on realtime.messages gates who can subscribe. ACL is
         // enforced server-side by the "Admin realtime topics" policy; this
@@ -57,9 +69,27 @@ export function useRealtimeChannel({
         // Without it the client never passes the gate and receives zero events.
         .channel(channel, { config: { private: true } })
         .on("broadcast", { event }, () => {
+          sawEvent = true;
+          if (silenceTimer) {
+            clearTimeout(silenceTimer);
+            silenceTimer = null;
+          }
           queryClient.invalidateQueries({ queryKey: invalidateKeyRef.current });
         })
-        .subscribe();
+        .subscribe((status) => {
+          if (isDev && status === "SUBSCRIBED" && !silenceTimer) {
+            silenceTimer = setTimeout(() => {
+              if (!sawEvent) {
+                console.warn(
+                  `[useRealtimeChannel] No events on "${channel}" (event "${event}") after 30s. ` +
+                    `If this channel should be receiving broadcasts, verify the SELECT policy on realtime.messages covers it.`,
+                );
+              }
+            }, 30_000);
+          }
+        });
+      return ch;
+    };
 
     let activeChannel: ReturnType<typeof supabase.channel> | null = subscribe();
 
@@ -80,6 +110,7 @@ export function useRealtimeChannel({
     });
 
     return () => {
+      if (silenceTimer) clearTimeout(silenceTimer);
       authSubscription.unsubscribe();
       if (activeChannel) supabase.removeChannel(activeChannel);
     };

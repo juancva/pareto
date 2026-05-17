@@ -11,11 +11,32 @@
  */
 import { useProfile, useUpdateProfile } from "@pareto/hooks";
 import { useRouter } from "expo-router";
-import { LayoutDashboard, ScrollText, Settings, Shield } from "lucide-react-native";
+import { LayoutDashboard, type LucideIcon, ScrollText, Settings, Shield } from "lucide-react-native";
 import { Image } from "expo-image";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+interface AdminLinkRowProps {
+  icon: LucideIcon;
+  label: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+}
+
+function AdminLinkRow({ icon: Icon, label, accessibilityLabel, onPress }: AdminLinkRowProps) {
+  return (
+    <Pressable
+      onPress={onPress}
+      className="min-h-11 flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+    >
+      <Icon size={18} className="text-muted-foreground" />
+      <Text className="flex-1 font-medium text-card-foreground">{label}</Text>
+    </Pressable>
+  );
+}
 
 import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
@@ -233,7 +254,10 @@ export default function AccountScreen() {
                     source={{ uri: avatarUrl }}
                     className="h-24 w-24"
                     contentFit="cover"
-                    cachePolicy="none"
+                    // `key={avatarVersion}` already forces a fresh mount on save, so
+                    // memory-disk caching is safe and avoids a network round-trip on
+                    // every re-render after the upload completes.
+                    cachePolicy="memory-disk"
                     onError={() => setAvatarLoadError(true)}
                     accessible={false}
                   />
@@ -314,42 +338,30 @@ export default function AccountScreen() {
             {profile?.appRole === "admin" && (
               <View className="flex flex-col gap-2">
                 <Text className="text-sm font-medium text-muted-foreground">Admin</Text>
-                <Pressable
-                  onPress={() => router.push("/(app)/admin/dashboard")}
-                  className="min-h-11 flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
-                  accessibilityRole="button"
+                <AdminLinkRow
+                  icon={LayoutDashboard}
+                  label="Dashboard"
                   accessibilityLabel="Admin dashboard"
-                >
-                  <LayoutDashboard size={18} className="text-muted-foreground" />
-                  <Text className="flex-1 font-medium text-card-foreground">Dashboard</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => router.push("/(app)/admin/users")}
-                  className="min-h-11 flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
-                  accessibilityRole="button"
+                  onPress={() => router.push("/(app)/admin/dashboard")}
+                />
+                <AdminLinkRow
+                  icon={Shield}
+                  label="Manage users"
                   accessibilityLabel="Manage users"
-                >
-                  <Shield size={18} className="text-muted-foreground" />
-                  <Text className="flex-1 font-medium text-card-foreground">Manage users</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => router.push("/(app)/admin/audit-logs")}
-                  className="min-h-11 flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
-                  accessibilityRole="button"
+                  onPress={() => router.push("/(app)/admin/users")}
+                />
+                <AdminLinkRow
+                  icon={ScrollText}
+                  label="Audit logs"
                   accessibilityLabel="Audit logs"
-                >
-                  <ScrollText size={18} className="text-muted-foreground" />
-                  <Text className="flex-1 font-medium text-card-foreground">Audit logs</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => router.push("/(app)/admin/settings")}
-                  className="min-h-11 flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
-                  accessibilityRole="button"
+                  onPress={() => router.push("/(app)/admin/audit-logs")}
+                />
+                <AdminLinkRow
+                  icon={Settings}
+                  label="App settings"
                   accessibilityLabel="App settings"
-                >
-                  <Settings size={18} className="text-muted-foreground" />
-                  <Text className="flex-1 font-medium text-card-foreground">App settings</Text>
-                </Pressable>
+                  onPress={() => router.push("/(app)/admin/settings")}
+                />
               </View>
             )}
 
