@@ -14,7 +14,7 @@ import { useRouter } from "expo-router";
 import { Settings, Shield } from "lucide-react-native";
 import { Image } from "expo-image";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { FormError } from "@/components/forms/form-error";
@@ -54,6 +54,16 @@ function firstGlyph(input: string | null | undefined): string {
 export default function AccountScreen() {
   const router = useRouter();
   const { session, signOut } = useAuth();
+  const handleSignOutPress = useCallback(() => {
+    Alert.alert(
+      "Sign out",
+      "You will need to sign in again to access your account.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Sign out", style: "destructive", onPress: () => { void signOut(); } },
+      ],
+    );
+  }, [signOut]);
   const { data: profile, isLoading, error: profileError, refetch } = useProfile();
   const updateProfile = useUpdateProfile();
 
@@ -325,7 +335,7 @@ export default function AccountScreen() {
               </View>
             )}
 
-            <Button variant="destructive" onPress={signOut} accessibilityLabel="Sign out">
+            <Button variant="destructive" onPress={handleSignOutPress} accessibilityLabel="Sign out">
               <Text className="text-destructive-foreground">Sign out</Text>
             </Button>
           </View>
