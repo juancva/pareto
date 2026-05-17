@@ -101,6 +101,8 @@ export function ProfileForm() {
         source: "profile-form",
         userId: profile.id,
       });
+      // Avatar runs outside the form submit lifecycle; toast is correct here
+      // (setSubmitError is scoped to the Save button below).
       toast.error(handleError(err));
     }
   };

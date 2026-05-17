@@ -200,6 +200,10 @@ password_requirements = "lower_upper_letters_digits"
 # `supabase db push` (or the dashboard Auth -> Rate limits panel).
 #
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
+# WARNING: 2/h is the Supabase-bundled SMTP cap; legit users will be locked out on
+# the 3rd email (signup confirm + magic-link retry + password reset = >2). Forks
+# MUST configure custom SMTP (Resend/Postmark) BEFORE going live and raise this
+# to a production limit (e.g., 30-60/h).
 email_sent = 2
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
