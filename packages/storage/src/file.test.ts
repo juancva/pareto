@@ -36,40 +36,7 @@ vi.mock("browser-image-compression", () => ({
 // Helpers
 // ----------------------------------------------------------------
 
-/**
- * Attaches a custom arrayBuffer() to a File so magic-byte validation
- * reads the supplied bytes instead of the browser Blob implementation.
- * Mirrors the helper in avatar.test.ts.
- */
-function withArrayBuffer(file: File, bytes: Uint8Array): File {
-  const proxy = file as File & { slice: File["slice"] };
-  const originalSlice = proxy.slice.bind(proxy);
-  proxy.slice = ((start?: number, end?: number, contentType?: string) => {
-    const blob = originalSlice(start, end, contentType);
-    const slicedBytes = bytes.slice(start ?? 0, end ?? bytes.length);
-    Object.defineProperty(blob, "arrayBuffer", {
-      value: () =>
-        Promise.resolve(
-          slicedBytes.buffer.slice(
-            slicedBytes.byteOffset,
-            slicedBytes.byteOffset + slicedBytes.byteLength,
-          ),
-        ),
-    });
-    return blob;
-  }) as File["slice"];
-  return proxy;
-}
-
-function makeJpegFile(name = "photo.jpg"): File {
-  const header = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
-  return withArrayBuffer(new File([header], name, { type: "image/jpeg" }), header);
-}
-
-function makePngFile(name = "photo.png"): File {
-  const header = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-  return withArrayBuffer(new File([header], name, { type: "image/png" }), header);
-}
+import { makeJpegFile, makePngFile } from "./_internal/test-helpers";
 
 function makeFile(
   name = "document.pdf",
