@@ -33,6 +33,11 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 | Export | File | Description |
 | ------ | ---- | ----------- |
 | `getPublicStorageUrl(bucket, path)` | `packages/db/src/storage.ts` | Composes a permanent public URL for a Supabase Storage object using only the project URL and bucket/path. No async call, no client instance required. Platform-agnostic (web + mobile). Exported as `@pareto/db/storage`. Use in hook mappers to compose avatar and asset URLs at the data layer. Replaces signed-URL generation for public buckets. ADR-0087. |
+| `toAppError(error)` | `packages/db/src/errors.ts` | Maps a `PostgrestError` to a user-friendly `Error` via the `ERROR_MESSAGES` lookup (covers PG codes `23505`, `23503`, `42501`, `42883`, `22023`, `28000`, `P0002`, `PGRST116`, `PGRST301`). Falls back to `FALLBACK_MESSAGE` and logs the original via `reportError` for unmapped codes. Exported as `@pareto/db/errors`. |
+| `toAuthError(error)` | `packages/db/src/errors.ts` | Maps a Supabase `AuthError` to a user-friendly `Error` via the `AUTH_ERROR_MESSAGES` lookup (covers `invalid_credentials`, `email_not_confirmed`, `user_not_found`, `email_exists`, `weak_password`, `over_request_rate_limit`, `same_password`, `otp_expired`, `session_not_found`, `flow_state_*`). |
+| `handleAuthError(err)` | `packages/db/src/errors.ts` | Catch-block helper for auth flows. Returns `toAuthError(err).message` if `isAuthError(err)`; otherwise reports and returns `FALLBACK_MESSAGE`. Used by `useAuthForm`, `EmailChangeForm`, `PasswordForm`. |
+| `handleError(err)` | `packages/db/src/errors.ts` | Unified catch-block helper for forms that hit both auth and PostgREST surfaces (e.g., `ProfileForm`). Routes `AuthError` to `toAuthError`; for plain `Error`, returns `err.message` ONLY if it appears in `USER_FACING_MESSAGES` (allowlist derived from `ERROR_MESSAGES` + `AUTH_ERROR_MESSAGES` + `FALLBACK_MESSAGE`); unmapped messages are replaced with `FALLBACK_MESSAGE` and reported. Defense-in-depth against info-disclosure regressions in future hooks. ADR-0090. |
+| `FALLBACK_MESSAGE` | `packages/db/src/errors.ts` | Canonical user-facing string for unexpected errors. `"Something went wrong. Please try again."` Exported so call sites can reference it explicitly. |
 
 ## Shared utils package (`packages/utils/src/`)
 

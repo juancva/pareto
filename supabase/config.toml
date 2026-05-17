@@ -194,18 +194,31 @@ minimum_password_length = 8
 password_requirements = "lower_upper_letters_digits"
 
 [auth.rate_limit]
+# Tightened from Supabase defaults to give the template a brute-force baseline
+# without relying on application-level middleware. Forks can relax these once
+# they wire up CAPTCHA or an Edge-level limiter. Values mirror prod via
+# `supabase db push` (or the dashboard Auth -> Rate limits panel).
+#
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
+# WARNING: 2/h is the Supabase-bundled SMTP cap; legit users will be locked out on
+# the 3rd email (signup confirm + magic-link retry + password reset = >2). Forks
+# MUST configure custom SMTP (Resend/Postmark) BEFORE going live and raise this
+# to a production limit (e.g., 30-60/h).
 email_sent = 2
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
 # Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
 anonymous_users = 30
 # Number of sessions that can be refreshed in a 5 minute interval per IP address.
+# Refresh is not a brute-force vector, so we keep the SDK-friendly Supabase default.
 token_refresh = 150
 # Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
-sign_in_sign_ups = 30
+# Lowered from 30 -> 10 (120/h per IP). A legitimate user rarely needs more than
+# 2-3 attempts; 10 gives slack for typos while frustrating credential-stuffing bots.
+sign_in_sign_ups = 10
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
-token_verifications = 30
+# Lowered from 30 -> 10. Stops attackers from grinding magic-link / recovery OTPs.
+token_verifications = 10
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
 web3 = 30
 
