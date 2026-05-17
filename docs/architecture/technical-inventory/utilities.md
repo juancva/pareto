@@ -57,7 +57,7 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 
 | Export                                                       | File            | Description                                                                                                                                                                                                                          |
 | ------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ADMIN_ROUTES`, `PORTAL_ROUTES`, `ADMIN_BREADCRUMB_SEGMENTS` | `lib/routes.ts` | Canonical `/admin/*` and `/portal/dashboard` path strings; breadcrumb segment keys derived from paths. Used by sidebar, `next.config` redirects, `SiteHeader`, `DEFAULT_AUTHENTICATED_ROUTE`. Standard: `global/naming-conventions`. |
+| `ADMIN_ROUTES`, `PORTAL_ROUTES`, `ADMIN_BREADCRUMB_SEGMENTS`, `isUnderAdmin()`, `isUnderPortal()` | `lib/routes.ts` | Canonical `/admin/*` and `/portal/dashboard` path strings; breadcrumb segment keys; `isUnderAdmin(pathname)` / `isUnderPortal(pathname)` helpers return boolean for routing logic. Used by sidebar, `next.config` redirects, `SiteHeader`, `DEFAULT_AUTHENTICATED_ROUTE`. Standard: `global/naming-conventions`. |
 
 ## General Utilities
 
@@ -106,7 +106,6 @@ Reusable Zod schema helpers for common string validation patterns. Import into f
 | ----------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `trimmedString(min?)`   | `lib/validation/string-validation.ts` | Zod string that trims whitespace before validation. Accepts optional minimum length (default 1). Used for name fields that must not be all-whitespace. |
 | `nonWhitespaceString`   | `lib/validation/string-validation.ts` | Zod string refinement that rejects strings containing only whitespace. Companion to `trimmedString` for required field enforcement.                    |
-| `upsertLegalPageSchema` | `lib/validation/legal-page-schema.ts` | Zod schema for legal page upsert mutation input. Validates `slug`, `title`, `content` (HTML string), and `is_published` (boolean).                     |
 
 ## Shared Validators Package (`packages/validators/src/`)
 

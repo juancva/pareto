@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-05-05 (architecture-overhaul-2026-05 complete: 6-phase overhaul — standards refresh, deepening, test surface expansion, security hardening, ADR audit; 644 tests green, 0 critical, 0 net regressions)
+> Last updated: 2026-05-17 (polish-template iter-5 / PR #18: security hardening — FORCE RLS on push_tokens, 8 FKs to auth.users ON DELETE SET NULL, auth email confirmations enabled, session timebox/inactivity configured, NotFoundView deduplication, dead legal-page schema removed, dev-principles.md standard added)
 
 ## What This App Does
 
@@ -120,6 +120,7 @@ Branch-level project evolution timeline. Complements CHANGELOG (release-oriented
 
 | Date | Branch | Feature | Notes |
 |------|--------|---------|-------|
+| 2026-05-17 | dev | polish-template iter-5 (PR #18) | Security: FORCE RLS push_tokens, 8 FKs ON DELETE SET NULL, auth email confirmations + session timebox/inactivity. Code quality: NotFoundView deduplication, dead legal-page schema removed, formatCurrency/formatPrice locale params, sanitizeSearchQuery JSDoc fix. Standard: dev-principles.md (KISS/YAGNI/DRY axis). |
 | 2026-05-16 | feat/mobile-admin-audit-logs | Mobile admin audit logs (Phase 6, realtime) | Cursor-paginated audit log viewer; useAdminAuditLogs (realtime, canonical hook); Previous/Next navigation; 8 P1 tests. PR #13. |
 | 2026-05-16 | feat/mobile-admin-dashboard | Mobile admin dashboard (Phase 5) | Admin dashboard placeholder; account screen admin links (Dashboard + Audit logs); Stack.Screen entries for dashboard + audit-logs. PR #12. |
 | 2026-05-16 | feat/mobile-legal-pages | Mobile legal pages (Phase 4) | DB-driven terms/privacy via useLegalPages; htmlparser2 HTML→RN tree; 7 P1 tests. PR #11. |

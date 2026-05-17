@@ -12,7 +12,7 @@ TECH: [supabase, database]
 
 Reference for all database infrastructure shipped in P0. Covers extensions, tables, triggers, RPCs, RLS, logging, and environment setup.
 
-**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC), `20260330054244` (get_admin_audit_logs cursor-paginated RPC), `20260330062549` (audit_logs cursor index on (created_at DESC, id DESC)), `20260330160552` (restore security guards: protect_profile_fields + update_member_role dropped during PG17 migration), `20260331035653` (FORCE RLS on user_consents + user_files), `20260331035654` (search_path hardening on all existing RPC and trigger functions), `20260403172956` (align list RPC response envelopes: data/total_pages/page_size standard + flatten audit log cursor envelope), `20260403190421` (get_admin_users sort params + pg_trgm GIN indexes on profiles), `20260403222749` (fix get_admin_users sort allowlist: add is_active; REVOKE anon grant on get_my_notifications), `20260403231645` (add total_count to get_admin_audit_logs response envelope), `20260403234733` (add UUID/ID search to get_admin_users and get_admin_audit_logs), `20260404002819` (audit_logs count optimization: skip count on cursor pages, pg_class.reltuples for unfiltered), `20260404004621` (UUID search fix: replace id::text ILIKE with UUID detection + exact equality), `20260404005021` (GIN UNION split COUNT: separate audit_logs and profiles conditions for GIN BitmapOr activation), `20260404013626` (accent-insensitive search infrastructure: unaccent extension, immutable_unaccent() wrapper, functional GIN indexes), `20260404013709` (RPCs accent-insensitive search: wrap all ILIKE with immutable_unaccent() in get_admin_audit_logs and get_admin_users), `20260404044911` (wrap auth.uid() in SELECT for 7 RLS policies — query-planner optimization, one-time evaluation per statement), `20260405210055` (JSONB shape validation on `update_brand_settings`: required keys `appName`/`primaryColor`/`fontFamily`/`borderRadius` with type + range checks; `primaryColor` must match `#RRGGBB` hex regex; `borderRadius` 0-16; `logoPath` optional string or null; RPC now returns `{id, name, brand_settings}`), `20260409004028` (push_tokens table + RLS; notification_type enum; register_push_token RPC; upgrade notification RPCs to SECURITY DEFINER with json return types), `20260409233649` (stripe_webhook_events idempotency table + check_and_record_webhook_event RPC; backend-layer scaffold for ADR-0062), `20260412204401` (search_path hardening: `SET search_path = ''` on 10 SECURITY DEFINER functions that previously used the non-empty form — bulk_insert_notifications, delete_stale_push_tokens, get_my_notifications, get_push_tokens_for_users, get_unread_notification_count, mark_all_notifications_read, mark_notification_read, register_push_token, get_alert_email, get_legal_page), `20260412211135` (anon grants security fix: REVOKE anon from 14 privileged functions — 5 logging RPCs now require `authenticated`; 9 admin RPCs retain only `authenticated` + `service_role`; DoS vector + fake-audit-trail risk eliminated for forkable template), `20260507154906` (remove onboarding wizard feature: drops `complete_onboarding()` RPC and related columns; forks needing first-login flows should re-introduce from prior baseline), `20260510193122` (add `theme_preference` column to `profiles`; default `light`; `get_my_profile` and `update_my_profile` updated to read/write the field; CHECK constraint enforces `IN ('light', 'dark', 'system')`), `20260515225949` (realtime broadcast ACL: adds `realtime_broadcast_private` RLS policy on `realtime.messages` — requires `private = true` on every broadcast send, preventing cross-tenant eavesdropping), `20260516195038` (realtime admin topic ACL: adds `realtime_admin_topics_service_role_only` RLS policy on `realtime.messages` — restricts publishing to `admin-%` topics to `service_role` only; also narrows `protect_profile_fields` bypass to validate GUC value is exactly `'true'`)
+**Migration files:** `supabase/migrations/2026031503*` (P0 foundation), `20260328*` (roles/profiles/consents), `20260329014601` (storage architecture), `20260329014925` (admin RPCs), `20260329015900` (storage WITH CHECK fix), `20260329021412` (PG17 GUC bypass fix), `20260329022618` (avatar URL path validation), `20260329033458` (app_settings broadcast trigger), `20260329033722` (email_logs table + log_email RPC), `20260329034049` (notifications table + 4 RPCs), `20260329040048` (create_notification RPC), `20260330054244` (get_admin_audit_logs cursor-paginated RPC), `20260330062549` (audit_logs cursor index on (created_at DESC, id DESC)), `20260330160552` (restore security guards: protect_profile_fields + update_member_role dropped during PG17 migration), `20260331035653` (FORCE RLS on user_consents + user_files), `20260331035654` (search_path hardening on all existing RPC and trigger functions), `20260403172956` (align list RPC response envelopes: data/total_pages/page_size standard + flatten audit log cursor envelope), `20260403190421` (get_admin_users sort params + pg_trgm GIN indexes on profiles), `20260403222749` (fix get_admin_users sort allowlist: add is_active; REVOKE anon grant on get_my_notifications), `20260403231645` (add total_count to get_admin_audit_logs response envelope), `20260403234733` (add UUID/ID search to get_admin_users and get_admin_audit_logs), `20260404002819` (audit_logs count optimization: skip count on cursor pages, pg_class.reltuples for unfiltered), `20260404004621` (UUID search fix: replace id::text ILIKE with UUID detection + exact equality), `20260404005021` (GIN UNION split COUNT: separate audit_logs and profiles conditions for GIN BitmapOr activation), `20260404013626` (accent-insensitive search infrastructure: unaccent extension, immutable_unaccent() wrapper, functional GIN indexes), `20260404013709` (RPCs accent-insensitive search: wrap all ILIKE with immutable_unaccent() in get_admin_audit_logs and get_admin_users), `20260404044911` (wrap auth.uid() in SELECT for 7 RLS policies — query-planner optimization, one-time evaluation per statement), `20260405210055` (JSONB shape validation on `update_brand_settings`: required keys `appName`/`primaryColor`/`fontFamily`/`borderRadius` with type + range checks; `primaryColor` must match `#RRGGBB` hex regex; `borderRadius` 0-16; `logoPath` optional string or null; RPC now returns `{id, name, brand_settings}`), `20260409004028` (push_tokens table + RLS; notification_type enum; register_push_token RPC; upgrade notification RPCs to SECURITY DEFINER with json return types), `20260409233649` (stripe_webhook_events idempotency table + check_and_record_webhook_event RPC; backend-layer scaffold for ADR-0062), `20260412204401` (search_path hardening: `SET search_path = ''` on 10 SECURITY DEFINER functions that previously used the non-empty form — bulk_insert_notifications, delete_stale_push_tokens, get_my_notifications, get_push_tokens_for_users, get_unread_notification_count, mark_all_notifications_read, mark_notification_read, register_push_token, get_alert_email, get_legal_page), `20260412211135` (anon grants security fix: REVOKE anon from 14 privileged functions — 5 logging RPCs now require `authenticated`; 9 admin RPCs retain only `authenticated` + `service_role`; DoS vector + fake-audit-trail risk eliminated for forkable template), `20260507154906` (remove onboarding wizard feature: drops `complete_onboarding()` RPC and related columns; forks needing first-login flows should re-introduce from prior baseline), `20260510193122` (add `theme_preference` column to `profiles`; default `light`; `get_my_profile` and `update_my_profile` updated to read/write the field; CHECK constraint enforces `IN ('light', 'dark', 'system')`), `20260515225949` (realtime broadcast ACL: adds `realtime_broadcast_private` RLS policy on `realtime.messages` — requires `private = true` on every broadcast send, preventing cross-tenant eavesdropping), `20260516195038` (realtime admin topic ACL: adds `realtime_admin_topics_service_role_only` RLS policy on `realtime.messages` — restricts publishing to `admin-%` topics to `service_role` only; also narrows `protect_profile_fields` bypass to validate GUC value is exactly `'true'`), `20260517163000` (security hardening iter-5: FORCE ROW LEVEL SECURITY on `push_tokens`; 8 FKs to `auth.users` changed from CASCADE/RESTRICT to ON DELETE SET NULL — `analytics_events.user_id`, `audit_logs.user_id`, `notifications.created_by`, `notifications.updated_by`, `user_consents.created_by`, `user_files.created_by`, `user_files.deleted_by`, `user_files.updated_by`)
 
 ---
 
@@ -54,7 +54,7 @@ END $$;
 | `user_consents`    | Append-only GDPR consent audit log. Records user acceptance of terms/privacy per consent type and version with IP + user-agent. No UPDATE/DELETE. `record_consent()` and `check_user_consent()` RPCs are the only write path. `document_version` capped at 50 chars (`document_version_max_length` constraint). `FORCE ROW LEVEL SECURITY` applied (migration `20260331035653`). | P1    | Shipped |
 | `email_logs`       | Append-only log of all emails sent through the application. Tracks `to_email`, `subject`, `template`, `provider_id`, `status` (sent/delivered/opened/bounced/failed/complained), and optional `error_message`. Admin-only read. Writes via `log_email()` RPC (service_role only). Migration: `20260329033722`.                                                                   | P1    | Shipped |
 | `notifications`    | In-app notifications per user. `title`, `body`, `type` (info/success/warning/error/system), `is_read`, `read_at`, `metadata jsonb`. Realtime-enabled (`supabase_realtime` publication). Writes via `create_notification()` RPC (service_role) or direct insert from service client. Migration: `20260329034049`.                                                                 | P1    | Shipped |
-| `push_tokens`      | Device push tokens per user. Upserted by `register_push_token` RPC on app foreground. Columns: `id uuid`, `user_id`, `token text` (unique per user), `platform` (ios/android CHECK), `device_id text`, `last_seen_at`, `created_at`, `updated_at`. Stale tokens (DeviceNotRegistered) removed by `send-push` edge function. Migration: `20260409004028`.                         | P1    | Shipped |
+| `push_tokens`      | Device push tokens per user. Upserted by `register_push_token` RPC on app foreground. Columns: `id uuid`, `user_id`, `token text` (unique per user), `platform` (ios/android CHECK), `device_id text`, `last_seen_at`, `created_at`, `updated_at`. Stale tokens (DeviceNotRegistered) removed by `send-push` edge function. `FORCE ROW LEVEL SECURITY` applied (migration `20260517163000`). Migration: `20260409004028`.                         | P1    | Shipped |
 | `legal_pages`      | Admin-editable legal content pages. `slug` (unique, e.g. `terms`, `privacy`), `title`, `content` (HTML text), `is_published` (boolean, default false). Standard audit fields. Admin-only write via `upsert_legal_page()` RPC. Public read (anon + authenticated) via `get_legal_page()` and `get_all_legal_pages()` RPCs. Migration: `20260405*`.                                | P1    | Shipped |
 | `stripe_webhook_events` | Idempotency ledger for Stripe webhook events. `stripe_event_id text UNIQUE`, `event_type text`, `processed_at timestamptz`, `created_at timestamptz`. RLS enabled; no authenticated/anon policies (service_role only). Used by `check_and_record_webhook_event()` RPC. Part of the backend-layer scaffold examples (ADR-0062). Migration: `20260409233649_stripe_webhook_events.sql`. | P1    | Shipped |
 | `user_activity`    | Throttled last-active timestamp per user. `user_id uuid PRIMARY KEY` (FK auth.users ON DELETE CASCADE), `last_active_at timestamptz`. `fillfactor 80`, no secondary index: HOT-update friendly. RLS admin-only read. Updated via `touch_user_activity()` RPC (SECURITY DEFINER) from two coordinated sources: (1) `proxy.ts` middleware on every authenticated, non-public, non-API request (server-side; captures navigations + Server Actions); (2) `ActivityHeartbeat` client component on a 60s timer while tab is visible (captures React Query refetches, modal usage, page dwell time). ON CONFLICT WHERE clause throttles actual writes to one per 1 minute per user. Distinguishes from `push_tokens.last_seen_at` (device-level): `user_activity.last_active_at` is user-session level. Migration: `20260511035408_user_activity_tracking.sql`. Full design: `docs/features/admin/user-activity-tracking.md`. | P1    | Shipped |
@@ -92,6 +92,20 @@ deleted_by uuid        REFERENCES auth.users(id) ON DELETE SET NULL
 ```
 
 `system_logs` is an exception: it is machine-generated and append-only, so it has only `created_at` (no `updated_at`, no `created_by`).
+
+### FK behavior: ON DELETE SET NULL for user references
+
+Migration `20260517163000` changed 8 FKs from `ON DELETE CASCADE` or `RESTRICT` to `ON DELETE SET NULL`. This preserves compliance-grade records (audit logs, analytics events, consents, notifications) when a user account is deleted. The `user_id` / `created_by` / `updated_by` / `deleted_by` columns become NULL rather than the row disappearing.
+
+Affected FKs:
+- `analytics_events.user_id` → `auth.users(id)` ON DELETE SET NULL
+- `audit_logs.user_id` → `auth.users(id)` ON DELETE SET NULL
+- `notifications.created_by` → `auth.users(id)` ON DELETE SET NULL
+- `notifications.updated_by` → `auth.users(id)` ON DELETE SET NULL
+- `user_consents.created_by` → `auth.users(id)` ON DELETE SET NULL
+- `user_files.created_by` → `auth.users(id)` ON DELETE SET NULL
+- `user_files.deleted_by` → `auth.users(id)` ON DELETE SET NULL
+- `user_files.updated_by` → `auth.users(id)` ON DELETE SET NULL
 
 ---
 
@@ -490,18 +504,20 @@ Full standards: `agent-os/standards/database/query-anti-patterns.md`, `agent-os/
 
 These settings differ from Supabase defaults and must be applied to every new project forked from this pareto.
 
-### Email Confirmation — Disabled
+### Email Confirmation — Enabled (iter-5)
 
-Supabase requires email confirmation by default. Pareto disables it so users are logged in immediately after signup.
+Supabase requires email confirmation by default. Pareto now ships with email confirmations enabled to prevent email enumeration attacks and align with production-ready security defaults.
 
-| Setting                  | Supabase default | Pareto   |
+| Setting                  | Supabase default | Pareto (iter-5)   |
 | ------------------------ | ---------------- | ----------- |
-| `enable_confirmations`   | `true`           | **`false`** |
-| `double_confirm_changes` | `true`           | **`false`** |
+| `enable_confirmations`   | `true`           | **`true`** |
+| `max_frequency`          | `"1s"`           | **`"60s"`** |
+| `double_confirm_changes` | `true`           | `true` (default) |
 
-- `config.toml` already ships with these values — applies to local dev automatically.
-- **Production:** Set in Dashboard → Authentication → Settings → Email Auth, or via Management API: `PATCH /v1/projects/{id}/config/auth` with `mailer_autoconfirm: true, mailer_secure_email_change_enabled: false`.
-- **Signup flow:** Users are auto-logged in after signup and redirected to `/protected`. No `/sign-up-success` email-check step.
+- `config.toml` ships with `[auth.email] enable_confirmations = true` and `max_frequency = "60s"`. Applies to local dev automatically.
+- **`max_frequency = "60s"`** prevents OTP flooding — Supabase's default of `"1s"` allows unrestricted email sending per user per second.
+- **Production:** Email confirmations are enabled by default on hosted Supabase. The `config.toml` values apply to local dev; verify Dashboard → Authentication → Settings → Email Auth matches.
+- **Signup flow:** Users are directed to `/sign-up-success` and must verify their email before they can log in.
 
 ### Password Requirements
 
@@ -519,6 +535,20 @@ Supabase requires email confirmation by default. Pareto disables it so users are
 Not enabled in the base template. Google OAuth was removed in ADR-0027 to keep the base minimal. Install as a feature module when your fork needs social login.
 
 See `features/social-auth/README.md` for the manual install guide (or `npx shadcn@latest add https://supabase.com/ui/r/social-auth.json` for the Supabase UI block).
+
+### Session Lifetime (iter-5)
+
+Pareto ships with explicit session lifetime constraints to align with security best practices. Supabase defaults leave sessions unlimited, which is too permissive for most production applications.
+
+| Setting              | Supabase default | Pareto (iter-5) |
+| -------------------- | ---------------- | --------------- |
+| `timebox`            | unlimited        | **`"24h"`**     |
+| `inactivity_timeout` | unlimited        | **`"8h"`**      |
+
+- `config.toml` ships with `[auth.sessions] timebox = "24h"` and `inactivity_timeout = "8h"`.
+- **`timebox`**: maximum lifetime of any session regardless of activity. After 24h, users must re-authenticate.
+- **`inactivity_timeout`**: session expires if the user has not made an authenticated request within 8h.
+- **Production:** Apply via Dashboard → Authentication → Settings → Sessions or Management API. These are applied automatically on local dev via `config.toml`.
 
 ### Leaked Password Protection (HaveIBeenPwned)
 
