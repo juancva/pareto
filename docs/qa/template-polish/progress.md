@@ -448,12 +448,37 @@ Web auth + mobile auth flows verified.
   description: "Phase 1B premise was false BEFORE this iter began. Tier 0 verification (sub-paso 1B.0 caller analysis) caught it immediately. The plan said `requires diseño + revisión humana antes de migration` but the actual answer was `no work needed`."
   proposal: "Sub-paso X.0 verification (caller analysis, grep, foundation check) should be MANDATORY for every Phase that proposes a migration or RPC refactor. The plan already had this as a sub-step; the lesson is that it must run BEFORE planning effort, not as the first task of execution."
 
+### Phase 3 outcomes (closed 2026-05-17)
+
+- **Setup:** scope detected as 31 files diff `7e29ba8..HEAD`; filtered to ~16 code files (web profile-form 7-line wiring + mobile screens from Mobile Parity Week + 2 packages/ files + config.toml). 4 reviewers dispatched in parallel: code-reviewer (opus), security-reviewer (opus), mobile-reviewer (opus), performance-reviewer (opus). Skipped frontend/db/design (no migrations, no new design, web change trivial; mobile-reviewer covers RN UI+a11y+perf).
+- **Pass 1 findings (convergent across reviewers):**
+  - F1 `account.tsx`: `cachePolicy="memory-disk"` -> `"none"` (perf regression)
+  - F2 `sign-up.tsx`: module-scope `createClient()` (auth init race + test coupling)
+  - F3 `admin/_layout.tsx`: `isError` removed from render guard + `hasRedirected` ref fragility
+  - F4 `profile-form.tsx`: allowlist gap on avatar Storage errors (1 reviewer only)
+  - F5 `use-realtime-channel.ts`: silent-failure dev guard removed without comment (nit)
+  - F6 `config.toml`: `email_sent=2` footgun (nit, already commented)
+- **Critical insight (process):** F1+F2+F3 were NOT regressions in iter-3 work. The iter-3 branch was forked from `b06c6b3` (2 weeks ago, before Mobile Parity Week) and never integrated PR #11-#14. Diff `7e29ba8..HEAD` showed the deltas in REVERSE direction: dev had the FIXED state; iter-3 had the OLD state. Reviewers correctly flagged the "older" pattern as bad, but the right action was `git merge dev` (sync to current dev), NOT editing the files.
+- **Action taken:** merged `dev` into `feat/polish-template-iter-3` (merge commit `810abc1`). Only conflict was `CHANGELOG.md` (resolved by keeping both iter-3 polish entries above Mobile Parity Week entry, chronological order preserved). F1/F2/F3 auto-resolved by inheriting dev's PR #14 state.
+- **F4 disposition:** ruled non-actionable. `handleError` works as designed per Phase 1A: `updateProfile.mutateAsync` (canonical hook) throws mapped errors via `toAppError`/`toAuthError`, both of which produce messages in the `USER_FACING_MESSAGES` allowlist. Avatar Storage upload happens INSIDE `AvatarUploader` (binary path) BEFORE `handleAvatarChange` runs, so the catch block only sees DB-persist errors. Burden-of-proof: no signal of real failure mode.
+- **F5/F6 disposition:** deferred (nice-to-have; do not block Phase 4).
+- **Smoke checkpoint:** `pnpm test:critical` -> 36/36 green (6 suites, ~4s).
+- **Code dim:** yellow -> green in ledger.
+
+### Learnings (Phase 3 capture, real signal only)
+
+- type: stale_branch_review_artifact
+  description: "Phase 3 review surfaced 3 high-confidence should-fix findings that all converged on a single root cause: iter-3 worktree was forked from `b06c6b3` (before Mobile Parity Week, PR #11-#14) and never merged dev forward. The diff `git diff 7e29ba8..HEAD` shows reverse-direction changes (dev's improvements appear as iter-3 'regressions'). Without ancestor verification (`git merge-base --is-ancestor`), reviewers cannot tell whether they are looking at degradation or stale-branch artifacts. Cost: ~1 hour of reviewer time + 4 token-heavy parallel dispatches that produced 75% non-actionable findings."
+  proposal: "Add a Pre-loop Setup step to `/full-review-loop` SKILL.md: BEFORE dispatching reviewers, verify `git merge-base --is-ancestor <baseline> HEAD`. If false, surface: 'Baseline X is NOT an ancestor of HEAD. Your branch may be behind dev. Recommend `git merge dev` first, then re-run review.' Single command, single output, prevents the entire failure mode. Sister rule could also fire in `~/.claude/rules/worktree-by-default.md` (mid-flight worktree freshness check)."
+
+- type: phase_handoff_invisible_drift
+  description: "The handoff prompt explicitly listed 'Phase 3 scope: diff desde commit 7e29ba8' as a closed decision, but did NOT verify whether 7e29ba8 was an ancestor of HEAD. The premise of using `--since 7e29ba8` only holds when iter-3 was branched from a point that includes 7e29ba8. The handoff format treats baseline commits as data, not as invariants to verify."
+  proposal: "Extend `/handoff` SKILL to include a 'verify-baseline' step in the cold-start kit: when the handoff names a baseline commit, the receiving thread runs `git merge-base --is-ancestor <commit> HEAD` as the FIRST action and surfaces the result. Hands off truth, not assumptions."
+
 ### Next
 
-- Phase 2 (architecture deepening, packages/ deep-modules): in-flight in
-  `trees/deepen-storage` worktree — do not touch.
-- Phase 3 (full review since `7e29ba8`): next available work in this worktree.
-  Run `/full-review-loop --since 7e29ba8` or scope manually to files touched in
-  this iter (`docs/qa/template-quality-ledger.md`, `supabase/config.toml`,
-  `apps/web/components/account/profile-form.tsx`, and the propagated polish-template
-  standard if not already reviewed).
+- Phase 4 (cosmetic cleanup: `/deslop` + `/simplify`): likely no-op given Phase 3
+  was clean (no real findings from iter-3 work itself). Run only if smoke surfaces
+  something or user requests.
+- Phase 5 (docs sync via `/update-docs`): after Phase 4.
+- Phase 6 (`/template-readiness` + PR feat -> dev).

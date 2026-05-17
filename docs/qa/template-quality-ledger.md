@@ -22,7 +22,7 @@ Standard: `agent-os/standards/global/template-polish-discipline.md`
 
 | Dimension     | State  | Last review         | Pending items                                                  | Next review trigger                     |
 |---------------|--------|---------------------|----------------------------------------------------------------|-----------------------------------------|
-| Code          | yellow | 2026-05-17 (iter-3) | Auth forms humanized (1A closed); pending /full-review since 7e29ba8 (Phase 3) | iter-3 Phase 3                          |
+| Code          | green  | 2026-05-17 (iter-3) | Phase 3 closed: full-review-loop scoped 7e29ba8..HEAD; 4 reviewers in parallel (code/security/mobile/performance) flagged 3 should-fix items that were actually stale-branch artifacts (iter-3 was 12 commits behind dev including PR #14 fixes); merged dev into iter-3 (commit 810abc1) resolves F1 cachePolicy, F2 lazy createClient, F3 admin guard isError. F4 (allowlist gap on avatar errors) ruled non-actionable by Phase 1A design. F5/F6 nits deferred. `pnpm test:critical` 36/36 green. | post iter-3 |
 | Architecture  | green  | 2026-05-17 (iter-3) | Phase 2 audit verified `packages/` post-Mobile-Parity is deep (architecture-reviewer APPROVE, 0 shallow modules to deepen); entity-hook SSoT respected in 7 entities (0 violations). Separate `trees/deepen-storage` work continues for storage layer. | iter-3 Phase 3 review                   |
 | Security      | green  | 2026-05-17          | Phase 1 closed: rate limiting tightened (1C); user_files RPC bypass already shipped in Wave 2A (ADR-0077); PKO-216 + PKO-217 stale, ready to close | iter-3 Phase 3 review                   |
 | Docs (DAC)    | green  | 2026-05-17          | Sync template-capabilities + foundation post-Mobile-Parity     | iter-3 Phase 5                          |
@@ -43,7 +43,7 @@ Not tracked yet. Add a row when one of these accumulates concrete pending items:
 |------|------------|-------------|-----------------------------------------------------------------------------|
 | 1    | 2026-05-14 | -           | Rule trim (design-system 392 -> 167), 7 docs archived, navbar2 rename       |
 | 2    | 2026-05-14 | converged   | Migration-playbook reconciliation, 2 archives, diminishing returns reached  |
-| 3    | 2026-05-17 | green       | Phase 1 closed: 1A auth-forms humanized (`handleError` SSoT + USER_FACING_MESSAGES allowlist hardening); 1B RPC user_files already shipped in Wave 2A (stale ledger entry); 1C rate limits tightened in `config.toml`. Phase 2 closed: architecture audit APPROVE (0 shallow modules in `packages/`, 0 SSoT violations across 7 entities). Phase 3 (review since 7e29ba8) next. |
+| 3    | 2026-05-17 | green       | Phase 1 closed: 1A auth-forms humanized (`handleError` SSoT + USER_FACING_MESSAGES allowlist hardening); 1B RPC user_files already shipped in Wave 2A (stale ledger entry); 1C rate limits tightened in `config.toml`. Phase 2 closed: architecture audit APPROVE (0 shallow modules in `packages/`, 0 SSoT violations across 7 entities). Phase 3 closed: full-review-loop 4 reviewers in parallel; 3 "should-fix" findings (F1/F2/F3) revealed iter-3 was 12 commits behind dev; merged dev into iter-3 (commit 810abc1) auto-resolved them by inheriting PR #14 fixes; F4 ruled non-actionable; smoke 36/36 green. Phase 4 (cosmetic) next. |
 
 ## Cross-references
 
