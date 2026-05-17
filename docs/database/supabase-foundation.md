@@ -601,7 +601,7 @@ Bucket naming follows entity-based convention (name describes content, not acces
 
 | Bucket             | Purpose                                    | Access  | Trigger Feature           | Phase | Status  |
 | ------------------ | ------------------------------------------ | ------- | ------------------------- | ----- | ------- |
-| `avatars`          | User profile photos                        | Private | Account page              | P0    | Shipped |
+| `avatars`          | User profile photos                        | Public  | Account page              | P0    | Shipped |
 | `app-assets`       | App branding (logos, favicons, OG)         | Public  | Admin portal              | P0    | Shipped |
 | `org-assets`       | Organization branding (logos, email logos) | Public  | Multi-tenant + Onboarding | P2    | Planned |
 | `documents`        | User file uploads (PDFs, images)           | Private | File uploads (PKO-99)     | P1    | Planned |
@@ -609,7 +609,19 @@ Bucket naming follows entity-based convention (name describes content, not acces
 | `exports`          | Data export files (CSV, PDF)               | Private | Data export (PKO-102)     | P2    | Planned |
 | `chat-attachments` | Chat message files                         | Private | Chat (PKO-116)            | P3    | Planned |
 
-For implementation patterns (signed URLs, resumable uploads, image transforms), see `agent-os/standards/supabase/storage-and-images.md`.
+### 9.4 Upload Edge Functions
+
+Storage upload, confirm, and delete operations run as Deno Edge Functions, not Server Actions (ADR-0090, supersedes ADR-0064 Decision 2). Cross-platform: same EF serves web (`@pareto/storage` package) and mobile (`@pareto/storage` consumed via Expo).
+
+| Edge Function | Purpose | Rate Limit |
+| --- | --- | --- |
+| `storage-create-upload-url` | Validate + signed URL + `create_user_file` RPC | 20 req/min per user |
+| `storage-confirm-file` | Link file to entity via `confirm_user_file` RPC | 20 req/min per user |
+| `storage-delete-file` | Soft delete via `soft_delete_user_file` RPC + Storage cleanup | 20 req/min per user |
+
+All three authenticate via Bearer JWT + `supabase.auth.getUser()`, follow the `_examples/business-logic/index.ts` pattern, and use `_shared/rate-limit.ts` with key `storage:{user.id}`. Client invocation goes through `supabase.functions.invoke()` which auto-attaches the session token.
+
+For implementation patterns (signed URLs, resumable uploads, image transforms), see `agent-os/standards/supabase/storage-and-images.md`. For the cross-platform upload module, see `docs/architecture/technical-inventory/utilities.md` (`packages/storage/`).
 
 ---
 

@@ -10,6 +10,16 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Changed (2026-05-17, storage shared core + Edge Functions, ADR-0090)
+
+- **New `@pareto/storage` package**: cross-platform upload module (web + mobile). Two adapters (`uploadAvatar`, `uploadFile`/`linkFile`/`deleteFile`) share a private `_internal/` core (validate-image, compress-image, error-messages, timeout, constants). Both adapters inherit the seven hardening lessons from avatar upload by construction.
+- **Three new Edge Functions** (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`): Deno endpoints with Bearer JWT auth via `supabase.auth.getUser()`, response envelope `{ data, error }`, and rate limit 20 req/min per user via `_shared/rate-limit.ts`. Pattern from `_examples/business-logic/index.ts`.
+- **Three Server Actions deleted** (`createUploadUrl`, `confirmFileUpload`, `deleteFile` in `lib/storage/file-actions.ts`). Replaced by Edge Functions. ADR-0064 Decision 2 superseded; Decisions 1, 3, 4, 5 remain in force.
+- **`apps/web/lib/storage/avatars.ts` and `constants.ts`** become re-export shims pointing at `@pareto/storage`. Zero changes at caller sites (`admin/avatar-uploader.tsx`, `components/file-upload.tsx`).
+- **`useFileUpload` hook**: thinned to a React-state wrapper over `uploadFile`. Progress simplifies to 0 -> 100 (no granular byte progress; documented as known limitation).
+- **Rate limit (NEW)**: storage endpoints now reject 20+ uploads/min per user with HTTP 429 + `Retry-After`. Previously unrate-limited; closes a DoS vector forks would have inherited open.
+- **Deprecated `getClientSignedUrl` removed** (no production callers; deprecated alias of `getPublicAvatarUrl`).
+
 ### Security (2026-05-16, realtime broadcast ACL hardening)
 
 - **`realtime.messages` RLS policy: `realtime_broadcast_private`** (migration `20260515225949`). Requires `private = true` on every message sent via `realtime.send()`. Prevents unauthenticated or cross-tenant listeners from subscribing to arbitrary broadcast channels. All 4 broadcast trigger functions (`broadcast_profile_change`, `broadcast_admin_users_change`, `broadcast_audit_log_insert`, `broadcast_legal_pages_change`) already passed `private: true`; this policy enforces it as a transport-level constraint.

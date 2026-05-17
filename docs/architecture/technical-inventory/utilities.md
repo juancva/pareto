@@ -34,6 +34,22 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 | ------ | ---- | ----------- |
 | `getPublicStorageUrl(bucket, path)` | `packages/db/src/storage.ts` | Composes a permanent public URL for a Supabase Storage object using only the project URL and bucket/path. No async call, no client instance required. Platform-agnostic (web + mobile). Exported as `@pareto/db/storage`. Use in hook mappers to compose avatar and asset URLs at the data layer. Replaces signed-URL generation for public buckets. ADR-0087. |
 
+## Shared storage package (`packages/storage/src/`)
+
+Cross-platform upload module. Web + mobile import from `@pareto/storage`. Server-side calls go through three Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). ADR-0090.
+
+| Export | File | Description |
+| ------ | ---- | ----------- |
+| `uploadAvatar(file, userId)` | `packages/storage/src/avatar.ts` | Compresses to WebP (400px max, 1MB cap), validates magic bytes, uploads to `avatars` bucket with `upsert:true` and `cacheControl:60`. Returns the storage path. Wraps the operation in a 30s timeout safety net. |
+| `getPublicAvatarUrl(path)` | `packages/storage/src/avatar.ts` | Synchronous public URL composer for the `avatars` bucket (no network roundtrip). |
+| `uploadFile(file, opts)` | `packages/storage/src/file.ts` | Validates MIME and size client-side, optionally compresses images (useWebWorker:false to avoid Radix Dialog hang), calls `storage-create-upload-url` EF for a signed URL, uploads the blob, returns `{ fileId, path }`. Configurable bucket (`files` or `temp`) and entityType. |
+| `linkFile(fileId, entity)` | `packages/storage/src/file.ts` | Confirms a previously uploaded file by linking it to an entity (e.g. `{ type: "invoice", id }`) via `storage-confirm-file` EF. Idempotent. |
+| `deleteFile(fileId)` | `packages/storage/src/file.ts` | Soft-deletes a file via `storage-delete-file` EF. |
+| `_internal/validateImageMagicBytes` | `packages/storage/src/_internal/validate-image.ts` | Magic-byte image validation (JPEG, PNG, WebP, GIF). Used by both adapters when content is image; rejects browser MIME lies. |
+| `_internal/compressImage` | `packages/storage/src/_internal/compress-image.ts` | Shared `browser-image-compression` wrapper with `useWebWorker:false` default (L1 lesson, avoids Radix Dialog hang). |
+| `_internal/toUploadUserMessage` | `packages/storage/src/_internal/error-messages.ts` | Maps Supabase error codes (RLS, payload-too-large, bucket-not-found, network, timeout) to user-friendly copy. |
+| `_internal/withUploadTimeout` | `packages/storage/src/_internal/timeout.ts` | 30s safety net wrapping all storage operations. |
+
 ## Shared utils package (`packages/utils/src/`)
 
 | Export | File | Description |
