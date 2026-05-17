@@ -65,3 +65,19 @@ export function handleAuthError(err: unknown): string {
   reportError(err instanceof Error ? err : new Error(String(err)));
   return FALLBACK_MESSAGE;
 }
+
+/**
+ * Handles unknown errors from any data mutation (RPC + Auth). Use in form catch blocks
+ * that wrap mutation hooks. Trusts that hooks throw via toAppError / toAuthError, so
+ * Error.message is already user-facing. Falls back to FALLBACK_MESSAGE otherwise.
+ */
+export function handleError(err: unknown): string {
+  if (isAuthError(err)) {
+    return toAuthError(err).message;
+  }
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  reportError(err instanceof Error ? err : new Error(String(err)));
+  return FALLBACK_MESSAGE;
+}

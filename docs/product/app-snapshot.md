@@ -201,7 +201,6 @@ All 12 tables are active and fully documented above.
 
 | Description                                                                                                   | Severity     | Linear                                          | Planned               |
 | ------------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------- | --------------------- |
-| Account forms (EmailChangeForm, PasswordForm, ProfileForm) still show raw SDK errors — auth forms now use Zod | should-fix   | —                                               | Phase 1D              |
 | No E2E test framework                                                                                         | nice-to-have | [PKO-15](https://linear.app/pko/issue/PKO-15)   | Phase 3F (Playwright) |
 | No CI/CD pipeline                                                                                             | nice-to-have | —                                               | Backlog               |
 | Security: RPC-first refactor needed for user_files (5 direct `.from()` calls bypass RLS intent)               | should-fix   | [PKO-216](https://linear.app/pko/issue/PKO-216) | Backlog               |

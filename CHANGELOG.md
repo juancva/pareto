@@ -10,6 +10,11 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Fixed (2026-05-17, account form error humanization)
+
+- **`ProfileForm` raw SDK errors humanized** (`apps/web/components/account/profile-form.tsx`). Both the avatar update toast and the profile-save inline alert previously discarded the mapped error message from `useUpdateProfile` and rendered a hardcoded "Failed to update profile. Please try again." string. They now surface the message produced by the new `handleError()` mapper, so RLS denials, validation errors, and rate limits read like the auth form messages instead of a generic fallback. `EmailChangeForm` and `PasswordForm` (account dialogs) already routed through `handleAuthError`; this closes the parity gap flagged by the App Health tech-debt item.
+- **`handleError(err)` exported from `@pareto/db/errors`**. Unified mapper that covers `AuthError` (delegates to `toAuthError`), already-mapped `Error` instances (uses `err.message`, trusting hooks to throw via `toAppError`), and unknown values (`reportError` + `FALLBACK_MESSAGE`). Sibling to `handleAuthError`; use it in mutation catch blocks where both auth and PostgREST errors can surface.
+
 ### Security (2026-05-16, realtime broadcast ACL hardening)
 
 - **`realtime.messages` RLS policy: `realtime_broadcast_private`** (migration `20260515225949`). Requires `private = true` on every message sent via `realtime.send()`. Prevents unauthenticated or cross-tenant listeners from subscribing to arbitrary broadcast channels. All 4 broadcast trigger functions (`broadcast_profile_change`, `broadcast_admin_users_change`, `broadcast_audit_log_insert`, `broadcast_legal_pages_change`) already passed `private: true`; this policy enforces it as a transport-level constraint.
