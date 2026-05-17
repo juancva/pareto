@@ -656,20 +656,28 @@ Steps to get a project forked from this pareto running end-to-end:
 
 ## 13. Rate Limiting
 
-Pareto does not ship a custom rate limiter. Forkers must configure rate limiting appropriate to their traffic profile.
+Pareto ships with the Supabase GoTrue rate limiter explicitly tuned for a brute-force baseline. Forkers can extend with additional layers as their traffic profile evolves.
 
-**Supabase built-in protections:**
+**Shipped defaults (`supabase/config.toml`, `[auth.rate_limit]`):**
 
-- **Auth endpoints:** Supabase GoTrue has built-in rate limiting on `/auth/v1/signup`, `/auth/v1/token`, `/auth/v1/recover`, and `/auth/v1/magiclink`. Defaults vary by plan. Configure in Supabase Dashboard > Authentication > Rate Limits.
-- **PostgREST (RPC/REST):** No built-in per-user rate limiting. Supabase relies on connection pooling limits (PgBouncer). High-traffic apps need additional protection.
+| Limit | Value | Rationale |
+|-------|-------|-----------|
+| `sign_in_sign_ups` | `10` per 5 min per IP (120/h) | Lowered from Supabase default 30 to frustrate credential stuffing without blocking legitimate retries. |
+| `token_verifications` | `10` per 5 min per IP | Lowered from 30 to stop OTP / magic-link grinding. |
+| `token_refresh` | `150` per 5 min per IP | Left at Supabase default; refresh is not a brute-force vector and SDKs are chatty. |
+| `email_sent` | `2` per hour | Default; tighten before opening signup at scale. |
+| `sms_sent` | `30` per hour | Default; tighten if SMS costs become a vector. |
+| `anonymous_users` | `30` per hour per IP | Default; only active when `enable_anonymous_sign_ins = true`. |
 
-**Recommended for forkers:**
+Apply the same values to remote projects via `supabase db push` or Supabase Dashboard > Authentication > Rate Limits. Dashboard values override local config in production, so keep them in sync.
+
+**Layers Pareto does NOT ship (deferred to forkers per their needs):**
 
 | Layer | Tool | When to add |
 |-------|------|------------|
-| Auth endpoints | Supabase Dashboard rate limits | Day 1 (adjust defaults if needed) |
-| API routes (Next.js) | Vercel WAF or `@vercel/edge` rate limiting | Before public launch |
-| Edge Functions | Custom rate limiter or Upstash `@upstash/ratelimit` | When exposing public endpoints |
+| API routes (Next.js) | Vercel WAF or `@vercel/edge` rate limiting | Before public launch if you expose untrusted endpoints |
+| Edge Functions | Custom limiter or Upstash `@upstash/ratelimit` | When exposing public endpoints |
 | RPC functions | `pg_rate_limiter` extension or application-level | When RPCs are called from untrusted clients |
+| CAPTCHA (`[auth.captcha]`) | hCaptcha / Turnstile | If brute-force pressure exceeds what rate limits alone can absorb |
 
-**Why Pareto does not include a rate limiter:** Rate limiting configuration is deployment-specific (traffic volume, plan tier, CDN). Including a default would either be too permissive (useless) or too restrictive (breaks legitimate use). Instead, forkers should configure rate limiting as part of their pre-launch checklist (see `agent-os/standards/global/pre-launch-checklist.md`).
+**Why the template tunes these values instead of leaving Supabase defaults:** the default `sign_in_sign_ups = 30` and `token_verifications = 30` are permissive enough that PKO-217 flagged the template as missing brute-force protection. Tightening to 10 ships a sane floor while staying inside `config.toml` (no application middleware, no extra dependencies). Forks can relax the values if their UX needs more headroom, but the floor is now deliberate, not accidental.

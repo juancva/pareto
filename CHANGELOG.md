@@ -10,6 +10,10 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security (2026-05-17, auth brute-force baseline)
+
+- **Supabase Auth rate limits tightened** (`supabase/config.toml`, `[auth.rate_limit]`). `sign_in_sign_ups` and `token_verifications` lowered from the Supabase defaults of 30 / 5 min per IP to 10 / 5 min per IP (120/h). Legitimate users rarely need more than 2-3 attempts; 10 leaves room for typos while making credential stuffing and OTP grinding visibly slower. `token_refresh` left at 150 (not a brute-force vector; SDK chatter). Inline comments document the rationale so forks understand what they are loosening if they raise the values. Resolves the "Application-level rate limiting missing on auth endpoints" tech-debt item (PKO-217); no application middleware or CAPTCHA dependency required.
+
 ### Fixed (2026-05-17, account form error humanization)
 
 - **`ProfileForm` raw SDK errors humanized** (`apps/web/components/account/profile-form.tsx`). Both the avatar update toast and the profile-save inline alert previously discarded the mapped error message from `useUpdateProfile` and rendered a hardcoded "Failed to update profile. Please try again." string. They now surface the message produced by the new `handleError()` mapper, so RLS denials, validation errors, and rate limits read like the auth form messages instead of a generic fallback. `EmailChangeForm` and `PasswordForm` (account dialogs) already routed through `handleAuthError`; this closes the parity gap flagged by the App Health tech-debt item.
