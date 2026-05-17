@@ -23,7 +23,7 @@ Standard: `agent-os/standards/global/template-polish-discipline.md`
 | Dimension     | State  | Last review         | Pending items                                                  | Next review trigger                     |
 |---------------|--------|---------------------|----------------------------------------------------------------|-----------------------------------------|
 | Code          | yellow | 2026-05-17 (iter-3) | Auth forms humanized (1A closed); pending /full-review since 7e29ba8 (Phase 3) | iter-3 Phase 3                          |
-| Architecture  | yellow | 2026-05-14 (iter-2) | `packages/` deep-modules audit in-flight in `trees/deepen-storage` worktree    | post iter-3                             |
+| Architecture  | green  | 2026-05-17 (iter-3) | Phase 2 audit verified `packages/` post-Mobile-Parity is deep (architecture-reviewer APPROVE, 0 shallow modules to deepen); entity-hook SSoT respected in 7 entities (0 violations). Separate `trees/deepen-storage` work continues for storage layer. | iter-3 Phase 3 review                   |
 | Security      | green  | 2026-05-17          | Phase 1 closed: rate limiting tightened (1C); user_files RPC bypass already shipped in Wave 2A (ADR-0077); PKO-216 + PKO-217 stale, ready to close | iter-3 Phase 3 review                   |
 | Docs (DAC)    | green  | 2026-05-17          | Sync template-capabilities + foundation post-Mobile-Parity     | iter-3 Phase 5                          |
 | Tests         | yellow | 2026-05-17          | No E2E framework (PKO-15); body-size check Edge (perf P1). `pnpm test:critical` green (36/36) post Phase 1A | post iter-3                             |
@@ -43,7 +43,7 @@ Not tracked yet. Add a row when one of these accumulates concrete pending items:
 |------|------------|-------------|-----------------------------------------------------------------------------|
 | 1    | 2026-05-14 | -           | Rule trim (design-system 392 -> 167), 7 docs archived, navbar2 rename       |
 | 2    | 2026-05-14 | converged   | Migration-playbook reconciliation, 2 archives, diminishing returns reached  |
-| 3    | 2026-05-17 | green       | Phase 1 closed: 1A auth-forms humanized (useAuthForm + handleAuthError SSoT); 1B RPC user_files already shipped in Wave 2A (no work needed, stale ledger entry); 1C rate limits tightened in `config.toml`. Phase 2 (architecture deepening) in-flight in `trees/deepen-storage`. Phase 3 (review since 7e29ba8) next. |
+| 3    | 2026-05-17 | green       | Phase 1 closed: 1A auth-forms humanized (`handleError` SSoT + USER_FACING_MESSAGES allowlist hardening); 1B RPC user_files already shipped in Wave 2A (stale ledger entry); 1C rate limits tightened in `config.toml`. Phase 2 closed: architecture audit APPROVE (0 shallow modules in `packages/`, 0 SSoT violations across 7 entities). Phase 3 (review since 7e29ba8) next. |
 
 ## Cross-references
 
