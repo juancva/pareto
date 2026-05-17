@@ -272,7 +272,12 @@ describe("useDeactivateUser", () => {
   });
 
   it("fires logAdminAction on success", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
+    // RPC returns idempotent envelope (status: 'ok' | 'no_change') since
+    // 20260510222619. Audit fires only when status === 'ok'.
+    mockRpc.mockResolvedValue({
+      data: { status: "ok", user_id: "user-444" },
+      error: null,
+    });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useDeactivateUser(), { wrapper: Wrapper });
@@ -314,7 +319,10 @@ describe("useReactivateUser", () => {
   });
 
   it("fires logAdminAction on success", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
+    mockRpc.mockResolvedValue({
+      data: { status: "ok", user_id: "user-666" },
+      error: null,
+    });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useReactivateUser(), { wrapper: Wrapper });

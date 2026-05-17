@@ -10,6 +10,22 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security (2026-05-16, realtime broadcast ACL hardening)
+
+- **`realtime.messages` RLS policy: `realtime_broadcast_private`** (migration `20260515225949`). Requires `private = true` on every message sent via `realtime.send()`. Prevents unauthenticated or cross-tenant listeners from subscribing to arbitrary broadcast channels. All 4 broadcast trigger functions (`broadcast_profile_change`, `broadcast_admin_users_change`, `broadcast_audit_log_insert`, `broadcast_legal_pages_change`) already passed `private: true`; this policy enforces it as a transport-level constraint.
+- **`realtime.messages` RLS policy: `realtime_admin_topics_service_role_only`** (migration `20260516195038`). Any topic matching the `admin-%` pattern (`admin-users-updates`, `admin-audit-logs-updates`) may only be published by `service_role`. Closes the vector where an authenticated non-admin caller could publish fake `user_updated` or `audit_log_created` events to admin channels, triggering cache invalidation or UI glitches in other admin sessions. Standard: `agent-os/standards/supabase/realtime-broadcast-hardening.md`.
+- **`protect_profile_fields` trigger bypass narrowed** (migration `20260516195038`). The GUC bypass condition now validates that `current_setting('app.bypass_trigger', true)` equals exactly `'true'` (not merely non-null). Defense-in-depth against misconfigured callers setting the GUC to a truthy-but-wrong value.
+- **Dependency pinning resolved (PKO-218)**. Core dependencies updated to semver ranges. Floating versions in `package.json` eliminated for the template's primary dependencies. PKO-218 closed.
+
+### Fixed (2026-05-16, realtime channel `private` flag)
+
+- **`use-realtime-channel` hook** (`packages/hooks/src/use-realtime-channel.ts`) updated to pass `private: true` when subscribing to channels. Aligns the client-side subscription with the new `realtime_broadcast_private` RLS policy. Without this flag, channels that enforce `private = true` on send would reject subscriptions from anonymous clients at the policy level, causing silent subscription failures.
+
+### Changed (2026-05-16, security hardening)
+
+- **Broadcast trigger functions** (`broadcast_profile_change`, `broadcast_admin_users_change`, `broadcast_audit_log_insert`, `broadcast_legal_pages_change`) documented with explicit `private: true` channel references and ACL migration pointers in `docs/architecture/technical-inventory/triggers.md`.
+- **Admin RPCs** (`deactivate_user`, `reactivate_user`, `update_user_app_role`) documentation updated to explicitly reference `app.bypass_trigger = 'true'` (custom GUC, ADR-0034) rather than the generic "bypass_trigger GUC" shorthand.
+
 ### Fixed (2026-05-12, admin avatar upload flow)
 
 - **Avatar upload stuck on "Uploading..."**: The Radix Dialog web worker blocked the upload progress event, causing the UI to hang indefinitely. Resolved by using a direct upload path that does not depend on the Dialog's execution context. Root causes also included a missing `avatars` Storage bucket and raw storage paths being passed directly as `<img src>` (no public URL composition).

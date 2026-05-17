@@ -253,8 +253,8 @@ describe("users columns", () => {
     expect(Array.isArray(usersColumns)).toBe(true);
   });
 
-  it("has exactly 5 columns", () => {
-    expect(usersColumns).toHaveLength(5);
+  it("has exactly 7 columns", () => {
+    expect(usersColumns).toHaveLength(7);
   });
 
   it("includes a role column with accessorKey appRole", () => {

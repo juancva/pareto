@@ -33,8 +33,9 @@ TECH:
 
 | Route       | File                           | Method | Auth | Description                                                                                                                                                                             |
 | ----------- | ------------------------------ | ------ | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/confirm`  | `app/(auth)/confirm/route.ts`  | GET    | No   | OTP token verification via `verifyOtp()`. Handles email confirmation and password recovery links. Redirects to `next` param on success, `/error` on failure.                            |
-| `/callback` | `app/(auth)/callback/route.ts` | GET    | No   | OAuth PKCE callback handler. Exchanges the `code` query param for a session via `exchangeCodeForSession()`. Redirects to `DEFAULT_AUTHENTICATED_ROUTE` on success, `/error` on failure. |
+| `/confirm`          | `app/(auth)/confirm/route.ts`            | GET    | No   | OTP token verification via `verifyOtp()`. Handles email confirmation and password recovery links. Redirects to `next` param on success, `/error` on failure.                            |
+| `/callback`         | `app/(auth)/callback/route.ts`           | GET    | No   | OAuth PKCE callback handler. Exchanges the `code` query param for a session via `exchangeCodeForSession()`. Redirects to `DEFAULT_AUTHENTICATED_ROUTE` on success, `/error` on failure. |
+| `/api/auth/logout`  | `app/api/auth/logout/route.ts`           | POST   | No   | Same-origin sign-out endpoint. Validates `Origin`/`Referer` against `NEXT_PUBLIC_SITE_URL`, calls `supabase.auth.signOut()`, writes a `logout` audit row via `logAudit`, and returns `{ok:true}`. Idempotent (no-op without a session). Called by `performLogout()` in `lib/auth/logout.ts`. |
 
 ## Next.js Redirects (next.config.ts)
 
