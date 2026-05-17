@@ -183,6 +183,46 @@ The Edge Function callers would remove their `.then(() => logEvent(...)).catch(.
 
 **Do not apply C2 to the boilerplate.** This recipe is opt-in for forks where regulatory compliance outweighs the UX degradation risk.
 
+## Amendment 2026-05-17: avatar SDK direct vs file EF chain is intentional
+
+Reviewers in this session asked "shouldn't avatar also go through the EF chain for uniformity / defense in depth?" The honest answer is **no**, and this section makes the rationale explicit so future contributors do not re-litigate.
+
+### Comparison matrix
+
+| Defense layer                        | Avatar (SDK direct) | File (EF chain)                   |
+| ------------------------------------ | ------------------- | --------------------------------- |
+| User auth (JWT)                      | yes                 | yes (Bearer header)               |
+| RLS on `storage.objects`             | yes (folder-bound)  | yes (same)                        |
+| Client-side magic-byte validation    | yes                 | yes (same `_internal/` core)      |
+| Server-side MIME / size cap          | RLS only            | yes (EF validates before signing) |
+| Allowlist on `entity_type`           | N/A (no field)      | yes (`is_valid_entity_type()`)    |
+| Per-user rate limit (20/min)         | no                  | yes                               |
+| DB tracking row (`user_files`)       | no                  | yes                               |
+| Audit log entry per upload           | no                  | yes (fire-and-forget)             |
+| Cold-start tax                       | none                | ~200-500ms per call               |
+
+### Why SDK direct is correct for avatar
+
+1. **Threat model match.** RLS policy `bucket_id = 'avatars' AND auth.uid()::text = (storage.foldername(name))[1]` already enforces "user can only write to their own folder". The EF chain would add allowlist + rate limit + audit, but avatar has no `entity_type` field, `upsert=true` makes spam meaningless (only overwrites own file), and audit-per-avatar-upload is not a typical compliance requirement.
+2. **Hot-path latency matters.** Avatar upload is user-facing UI. 200-500ms cold-start is perceivable. Paying it for a defense that does not match a real attack vector is theater.
+3. **Industry pattern.** Supabase docs recommend SDK direct + RLS for user-owned content. AWS S3 pre-signed URL pattern is the same shape. Stripe storage uses server-mediated signed URLs because their threat model differs (financial PII), not because RPC is always better.
+4. **Fork ergonomics.** Forks doing simple SaaS pay zero tax. Forks doing fintech/HIPAA opt in to uniformity by replacing `uploadAvatar`'s body to call the same EF chain; the public interface stays stable.
+
+### When to revisit this amendment (reopen the migration question)
+
+- Avatar bucket changes from public to private (the public bucket + RLS combo is the load-bearing assumption).
+- A fork's threat model requires audit log of every storage write (SOC2 Type 2, HIPAA, PCI). At that point the fork removes the asymmetry by migrating `uploadAvatar` to the EF chain.
+- Real-world attack surface emerges that RLS does not cover (e.g., a Supabase Storage vulnerability that bypasses RLS). At that point the EF chain becomes meaningful additional defense.
+- Storage operations get billing semantics (per-upload pricing, quotas). EF-mediated path is the right place to count, not SDK-direct.
+
+### What this amendment does NOT change
+
+- No code changes to avatar or file upload paths.
+- ADR-0090 original decision (file flow on EF chain) stands.
+- ADR-0064 Decision 2 (Server Actions) remains superseded.
+
+The amendment converts an implicit asymmetry into a documented architectural choice. Future contributors that find the asymmetry surprising should read this section before proposing a migration.
+
 ## Related
 
 - ADR-0033: Private-default storage with entity naming (avatars later reversed to public per ADR-0087)
