@@ -207,6 +207,7 @@ React Native components used only in the mobile app. Platform: `[expo]`.
 | Component | File | Description |
 | --------- | ---- | ----------- |
 | `NotificationBell` | `apps/mobile/src/components/notification-bell.tsx` | Bell icon with unread badge in the tab header. Wired to `useUnreadCount()`. Tap navigates to `/(app)/notifications`. WCAG 2.5.8: 44dp touch target. |
+| `LegalHtmlRenderer` | `apps/mobile/src/components/legal-html-renderer.tsx` | Renders sanitized HTML content (terms/privacy) in a React Native WebView. Accepts an `html` string prop. Applies minimal inline CSS for legibility on small screens. Used by the LegalPages screen in the mobile auth flow. Mobile equivalent of web `HtmlRenderer`. |
 
 ## shadcnblocks Reference Blocks
 

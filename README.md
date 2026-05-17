@@ -47,7 +47,7 @@ These are the kind of fixes that only surface after security reviews, production
 - **OAuth redirect protection.** The callback handler only redirects to a whitelist of allowed paths, preventing open redirect attacks.
 - **Password validation on both sides.** The same rules (8+ characters, uppercase, lowercase, digit) are enforced in the frontend forms and the database config.
 - **Input validation on all database functions.** Length limits, URL format checks, type validation. Defense in depth, not just one layer.
-- **63+ Architecture Decision Records** documenting every security, architecture, and design choice with context and reasoning.
+- **89+ Architecture Decision Records** documenting every security, architecture, and design choice with context and reasoning.
 
 ### Observability & Logging
 
@@ -142,7 +142,7 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 | Multi-tenant          | Retrofit later            | Not included     | Ready from day one (9 tables, RLS)               |
 | Role system           | Build it                  | Not included     | Two-tier (app + org level)                       |
 | Observability         | Set up yourself           | Not included     | Centralized layer + 4-table logging              |
-| Security hardening    | Hope you catch everything | Basic            | 63+ ADRs, production-grade defaults              |
+| Security hardening    | Hope you catch everything | Basic            | 89+ ADRs, production-grade defaults              |
 | Design system         | Install + configure       | Minimal          | 43 components, dark mode, semantic tokens        |
 | Testing               | Set up yourself           | Not included     | 399 tests running, patterns ready                |
 | Documentation         | Write from scratch        | README only      | DAC system + 184 standards + structure contract   |
