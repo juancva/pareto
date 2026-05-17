@@ -44,7 +44,7 @@ export default function RootLayout({
       >
         <a
           href="#main-content"
-          className="focus:bg-background focus:text-foreground sr-only focus:not-sr-only focus:absolute focus:z-50 focus:p-4"
+          className="focus-visible:bg-background focus-visible:text-foreground sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:z-50 focus-visible:p-4"
         >
           Skip to content
         </a>
@@ -52,7 +52,7 @@ export default function RootLayout({
           <QueryProvider>
             <ThemeProvider
               attribute="class"
-              defaultTheme="light"
+              defaultTheme="system"
               enableSystem
               disableTransitionOnChange
             >

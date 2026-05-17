@@ -26,7 +26,7 @@ export default function Error({
 
   if (isChunkError(error)) {
     return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center">
+      <div className="flex min-h-dvh flex-col items-center justify-center">
         <ErrorState
           title="App updated"
           description="A new version is available. Please refresh the page."

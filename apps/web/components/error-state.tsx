@@ -17,13 +17,17 @@ export function ErrorState({
   return (
     <Alert variant="destructive" className={cn("max-w-md", className)}>
       <AlertCircle className="size-4" />
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{description}</AlertDescription>
-      {onRetry && (
-        <Button onClick={onRetry} variant="outline" size="sm" className="mt-3">
-          Try again
-        </Button>
-      )}
+      <div className="flex flex-col gap-3">
+        <div>
+          <AlertTitle>{title}</AlertTitle>
+          <AlertDescription>{description}</AlertDescription>
+        </div>
+        {onRetry && (
+          <Button onClick={onRetry} variant="outline" size="sm" className="self-start">
+            Try again
+          </Button>
+        )}
+      </div>
     </Alert>
   );
 }
