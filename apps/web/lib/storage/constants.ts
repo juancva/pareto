@@ -11,5 +11,4 @@ export {
   FILE_UPLOAD_MAX_SIZE_BYTES,
   MIME_EXTENSIONS,
   MIME_LABELS,
-  UPSERT_CACHE_CONTROL,
 } from "@pareto/storage/internal/constants";
