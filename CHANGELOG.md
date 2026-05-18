@@ -38,6 +38,19 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **`touch_user_activity` grant hygiene.** REVOKE EXECUTE from anon (PUBLIC revoke alone did not strip anon's inherited grant in observed state) + GRANT EXECUTE to service_role (parity with sibling RPCs). The authenticated grant (proxy.ts heartbeat caller) is preserved.
 - **NOT applied per ADR-0092:** an earlier draft of Wave 1A added `FORCE ROW LEVEL SECURITY` on `legal_pages` and `user_activity` "for parity with the other user-data tables". ADR-0092 (accepted 2026-05-17, in dev via PR #22) explicitly documents the asymmetry as intentional: both tables have zero INSERT/UPDATE policies, and their SECURITY DEFINER writers (`upsert_legal_page`, `touch_user_activity`) carry their own authorization. With FORCE on, those writers fall into the `rls-silent-failures` pattern. The `/full-review-loop` security pass caught the contradiction before merge and reverted the FORCE statements.
 
+### Added (2026-05-18, fork-readiness polish iter-8)
+
+- **Web CI workflow** (`.github/workflows/web-ci.yml`). Runs lint, typecheck, the full unit-test tier, and a production build on every PR to `dev` and on every push to `dev`. Path filter scopes CI to `apps/web/**` plus consumed packages (`config`, `db`, `hooks`, `storage`, `types`, `utils`, `validators`), the lockfile, root `package.json`, `.npmrc`, and turbo config. All three `NEXT_PUBLIC_*` build vars honor matching repo Secrets (URL + key must be overridden together). Forks now inherit the same PR protection the mobile app already had via the four EAS workflows.
+- **Canonical `test` script on `@pareto/web`.** Every other workspace (mobile, hooks, utils) declared `test`; the web app was the lone outlier, so `pnpm test` at the root silently skipped 510 web unit tests. New script is `vitest run` (matches `test:unit`) so any new test file gets picked up by default; `test:pr` remains the explicit `tests/unit/` subset for the PR gate.
+
+### Fixed (2026-05-18, fork-readiness polish iter-8)
+
+- **`@pareto/hooks` vitest drift (5 tests across 3 files).** All five were pre-existing assertion drift from shipped source updates: two channel tests still asserted the single-arg `channel(name)` signature after the broadcast-hardening switch to `channel(name, { config: { private: true } })`; two `useUpdateProfile` tests still expected `?? null` payload values after commit f30247c moved to `?? undefined` (functionally equivalent: `update_my_profile` declares every param `DEFAULT NULL`); the `caches data` test raced React Query's commit and lacked a `@pareto/db/storage` mock so `getPublicStorageUrl` blew up the profile mapper. `pnpm --filter @pareto/hooks test` is 49 of 49 green. Source comment in `use-profile.ts` updated so the rationale matches the code. The `keep-existing-semantics` assertion now pins the full clear-flag contract across all four nullable fields.
+
+### Removed (2026-05-18, fork-readiness polish iter-8)
+
+- **`.archive/CLAUDE.md.20260510-171556`.** Stale May 10 backup of `CLAUDE.md` sitting in tracked tree. Forks should ship a clean root; backups live in git history, not on disk.
+
 ### Security (2026-05-17, iter-7 security review follow-up)
 
 - **ADR-0092 records FORCE RLS asymmetry decision for `legal_pages` and `user_activity`.** Security review (full `dev` vs `main` audit, 108 files) flagged both tables as missing `FORCE ROW LEVEL SECURITY` (sibling of the iter-5 `push_tokens` hardening). Re-analysis showed naive application would break the admin Legal editor (`upsert_legal_page` SECURITY DEFINER has no INSERT/UPDATE policies); per `rls-pragmatic.md` FORCE is not needed when only `authenticated`/`anon` query and the SECURITY DEFINER writer carries its own authorization. ADR-0092 documents the intentional asymmetry, fork-time triggers to revisit, and consolidates two related fork-readiness notes (avatars bucket PII fork warning, mobile avatar EF bypass DEBT-014).
