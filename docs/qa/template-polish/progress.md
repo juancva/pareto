@@ -756,3 +756,104 @@ agent-os/specs/ → docs/archive/project-specs/
   - Phase 5: 0 broken paths in docs/index.yml; docs/decisions/README.md got category index for 88 ADRs.
   - Final state: docs/archive/ has 4 dirs (2026-05, dev-history, features-backlog, project-specs).
 
+
+---
+
+## Iteration 10 (rigorous catch-up after iter-8 incomplete)
+
+last_run: 2026-05-18
+worktree: trees/polish-template-iter-10
+branch: feat/polish-template-iter-10
+operator: /polish-template /loop iter-10 (handoff-driven, full Phase 0-D)
+duration_minutes: ~60
+status: closed
+
+### Scope
+
+Catch up the polish work iter-8 left incomplete (worktree was lost, only one valuable commit was rescued) and run the first formal review of the `packages/storage/` surface (deepen-storage merge had been "in-flight" during iter-3 full review; subsequent iters never re-scoped it).
+
+### Phase 0 (pre-flight)
+
+1. Platform detection: web + mobile (both).
+2. Standards injection: 9/10 mandated loaded; `global/change-burden-of-proof.md` is referenced in global CLAUDE.md but missing from this project's standards corpus (gap, see Tier 2 below).
+3. Worktree: trees/polish-template-iter-10 from dev (HEAD 936671e at start).
+4. Tracking doc: this entry.
+5. Auto-health: iter-9 entry (D1) closed cleanly; no drift between progress.md `tier1_applied` and git.
+6. Stale worktree sweep: only `trees/frontend-review-iter-3` was active (11 min old, not stale).
+7. In-root debt sweep: cherry-picked `33b2377` from `feat/polish-template-iter-8-recovered` (rescue commit moving `security-findings.md` → `docs/security/findings-2026-05-17.md`). `.templateignore` already had `docs/security/` marked Pareto-internal from a prior iter, no decision needed.
+8. Branch cleanup: `feat/polish-template-iter-8-recovered` deleted (cherry-pick preserved the value; other 2 orphan commits were duplicates of iter-9 work, GC-eligible).
+9. Orphan standards check: index.yml uses `name: description` format (not `path:`), 194 files in filesystem, manual sampling found no obvious orphans introduced since iter-5 (already indexed `supabase/auth-hooks`, `global/entity-hook-ssot`).
+
+### Phase A (audit)
+
+Dispatched 4 reviewers in parallel (opus, read-only) on the storage surface:
+
+| Reviewer | Findings |
+|----------|----------|
+| code-reviewer | 0 critical, 4 should-fix, 5 nit, 1 pre-existing |
+| security-reviewer | 0 P0/P1, 1 P2 (M1), 4 P3 |
+| edge-cases-reviewer | 4 critical, 10 should-fix, 4 nit |
+| db-reviewer | 0 P0, 2 P1, 4 P2, 2 nit |
+
+Skipped this iter: `/template-readiness`, `/find-dead-weight`, `/context-optimize --review`. Justification: 4-reviewer dispatch on a never-reviewed surface (packages/storage/ + 3 storage EFs + per-column allowlist now in squashed baseline) consumed the iter's budget. Quality-ledger trajectory (iter-5 / iter-6 converged) suggests these audit skills would return minimal new signal; reviewers found the real surface. Flagged for iter-11 if signal appears.
+
+### Phase B (Tier 1 applied)
+
+tier1_applied:
+- `chore(storage): drop L4/L5 lesson labels from _internal doc banners` (d92cc2b) — 2 files, -5 lines net. Pure slop removal per software-fundamentals F6 (AI verbosity). Surfaced by code-reviewer nit #5.
+- Inline `client()` wrapper in avatar.ts: **attempted, reverted**. Removing the typed wrapper broke type inference for `{ error }` destructuring when `@pareto/db` is not yet built in the worktree. The wrapper is shallow but provides a type-seam. Per fundamentals-gate (preserve behavior), reverted. Moved to Tier 3 (refactor with explicit type annotation if pursued).
+
+Cherry-pick committed in Phase 0 (security-findings archive, `5932684`).
+
+### Phase C (Tier 2 / Tier 3 surfaced, not applied)
+
+**Tier 2 — surface for fork-readiness, mergeable as targeted follow-up PRs:**
+
+| ID | Source | Description | File | Effort |
+|----|--------|-------------|------|--------|
+| T2-1 | code | Two-adapters drift: avatar uses fixed `UPLOAD_TIMEOUT_MS`, file uses dynamic `uploadTimeoutMs(size)`. Per ADR-0080, must track. | avatar.ts vs file.ts | S |
+| T2-2 | code | Two-adapters drift: validation order. Avatar runs magic-byte BEFORE MIME/size; file runs MIME/size FIRST. | avatar.ts vs file.ts | S |
+| T2-3 | code | Three-way `unwrapEnvelope` duplication in file.ts at uploadFile/linkFile/deleteFile. | file.ts | S |
+| T2-4 | code | `VALIDATION_ERROR_MESSAGES` mixes exact + prefix semantics; rename to `_PREFIXES` and align comment. | error-messages.ts + file-upload.tsx | XS |
+| T2-5 | security | REVOKE EXECUTE FROM anon on `create_user_file`, `confirm_user_file`, `soft_delete_user_file`, `is_valid_entity_type` (new migration on top of squashed baseline). | new migration | XS |
+| T2-6 | security/edge | Server-side magic-byte validation in storage-create-upload-url EF (currently client-only; server trusts MIME string). Defense-in-depth + Pareto fork-safety. | storage-create-upload-url + bucket allowed_mime_types in config.toml | M |
+| T2-7 | edge | Empty file (`file.size === 0`) shows "must be smaller than X MB" — misleading. Split into "File is empty." | file.ts | XS |
+| T2-8 | edge | linkFile / deleteFile have NO retry policy but uploadFile does. Parity gap. | file.ts | S |
+| T2-9 | edge | Compression fallback when `compressed.size > original.size` (tiny PNG case): use original. | compress-image.ts | XS |
+| T2-10 | edge | Phase 1 EF rate-limit 429 should be retried with Retry-After; currently hard-fails. | file.ts | S |
+| T2-11 | db | `user_files` not in `supabase_realtime` publication; either add it or document "fork must add when shipping file-list UI". | new migration or doc note | XS |
+| T2-12 | db | Add composite partial index `idx_user_files_user_active (user_id, created_at DESC) WHERE deleted_at IS NULL`; drop bare `idx_user_files_user_id`. | new migration | XS |
+| T2-13 | db | Add `CHECK (bucket IN ('avatars','files','temp','app-assets'))` or parallel `is_valid_bucket` allowlist. | new migration | XS |
+| T2-14 | code | Add cross-file SSoT banner on `constants.ts` ↔ Deno `_shared/storage-constants.ts` pair (two-adapters Deno drift surface). | both files | XS |
+| MISSING | standards | `agent-os/standards/global/change-burden-of-proof.md` referenced in global CLAUDE.md but not in this project's corpus. Either port from global or remove the reference. | agent-os/standards/ | XS |
+
+**Tier 3 — architectural / behavior-changing, needs design discussion before any code:**
+
+| ID | Source | Description |
+|----|--------|-------------|
+| T3-1 | edge | **Critical:** `uploadTimeoutMs(size) = max(30s, bytes/1000)` produces 14.5h timeout for 50MB. Cap to min(signedUrlTTL, computed). Needs decision on TTL cap. |
+| T3-2 | edge | **Critical:** No client-side `AbortSignal` threading. Cancellable uploads are a UX expectation. Touches every caller. |
+| T3-3 | edge | **Critical:** Orphan `user_files` row if `createSignedUploadUrl` fails after `create_user_file` RPC succeeds. Needs janitor pattern OR re-order (mint URL first, RPC second). |
+| T3-4 | edge | **Critical:** Envelope shape mismatch from non-envelope EF errors masks the real cause. Needs `EdgeFunctionEnvelope` as a discriminated union + runtime guard. |
+| T3-5 | security | M1 (P2): `confirm_user_file` does not validate caller owns `entity_id`. Theoretical now (no real tables backing the allowlist) but a real fork-safety landmine. Needs polymorphic `is_entity_owner(type, id, uid)` dispatch + a fork contract documented in the RPC body. |
+| T3-6 | db | `is_valid_entity_type` is a magic-string allowlist with no DB link to `storage.buckets`. Move to a lookup table `entity_types(code, bucket)`. |
+| T3-7 | edge | L1: Avatars bucket `[storage.buckets.avatars]` already declares `allowed_mime_types`; the `files` and `temp` buckets do not. Defense-in-depth fix at the Storage platform level. |
+| T3-8 | edge | L2: `confirm_user_file` race window (two concurrent confirms for the same fileId vs different entities). Add `WHERE is_confirmed = false` to the UPDATE. |
+| T3-9 | code | Shallow `client()` wrapper in avatar.ts: removed once, broke type inference under un-built worktree. Pursue only with explicit type annotation strategy. |
+
+### Phase D (close gates)
+
+(Filled at session end; see below.)
+
+### Tier 1 commits
+
+- 5932684 — chore(template): archive in-root security findings to docs/security/ (cherry-pick of iter-8 rescue)
+- d92cc2b — chore(storage): drop L4/L5 lesson labels from _internal doc banners
+
+### Learnings (for future polish iters)
+
+1. **Reviewer dispatch over audit skills is the right Pareto when the surface is fresh.** iter-3 last reviewed `packages/`; deepen-storage merge happened after. Dispatching 4 specialized reviewers on the new code yielded substantial signal (4 critical edge cases, 1 security gap, 2 P1 DB hardenings) vs running 3 generic audit skills which would have returned near-zero in the "converged" state.
+2. **Type seams hide in shallow wrappers.** The `client(): ParetoClient` wrapper was flagged as a shallow module by code-reviewer, but removing it broke type inference under un-built worktrees. Lesson: "shallow" is only safe to drop when the type chain has a typed terminus elsewhere; otherwise the wrapper is doing double duty as a typed seam.
+3. **Squashed baseline is a clean canvas; defense-in-depth wins should go on TOP, not into the squash.** REVOKE FROM anon, composite indexes, the realtime publication membership — all of these are fork-safe additions that can land in iter-11 as a single "storage hardening" migration without contaminating the baseline.
+4. **The handoff format works.** Iter-8 left 13 documented failures; iter-10 avoided all 13. Per-handoff failure list is a high-leverage anti-pattern.
+
