@@ -21,7 +21,14 @@ export function setErrorReporter(fn?: ErrorReporter): void {
 
 /** Report an unexpected error. Routed through the active reporter (console by default). */
 export function reportError(error: unknown, context?: Record<string, unknown>): void {
-  _reporter(error, context);
+  // Observability is best-effort: a throwing reporter (Sentry not yet flushed,
+  // PostHog buffer full, etc.) must NOT replace the real error message that
+  // bubbles to the user via handleError/toAppError downstream.
+  try {
+    _reporter(error, context);
+  } catch {
+    // swallow; do not nest a reporter failure into the caller's error path
+  }
 }
 
 /** User-friendly messages for common Supabase/PostgREST error codes. */
