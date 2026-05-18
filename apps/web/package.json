@@ -8,7 +8,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "supabase:gen:types": "supabase gen types typescript --local > ../../packages/types/src/database.types.ts",
-    "test": "vitest run tests/unit/",
+    "test": "vitest run",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:unit:coverage": "vitest run --coverage",

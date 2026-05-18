@@ -230,12 +230,19 @@ describe("useUpdateProfile", () => {
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
     const [, params] = mockRpc.mock.calls[0]!;
+    // Pin the full clear-flag contract: every nullable field must report
+    // clear=false when its value is unset, so a future refactor that drops
+    // a flag for one column gets caught here.
     expect(params).toMatchObject({
       p_timezone: "UTC",
       p_clear_timezone: false,
       p_clear_first_name: false,
+      p_clear_last_name: false,
+      p_clear_avatar_url: false,
     });
     expect((params as Record<string, unknown>).p_first_name).toBeUndefined();
+    expect((params as Record<string, unknown>).p_last_name).toBeUndefined();
+    expect((params as Record<string, unknown>).p_avatar_url).toBeUndefined();
   });
 
   it("throws toAppError when RPC returns an error", async () => {

@@ -17,6 +17,8 @@ on:
       - 'packages/utils/**'
       - 'packages/validators/**'
       - 'pnpm-lock.yaml'
+      - 'package.json'
+      - '.npmrc'
       - 'turbo.json'
       - '.nvmrc'
       - '.github/workflows/web-ci.yml'
@@ -32,6 +34,8 @@ on:
       - 'packages/utils/**'
       - 'packages/validators/**'
       - 'pnpm-lock.yaml'
+      - 'package.json'
+      - '.npmrc'
       - 'turbo.json'
       - '.nvmrc'
       - '.github/workflows/web-ci.yml'
@@ -51,12 +55,16 @@ jobs:
 
     env:
       # Build-time env. Production values come from Vercel secrets.
-      # CI only needs values that satisfy "is defined" checks in the build.
-      # The build path does not call Supabase, so placeholders are enough.
-      # Forks should override via repo Secrets if they extend CI to integration tests.
-      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      # CI only needs values that satisfy "is defined" checks in the build;
+      # the build path does not call Supabase, so placeholders are enough.
+      #
+      # All three NEXT_PUBLIC_* below honor a matching repo Secret when forks
+      # extend CI to integration tests. URL + key must be overridden TOGETHER:
+      # if only one is set the realm mismatches and integration steps fail
+      # silently. Defaults target local Supabase.
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321' }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-key-replaced-in-real-deploys' }}
-      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000' }}
       # Keep observability silent on CI so the build does not attempt
       # to ship telemetry to PostHog.
       NEXT_PUBLIC_OBSERVABILITY_ENABLED: 'false'
