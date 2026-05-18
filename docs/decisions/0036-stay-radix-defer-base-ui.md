@@ -8,6 +8,8 @@ CONTEXT: Phase 4A design research revealed shadcn/ui supports both Radix and Bas
 
 # ADR-0036: Stay on Radix, Defer Base UI Migration
 
+**Status:** Superseded by [ADR-0076](0076-intent-to-migrate-base-ui.md)
+
 ## Status
 
 Superseded by ADR-0076 (2026-04-13). Base UI is now a valid option in shadcn/ui with
