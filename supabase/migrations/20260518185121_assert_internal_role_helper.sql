@@ -134,6 +134,13 @@ $$;
 -- role NOT IN allowlist`) fell through on NULL role. The new helper rejects
 -- NULL regardless of mode; only the literal 'none' string is accepted in
 -- DIRECT-OK mode, which preserves seed.sql + migration callers.
+--
+-- Trade-off acknowledged: a future caller in a role-stripped context (e.g.,
+-- session-replication-role tooling that nulls the role GUC) now hard-fails
+-- with 42501 instead of silently dropping the log entry. We prefer the loud
+-- failure: an aborted txn surfaces the broken caller; a silent log loss
+-- hides it. No real-world caller does this today; flagged here so a future
+-- audit can find the rationale instead of regressing the gate.
 CREATE OR REPLACE FUNCTION public.log_event(
   p_level text,
   p_source text,
