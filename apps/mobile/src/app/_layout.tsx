@@ -47,14 +47,20 @@ SplashScreen.preventAutoHideAsync();
 
 function AuthGate() {
   const { session, isLoading } = useAuth();
-  const segments = useSegments();
+  // Widen to string[] so segments[n>0] is type-safe. Expo Router's default
+  // RouteSegments<Route> collapses to [string] when typed routes are not
+  // generated, which silently broke the OAuth callback skip-guard below.
+  const segments: readonly string[] = useSegments();
   const router = useRouter();
 
   useEffect(() => {
     if (isLoading) return;
 
     const inAuthGroup = segments[0] === "(auth)";
-    const isCallback = segments[1] === "callback";
+    // OAuth callback lives at app/(auth)/auth/callback.tsx, so segments there
+    // are ["(auth)", "auth", "callback"]. Check the last segment so this stays
+    // correct if the file is ever moved (e.g. back to (auth)/callback).
+    const isCallback = segments[segments.length - 1] === "callback";
 
     if (!session && !inAuthGroup) {
       router.replace("/(auth)/login");
