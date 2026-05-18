@@ -10,6 +10,16 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security (2026-05-17, iter-7 security review follow-up)
+
+- **ADR-0092 records FORCE RLS asymmetry decision for `legal_pages` and `user_activity`.** Security review (full `dev` vs `main` audit, 108 files) flagged both tables as missing `FORCE ROW LEVEL SECURITY` (sibling of the iter-5 `push_tokens` hardening). Re-analysis showed naive application would break the admin Legal editor (`upsert_legal_page` SECURITY DEFINER has no INSERT/UPDATE policies); per `rls-pragmatic.md` FORCE is not needed when only `authenticated`/`anon` query and the SECURITY DEFINER writer carries its own authorization. ADR-0092 documents the intentional asymmetry, fork-time triggers to revisit, and consolidates two related fork-readiness notes (avatars bucket PII fork warning, mobile avatar EF bypass DEBT-014).
+- **`reportError` reporter is now overridable.** `packages/db/src/errors.ts` exports `reportError` + `setErrorReporter(fn)` so platform-specific impls (e.g. mobile observability wrapper) can replace the default console transport at app startup. `client.native.ts` SecureStore failure paths now route through it instead of bare `console.error`, so token-storage degradation reaches the platform crash reporter once mobile wires its reporter.
+
+### Changed (2026-05-17, iter-7 config fork-readiness)
+
+- **`supabase/config.toml` documents production session override.** Added commented `[remotes.production.auth.sessions]` block in the prod-override section with three profile recommendations (fintech 8h/30m, internal admin 12h/1h, consumer SaaS keeps 24h/8h baseline). Forks holding sensitive data have a one-line tightening path.
+- **`supabase/config.toml` documents CAPTCHA enable triggers.** Inline criteria above the commented `[auth.captcha]` block: enable when >10k MAU, processing payments/PII, or observing credential stuffing in logs. Forks now know WHEN to enable instead of guessing.
+
 ### Fixed (2026-05-17, ADR-0090 post-merge review Group B)
 
 - **Cross-platform compress-image (mobile parity restored).** `packages/storage/src/_internal/compress-image.ts` split into `.ts` (web, unchanged) + `.native.ts` (mobile stub). Metro auto-resolves the platform variant; web bundlers pick the `.ts`. `browser-image-compression` moved from `dependencies` to optional `peerDependencies` so mobile installs nothing extra. Closes the ADR-0090 cross-platform claim regression: Metro would previously crash with `document is undefined`. Tracked as DEBT-013 (replace native stub with `expo-image-manipulator` when mobile uploads images).

@@ -11,28 +11,29 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import type { Database } from "@pareto/types/database";
+import { reportError } from "./errors";
 
 const ExpoSecureStoreAdapter = {
   async getItem(key: string) {
     try {
       return await SecureStore.getItemAsync(key);
-    } catch {
-      console.error("[pareto/db] SecureStore.getItem failed");
+    } catch (err) {
+      reportError(err, { op: "SecureStore.getItem" });
       return null;
     }
   },
   async setItem(key: string, value: string) {
     try {
       await SecureStore.setItemAsync(key, value);
-    } catch {
-      console.error("[pareto/db] SecureStore.setItem failed");
+    } catch (err) {
+      reportError(err, { op: "SecureStore.setItem" });
     }
   },
   async removeItem(key: string) {
     try {
       await SecureStore.deleteItemAsync(key);
-    } catch {
-      console.error("[pareto/db] SecureStore.removeItem failed");
+    } catch (err) {
+      reportError(err, { op: "SecureStore.removeItem" });
     }
   },
 };
