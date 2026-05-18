@@ -601,10 +601,6 @@ export type Database = {
         Returns: undefined
       }
       bulk_insert_notifications: { Args: { p_rows: Json }; Returns: Json }
-      check_and_record_webhook_event: {
-        Args: { p_event_type: string; p_stripe_event_id: string }
-        Returns: boolean
-      }
       check_user_consent: {
         Args: { p_document_type: string; p_document_version: string }
         Returns: boolean

@@ -28,10 +28,16 @@
 
 BEGIN;
 
--- Drop RPC first (depends on integration_logs table).
+-- Drop RPCs first (depend on the tables that follow).
 DROP FUNCTION IF EXISTS public.log_integration_event(
   text, text, integer, text, text, integer
 );
+-- check_and_record_webhook_event is a plpgsql RPC that INSERTs into
+-- stripe_webhook_events. CASCADE on the table does not remove it
+-- (plpgsql bodies are not validated at compile time), so we drop it
+-- explicitly to avoid leaving an orphaned function pointing to a
+-- non-existent table.
+DROP FUNCTION IF EXISTS public.check_and_record_webhook_event(text, text);
 
 -- Drop tables. CASCADE removes policies, indexes, and grants.
 -- (Validated: no FKs point in, no dependent views.)
