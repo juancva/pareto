@@ -184,39 +184,6 @@ export type Database = {
         }
         Relationships: []
       }
-      integration_logs: {
-        Row: {
-          created_at: string
-          direction: string
-          duration_ms: number | null
-          id: string
-          request_summary: string | null
-          response_summary: string | null
-          service: string
-          status_code: number | null
-        }
-        Insert: {
-          created_at?: string
-          direction: string
-          duration_ms?: number | null
-          id?: string
-          request_summary?: string | null
-          response_summary?: string | null
-          service: string
-          status_code?: number | null
-        }
-        Update: {
-          created_at?: string
-          direction?: string
-          duration_ms?: number | null
-          id?: string
-          request_summary?: string | null
-          response_summary?: string | null
-          service?: string
-          status_code?: number | null
-        }
-        Relationships: []
-      }
       legal_pages: {
         Row: {
           content_html: string
@@ -453,30 +420,6 @@ export type Database = {
           token?: string
           updated_at?: string
           user_id?: string
-        }
-        Relationships: []
-      }
-      stripe_webhook_events: {
-        Row: {
-          created_at: string
-          event_type: string
-          id: string
-          processed_at: string
-          stripe_event_id: string
-        }
-        Insert: {
-          created_at?: string
-          event_type: string
-          id?: string
-          processed_at?: string
-          stripe_event_id: string
-        }
-        Update: {
-          created_at?: string
-          event_type?: string
-          id?: string
-          processed_at?: string
-          stripe_event_id?: string
         }
         Relationships: []
       }
@@ -845,17 +788,6 @@ export type Database = {
           p_level: string
           p_message: string
           p_source: string
-        }
-        Returns: undefined
-      }
-      log_integration_event: {
-        Args: {
-          p_direction: string
-          p_duration_ms?: number
-          p_request_summary?: string
-          p_response_summary?: string
-          p_service: string
-          p_status_code?: number
         }
         Returns: undefined
       }
