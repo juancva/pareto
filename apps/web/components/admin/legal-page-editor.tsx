@@ -76,13 +76,16 @@ export function LegalPageEditor({
   //
   // Gated on `!isSaving` to avoid mid-flight baseline drift: if a Realtime
   // push arrives between submit and resolve, adopting the broadcast value
-  // would race against the in-flight RPC's expected baseline.
+  // would race against the in-flight RPC's expected baseline. Also gated on
+  // `!conflictOpen`: if a third admin's edit arrives while the conflict
+  // dialog is still open, adopting it here would silently swap the baseline
+  // and let the user overwrite that third edit they never saw.
   useEffect(() => {
-    if (!isSaving && content === initialContent) {
+    if (!isSaving && !conflictOpen && content === initialContent) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reset editor baseline on prop change when clean
       setExpectedUpdatedAt(updatedAt);
     }
-  }, [updatedAt, content, initialContent, isSaving]);
+  }, [updatedAt, content, initialContent, isSaving, conflictOpen]);
 
   const label = SLUG_LABELS[slug];
 

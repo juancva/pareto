@@ -149,6 +149,7 @@ export default function UpdatePasswordScreen() {
                   className="flex-row items-center gap-2"
                   accessibilityRole="progressbar"
                   accessibilityLabel="Waiting for recovery link to be confirmed"
+                  accessibilityValue={{ text: "In progress" }}
                 >
                   <ActivityIndicator />
                   <Text className="text-muted-foreground">

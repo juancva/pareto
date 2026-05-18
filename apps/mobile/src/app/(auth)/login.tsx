@@ -167,10 +167,14 @@ export default function LoginScreen() {
             </View>
 
             <View className="flex flex-col gap-2">
-              <Link href="/(auth)/forgot-password">
+              <Link href="/(auth)/forgot-password" accessibilityRole="link">
                 <Text className="text-sm text-primary">Forgot your password?</Text>
               </Link>
-              <Link href="/(auth)/sign-up">
+              <Link
+                href="/(auth)/sign-up"
+                accessibilityRole="link"
+                accessibilityLabel="Don't have an account? Sign up"
+              >
                 <Text className="text-sm text-muted-foreground">
                   Don&apos;t have an account?{" "}
                   <Text className="text-primary">Sign up</Text>

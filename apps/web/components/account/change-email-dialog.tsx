@@ -128,13 +128,18 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
           <div className="flex flex-col gap-4">
             <Alert role="status">
               <Mail className="h-4 w-4" aria-hidden="true" />
-              <AlertDescription>
+              <AlertDescription id="email-change-success-description">
                 Check your email at <strong>{pendingEmail}</strong>. Your current address{" "}
                 <strong>{currentEmail}</strong> stays active until you confirm the change.
               </AlertDescription>
             </Alert>
             <DialogFooter>
-              <Button ref={doneRef} type="button" onClick={() => onOpenChange(false)}>
+              <Button
+                ref={doneRef}
+                type="button"
+                onClick={() => onOpenChange(false)}
+                aria-describedby="email-change-success-description"
+              >
                 Done
               </Button>
             </DialogFooter>

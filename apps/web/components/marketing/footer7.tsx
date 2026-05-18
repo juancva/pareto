@@ -19,12 +19,12 @@ const defaultLegalLinks = [
 ];
 
 const Footer7 = ({
-  copyright = "© 2026 Brand. All rights reserved.",
+  copyright = `© ${new Date().getFullYear()} Brand. All rights reserved.`,
   legalLinks = defaultLegalLinks,
   className,
 }: Footer7Props) => {
   return (
-    <footer className={cn("py-4", className)}>
+    <footer aria-label="Site footer" className={cn("py-4", className)}>
       <div className="container">
         <div className="text-muted-foreground flex flex-col justify-between gap-4 border-t py-6 text-xs font-medium md:flex-row md:items-center md:text-left">
           <p className="order-2 lg:order-1">{copyright}</p>

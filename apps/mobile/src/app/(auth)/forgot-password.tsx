@@ -85,7 +85,7 @@ export default function ForgotPasswordScreen() {
                 <Text className="text-foreground">
                   Check your inbox for a reset link. You can close this screen.
                 </Text>
-                <Link href="/(auth)/login">
+                <Link href="/(auth)/login" accessibilityRole="link">
                   <Text className="text-sm text-primary">Back to sign in</Text>
                 </Link>
               </View>
@@ -118,7 +118,7 @@ export default function ForgotPasswordScreen() {
                   )}
                 </Button>
 
-                <Link href="/(auth)/login">
+                <Link href="/(auth)/login" accessibilityRole="link">
                   <Text className="text-sm text-muted-foreground">Back to sign in</Text>
                 </Link>
               </View>
