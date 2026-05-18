@@ -200,7 +200,7 @@ Deno.serve(async (req: Request) => {
     });
 
     if (rpcError) {
-      await trackError("create_user_file RPC failed", {
+      trackError("create_user_file RPC failed", {
         user_id: user.id,
         error: rpcError.message,
         code: rpcError.code,
@@ -213,13 +213,13 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!rpcData) {
-      await trackError("create_user_file returned no data", { user_id: user.id });
+      trackError("create_user_file returned no data", { user_id: user.id });
       return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
     }
 
     const fileId = (rpcData as { file_id?: string }).file_id;
     if (!fileId) {
-      await trackError("create_user_file did not return file_id", { user_id: user.id });
+      trackError("create_user_file did not return file_id", { user_id: user.id });
       return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
     }
 
@@ -228,7 +228,7 @@ Deno.serve(async (req: Request) => {
       .createSignedUploadUrl(storagePath, { upsert: false });
 
     if (signedError || !signedData) {
-      await trackError("createSignedUploadUrl failed (orphan user_files row left for janitor)", {
+      trackError("createSignedUploadUrl failed (orphan user_files row left for janitor)", {
         user_id: user.id,
         bucket,
         storagePath,
@@ -248,7 +248,7 @@ Deno.serve(async (req: Request) => {
       { origin },
     );
   } catch (err) {
-    await trackError("Unexpected error in storage-create-upload-url", {
+    trackError("Unexpected error in storage-create-upload-url", {
       user_id: user.id,
       error: err instanceof Error ? err.message : String(err),
     });

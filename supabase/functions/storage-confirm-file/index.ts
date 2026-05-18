@@ -159,7 +159,7 @@ Deno.serve(async (req: Request) => {
         return envelopeError("forbidden", "Not authorized.", 403, { origin });
       }
 
-      await trackError("confirm_user_file RPC failed", {
+      trackError("confirm_user_file RPC failed", {
         user_id: user.id,
         fileId,
         error: error.message,
@@ -170,7 +170,7 @@ Deno.serve(async (req: Request) => {
 
     const result = data as { confirmed: boolean; was_idempotent: boolean } | null;
     if (!result?.confirmed) {
-      await trackError("confirm_user_file returned unexpected payload", {
+      trackError("confirm_user_file returned unexpected payload", {
         user_id: user.id,
         fileId,
         data,
@@ -201,7 +201,7 @@ Deno.serve(async (req: Request) => {
 
     return envelopeOk({ confirmed: true as const }, { origin });
   } catch (err) {
-    await trackError("Unexpected error in storage-confirm-file", {
+    trackError("Unexpected error in storage-confirm-file", {
       user_id: user.id,
       fileId,
       error: err instanceof Error ? err.message : String(err),

@@ -133,7 +133,7 @@ Deno.serve(async (req: Request) => {
         return envelopeError("forbidden", "Not authorized.", 403, { origin });
       }
 
-      await trackError("soft_delete_user_file RPC failed", {
+      trackError("soft_delete_user_file RPC failed", {
         user_id: user.id,
         fileId,
         error: error.message,
@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
 
     const payload = data as { deleted: boolean; bucket: string; storage_path: string } | null;
     if (!payload?.deleted || !payload.bucket || !payload.storage_path) {
-      await trackError("soft_delete_user_file returned unexpected payload", {
+      trackError("soft_delete_user_file returned unexpected payload", {
         user_id: user.id,
         fileId,
         data,
@@ -161,7 +161,7 @@ Deno.serve(async (req: Request) => {
 
     if (storageError) {
       // Best-effort: log critical but do not fail the response
-      await trackError("storage cleanup failed post-soft_delete (orphan_storage)", {
+      trackError("storage cleanup failed post-soft_delete (orphan_storage)", {
         user_id: user.id,
         fileId,
         bucket: payload.bucket,
@@ -192,7 +192,7 @@ Deno.serve(async (req: Request) => {
 
     return envelopeOk({ deleted: true as const }, { origin });
   } catch (err) {
-    await trackError("Unexpected error in storage-delete-file", {
+    trackError("Unexpected error in storage-delete-file", {
       user_id: user.id,
       fileId,
       error: err instanceof Error ? err.message : String(err),
