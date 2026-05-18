@@ -28,12 +28,8 @@ import { withUploadTimeout } from "./_internal/timeout";
 const AVATAR_MAX_DIMENSION = 400;
 const UPLOAD_TIMEOUT_MS = 30_000;
 
-// Module-scoped client so repeated callers (avatar lists in admin/comments)
-// do not re-parse cookies and re-wire fetch per call.
-let cachedClient: ParetoClient | null = null;
 function client(): ParetoClient {
-  if (!cachedClient) cachedClient = createClient();
-  return cachedClient;
+  return createClient();
 }
 
 /**
