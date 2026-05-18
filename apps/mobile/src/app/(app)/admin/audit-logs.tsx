@@ -49,7 +49,10 @@ interface AuditLogRowProps {
 }
 
 const AuditLogRow = React.memo(function AuditLogRow({ item }: AuditLogRowProps) {
-  const when = new Date(item.createdAt).toLocaleString("en-US", ENTRY_DATE_FORMAT);
+  const parsed = new Date(item.createdAt);
+  const when = Number.isNaN(parsed.getTime())
+    ? "Unknown date"
+    : parsed.toLocaleString("en-US", ENTRY_DATE_FORMAT);
   const actor = actorLabel(item);
   const entity = item.entityType
     ? item.entityId
@@ -61,6 +64,7 @@ const AuditLogRow = React.memo(function AuditLogRow({ item }: AuditLogRowProps) 
     <View
       className="flex flex-col gap-1 rounded-xl bg-card p-4"
       accessible
+      accessibilityRole="text"
       accessibilityLabel={`${item.action} by ${actor} at ${when}`}
     >
       <View className="flex flex-row items-center justify-between gap-2">

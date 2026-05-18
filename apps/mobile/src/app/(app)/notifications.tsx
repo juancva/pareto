@@ -173,7 +173,10 @@ export default function NotificationsScreen() {
             disabled={disabled}
             accessibilityRole="button"
             accessibilityLabel="Mark all notifications as read"
-            accessibilityState={{ disabled }}
+            accessibilityState={{ disabled, busy: markAllPending }}
+            accessibilityValue={
+              markAllPending ? { text: "Marking all notifications as read" } : undefined
+            }
             className="min-h-11 min-w-11 justify-center px-4"
           >
             <Text

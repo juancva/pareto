@@ -162,7 +162,13 @@ export function FileUpload({
         effectiveState === "error" && "border-destructive bg-destructive/5",
         className,
       )}
-      {...(effectiveState === "idle" ? getRootProps({ role: "button", tabIndex: 0 }) : {})}
+      {...(effectiveState === "idle"
+        ? getRootProps({
+            role: "button",
+            tabIndex: 0,
+            "aria-label": "Upload file by clicking or dragging",
+          })
+        : {})}
     >
       {effectiveState === "idle" && <input {...getInputProps()} aria-label="Upload file" />}
 

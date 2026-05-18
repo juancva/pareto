@@ -109,6 +109,7 @@ export function SearchInput({
           onKeyDown={handleKeyDown}
           className="pr-8 pl-8"
           aria-label={ariaLabel}
+          aria-describedby={showHint ? "search-input-hint" : undefined}
         />
         {value.length > 0 && (
           <button
@@ -122,7 +123,9 @@ export function SearchInput({
         )}
       </div>
       {showHint && (
-        <p className="text-muted-foreground mt-1 text-xs">Type at least {minLength} characters</p>
+        <p id="search-input-hint" className="text-muted-foreground mt-1 text-xs">
+          Type at least {minLength} characters
+        </p>
       )}
     </div>
   );

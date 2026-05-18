@@ -123,7 +123,7 @@ const Navbar = ({
         </nav>
 
         {/* Mobile Menu */}
-        <div className="block lg:hidden">
+        <nav aria-label="Mobile navigation" className="block lg:hidden">
           <div className="flex items-center justify-between">
             <Link href={logo.url} className="flex items-center gap-2">
               <ParetoLogo className="size-8" />
@@ -185,7 +185,7 @@ const Navbar = ({
               )}
             </div>
           </div>
-        </div>
+        </nav>
       </div>
     </section>
   );

@@ -155,7 +155,11 @@ export default function SignUpScreen() {
               </Button>
             </View>
 
-            <Link href="/(auth)/login">
+            <Link
+              href="/(auth)/login"
+              accessibilityRole="link"
+              accessibilityLabel="Already have an account? Sign in"
+            >
               <Text className="text-sm text-muted-foreground">
                 Already have an account?{" "}
                 <Text className="text-primary">Sign in</Text>
