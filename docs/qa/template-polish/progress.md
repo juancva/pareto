@@ -743,5 +743,16 @@ docs/context/state-transitions/subscription-lifecycle.md → docs/archive/featur
 docs/qa/2026-05-03-*, 2026-05-09-*, 2026-05-10-* → delete
 agent-os/specs/ → docs/archive/project-specs/
 
-### History (to be populated as phases complete)
+### History
+
+**Status: closed (2026-05-18)**
+
+- iter-D1 (docs-only pass): 18 commits, ~90 min, 5 phases.
+  - Phase 1 (ADRs): 6 deleted, 2 superseded markers, 1 rename (0090 duplicate → 0093). 94 → 88 ADRs.
+  - Phase 2 (root/product): CHANGELOG 1121 → 26 lines; 0 Linear links in roadmap; app-snapshot cleaned; template-capabilities got Status column.
+  - Phase 3A: 4 not-implemented feature dirs archived (stripe, ai, export-reports, sms); 2 context placeholders archived; billing + onboarding archived.
+  - Phase 3B: chat docs marked; billing moved to archive; onboarding (removed feature) moved to archive.
+  - Phase 4: 87 stale QA report files deleted; agent-os/specs/ archived to docs/archive/project-specs/.
+  - Phase 5: 0 broken paths in docs/index.yml; docs/decisions/README.md got category index for 88 ADRs.
+  - Final state: docs/archive/ has 4 dirs (2026-05, dev-history, features-backlog, project-specs).
 
