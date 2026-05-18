@@ -19,11 +19,17 @@
 
 import { createClient } from "@pareto/db";
 import type { ParetoClient } from "@pareto/db/types";
-import { AVATARS_BUCKET, UPSERT_CACHE_CONTROL } from "./_internal/constants";
+import {
+  AVATARS_BUCKET,
+  UPSERT_CACHE_CONTROL,
+  UPLOAD_MAX_RETRIES,
+  UPLOAD_RETRY_DELAYS_MS,
+} from "./_internal/constants";
 import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
 import { toUploadUserMessage } from "./_internal/error-messages";
 import { withUploadTimeout } from "./_internal/timeout";
+import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
 
 const AVATAR_MAX_DIMENSION = 400;
 const UPLOAD_TIMEOUT_MS = 30_000;
@@ -49,14 +55,26 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
 
   const path = `${userId}/avatar.webp`;
 
-  const upload = client().storage.from(AVATARS_BUCKET).upload(path, compressed, {
-    upsert: true,
-    contentType: "image/webp",
-    // L2 cache-control: see UPSERT_CACHE_CONTROL constant for rationale.
-    cacheControl: UPSERT_CACHE_CONTROL,
-  });
-
-  const { error } = await withUploadTimeout(upload, UPLOAD_TIMEOUT_MS);
+  // Mirrors file.ts retry policy: transient network/5xx/408/429 errors
+  // get a second and third chance; auth/validation errors surface immediately.
+  // Required for parity (ADR-0080 two-adapters rule).
+  const { error } = await withRetry(
+    () =>
+      withUploadTimeout(
+        client().storage.from(AVATARS_BUCKET).upload(path, compressed, {
+          upsert: true,
+          contentType: "image/webp",
+          // L2 cache-control: see UPSERT_CACHE_CONTROL constant for rationale.
+          cacheControl: UPSERT_CACHE_CONTROL,
+        }),
+        UPLOAD_TIMEOUT_MS,
+      ),
+    {
+      maxAttempts: UPLOAD_MAX_RETRIES + 1,
+      delaysMs: UPLOAD_RETRY_DELAYS_MS,
+      shouldRetry: defaultShouldRetryUpload,
+    },
+  );
 
   if (error) {
     throw new Error(toUploadUserMessage(error));

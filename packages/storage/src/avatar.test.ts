@@ -87,6 +87,21 @@ describe("uploadAvatar", () => {
       expect.objectContaining({ upsert: true }),
     );
   });
+
+  it("retries upload on transient failure and succeeds on second attempt", async () => {
+    vi.useFakeTimers();
+    mockUpload
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce({ error: null });
+
+    const promise = uploadAvatar(makeJpegFile(), "user-retry");
+    // Advance past the 1s first-retry delay (UPLOAD_RETRY_DELAYS_MS[0]).
+    await vi.advanceTimersByTimeAsync(1100);
+    await promise;
+
+    expect(mockUpload).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
 });
 
 describe("getPublicAvatarUrl", () => {
