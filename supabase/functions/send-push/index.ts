@@ -227,7 +227,8 @@ Deno.serve(async (req) => {
       .rpc("get_push_tokens_for_users", { p_user_ids: user_ids });
 
     if (tokenError) throw tokenError;
-    tokenRows = tokenResult?.data ?? [];
+    // get_push_tokens_for_users returns an unwrapped json array (unlike bulk_insert_notifications above).
+    tokenRows = (tokenResult as Array<{ token: string; platform: string; user_id: string }> | null) ?? [];
   } catch (err) {
     console.error("[send-push] Failed to fetch push tokens:", err);
     await logError(serviceClient, "send-push", "get_push_tokens_for_users failed", {
