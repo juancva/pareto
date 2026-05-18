@@ -20,11 +20,17 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@pareto/db": "workspace:*",
-    "browser-image-compression": "^2.0.2"
+    "@pareto/db": "workspace:*"
+  },
+  "peerDependencies": {
+    "browser-image-compression": ">=2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "browser-image-compression": { "optional": true }
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.0.0",
+    "browser-image-compression": "^2.0.2",
     "happy-dom": "^20.8.9",
     "vitest": "^4.1.0"
   }
