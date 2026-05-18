@@ -64,3 +64,6 @@ docs/decisions/0039-planning-id-schema-v2.md
 docs/decisions/0040-shadcn-skills-user-level.md
 docs/decisions/0058-mobile-migration-before-band-b.md
 docs/decisions/0063-monorepo-structure-audit-cleanup.md
+
+# Security findings (Pareto-internal audit ledger)
+docs/security

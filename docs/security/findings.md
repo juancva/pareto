@@ -1,6 +1,7 @@
 # Security Findings
 
 Last reviewed: 2026-05-15 | Reviewer: security-reviewer (opus) | Branch: feat/skills-upgrade-2026-05 | Scope: full app
+Iter-6 baseline: 2026-05-17 (file archived from repo root to docs/security/ per polish-template Phase 0 archive sub-check). Open P2/P3 carry forward; security-reviewer in Wave 2 reconciles status.
 
 ## Open findings (2026-05-15 audit)
 
