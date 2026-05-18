@@ -14,11 +14,10 @@ verification:
   rpc_functions: "docs/architecture/technical-inventory/db-functions.md"
   routes: "docs/architecture/technical-inventory/routes.md"
   hooks: "docs/architecture/technical-inventory/hooks.md"
-  feature_registry: "features/registry.json"
   error_boundaries: "app/**/error.tsx"
   skeleton_components: "components/**/*skeleton*"
   guard_functions: "lib/auth/guards.ts"
-  query_key_factories: "lib/query-keys/*.ts"
+  query_key_factories: "packages/hooks/src/query-keys/*.ts"
 ---
 
 # Template Capabilities
@@ -213,8 +212,8 @@ Platform administration built in, not bolted on.
 - **Admin hooks:** `useAdminUsers` (query), `useUpdateUserRole` (mutation), `useDeactivateUser` (mutation), `useReactivateUser` (mutation), `useAdminAuditLogs` (cursor-paginated query) — all with `adminKeys` query key factory
 - **`logAdminAction` server action:** fire-and-forget audit trail from client hooks; resolves `userId` server-side from session cookie
 - **Admin components:** `AdminUsersTable`, `AdminAuditLogTable`, `AdminSettingsTabs` in `components/admin/`
-- **Admin utilities:** `lib/admin/utils.ts` (display helpers), `lib/admin/server-actions.ts` (server action), `lib/query-keys/admin.ts` (query key factory)
-- Files: `app/(app)/admin/`, `components/admin/`, `lib/hooks/use-admin-users.ts`, `lib/hooks/use-admin-audit-logs.ts`, `lib/admin/`, `lib/query-keys/admin.ts`
+- **Admin utilities:** `apps/web/lib/admin/utils.ts` (display helpers), `apps/web/lib/admin/server-actions.ts` (server action), `packages/hooks/src/query-keys/admin.ts` (query key factory)
+- Files: `apps/web/app/(app)/admin/`, `apps/web/components/admin/`, `apps/web/lib/hooks/use-admin-users.ts`, `apps/web/lib/hooks/use-admin-audit-logs.ts`, `apps/web/lib/admin/`, `packages/hooks/src/query-keys/admin.ts`
 
 ## 8. Observability & Logging
 
@@ -301,7 +300,7 @@ Tests that run, not just a framework installed.
 
 - **Vitest + React Testing Library** configured and passing
 - **Security test helpers** (`tests/helpers/security.ts`): reusable payloads and inspectors for security-focused tests — SQL injection strings, XSS payloads, path traversal sequences, and `assertNoErrorLeaks()` (checks that a response does not expose PostgREST PGRST codes or stack traces). Import in any test that touches search, file paths, or error surfaces.
-- **65+ test files** (528 web + packages unit tests, 78 mobile — 14 mobile Jest suites + 4 Maestro E2E) covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout, redirect-by-role, action-guards, auth form), admin (RPCs, users hook, audit logs hook, pagination helpers, app-settings, legal page editor, log-admin-action, upsert-legal-page, brand-settings), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings, horizontal overflow, realtime channel, realtime profile, query config), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), security (rate-limit Node+Deno parity, SECURITY DEFINER grants smoke test), storage (avatars client/server, file actions), utilities (cn, initials, sanitize, format-updated-at), data-table (pagination pages, cursor pagination helpers), edge (envelope contract), onboarding (run-completion), settings (get-public-app-settings), supabase (proxy). Mobile suites added in Parity Week (2026-05-16): legal pages, admin dashboard, admin audit logs. Verify: `tests/**/*.test.{ts,tsx}`. Current baseline: 528 web+packages tests (feat/adr-0082-audit-deferral, 2026-05-08); 78 mobile tests (Mobile Parity Week).
+- **~72 test files** (39 web + 19 packages + 14 mobile; 528 web + packages unit test cases, 78 mobile — 14 mobile Jest suites + 4 Maestro E2E) covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout, redirect-by-role, action-guards, auth form), admin (RPCs, users hook, audit logs hook, pagination helpers, app-settings, legal page editor, log-admin-action, upsert-legal-page, brand-settings), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings, horizontal overflow, realtime channel, realtime profile, query config), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), security (rate-limit Node+Deno parity, SECURITY DEFINER grants smoke test), storage (avatars client/server, file actions), utilities (cn, initials, sanitize, format-updated-at), data-table (pagination pages, cursor pagination helpers), edge (envelope contract), onboarding (run-completion), settings (get-public-app-settings), supabase (proxy). Mobile suites added in Parity Week (2026-05-16): legal pages, admin dashboard, admin audit logs. Verify: `tests/**/*.test.{ts,tsx}`. Current baseline: 528 web+packages tests (feat/adr-0082-audit-deferral, 2026-05-08); 78 mobile tests (Mobile Parity Week).
 - **Test patterns** ready to extend: factory helpers, mocking strategy (mock external boundaries, not internal logic), colocated tests
 - **Progressive testing strategy (ADR-0019):** P0 (unit, auth/payments) in Phase 1, P1 (integration) in Phase 2, P2 (E2E with Playwright) in Phase 3
 - **`server-only` mock shim** (`tests/__mocks__/server-only.ts`): stub that satisfies Next.js `import 'server-only'` in jsdom, enabling unit tests for server utilities without a full Next.js runtime. `passWithNoTests: true` set so empty suites never fail (safe for forks that haven't added tests yet).
@@ -333,7 +332,7 @@ Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **89 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
+- **94 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation
@@ -345,7 +344,7 @@ Documentation-as-Context designed for AI consumption.
 
 Cross-project conventions that enforce consistency.
 
-- **184 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
+- **193 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
   - **database (20):** audit fields, naming, migrations, soft deletes, primary keys, function security, triggers, pagination, validation
   - **frontend (54):** accessibility (baseline + wcag-22 comprehensive), async UI states, forms, responsive design, SEO, state management, component patterns, dark mode, design-first workflow, route protection patterns, content-area-layout, modal-sheet-drawer-patterns, overlay consistency, UI text capitalization, horizontal overflow prevention, admin-ui-patterns, data-table interactivity, touch targets, Expo/React Native patterns (NativeWind conventions, error boundaries, offline sync), navigation patterns, marketing-layout-rhythm, tailwind-v4-container
   - **global (57):** backend layer selection (ADR-0062), code quality, testing strategy, git workflow, error handling, logging, security, deployment, documentation structure, user state verification, cross-platform development, platform package rules, monorepo/RN standards, worktree safety
@@ -373,12 +372,10 @@ Comprehensive AI tooling for development, review, and operations.
 - **PM integration:** Linear (PKO workspace), bidirectional sync via `/sync-project-status`, retroactive ticket tracking
 - Files: `~/.claude/agents/`, `~/.claude/skills/`, `~/.claude/rules/`, `.claude/rules/`
 
-## 17. Feature Registry & Code Patterns
+## 17. Code Patterns
 
-Modular feature system and established patterns.
+Established patterns used across the template.
 
-- **Feature Registry** (`features/registry.json`): schema for installable feature modules with dependencies, file manifests, and install guides (ADR-0027)
-- **Available feature modules:** social-auth (Google OAuth) — not in base template, install per fork. Registry designed for future features (email templates, Stripe, admin panel). See `features/README.md` and ADR-0027.
 - **RPC-first pattern:** no `supabase.from()` from frontend; always through RPC functions or Edge Functions
 - **Response shaping:** max 3 DTO tiers (Ref, Summary, Detail)
 - **Form patterns:** client-side + server-side validation, shared Zod schema (planned), error display strategy
@@ -391,10 +388,10 @@ Modular feature system and established patterns.
   - **`useRealtimeChannel` (universal broadcast invalidation):** replaces the 4 near-clone realtime hooks (ADR-0078). Pass `channel`, `event`, `invalidateKey`; the hook handles `TOKEN_REFRESHED` re-subscribe, `SIGNED_OUT` teardown, and `private: true` ACL flag.
   - **`useServerSyncedField` (controlled input helper):** syncs a field value from the server without clobbering an active user input. The `document.activeElement` guard prevents the classic React bug where a parent refetch wipes what the user is typing.
   - **`useNotificationFlags` (admin toggles):** read/update `app_settings` flags like `email_welcome_enabled`. Backs the Notifications tab in `/admin/settings`.
-- **4 query key factories** (`lib/query-keys/`): `profileKeys`, `appSettingsKeys`, `notificationKeys`, `adminKeys`. No raw string keys anywhere in `useQuery` calls. Verify: `lib/query-keys/*.ts`
+- **4 query key factories** (`packages/hooks/src/query-keys/`): `profileKeys`, `appSettingsKeys`, `notificationKeys`, `adminKeys`. No raw string keys anywhere in `useQuery` calls. Verify: `packages/hooks/src/query-keys/*.ts`
 - **Path aliases:** always `@/` (never relative `../`)
 - **Named exports:** all components use named exports (no `export default`)
-- Files: `features/`, `lib/hooks/`, `lib/auth/`
+- Files: `apps/web/lib/hooks/`, `apps/web/lib/auth/`, `packages/hooks/`
 
 ## 18. Configuration & Infrastructure
 
@@ -417,9 +414,9 @@ Ready-to-use project configuration.
 
 Optimization patterns baked into the template, not bolted on later.
 
-- **CACHE_TIERS stale-time presets** (`lib/query-config.ts`): frozen constant with `STATIC`, `SLOW`, `NORMAL`, `FAST`, `REALTIME` tiers for React Query `staleTime` configuration. Prevents ad-hoc cache durations.
+- **CACHE_TIERS stale-time presets** (`packages/hooks/src/query-config.ts`): frozen constant with `STATIC`, `SLOW`, `NORMAL`, `FAST`, `REALTIME` tiers for React Query `staleTime` configuration. Prevents ad-hoc cache durations.
 - **Font optimization:** `next/font` with `font-display: swap` for zero layout shift on custom fonts
-- **React Query devtools gating** (`lib/react-query/devtools.tsx`): lazy-loaded only in development, saving ~200KB from production bundle
+- **React Query devtools gating** (`apps/web/components/providers/query-provider.tsx`): lazy-loaded only in development, saving ~200KB from production bundle
 - **WebP image compression:** client-side compression via `browser-image-compression` before upload (avatar flow), reducing storage and bandwidth
 - **Skeleton loading states:** `AccountPageSkeleton`, `DataTableSkeleton` for perceived performance during data fetches
 - **JWT-only session refresh:** `proxy.ts` uses `getClaims()` (zero network calls) instead of `getUser()` (database round-trip) on every request
@@ -427,7 +424,7 @@ Optimization patterns baked into the template, not bolted on later.
 - **Query optimization (benchmarked on 1M rows):** UNION split COUNT for multi-table ILIKE search (GIN activation on each table independently), count-once-cache pattern (skip COUNT on cursor pages, frontend caches), `pg_class.reltuples` for instant unfiltered counts, UUID search detection (exact equality instead of `uuid::text ILIKE`). Benchmarked: COUNT 2085ms to 210ms (10x), data fetch 500ms to 17ms (29x). Standards: `database/count-strategies`, `database/query-anti-patterns`. ADR-0056.
 - **Accent-insensitive search:** `immutable_unaccent()` wrapper + functional GIN indexes on 3 profiles columns (user-generated text). Audit_logs columns keep raw indexes (controlled values). Searching "martinez" finds "Martínez", "munoz" finds "Muñoz". Handles all Latin diacritics (é, ñ, ü, ç, etc.). Default for all search RPCs. No client-side changes needed. Standard: `database/accent-insensitive-search`.
 - **pg_trgm GIN indexes:** 6 functional trigram indexes (3 on profiles, 3 on audit_logs) with `minLength=3` enforcement on frontend `SearchInput`. ILIKE wildcard escaping in RPCs prevents injection.
-- Files: `lib/query-config.ts`, `lib/react-query/`, `proxy.ts`, `components/account/`, `components/data-table/`, `supabase/migrations/20260404*`
+- Files: `packages/hooks/src/query-config.ts`, `apps/web/components/providers/query-provider.tsx`, `apps/web/lib/supabase/proxy.ts`, `apps/web/components/account/`, `apps/web/components/data-table/`, `supabase/migrations/20260404*`
 
 ## 20. Error Handling and Resilience
 

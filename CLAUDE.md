@@ -152,6 +152,17 @@ DAC sync: small (1-2 docs) -> `/update-docs` main thread; large (3+ files or arc
 
 Standards injection: `/agent-os:inject-standards` runs main thread only. Sub-agents need explicit list in prompt.
 
+## Pattern SSoT (code-as-context)
+
+Highest-traffic patterns; consult BEFORE writing equivalents. AI tends to re-derive them otherwise.
+
+- **Search (RPC + UI):** debounce + minLength=3 + `placeholderData: (prev) => prev` on the backing hook (prevents SearchInput focus loss). Standard: `agent-os/standards/database/search-progressive-upgrade.md`.
+- **Accent-insensitive search:** `immutable_unaccent()` wrapper + functional GIN indexes; default for any RPC over user-entered text. Standard: `agent-os/standards/database/accent-insensitive-search.md`.
+- **Pagination:** offset (`DataTablePagination`, bounded "Page X of Y") vs cursor (`CursorPagination`, append-only, keyset on `created_at DESC, id DESC`). Standards: `agent-os/standards/frontend/pagination.md` + `agent-os/standards/database/cursor-pagination.md`. Decision: `docs/architecture/patterns/admin-table-pagination.md`.
+- **Response envelopes (MANDATORY):** RPC flat snake_case: `{data, total, page, page_size, total_pages}` (offset) or `{data, has_more, next_cursor}` (cursor). Edge Functions: `{data, error}` + HTTP status. SSoT: `agent-os/standards/supabase/response-envelope.md`.
+- **DRY / DB functions:** check `docs/architecture/technical-inventory/db-functions.md` (RPC registry) and `docs/architecture/technical-inventory/` (full inventory) before creating new logic.
+- **Performance defaults:** cache tiers via `packages/hooks/src/query-config.ts` (`CACHE_TIERS`: STATIC/SLOW/NORMAL/FAST/REALTIME). React Query: `retry: 1`, `placeholderData` for perceived speed.
+
 ## Lifecycle Documentation
 
 Present: `docs/product/app-snapshot.md`. Past: `docs/decisions/` (ADRs, immutable). Future: `docs/product/roadmap-ideas.md`. Timeline: `CHANGELOG.md`.
