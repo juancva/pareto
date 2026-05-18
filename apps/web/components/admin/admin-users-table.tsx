@@ -41,14 +41,10 @@ import {
   useReactivateUser,
   type AdminUser,
 } from "@/lib/hooks/use-admin-users";
+import { ErrorState } from "@/components/error-state";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 /* ------------------------------------------------------------------ */
 /*  Sort column ID to RPC field mapping                                */
@@ -156,8 +152,7 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
             // Privilege guard mirrors the server-side check: an admin cannot
             // reset another admin's password. Defense in depth; the Server
             // Action is still the SSoT.
-            const isOtherAdmin =
-              user.appRole === "admin" && user.id !== currentUserId;
+            const isOtherAdmin = user.appRole === "admin" && user.id !== currentUserId;
             const hasEmail = !!user.email;
             const resetDisabled = !hasEmail || isOtherAdmin;
             const resetDisabledReason = !hasEmail
@@ -285,12 +280,7 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
 
   if (isError) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 py-12">
-        <p className="text-muted-foreground text-sm">Failed to load users. Please try again.</p>
-        <Button variant="outline" size="sm" onClick={() => refetch()}>
-          Retry
-        </Button>
-      </div>
+      <ErrorState description="Failed to load users. Please try again." onRetry={() => refetch()} />
     );
   }
 
@@ -386,11 +376,15 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
               {dialog ? (
                 dialog.type === "deactivate" ? (
                   <>
-                    Deactivate <span className="text-foreground font-medium">{dialog.user.email}</span>? This user will lose access immediately.
+                    Deactivate{" "}
+                    <span className="text-foreground font-medium">{dialog.user.email}</span>? This
+                    user will lose access immediately.
                   </>
                 ) : (
                   <>
-                    Reactivate <span className="text-foreground font-medium">{dialog.user.email}</span>? This user will regain access.
+                    Reactivate{" "}
+                    <span className="text-foreground font-medium">{dialog.user.email}</span>? This
+                    user will regain access.
                   </>
                 )
               ) : null}
@@ -418,10 +412,7 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
 
       {/* Reset password dialog */}
       {resetPwdTarget && (
-        <ResetPasswordDialog
-          user={resetPwdTarget}
-          onClose={() => setResetPwdTarget(null)}
-        />
+        <ResetPasswordDialog user={resetPwdTarget} onClose={() => setResetPwdTarget(null)} />
       )}
     </>
   );

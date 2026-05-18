@@ -10,67 +10,24 @@
  * same get_my_profile / update_my_profile RPCs the web app uses.
  */
 import { useProfile, useUpdateProfile } from "@pareto/hooks";
+import { firstGlyph } from "@pareto/utils";
 import { useRouter } from "expo-router";
-import { LayoutDashboard, type LucideIcon, ScrollText, Settings, Shield } from "lucide-react-native";
+import { LayoutDashboard, ScrollText, Settings, Shield } from "lucide-react-native";
 import { Image } from "expo-image";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-interface AdminLinkRowProps {
-  icon: LucideIcon;
-  label: string;
-  accessibilityLabel: string;
-  onPress: () => void;
-}
-
-function AdminLinkRow({ icon: Icon, label, accessibilityLabel, onPress }: AdminLinkRowProps) {
-  return (
-    <Pressable
-      onPress={onPress}
-      className="min-h-11 flex flex-row items-center gap-3 rounded-xl bg-card p-4 active:opacity-70"
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-    >
-      <Icon size={18} className="text-muted-foreground" />
-      <Text className="flex-1 font-medium text-card-foreground">{label}</Text>
-    </Pressable>
-  );
-}
-
+import { AdminLinkRow } from "@/components/admin/admin-link-row";
 import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useAuth } from "@/lib/auth-context";
-import { env } from "@/lib/env";
 import { reportError, trackEvent } from "@/lib/observability";
 import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
-
-/**
- * Resolve a storage path (e.g. "uuid/avatar.webp") to a public URL.
- * Pass-through for already-absolute URLs.
- *
- * Constructs the URL directly from the Supabase URL env var instead of
- * instantiating a Supabase client (the avatars bucket is public).
- */
-function resolveAvatarUrl(path: string | null | undefined): string | null {
-  if (!path) return null;
-  if (path.includes("://")) return path;
-  return `${env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${path}`;
-}
-
-/**
- * First visible glyph of a string (handles surrogate pairs, emoji).
- * Kept in sync with admin/users.tsx for consistent initials rendering.
- */
-function firstGlyph(input: string | null | undefined): string {
-  if (!input) return "";
-  const iterator = input[Symbol.iterator]();
-  const first = iterator.next();
-  return first.done ? "" : first.value;
-}
+import { resolveAvatarUrl } from "@/lib/storage/resolve-avatar-url";
 
 export default function AccountScreen() {
   const router = useRouter();

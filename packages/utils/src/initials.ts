@@ -1,3 +1,11 @@
+/** Returns the first Unicode code point (glyph) of a string. Handles surrogate pairs and emoji. */
+export function firstGlyph(input: string | null | undefined): string {
+  if (!input) return "";
+  const iterator = input[Symbol.iterator]();
+  const first = iterator.next();
+  return first.done ? "" : first.value;
+}
+
 /** Derives display initials from profile name fields with a fallback cascade. */
 export function getInitials(
   firstName?: string | null,

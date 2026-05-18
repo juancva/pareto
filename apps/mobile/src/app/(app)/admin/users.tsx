@@ -1,4 +1,5 @@
 import { useAdminUsers, type AdminUser } from "@pareto/hooks";
+import { firstGlyph } from "@pareto/utils";
 import React, { useCallback } from "react";
 import {
   ActivityIndicator,
@@ -13,13 +14,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Text } from "@/components/ui/text";
 
 const ItemSeparator = () => <View className="h-2" />;
-
-// Unicode-safe first glyph (handles surrogate pairs for emoji names).
-function firstGlyph(source: string): string {
-  const iter = source[Symbol.iterator]();
-  const first = iter.next();
-  return first.done ? "" : first.value;
-}
 
 const JOINED_DATE_FORMAT: Intl.DateTimeFormatOptions = {
   year: "numeric",

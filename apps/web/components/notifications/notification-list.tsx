@@ -6,7 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNotifications, useMarkRead, useMarkAllRead } from "@pareto/hooks";
 import type { Notification, NotificationType } from "@pareto/hooks";
-import { cn } from "@pareto/utils";
+import { cn, formatRelativeTime } from "@pareto/utils";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -27,23 +27,6 @@ const TYPE_COLORS: Record<NotificationType, string> = {
   error: "text-destructive",
   system: "text-muted-foreground",
 };
-
-function formatRelativeTime(isoDate: string): string {
-  const now = Date.now();
-  const then = new Date(isoDate).getTime();
-  if (Number.isNaN(then)) return "Unknown";
-  const diffSeconds = Math.floor((now - then) / 1000);
-
-  if (diffSeconds < 60) return "just now";
-  const diffMinutes = Math.floor(diffSeconds / 60);
-  if (diffMinutes < 60) return `${diffMinutes} min ago`;
-  const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return `${diffDays}d ago`;
-  const diffMonths = Math.floor(diffDays / 30);
-  return `${diffMonths}mo ago`;
-}
 
 // ---------------------------------------------------------------------------
 // Sub-components
@@ -98,7 +81,7 @@ function NotificationItem({
 
 function LoadingSkeleton() {
   return (
-    <div className="space-y-0">
+    <div>
       {Array.from({ length: 3 }).map((_, i) => (
         <div key={`skeleton-${i}`} className="border-border flex gap-3 border-b px-4 py-3">
           <Skeleton className="h-4 w-4 shrink-0 rounded-full" />
