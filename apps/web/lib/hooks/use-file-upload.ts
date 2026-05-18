@@ -45,8 +45,13 @@ interface UseFileUploadReturn {
   upload: (file: File) => Promise<UploadResult | null>;
   /** Whether an upload is currently in progress. */
   isUploading: boolean;
-  /** Upload progress from 0 to 100. */
-  progress: number;
+  /**
+   * Upload progress as a coarse binary signal: 0 while uploading
+   * (treat as indeterminate), 100 on success. Intermediate values are
+   * not emitted because the signed-URL upload exposes no byte-level
+   * events (ADR-0090).
+   */
+  progress: 0 | 100;
   /** User-friendly error message, or null. */
   error: string | null;
   /** Clears the error state. */
@@ -68,15 +73,16 @@ export function useFileUpload(options?: UseFileUploadOptions): UseFileUploadRetu
   const entityType = options?.entityType;
 
   const [isUploading, setIsUploading] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState<0 | 100>(0);
   const [error, setError] = useState<string | null>(null);
 
   const lastFileRef = useRef<File | null>(null);
 
   // Mirror props in a ref so upload() reads current values without forcing the
   // useCallback identity to change on every parent render (which would re-run
-  // useDropzone wiring in the consumer component). Updated in useEffect to
-  // satisfy the React 19 "no ref writes during render" rule.
+  // useDropzone wiring in the consumer component). React 19 allows ref writes
+  // during the first render (initialization on the line below); subsequent
+  // updates run in useEffect to comply with "no ref writes during re-render".
   const optsRef = useRef({ bucket, maxSize, accept, compressImages, entityType });
   useEffect(() => {
     optsRef.current = { bucket, maxSize, accept, compressImages, entityType };
