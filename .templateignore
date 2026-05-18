@@ -16,6 +16,11 @@ node_modules
 # Supabase local state
 supabase/.temp
 
+# Pareto-internal: timestamped backups, worktrees, in-flight plan status
+.archive
+trees
+plan-status.yml
+
 # Pareto-specific CLAUDE.md (forkers get CLAUDE.md.template renamed)
 CLAUDE.md
 
