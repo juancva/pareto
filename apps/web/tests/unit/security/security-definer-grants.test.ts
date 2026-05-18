@@ -80,7 +80,6 @@ const AUTHENTICATED_ALLOW_LIST = new Set<string>([
   "log_error", // logging RPCs: open by design; no sensitive data returned
   "log_audit_event",
   "log_analytics_event",
-  "log_integration_event",
   "mark_all_notifications_read",
   "mark_notification_read",
   "reactivate_user",

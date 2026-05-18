@@ -23,15 +23,7 @@ vi.mock("@/lib/observability", () => ({
 }));
 
 // Import after mock is registered
-import {
-  logError,
-  logWarn,
-  logInfo,
-  logDebug,
-  logAudit,
-  logAnalytics,
-  logIntegration,
-} from "@/lib/logging/index";
+import { logError, logWarn, logInfo, logDebug, logAudit, logAnalytics } from "@/lib/logging/index";
 
 describe("logError", () => {
   beforeEach(() => {
@@ -204,54 +196,5 @@ describe("logAnalytics", () => {
         p_session_id: null,
       }),
     );
-  });
-});
-
-describe("logIntegration", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_integration_event RPC with correct mapped params", async () => {
-    await logIntegration({
-      service: "stripe",
-      direction: "outbound",
-      statusCode: 200,
-      requestSummary: "POST /v1/charges",
-      responseSummary: "charge created",
-      durationMs: 340,
-    });
-
-    expect(mockRpc).toHaveBeenCalledWith("log_integration_event", {
-      p_service: "stripe",
-      p_direction: "outbound",
-      p_status_code: 200,
-      p_request_summary: "POST /v1/charges",
-      p_response_summary: "charge created",
-      p_duration_ms: 340,
-    });
-  });
-
-  it("maps optional fields to null when omitted", async () => {
-    await logIntegration({ service: "resend", direction: "inbound" });
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "log_integration_event",
-      expect.objectContaining({
-        p_status_code: null,
-        p_request_summary: null,
-        p_response_summary: null,
-        p_duration_ms: null,
-      }),
-    );
-  });
-
-  it("does NOT throw when RPC fails (silent swallow)", async () => {
-    mockRpc.mockRejectedValueOnce(new Error("Timeout"));
-
-    await expect(
-      logIntegration({ service: "stripe", direction: "outbound" }),
-    ).resolves.toBeUndefined();
-    expect(mockReportError).toHaveBeenCalledOnce();
   });
 });
