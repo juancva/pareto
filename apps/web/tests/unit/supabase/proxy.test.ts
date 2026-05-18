@@ -26,6 +26,10 @@ vi.mock("@supabase/ssr", () => ({
     auth: {
       getClaims: mockGetClaims,
     },
+    // touch_user_activity fire-and-forget called inside updateSession on every
+    // authenticated non-public, non-API request. Mock returns a resolved promise
+    // so the .then(...) handler is a no-op in tests.
+    rpc: vi.fn(() => Promise.resolve({ error: null })),
   })),
 }));
 
@@ -92,8 +96,8 @@ describe("isPublicRoute", () => {
       expect(isPublicRoute("/admin/users")).toBe(false);
     });
 
-    it("returns false for /portal/account", () => {
-      expect(isPublicRoute("/portal/account")).toBe(false);
+    it("returns false for /account", () => {
+      expect(isPublicRoute("/account")).toBe(false);
     });
 
     it("returns false for /settings", () => {
@@ -119,15 +123,23 @@ describe("isPublicRoute", () => {
   });
 
   describe("MARKETING_PUBLIC_PREFIXES", () => {
-    it("returns true for the first marketing prefix", () => {
-      const firstPrefix = MARKETING_PUBLIC_PREFIXES[0];
+    // The template ships with MARKETING_ROUTES empty by default (see
+    // lib/marketing/site-config.ts). These tests assert integration once a
+    // fork adds at least one route; `it.skipIf` avoids false negatives on
+    // a fresh template.
+    const hasMarketingRoutes = MARKETING_PUBLIC_PREFIXES.length > 0;
+    const firstPrefix = MARKETING_PUBLIC_PREFIXES[0] ?? "";
+
+    it.skipIf(!hasMarketingRoutes)("returns true for the first marketing prefix", () => {
       expect(isPublicRoute(firstPrefix)).toBe(true);
     });
 
-    it("returns true for a path nested under a marketing prefix", () => {
-      const firstPrefix = MARKETING_PUBLIC_PREFIXES[0];
-      expect(isPublicRoute(`${firstPrefix}/getting-started`)).toBe(true);
-    });
+    it.skipIf(!hasMarketingRoutes)(
+      "returns true for a path nested under a marketing prefix",
+      () => {
+        expect(isPublicRoute(`${firstPrefix}/getting-started`)).toBe(true);
+      },
+    );
 
     it("includes all MARKETING_PUBLIC_PREFIXES in PUBLIC_ROUTES", () => {
       for (const prefix of MARKETING_PUBLIC_PREFIXES) {
@@ -282,15 +294,18 @@ describe("updateSession", () => {
       expect(res.headers.get("location")).toBeNull();
     });
 
-    it("does not redirect for a marketing prefix route without a session", async () => {
-      mockGetClaims.mockResolvedValue({ data: { claims: null } });
-      const firstMarketingPrefix = MARKETING_PUBLIC_PREFIXES[0];
-      const req = makeRequest(firstMarketingPrefix);
+    it.skipIf(MARKETING_PUBLIC_PREFIXES.length === 0)(
+      "does not redirect for a marketing prefix route without a session",
+      async () => {
+        mockGetClaims.mockResolvedValue({ data: { claims: null } });
+        const firstMarketingPrefix = MARKETING_PUBLIC_PREFIXES[0]!;
+        const req = makeRequest(firstMarketingPrefix);
 
-      const res = await updateSession(req);
+        const res = await updateSession(req);
 
-      expect(res.headers.get("location")).toBeNull();
-    });
+        expect(res.headers.get("location")).toBeNull();
+      },
+    );
   });
 
   describe("supabaseResponse cookie contract", () => {

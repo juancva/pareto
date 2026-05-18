@@ -423,6 +423,53 @@ The Internal Spacing section above covers Sheet/Drawer. For Dialog and AlertDial
 - `AlertDialogContent`: `p-6` grid (same as Dialog).
 - `AlertDialogContent size="sm"`: stays at `max-w-xs` (320px) on all breakpoints with centered text and grid 2-col footer. Avoid for admin/desktop contexts (feels like iOS alert, not web app). Reserve for mobile-only surfaces if needed. Default `size="default"` (left-aligned text, `sm:max-w-lg`) is the standard for all confirmation dialogs.
 
+## Confirm Dialog Copy & Emphasis
+
+Applies to all `AlertDialog` confirmation flows in admin and portal surfaces.
+
+### Title
+
+Sentence case, verb + object: "Change email", "Deactivate user", "Reset password". Never "Are you sure?" or "Confirm action" (too generic).
+
+### Description emphasis
+
+`AlertDialogDescription` renders as `text-muted-foreground`. To highlight variable values (email, name, identifier) use:
+
+```tsx
+<span className="text-foreground font-medium">{value}</span>
+```
+
+Never use bare `<strong>` inside a description — it adds bold but inherits the muted color, producing "bold gray". Never use `text-foreground` alone without `font-medium` (insufficient contrast).
+
+### Action button label
+
+Imperative verb matching the title: "Change email", "Deactivate", "Reactivate", "Send reset email". Never "Yes, ...", "Confirm", or "OK" — these are ambiguous and break keyboard shortcut scanning.
+
+### Cancel button label
+
+Always "Cancel". Never "Skip", "No", "Dismiss", or "Go back" unless the cancel has a side-effect, in which case describe the effect.
+
+### Destructive actions
+
+Action button uses `variant="destructive"` (Deactivate, Delete, Remove). Informational or reversible actions (email change, password reset) use the default primary variant.
+
+### Sequential dialogs (confirm interrupting a form)
+
+When a confirm dialog appears from within an open form dialog, **hide the parent** while the confirm is visible — never stack two overlays. Use `open={isFormOpen && !isConfirmOpen}` on the parent so it disappears (stays mounted, form state preserved). On Cancel the parent reappears automatically.
+
+```tsx
+// Parent hides while confirm is shown; form state is preserved (component stays mounted)
+<Dialog open={user !== null && !showEmailConfirm} onOpenChange={...}>
+  ...
+</Dialog>
+
+<AlertDialog open={showEmailConfirm} onOpenChange={...}>
+  ...
+</AlertDialog>
+```
+
+Cancel in this pattern is a pure no-op: `setShowEmailConfirm(false)`. No mutations, no toast.
+
 ## Rules
 
 - **Portal cleanup on unmount** — `useEffect(() => () => setOpen(false), [])` always

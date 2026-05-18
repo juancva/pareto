@@ -8,11 +8,11 @@ decision-makers: Juan Camilo
 
 ## Context
 
-Blueprint ships with features added during Phase 1 (OAuth, PostHog, avatar, account management, DataTable). As the boilerplate grows, each feature added to the base increases complexity for forks that don't need it. The question: what belongs in the base template vs what should be an installable module?
+Pareto ships with features added during Phase 1 (OAuth, PostHog, avatar, account management, DataTable). As the boilerplate grows, each feature added to the base increases complexity for forks that don't need it. The question: what belongs in the base template vs what should be an installable module?
 
 ## Decision
 
-Split Blueprint into a **minimal base** (what every app needs) + **feature modules** (installable per-fork).
+Split Pareto into a **minimal base** (what every app needs) + **feature modules** (installable per-fork).
 
 ### Base template (stays)
 

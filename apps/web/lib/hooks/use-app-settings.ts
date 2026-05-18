@@ -2,11 +2,11 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { reportError } from "@/lib/observability";
-import { appSettingsKeys } from "@blueprint/hooks";
+import { appSettingsKeys } from "@pareto/hooks";
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
 
 // Re-export query hooks and types so existing web imports keep working.
-export { useAppSettings, usePublicAppSettings, type AppSetting } from "@blueprint/hooks";
+export { useAppSettings, usePublicAppSettings, type AppSetting } from "@pareto/hooks";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */

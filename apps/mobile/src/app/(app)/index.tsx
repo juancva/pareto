@@ -4,7 +4,7 @@
  * Equivalent to /portal/dashboard on web.
  * Shows welcome card, stat overview, and quick actions.
  */
-import { useProfile } from "@blueprint/hooks";
+import { useProfile } from "@pareto/hooks";
 import { useRouter } from "expo-router";
 import { Bell, PenLine, Users } from "lucide-react-native";
 import React from "react";

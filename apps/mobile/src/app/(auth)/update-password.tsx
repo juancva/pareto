@@ -1,14 +1,14 @@
 /**
- * Update password screen (Blueprint mobile).
+ * Update password screen (Pareto mobile).
  *
- * Caught via deep link blueprint://update-password after the user taps the
+ * Caught via deep link pareto://update-password after the user taps the
  * reset email. Supabase fires a PASSWORD_RECOVERY auth event when the
  * recovery token is exchanged. We MUST wait for that event before allowing
  * the password to change: otherwise, if user A taps a reset link on a phone
  * where user B is signed in, the form would silently overwrite B's password.
  */
-import { createClient } from "@blueprint/db";
-import { updatePasswordSchema, type UpdatePasswordInput } from "@blueprint/validators";
+import { createClient } from "@pareto/db";
+import { updatePasswordSchema, type UpdatePasswordInput } from "@pareto/validators";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, View } from "react-native";
@@ -149,6 +149,7 @@ export default function UpdatePasswordScreen() {
                   className="flex-row items-center gap-2"
                   accessibilityRole="progressbar"
                   accessibilityLabel="Waiting for recovery link to be confirmed"
+                  accessibilityValue={{ text: "In progress" }}
                 >
                   <ActivityIndicator />
                   <Text className="text-muted-foreground">

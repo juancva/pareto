@@ -40,7 +40,7 @@ eas build --platform ios --profile development
 eas build --platform android --profile development
 ```
 
-`eas.json` exact build profiles in Blueprint:
+`eas.json` exact build profiles in Pareto:
 
 ```jsonc
 // apps/mobile/eas.json

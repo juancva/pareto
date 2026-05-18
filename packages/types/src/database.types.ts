@@ -309,7 +309,6 @@ export type Database = {
       }
       organizations: {
         Row: {
-          brand_settings: Json | null
           created_at: string
           created_by: string | null
           deleted_at: string | null
@@ -323,7 +322,6 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
-          brand_settings?: Json | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
@@ -337,7 +335,6 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          brand_settings?: Json | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
@@ -367,9 +364,9 @@ export type Database = {
           id: string
           is_active: boolean
           last_name: string | null
-          onboarding_completed_at: string | null
           org_role: string
           organization_id: string | null
+          theme_preference: string
           timezone: string | null
           updated_at: string
           updated_by: string | null
@@ -388,9 +385,9 @@ export type Database = {
           id: string
           is_active?: boolean
           last_name?: string | null
-          onboarding_completed_at?: string | null
           org_role?: string
           organization_id?: string | null
+          theme_preference?: string
           timezone?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -409,9 +406,9 @@ export type Database = {
           id?: string
           is_active?: boolean
           last_name?: string | null
-          onboarding_completed_at?: string | null
           org_role?: string
           organization_id?: string | null
+          theme_preference?: string
           timezone?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -507,6 +504,21 @@ export type Database = {
           level?: string
           message?: string
           source?: string
+        }
+        Relationships: []
+      }
+      user_activity: {
+        Row: {
+          last_active_at: string
+          user_id: string
+        }
+        Insert: {
+          last_active_at?: string
+          user_id: string
+        }
+        Update: {
+          last_active_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -631,6 +643,20 @@ export type Database = {
       }
     }
     Functions: {
+      admin_update_user_profile: {
+        Args: {
+          p_avatar_url?: string
+          p_clear_avatar?: boolean
+          p_first_name?: string
+          p_last_name?: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      assert_internal_role: {
+        Args: { p_allow_direct?: boolean }
+        Returns: undefined
+      }
       bulk_insert_notifications: { Args: { p_rows: Json }; Returns: Json }
       check_and_record_webhook_event: {
         Args: { p_event_type: string; p_stripe_event_id: string }
@@ -640,7 +666,6 @@ export type Database = {
         Args: { p_document_type: string; p_document_version: string }
         Returns: boolean
       }
-      complete_onboarding: { Args: never; Returns: undefined }
       confirm_user_file: {
         Args: { p_entity_id: string; p_entity_type: string; p_file_id: string }
         Returns: Json
@@ -667,8 +692,7 @@ export type Database = {
         }
         Returns: Json
       }
-      deactivate_my_account: { Args: never; Returns: undefined }
-      deactivate_user: { Args: { p_user_id: string }; Returns: undefined }
+      deactivate_user: { Args: { p_user_id: string }; Returns: Json }
       delete_stale_push_tokens: { Args: { p_pairs: Json }; Returns: number }
       get_admin_audit_logs: {
         Args: {
@@ -708,13 +732,14 @@ export type Database = {
         }[]
       }
       get_legal_page: { Args: { p_slug: string }; Returns: Json }
-      get_my_brand_settings: { Args: never; Returns: Json }
       get_my_notifications: {
         Args: { p_page?: number; p_page_size?: number }
         Returns: Json
       }
       get_my_organization_id: { Args: never; Returns: string }
       get_my_profile: { Args: never; Returns: Json }
+      get_notification_flag: { Args: { p_key: string }; Returns: boolean }
+      get_notification_flags: { Args: never; Returns: Json }
       get_organization_members: {
         Args: {
           p_org_id: string
@@ -737,6 +762,13 @@ export type Database = {
       get_push_tokens_for_users: {
         Args: { p_user_ids: string[] }
         Returns: Json
+      }
+      get_security_definer_grants: {
+        Args: never
+        Returns: {
+          function_name: string
+          grantee: string
+        }[]
       }
       get_unread_notification_count: { Args: never; Returns: number }
       hypopg: { Args: never; Returns: Record<string, unknown>[] }
@@ -773,6 +805,7 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean }
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean }
+      is_valid_entity_type: { Args: { p_value: string }; Returns: boolean }
       log_analytics_event: {
         Args: {
           p_event_name?: string
@@ -831,7 +864,7 @@ export type Database = {
         Args: { p_notification_id: number }
         Returns: Json
       }
-      reactivate_user: { Args: { p_user_id: string }; Returns: undefined }
+      reactivate_user: { Args: { p_user_id: string }; Returns: Json }
       record_consent: {
         Args: {
           p_document_type: string
@@ -846,7 +879,7 @@ export type Database = {
         Returns: Json
       }
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json }
-      update_brand_settings: { Args: { p_brand_settings: Json }; Returns: Json }
+      touch_user_activity: { Args: never; Returns: undefined }
       update_member_role: {
         Args: { p_new_role: string; p_org_id: string; p_user_id: string }
         Returns: Json
@@ -861,9 +894,33 @@ export type Database = {
           p_clear_timezone?: boolean
           p_first_name?: string
           p_last_name?: string
+          p_theme_preference?: string
           p_timezone?: string
         }
         Returns: Json
+      }
+      update_notification_flag: {
+        Args: { p_key: string; p_value: boolean }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          description: string | null
+          id: string
+          is_public: boolean
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: Json
+          value_type: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "app_settings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       update_user_app_role: {
         Args: { p_new_role: string; p_user_id: string }
@@ -900,7 +957,9 @@ export type Database = {
       }
       upsert_legal_page: {
         Args: {
+          p_actor_id?: string
           p_content_html: string
+          p_expected_updated_at?: string
           p_is_published: boolean
           p_slug: string
           p_title: string

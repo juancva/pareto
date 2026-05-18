@@ -8,7 +8,7 @@ import React from "react";
 
 // Mock hooks before importing the screen
 const mockMutateAsync = jest.fn().mockResolvedValue({});
-jest.mock("@blueprint/hooks", () => ({
+jest.mock("@pareto/hooks", () => ({
   useProfile: jest.fn(() => ({
     data: {
       firstName: "Ada",
@@ -76,7 +76,7 @@ describe("AccountScreen", () => {
   });
 
   it("shows loading state", () => {
-    const { useProfile } = require("@blueprint/hooks");
+    const { useProfile } = require("@pareto/hooks");
     (useProfile as jest.Mock).mockReturnValueOnce({
       data: null,
       isLoading: true,
@@ -91,7 +91,7 @@ describe("AccountScreen", () => {
 
   it("shows error state with retry button", () => {
     const mockRefetch = jest.fn();
-    const { useProfile } = require("@blueprint/hooks");
+    const { useProfile } = require("@pareto/hooks");
     (useProfile as jest.Mock).mockReturnValueOnce({
       data: null,
       isLoading: false,

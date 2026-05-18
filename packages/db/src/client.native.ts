@@ -1,5 +1,5 @@
 /**
- * Native Supabase client for Blueprint (Expo).
+ * Native Supabase client for Pareto (Expo).
  *
  * Uses expo-secure-store for encrypted token persistence on device.
  * Singleton pattern is safe on mobile (no Fluid Compute concerns).
@@ -10,29 +10,30 @@
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
-import type { Database } from "@blueprint/types/database";
+import type { Database } from "@pareto/types/database";
+import { reportError } from "./errors";
 
 const ExpoSecureStoreAdapter = {
   async getItem(key: string) {
     try {
       return await SecureStore.getItemAsync(key);
-    } catch {
-      console.error("[blueprint/db] SecureStore.getItem failed");
+    } catch (err) {
+      reportError(err, { op: "SecureStore.getItem" });
       return null;
     }
   },
   async setItem(key: string, value: string) {
     try {
       await SecureStore.setItemAsync(key, value);
-    } catch {
-      console.error("[blueprint/db] SecureStore.setItem failed");
+    } catch (err) {
+      reportError(err, { op: "SecureStore.setItem" });
     }
   },
   async removeItem(key: string) {
     try {
       await SecureStore.deleteItemAsync(key);
-    } catch {
-      console.error("[blueprint/db] SecureStore.removeItem failed");
+    } catch (err) {
+      reportError(err, { op: "SecureStore.removeItem" });
     }
   },
 };
@@ -47,7 +48,7 @@ export function createClient() {
 
   if (!url || !key) {
     throw new Error(
-      "[blueprint/db] Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+      "[pareto/db] Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
     );
   }
 

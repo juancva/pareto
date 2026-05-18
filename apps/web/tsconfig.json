@@ -1,5 +1,5 @@
 {
-  "extends": "@blueprint/config/typescript/nextjs",
+  "extends": "@pareto/config/typescript/nextjs",
   "compilerOptions": {
     "plugins": [
       {

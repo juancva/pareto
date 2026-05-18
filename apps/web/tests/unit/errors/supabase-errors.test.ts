@@ -11,7 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { PostgrestError, AuthError } from "@supabase/supabase-js";
 
-// errors.ts (now in @blueprint/db) uses console.error as a portable fallback instead of posthog
+// errors.ts (now in @pareto/db) uses console.error as a portable fallback instead of posthog
 const mockConsoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
 const { mockIsAuthError } = vi.hoisted(() => ({
@@ -27,7 +27,7 @@ vi.mock("@supabase/supabase-js", async (importOriginal) => {
   };
 });
 
-import { toAppError, toAuthError, handleAuthError, FALLBACK_MESSAGE } from "@blueprint/db/errors";
+import { toAppError, toAuthError, handleAuthError, FALLBACK_MESSAGE } from "@pareto/db/errors";
 
 function makePostgrestError(code: string): PostgrestError {
   return {
@@ -100,7 +100,7 @@ describe("toAppError", () => {
     mockConsoleError.mockClear();
     toAppError(makePostgrestError("UNKNOWN_CODE"));
     expect(mockConsoleError).toHaveBeenCalledWith(
-      expect.stringContaining("[blueprint/db]"),
+      expect.stringContaining("[pareto/db]"),
       expect.objectContaining({ code: "UNKNOWN_CODE" }),
       expect.objectContaining({ code: "UNKNOWN_CODE", details: "detail text" }),
     );
@@ -145,7 +145,7 @@ describe("toAuthError", () => {
     mockConsoleError.mockClear();
     toAuthError(makeAuthError("mystery_code", 422));
     expect(mockConsoleError).toHaveBeenCalledWith(
-      expect.stringContaining("[blueprint/db]"),
+      expect.stringContaining("[pareto/db]"),
       expect.any(Error),
       expect.objectContaining({ code: "mystery_code", status: 422 }),
     );
@@ -183,7 +183,7 @@ describe("handleAuthError", () => {
 
     expect(message).toBe(FALLBACK_MESSAGE);
     expect(mockConsoleError).toHaveBeenCalledWith(
-      expect.stringContaining("[blueprint/db]"),
+      expect.stringContaining("[pareto/db]"),
       plainErr,
       undefined,
     );
@@ -197,7 +197,7 @@ describe("handleAuthError", () => {
 
     expect(message).toBe(FALLBACK_MESSAGE);
     expect(mockConsoleError).toHaveBeenCalledWith(
-      expect.stringContaining("[blueprint/db]"),
+      expect.stringContaining("[pareto/db]"),
       expect.any(Error),
       undefined,
     );

@@ -33,6 +33,6 @@ Checks the correct internal discriminant, but requires an unsafe double cast (`a
 
 ## Scope
 
-Applies to all Supabase projects, not just Blueprint. Discovered during a review-loop session (2026-03-15).
+Applies to all Supabase projects, not just Pareto. Discovered during a review-loop session (2026-03-15).
 
 *Last updated: 2026-03-24*

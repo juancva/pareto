@@ -42,6 +42,7 @@ Phase 5B-3 hardened the Node-side rate limiter (LRU-on-write + `MAX_STORE_SIZE=1
 
 4. **Where this rule applies today**:
    - `apps/web/lib/security/rate-limit.ts` ↔ `supabase/functions/_shared/rate-limit.ts`
+   - `apps/web/lib/email/index.ts` ↔ `supabase/functions/_shared/email.ts` — aligned 2026-05-07: sanitized public error messages, structured logging, timing. Channel differs by design (Node: DB tables via lib/logging; Deno: stdout via logger.ts). See `agent-os/standards/global/two-adapters-drift.md`.
    - `apps/web/lib/email/` ↔ `supabase/functions/_shared/email-html.ts` (semantics: every interpolated user-supplied value goes through escape; both runtimes preserve XSS safety)
 
 5. **Where this rule does NOT apply**:

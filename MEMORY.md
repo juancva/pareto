@@ -1,4 +1,4 @@
-# Blueprint (project memory for AI)
+# Pareto (project memory for AI)
 
 Short-lived facts and reminders that are easy to miss when skills are long or session context is thin.
 

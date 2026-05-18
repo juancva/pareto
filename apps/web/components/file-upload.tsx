@@ -4,14 +4,14 @@ import { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { CheckCircle, FileUp, RotateCcw, Upload, XCircle } from "lucide-react";
 
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
+import { VALIDATION_ERROR_MESSAGES } from "@pareto/storage";
 import { useFileUpload } from "@/lib/hooks/use-file-upload";
 import {
   FILE_UPLOAD_MAX_SIZE_BYTES,
   FILE_UPLOAD_MIME_TYPES,
   MIME_LABELS,
 } from "@/lib/storage/constants";
-import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 
 // ---------------------------------------------------------------------------
@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 
 interface FileUploadProps {
   /** Storage bucket name. Defaults to the files bucket. */
-  bucket?: string;
+  bucket?: "files" | "temp";
   /** Entity type for path generation (e.g., "documents", "invoices"). */
   entityType?: string;
   /** Callback fired after a successful upload with fileId and path. */
@@ -162,7 +162,13 @@ export function FileUpload({
         effectiveState === "error" && "border-destructive bg-destructive/5",
         className,
       )}
-      {...(effectiveState === "idle" ? getRootProps({ role: "button", tabIndex: 0 }) : {})}
+      {...(effectiveState === "idle"
+        ? getRootProps({
+            role: "button",
+            tabIndex: 0,
+            "aria-label": "Upload file by clicking or dragging",
+          })
+        : {})}
     >
       {effectiveState === "idle" && <input {...getInputProps()} aria-label="Upload file" />}
 
@@ -199,7 +205,21 @@ export function FileUpload({
               Uploading…
             </span>
           </div>
-          <Progress aria-label="Upload progress" />
+          {/* Indeterminate by design: signed-URL upload exposes no byte-level
+              events (ADR-0090). The Radix Progress primitive renders empty
+              without a value, so we use a custom bar with a CSS keyframe. */}
+          <div
+            role="progressbar"
+            aria-label="Upload progress"
+            aria-valuetext="Uploading"
+            aria-busy="true"
+            className="bg-muted relative h-1.5 w-full overflow-hidden rounded-full"
+          >
+            <div
+              className="bg-primary absolute inset-y-0 w-1/3 rounded-full"
+              style={{ animation: "indeterminate 1.5s ease-in-out infinite" }}
+            />
+          </div>
         </div>
       )}
 
@@ -218,14 +238,22 @@ export function FileUpload({
 
       {/* Error state */}
       {effectiveState === "error" && (
-        <div className="flex flex-col items-center gap-3 text-center">
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="flex flex-col items-center gap-3 text-center"
+        >
           <XCircle className="text-destructive size-5" aria-hidden="true" />
           <p className="text-destructive text-sm">{error ?? "Upload failed"}</p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={handleRetry}>
-              <RotateCcw className="size-4" aria-hidden="true" />
-              Retry
-            </Button>
+            {/* Only retryable errors show the Retry button. Validation errors
+                (wrong MIME type, file too large) cannot succeed on retry. */}
+            {error && !VALIDATION_ERROR_MESSAGES.some((msg) => error.startsWith(msg)) && (
+              <Button variant="outline" size="sm" onClick={handleRetry}>
+                <RotateCcw className="size-4" aria-hidden="true" />
+                Retry
+              </Button>
+            )}
             <Button variant="ghost" size="sm" onClick={handleReset}>
               Cancel
             </Button>

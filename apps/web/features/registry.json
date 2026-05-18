@@ -1,6 +1,6 @@
 {
   "$schema": "./registry.schema.json",
-  "_comment": "Blueprint Feature Registry. Each entry describes an installable feature module. TODO: Build CLI tool (npx blueprint add <feature>) to automate installation. For now, use the manual instructions in each feature's README.md. See ADR-0027.",
+  "_comment": "Pareto Feature Registry. Each entry describes an installable feature module. TODO: Build CLI tool (npx pareto add <feature>) to automate installation. For now, use the manual instructions in each feature's README.md. See ADR-0027.",
   "features": {
     "social-auth": {
       "name": "Social Authentication",

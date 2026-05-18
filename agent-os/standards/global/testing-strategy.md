@@ -371,8 +371,8 @@ Use `@testing-library/react-native` with `jest-expo/ios` preset. Same philosophy
 pnpm add -D jest-expo @testing-library/react-native react-test-renderer @types/jest
 
 # Run
-pnpm --filter @blueprint/mobile test        # All tests
-pnpm --filter @blueprint/mobile test:ci     # CI mode with coverage
+pnpm --filter @pareto/mobile test        # All tests
+pnpm --filter @pareto/mobile test:ci     # CI mode with coverage
 ```
 
 **Test location:** `apps/mobile/__tests__/{feature}/` (folder-per-feature tree). Drop-in scalable: add new features as new folders.
@@ -394,7 +394,7 @@ Maestro uses declarative YAML flows for mobile E2E testing. Runs nightly in CI (
 
 ```yaml
 # e2e/login.yaml
-appId: ${MAESTRO_APP_ID:-com.blueprint.mobile}
+appId: ${MAESTRO_APP_ID:-com.pareto.mobile}
 ---
 - launchApp
 - assertVisible: "Welcome back"
@@ -430,4 +430,4 @@ Packages in `packages/` (hooks, validators, utils) are tested with Vitest, same 
 
 - **Unit/component tests:** Run in `mobile-e2e.yml` as first step (fast fail before Maestro)
 - **Maestro E2E:** Nightly + manual dispatch (expensive: macOS runner + iOS simulator build)
-- **Turbo caching:** `@blueprint/mobile#test` has explicit inputs/outputs for cache correctness
+- **Turbo caching:** `@pareto/mobile#test` has explicit inputs/outputs for cache correctness

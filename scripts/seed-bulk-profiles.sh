@@ -9,7 +9,7 @@ set -euo pipefail
 
 COUNT="${1:-100000}"
 BATCH=5000
-CONTAINER="supabase_db_blueprint"
+CONTAINER="supabase_db_pareto"
 
 echo "Seeding $COUNT users+profiles in batches of $BATCH..."
 

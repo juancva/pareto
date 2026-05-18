@@ -27,6 +27,7 @@
 
 import { createServiceClient } from "../_shared/supabase-client.ts";
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
+import { logSystemEvent } from "../_shared/system-log.ts";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_CHUNK_SIZE = 100;
@@ -100,23 +101,22 @@ function timingSafeEqual(a: string, b: string): boolean {
 // browser callers, so envelopeOk/Error are intentionally invoked WITHOUT an
 // `origin` argument and no OPTIONS preflight is provided.
 
-/** Best-effort log_error RPC call. Never throws. */
+/** Best-effort error log to public.system_logs. Never throws.
+ *
+ * Writes directly to system_logs via the service client (bypasses RLS by
+ * role) instead of routing through the log_event RPC. Removes the
+ * PostgREST/schema-cache failure surface that silently swallowed the
+ * log_error -> log_event typo before db-review Wave 2.
+ *
+ * Ref: post-merge architecture-reviewer S2.
+ */
 async function logError(
   serviceClient: ReturnType<typeof createServiceClient>,
   source: string,
   message: string,
   context?: Record<string, unknown>,
 ): Promise<void> {
-  try {
-    await serviceClient.rpc("log_error", {
-      p_source: source,
-      p_message: message.slice(0, 500),
-      p_context: context ?? {},
-    });
-  } catch {
-    // Last-resort: console only
-    console.error(`[log_error fallback] ${source}: ${message}`);
-  }
+  await logSystemEvent(serviceClient, "error", source, message, context);
 }
 
 Deno.serve(async (req) => {
@@ -220,7 +220,8 @@ Deno.serve(async (req) => {
       .rpc("get_push_tokens_for_users", { p_user_ids: user_ids });
 
     if (tokenError) throw tokenError;
-    tokenRows = tokenResult?.data ?? [];
+    // get_push_tokens_for_users returns an unwrapped json array (unlike bulk_insert_notifications above).
+    tokenRows = (tokenResult as Array<{ token: string; platform: string; user_id: string }> | null) ?? [];
   } catch (err) {
     console.error("[send-push] Failed to fetch push tokens:", err);
     await logError(serviceClient, "send-push", "get_push_tokens_for_users failed", {

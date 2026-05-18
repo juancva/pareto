@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Spinner } from "../../../components/spinner";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 export const ImageOverlay = React.memo(() => {
   return (

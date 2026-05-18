@@ -1,5 +1,5 @@
 # Verify client-side validation errors on login form.
-appId: com.blueprint.mobile
+appId: com.pareto.mobile
 ---
 - launchApp
 - assertVisible: "Welcome back"

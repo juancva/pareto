@@ -1,0 +1,317 @@
+plan: ~/.claude/plans/cached-purring-badger.md
+spec: null
+schema_version: 2
+started: "2026-04-01T00:00:00Z"
+last_updated: "2026-04-08T00:00:00Z"
+status: in-progress
+current_phase: 6
+
+phases:
+  "0":
+    name: "Foundation and Preparation"
+    status: in-progress
+    tasks:
+      "0A":
+        title: "Architecture Decision Records (3 ADRs)"
+        agent: "main-thread"
+        boundary_tier: always
+        status: in-progress
+        started_at: "2026-04-01T00:00:00Z"
+        completed_at: null
+        commit: null
+        notes: null
+      "0B":
+        title: "agent-os Standards (7 new + 10 updates)"
+        agent: "create-agentos-standard"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 0A"
+      "0C":
+        title: "Inventory Audit (web-only + shared-code)"
+        agent: "main-thread"
+        boundary_tier: always
+        status: in-progress
+        started_at: "2026-04-01T00:00:00Z"
+        completed_at: null
+        commit: null
+        notes: null
+      "0D":
+        title: "New Skills (5 skills via /skill-creator)"
+        agent: "skill-creator"
+        boundary_tier: ask_first
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 0B"
+      "0E":
+        title: "New Rules (4 rules via /create-command-rule-skill)"
+        agent: "main-thread"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 0B"
+      "0F":
+        title: "New Agents (2 agents + 3 updates)"
+        agent: "create-agent"
+        boundary_tier: ask_first
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 0B, 0D"
+      "0G":
+        title: "CLAUDE.md Updates (project + user level)"
+        agent: "main-thread"
+        boundary_tier: always
+        status: not-started
+        started_at: null
+        completed_at: null
+        commit: null
+        notes: "Depends on 0A-0F"
+      "0H":
+        title: "Create plan-status.yml"
+        agent: "main-thread"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-01T00:00:00Z"
+        completed_at: "2026-04-01T00:00:00Z"
+        commit: null
+        notes: "This file"
+      "0I":
+        title: "Documentation Structure (monorepo + mobile docs)"
+        agent: "main-thread"
+        boundary_tier: always
+        status: in-progress
+        started_at: "2026-04-01T00:00:00Z"
+        completed_at: null
+        commit: null
+        notes: null
+  "1":
+    name: "Monorepo Migration"
+    status: completed
+    tasks:
+      "1A":
+        title: "Root scaffold (pnpm-workspace, turbo.json, root package.json)"
+        agent: "universal-builder"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "0e55765"
+        notes: null
+      "1B":
+        title: "Move web to apps/web/"
+        agent: "universal-builder"
+        boundary_tier: ask_first
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "99c26ba"
+        notes: "git mv used throughout; history preserved"
+      "1C":
+        title: "Verify web app builds and tests pass"
+        agent: "universal-builder"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "101ff7b"
+        notes: "376/384 tests pass; 8 pre-existing failures (avatars + pagination-pages). turbopack.root set."
+      "1D":
+        title: "Update tooling (husky, scripts, worktreeinclude)"
+        agent: "universal-builder"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: null
+        notes: "Depends on 1B"
+  "2":
+    name: "Shared Packages Extraction"
+    status: completed
+    tasks:
+      "2A":
+        title: "packages/config (TS configs, design tokens)"
+        agent: "universal-builder"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "b44401f"
+        notes: null
+      "2B":
+        title: "packages/types (database.types, auth types, DTO types)"
+        agent: "universal-builder"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "d1a543b"
+        notes: null
+      "2C":
+        title: "packages/validators (Zod schemas)"
+        agent: "universal-builder"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "c7e76da"
+        notes: "validate-password.ts also moved; inlined in same package"
+      "2D":
+        title: "packages/utils (cn, initials, format-date, format-number, sanitize)"
+        agent: "universal-builder"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "69fd770"
+        notes: null
+      "2E":
+        title: "packages/db (platform-resolved Supabase client)"
+        agent: "universal-builder"
+        boundary_tier: ask_first
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "e40a665"
+        notes: "client.native.ts is a Phase 3 stub. errors.ts uses console.error instead of PostHog (portable fallback)."
+      "2F":
+        title: "packages/hooks (TanStack Query hooks)"
+        agent: "universal-builder"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "21cf341"
+        notes: "Hooks left in apps/web (not portable): use-admin-users (server action), use-app-settings (server action), use-file-upload (observability+storage), use-token-preview (culori+brand types), use-report-boundary-error (observability)."
+      "2G":
+        title: "Update apps/web imports to use packages"
+        agent: "universal-builder"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-07T00:00:00Z"
+        completed_at: "2026-04-07T00:00:00Z"
+        commit: "9982b4d"
+        notes: "supabase:gen:types script updated to output to packages/types/src/database.types.ts. **/.next/ added to .gitignore."
+  "3":
+    name: "Mobile App Bootstrap"
+    status: completed
+    tasks:
+      "3A":
+        title: "Expo scaffold (apps/mobile with SDK 55)"
+        agent: "main-thread"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: null
+        notes: "SDK 55 (latest stable, upgraded from planned SDK 53). create-expo-app + Pareto adaptations: @pareto/mobile name, auth/app route groups, placeholders for fork checklist."
+      "3B":
+        title: "Metro monorepo config"
+        agent: "main-thread"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: null
+        notes: "unstable_enablePackageExports=true for @pareto/db platform split. watchFolders + nodeModulesPaths for monorepo. withNativeWind wrapper."
+      "3C":
+        title: "NativeWind v4 setup with shared tokens"
+        agent: "main-thread"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: null
+        notes: "NativeWind v4 + Tailwind CSS v3 (NativeWind requires TW3, not TW4). Babel preset with jsxImportSource. Tokens imported from @pareto/config. nativewind-env.d.ts for className types."
+      "3D":
+        title: "Supabase auth on mobile (expo-secure-store)"
+        agent: "main-thread"
+        boundary_tier: ask_first
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: null
+        notes: "Replaced stub with real implementation. ExpoSecureStoreAdapter, singleton pattern, detectSessionInUrl=false. AuthProvider with onAuthStateChange + AppState refresh. AuthGate in root layout."
+      "3E":
+        title: "TanStack Query setup on mobile"
+        agent: "main-thread"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: null
+        notes: "QueryClient in lib/query-client.ts, QueryClientProvider in root layout. refetchOnWindowFocus=false (mobile uses AppState)."
+      "3F":
+        title: "EAS configuration (build profiles, no account)"
+        agent: "main-thread"
+        boundary_tier: ask_first
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: null
+        notes: "Template-only: eas.json with 3 profiles (dev/preview/production). No real Expo account. app.json owner=pareto-owner as placeholder."
+      "3G":
+        title: "Mobile dev workflow documentation"
+        agent: "main-thread"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: null
+        notes: "migration-playbook.md updated with Phase 3 steps + 8 gotchas. .env.example created."
+  "6":
+    name: "Push Notifications"
+    status: completed
+    tasks:
+      "6A":
+        title: "Push notification DB schema (notifications, push_tokens tables, 8 RPCs)"
+        agent: "supabase-specialist"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: "95eee9c"
+        notes: "SECURITY DEFINER RPCs with REVOKE FROM PUBLIC. Token length cap, prune-to-10. 3 internal RPCs for Edge Function."
+      "6B":
+        title: "send-push Edge Function (Expo Push API)"
+        agent: "supabase-specialist"
+        boundary_tier: ask_first
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: "feb568d"
+        notes: "RPC-first, timingSafeEqual auth, chunked dispatch (100/batch), DeviceNotRegistered cleanup, AbortController 10s timeout."
+      "6C":
+        title: "Mobile push registration + notification handler"
+        agent: "mobile-builder"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: "efeaa16"
+        notes: "24h throttle, isMounted guard, route allowlist for deep links, WCAG 2.5.8 touch targets, a11y roles."
+      "6D":
+        title: "Documentation sync (supabase-foundation, technical-inventory, migration-playbook)"
+        agent: "doc-manager"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: "f7d7709"
+        notes: null
+      "6E":
+        title: "Pre-existing fix: update_member_role FOR UPDATE with COUNT aggregate"
+        agent: "main-thread"
+        boundary_tier: always
+        status: completed
+        started_at: "2026-04-08T00:00:00Z"
+        completed_at: "2026-04-08T00:00:00Z"
+        commit: "aa539bd"
+        notes: "PostgreSQL does not allow FOR UPDATE with aggregate functions. Removed from COUNT subquery."

@@ -7,7 +7,7 @@
 
 ## Context
 
-Blueprint needs a generic, reusable file upload system for all fork types (SaaS, marketplace, admin tools, etc.). Key constraints: Supabase Storage `move()` and `copy()` are intra-bucket only; direct SDK uploads bypass server-side validation; avatars use a legacy direct-upload pattern that should not be replicated.
+Pareto needs a generic, reusable file upload system for all fork types (SaaS, marketplace, admin tools, etc.). Key constraints: Supabase Storage `move()` and `copy()` are intra-bucket only; direct SDK uploads bypass server-side validation; avatars use a legacy direct-upload pattern that should not be replicated.
 
 ## Decisions
 

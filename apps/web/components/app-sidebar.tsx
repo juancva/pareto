@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CommandIcon, HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import { HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import { ParetoLogo } from "@/components/pareto-logo";
 
 import {
   Sidebar,
@@ -19,9 +20,9 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NavUser, type NavUserProps } from "@/components/nav-user";
-import type { AppRole } from "@blueprint/types/auth";
+import type { AppRole } from "@pareto/types/auth";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
-import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES, PORTAL_ROUTES, isUnderAdmin } from "@/lib/routes";
 
 const adminItems = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
@@ -32,13 +33,14 @@ const adminItems = [
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   user: NavUserProps["user"];
   appRole: AppRole;
+  appName: string;
 }
 
-export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
+export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps) {
   const pathname = usePathname();
-  const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-  const showAdminSection = appRole === "admin" && isOnAdmin;
-  const dashboardUrl = isOnAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
+  const onAdmin = isUnderAdmin(pathname);
+  const showAdminSection = appRole === "admin" && onAdmin;
+  const dashboardUrl = onAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
   const { setOpenMobile } = useSidebar();
 
   const closeMobileSidebar = React.useCallback(() => {
@@ -52,8 +54,8 @@ export function AppSidebar({ user, appRole, ...props }: AppSidebarProps) {
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
               <Link href={MARKETING_LOGO.url} onClick={closeMobileSidebar}>
-                <CommandIcon className="size-5!" />
-                <span className="text-base font-semibold">{MARKETING_LOGO.title}</span>
+                <ParetoLogo className="size-5!" />
+                <span className="text-base font-semibold">{appName}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

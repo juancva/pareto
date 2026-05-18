@@ -127,7 +127,7 @@ The `useAuth()` hook throws if used outside `<AuthProvider>`. Wrap the entire ap
 
 ## What the existing expo-router-patterns standard shows
 
-`frontend/expo-router-patterns` shows the `<Redirect>` pattern for per-layout auth guards. This standard describes the centralized `AuthGate` approach used in Blueprint's root layout: use `AuthGate` for the root, `<Redirect>` only for nested group-level additional guards.
+`frontend/expo-router-patterns` shows the `<Redirect>` pattern for per-layout auth guards. This standard describes the centralized `AuthGate` approach used in Pareto's root layout: use `AuthGate` for the root, `<Redirect>` only for nested group-level additional guards.
 
 ## Rules
 

@@ -12,7 +12,7 @@ DEPENDENCIES: []
 
 ## Context and Problem Statement
 
-Upgrading `eslint-config-next` from 15.3.1 to 16.2.1 introduced React Compiler ESLint rules (`react-hooks/set-state-in-effect`, `react-hooks/incompatible-library`). These rules flag `setState()` calls inside `useEffect` as cascading render risks. However, `setMounted(true)` and `setInitialized(true)` in `useEffect` are standard SSR hydration patterns used in `theme-switcher.tsx` and `posthog-provider.tsx`. Blueprint does not use React Compiler (it is opt-in).
+Upgrading `eslint-config-next` from 15.3.1 to 16.2.1 introduced React Compiler ESLint rules (`react-hooks/set-state-in-effect`, `react-hooks/incompatible-library`). These rules flag `setState()` calls inside `useEffect` as cascading render risks. However, `setMounted(true)` and `setInitialized(true)` in `useEffect` are standard SSR hydration patterns used in `theme-switcher.tsx` and `posthog-provider.tsx`. Pareto does not use React Compiler (it is opt-in).
 
 ## Considered Options
 
@@ -22,7 +22,7 @@ Upgrading `eslint-config-next` from 15.3.1 to 16.2.1 introduced React Compiler E
 
 ## Decision Outcome
 
-**Chosen:** Downgrade to "warn" -- maintains visibility without blocking builds. When Blueprint enables React Compiler, revisit this ADR and either fix the patterns or supersede with a new decision.
+**Chosen:** Downgrade to "warn" -- maintains visibility without blocking builds. When Pareto enables React Compiler, revisit this ADR and either fix the patterns or supersede with a new decision.
 
 ### Consequences
 

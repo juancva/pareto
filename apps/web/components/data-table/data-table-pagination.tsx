@@ -7,7 +7,7 @@
  * Visual hierarchy: `frontend/admin-ui-patterns` (pagination).
  *
  * **Total label:** compact by default (`1 result`, `42 results`). Full "Showing X to Y of Z" copy is
- * kept behind a flag; search **`BLUEPRINT_PAGINATION_RANGE_COPY`** to restore.
+ * kept behind a flag; search **`PARETO_PAGINATION_RANGE_COPY`** to restore.
  */
 "use client";
 
@@ -21,15 +21,15 @@ import {
 } from "@/components/data-table/table-pagination-shared";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
-import { formatNumber } from "@blueprint/utils";
+import { formatNumber } from "@pareto/utils";
 
 /* --------------------------------------------------------------------------
- * BLUEPRINT_PAGINATION_RANGE_COPY — offset footer left (total / empty state)
+ * PARETO_PAGINATION_RANGE_COPY — offset footer left (total / empty state)
  *
  * Default: `No results` | `1 result` | `{total} results` (no "Showing … of …" span).
  * Set to `true` for: `Showing 1 result` and `Showing A to B of C results`.
  *
- * **Search:** `BLUEPRINT_PAGINATION_RANGE_COPY`
+ * **Search:** `PARETO_PAGINATION_RANGE_COPY`
  * -------------------------------------------------------------------------- */
 /** Phase 1 preview: full `Showing …` range copy. Set `false` to return to compact totals. */
 const USE_FULL_OFFSET_PAGINATION_RANGE_LABEL = true;
@@ -54,7 +54,7 @@ interface DataTablePaginationProps<TData> {
   table: Table<TData>;
   /** Total page count for server-side pagination. Falls back to client-side when omitted. */
   pageCount?: number;
-  /** Total row count across all pages (server-side). Drives compact or full range label; see `BLUEPRINT_PAGINATION_RANGE_COPY`. */
+  /** Total row count across all pages (server-side). Drives compact or full range label; see `PARETO_PAGINATION_RANGE_COPY`. */
   totalCount?: number;
   /** Callback for server-side pagination state changes. */
   onPaginationChange?: (pagination: { pageIndex: number; pageSize: number }) => void;

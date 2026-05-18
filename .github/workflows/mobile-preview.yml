@@ -46,7 +46,7 @@ jobs:
       - name: Type-check mobile app and its package dependencies
         # Runs unconditionally: typecheck has no EAS dependency and should
         # always gate forks/PRs even without EXPO_TOKEN configured.
-        run: pnpm turbo typecheck --filter=@blueprint/mobile...
+        run: pnpm turbo typecheck --filter=@pareto/mobile...
 
       - name: Check EXPO_TOKEN
         id: expo_token

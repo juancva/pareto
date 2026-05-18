@@ -24,7 +24,7 @@ Search for `from 'next`, `from 'next/`, `from '@/app` in files moving to `packag
 ### 3. Supabase SSR imports in shared hooks
 
 Search for `from '@supabase/ssr'` in `lib/hooks/`.
-**Pass:** Zero hits. Hooks import from `lib/supabase/client` (becomes `@blueprint/db`).
+**Pass:** Zero hits. Hooks import from `lib/supabase/client` (becomes `@pareto/db`).
 
 ### 4. react-dom imports in shared code
 

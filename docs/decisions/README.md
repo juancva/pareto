@@ -74,3 +74,87 @@ Run `/record-decision` to create an ADR conversationally — the skill handles n
 - `/record-decision` — skill for creating ADRs quickly
 - `/ship-feature` — closes the build loop after shipping (step 6 before ADR step 7)
 - `agent-os/standards/global/documentation-structure.md` — full DAC standards
+
+---
+
+## ADR Category Index
+
+Quick navigation for fork developers. Start with **Foundation** to understand the security model.
+
+### Foundation: Auth, RLS, Logging
+
+| ADR | Decision |
+|-----|----------|
+| [0001](0001-four-table-logging-system.md) | Four-table logging schema (system, audit, analytics, integration) |
+| [0010](0010-audit-triggers.md) | Database-level audit triggers |
+| [0011](0011-rls-strategy.md) | Row-Level Security strategy and defaults |
+| [0014](0014-system-logging-service-role-only.md) | System logs restricted to service_role |
+| [0015](0015-role-hierarchy-owner-only-escalation.md) | Role hierarchy: owner-only escalation |
+| [0017](0017-current-setting-role-none-gotcha.md) | `current_setting('role')` returns 'none' in Supabase RLS |
+| [0018](0018-get-organization-members-security-definer.md) | get_organization_members must be SECURITY DEFINER |
+| [0020](0020-db-first-logging-philosophy.md) | DB-first logging: always-on vs opt-in observability |
+| [0022](0022-posthog-optional-db-logging-default.md) | PostHog optional; DB logging is the fork default |
+| [0032](0032-proxy-jwt-only-no-db-calls.md) | Session proxy is JWT-only, no DB calls |
+| [0072](0072-revoke-anon-grants-privileged-rpcs.md) | Revoke anon grants on privileged RPCs |
+| [0085](0085-consent-storage-append-only-audit-table.md) | Consent storage as append-only audit table (GDPR) |
+| [0092](0092-force-rls-asymmetry-legal-pages-user-activity.md) | FORCE RLS asymmetry for legal_pages and user_activity |
+
+### Database & Backend Layer
+
+| ADR | Decision |
+|-----|----------|
+| [0003](0003-multi-tenant-in-phase-one.md) | Multi-tenant architecture from day one |
+| [0028](0028-simplify-role-system-inline-org-role.md) | Simplified role system with inline org_role |
+| [0029](0029-semantic-column-ordering.md) | Semantic column ordering in DB tables |
+| [0049](0049-cursor-pagination-append-only-tables.md) | Cursor pagination for append-only tables |
+| [0062](0062-backend-layer-selection-hierarchy.md) | Backend layer hierarchy: RPC > Edge > Route > Server Action |
+| [0080](0080-two-adapters-policy-runtime-split-utilities.md) | Two-adapters policy for Node/Edge split utilities |
+| [0081](0081-hooks-carve-pure-rpc-packages.md) | Hooks carve: pure-RPC in packages/hooks |
+| [0088](0088-entity-hook-ssot.md) | Entity-hook SSoT pattern (one hook per entity) |
+| [0093](0093-handle-error-allowlist-defense-in-depth.md) | handleError allowlist defense-in-depth |
+
+### Frontend & UI
+
+| ADR | Decision |
+|-----|----------|
+| [0026](0026-ui-first-before-business-logic.md) | UI-first: design before wiring business logic |
+| [0035](0035-third-party-ui-registries.md) | shadcn/ui as default; third-party registry policy |
+| [0037](0037-shadcn-create-presets-oklch.md) | shadcn presets system migration to OKLCH |
+| [0042](0042-nuqs-url-state-management.md) | nuqs for URL state management |
+| [0044](0044-app-shell-architecture-dashboard-01.md) | App shell architecture with dashboard-01 |
+| [0045](0045-auth-forms-stay-custom.md) | Auth forms stay custom (reject Supabase UI) |
+| [0047](0047-portal-url-structure.md) | Portal URL structure (`/portal/` nested routes) |
+| [0053](0053-overlay-component-consistency.md) | Overlay component consistency (Sheet, Dialog, AlertDialog) |
+| [0076](0076-intent-to-migrate-base-ui.md) | Intent to migrate to Base UI (gates defined) |
+
+### Monorepo & Mobile
+
+| ADR | Decision |
+|-----|----------|
+| [0050](0050-react-native-adoption.md) | React Native adoption: Expo + NativeWind |
+| [0051](0051-monorepo-structure.md) | Monorepo structure: Turborepo + pnpm |
+| [0059](0059-monorepo-structure-lock-contract.md) | Monorepo structure lock contract (11 rules) |
+| [0060](0060-packages-ui-intentional-stub.md) | packages/ui intentional stub (tokens only) |
+| [0061](0061-web-mobile-supabase-env-split.md) | Web/mobile Supabase env variable split |
+| [0089](0089-cross-platform-feature-parity.md) | Cross-platform feature parity (web-first flow) |
+
+### Security & Patterns
+
+| ADR | Decision |
+|-----|----------|
+| [0033](0033-storage-private-default-buckets.md) | Storage buckets default to private |
+| [0041](0041-url-parser-redirect-validation.md) | URL-parser-based redirect validation |
+| [0064](0064-file-management-architecture.md) | File management architecture (storage design) |
+| [0071](0071-auth-guards-defense-in-depth.md) | Auth guards as defense-in-depth for server actions |
+| [0077](0077-audit-log-placement-server-action.md) | Audit log placement: server action layer |
+| [0079](0079-realtime-hooks-architecture.md) | Realtime hooks architecture (useRealtimeChannel) |
+| [0090](0090-storage-shared-core-and-edge-functions.md) | Storage shared core and Edge Functions |
+| [0091](0091-fork-time-index-yml-filtering.md) | Fork-time filtering of docs/index.yml |
+
+### Superseded
+
+| ADR | Superseded By |
+|-----|---------------|
+| [0013](0013-two-tier-role-system.md) | [ADR-0028](0028-simplify-role-system-inline-org-role.md) |
+| [0034](0034-custom-guc-trigger-bypass.md) | Migration 20260516195038 (PG17 compat) |
+| [0036](0036-stay-radix-defer-base-ui.md) | [ADR-0076](0076-intent-to-migrate-base-ui.md) |

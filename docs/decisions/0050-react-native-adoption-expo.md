@@ -12,7 +12,7 @@ TECH: [react-native, expo]
 
 # ADR-0050: React Native Adoption and Technology Choices
 
-> **Amendment (2026-04-10):** Originally written for SDK 53. Blueprint upgraded to SDK 55. See AGENTS.md.
+> **Amendment (2026-04-10):** Originally written for SDK 53. Pareto upgraded to SDK 55. See AGENTS.md.
 
 ## Status
 
@@ -20,7 +20,7 @@ Accepted (2026-04-01)
 
 ## Context
 
-Blueprint is a forkable boilerplate. Adding mobile support at the auth-only stage means every future feature is built universal from the start. Retrofitting mobile later is painful: screen flows, navigation, storage, and platform-specific UI all need reworking. Early adoption lets the template ship web + mobile as a single fork target.
+Pareto is a forkable boilerplate. Adding mobile support at the auth-only stage means every future feature is built universal from the start. Retrofitting mobile later is painful: screen flows, navigation, storage, and platform-specific UI all need reworking. Early adoption lets the template ship web + mobile as a single fork target.
 
 ## Decision
 

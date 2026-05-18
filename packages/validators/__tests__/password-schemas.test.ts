@@ -1,5 +1,5 @@
 /**
- * Unit tests for Zod password schemas in @blueprint/validators.
+ * Unit tests for Zod password schemas in @pareto/validators.
  * P0 — schema validation guards auth RPCs; failures here mean bad data reaches the server.
  *
  * Zod v4 is used (import from "zod/v4" in source).
@@ -16,6 +16,8 @@ import {
   signUpSchema,
   forgotPasswordSchema,
   updatePasswordSchema,
+  changePasswordWithCurrentSchema,
+  changeEmailWithCurrentSchema,
 } from "../src/index";
 
 const VALID_PASSWORD = "Secure1Pass";
@@ -233,6 +235,120 @@ describe("forgotPasswordSchema", () => {
 
   it("fails with an invalid email format", () => {
     expect(forgotPasswordSchema.safeParse({ email: "not-an-email" }).success).toBe(false);
+  });
+});
+
+// ─── changePasswordWithCurrentSchema ────────────────────────────────────────
+
+describe("changePasswordWithCurrentSchema", () => {
+  it("passes when all fields are valid and passwords match", () => {
+    const result = changePasswordWithCurrentSchema.safeParse({
+      currentPassword: "OldPass1",
+      password: VALID_PASSWORD,
+      confirmPassword: VALID_PASSWORD,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("fails when currentPassword is empty", () => {
+    const result = changePasswordWithCurrentSchema.safeParse({
+      currentPassword: "",
+      password: VALID_PASSWORD,
+      confirmPassword: VALID_PASSWORD,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join("."));
+      expect(paths).toContain("currentPassword");
+    }
+  });
+
+  it("fails when new password does not meet strength rules", () => {
+    const result = changePasswordWithCurrentSchema.safeParse({
+      currentPassword: "OldPass1",
+      password: "weak",
+      confirmPassword: "weak",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("fails when confirmPassword does not match new password", () => {
+    const result = changePasswordWithCurrentSchema.safeParse({
+      currentPassword: "OldPass1",
+      password: VALID_PASSWORD,
+      confirmPassword: "Different9X",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join("."));
+      expect(paths).toContain("confirmPassword");
+    }
+  });
+
+  it("fails when new password equals current password", () => {
+    const result = changePasswordWithCurrentSchema.safeParse({
+      currentPassword: VALID_PASSWORD,
+      password: VALID_PASSWORD,
+      confirmPassword: VALID_PASSWORD,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join("."));
+      expect(paths).toContain("password");
+    }
+  });
+
+  it("fails when confirmPassword is empty", () => {
+    const result = changePasswordWithCurrentSchema.safeParse({
+      currentPassword: "OldPass1",
+      password: VALID_PASSWORD,
+      confirmPassword: "",
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+// ─── changeEmailWithCurrentSchema ────────────────────────────────────────────
+
+describe("changeEmailWithCurrentSchema", () => {
+  it("passes with valid current password and new email", () => {
+    const result = changeEmailWithCurrentSchema.safeParse({
+      currentPassword: "OldPass1",
+      email: "new@example.com",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("fails when currentPassword is empty", () => {
+    const result = changeEmailWithCurrentSchema.safeParse({
+      currentPassword: "",
+      email: "new@example.com",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join("."));
+      expect(paths).toContain("currentPassword");
+    }
+  });
+
+  it("fails when email is invalid", () => {
+    const result = changeEmailWithCurrentSchema.safeParse({
+      currentPassword: "OldPass1",
+      email: "not-an-email",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join("."));
+      expect(paths).toContain("email");
+    }
+  });
+
+  it("fails when email is empty", () => {
+    const result = changeEmailWithCurrentSchema.safeParse({
+      currentPassword: "OldPass1",
+      email: "",
+    });
+    expect(result.success).toBe(false);
   });
 });
 

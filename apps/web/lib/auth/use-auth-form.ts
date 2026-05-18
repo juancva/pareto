@@ -11,7 +11,7 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ZodType } from "zod/v4";
 
-import { handleAuthError } from "@blueprint/db/errors";
+import { handleAuthError } from "@pareto/db/errors";
 
 interface UseAuthFormOptions<T extends FieldValues> {
   schema: ZodType<T>;
@@ -61,6 +61,7 @@ export function useAuthForm<T extends FieldValues>(
   // synchronous — React state reads are stale until the next render.
   const isSubmittingRef = useRef(false);
 
+  // eslint-disable-next-line react-hooks/refs
   const submit = form.handleSubmit(async (values) => {
     // Guard against re-entrant calls (Finding #4: double-click before paint).
     // Standard: form-handler-guard — if (isLoading) return at first line.

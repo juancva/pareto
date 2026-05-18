@@ -3,7 +3,7 @@
  * @domain notifications
  * @covers registerForPushNotificationsAsync: permissions, token retrieval, RPC upsert
  */
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 

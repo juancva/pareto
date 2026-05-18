@@ -52,9 +52,9 @@ Security note: never pass user-generated text directly into schema objects. Sani
 Place at `public/llms.txt` (served at `https://yourdomain.com/llms.txt`). Tells AI crawlers which pages are most useful for generating responses about your product.
 
 ```
-# Blueprint Boilerplate
+# Pareto Boilerplate
 
-Blueprint is a Next.js + Supabase starter template.
+Pareto is a Next.js + Supabase starter template.
 
 ## Documentation
 - /docs: Full documentation

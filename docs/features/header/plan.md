@@ -1,4 +1,4 @@
-# Header Auth-Aware — Blueprint Boilerplate
+# Header Auth-Aware — Pareto Boilerplate
 
 ## Context
 

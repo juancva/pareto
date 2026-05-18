@@ -1,25 +1,12 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@blueprint/db";
-import { toAppError } from "@blueprint/db/errors";
+import { useQuery } from "@tanstack/react-query";
+import { createClient } from "@pareto/db";
+import { toAppError } from "@pareto/db/errors";
 
 import { legalKeys } from "./query-keys/legal";
 import { CACHE_TIERS } from "./query-config";
 import { useRealtimeChannel } from "./use-realtime-channel";
-/** Mirrors UpsertLegalPageInput from apps/web/lib/schemas/legal-page.ts. */
-interface UpsertLegalPageInput {
-  slug: "terms" | "privacy";
-  title: string;
-  contentHtml: string;
-  isPublished: boolean;
-  /**
-   * Timestamp of the row the editor loaded with. RPC compares it to the live
-   * row and raises ERRCODE 40001 if they differ (another admin saved between
-   * load and save). Pass `null` to skip the check (first save for a slug).
-   */
-  expectedUpdatedAt?: string | null;
-}
 
 /** Raw shape from get_all_legal_pages RPC (snake_case). */
 interface LegalPageRaw {
@@ -45,12 +32,19 @@ interface LegalPage {
 }
 
 /**
- * Error thrown by useUpsertLegalPage when the RPC raises ERRCODE 40001.
- * UI layers should detect via `instanceof LegalPageConflictError`.
+ * Error thrown when the upsert_legal_page RPC raises ERRCODE 40001 with the
+ * "concurrent_modification" signal. The browser hook that originally threw
+ * this was removed (the RPC is REVOKEd from authenticated and now reachable
+ * only via apps/web/lib/actions/admin/upsert-legal-page.ts), but the error
+ * contract is still consumed in two places:
+ *  - apps/web/components/admin/admin-settings-tabs.tsx wraps the server-action
+ *    `conflict` envelope by throwing this class, so the editor can branch on
+ *    it via `instanceof`.
+ *  - apps/web/components/admin/legal-page-editor.tsx catches it to open the
+ *    conflict AlertDialog.
  *
- * `currentUpdatedAt` is parsed from the Postgres error DETAIL payload so the
- * UI can adopt the live baseline directly without an extra refetch round-trip.
- * Falls back to null only when DETAIL parsing fails (defensive).
+ * `currentUpdatedAt` lets the UI adopt the live baseline without an extra
+ * refetch. Falls back to null when the server-action error envelope omits it.
  */
 class LegalPageConflictError extends Error {
   readonly code = "conflict" as const;
@@ -62,27 +56,6 @@ class LegalPageConflictError extends Error {
     super(message);
     this.name = "LegalPageConflictError";
     this.currentUpdatedAt = currentUpdatedAt;
-  }
-}
-
-/** Parse `current_updated_at` from the Postgres error DETAIL payload. */
-function parseConflictDetail(error: unknown): string | null {
-  if (!error || typeof error !== "object") return null;
-  const detail = (error as { details?: unknown }).details;
-  // Defensive: postgrest-js currently returns DETAIL as a JSON string, but
-  // a future SDK version that pre-parses to an object should still resolve
-  // cleanly. Handle both shapes.
-  if (detail && typeof detail === "object") {
-    const ts = (detail as { current_updated_at?: unknown }).current_updated_at;
-    return typeof ts === "string" ? ts : null;
-  }
-  if (typeof detail !== "string" || detail.length === 0) return null;
-  try {
-    const parsed = JSON.parse(detail);
-    const ts = (parsed as { current_updated_at?: unknown }).current_updated_at;
-    return typeof ts === "string" ? ts : null;
-  } catch {
-    return null;
   }
 }
 
@@ -138,48 +111,5 @@ function useLegalPages(initialData?: LegalPage[]) {
   });
 }
 
-function useUpsertLegalPage() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (input: UpsertLegalPageInput): Promise<LegalPageRaw> => {
-      const supabase = createClient() as unknown as RpcCaller;
-      const { data, error } = await supabase.rpc("upsert_legal_page", {
-        p_slug: input.slug,
-        p_title: input.title,
-        p_content_html: input.contentHtml,
-        p_is_published: input.isPublished,
-        p_expected_updated_at: input.expectedUpdatedAt ?? null,
-      });
-      if (error) {
-        // Match on code AND message text: 40001 (serialization_failure) is a
-        // generic Postgres SQLSTATE, but our RPC raises with the specific
-        // message "concurrent_modification". Matching both prevents future
-        // RPCs that hit real serialization failures from being mis-classified
-        // as optimistic-concurrency conflicts.
-        const errCode = (error as { code?: unknown }).code;
-        const errMessage = (error as { message?: unknown }).message;
-        if (errCode === "40001" && typeof errMessage === "string"
-            && errMessage.includes("concurrent_modification")) {
-          throw new LegalPageConflictError(parseConflictDetail(error));
-        }
-        throw toAppError(error);
-      }
-      return data as LegalPageRaw;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: legalKeys.all });
-    },
-    onError: (err) => {
-      // Conflict errors are handled by the UI; only log unexpected ones so
-      // forks have a default observability path. Caller still receives the
-      // thrown error and can branch on `instanceof LegalPageConflictError`.
-      if (!(err instanceof LegalPageConflictError)) {
-        console.error("[useUpsertLegalPage] unexpected mutation error", err);
-      }
-    },
-  });
-}
-
-export { useLegalPages, useUpsertLegalPage, LegalPageConflictError };
+export { useLegalPages, LegalPageConflictError };
 export type { LegalPage };

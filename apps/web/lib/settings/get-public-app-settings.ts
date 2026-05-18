@@ -3,7 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { createAnonServerClient } from "@/lib/supabase/anon";
 import { logError } from "@/lib/logging";
-import type { Database } from "@blueprint/types";
+import type { Database } from "@pareto/types";
 
 export const PUBLIC_APP_SETTINGS_TAG = "public-app-settings";
 
@@ -11,11 +11,13 @@ export type PublicAppSetting =
   Database["public"]["Functions"]["get_public_app_settings"]["Returns"][number];
 
 export interface PublicAppSettings {
+  appName: string;
   supportEmail: string;
   raw: PublicAppSetting[];
 }
 
 const FALLBACK_SUPPORT_EMAIL = "support@example.com";
+const FALLBACK_APP_NAME = "Pareto";
 
 const fetchPublicAppSettings = unstable_cache(
   async (): Promise<PublicAppSetting[]> => {
@@ -41,9 +43,11 @@ const fetchPublicAppSettings = unstable_cache(
  */
 export async function getPublicAppSettings(): Promise<PublicAppSettings> {
   const raw = await fetchPublicAppSettings();
+  const appName =
+    (raw.find((s) => s.key === "app_name")?.value as string | undefined) ?? FALLBACK_APP_NAME;
   const supportEmail =
     (raw.find((s) => s.key === "support_email")?.value as string | undefined) ??
     FALLBACK_SUPPORT_EMAIL;
 
-  return { supportEmail, raw };
+  return { appName, supportEmail, raw };
 }

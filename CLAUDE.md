@@ -4,32 +4,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Purpose
 
-**Quality bar: Staff-grade Pareto** (Staff Engineer-level quality applied with Pareto effort: cover 80% of cases with 20% of effort, but make that 20% excellent. Never enterprise, never junior. The floor is excellent, not the ceiling.)
+**Quality bar: Staff-grade Pareto.** Staff Engineer floor + Pareto effort (80% of cases with 20% of effort, but that 20% excellent). Never enterprise, never junior.
 
-**Non-negotiable pillars (every change must pass):** Blueprint is a forkable boilerplate, so slop propagates. Build at senior + Product-Minded Staff Engineer level on 4 pillars at all times: (1) **Performance** (cache by default, measure TTFB/LCP, no extra round-trips, Suspense + loading.tsx, prefetch), (2) **Security** (server-side validation, RLS parity, never trust frontend, least privilege), (3) **Modularity** (SSoT, RPC-first, deps inward, margin-free composable components, no business logic in UI), (4) **Scalability** (query patterns that survive 1M+ rows, GIN-friendly, pagination + DTO tiers, stateless functions). When in doubt: correct over shippable, but make correct also fast. No weak solutions. Every plan phase declares how to verify these pillars at close (`phase_metadata.smoke_checkpoint` + `review_tier`); without it, `/audit-plan` rejects the plan. Full rationale: `memory/feedback-template-pillars.md`.
+Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current state: Auth-only. Roadmap: `docs/product/roadmap-ideas.md`.
 
-Pareto boilerplate: a personal Next.js + Supabase starter template with the 20-30% of functionality that applies to 70-80% of apps. Inspired by Bubble's built-in features and Airdev's Canvas framework. New projects fork from this base instead of starting from scratch.
-
-**Current state:** Auth-only (email/password flows, session management, route protection). Monorepo migration in progress (Turborepo + Expo mobile app).
-
-**Target app types:** SaaS, marketplaces, internal tools, admin dashboards, client portals, community platforms, booking/scheduling apps, CRM/ERP tools, e-commerce, fintech apps. Any app that needs auth, payments, admin, multi-tenant, and CRUD.
-
-**Roadmap ideas:** See [`docs/product/roadmap-ideas.md`](docs/product/roadmap-ideas.md) for the full feature backlog (27+ features prioritized by importance + cross-app-type coverage across 23 app types). Feature specs in `docs/features/`.
+**Target apps:** SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM/ERP, e-commerce, fintech.
 
 ## Backend Layer Selection
 
-Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Use the simplest layer that meets the requirements. Replaces the older "RPC-first" phrasing.
+Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Full matrix, code patterns, ADR: `agent-os/standards/global/backend-layer-selection.md`. ADR: `docs/decisions/0062-backend-layer-selection.md`.
 
-| Case | Layer |
-|---|---|
-| SQL-expressible CRUD/logic | RPC |
-| Cross-platform business logic (web + mobile), not SQL-pure | Edge Function |
-| Webhooks (Stripe, Resend, RevenueCat, Twilio) | Edge Function (rollback-safe) |
-| AI streaming, tool calls, agents | Route Handler + Vercel AI SDK + Gateway |
-| Heavy Node SDK (Puppeteer, Sharp) | Route Handler (Fluid Compute) |
-| Web-only form, zero mobile plan | Server Action (passes 2-year test) |
+**NEVER:** put webhooks in `apps/web/app/api/` if mobile exists (Vercel rollback kills billing). NEVER put SQL-pure logic in Route Handlers or Server Actions (loses RLS enforcement). Server Actions require >=95% certainty of web-only for 2 years.
 
-Never put webhooks in `apps/web/app/api/` if mobile exists (Vercel rollback kills billing). Never put SQL-pure logic in Route Handlers or Server Actions (loses RLS as enforcement). Server Actions require ≥95% certainty of web-only for 2 years. Full matrix, code patterns, anti-patterns, cost table: `agent-os/standards/global/backend-layer-selection.md`. ADR: `docs/decisions/0062-backend-layer-selection.md`.
+Rule (path-scoped): `.claude/rules/backend-layer-selection.md`.
+
+**Entity hook SSoT:** every domain entity has ONE canonical hook in `packages/hooks/src/`; client code MUST go through it (DTO mapping, URL derivation, realtime, cache-bust all included). Standard: `agent-os/standards/global/entity-hook-ssot.md`. Rule: `.claude/rules/entity-hook-ssot.md`. ADR: `docs/decisions/0088-entity-hook-ssot.md`.
+
+**Cross-platform parity:** features that touch both web and mobile follow web-first parity. DB/RPC + hooks + validators + types + utils live in `packages/`; UI implemented per surface (shadcn for web, reusables for mobile, tokens shared). Order: migration -> typegen -> validator -> hook -> web UI -> mobile UI. Standard: `agent-os/standards/global/cross-platform-development.md` (Web-First Parity Flow). Rule: `.claude/rules/cross-platform-parity.md`. ADR: `docs/decisions/0089-cross-platform-feature-parity.md`.
 
 ## Commands
 
@@ -39,7 +30,6 @@ pnpm dev          # Start web dev server only (assumes Supabase already running)
 pnpm dev:mobile   # Start Expo dev server (mobile, separate terminal)
 pnpm dev:all      # Start web + mobile in parallel via Turbo
 pnpm build        # Production build
-pnpm start        # Start production server
 pnpm lint         # ESLint
 
 # Add shadcn/ui components (never copy-paste)
@@ -52,246 +42,121 @@ pnpm test:ci        # P0 + key P1 (auth, rpcs, logging) - CI
 pnpm test:all       # Full suite including integration/E2E
 ```
 
-**First time developing locally?** Run `pnpm dev:start`. It checks Docker, starts Supabase, frees port 3000, and launches the dev server. See `scripts/dev-start.sh`.
+**First time developing locally?** Run `pnpm dev:start`. See `scripts/dev-start.sh`.
 
-Package manager is **pnpm** (lockfile enforced). No test runner configured yet.
+Package manager is **pnpm** (lockfile enforced).
 
-### Monorepo Commands (after migration)
-
-```bash
-# Root (runs across all packages/apps via Turborepo)
-pnpm build                          # Build all packages + apps
-pnpm lint                           # Lint all
-
-# App-specific
-pnpm --filter @blueprint/web dev    # Start Next.js dev server
-pnpm --filter @blueprint/mobile start  # Start Expo dev client
-
-# Package-specific
-pnpm --filter @blueprint/hooks build   # Build hooks package
-
-# Supabase (stays at root)
-pnpm supabase:gen:types             # Outputs to packages/types/database.types.ts
-```
-
-### Mobile Development (Expo)
+### Monorepo + Mobile Commands
 
 ```bash
-# First time: install Expo CLI and EAS CLI
-npm install -g eas-cli
+pnpm --filter @pareto/web dev           # Next.js
+pnpm --filter @pareto/mobile start      # Expo dev client
+pnpm supabase:gen:types                 # → packages/types/database.types.ts
 
-# Development
-pnpm --filter @blueprint/mobile start     # Expo dev client
-pnpm --filter @blueprint/mobile ios       # iOS simulator
-pnpm --filter @blueprint/mobile android   # Android emulator
-
-# Builds (EAS)
-eas build --platform ios --profile preview      # Internal iOS build
-eas build --platform android --profile preview  # Internal Android build
-eas update --channel preview --message "msg"    # OTA update
+# EAS
+eas build --platform ios --profile preview
+eas update --channel preview --message "msg"
 ```
 
-Env vars for mobile use `EXPO_PUBLIC_*` prefix (not `NEXT_PUBLIC_*`). Each app has its own `.env.local`. After changing `apps/web/.env.local`, run **`pnpm sync-env:mobile`** to rewrite `apps/mobile/.env.local` from the web file (ADR-0061). Physical devices need the host LAN IP (not `127.0.0.1`) to reach local Supabase; see `docs/database/supabase-foundation.md` §12.
+Mobile env vars use `EXPO_PUBLIC_*` (not `NEXT_PUBLIC_*`). After changing `apps/web/.env.local`, run `pnpm sync-env:mobile` (ADR-0061).
 
-**Mobile runtime:** No fixed default; choose by need. Expo Go for UI/layout iteration (zero setup). Dev Client when native modules are involved (RevenueCat, push, secure-store). Start with Go, switch when needed. Standard: `agent-os/standards/frontend/expo-dev-client-vs-go.md`.
-
-**Mobile standards (key):** Auth pattern (3-part: getSession+onAuthStateChange+AppState): `frontend/mobile-auth-flow`. Design tokens sync (3-file contract: globals.css+tokens.ts+tailwind.config.ts): `frontend/design-tokens-sync`. Monorepo src/ layout: `frontend/expo-app-src-layout`. React Query on mobile (no windowFocus): `react-query/mobile-query-client`. Push notifications contract: `integrations/push-notifications-expo`. Offline/sync (NetInfo+MMKV): `frontend/mobile-offline-sync`. Observability wrapper: `frontend/mobile-observability`. Error boundaries: `frontend/expo-router-error-boundaries`. Testing strategy (Maestro+RNTL): `frontend/mobile-testing-strategy`. ADR-0060: `packages/ui` stub is intentional (web=shadcn/ui, mobile=react-native-reusables, SSoT=`packages/config/tailwind/tokens.ts`).
+**Mobile standards:** see `agent-os/standards/` (auth, tokens, layout, React Query, push, offline, observability, errors, testing). ADR-0060: `packages/ui` stub intentional (web=shadcn, mobile=reusables, SSoT=`packages/config/tailwind/tokens.ts`).
 
 ## Development Workflow
 
-### Branch Strategy (3 levels)
+### Branch Strategy
 
 ```
-main (ultra-clean, forkable)  ←── squash ──  dev (functional features)  ←── merge ──  feat/*
+main (ultra-clean, forkable) ← squash ← dev (functional features) ← merge ← feat/*
 ```
 
-| Branch   | What enters                   | How                                                    | When                              |
-| -------- | ----------------------------- | ------------------------------------------------------ | --------------------------------- |
-| `feat/*` | Free development              | Direct commits                                         | Always                            |
-| `dev`    | Complete, functional features | `git merge feat/x`                                     | After quality gates pass          |
-| `main`   | Clean milestones              | `git merge --squash dev` + `supabase migration squash` | When a group of features is ready |
+- `feat/*` branches from `dev`, merged back to `dev`
+- `dev` receives complete functional features after quality gates pass
+- `main` = clean milestones via `git merge --squash dev`; never commit directly
 
-**Rules:**
+**Quality gates before `feat/*` -> `dev`:**
 
-- Never commit directly to `main`
-- `dev` receives functional features (not WIP), only after quality gates pass
-- `feat/*` branches created from `dev`, merged back to `dev`
-- `main` = what gets forked for new projects
+1. `npx tsc --noEmit && pnpm lint`: 0 new errors introduced by PR
+2. `/deslop`: remove AI slop
+3. `/full-review`: critical/should-fix resolved
 
-**Quality gates before `feat/*` → `dev`:**
+### Supabase Local + Squash
 
-1. `npx tsc --noEmit && pnpm lint`: 0 errors nuevos introducidos por el PR. Warnings pre-existentes no bloquean. Si hay warnings pre-existentes, documentarlos en app-snapshot antes de mergear.
-2. `/deslop`: remover slop de AI
-3. `/full-review`: debe pasar (critical/should-fix resueltos)
-4. QA manual si hay cambios UI (`/visual-qa` o `claude --chrome`)
-5. Solo entonces: `git checkout dev && git merge feat/X`
+`pnpm supabase:start` / `:reset` / `:status` / `:stop`. Pareto uses slot 0 (ports 54321/54322/54323/3000). `dev-start.sh` auto-injects keys into `apps/web/.env.local`.
 
-### Supabase Local Development
-
-`pnpm supabase:start` / `:reset` / `:status` / `:stop`. Blueprint uses default ports (slot 0). `dev-start.sh` auto-injects Supabase keys into `apps/web/.env.local` on startup.
-
-**Port assignment system:** Each project forked via `create-project.sh` gets a unique port slot (slot N = offset +10*N). Blueprint stays at slot 0 (defaults). Slot map:
-
-| Slot | Supabase API | DB | Studio | Next.js |
-|------|-------------|-----|--------|---------|
-| 0 (blueprint) | 54321 | 54322 | 54323 | 3000 |
-| 1 | 54331 | 54332 | 54333 | 3001 |
-| 2 | 54341 | 54342 | 54343 | 3002 |
-
-This allows multiple projects to run Supabase and Next.js simultaneously. `DEV_PORT` env var overrides the Next.js port if needed.
-
-### Squash-to-Main Workflow
-
-`supabase migration squash` → `supabase db reset` → `git merge --squash dev` → sync dev. See `scripts/squash-to-main.sh`.
+Squash-to-main: `supabase migration squash` then `supabase db reset` then `git merge --squash dev`. See `scripts/squash-to-main.sh`.
 
 ## Architecture
 
 **Stack:** Next.js 16 (App Router) · Expo SDK 55 (React Native) · Supabase (auth, DB) · React 19 · Tailwind + shadcn/ui (web) · NativeWind + react-native-reusables (mobile) · TypeScript strict
 
-### Monorepo Structure (audited)
+### Monorepo Structure
 
-```
-apps/web/           -- Next.js 16 (App Router, proxy.ts session)
-apps/mobile/        -- Expo SDK 55 (src/ wrapper, NativeWind, expo-router)
-packages/config/    -- TS configs (base, react, nextjs), design tokens (SSoT)
-packages/types/     -- database.types.ts, auth types, DTO types
-packages/validators/ -- Zod v4 schemas
-packages/utils/     -- cn(), initials, format helpers (own vitest runner)
-packages/db/        -- Supabase client (.web.ts/.native.ts platform resolution)
-packages/hooks/     -- TanStack Query hooks (universal, own vitest runner)
-packages/ui/        -- Loud-fail stub (ADR-0060: web=shadcn/ui, mobile=reusables)
-supabase/           -- Migrations, seed, edge functions (shared, at root)
-```
-
-ADRs: 0050 (RN adoption), 0051 (monorepo), 0052 (universal code sharing), 0059 (structure lock contract). Inventories: `docs/architecture/monorepo/`.
-
-### Structure Contract (ADR-0059, amended 2026-04-09)
-
-**First-impression test:** a Staff Engineer cloning this repo should see only canonical files at root and think "this is well-structured". No ghost build artifacts, no legacy files, no confusion. Structure IS quality in a forkable template.
-
-1. Tests live with the code: `packages/{pkg}/__tests__/` or `apps/{app}/tests/unit/`. Never both.
-2. `.env.example` lives in `apps/{app}/` (never root). Each app owns its own.
-3. `.npmrc` at root owns `node-linker`. `pnpm-workspace.yaml` ONLY declares `packages:`.
-4. Every tsconfig in packages/apps MUST extend `@blueprint/config/typescript/*`.
-5. `turbo.json` test tasks MUST have explicit `inputs` per app (cache correctness).
-6. Dual test runner (Jest mobile + Vitest web) is intentional and canonical.
-7. No dir can exist as empty (delete it, don't leave as placeholder).
-8. `proxy.ts` in apps/web is intentional (Next.js 16 convention, not middleware.ts).
-9. `src/` wrapper in apps/mobile is intentional (NativeWind + Metro monorepo resolution).
-10. `packages/ui` stub is intentional loud-fail (ADR-0060).
-11. Root stays clean: only canonical monorepo files (`apps/`, `packages/`, `supabase/`, `scripts/`, `docs/`, config files). No ghost build outputs (`.next/` at root), no legacy single-app artifacts, no orphan config. `.templateignore` must cover all Blueprint-internal files that forkers should not receive.
+Layout, structure contract (ADR-0059), and intentional patterns: `docs/architecture/monorepo/structure.md`. Top 5 most-violated contract rules: (1) tests live with code, (2) `.env.example` in `apps/{app}/` not root, (3) every tsconfig extends `@pareto/config/typescript/*`, (4) no empty dirs, (5) root clean (no ghost `.next/`).
 
 ### Route Structure
 
 - `/`: Public landing. `(auth)` group: `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`
-- `(app)` group (sidebar layout): `/portal/dashboard` (home, `DEFAULT_AUTHENTICATED_ROUTE`), `/portal/account`, `/admin/users`, `/admin/audit-logs`, `/admin/settings` (role=admin)
-- Redirects: `/portal` → `/portal/dashboard`, `/account` → `/portal/account`, `/admin` → `/admin/users`. All auth routes under `/portal/*` (ADR-0047)
+- `(app)` group (sidebar layout): `/portal/dashboard`, `/portal/account`, `/admin/users`, `/admin/audit-logs`, `/admin/settings`
+- Redirects: `/portal` -> `/portal/dashboard`, `/account` -> `/portal/account`, `/admin` -> `/admin/users`. ADR-0047.
 
-### Session Management (proxy.ts, NOT middleware.ts)
+### Session (proxy.ts)
 
-Next.js 16 uses `proxy.ts` at the root (exports `proxy` function) instead of `middleware.ts`. This runs on every request to refresh the Supabase session via `getClaims()` (JWT-only, no network call). Critical rules:
+NEVER use global Supabase client. Create new client per request on server. See `docs/features/auth/session/proxy-pattern.md` for five-client reference and PUBLIC_FILES vs PUBLIC_ROUTES rules. Rule: `.claude/rules/proxy-public-files.md`.
 
-- Never put the Supabase client in a global variable (Fluid compute)
-- Never run code between `createServerClient()` and `supabase.auth.getClaims()`
-- Always return the `supabaseResponse` object with its cookies intact
-- Public routes: `PUBLIC_ROUTES` (prefix-match) for pages/API routes, `PUBLIC_FILES` (exact-match) for Next.js file-convention outputs (`/robots.txt`, `/sitemap.xml`, `/manifest.json`). Both in `lib/supabase/proxy.ts`. Missing `PUBLIC_FILES` silently 307s SEO files to `/login`. Standard: `supabase/session-proxy-pattern`.
+### Auth + Domain Terms
 
-### Five Supabase Client Variants
+`CONTEXT.md` (root) = shared domain terms (User, Profile, App Role, Organization, Audit Log). Read before generating. Full detail in DAC `docs/context/`.
 
-Browser (`lib/supabase/client.ts`), Server (`server.ts`), Proxy (`proxy.ts`), Service (`service.ts`, service role key), **Mobile** (`packages/db/client.native.ts`, expo-secure-store). Web: always new client per request (never global). Mobile: singleton OK (no Fluid compute on mobile).
-
-### List RPCs and response shape
-
-Paginated lists that use `RETURNS json` must use a **flat snake_case** payload: `data` (array row payload) plus sibling fields. **Offset** (page numbers): `total`, `page`, `page_size`, `total_pages`. **Cursor** (feeds, append-only): `has_more`, `next_cursor` (optional `prev_cursor`). Do not nest a `pagination` object or use per-resource top-level keys like `users` / `pages` for new work. Edge Functions: `{ data, error }` with correct HTTP status. Canonical spec: `agent-os/standards/supabase/response-envelope.md`. When to use offset vs cursor in the UI: `agent-os/standards/frontend/pagination.md`.
-
-### Auth Flow
-
-Sign up → `signUp()` → `/account` (email confirmation disabled). Login → `signInWithPassword()` → `/protected`. Forgot → `resetPasswordForEmail()` → email → `/update-password`. Logout → `signOut()` → `/login`. Auth forms are client components; `AuthButton` is server component using `getClaims()`.
-
-### Domain Glossary
-
-**`CONTEXT.md` (root)** defines shared domain terminology (User, Profile, App Role, Organization, Audit Log, etc.). Read it before generating code to use canonical terms in variable names, function names, and comments. Format: `agent-os/standards/global/context-md-format.md`. Full detail lives in DAC (`docs/context/`).
-
-### Component Patterns
-
-Auth forms: client components (`useState` + `createClient()` from `lib/supabase/client`). Server components: `async` + `createClient()` from `server.ts`. `components/ui/` read-only (shadcn). Shared in `components/` (named exports, `cn()`). Template extraction: 2 occurrences for foundational UI patterns; 3+ for app-specific.
+Auth forms: client (`useState` + browser `createClient()`). Server components: `async` + server `createClient()`. `components/ui/` read-only.
 
 ## Design System
 
-**Search order:** shadcn/ui > Supabase UI > Vercel AI Elements > AI SDK hooks > Magic UI > Custom (last resort, ask first). Install via CLI, never copy-paste. `components/ui/` read-only. Current preset: `radix-vega` (OKLCH). **Target preset: `base-vega`** (Base UI migration planned, ADR-0076). For forks before migration: `pnpm dlx shadcn@latest init --preset b1Z5tkzpI` (blue/Radix) or `bIkeymG` (neutral/Radix). COSS UI: re-evaluate once Base UI migration completes. Primitive selection standard: `frontend/design-system-primitive`.
+Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. Install via CLI only. Pipeline: `/ux-patterns` > `/find-ui-components` > `/frontend-review` > `/visual-qa`. Full design system docs: `docs/design-system/README.md`.
 
-**Marketing blocks:** keep shadcnblocks registry file names for easy re-install; semantic aliases exported from `components/marketing/index.ts` (e.g., `Navbar` from `navbar2`). Import aliases, not numeric names.
-
-**Rules:** Semantic tokens only. Design-first workflow enforced by `~/.claude/rules/design-first-workflow.md`. Sidebar for global nav, Tabs for section nav, sub-items for data lists only. Full reference: `~/.claude/docs/design-system-ecosystem.md`. **Spacing:** 8px grid, `PageShell` for page layout, gap over space-y for composition wrappers. Standards: `frontend/spacing-scale`, `frontend/content-area-layout` (tabs, forms, cards, overlays, density zones). **UI copy:** Sentence case for visible English (nav, `h1`, buttons); standard `frontend/ui-text-capitalization`, fork checklist `docs/product/fork-checklist-ui-copy.md`.
-
-### UI/UX Pipeline
-
-Pattern: `/ux-patterns` > Search: `/find-ui-components` > Build: `/design-first-ui` > Review: `/frontend-review` + `design-reviewer` > Visual: `/visual-qa` (single-pass) · `/visual-qa-loop` (fix+revalidate) > Metrics: `/web-qa`. Single-screen deep audit: `/visual-design-audit` (screenshot/URL to design scoring, UX audit, component research, auto-fix loop, verified clean). Whole-app audit: `/ui-ux-review-loop`. Enforcement: `design-system-enforcement` rule (20 checks on .tsx/.jsx/.css writes). Ecosystem map: `~/.claude/docs/design-system-ecosystem.md`.
-
-**All UI/UX skills are platform-aware (2026-04-09):** every skill listed above detects web/mobile/both automatically before running. Mobile files (`apps/mobile/`, `.native.tsx`) route to native checklists (SSoT: `react-native-review-checklist.md`). `/visual-qa` and `/web-qa` redirect to `/mobile-testing` for pure Expo apps. Mobile platform: react-native-reusables (not shadcn), NativeWind className (not CSS), SafeAreaView, expo-router. For mobile-specific UI: `/building-native-ui` skill, `mobile-reviewer` agent. Mobile visual QA: `/mobile-visual-qa` (xcrun screenshot + Claude multimodal; iOS Simulator; dark mode toggle; optional `--loop` fix cycle).
-
-**Self-validate visual changes (CRITICAL):** never tell the user a CSS/layout/UI fix is "done" / "listo" without first capturing a screenshot via `agent-browser` (headless, preferred) or `/visual-qa`, then Reading the PNG multimodally. If validation shows the fix did not work, iterate up to 2 more attempts before bouncing to the user. Skipping = wasted user roundtrips. **Marketing/landing pages use sticky-footer wrapper by default** (`<div className="flex min-h-svh flex-col">` + `<main className="flex-1">`) so the footer stays at the viewport bottom on short pages. **Marketing layout rhythm:** Navbar/Footer `py-*` ratio 1:1 to 1:3 max. Shadcnblocks footers ship `py-20` assuming `py-20` navbar; with compact `py-4` navbars = 1:5 dead space. Footer root `py-*` should equal navbar `py-*` when the footer has an inner divider row (the row's `py-8` already provides breathing). Standard: `frontend/marketing-layout-rhythm`. Enforced by design-system-enforcement Check 29. **Tailwind v4 container gotcha:** the default `container` utility no longer auto-centers; `app/globals.css` must declare `@utility container { margin-inline: auto; width: 100%; max-width: ... per breakpoint }` or navbar/hero will glue to the left edge. Standard: `frontend/tailwind-v4-container`.
+**Marketing performance:** first above-the-fold `<Image>` in any marketing route MUST set `priority`. Standard: `~/.claude/agent-os/standards/frontend/nextjs-image-priority.md`.
 
 ## Key Conventions
 
-- **Path aliases:** Always `@/` (e.g., `@/lib/supabase/client`), never relative `../`
-- **Semantic CSS tokens:** `bg-background`, `text-foreground`, `text-muted-foreground` (never `bg-white`, `text-black`, or hardcoded colors)
-- **Dark mode:** CSS variables + `next-themes` with `defaultTheme="system"`. Use `dark:` variants, never conditional render by theme.
-- **Named exports** for all components (no `export default`)
-- **Env vars (web):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
-- **Env vars (mobile):** `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_POSTHOG_KEY`, `EXPO_PUBLIC_POSTHOG_HOST`
-- **Realtime by default (MANDATORY):** Every UI displaying mutable data must use Supabase Realtime. Skipping requires a valid reason + explicit human authorization logged as `// realtime: skipped — {reason} — authorized by {name} on {date}`. Rule: `~/.claude/rules/realtime-by-default.md`. Standard: `agent-os/standards/supabase/realtime-by-default.md`.
-- **Observability (opt-in):** PostHog via `lib/observability/` only (never import directly). Functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`. OFF in localhost; set `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022. Standard: `integrations/observability-environment`.
-- **shadcn MCP (project-level):** Configured in `.mcp.json`. Use for real-time component search across registries. Complements `/find-ui-components` (which covers Supabase UI, Vercel AI Elements, and mockup generation that the MCP does not).
-- **PostHog MCP (user-level):** Configured in `~/.claude.json`. ALWAYS delegate to `debugger` or `error-fixer` agent.
-- **Sentry MCP (user-level):** Configured in `~/.claude.json`. ALWAYS delegate to `debugger` or `error-fixer` agent.
-- **Worktrees:** `.worktreeinclude` at repo root copies `.env.local` into native Claude Code worktrees (`--worktree`, `isolation: worktree`). `/start-wave` worktrees use manual copy (native features don't apply to `git worktree add` via Bash). Safety rules: `agent-os/standards/global/worktree-safety.md`.
+- **Path aliases:** always `@/`, never `../`
+- **Semantic tokens only** (`bg-background`, `text-foreground`, `text-muted-foreground`); never hardcoded colors
+- **Dark mode:** CSS vars + `next-themes` (`defaultTheme="system"`). Use `dark:` variants, never conditional render
+- **Named exports** for all components
+- **Env vars web:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
+- **Env vars mobile:** same with `EXPO_PUBLIC_*` prefix
+- **Realtime by default (MANDATORY):** every UI with mutable data uses Supabase Realtime. Skip requires authorization comment `// realtime: skipped: {reason}: authorized by {name} on {date}`. Rule: `~/.claude/rules/realtime-by-default.md`. Standard: `supabase/realtime-by-default`.
+- **Observability (opt-in):** PostHog via `lib/observability/` only. Functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`. OFF localhost; `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022.
+- **MCPs:** shadcn (`.mcp.json`) for component search. PostHog + Sentry: delegate to `debugger`/`error-fixer`.
+- **Worktrees:** `.worktreeinclude` copies `.env.local` into native Claude Code worktrees. Safety: `global/worktree-safety`.
 
-## Security Rules
+## Security Rules (CRITICAL, inviolable)
 
-- **RLS INSERT/UPDATE parity:** Business logic en INSERT policy DEBE estar también en UPDATE policy. Sin esto = privilege escalation (usuario crea record con valores restringidos, luego UPDATE para bypassear)
-- **Principle of least privilege:** RLS default restrictivo; ampliar solo con justificación explícita
-- **Public routes only:** `PUBLIC_ROUTES` (prefix-match) + `PUBLIC_FILES` (exact-match for `/robots.txt`, `/sitemap.xml`, etc.) in `lib/supabase/proxy.ts`. Todo lo demás requiere auth. Standard: `supabase/session-proxy-pattern`.
-- **Never trust frontend:** Toda lógica crítica de negocio en Edge Functions o RPC, nunca client-side
-- **Never commit secrets:** `.env` gitignored; nunca hardcodear keys (ni como placeholders)
-- **Redirect validation:** All redirects from user input must use `validateRedirectUrl()` from `lib/auth/redirect.ts` (URL-parser allowlist, not string checks). Canonical param: `return-url` (kebab-case). Standard: `agent-os/standards/global/redirect-security.md`. ADRs: 0041, 0043.
-
-## Query Performance (tested on 1M rows)
-
-Never `uuid::text ILIKE` in ORs (kills all GIN indexes). Multi-table ILIKE search COUNT uses UNION split (audit_logs GIN + profiles GIN independently). Cursor pages skip COUNT (frontend caches). Unfiltered uses `pg_class.reltuples`. Accent-insensitive search via `immutable_unaccent()` wrapper + functional GIN indexes (default for all search RPCs). Standards: `database/count-strategies`, `database/query-anti-patterns`, `database/accent-insensitive-search`. ADR-0056. Full benchmarks: `docs/database/supabase-foundation.md` Section 8.
+- **RLS INSERT/UPDATE parity:** business logic on INSERT policy MUST also be on UPDATE. Missing = privilege escalation.
+- **Least privilege:** RLS restrictive by default; expand only with explicit justification.
+- **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `lib/supabase/proxy.ts`. Everything else needs auth.
+- **Never trust frontend:** business logic in Edge Functions or RPC, never client-side.
+- **Never commit secrets:** `.env` gitignored; never hardcode keys.
+- **Redirect validation:** use `validateRedirectUrl()` from `lib/auth/redirect.ts`. Canonical param: `return-url`. Standard: `global/redirect-security`. ADRs 0041, 0043.
 
 ## Logging Strategy
 
 DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) opt-in. `logError()` mandatory (all try/catch), `logAudit()` recommended (mutations/admin), `logAnalytics()` recommended (business events), `logIntegration()` recommended (external APIs). Standards: `database/event-logging`, `supabase/audit-log-rpc`, `global/logging-observability`. Enforcement: `~/.claude/rules/logging-enforcement.md`.
 
-## Imported Knowledge Validation
-
-Supabase patterns imported from medprosshare (production marketplace). Verify with official docs before using. Affected standards: `supabase/rls-silent-failures`, `supabase/realtime-cleanup`, `database/audit-fields`, `database/migration-safety`. Memory: `memory/supabase-production-gotchas.md`.
-
 ## Standards & Documentation
 
-- **agent-os standards** (`agent-os/standards/index.yml`): 90+ conventions across database, frontend, global, supabase, react-query, and integrations domains. Consult before writing or reviewing code.
-- **DAC docs** (`docs/index.yml`): Documentation-as-Context with technical inventory (DRY guard), domain rules, feature docs, and SOPs. Check `docs/index.yml` first, then drill into relevant files.
-- **Technical inventory** (`docs/architecture/technical-inventory/`): Components, routes, and utilities registries. Check before creating new ones to avoid duplication.
+- **agent-os standards** (`agent-os/standards/index.yml`): 90+ conventions. Consult before writing/reviewing.
+- **DAC docs** (`docs/index.yml`): technical inventory (DRY guard), domain rules, features, SOPs. Check master map first.
+- **Technical inventory** (`docs/architecture/technical-inventory/`): check before creating components/hooks/functions.
 
-### DAC Sync Rules
+DAC sync: small (1-2 docs) -> `/update-docs` main thread; large (3+ files or architectural) -> `doc-manager` agent. Verbal business rule/threshold -> `/capture-knowledge`.
 
-- Check `docs/index.yml` (Master Map) antes de buscar en `/docs`
-- Check `docs/architecture/technical-inventory/` antes de crear componentes, hooks, o funciones (DRY Guard)
-- Post-feature sync: 1–2 docs pequeñas → `/update-docs` en main thread; 3+ archivos o cambios arquitectónicos → delegar a `doc-manager` agent
-- Business rule o threshold mencionado verbalmente → sugerir `/capture-knowledge`
-
-### Standards injection en sub-agentes
-
-`/agent-os:inject-standards` runs in main thread only. For sub-agents: include explicit list in prompt (`"Aplica: database/audit-fields, supabase/rpc-first"`). Sub-agents read from `agent-os/standards/{domain}/{standard}.md`. Without explicit list, `builder` sweeps `index.yml` itself.
+Standards injection: `/agent-os:inject-standards` runs main thread only. Sub-agents need explicit list in prompt.
 
 ## Lifecycle Documentation
 
-**Present:** `docs/product/app-snapshot.md`. **Past:** `docs/decisions/` (ADRs, immutable). **Future:** `docs/product/roadmap-ideas.md`. **Timeline:** `CHANGELOG.md`.
+Present: `docs/product/app-snapshot.md`. Past: `docs/decisions/` (ADRs, immutable). Future: `docs/product/roadmap-ideas.md`. Timeline: `CHANGELOG.md`.
 
-After code changes: `/update-docs`. Feature complete: `/ship-feature` (also updates `template-capabilities.md`). Decision made: `/record-decision`. Ad-hoc capability: `/capture-capability` (project-level skill, adds a single capability with tier detection and count verification). Never re-debate recorded ADRs.
-
-**`MEMORY.md` (repo root):** Short reminders for AI, including that `/thread-end` and `/session-end` only point to `/update-docs` for doc depth; `/update-docs` Phase 5.7 must still cover `docs/product/template-capabilities.md` and root `README.md` fork narrative, not inventory counts alone.
+After code: `/update-docs`. Feature complete: `/ship-feature`. Decision: `/record-decision`. Never re-debate recorded ADRs.
 
 ## Planning Pipeline
 
@@ -299,20 +164,8 @@ Full pipeline and decision tree in global CLAUDE.md. Docs: `~/.claude/docs/plann
 
 ## PM Tool
 
-- **Tool:** Linear
-- **Project:** Blueprint Boilerplate
-- **URL:** https://linear.app/pko/project/blueprint-boilerplate-c6b533dd3cc7
-- **Workspace:** PKO (personal workspace)
-- **Team:** PKO (issues prefixed `PKO-`)
-- **MCP to use:** `linear-personal`: ALWAYS use this MCP for Blueprint and all PKO projects. NEVER use `linear-iquilez` here.
-- **Sync:** `/sync-project-status`: bidirectional sync (auto-detecta Linear)
-- **Tracking file:** `agent-os/specs/blueprint-master/plan-status.yml`
+Linear, project Pareto Boilerplate, workspace PKO (issues `PKO-`). URL: https://linear.app/pko/project/pareto-boilerplate-c6b533dd3cc7. MCP: `linear-personal` ALWAYS, never `linear-iquilez`. Sync: `/sync-project-status`. Tracking: `agent-os/specs/pareto-master/plan-status.yml`.
 
 ## Commit Convention
 
-**One commit per plan task** (per file, not per feature).
-
-- Task = unit from `/shape-spec` plan (e.g., "Task 3: Add RLS policies")
-- Run `/senior-commit` after each task before starting the next
-- Exception: trivial tasks < 5 lines may be grouped if tightly coupled
-- Why: each task is independently reversible, git log maps to work units
+**One commit per plan task** (file, not feature). Task = unit from `/shape-spec` plan. Run `/senior-commit` after each. Exception: trivial <5 lines may group if tightly coupled. Why: each task independently reversible.

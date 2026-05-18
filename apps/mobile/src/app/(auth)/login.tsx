@@ -1,12 +1,12 @@
 /**
- * Login screen (Blueprint mobile).
+ * Login screen (Pareto mobile).
  *
  * Parity with web: email/password flow via supabase.auth.signInWithPassword.
- * Uses @blueprint/validators loginSchema for client-side validation.
+ * Uses @pareto/validators loginSchema for client-side validation.
  * Never uses @supabase/ssr or next/headers (mobile-auth-pattern rule).
  */
-import { createClient } from "@blueprint/db";
-import { loginSchema, type LoginInput } from "@blueprint/validators";
+import { createClient } from "@pareto/db";
+import { loginSchema, type LoginInput } from "@pareto/validators";
 import { Link, useRouter } from "expo-router";
 import React, { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, View } from "react-native";
@@ -87,7 +87,7 @@ export default function LoginScreen() {
           <View className="flex flex-col gap-6">
             <View className="flex flex-col gap-2">
               <Text className="text-2xl font-bold text-foreground">Welcome back</Text>
-              <Text className="text-muted-foreground">Sign in to your Blueprint account</Text>
+              <Text className="text-muted-foreground">Sign in to your Pareto account</Text>
             </View>
 
             <View className="flex flex-col gap-4">
@@ -167,10 +167,14 @@ export default function LoginScreen() {
             </View>
 
             <View className="flex flex-col gap-2">
-              <Link href="/(auth)/forgot-password">
+              <Link href="/(auth)/forgot-password" accessibilityRole="link">
                 <Text className="text-sm text-primary">Forgot your password?</Text>
               </Link>
-              <Link href="/(auth)/sign-up">
+              <Link
+                href="/(auth)/sign-up"
+                accessibilityRole="link"
+                accessibilityLabel="Don't have an account? Sign up"
+              >
                 <Text className="text-sm text-muted-foreground">
                   Don&apos;t have an account?{" "}
                   <Text className="text-primary">Sign up</Text>

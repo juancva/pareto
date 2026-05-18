@@ -9,7 +9,7 @@ import React from "react";
 // Mock hooks BEFORE importing the screen
 const mockPush = jest.fn();
 
-jest.mock("@blueprint/hooks", () => ({
+jest.mock("@pareto/hooks", () => ({
   useProfile: jest.fn(() => ({
     data: {
       firstName: "Ada",
@@ -56,7 +56,7 @@ beforeEach(() => {
 
 describe("DashboardScreen", () => {
   it("renders loading state (ActivityIndicator) when profile is loading", () => {
-    const { useProfile } = require("@blueprint/hooks");
+    const { useProfile } = require("@pareto/hooks");
     (useProfile as jest.Mock).mockReturnValueOnce({
       data: null,
       isLoading: true,
@@ -72,7 +72,7 @@ describe("DashboardScreen", () => {
 
   it("renders error state with retry button when profile errors", () => {
     const mockRefetch = jest.fn();
-    const { useProfile } = require("@blueprint/hooks");
+    const { useProfile } = require("@pareto/hooks");
     (useProfile as jest.Mock).mockReturnValueOnce({
       data: null,
       isLoading: false,

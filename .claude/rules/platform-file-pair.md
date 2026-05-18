@@ -1,3 +1,7 @@
+---
+paths: ["packages/**/*.native.ts", "packages/**/*.native.tsx", "packages/**/*.web.ts", "packages/**/*.web.tsx", "apps/*/lib/**/*.native.ts", "apps/*/lib/**/*.web.ts"]
+---
+
 # Platform File Pair
 
 When creating a `.native.ts(x)` or `.web.ts(x)` file in `packages/` or `lib/`, ensure the counterpart exists.

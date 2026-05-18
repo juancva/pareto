@@ -10,7 +10,7 @@
  * - Deep-link routing when user taps a notification
  * - NotificationBell in the header right slot
  */
-import { tokens } from "@blueprint/config/tailwind/tokens";
+import { tokens } from "@pareto/config/tailwind/tokens";
 import { Tabs, useRouter } from "expo-router";
 import { House, User } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
@@ -141,6 +141,15 @@ export default function AppLayout() {
           // Hidden from tab bar; accessible via Account screen (role-gated)
           href: null,
           title: "Admin",
+        }}
+      />
+      <Tabs.Screen
+        name="legal/[slug]"
+        options={{
+          // Hidden from tab bar; reached via deep link or "Legal" entry
+          // points (e.g., sign-up footer, account screen).
+          href: null,
+          title: "Legal",
         }}
       />
     </Tabs>

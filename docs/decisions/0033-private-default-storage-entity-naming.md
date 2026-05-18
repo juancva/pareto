@@ -13,7 +13,7 @@ DEPENDENCIES:
 
 ## Context and Problem Statement
 
-Blueprint ships as a boilerplate forked for SaaS, marketplaces, admin dashboards, and other app types. The `avatars` bucket was created as public, meaning anyone with the URL pattern could access any avatar without authentication. For multi-tenant forks where org members should only see each other's avatars, this leaks data. Additionally, the project lacked a public bucket for admin-managed branding assets (logos, favicons, OG images) that should be changeable at runtime without a deploy.
+Pareto ships as a boilerplate forked for SaaS, marketplaces, admin dashboards, and other app types. The `avatars` bucket was created as public, meaning anyone with the URL pattern could access any avatar without authentication. For multi-tenant forks where org members should only see each other's avatars, this leaks data. Additionally, the project lacked a public bucket for admin-managed branding assets (logos, favicons, OG images) that should be changeable at runtime without a deploy.
 
 ## Considered Options
 

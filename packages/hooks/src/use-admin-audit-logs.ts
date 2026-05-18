@@ -1,8 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@blueprint/db";
-import { toAppError } from "@blueprint/db/errors";
+import { createClient } from "@pareto/db";
+import type { ParetoClient } from "@pareto/db/types";
+import { toAppError } from "@pareto/db/errors";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
 
 import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
@@ -20,6 +22,7 @@ interface AuditLogEntryRaw {
   user_last_name: string | null;
   user_email: string | null;
   user_avatar_url: string | null;
+  user_updated_at: string | null;
   action: string;
   entity_type: string | null;
   entity_id: string | null;
@@ -68,14 +71,21 @@ export interface AuditLogParams {
 /*  Mapping                                                            */
 /* ------------------------------------------------------------------ */
 
-function toAuditLogEntry(raw: AuditLogEntryRaw): AuditLogEntry {
+function toAuditLogEntry(raw: AuditLogEntryRaw, supabase: ParetoClient): AuditLogEntry {
   return {
     id: raw.id,
     userId: raw.user_id,
     userFirstName: raw.user_first_name,
     userLastName: raw.user_last_name,
     userEmail: raw.user_email,
-    userAvatarUrl: raw.user_avatar_url,
+    userAvatarUrl: raw.user_avatar_url
+      ? getPublicStorageUrl(
+          supabase,
+          STORAGE_BUCKETS.AVATARS,
+          raw.user_avatar_url,
+          raw.user_updated_at,
+        )
+      : null,
     action: raw.action,
     entityType: raw.entity_type,
     entityId: raw.entity_id,
@@ -132,14 +142,16 @@ export function useAdminAuditLogs(params: AuditLogParams) {
       };
 
       return {
-        data: (raw.data ?? []).map(toAuditLogEntry),
+        data: (raw.data ?? []).map((r) => toAuditLogEntry(r, supabase)),
         hasMore: Boolean(raw.has_more),
         nextCursor: raw.next_cursor,
         totalCount: raw.total_count ?? undefined,
       };
     },
-    staleTime: CACHE_TIERS.STABLE,
+    // REALTIME tier: audit logs are append-only and broadcast invalidates on insert.
+    // STABLE would let cross-tab navigation miss new entries for up to 5 min.
+    staleTime: CACHE_TIERS.REALTIME,
     placeholderData: (prev: AuditLogsResponse | undefined) => prev,
-    meta: { errorHandler: (err: unknown) => console.error("[blueprint/hooks] query error", err) },
+    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }

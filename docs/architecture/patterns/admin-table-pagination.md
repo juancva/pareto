@@ -1,6 +1,6 @@
 ---
-TITLE: Admin Table Pagination (Blueprint)
-AI_CONTEXT: Load when changing admin Users or Audit logs pagination, footer totals, rows-per-page visibility, FIXED_ADMIN_TABLE_PAGE_SIZE, or restoring full "Showing …" copy. Single runbook with file map, flags, and restore checklists. Search strings BLUEPRINT_PAGINATION_RANGE_COPY and BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI.
+TITLE: Admin Table Pagination (Pareto)
+AI_CONTEXT: Load when changing admin Users or Audit logs pagination, footer totals, rows-per-page visibility, FIXED_ADMIN_TABLE_PAGE_SIZE, or restoring full "Showing …" copy. Single runbook with file map, flags, and restore checklists. Search strings PARETO_PAGINATION_RANGE_COPY and PARETO_ADMIN_ROWS_PER_PAGE_UI.
 DEPENDENCIES:
   - ../../decisions/0049-cursor-pagination-for-append-only-tables.md
   - ../../../agent-os/standards/frontend/admin-ui-patterns.md
@@ -8,7 +8,7 @@ DEPENDENCIES:
 TECH: [nextjs]
 ---
 
-# Admin table pagination (Blueprint)
+# Admin table pagination (Pareto)
 
 ## Why this doc exists
 
@@ -20,8 +20,8 @@ Use these in the codebase (comments and this doc) so humans and AI can jump to t
 
 | String                                       | Purpose                                                                                                          |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **`BLUEPRINT_PAGINATION_RANGE_COPY`**        | Full **"Showing …"** footer wording (offset + cursor); toggle flags live next to this anchor in component files. |
-| **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**       | Rows-per-page `<Select>` visibility, fixed page size notes, and restore hints.                                   |
+| **`PARETO_PAGINATION_RANGE_COPY`**        | Full **"Showing …"** footer wording (offset + cursor); toggle flags live next to this anchor in component files. |
+| **`PARETO_ADMIN_ROWS_PER_PAGE_UI`**       | Rows-per-page `<Select>` visibility, fixed page size notes, and restore hints.                                   |
 | **`TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS`** | Touch target + always-visible text override (`[&_span]:block`) for Prev/Next buttons in numbered rail.           |
 
 ## Source map

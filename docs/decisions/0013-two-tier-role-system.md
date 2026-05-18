@@ -12,7 +12,7 @@ DEPENDENCIES:
 # 0013. Two-tier role system — app-level and org-level
 
 **Date:** 2026-03-15
-**Status:** accepted
+**Status:** Superseded by [ADR-0028](0028-simplify-role-system-inline-org-role.md)
 
 ## Context and Problem Statement
 

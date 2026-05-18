@@ -8,9 +8,10 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRequireAdmin, mockRpc } = vi.hoisted(() => ({
+const { mockRequireAdmin, mockRpc, mockLogAudit } = vi.hoisted(() => ({
   mockRequireAdmin: vi.fn(),
   mockRpc: vi.fn(),
+  mockLogAudit: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/action-guards", () => ({
@@ -27,6 +28,7 @@ vi.mock("@/lib/supabase/service", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logError: vi.fn(),
+  logAudit: mockLogAudit,
 }));
 
 vi.mock("next/cache", () => ({
@@ -43,6 +45,7 @@ const FAKE_CTX = {
 beforeEach(() => {
   vi.clearAllMocks();
   mockRequireAdmin.mockResolvedValue(FAKE_CTX);
+  mockLogAudit.mockResolvedValue(undefined);
   mockRpc.mockImplementation(async (_fn: string, args: Record<string, unknown>) => ({
     data: {
       slug: args.p_slug,
@@ -141,5 +144,45 @@ describe("upsertLegalPageAction — server-side HTML sanitization (Wave 3B)", ()
     expect(result.data).toBeNull();
     expect(result.error?.code).toBe("invalid_input");
     expect(mockRpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("upsertLegalPageAction — audit trail", () => {
+  it("writes a fire-and-forget audit entry post-rpc with actor + slug discriminator", async () => {
+    await upsertLegalPageAction({
+      slug: "terms",
+      title: "Terms v2",
+      contentHtml: "<p>updated</p>",
+      isPublished: true,
+      expectedUpdatedAt: null,
+    });
+
+    expect(mockLogAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "u1",
+        action: "setting.updated",
+        entityType: "setting",
+        entityId: "legal_page:terms",
+        afterData: expect.objectContaining({
+          slug: "terms",
+          title: "Terms v2",
+          isPublished: true,
+        }),
+      }),
+    );
+  });
+
+  it("does not write an audit entry when the RPC fails", async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+
+    await upsertLegalPageAction({
+      slug: "terms",
+      title: "x",
+      contentHtml: "<p>x</p>",
+      isPublished: true,
+      expectedUpdatedAt: null,
+    });
+
+    expect(mockLogAudit).not.toHaveBeenCalled();
   });
 });

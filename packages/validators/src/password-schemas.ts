@@ -46,10 +46,32 @@ export const updatePasswordSchema = z
     path: ["confirmPassword"],
   });
 
+export const changePasswordWithCurrentSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Current password is required"),
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, "Please confirm your password"),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  })
+  .refine((d) => d.currentPassword !== d.password, {
+    message: "New password must be different from current password",
+    path: ["password"],
+  });
+
+export const changeEmailWithCurrentSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  email: emailSchema,
+});
+
 export type LoginValues = z.infer<typeof loginSchema>;
 export type SignUpValues = z.infer<typeof signUpSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type UpdatePasswordValues = z.infer<typeof updatePasswordSchema>;
+export type ChangePasswordWithCurrentValues = z.infer<typeof changePasswordWithCurrentSchema>;
+export type ChangeEmailWithCurrentValues = z.infer<typeof changeEmailWithCurrentSchema>;
 
 // Canonical input type aliases (used by mobile and other consumers)
 export type LoginInput = LoginValues;

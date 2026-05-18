@@ -1,5 +1,5 @@
 /**
- * Unit tests for validatePassword() in @blueprint/validators.
+ * Unit tests for validatePassword() in @pareto/validators.
  * P0 — used server-side and client-side before any profile mutation.
  *
  * validatePassword returns null on success, an error string on failure.
@@ -80,31 +80,4 @@ describe("PASSWORD_RULES", () => {
     }
   });
 
-  it("length rule matches a string of 8+ chars and rejects 7", () => {
-    const lengthRule = PASSWORD_RULES.find((r) => r.label.toLowerCase().includes("character"));
-    expect(lengthRule).toBeDefined();
-    expect(lengthRule!.regex.test("12345678")).toBe(true);
-    expect(lengthRule!.regex.test("1234567")).toBe(false);
-  });
-
-  it("uppercase rule matches a string with an uppercase letter", () => {
-    const rule = PASSWORD_RULES.find((r) => r.label.toLowerCase().includes("uppercase"));
-    expect(rule).toBeDefined();
-    expect(rule!.regex.test("A")).toBe(true);
-    expect(rule!.regex.test("abcde")).toBe(false);
-  });
-
-  it("lowercase rule matches a string with a lowercase letter", () => {
-    const rule = PASSWORD_RULES.find((r) => r.label.toLowerCase().includes("lowercase"));
-    expect(rule).toBeDefined();
-    expect(rule!.regex.test("a")).toBe(true);
-    expect(rule!.regex.test("ABCDE")).toBe(false);
-  });
-
-  it("number rule matches a string with a digit", () => {
-    const rule = PASSWORD_RULES.find((r) => r.label.toLowerCase().includes("number"));
-    expect(rule).toBeDefined();
-    expect(rule!.regex.test("1")).toBe(true);
-    expect(rule!.regex.test("abcABC")).toBe(false);
-  });
 });

@@ -1,9 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@blueprint/db";
-import { toAppError } from "@blueprint/db/errors";
-import type { Database } from "@blueprint/types";
+import { createClient } from "@pareto/db";
+import { toAppError } from "@pareto/db/errors";
+import type { Database } from "@pareto/types";
 
 import { appSettingsKeys } from "./query-keys/app-settings";
 import { CACHE_TIERS } from "./query-config";
@@ -42,11 +42,18 @@ export function useAppSettings() {
       if (error) throw toAppError(error);
       return (data ?? []) as AppSetting[];
     },
-    meta: { errorHandler: (err: unknown) => console.error("[blueprint/hooks] query error", err) },
+    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }
 
-/** Fetches public app settings. Available to all users including anonymous. */
+/**
+ * Fetches public app settings. Available to all users including anonymous.
+ *
+ * realtime: skipped — consumed on public/unauthenticated routes where a
+ * Realtime channel cannot be established without auth. STABLE cache tier
+ * (5 min staleTime) keeps drift bounded. Authorized by polish-template
+ * iter-6 Wave 3 on 2026-05-17.
+ */
 export function usePublicAppSettings() {
   return useQuery({
     queryKey: appSettingsKeys.public,
@@ -57,6 +64,6 @@ export function usePublicAppSettings() {
       if (error) throw toAppError(error);
       return (data ?? []) as AppSetting[];
     },
-    meta: { errorHandler: (err: unknown) => console.error("[blueprint/hooks] query error", err) },
+    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }

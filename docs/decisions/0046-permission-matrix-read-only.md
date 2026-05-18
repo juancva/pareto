@@ -17,7 +17,7 @@ ticket:
 
 Phase 9 design research proposed a Permission Matrix UI (Table + Checkbox per cell) for the Admin Settings Roles/Permissions tab. The original spec implied a live configuration UI where admins toggle permissions per role.
 
-However, Blueprint's current DB schema stores roles directly on the `profiles` table (`app_role: admin/standard`, `org_role: owner/admin/member`). There is no permissions junction table (`role_permissions`), no `permissions` enum table, and no RPC to update granular permissions. Authorization is enforced through RLS policies, not through DB-driven permission flags.
+However, Pareto's current DB schema stores roles directly on the `profiles` table (`app_role: admin/standard`, `org_role: owner/admin/member`). There is no permissions junction table (`role_permissions`), no `permissions` enum table, and no RPC to update granular permissions. Authorization is enforced through RLS policies, not through DB-driven permission flags.
 
 A live permission matrix UI would have nothing to write to.
 

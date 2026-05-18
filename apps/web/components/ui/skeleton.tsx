@@ -1,4 +1,4 @@
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (

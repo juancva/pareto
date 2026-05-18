@@ -1,5 +1,5 @@
-import { PASSWORD_RULES } from "@blueprint/validators";
-import { cn } from "@blueprint/utils";
+import { PASSWORD_RULES } from "@pareto/validators";
+import { cn } from "@pareto/utils";
 
 export function PasswordStrengthMeter({
   password,
@@ -28,13 +28,18 @@ export function PasswordStrengthMeter({
 
   return (
     <div
-      role="group"
+      role="progressbar"
       aria-label="Password strength"
+      aria-valuenow={passed}
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuetext={label}
       className={cn("flex items-center gap-1.5", className)}
     >
       {Array.from({ length: total }, (_, i) => (
         <div
           key={i}
+          aria-hidden="true"
           className={cn(
             "h-1.5 flex-1 rounded-full transition-colors duration-300",
             i < passed ? color : "bg-muted",

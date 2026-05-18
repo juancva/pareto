@@ -161,7 +161,7 @@ try {
 ## Rules
 
 - **One Toaster in root layout** — never duplicate
-- **`sonner` (shadcn default)** — don't install a second toast library. Blueprint uses `components/ui/sonner.tsx` (not `@radix-ui/react-toast`).
+- **`sonner` (shadcn default)** — don't install a second toast library. Pareto uses `components/ui/sonner.tsx` (not `@radix-ui/react-toast`).
 - **Position: `top-right` always** — never `bottom-right`, `bottom-left`, `top-left`, or `top-center`. Bottom positions are blocked by mobile nav bars and cookie banners. Top-right is the web standard for transient notifications.
 - **Toast for actions, not states** — no toast for form validation or page errors
 - **One toast per action** — avoid double-toasting from both mutation callback and catch block

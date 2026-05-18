@@ -28,6 +28,34 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 | ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `env` (validated env object) | `lib/env.ts` | t3-env schema for all env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_OBSERVABILITY_ENABLED`, server keys). Throws at startup if required vars are missing. |
 
+## Shared DB package (`packages/db/src/`)
+
+| Export | File | Description |
+| ------ | ---- | ----------- |
+| `getPublicStorageUrl(bucket, path)` | `packages/db/src/storage.ts` | Composes a permanent public URL for a Supabase Storage object using only the project URL and bucket/path. No async call, no client instance required. Platform-agnostic (web + mobile). Exported as `@pareto/db/storage`. Use in hook mappers to compose avatar and asset URLs at the data layer. Replaces signed-URL generation for public buckets. ADR-0087. |
+| `toAppError(error)` | `packages/db/src/errors.ts` | Maps a `PostgrestError` to a user-friendly `Error` via the `ERROR_MESSAGES` lookup (covers PG codes `23505`, `23503`, `42501`, `42883`, `22023`, `28000`, `P0002`, `PGRST116`, `PGRST301`). Falls back to `FALLBACK_MESSAGE` and logs the original via `reportError` for unmapped codes. Exported as `@pareto/db/errors`. |
+| `toAuthError(error)` | `packages/db/src/errors.ts` | Maps a Supabase `AuthError` to a user-friendly `Error` via the `AUTH_ERROR_MESSAGES` lookup (covers `invalid_credentials`, `email_not_confirmed`, `user_not_found`, `email_exists`, `weak_password`, `over_request_rate_limit`, `same_password`, `otp_expired`, `session_not_found`, `flow_state_*`). |
+| `handleAuthError(err)` | `packages/db/src/errors.ts` | Catch-block helper for auth flows. Returns `toAuthError(err).message` if `isAuthError(err)`; otherwise reports and returns `FALLBACK_MESSAGE`. Used by `useAuthForm`, `EmailChangeForm`, `PasswordForm`. |
+| `handleError(err)` | `packages/db/src/errors.ts` | Unified catch-block helper for forms that hit both auth and PostgREST surfaces (e.g., `ProfileForm`). Routes `AuthError` to `toAuthError`; for plain `Error`, returns `err.message` ONLY if it appears in `USER_FACING_MESSAGES` (allowlist derived from `ERROR_MESSAGES` + `AUTH_ERROR_MESSAGES` + `FALLBACK_MESSAGE`); unmapped messages are replaced with `FALLBACK_MESSAGE` and reported. Defense-in-depth against info-disclosure regressions in future hooks. ADR-0093. |
+| `FALLBACK_MESSAGE` | `packages/db/src/errors.ts` | Canonical user-facing string for unexpected errors. `"Something went wrong. Please try again."` Exported so call sites can reference it explicitly. |
+
+## Shared storage package (`packages/storage/src/`)
+
+Cross-platform upload module. Web + mobile import from `@pareto/storage`. Server-side calls go through three Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). ADR-0090.
+
+| Export | File | Description |
+| ------ | ---- | ----------- |
+| `uploadAvatar(file, userId)` | `packages/storage/src/avatar.ts` | Compresses to WebP (400px max, 1MB cap), validates magic bytes, uploads to `avatars` bucket with `upsert:true` and `cacheControl:60`. Returns the storage path. Wraps the operation in a 30s timeout safety net. |
+| `getPublicAvatarUrl(path)` | `packages/storage/src/avatar.ts` | Synchronous public URL composer for the `avatars` bucket (no network roundtrip). |
+| `uploadFile(file, opts)` | `packages/storage/src/file.ts` | Validates MIME and size client-side, optionally compresses images (useWebWorker:false to avoid Radix Dialog hang), calls `storage-create-upload-url` EF for a signed URL, uploads the blob, returns `{ fileId, path }`. Configurable bucket (`files` or `temp`) and entityType. |
+| `linkFile(fileId, entity)` | `packages/storage/src/file.ts` | Confirms a previously uploaded file by linking it to an entity (e.g. `{ type: "invoice", id }`) via `storage-confirm-file` EF. Idempotent. |
+| `deleteFile(fileId)` | `packages/storage/src/file.ts` | Soft-deletes a file via `storage-delete-file` EF. |
+| `_internal/validateImageMagicBytes` | `packages/storage/src/_internal/validate-image.ts` | Magic-byte image validation (JPEG, PNG, WebP, GIF). Used by both adapters when content is image; rejects browser MIME lies. |
+| `_internal/compressImage` | `packages/storage/src/_internal/compress-image.ts` (web) + `compress-image.native.ts` (mobile stub) | Platform-resolved image compressor. Web uses `browser-image-compression` (`useWebWorker:false`, L1 lesson). Mobile stub returns the input File unchanged until a mobile caller uploads images (DEBT-013, ADR-0090 Amendment). |
+| `_internal/toUploadUserMessage` | `packages/storage/src/_internal/error-messages.ts` | Maps Supabase error codes (RLS, payload-too-large, bucket-not-found, network, timeout) to user-friendly copy. |
+| `_internal/withUploadTimeout` | `packages/storage/src/_internal/timeout.ts` | 30s safety net wrapping all storage operations. |
+| `_internal/withRetry` + `defaultShouldRetryUpload` | `packages/storage/src/_internal/with-retry.ts` | Generic retry-with-backoff helper used by both upload adapters. Default policy retries network errors + HTTP 5xx/408/429; surfaces 4xx immediately (no auth-bug masking). Restored after ADR-0090 refactor dropped the pre-existing retry loop. |
+
 ## Shared utils package (`packages/utils/src/`)
 
 | Export | File | Description |
@@ -46,7 +74,7 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 
 | Export                                                       | File            | Description                                                                                                                                                                                                                          |
 | ------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ADMIN_ROUTES`, `PORTAL_ROUTES`, `ADMIN_BREADCRUMB_SEGMENTS` | `lib/routes.ts` | Canonical `/admin/*` and `/portal/dashboard` path strings; breadcrumb segment keys derived from paths. Used by sidebar, `next.config` redirects, `SiteHeader`, `DEFAULT_AUTHENTICATED_ROUTE`. Standard: `global/naming-conventions`. |
+| `ADMIN_ROUTES`, `PORTAL_ROUTES`, `ADMIN_BREADCRUMB_SEGMENTS`, `isUnderAdmin()`, `isUnderPortal()` | `lib/routes.ts` | Canonical `/admin/*` and `/portal/dashboard` path strings; breadcrumb segment keys; `isUnderAdmin(pathname)` / `isUnderPortal(pathname)` helpers return boolean for routing logic. Used by sidebar, `next.config` redirects, `SiteHeader`, `DEFAULT_AUTHENTICATED_ROUTE`. Standard: `global/naming-conventions`. |
 
 ## General Utilities
 
@@ -95,11 +123,10 @@ Reusable Zod schema helpers for common string validation patterns. Import into f
 | ----------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `trimmedString(min?)`   | `lib/validation/string-validation.ts` | Zod string that trims whitespace before validation. Accepts optional minimum length (default 1). Used for name fields that must not be all-whitespace. |
 | `nonWhitespaceString`   | `lib/validation/string-validation.ts` | Zod string refinement that rejects strings containing only whitespace. Companion to `trimmedString` for required field enforcement.                    |
-| `upsertLegalPageSchema` | `lib/validation/legal-page-schema.ts` | Zod schema for legal page upsert mutation input. Validates `slug`, `title`, `content` (HTML string), and `is_published` (boolean).                     |
 
 ## Shared Validators Package (`packages/validators/src/`)
 
-Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mobile/`). Consumed via `@blueprint/validators` workspace import.
+Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mobile/`). Consumed via `@pareto/validators` workspace import.
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
@@ -157,6 +184,18 @@ Cached helpers for reading app settings from Server Components and Server Action
 | ------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `upsertAppSettingAction(input)` | `lib/actions/app-settings.ts` | Server Action. Creates or updates a global `app_settings` row via `upsert_app_setting` RPC. On success, calls `revalidateTag(PUBLIC_APP_SETTINGS_TAG)` when the setting has `isPublic = true`. Consumed by `useUpsertAppSetting` hook. Admin-only (enforced by RPC). |
 
+## Admin User Server Actions
+
+Server Actions in `apps/web/lib/admin/server-actions.ts`. All gated by `requireAdminAction()` (active user + `app_role=admin`). Use `AdminUserActionResult<T>` as return type: `{data: T, error: null} | {data: null, error: AdminUserActionError}`. Stable error codes: `"forbidden" | "invalid_input" | "cannot_modify_admin" | "email_exists" | "invalid_email" | "internal_error"`.
+
+| Export | File | Description |
+| --- | --- | --- |
+| `logAdminAction(input)` | `lib/admin/server-actions.ts` | Fire-and-forget Server Action; records an admin audit row to `audit_logs` via `logAudit()`; validates input with Zod (action from `ADMIN_AUDIT_ACTIONS` whitelist, entityType, entityId, optional before/after data); resolves `userId` server-side (prevents DevTools forgery); never throws. |
+| `generateRecoveryLinkAction(input)` | `lib/admin/server-actions.ts` | Generates an OTP-style password recovery link via `supabase.auth.admin.generateLink` (emits hash-fragment token, not PKCE code); enforces `assertCanModifyUser` guard; writes `USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN` audit row server-side; returns `{actionLink}` to the admin (not emailed). |
+| `sendPasswordResetEmailAction(input)` | `lib/admin/server-actions.ts` | Admin-initiated password reset email via `supabase.auth.resetPasswordForEmail` (service client, OTP token flow); enforces `assertCanModifyUser` guard (blocks admin-on-admin resets); writes `USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN` audit row server-side; redirects to `/update-password` (hash fragment URL). |
+| `changeEmailAction(input)` | `lib/admin/server-actions.ts` | Admin changes another user's email via `supabase.auth.admin.updateUserById`; enforces `assertCanModifyUser` guard; writes `USER_EMAIL_CHANGED_BY_ADMIN` audit row server-side. |
+| `assertCanModifyUser(actorUserId, target)` | `lib/admin/server-actions.ts` | Internal guard (not exported). Blocks admin-on-admin modifications by checking the target's `app_role` from `profiles`; accepts `{id}` or `{email}` target keyed on the same identifier the downstream SDK uses; fail-closed on DB error or missing profile. |
+
 ## Email Utilities
 
 | Function             | File                 | Description                                                                                                                                                                                                                                       |
@@ -192,22 +231,17 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 | `SIGNED_URL_EXPIRY_SECONDS`  | `lib/storage/constants.ts`      | Shared constant: signed URL TTL in seconds (300). SSoT for both client and server URL generation.                                                                                                |
 | `uploadAvatar(file, userId)` | `lib/storage/avatars.ts`        | Validates MIME type via magic bytes (JPEG, PNG, WebP, GIF), compresses via `browser-image-compression` (1 MB, 400px, WebP), upserts to `avatars/{userId}/avatar.webp` bucket path. Browser-only. |
 | `removeAvatar(_userId)`      | `lib/storage/avatars.ts`        | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal.                                    |
-| `getClientSignedUrl(userId)` | `lib/storage/avatars.ts`        | Generates a signed URL for the caller's avatar via the Supabase browser client. Uses `SIGNED_URL_EXPIRY_SECONDS`. Returns `string \| null`. Browser-only.                                        |
-| `getAvatarSignedUrl(userId)` | `lib/storage/avatars-server.ts` | Generates a signed URL for any user's avatar via the Supabase server client. Uses `SIGNED_URL_EXPIRY_SECONDS`. Returns `string \| null`. Server-only (Server Components, Route Handlers).        |
+| `getPublicAvatarUrl(userId)` | `lib/storage/avatars.ts`        | Composes a permanent public URL for a user's avatar by delegating to `getPublicStorageUrl` from `@pareto/db/storage`. No async call required. Browser-safe. Replaces the deprecated `getClientSignedUrl`. |
+| `getClientSignedUrl(userId)` | `lib/storage/avatars.ts`        | **Deprecated.** Generates a signed URL for the caller's avatar via the Supabase browser client. Replaced by `getPublicAvatarUrl` following the `avatars` bucket becoming public (ADR-0087). |
 | `FILES_BUCKET`               | `lib/storage/constants.ts`      | Shared constant: bucket name `"files"`. Import from here — never hardcode.                                                                                                                       |
 | `TEMP_BUCKET`                | `lib/storage/constants.ts`      | Shared constant: bucket name `"temp"`. Import from here — never hardcode.                                                                                                                        |
 | `FILE_UPLOAD_MIME_TYPES`     | `lib/storage/constants.ts`      | Readonly array of allowed MIME types for file uploads (PDF, JPG, PNG, WebP, DOCX, XLSX). SSoT for client and server validation.                                                                  |
 | `FILE_UPLOAD_MAX_SIZE_BYTES` | `lib/storage/constants.ts`      | Frontend size limit for file uploads (10 MB). Infra bucket limit is 50 MB; this is the user-facing cap.                                                                                          |
 
-## File Management Server Actions
+## File Management
 
-All three actions delegate `user_files` mutations to SECURITY DEFINER RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`). RPC layer handles ownership enforcement and idempotency; audit logging stays in the server action layer via `logAudit()` (canonical Blueprint pattern). See `docs/architecture/technical-inventory/db-functions.md` (user_files domain section) for RPC specs.
+File management operations migrated from Server Actions to Edge Functions in ADR-0090. The three Server Actions (`createUploadUrl`, `confirmFileUpload`, `deleteFile`) at `lib/storage/file-actions.ts` were deleted. Cross-platform replacements live in `@pareto/storage` (`uploadFile`, `linkFile`, `deleteFile`) and call Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). See `docs/architecture/technical-inventory/edge-functions.md` (storage section) for the Edge Function specs and `db-functions.md` for the underlying RPCs.
 
-| Function                                           | File                          | Description                                                                                                                                                                                                                                                                                                                                  |
-| -------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createUploadUrl(bucket, fileName, mimeType, ...)` | `lib/storage/file-actions.ts` | Validates bucket, MIME type, and file size; sanitizes filename; creates signed upload URL via Supabase Storage; calls `create_user_file` RPC to insert unconfirmed `user_files` row. Returns `{ token, path, fileId }`.                                                                                                                      |
-| `confirmFileUpload(fileId, entityType, entityId)`  | `lib/storage/file-actions.ts` | Calls `confirm_user_file` RPC (ownership-checked, idempotent). Skips `logAudit` on idempotent re-confirms (`was_idempotent = true`) to prevent duplicate audit entries. Maps RPC error codes `40001` (conflict) and `P0002` (not found) to typed `ActionError` responses.                                                                   |
-| `deleteFile(fileId)`                               | `lib/storage/file-actions.ts` | Calls `soft_delete_user_file` RPC first (DB soft delete), then removes the Storage object using the bucket and path returned by the RPC. If Storage removal fails, logs the orphan via `logError` (severity: critical) and returns success — the DB row is already hidden and a janitor cron can retry. Logs audit event on every deletion. |
 
 ## Observability Utilities
 

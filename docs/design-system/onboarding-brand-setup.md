@@ -1,6 +1,6 @@
 ---
 TITLE: Fork Onboarding - Brand Setup Guide
-AI_CONTEXT: Load when a new project forks Blueprint and needs to customize the design system with brand colors, fonts, and visual identity.
+AI_CONTEXT: Load when a new project forks Pareto and needs to customize the design system with brand colors, fonts, and visual identity.
 DEPENDENCIES:
   - ./README.md
   - ./tokens-and-theming.md
@@ -10,11 +10,11 @@ TECH: [frontend, domain]
 # Fork Onboarding: Brand Setup
 
 > Last updated: 2026-03-25
-> Status: Manual guide. Automated wizard planned for Phase 2C.
+> Status: Manual guide.
 
 ## Quick Start (5 minutes)
 
-When you fork Blueprint, the design system ships with a neutral (grayscale) palette. To apply your brand:
+When you fork Pareto, the design system ships with a neutral (grayscale) palette. To apply your brand:
 
 ### Step 1: Choose Your Colors
 
@@ -78,13 +78,13 @@ The new shadcn/ui system supports separate heading and body fonts. To use this, 
 
 ## Token Format Note
 
-Blueprint uses **OKLCH** format for token values with `@theme inline {}`:
+Pareto uses **OKLCH** format for token values with `@theme inline {}`:
 
 ```css
 --primary: oklch(0.205 0 0); /* lightness chroma hue */
 ```
 
-OKLCH values store the full color string, so Tailwind references them directly as `var(--primary)` (no wrapper function needed). Older projects may use HSL format (`0 0% 9%`) with `hsl(var(--primary))` wrapping. Both formats work, but OKLCH is the current shadcn/ui standard and what Blueprint ships with.
+OKLCH values store the full color string, so Tailwind references them directly as `var(--primary)` (no wrapper function needed). Older projects may use HSL format (`0 0% 9%`) with `hsl(var(--primary))` wrapping. Both formats work, but OKLCH is the current shadcn/ui standard and what Pareto ships with.
 
 ## Preset Consideration
 

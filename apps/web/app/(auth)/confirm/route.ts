@@ -20,24 +20,19 @@ export async function GET(request: NextRequest) {
   const type = VALID_OTP_TYPES.includes(rawType as EmailOtpType) ? (rawType as EmailOtpType) : null;
   const next = validateRedirectUrl(searchParams.get("next"), "/");
 
-  if (token_hash && type) {
-    const supabase = await createClient();
-
-    const { error } = await supabase.auth.verifyOtp({
-      type,
-      token_hash,
-    });
-    if (!error) {
-      redirect(next);
-    }
-    void logError("auth/confirm", error.message, { type });
-    redirect("/error?reason=otp-failed");
-  } else {
+  if (!token_hash || !type) {
     void logError("auth/confirm", "Missing or invalid OTP params", {
       rawType: rawType?.slice(0, 50) ?? null,
       hasTokenHash: !!token_hash,
     });
+    redirect("/error?reason=invalid-params");
   }
 
-  redirect("/error?reason=invalid-params");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ type, token_hash });
+  if (!error) {
+    redirect(next);
+  }
+  void logError("auth/confirm", error.message, { type });
+  redirect("/error?reason=otp-failed");
 }

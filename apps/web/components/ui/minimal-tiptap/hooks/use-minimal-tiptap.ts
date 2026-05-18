@@ -19,7 +19,7 @@ import {
   FileHandler,
   MarkdownPaste,
 } from "../extensions";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 import { fileToBase64, getOutput, randomId } from "../utils";
 import { useThrottle } from "../hooks/use-throttle";
 import { toast } from "sonner";

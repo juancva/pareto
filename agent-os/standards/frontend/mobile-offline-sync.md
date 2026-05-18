@@ -20,9 +20,9 @@ export const queryClient = new QueryClient();
 ## Dependency setup
 
 ```bash
-pnpm --filter @blueprint/mobile add @react-native-community/netinfo
-pnpm --filter @blueprint/mobile add @tanstack/react-query-persist-client
-pnpm --filter @blueprint/mobile add react-native-mmkv  # or @react-native-async-storage/async-storage
+pnpm --filter @pareto/mobile add @react-native-community/netinfo
+pnpm --filter @pareto/mobile add @tanstack/react-query-persist-client
+pnpm --filter @pareto/mobile add react-native-mmkv  # or @react-native-async-storage/async-storage
 ```
 
 MMKV is preferred for persisting React Query cache (synchronous, faster than AsyncStorage).

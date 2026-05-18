@@ -1,6 +1,6 @@
 ID: ADR-0062
 TITLE: Backend Layer Selection Hierarchy (RPC > Edge Function > Route Handler > Server Action)
-AI_CONTEXT: Load when choosing where to implement backend logic in Blueprint or any fork (SQL RPC, Supabase Edge Function, Next.js Route Handler, or Server Action). Also load when reviewing webhook placement, AI streaming endpoints, or cross-platform (web+mobile) feature design.
+AI_CONTEXT: Load when choosing where to implement backend logic in Pareto or any fork (SQL RPC, Supabase Edge Function, Next.js Route Handler, or Server Action). Also load when reviewing webhook placement, AI streaming endpoints, or cross-platform (web+mobile) feature design.
 DEPENDENCIES:
   - ../../agent-os/standards/global/backend-layer-selection.md
   - ../../agent-os/standards/supabase/rpc-first.md
@@ -14,7 +14,7 @@ DEPENDENCIES:
 
 ## Context and Problem Statement
 
-Blueprint is a forkable boilerplate with four viable backend layers: Supabase RPC, Supabase Edge Functions, Next.js Route Handlers, and Next.js Server Actions. The existing CLAUDE.md said "RPC-first" without a decision matrix for when to escalate. Because Blueprint is cross-platform (Next.js web + Expo mobile) and every fork inherits ambiguity, a bad default propagates. Ambiguity caused real risks:
+Pareto is a forkable boilerplate with four viable backend layers: Supabase RPC, Supabase Edge Functions, Next.js Route Handlers, and Next.js Server Actions. The existing CLAUDE.md said "RPC-first" without a decision matrix for when to escalate. Because Pareto is cross-platform (Next.js web + Expo mobile) and every fork inherits ambiguity, a bad default propagates. Ambiguity caused real risks:
 
 - Server Actions chosen for forms that later need mobile (throwaway work).
 - Stripe webhooks placed in `apps/web/app/api/` so a Vercel rollback can break billing.
@@ -32,7 +32,7 @@ A template needs one canonical decision matrix, not four independent opinions.
 
 ## Decision Outcome
 
-**Chosen:** Adopt the hierarchy **RPC > Edge Function > Route Handler > Server Action** as the Blueprint template default. Phrase the mental model as "**use the simplest layer that meets the requirements**" (not "RPC first for tradition"). Apply the following matrix:
+**Chosen:** Adopt the hierarchy **RPC > Edge Function > Route Handler > Server Action** as the Pareto template default. Phrase the mental model as "**use the simplest layer that meets the requirements**" (not "RPC first for tradition"). Apply the following matrix:
 
 | Case | Default layer | Why |
 |---|---|---|

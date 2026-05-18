@@ -1,6 +1,6 @@
 ---
 TITLE: Design System Overview
-AI_CONTEXT: Load when understanding Blueprint's UI foundation, component library, theming, or design decisions. Entry point for all design system documentation.
+AI_CONTEXT: Load when understanding Pareto's UI foundation, component library, theming, or design decisions. Entry point for all design system documentation.
 DEPENDENCIES:
   - ./shadcn-ecosystem.md
   - ./tokens-and-theming.md
@@ -17,7 +17,7 @@ TECH: [frontend, domain]
 
 ## Foundation
 
-Blueprint uses **shadcn/ui** as its design system foundation with the following configuration:
+Pareto uses **shadcn/ui** as its design system foundation with the following configuration:
 
 | Setting      | Current Value                              | Notes                                                                       |
 | ------------ | ------------------------------------------ | --------------------------------------------------------------------------- |
@@ -45,7 +45,7 @@ shadcn/ui is a **component registry**, not a traditional UI library. Components 
 
 See [shadcn-ecosystem.md](./shadcn-ecosystem.md) for the full ecosystem map.
 
-## Current State (Blueprint)
+## Current State (Pareto)
 
 - **No brand colors.** The stone palette is the shadcn/ui default, ready for customization in each fork. Replace OKLCH values in `globals.css` `@theme inline {}` block to apply brand colors.
 - **33 components installed:** alert, alert-dialog, avatar, badge, button, calendar, card, checkbox, command, dialog, dropdown-menu, empty, field, form, input, input-group (custom), label, pagination, popover, scroll-area, select, separator, sheet, skeleton, sonner, spinner, switch, table, tabs, textarea, toggle, toggle-group, tooltip, user-avatar (custom).
@@ -62,7 +62,7 @@ The shadcn/ui ecosystem underwent a major update in December 2025 with CLI v4:
 5. **Style field format changed:** from `"new-york"` to `"radix-vega"` (library + preset).
 6. **New features:** MCP Server, Registry system, Skills, `shadcn migrate` command.
 
-Blueprint has completed this migration (preset code `b1Z5tkzpI`). The project now uses the current format: `"style": "radix-vega"`, OKLCH colors, stone base. See [migration-notes.md](./migration-notes.md) for the migration history.
+Pareto has completed this migration (preset code `b1Z5tkzpI`). The project now uses the current format: `"style": "radix-vega"`, OKLCH colors, stone base. See [migration-notes.md](./migration-notes.md) for the migration history.
 
 ## Sub-documents
 
@@ -70,10 +70,67 @@ Blueprint has completed this migration (preset code `b1Z5tkzpI`). The project no
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
 | [shadcn-ecosystem.md](./shadcn-ecosystem.md)                 | Full ecosystem: components, blocks, presets, create, CLI, registry, MCP, skills |
 | [tokens-and-theming.md](./tokens-and-theming.md)             | CSS tokens reference, HSL vs OKLCH, customization guide                         |
-| [comparison-with-upstream.md](./comparison-with-upstream.md) | Delta between Supabase starter and Blueprint                                    |
+| [comparison-with-upstream.md](./comparison-with-upstream.md) | Delta between Supabase starter and Pareto                                    |
 | [migration-notes.md](./migration-notes.md)                   | HSL to OKLCH, preset adoption, new components, downstream updates               |
 | [onboarding-brand-setup.md](./onboarding-brand-setup.md)     | Fork customization guide: colors, fonts, logo                                   |
 | [third-party-registries.md](./third-party-registries.md)     | Evaluation of shadcnblocks, Magic UI, ReUI, Aceternity, Cult UI, Origin UI      |
+
+## Component search order
+
+**Always search in this order before building custom components:**
+
+1. shadcn/ui (installed in `components/ui/`, read-only)
+2. Supabase UI
+3. Vercel AI Elements / AI SDK hooks
+4. Magic UI
+5. Custom (ask first before building)
+
+Install via CLI only (`pnpm dlx shadcn@latest add <component>`). Never copy-paste component code.
+
+## Composed components beyond shadcn
+
+Wrappers built on top of `components/ui/` primitives, ready to drop in. Inventory: [`docs/architecture/technical-inventory/components.md`](../architecture/technical-inventory/components.md).
+
+| Component | File | Use it for |
+|---|---|---|
+| `<RichTextEditor>` | `components/rich-text-editor.tsx` | **Any rich-text input.** Dynamic import (`ssr: false`) of `MinimalTiptapEditor` with skeleton loading. API: `<RichTextEditor content={html} onChange={(html) => ...} placeholder="..." editable={true} className="..." editorContentClassName="min-h-64 p-4" />`. Bundle cost (~3,500 lines + tiptap deps) loads only on routes that consume it. Drop into: blog drafts, product descriptions, comments, support tickets, internal notes, knowledge base, legal page editor (current consumer). |
+| `<PageShell>` | `components/page-shell.tsx` | Standard `app/(app)/` page wrapper (handles padding, max-width, h1, description, separator). Avoids the `mx-auto flex w-full ... gap-* px-* py-*` repetition flagged by design-system-enforcement Check 6. |
+| `<DataTablePagination>` / `<CursorPagination>` | `components/data-table/` | Pagination footers for offset (admin tables) and cursor (feeds) flows. Margin-free per Check 6; parent uses `flex flex-col gap-4`. |
+| `<UserAvatar>` | `components/ui/user-avatar.tsx` | shadcn Avatar wrapper that handles fallback initials + cache-busting on URL change. |
+| `<ColorPicker>` | `components/color-picker.tsx` | Hex picker (`react-colorful` + Popover) with focus-guarded external value sync (Check 23). |
+
+Search order before building custom: shadcn primitive -> composed component above -> Supabase UI -> Vercel AI Elements -> Magic UI -> custom (with `/find-ui-components` evidence + user approval).
+
+## UI/UX pipeline
+
+`/ux-patterns` > `/find-ui-components` > `/design-first-ui` > `/frontend-review` + design-reviewer > `/visual-qa` (single) / `/visual-qa-loop` (fix+revalidate) > `/web-qa`
+
+Single screen audit: `/visual-design-audit`. Whole-app: `/ui-ux-review-loop`.
+
+## Rules
+
+- Semantic tokens only (`bg-background`, `text-foreground`, `text-muted-foreground`). Never hardcoded colors.
+- Dark mode: CSS vars + `next-themes` (`defaultTheme="system"`). Use `dark:` variants, never conditional render.
+- Sidebar = global nav. Tabs = section. Sub-items = data lists.
+- Spacing: 8px grid, `PageShell`, gap over space-y.
+- UI copy: sentence case for visible English. Standard: `frontend/ui-text-capitalization`.
+- Marketing blocks: keep shadcnblocks file names; semantic aliases via `components/marketing/index.ts`.
+- Preset: `radix-vega` (OKLCH); target `base-vega` (ADR-0076). Pre-migration forks: `b1Z5tkzpI` (blue/Radix) or `bIkeymG` (neutral).
+- Standard: `frontend/design-system-primitive`.
+
+## Self-validate (CRITICAL)
+
+Never claim a CSS/UI fix done without capturing a screenshot (agent-browser headless or `/visual-qa`) and reading the PNG. Iterate up to 2x before escalating.
+
+## Layout patterns
+
+- Marketing pages: sticky-footer wrapper (`<div className="flex min-h-svh flex-col">` + `<main className="flex-1">`)
+- Layout rhythm: navbar/footer `py-*` ratio 1:1 to 1:3 max. Standard: `frontend/marketing-layout-rhythm`.
+- Tailwind v4 container: declare `@utility container { margin-inline: auto; width: 100%; max-width: ... }` in globals.css. Standard: `frontend/tailwind-v4-container`.
+
+## Mobile design system
+
+Mobile uses react-native-reusables + NativeWind + SafeAreaView + expo-router. All UI/UX skills are platform-aware: files in `apps/mobile/` and `.native.tsx` route to native checklist (`react-native-review-checklist`). Mobile visual QA: `/mobile-visual-qa` (xcrun + multimodal).
 
 ## Visual QA
 

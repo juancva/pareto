@@ -170,7 +170,7 @@ shadcn/ui now provides an MCP server for AI-assisted development.
 
 Works with Claude Code, Cursor, VS Code, Codex. Supports private registries.
 
-**Status:** Active in Blueprint (`.mcp.json`). Complements `/find-ui-components` for shadcn registry search. `/find-ui-components` still needed for Supabase UI, Vercel AI Elements, and mockup generation.
+**Status:** Active in Pareto (`.mcp.json`). Complements `/find-ui-components` for shadcn registry search. `/find-ui-components` still needed for Supabase UI, Vercel AI Elements, and mockup generation.
 
 ## Skills (shadcn-skills)
 
@@ -181,11 +181,11 @@ Third-party skills package (`mattbx/shadcn-skills`) referenced in CLI v4 release
 
 **Install:** `npx skills add mattbx/shadcn-skills`
 
-**Blueprint consideration:** Overlaps with our `ui-component-researcher` agent and `/find-ui-components` skill. Evaluate whether to adopt, merge, or keep separate.
+**Pareto consideration:** Overlaps with our `ui-component-researcher` agent and `/find-ui-components` skill. Evaluate whether to adopt, merge, or keep separate.
 
 ## Primitive Libraries: Radix vs Base UI (Evaluated March 2026)
 
-> **Decision: Blueprint uses Radix.** See [ADR-0036](../decisions/0036-stay-radix-defer-base-ui.md) for the formal decision and re-evaluation criteria.
+> **Decision: Pareto uses Radix.** See [ADR-0036](../decisions/0036-stay-radix-defer-base-ui.md) for the formal decision and re-evaluation criteria.
 
 shadcn/ui supports two primitive libraries since January 2026. You choose one at project creation (`shadcn init --base radix` or `--base base`). They are NOT interchangeable mid-project.
 
@@ -226,7 +226,7 @@ shadcn/ui supports two primitive libraries since January 2026. You choose one at
 4. **Mixed dependencies**: Even in a "Base UI project," cmdk + vaul pull in Radix as transitive dependencies, negating the "clean Base UI" goal.
 5. **Consumer-side breaking changes**: `asChild` removal, Select API rewrite, Checkbox indeterminate handling, Positioner wrapper for all floating elements.
 
-### Why Blueprint Uses Radix
+### Why Pareto Uses Radix
 
 1. Supabase UI (auth forms, avatars, realtime) is a core dependency; incompatible with Base UI
 2. Vercel AI Elements (Phase 7B AI features) has no Base UI support

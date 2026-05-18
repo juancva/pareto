@@ -73,7 +73,7 @@ y verificacion se concentran en un lugar en vez de esparcirse por todos los call
 
 ## Aplicacion en este monorepo
 
-En Blueprint/Next.js + Supabase:
+En Pareto/Next.js + Supabase:
 
 | Capa | Ejemplos de modulos | Interface natural |
 |------|---------------------|-------------------|

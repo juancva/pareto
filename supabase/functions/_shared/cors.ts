@@ -17,9 +17,12 @@ if (!ALLOWED_ORIGINS.length && Deno.env.get("ENV") === "production") {
 export function corsHeaders(origin: string | null): Record<string, string> {
   const isAllowed = origin != null && ALLOWED_ORIGINS.includes(origin);
 
-  return {
-    "Access-Control-Allow-Origin": isAllowed ? origin : "",
+  const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
   };
+  if (isAllowed) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
 }

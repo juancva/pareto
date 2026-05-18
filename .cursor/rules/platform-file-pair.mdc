@@ -3,6 +3,7 @@ description: Platform File Pair
 alwaysApply: true
 ---
 
+
 # Platform File Pair
 
 When creating a `.native.ts(x)` or `.web.ts(x)` file in `packages/` or `lib/`, ensure the counterpart exists.

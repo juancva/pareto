@@ -218,4 +218,27 @@ describe("logAuthEvent", () => {
       expect.anything(),
     );
   });
+
+  it("rejects unknown event-type strings without writing audit rows (P2 security)", async () => {
+    // TypeScript types are not enforced at the Server Action HTTP boundary.
+    // Zod validation must reject arbitrary strings before they pollute audit_logs.
+    await expect(
+      logAuthEvent("user.evil_op" as unknown as Parameters<typeof logAuthEvent>[0]),
+    ).resolves.toBeUndefined();
+
+    expect(mockLogAudit).not.toHaveBeenCalled();
+    expect(mockLogAnalytics).not.toHaveBeenCalled();
+    expect(mockLogError).toHaveBeenCalledWith("logAuthEvent", "invalid_input", expect.any(Object));
+  });
+
+  it("rejects non-string input without writing audit rows", async () => {
+    await expect(
+      logAuthEvent(123 as unknown as Parameters<typeof logAuthEvent>[0]),
+    ).resolves.toBeUndefined();
+    await expect(
+      logAuthEvent(null as unknown as Parameters<typeof logAuthEvent>[0]),
+    ).resolves.toBeUndefined();
+
+    expect(mockLogAudit).not.toHaveBeenCalled();
+  });
 });

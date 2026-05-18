@@ -1,3 +1,7 @@
+---
+paths: ["apps/mobile/**/*.ts", "apps/mobile/**/*.tsx"]
+---
+
 # Expo Env Prefix
 
 When editing files in `apps/mobile/**`, environment variables must use `EXPO_PUBLIC_*` prefix.

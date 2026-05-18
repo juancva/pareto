@@ -1,3 +1,7 @@
+---
+paths: ["apps/web/**/*.ts", "apps/web/**/*.tsx", "lib/**/*.ts", "lib/**/*.tsx"]
+---
+
 # No cookies() Inside Cache Scope
 
 Next.js 16 throws at runtime if `cookies()` (or any dynamic data source) is accessed inside `unstable_cache(...)` or a `'use cache'` function. Catch it at write time.
@@ -50,7 +54,7 @@ On 2026-04-06, the login page broke after `getPublicAppSettings()` called `creat
 2. server with cookies (`@/lib/supabase/server`)
 3. proxy (`@/lib/supabase/proxy`)
 4. service-role (`@/lib/supabase/service`)
-5. mobile (`@blueprint/db`)
+5. mobile (`@pareto/db`)
 6. anon server (cache-safe) (`@/lib/supabase/anon`)
 
 ## Enforcement behavior

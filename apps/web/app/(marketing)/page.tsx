@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 
-import { HeroMain } from "@/components/marketing";
+import { CtaSection, FeatureShowcase, HeroMain } from "@/components/marketing";
 
-const TITLE = "Blueprint: ship your SaaS faster";
+const TITLE = "Pareto: start secure, ship quality, move fast";
 const DESCRIPTION =
-  "Pareto boilerplate for Next.js + Supabase apps. Auth, admin, payments, and the 20% of scaffolding that covers 80% of what you need.";
+  "Next.js + Supabase boilerplate with best practices baked in, not bolted on. Auth, admin, observability, and the 20% of scaffolding that covers most of what serious apps need.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -21,5 +21,14 @@ export const metadata: Metadata = {
 };
 
 export default function Home() {
-  return <HeroMain />;
+  return (
+    <>
+      <HeroMain />
+      <FeatureShowcase />
+      <CtaSection
+        heading="Fork Pareto and ship your idea"
+        description="A production-ready Next.js + Supabase base where best practices are baked in, not bolted on. Fork it, customize it, and ship without gluing auth and admin from scratch."
+      />
+    </>
+  );
 }

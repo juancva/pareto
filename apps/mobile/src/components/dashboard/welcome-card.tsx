@@ -1,4 +1,4 @@
-import { useProfile } from "@blueprint/hooks";
+import { useProfile } from "@pareto/hooks";
 import React from "react";
 import { View } from "react-native";
 

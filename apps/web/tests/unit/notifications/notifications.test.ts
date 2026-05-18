@@ -14,13 +14,16 @@ const { mockRpc } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
 }));
 
-vi.mock("@blueprint/db", () => ({
+vi.mock("@pareto/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
     auth: {
       getClaims: vi
         .fn()
         .mockResolvedValue({ data: { claims: { sub: "test-user-id" } }, error: null }),
+      onAuthStateChange: vi.fn(() => ({
+        data: { subscription: { unsubscribe: vi.fn() } },
+      })),
     },
     channel: vi.fn(() => ({
       on: vi.fn().mockReturnThis(),
@@ -30,7 +33,7 @@ vi.mock("@blueprint/db", () => ({
   })),
 }));
 
-vi.mock("@blueprint/db/errors", () => ({
+vi.mock("@pareto/db/errors", () => ({
   toAppError: vi.fn((err: unknown) => new Error(String(err))),
   FALLBACK_MESSAGE: "Something went wrong.",
 }));
@@ -40,9 +43,9 @@ vi.mock("@/lib/observability", () => ({
 }));
 
 // Import after mocks are registered
-import { notificationKeys } from "@blueprint/hooks";
-import { useNotifications, useUnreadCount, useMarkRead } from "@blueprint/hooks";
-import { CACHE_TIERS } from "@blueprint/hooks";
+import { notificationKeys } from "@pareto/hooks";
+import { useNotifications, useUnreadCount, useMarkRead } from "@pareto/hooks";
+import { CACHE_TIERS } from "@pareto/hooks";
 
 // ─── Test wrapper ──────────────────────────────────────────────────────────
 

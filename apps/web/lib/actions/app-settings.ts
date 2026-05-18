@@ -3,9 +3,11 @@
 import { z } from "zod/v4";
 import { revalidateTag } from "next/cache";
 import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
-import type { Database } from "@blueprint/types";
+import type { Database } from "@pareto/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
+import { logAudit } from "@/lib/logging";
+import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 /**
  * app_settings is a key/value store. The shape of `value` is determined by
@@ -53,8 +55,6 @@ const upsertAppSettingSchema = z.discriminatedUnion("key", [
   alertEmailVariant,
 ]);
 
-type UpsertAppSettingInput = z.infer<typeof upsertAppSettingSchema>;
-
 /**
  * Server action to upsert a global app setting via upsert_app_setting RPC.
  * Caller must be platform admin (RPC enforces this via SECURITY DEFINER + role check).
@@ -71,7 +71,7 @@ export async function upsertAppSettingAction(raw: unknown) {
   }
   const input = parsed.data;
 
-  return withAction("app-settings.upsert", { guard: "admin" }, async ({ supabase }) => {
+  return withAction("app-settings.upsert", { guard: "admin" }, async ({ supabase, user }) => {
     const { error } = await supabase.rpc("upsert_app_setting", {
       p_key: input.key,
       p_value: input.value as Database["public"]["Tables"]["app_settings"]["Row"]["value"],
@@ -80,6 +80,21 @@ export async function upsertAppSettingAction(raw: unknown) {
       p_is_public: input.isPublic ?? false,
     });
     if (error) throw error;
+
+    // Fire-and-forget audit. App settings are admin-only, tenant-wide, and
+    // some land on public surfaces (login page, emails) when isPublic=true,
+    // so "who changed our app name" is a real forensic question. The setting
+    // key is the entityId so each key has its own audit thread over time.
+    void logAudit({
+      userId: user.id,
+      action: AUDIT_ACTIONS.SETTING_UPDATED,
+      entityType: ENTITY_TYPES.SETTING,
+      entityId: input.key,
+      afterData: {
+        value: input.value,
+        isPublic: input.isPublic ?? false,
+      },
+    });
 
     // Invalidate server-side cache so /login and other auth pages see the new value.
     if (input.isPublic) {
@@ -90,4 +105,3 @@ export async function upsertAppSettingAction(raw: unknown) {
   });
 }
 
-export type { UpsertAppSettingInput };
