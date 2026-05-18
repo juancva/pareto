@@ -121,6 +121,7 @@ Branch-level project evolution timeline. Complements CHANGELOG (release-oriented
 
 | Date | Branch | Feature | Notes |
 |------|--------|---------|-------|
+| 2026-05-18 | refactor/deepen-storage | Storage refactor + ADR-0090 hardening (PR #15) | `@pareto/storage` package; 3 Edge Functions (create-upload-url, confirm-file, delete-file); entity_type allowlist in RPCs (migration `20260516195038`); compress-image platform split (.ts/.native.ts); withRetry helper; 58 storage tests. Group A: a11y progress + role=alert, CORS omit-header, trackError fire-and-forget. DEBT-013 added. ADR-0090 Amendment 2026-05-17 (both sections). |
 | 2026-05-17 | dev | polish-template iter-5 (PR #18) | Security: FORCE RLS push_tokens, 8 FKs ON DELETE SET NULL, auth email confirmations + session timebox/inactivity. Code quality: NotFoundView deduplication, dead legal-page schema removed, formatCurrency/formatPrice locale params, sanitizeSearchQuery JSDoc fix. Standard: dev-principles.md (KISS/YAGNI/DRY axis). |
 | 2026-05-16 | feat/mobile-admin-audit-logs | Mobile admin audit logs (Phase 6, realtime) | Cursor-paginated audit log viewer; useAdminAuditLogs (realtime, canonical hook); Previous/Next navigation; 8 P1 tests. PR #13. |
 | 2026-05-16 | feat/mobile-admin-dashboard | Mobile admin dashboard (Phase 5) | Admin dashboard placeholder; account screen admin links (Dashboard + Audit logs); Stack.Screen entries for dashboard + audit-logs. PR #12. |
