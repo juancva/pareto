@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-05-17 (polish-template iter-5 / PR #18: security hardening — FORCE RLS on push_tokens, 8 FKs to auth.users ON DELETE SET NULL, auth email confirmations enabled, session timebox/inactivity configured, NotFoundView deduplication, dead legal-page schema removed, dev-principles.md standard added)
+> Last updated: 2026-05-17
 
 ## What This App Does
 
