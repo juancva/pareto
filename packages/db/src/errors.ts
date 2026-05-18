@@ -36,6 +36,19 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
 
 export const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
 
+/**
+ * Allowlist of strings safe to surface to the UI. Anything outside this set is
+ * treated as a raw SDK message (e.g., PostgrestError) and replaced with
+ * FALLBACK_MESSAGE to prevent information disclosure (column names, stack
+ * traces, query hints). Hooks that need a bespoke user-facing message must add
+ * it to ERROR_MESSAGES / AUTH_ERROR_MESSAGES (the SSoT for sanitized copy).
+ */
+const USER_FACING_MESSAGES: ReadonlySet<string> = new Set([
+  FALLBACK_MESSAGE,
+  ...Object.values(ERROR_MESSAGES),
+  ...Object.values(AUTH_ERROR_MESSAGES),
+]);
+
 /** Maps a PostgREST error to a user-friendly Error, logging unexpected errors via observability. */
 export function toAppError(error: PostgrestError): Error {
   const message = ERROR_MESSAGES[error.code] ?? FALLBACK_MESSAGE;
@@ -61,6 +74,26 @@ export function toAuthError(error: AuthError): Error {
 export function handleAuthError(err: unknown): string {
   if (isAuthError(err)) {
     return toAuthError(err).message;
+  }
+  reportError(err instanceof Error ? err : new Error(String(err)));
+  return FALLBACK_MESSAGE;
+}
+
+/**
+ * Handles unknown errors from any data mutation (RPC + Auth). Use in form catch
+ * blocks that wrap mutation hooks. Returns Error.message only when it matches
+ * the USER_FACING_MESSAGES allowlist (mapped via toAppError/toAuthError); any
+ * unmapped message (raw PostgrestError, network stack, validation noise) is
+ * replaced with FALLBACK_MESSAGE and logged via reportError. This is
+ * defense-in-depth against an info-disclosure regression from a future hook
+ * that forgets to wrap its errors.
+ */
+export function handleError(err: unknown): string {
+  if (isAuthError(err)) {
+    return toAuthError(err).message;
+  }
+  if (err instanceof Error && USER_FACING_MESSAGES.has(err.message)) {
+    return err.message;
   }
   reportError(err instanceof Error ? err : new Error(String(err)));
   return FALLBACK_MESSAGE;

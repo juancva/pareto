@@ -21,7 +21,6 @@ Dominio: configuracion de plataforma y gestion de usuarios, NO un dominio de neg
 | **App Settings** | Configuracion global de la plataforma (`app_settings` tabla). Solo Admin puede escribir. | docs/context/data-dictionary/core-tables/app-settings.md |
 | **Legal Page** | Pagina de contenido legal (TOS, Privacy) gestionada por Admin (`legal_pages` tabla). | - |
 | **Notification** | Mensaje en-app para un Profile especifico (`notifications` tabla). | - |
-| **Onboarding** | Wizard mostrado solo al primer Admin (`app_role = 'admin'`). Standard users lo saltan. | docs/context/domain-rules/auth-flow.md |
 | **User Consent** | Registro de aceptacion de terminos legales por un User (`user_consents` tabla). | - |
 
 _Avoid_: "member" para referirse a Profile en general (usar "Profile" o "User"); "member" es

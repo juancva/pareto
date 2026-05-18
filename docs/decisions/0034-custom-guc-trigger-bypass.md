@@ -1,10 +1,13 @@
 ---
-status: accepted
+status: superseded
 date: 2026-03-29
+superseded-by: migration 20260516195038_narrow_protect_profile_fields_bypass.sql
 decision: Use custom GUC app.bypass_trigger instead of set_config('role', 'service_role') for trigger bypass in SECURITY DEFINER functions
 ---
 
 # ADR-0034: Custom GUC for Trigger Bypass (PG17 Compatibility)
+
+> **SUPERSEDED (2026-05-16):** the binary `app.bypass_trigger` GUC pattern documented below was replaced by a per-column allowlist (`app.bypass_columns`) in migration `20260516195038_narrow_protect_profile_fields_bypass.sql`. Per the updated `agent-os/standards/supabase/security-definer-trigger-bypass`, every SECURITY DEFINER RPC that bypasses `protect_profile_fields` MUST declare an explicit column allowlist; setting only the legacy binary GUC is now a no-op. 4 RPCs (`deactivate_user`, `reactivate_user`, `update_user_app_role`, `update_member_role`) declare narrow allowlists; 2 RPCs had vestigial bypass removed. **For new SECURITY DEFINER functions touching protected columns, use the narrow per-column allowlist pattern, not the binary GUC documented here.** This ADR remains for historical context (PG17 incompatibility analysis, why `set_config('role')` was rejected).
 
 ## Context
 

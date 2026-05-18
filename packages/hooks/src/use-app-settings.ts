@@ -46,7 +46,14 @@ export function useAppSettings() {
   });
 }
 
-/** Fetches public app settings. Available to all users including anonymous. */
+/**
+ * Fetches public app settings. Available to all users including anonymous.
+ *
+ * realtime: skipped — consumed on public/unauthenticated routes where a
+ * Realtime channel cannot be established without auth. STABLE cache tier
+ * (5 min staleTime) keeps drift bounded. Authorized by polish-template
+ * iter-6 Wave 3 on 2026-05-17.
+ */
 export function usePublicAppSettings() {
   return useQuery({
     queryKey: appSettingsKeys.public,

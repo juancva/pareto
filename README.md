@@ -47,7 +47,7 @@ These are the kind of fixes that only surface after security reviews, production
 - **OAuth redirect protection.** The callback handler only redirects to a whitelist of allowed paths, preventing open redirect attacks.
 - **Password validation on both sides.** The same rules (8+ characters, uppercase, lowercase, digit) are enforced in the frontend forms and the database config.
 - **Input validation on all database functions.** Length limits, URL format checks, type validation. Defense in depth, not just one layer.
-- **63+ Architecture Decision Records** documenting every security, architecture, and design choice with context and reasoning.
+- **89+ Architecture Decision Records** documenting every security, architecture, and design choice with context and reasoning.
 
 ### Observability & Logging
 
@@ -80,7 +80,7 @@ Ships with a real landing page, not a blank placeholder.
 - **Shadcnblocks Navbar2:** responsive navigation with desktop dropdown menus (shadcn NavigationMenu) and a mobile slide-out Sheet. Customizable logo, links, and CTA.
 - **Shadcnblocks Hero10:** headline, subheading, dual CTA buttons, and a hero image slot. Ready to replace with your value proposition.
 - **Shadcnblocks Footer7:** multi-column link groups, social icons (react-icons), and copyright line.
-- **5 inner marketing routes with real Pareto content:** `/features` (animated hero + pillar grid + differentiators + CTA), `/pricing` (3-tier table + FAQ), `/docs` (hero + 6-card navigation grid), `/changelog` (versioned release history), `/support` (channel cards + FAQ + contact form stub). All `robots: noindex` until personalized. 13 shadcnblocks blocks total across the marketing section.
+- **Single-page landing (HeroMain + FeatureShowcase + CtaSection):** focused above-the-fold for forks. Add `/features`, `/pricing`, etc. when your product needs them; remove this if you go login-first.
 - **`lib/marketing/site-config.ts` SSoT:** single file drives nav links, footer sections, social icons, legal links, support channels, and the proxy allowlist. Fork it to customize copy without touching component internals.
 - **`(marketing)` route group:** clean separation from the authenticated app shell. Public routes under `/` use their own layout with no sidebar, no auth overhead.
 
@@ -89,7 +89,7 @@ Ships with a real landing page, not a blank placeholder.
 Tests that actually run, not just a testing framework installed.
 
 - **Vitest + React Testing Library** configured and passing
-- **399 tests across 30 files:** auth (guards, password, redirects, server actions, callback/confirm, logout), admin (RPCs, hooks, pagination), consent, email, error mapping, hooks (profile, settings, overflow), logging, notifications, observability, RPCs, storage, utilities, data-table
+- **528+ tests across 40+ files:** auth (guards, password, redirects, server actions, callback/confirm, logout), admin (RPCs, hooks, pagination), consent, email, error mapping, hooks (profile, settings, overflow), logging, notifications, observability, RPCs, storage, utilities, data-table
 - **Test patterns** ready to extend as you add features
 
 ### Mobile Auth Parity
@@ -101,7 +101,7 @@ The same auth flows work on web and on iOS/Android. No separate mobile auth syst
 - **Profile management on mobile:** same `get_my_profile` / `update_my_profile` RPCs and `useProfile` / `useUpdateProfile` hooks as the web app. Avatar upload via `expo-image-picker` to the shared `avatars` Supabase Storage bucket.
 - **Deep-link routing:** `pareto://update-password` and `pareto://auth/callback` handle email deep-links and OAuth callbacks.
 
-### 30 Database Functions (RPCs)
+### 31+ Database Functions (RPCs)
 
 A ready-to-use API layer between your app and the database.
 
@@ -142,9 +142,9 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 | Multi-tenant          | Retrofit later            | Not included     | Ready from day one (9 tables, RLS)               |
 | Role system           | Build it                  | Not included     | Two-tier (app + org level)                       |
 | Observability         | Set up yourself           | Not included     | Centralized layer + 4-table logging              |
-| Security hardening    | Hope you catch everything | Basic            | 63+ ADRs, production-grade defaults              |
+| Security hardening    | Hope you catch everything | Basic            | 89+ ADRs, production-grade defaults              |
 | Design system         | Install + configure       | Minimal          | 43 components, dark mode, semantic tokens        |
-| Testing               | Set up yourself           | Not included     | 399 tests running, patterns ready                |
+| Testing               | Set up yourself           | Not included     | 528+ tests running, patterns ready                |
 | Documentation         | Write from scratch        | README only      | DAC system + 184 standards + structure contract   |
 | Error handling        | Build it                  | Raw SDK errors   | User-friendly messages + reporting               |
 | Database triggers     | Write yourself            | Not included     | Audit, auto-create profile/org, field protection |
@@ -262,7 +262,7 @@ Pareto's auth foundation is complete and production-hardened. Here is what is co
 
 - **Email & Notifications** (planned): React Email templates + Resend, in-app notification bell with Realtime delivery
 - **Search & File Uploads** (planned): Full-text search (PostgreSQL), multi-file uploader with Supabase Storage
-- **Admin Portal** (planned): User management, app settings UI, feature flags, email preview
+- **Admin Portal** (shipped): User management, audit logs, app settings (4 tabs). Email template preview pending.
 - **Payments** (planned): Stripe integration (checkout, subscriptions, webhooks with signature verification)
 - **Advanced Features** (planned): Chat (Realtime), AI features (Vercel AI SDK + OpenRouter), onboarding wizard, data export
 

@@ -100,49 +100,75 @@ function useRealtimeNotifications(): void {
     reg.cancelled = false;
 
     // First mount installs the channel; subsequent mounts ride along.
-    if (reg.count === 1) {
-      const supabase = createClient();
-      void (async () => {
-        try {
-          const { data } = await supabase.auth.getClaims();
-          const userId = data?.claims?.sub;
-          if (!userId || reg.cancelled) return;
+    // postgres_changes (not broadcast) gets ACL from notifications RLS, not
+    // from realtime.messages -- so { config: { private: true } } is intentionally
+    // absent here (would have no effect). Sibling pattern: use-realtime-channel.ts
+    // uses broadcast + private=true; this hook uses postgres_changes + RLS filter.
+    const supabase = createClient();
 
-          const ch = supabase
-            .channel(`user-notifications:${userId}`)
-            .on(
-              "postgres_changes",
-              {
-                event: "*",
-                schema: "public",
-                table: "notifications",
-                filter: `user_id=eq.${userId}`,
-              },
-              () => {
-                queryClient.invalidateQueries({ queryKey: notificationKeys.all });
-              },
-            )
-            .subscribe();
+    async function setupChannel() {
+      try {
+        const { data } = await supabase.auth.getClaims();
+        const userId = data?.claims?.sub;
+        if (!userId || reg.cancelled) return;
 
-          if (reg.cancelled) {
-            supabase.removeChannel(ch);
-            return;
-          }
-          reg.channel = ch;
-        } catch {
-          // Realtime may fail in local dev or Expo Go; degrade gracefully
+        // Tear down any prior channel before re-subscribing (token refresh path).
+        if (reg.channel) {
+          supabase.removeChannel(reg.channel);
+          reg.channel = null;
         }
-      })();
+
+        const ch = supabase
+          .channel(`user-notifications:${userId}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "notifications",
+              filter: `user_id=eq.${userId}`,
+            },
+            () => {
+              queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+            },
+          )
+          .subscribe();
+
+        if (reg.cancelled) {
+          supabase.removeChannel(ch);
+          return;
+        }
+        reg.channel = ch;
+      } catch {
+        // Realtime may fail in local dev or Expo Go; degrade gracefully
+      }
     }
 
+    if (reg.count === 1) {
+      void setupChannel();
+    }
+
+    // Re-subscribe after TOKEN_REFRESHED (new JWT) and teardown on SIGNED_OUT.
+    // Sibling drift caught by iter-6 Wave 3: useRealtimeChannel and
+    // useRealtimeProfile already handle these; this hook missed them and
+    // silently stopped delivering events ~1h after login.
+    const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "TOKEN_REFRESHED" && reg.count > 0) {
+        void setupChannel();
+      } else if (event === "SIGNED_OUT" && reg.channel) {
+        supabase.removeChannel(reg.channel);
+        reg.channel = null;
+      }
+    });
+
     return () => {
+      authSub.subscription.unsubscribe();
       reg.count -= 1;
       if (reg.count > 0) return;
       // Last consumer unmounted: tear down. cancelled flag short-circuits any
       // in-flight setup() that is still awaiting getClaims().
       reg.cancelled = true;
       if (reg.channel) {
-        const supabase = createClient();
         supabase.removeChannel(reg.channel);
         reg.channel = null;
       }

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useProfile, useUpdateProfile, useServerSyncedField } from "@pareto/hooks";
+import { handleError } from "@pareto/db/errors";
 import { reportError } from "@/lib/observability";
 
 const profileSchema = z.object({
@@ -100,7 +101,9 @@ export function ProfileForm() {
         source: "profile-form",
         userId: profile.id,
       });
-      toast.error("Failed to update avatar. Please try again.");
+      // Avatar runs outside the form submit lifecycle; toast is correct here
+      // (setSubmitError is scoped to the Save button below).
+      toast.error(handleError(err));
     }
   };
 
@@ -138,7 +141,7 @@ export function ProfileForm() {
       reportError(err instanceof Error ? err : new Error("Profile update failed"), {
         source: "profile-form",
       });
-      setSubmitError("Failed to update profile. Please try again.");
+      setSubmitError(handleError(err));
     }
   };
 

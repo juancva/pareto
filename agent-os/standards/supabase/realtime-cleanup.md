@@ -161,6 +161,57 @@ useEffect(() => {
 
 **DO NOT use Realtime as:** a job queue, a guaranteed delivery system, or a replacement for server-side authorization.
 
+## Auth event handling (CRITICAL: silent failure mode)
+
+Supabase rotates the JWT every ~1h via `TOKEN_REFRESHED`. A channel set up on first mount with the OLD JWT keeps its connection, but downstream RLS evaluation on `realtime.messages` uses the OLD claims. After rotation, broadcasts targeting `private=true` channels can silently stop delivering events for the rest of the session. No error, no warning: the UI just stops updating.
+
+Every Realtime hook in a long-lived component MUST handle:
+
+1. **`TOKEN_REFRESHED`**: tear down + re-subscribe with the new token
+2. **`SIGNED_OUT`**: tear down (the user has no session)
+
+```ts
+export function useRealtimeResource(resourceId: string) {
+  const queryClient = useQueryClient();
+  const supabase = createClient();
+
+  useEffect(() => {
+    if (!resourceId) return;
+    let currentChannel: ReturnType<typeof supabase.channel> | null = null;
+
+    async function subscribe() {
+      if (currentChannel) {
+        supabase.removeChannel(currentChannel);
+        currentChannel = null;
+      }
+      currentChannel = supabase
+        .channel(`resource:${resourceId}`, { config: { private: true } })
+        .on('postgres_changes', { /* ... */ }, () => {
+          queryClient.invalidateQueries({ queryKey: ['resource', resourceId] });
+        })
+        .subscribe();
+    }
+
+    void subscribe();
+
+    const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'TOKEN_REFRESHED') void subscribe();
+      else if (event === 'SIGNED_OUT' && currentChannel) {
+        supabase.removeChannel(currentChannel);
+        currentChannel = null;
+      }
+    });
+
+    return () => {
+      authSub.subscription.unsubscribe();
+      if (currentChannel) supabase.removeChannel(currentChannel);
+    };
+  }, [resourceId, queryClient]);
+}
+```
+
+**Why this matters:** the bug is invisible in normal testing (sessions <1h) and only surfaces after the user keeps the app open past the token rotation. Pareto iter-6 Wave 3 caught this in `useRealtimeNotifications`; the same fix had already been applied independently in `useRealtimeChannel` and `useRealtimeProfile`. Codifying here prevents the fourth hook from drifting the same way.
+
 ## Broadcast Channel Pattern (RLS-Bypassing Notifications)
 
 Use `realtime.send()` via SECURITY DEFINER trigger when `postgres_changes` can't deliver — typically when RLS blocks visibility after the change (deactivation, role removal, public settings).

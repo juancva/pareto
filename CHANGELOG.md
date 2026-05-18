@@ -10,6 +10,20 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Fixed (2026-05-17, ADR-0090 post-merge review Group B)
+
+- **Cross-platform compress-image (mobile parity restored).** `packages/storage/src/_internal/compress-image.ts` split into `.ts` (web, unchanged) + `.native.ts` (mobile stub). Metro auto-resolves the platform variant; web bundlers pick the `.ts`. `browser-image-compression` moved from `dependencies` to optional `peerDependencies` so mobile installs nothing extra. Closes the ADR-0090 cross-platform claim regression: Metro would previously crash with `document is undefined`. Tracked as DEBT-013 (replace native stub with `expo-image-manipulator` when mobile uploads images).
+- **Upload retry restored in both adapters.** Pre-refactor `use-file-upload.ts` retried signed-URL uploads up to 3 times with `[1000, 3000]` ms backoff; the refactor silently dropped the loop. New `_internal/with-retry.ts` helper provides the wrapper; `defaultShouldRetryUpload` policy retries network errors + HTTP 5xx/408/429 and surfaces 4xx immediately (no auth-bug masking). Applied symmetrically to `file.ts` and `avatar.ts` per ADR-0080 two-adapters rule. 11 unit tests for the helper + 1 integration test per adapter (58 storage tests pass).
+
+### Fixed (2026-05-17, ADR-0090 post-merge review Group A)
+
+- **FileUpload indeterminate progress is now animated and announced.** Replaced static `<Progress />` (which rendered an empty bar with no `value` prop) with a custom `role="progressbar"` div + `@keyframes indeterminate` in `globals.css`. Adds `aria-valuetext="Uploading"` + `aria-busy="true"` so screen readers announce activity. `prefers-reduced-motion` block neutralizes the animation for opted-out users.
+- **FileUpload error state announced to screen readers.** Added `role="alert" aria-live="assertive"` to the error branch in `file-upload.tsx`. Previously a user with focus elsewhere waiting for an upload to finish heard nothing on failure.
+- **Edge Functions performance and hygiene.** `trackError` in all 3 storage EFs now fire-and-forget (was blocking error responses on a Postgres round-trip, ~20-50ms). `corsHeaders` omits `Access-Control-Allow-Origin` entirely on disallowed origins instead of reflecting an empty string.
+- **Storage allowlists extracted to `_shared/storage-constants.ts`.** Entity-type, MIME, bucket, and MIME-extension sets were duplicated across `storage-create-upload-url` and `storage-confirm-file`. Single Deno source now; TS sister copy and SQL `is_valid_entity_type` remain in their respective layers.
+- **Two-adapters drift cleanup.** `avatar.ts` no longer caches the Supabase client at module scope (`file.ts` did not); per-call `createClient()` aligns both adapters on the same client lifecycle (ADR-0080). `apps/web/lib/storage/constants.ts` no longer leaks the package-internal `UPSERT_CACHE_CONTROL` through its compatibility shim.
+- **`useFileUpload` types and JSDoc clarified.** `progress` is now typed `0 | 100` with a doc comment explaining the binary nature (signed-URL upload exposes no byte-level events). `optsRef` init comment rewritten to clarify React 19 allows first-render ref writes.
+
 ### Security (2026-05-17, storage RPC hardening)
 
 - **`entity_type` allowlist in `create_user_file` + `confirm_user_file`** (migration `20260517163827`). Both RPCs now raise ERRCODE 22023 (`invalid_parameter_value`) for any `entity_type` value outside the known set: `general`, `documents`, `invoices`, `receipts`, `avatars`, `attachments`. NULL remains valid in `create_user_file` (unlinked upload flow). Defense in depth: closes the case where an authenticated caller bypasses the Edge Function and passes arbitrary entity_type values directly to the RPC. ADR-0090 post-review-loop hardening.
@@ -36,7 +50,82 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **`avatar.ts` memoizes the Supabase client at module scope**: callers rendering many avatars (admin user list, comment threads) no longer rebuild the client per call.
 - **`useFileUpload` hook stabilized**: `upload` callback identity is now stable (empty deps); inputs flow via a ref synced in `useEffect`. Consumers passing inline `accept` arrays no longer trigger re-wiring of the dropzone on every parent render.
 - **Deprecated `getClientSignedUrl` removed** (no production callers; deprecated alias of `getPublicAvatarUrl`).
+### Security (2026-05-17, iter-6 Wave 2)
 
+- **`get_push_tokens_for_users` RPC hardened** (`20260518004403_harden_get_push_tokens_for_users.sql`). Function was `SECURITY DEFINER` with no role gate and granted EXECUTE to `anon` AND `authenticated`. Any caller could fetch (token, platform, user_id) by supplying UUIDs, enabling push-token enumeration and downstream push-spam via the Expo public send endpoint. Fix mirrors sibling `delete_stale_push_tokens`: adds `current_setting('role', true)` gate, REVOKEs anon + authenticated, keeps `service_role` only. Grants verified post-reset.
+- **5 prior P2/P3 findings closed naturally** (re-audited in Wave 2): `privacy:vercel_url_https_assumption`, `authz:logout_route:no_auth_check`, `audit:logout_route:no_audit_event`, `config:supabase_local_auth_dev_defaults`. Findings ledger archived from repo root to `docs/security/findings.md` (root visibility signaled AI slop to forks).
+
+### Fixed (2026-05-17, iter-6 Wave 3)
+
+- **`useRealtimeNotifications` post-token-refresh subscription loss.** The `postgres_changes` channel was set up on first mount and never re-subscribed on `TOKEN_REFRESHED` (Supabase rotates JWT every ~1h). The badge silently stopped delivering events for the rest of the session. Now subscribes to `onAuthStateChange`: re-creates channel on `TOKEN_REFRESHED`, tears down on `SIGNED_OUT`. Mirrors `useRealtimeChannel` and `useRealtimeProfile`.
+- **`usePublicAppSettings` Realtime skip authorization comment.** Public/unauthenticated routes cannot establish authenticated channels; `STABLE` cache tier (5 min) bounds drift. Added inline `// realtime: skipped` comment per `realtime-by-default` rule.
+- **`auth/confirm/route.ts` dead code.** Final `redirect("/error?reason=invalid-params")` was unreachable (every prior branch throws via `redirect()`). Inverted early-return guard.
+
+### Changed (2026-05-17, iter-6 Wave 1: fork-readiness)
+
+- **`docs/index.yml` filtered at fork time** (`scripts/create-project.sh`). Forks inherited a broken Master Map: index.yml referenced 13 Pareto-internal ADRs + 6 QA baseline images that `.templateignore` excluded from rsync. Script now runs a Python post-rsync step that drops `- path:` blocks whose paths match `.templateignore` rules. Smoke verified: 19 entries removed cleanly.
+- **`security-findings.md` archived** to `docs/security/findings.md`; `docs/security/` added to `.templateignore`. Per the new `polish-template` step 6.
+- **`.templateignore` defensive additions:** `.archive`, `trees`, `plan-status.yml` (all `.gitignore`d but lacked layered defense).
+- **`CLAUDE.md.template` enriched with parity-shipped rules.** Was 3.5 KB vs project CLAUDE.md 10.5 KB. Added commands (`dev:mobile`, `dev:all`, `sync-env:mobile`, `test:*`, `supabase:gen:types`), expanded Security Rules CRITICAL block (RLS parity, redirect validation, webhook signature), added Realtime by Default + Logging Strategy sections.
+- **`README.md` accuracy:** test count 399 -> 528+, RPC count 30 -> 31+, marketing routes claim corrected (single-page landing, not 5 inner routes), Admin Portal "planned" -> "shipped".
+- **`CONTEXT.md`:** removed Onboarding glossary entry (feature dropped in migration `20260507154906`).
+- **`docs/fork-guide.md`:** `pnpm supabase:reset` (was raw CLI); added `pnpm sync-env:mobile` step + `[remotes.production]` uncomment reminder.
+- **`docs/fork-checklist-brand.md`:** `PartoLogo` typo -> `ParetoLogo`.
+
+### Changed (2026-05-17, iter-6 Phase A: skill ecosystem)
+
+- **`~/.claude/skills/polish-template/SKILL.md` step 6 added: archive in-root debt files.** Before Phase A audit, glob root for `*-findings.md`, `*-audit.md`, `*-review.md`, `security-*.md` and archive to `docs/<topic>/` with `.templateignore` update + commit BEFORE reviewers run. Race-safe.
+- **`~/.claude/skills/full-review-loop/SKILL.md` ancestry + clean-tree gate prepended.** Verifies `git status --porcelain` empty and `git merge-base --is-ancestor <base> HEAD` before dispatching. Iter-3 PR #10 burned ~1h on stale branch; 30s gate prevents the class of waste.
+
+### Security (2026-05-17, iter-5 security hardening migration)
+
+- **`push_tokens` FORCE ROW LEVEL SECURITY** (`20260517163000_security_hardening_iter_5.sql`). `push_tokens` was the only user-data table without FORCE RLS applied. Now consistent with all other data tables. Closing the last gap in the template FORCE RLS coverage.
+- **8 FKs to `auth.users` changed from ON DELETE CASCADE / RESTRICT to ON DELETE SET NULL.** Affected columns: `analytics_events.user_id`, `audit_logs.user_id`, `notifications.created_by`, `notifications.updated_by`, `user_consents.created_by`, `user_files.created_by`, `user_files.deleted_by`, `user_files.updated_by`. SET NULL preserves the log/audit records when a user is deleted; CASCADE was silently deleting compliance-grade data.
+- **Auth email confirmations enabled** (`supabase/config.toml`): `[auth.email] enable_confirmations = true` (was false) and `max_frequency = "60s"` (was "1s"). Prevents email enumeration and OTP flooding. Prod-safe defaults for forks.
+- **Session security defaults configured** (`supabase/config.toml`): `[auth.sessions] timebox = "24h"`, `inactivity_timeout = "8h"`. Limits session lifetime and enforces re-auth after 8 hours of inactivity. Template ships with sensible security defaults instead of Supabase's unlimited defaults.
+
+### Added (2026-05-17, iter-5 code quality)
+
+- **`NotFoundView` shared component** (`apps/web/components/not-found-view.tsx`). Deduplicates the two `not-found.tsx` implementations (public `/` and authenticated `(app)/`). Both not-found pages now import from this single component, eliminating copy-paste drift risk.
+- **`dev-principles.md` standard** (`agent-os/standards/global/dev-principles.md`). Sister of `software-fundamentals.md`; codifies the KISS/YAGNI/DRY axis with explicit priority ordering (KISS > YAGNI > DRY), the measurable-cost anti-spam rule for reviewers, composition-over-inheritance, guard clauses, naming conventions, and the backend layer hierarchy. Referenced in CLAUDE.md Code quality section.
+
+### Removed (2026-05-17, iter-5 dead code)
+
+- **`apps/web/lib/schemas/legal-page.ts` deleted.** Dead code with 0 imports. The legal page schema was superseded by the hook-layer validation. No consumers; no replacement needed.
+
+### Changed (2026-05-17, iter-5 utility improvements)
+
+- **`formatCurrency` and `formatPrice`** now accept optional `locale` and `currency` parameters (defaults: `en-US` / `USD` unchanged). Forks targeting non-US markets can pass locale/currency without forking the utility.
+- **`sanitizeSearchQuery` JSDoc corrected.** Previous docstring said "strips" special characters; the function escapes them for SQL LIKE patterns. Clarified to avoid misuse.
+- **`proxy.ts` matcher comment trimmed.** Removed stale inline comments that referenced removed routes.
+
+### Security (2026-05-17, handleError allowlist hardening)
+
+- **`handleError` (`packages/db/src/errors.ts`) now allowlists user-facing messages.** Previous logic returned any `err.message` for plain `Error` instances on the trust convention "hooks throw via `toAppError` / `toAuthError`." `/full-review-loop` (Phase 3) flagged this as a structural info-disclosure vector: a future hook bypassing the mapping helpers would leak raw PostgrestError messages (column names, query hints, stack traces) to UI toasts. New behavior: `USER_FACING_MESSAGES` set derived from `ERROR_MESSAGES` + `AUTH_ERROR_MESSAGES` + `FALLBACK_MESSAGE`; any `Error.message` outside the set falls back to `FALLBACK_MESSAGE` with `reportError` telemetry. Current call sites unchanged (all pass through mapping helpers); defense-in-depth against template regressions. Companion comments added to `supabase/config.toml` `email_sent = 2` (SMTP cap warning) and `apps/web/components/account/profile-form.tsx` (toast vs. setSubmitError rationale).
+
+### Roadmap (2026-05-17, PKO security trifecta closed)
+
+- **PKO-216 + PKO-217 + PKO-218 all closed.** `docs/product/roadmap-ideas.md` Security hardening row moved from `backlog` to `shipped` (100% coverage). Linear tickets transitioned to Done in workspace PKO with resolution comments. Iter-3 polish pass verified the work landed.
+
+### Docs (2026-05-17, stale tech-debt cleanup)
+
+- **PKO-216 closed in scope: user_files already RPC-first.** Verification during the iter-3 polish pass confirmed `apps/web/lib/storage/file-actions.ts` mutates `user_files` exclusively through `create_user_file`, `confirm_user_file`, and `soft_delete_user_file` (migration `20260502030938_user_files_rpcs.sql`). No `supabase.from('user_files')` calls remain; the only `.from()` references in the storage layer are Supabase Storage API (`supabase.storage.from(bucket)`), which targets S3 buckets, not the `user_files` table, and therefore does not bypass RLS. Technical inventory already reflects the three RPCs. Removed the matching tech-debt item from `docs/product/app-snapshot.md`; Linear ticket close deferred to session-end batch.
+
+### Security (2026-05-17, auth brute-force baseline)
+
+- **Supabase Auth rate limits tightened** (`supabase/config.toml`, `[auth.rate_limit]`). `sign_in_sign_ups` and `token_verifications` lowered from the Supabase defaults of 30 / 5 min per IP to 10 / 5 min per IP (120/h). Legitimate users rarely need more than 2-3 attempts; 10 leaves room for typos while making credential stuffing and OTP grinding visibly slower. `token_refresh` left at 150 (not a brute-force vector; SDK chatter). Inline comments document the rationale so forks understand what they are loosening if they raise the values. Resolves the "Application-level rate limiting missing on auth endpoints" tech-debt item (PKO-217); no application middleware or CAPTCHA dependency required.
+
+### Fixed (2026-05-17, account form error humanization)
+
+- **`ProfileForm` raw SDK errors humanized** (`apps/web/components/account/profile-form.tsx`). Both the avatar update toast and the profile-save inline alert previously discarded the mapped error message from `useUpdateProfile` and rendered a hardcoded "Failed to update profile. Please try again." string. They now surface the message produced by the new `handleError()` mapper, so RLS denials, validation errors, and rate limits read like the auth form messages instead of a generic fallback. `EmailChangeForm` and `PasswordForm` (account dialogs) already routed through `handleAuthError`; this closes the parity gap flagged by the App Health tech-debt item.
+- **`handleError(err)` exported from `@pareto/db/errors`**. Unified mapper that covers `AuthError` (delegates to `toAuthError`), already-mapped `Error` instances (uses `err.message`, trusting hooks to throw via `toAppError`), and unknown values (`reportError` + `FALLBACK_MESSAGE`). Sibling to `handleAuthError`; use it in mutation catch blocks where both auth and PostgREST errors can surface.
+
+### Added (2026-05-16, Mobile Parity Week Phases 4-6)
+
+- **Mobile legal pages (Phase 4):** `apps/mobile/src/app/(app)/legal/[slug].tsx` — dynamic route rendering DB-driven legal content (terms, privacy) via `useLegalPages` canonical hook. `htmlparser2` + `domhandler` parse the server HTML into a React Native `ScrollView` tree (no WebView). Deep-link accessible from account screen. P1 tests (7): loading, error, content render, empty/unpublished fallback.
+- **Mobile admin dashboard (Phase 5):** `apps/mobile/src/app/(app)/admin/dashboard.tsx` — welcome placeholder mirroring web `/admin/dashboard`. Role gate enforced by `admin/_layout.tsx` (`useProfile` + redirect for non-admin/error). Stack.Screen registered for `dashboard` and `audit-logs`. Account screen updated with admin section links (Dashboard, Audit logs).
+- **Mobile admin audit logs (Phase 6, realtime):** `apps/mobile/src/app/(app)/admin/audit-logs.tsx` — cursor-paginated audit log viewer with Previous/Next navigation, parity with web `AdminAuditLogTable`. Consumes canonical `useAdminAuditLogs` from `@pareto/hooks` which subscribes to the `admin-audit-logs-updates` broadcast channel (`event: audit_log_created`, `staleTime: REALTIME`). Actor label fallback: full name → email → "System". P1 tests (8): loading, error, empty, list render, actor fallback, cursor advance/return, disabled states, canonical hook consumption (entity-hook-ssot contract).
+- **Mobile Parity Week — cumulative:** 14 suites / 78 tests (up from 12/69 pre-week). 8 PRs merged (#6-#13). Screens ported: auth flows, auth error, sign-up success, legal pages, admin dashboard, admin audit logs. All hooks consumed from `packages/hooks/` (entity-hook-ssot). Realtime applied to every mutable-data screen (audit logs) per `realtime-by-default` rule.
 ### Security (2026-05-16, realtime broadcast ACL hardening)
 
 - **`realtime.messages` RLS policy: `realtime_broadcast_private`** (migration `20260515225949`). Requires `private = true` on every message sent via `realtime.send()`. Prevents unauthenticated or cross-tenant listeners from subscribing to arbitrary broadcast channels. All 4 broadcast trigger functions (`broadcast_profile_change`, `broadcast_admin_users_change`, `broadcast_audit_log_insert`, `broadcast_legal_pages_change`) already passed `private: true`; this policy enforces it as a transport-level constraint.

@@ -301,3 +301,406 @@ docs:
 Status: **converged + diminishing returns confirmed**. Iter 2 produced 4 commits (1 drift fix + 2 archives + 1 companion). No Tier 1 candidates remain. Tier 2 surface for next iter is empty.
 
 Recommend: **close polish-template loop**. Trigger iter 3 manually only when new surface emerges (mobile-week introduces dead weight, a rule grows past 200, or new closed-iteration evidence accumulates).
+
+---
+
+## Iteration 3
+
+last_run: 2026-05-16
+worktree: trees/polish-template-iter-3
+branch: feat/polish-template-iter-3
+operator: /polish-template (skill, third run) + /decide-for-me (user delegated decisions)
+duration_minutes: ~10
+status: closed (converged, plateau confirmed)
+
+### Trigger for this iter
+
+User manual invocation. Surface introduced since iter 2 (2026-05-14):
+- 3 mobile PRs merged (auth-error screen, sign-up-success screen, logout confirmation dialog)
+- 1 security hardening PR + DAC sync
+- 1 mobile dev infra fix (test pipeline pin)
+
+### Pre-flight auto-health
+
+- Worktree state: clean. `cross-platform-parity` and `wave3-push` worktrees present but outside polish-template scope (not `polish-template-iter-*` pattern).
+- Iter 2 outcomes (drift fix + 2 archives + companion .sh): all merged to dev cleanly. No drift detected this iter.
+
+### Phase A audit findings
+
+3 parallel agents (template-readiness, dead-weight, context-optimize) returned:
+
+**False positives caught and rejected:**
+- "Em-dashes in CLAUDE.md lines 73, 85": FALSE POSITIVE. Lines contain `--filter`, `--noEmit`, `--squash` CLI flags, not prose em-dashes. Grep `\-\-\|—` confirmed zero prose em-dashes.
+- "No middleware.ts in apps/web/": FALSE POSITIVE. Project uses custom `lib/supabase/proxy.ts` pattern per ADR (auth middleware). Documented in CLAUDE.md "Session (proxy.ts)" section.
+- "Archive docs/qa/baselines/": FALSE POSITIVE. Iter 2 already evaluated; baselines/ subfolder functions as its own archive section, phase-5/phase-6 closure files cited from `docs/product/app-snapshot.md`, others are evidence records for immutable ADRs 0078/0079/0081.
+
+**Real findings (all classified as Tier 2/3):**
+- T2-A: 3 QA suggestion rules overlap on trigger (`suggest-web-qa`, `suggest-qa-tests`, `suggest-smoke-test`)
+- T2-B: `docs/architecture/mobile/native-auth-flow.md` (60 lines) does not mention 3 new mobile auth screens
+- T3-A: web CI workflow still missing (same WARN as iter 1/2)
+
+### Tier 1 applied (auto, gated)
+
+**0 items.** Second consecutive iter with empty Tier 1 surface. Polish work has plateaued.
+
+### Tier 2/3 decided via /decide-for-me (standard mode)
+
+All 3 items DEFERRED with citations:
+
+- T2-A → DEFER. Citation: KISS > YAGNI > DRY (CLAUDE.md). Each rule covers distinct lifecycle moment; fusion couples them. "If it ain't broke."
+- T2-B → DEFER to `/update-docs` separate session. Citation: project CLAUDE.md "DAC Sync post-feature". This is docs work, not polish-template scope.
+- T3-A → DEFER (3rd consecutive iter). Citation: iter 1+2 progress.md same reasoning. Mobile parity work still active.
+
+### Learnings (iter 3 captures)
+
+- type: plateau_confirmed
+  description: "Second consecutive iter with 0 Tier 1 items. Audit increasingly returns false positives (em-dashes, middleware, baselines) because the template has already been polished. The signal-to-noise ratio of automated audit is degrading as the template matures."
+  proposal: "Polish-template skill could benefit from a 'maturity gate': if last 2 iters have 0 Tier 1 commits AND template-readiness score unchanged, skip Phase A entirely and ask the user to name a specific concern. Avoid wasting an audit cycle on a converged template."
+
+- type: false_positive_resilience
+  description: "Audit agents flagged 3 confident-sounding false positives that contradicted documented project decisions (proxy.ts ADR, baselines archive evaluation in iter 2). Manual verification with Glob + Read prevented bad fixes."
+  proposal: "Phase A audit results should always cross-check against existing `docs/decisions/` ADRs and prior `progress.md` entries before classifying as Tier 1. Add this step to the playbook."
+
+- type: convergence_signal
+  description: "When /decide-for-me classifies 100% of detected decisions as DEFER, polish-template has reached terminal convergence for this surface area. Next iter should only trigger from genuinely new surface (new tech stack addition, new domain entity, new closed phase)."
+  proposal: "Add to references/auto-improve.md: 'terminal convergence' heuristic = 2 iters with 0 Tier 1 + 100% defer rate on Tier 2/3."
+
+### Final-step iteration reflection
+
+Status: **terminal convergence reached**. Iter 3 produced 0 commits (audit deliverable will be this progress.md update only, committed as `chore(template-polish): iter 3 audit (converged, 0 changes)`). Both /polish-template and /decide-for-me confirm no actionable surface remains.
+
+Recommend: **freeze polish-template loop**. Do not run iter 4 until a concrete new surface emerges:
+- New tech stack addition (e.g., a billing layer, a new ORM, a new auth provider)
+- A rule grows past 200 lines
+- A new architecture phase closes (architecture overhaul Phase 7+, mobile-parity-week closure)
+- User explicitly identifies a specific polish concern that bypasses audit
+
+### History
+
+- iter_3 (closed 2026-05-16): 1 commit total (audit-only progress.md update).
+  - 0 Tier 1 (empty surface for 2nd consecutive iter)
+  - 0 Tier 2 (3 candidates, all deferred via /decide-for-me with citations)
+  - 0 Tier 3 (1 candidate deferred for 3rd time, same reasoning)
+  - 3 false positives caught and rejected (em-dashes, middleware.ts, baselines archive)
+  - 0 mobile impact
+  - 0 security boundary changes
+  - 0 capability changes
+
+---
+
+## Iteration 4
+
+last_run: 2026-05-17
+worktree: trees/polish-template-iter-4
+branch: feat/polish-template-iter-4
+operator: /polish-template /loop (skill, fourth run)
+duration_minutes: ~15
+status: closed (converged, minimal surface)
+
+### Trigger
+
+User explicit `/polish-template /loop` invocation. Post-PR-#10 new surface:
+- `template-polish-discipline.md` standard added in PR #10 but index entry missing
+- Rule removals since iter-3 (`full-review-before-merge` removed, cursor mirror cleaned up)
+- Docs sync commits (`template-capabilities`, `app-snapshot` updates)
+
+### Pre-flight auto-health
+
+- Stale worktree: `trees/polish-template-iter-3` (merged in PR #10, 0 days old, not auto-removed per 7-day policy)
+- Iter-3 work fully merged to dev at commit `96d6732`
+- Iter-4 worktree created correctly from dev HEAD
+
+### Phase A audit findings
+
+**False positives (rejected):**
+- session-start gitStatus showed `template-polish-discipline.md` as untracked: FALSE POSITIVE. File was committed in PR #10 (`96d6732`); gitStatus captured before PR merge updated local dev.
+
+**Real findings:**
+- T1: `agent-os/standards/index.yml` missing `template-polish-discipline` entry (orphan standard)
+- Rules: 28 files / 1274 lines; largest = design-system-enforcement.md 167 lines. No growth vs iter-3.
+- QA docs: 3 files (ledger + 2 May-8 results). No archiving warranted (<30 days old).
+- ADRs: 0090 most recent, all <127 lines. No freshness triggers.
+- Dead weight: none. No stale refs to removed `full-review-before-merge` rule.
+
+### Tier 1 applied (auto, gated)
+
+- change: "index template-polish-discipline in agent-os/standards/index.yml"
+  files_modified: 1
+  commit: 4c6e71b
+  gate: cac/behavior/burden/kiss = pass
+
+### Tier 2/3
+
+None detected. T3-A (web CI workflow) still deferred (same as iter-1/2/3).
+
+### Learnings (iter 4 captures)
+
+- type: gitStatus_timing_artifact
+  description: "Session-start gitStatus snapshot was captured when local dev was at b4bd7df (before PR #10 merge). By the time commands ran, dev had advanced to 96d6732 (PR #10 squash merge). The untracked file `template-polish-discipline.md` appeared in gitStatus but was already committed. Verification via git show HEAD:{path} immediately revealed the false positive."
+  proposal: "Phase A audit should cross-check untracked/modified files against `git show HEAD:{path}` before classifying as orphan/missing. A file that appears untracked in gitStatus but exists in HEAD is a timing artifact, not dead weight."
+
+### Final-step iteration reflection
+
+Status: **converged**. 1 Tier 1 commit (index gap). All dimensions unchanged. Terminal convergence maintained.
+
+Next iter triggers: new tech stack addition, rule grows past 200 lines, deepen-storage merges, PKO-278/279 promotes to closed phase.
+
+### History
+
+- iter_4 (closed 2026-05-17): 3 commits (1 Tier 1 index fix + ledger + progress log).
+
+---
+
+## Iteration 5
+
+last_run: 2026-05-17
+worktree: trees/polish-template-iter-5
+branch: feat/polish-template-iter-5
+operator: /polish-template /loop (skill, fifth run)
+duration_minutes: ~20
+status: closed (1 Tier 1 commit, converged)
+
+### Trigger
+
+User explicit `/polish-template /loop`. State since iter-4 (9a742f5, same day):
+- `deepen-storage`: 28 commits in-flight, NOT merged. Per skill policy: "active feature in flight = polish after it lands."
+- Dev HEAD unchanged since iter-4.
+
+### Pre-flight auto-health
+
+- No stale `polish-template-*` worktrees.
+- Worktree nesting bug on first creation attempt (relative path inside deepen-storage cwd); fixed with absolute path.
+
+### Phase A audit findings
+
+**False positives (rejected):**
+- `apps/mobile/jest.config.js.TODO.md`: referenced as "known blocker" in iter-2/3 notes; `git log --all` confirms file NEVER existed. Hallucinated reference in progress notes — no action.
+
+**Real findings (Tier 1):**
+- T1: `supabase/auth-hooks.md` + `global/entity-hook-ssot.md` absent from `agent-os/standards/index.yml`
+
+**No Tier 2/3:** Rules 1274 lines (unchanged), 0 archivable QA docs, 0 ADR freshness triggers, T3-A web CI deferred (4th iter).
+
+### Tier 1 applied (auto, gated)
+
+- change: "index auth-hooks + entity-hook-ssot in agent-os/standards/index.yml"
+  files_modified: 1
+  commit: 226e8a1
+  gate: cac/behavior/burden/kiss = pass
+  note: "entity-hook-ssot is explicitly cited in CLAUDE.md under Entity hook SSoT; was completely invisible in the standards navigation."
+
+### Learnings (iter 5)
+
+- type: recurring_orphan_standard_pattern
+  description: "Three iters in a row have found orphan standards (iter-4: template-polish-discipline; iter-5: auth-hooks + entity-hook-ssot). All created in focused PRs without updating index.yml."
+  proposal: "Standard creation convention: index.yml entry is part of the standard's definition. Add to playbook: when creating any agent-os/standards/*.md, add index.yml entry in the SAME commit."
+
+- type: worktree_nesting_gotcha
+  description: "git worktree add with relative path resolves from CWD. Inside another worktree = nested incorrectly."
+  proposal: "Pre-flight step 2: always use absolute path in git worktree add. Template: `git -C {repo_root} worktree add {repo_root}/trees/{name} -b feat/{name} dev`."
+
+- type: hallucinated_file_in_progress_notes
+  description: "jest.config.js.TODO.md cited as deferred in iter-2 + iter-3 notes; git log shows it never existed. Progress notes that cite specific files as deferred should anchor with the creation commit hash."
+  proposal: "Deferred items in progress.md should include `origin_commit:` field for file-backed claims."
+
+### Final-step iteration reflection
+
+Status: **converged**. 1 Tier 1 commit. Third iter confirming index-orphan is the primary recurring polish surface. All other dimensions stable.
+
+Next iter triggers:
+- `deepen-storage` merges to dev (28-commit surface, primary trigger)
+- New standard created without index entry
+- Rule grows past 200 lines
+
+### History
+
+- iter_5 (closed 2026-05-17): 2 commits (1 Tier 1 + tracking docs).
+
+---
+
+## Iteration 6
+
+last_run: 2026-05-17
+worktree: trees/polish-template-iter-5 (appended; audit-only, no new surface)
+branch: feat/polish-template-iter-5
+operator: /polish-template /loop (sixth run, same-session continuation)
+duration_minutes: ~5
+status: closed (terminal convergence, audit-only)
+
+### Trigger
+
+User explicit `/polish-template /loop` (same session as iter-5 close). State since iter-5:
+- PR #17 (iter-5) open and mergeable.
+- `deepen-storage`: 29 commits in-flight, NOT merged. Primary next trigger.
+- No new commits on dev since iter-5.
+
+### Phase A audit findings
+
+**Rules:** 1274 lines / 28 files. No rule exceeds 200 lines. No growth.
+**QA docs:** 3 files (2 May-8 results + ledger). None archivable (<30 days).
+**ADRs:** 0090 most recent. No freshness triggers.
+**Standards orphans:** auth-hooks + entity-hook-ssot already fixed in PR #17.
+**Dead weight:** none.
+**New surface:** NONE. iter-5 was same day; everything stable.
+
+### Tier 1 applied
+
+None. Zero actionable surface on dev that PR #17 does not already cover.
+
+### Final-step iteration reflection
+
+Status: **terminal convergence**. Third `/polish-template` audit-only run in a row after iter-5 closed same-session. PR #17 is the only pending action (human merge).
+
+Next iter triggers:
+- `deepen-storage` merges to dev (29-commit surface, primary trigger)
+- New standard created without index entry (same recurring pattern)
+- Rule grows past 200 lines
+
+### History
+
+- iter_6 (closed 2026-05-17): 0 code commits (audit-only, appended to PR #17 progress.md).
+- iter_7 (closed 2026-05-17): 1 code commit (index dev-principles orphan standard).
+
+---
+
+## Iteration 7
+
+last_run: 2026-05-17
+branch: feat/full-review-loop-iter-5 (inline, no separate worktree; single-file trivial fix)
+operator: /polish-template /loop (seventh run)
+duration_minutes: ~5
+status: closed (1 Tier 1 commit)
+
+### Trigger
+
+User explicit `/polish-template /loop`. State since iter-6:
+- 4 commits on `feat/full-review-loop-iter-5` (security hardening, code/frontend review fixes, dev-principles.md added)
+- `deepen-storage`: still in-flight, NOT merged (primary next trigger)
+
+### Phase A audit findings
+
+**Real findings (Tier 1):**
+- T1: `global/dev-principles.md` created in commit `b845331` but absent from `agent-os/standards/index.yml`. Grep confirmed "dev-principles" returns nothing in index. Same recurring orphan-standard pattern (iters 4, 5, 6).
+
+**False positives:** none detected this iter.
+
+**All other dimensions unchanged:**
+- Rules: 1274 lines / 28 files. No rule exceeds 200 lines.
+- QA docs: 3 files (2 May-8 results + ledger). None archivable (<30 days old).
+- ADRs: 0090 most recent. No freshness triggers.
+- Standards orphans: 0 remaining after fix (python3 yaml comparison verified).
+
+### Tier 1 applied (auto, gated)
+
+- change: "index dev-principles in agent-os/standards/index.yml"
+  files_modified: 1
+  commit: 087124b
+  gate:
+    cac: pass | "standard cited in CLAUDE.md but invisible in standards navigation; indexing makes it discoverable"
+    behavior: pass | "index-only change, no runtime impact"
+    burden: pass | "file was created in this PR without its index entry; concrete gap not cosmetic"
+    kiss: pass | "2 lines added to fix the orphan"
+  worktree: skipped | "single-file trivial fix, fix must land in same PR as the file it indexes"
+
+### Final-step iteration reflection
+
+Status: **converged**. Same recurring pattern: orphan standard from PR that forgot index entry. 4 iters in a row with only this class of finding (4: template-polish-discipline, 5: auth-hooks + entity-hook-ssot, 6: audit-only, 7: dev-principles).
+
+Primary next trigger: `deepen-storage` merges to dev (primary surface). Secondary: any new standard created without index entry.
+
+---
+
+## iter 3 (manual deep-work pass) — 2026-05-17
+
+last_run: 2026-05-17
+worktree: trees/polish-template-iter-3
+branch: feat/polish-template-iter-3
+operator: manual continuation from handoff prompt (different scope than /polish-template audit run of 2026-05-16)
+status: Phase 1 closed (3/3 sub-phases), Phase 2 deferred to `trees/deepen-storage`, Phase 3 next
+
+### Scope clarification
+
+This iter is the **manual deep-work pass** described in plan
+`~/.claude/plans/improve-codebase-architecture-o-no-memoized-glade.md`. Different
+from the `/polish-template` automated audit closed on 2026-05-16 ("terminal
+convergence reached"). That run scanned `.claude/` and template-readiness surface;
+this run targets the should-fix tech debt called out in the Quality Ledger.
+
+### Phase 1 outcomes
+
+- **1A (auth forms humanized) — closed.** `useAuthForm` hook (`apps/web/lib/auth/use-auth-form.ts`)
+  centralizes `handleAuthError` from `@pareto/db/errors` for all 5 auth forms
+  (login, sign-up, forgot-password, update-password, magic-link). ProfileForm uses
+  `handleError`, `change-email-dialog` and `change-password-dialog` already use
+  `handleAuthError`. Commit `7c051b9` (ProfileForm migration).
+- **1B (RPC-first for user_files) — already shipped in Wave 2A.** Ledger entry
+  ("user_files RPC bypass, PKO-216") was stale. ADR-0077 confirms the 3 SECURITY
+  DEFINER RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`)
+  already exist; `apps/web/lib/storage/file-actions.ts` delegates to them.
+  Remaining `.from(bucket)` calls in that file are Storage API (binary side),
+  not table access. Roadmap-ideas PKO-216 entry needs a status update to
+  reflect this.
+- **1C (auth rate limiting, Opción A) — closed.** Commit `30b67e4` tightened
+  `supabase/config.toml` `[auth.rate_limit]` block (`sign_in_sign_ups` 30 -> 10,
+  OTP/magic-link verifications lowered, `email_sent` reduced). No middleware,
+  zero new code, code-as-context bar preserved.
+
+### Smoke checkpoint
+
+`pnpm test:critical` -> 36/36 green (6 suites, 2 of 2 cached via Turbo, 112ms).
+Web auth + mobile auth flows verified.
+
+### Ledger updates
+
+- Security dim: yellow -> green (Phase 1 closed, no open security work in core
+  template scope; PKO-216/PKO-217 stale and can be closed in Linear sync).
+- Code dim: still yellow (Phase 3 review since `7e29ba8` pending).
+- Architecture dim: still yellow (Phase 2 in-flight in `trees/deepen-storage`,
+  intentionally not touched per handoff).
+- Docs dim: green.
+- Tests dim: still yellow (no E2E framework, PKO-15).
+
+### Learnings
+
+- type: stale_ledger_premise
+  description: "Quality Ledger and roadmap-ideas.md both referenced `user_files` RPC bypass as Phase 1B should-fix work, but the refactor had already shipped in Wave 2A (ADR-0077). The handoff prompt inherited the stale premise, and the planning skill that built the iter-3 plan extrapolated phases without re-validating against the current state."
+  proposal: "Before generating a polish plan from the Quality Ledger, run a quick verification pass: for each `pending item`, grep the codebase for the symptom (here, `.from('user_files')`). If symptom is absent, mark the ledger entry as already-closed-elsewhere and skip the phase. Add this as a Phase 0 step in `/polish-template` and any planner that consumes the ledger."
+
+- type: phase_already_closed_before_iter
+  description: "Phase 1B premise was false BEFORE this iter began. Tier 0 verification (sub-paso 1B.0 caller analysis) caught it immediately. The plan said `requires diseño + revisión humana antes de migration` but the actual answer was `no work needed`."
+  proposal: "Sub-paso X.0 verification (caller analysis, grep, foundation check) should be MANDATORY for every Phase that proposes a migration or RPC refactor. The plan already had this as a sub-step; the lesson is that it must run BEFORE planning effort, not as the first task of execution."
+
+### Phase 3 outcomes (closed 2026-05-17)
+
+- **Setup:** scope detected as 31 files diff `7e29ba8..HEAD`; filtered to ~16 code files (web profile-form 7-line wiring + mobile screens from Mobile Parity Week + 2 packages/ files + config.toml). 4 reviewers dispatched in parallel: code-reviewer (opus), security-reviewer (opus), mobile-reviewer (opus), performance-reviewer (opus). Skipped frontend/db/design (no migrations, no new design, web change trivial; mobile-reviewer covers RN UI+a11y+perf).
+- **Pass 1 findings (convergent across reviewers):**
+  - F1 `account.tsx`: `cachePolicy="memory-disk"` -> `"none"` (perf regression)
+  - F2 `sign-up.tsx`: module-scope `createClient()` (auth init race + test coupling)
+  - F3 `admin/_layout.tsx`: `isError` removed from render guard + `hasRedirected` ref fragility
+  - F4 `profile-form.tsx`: allowlist gap on avatar Storage errors (1 reviewer only)
+  - F5 `use-realtime-channel.ts`: silent-failure dev guard removed without comment (nit)
+  - F6 `config.toml`: `email_sent=2` footgun (nit, already commented)
+- **Critical insight (process):** F1+F2+F3 were NOT regressions in iter-3 work. The iter-3 branch was forked from `b06c6b3` (2 weeks ago, before Mobile Parity Week) and never integrated PR #11-#14. Diff `7e29ba8..HEAD` showed the deltas in REVERSE direction: dev had the FIXED state; iter-3 had the OLD state. Reviewers correctly flagged the "older" pattern as bad, but the right action was `git merge dev` (sync to current dev), NOT editing the files.
+- **Action taken:** merged `dev` into `feat/polish-template-iter-3` (merge commit `810abc1`). Only conflict was `CHANGELOG.md` (resolved by keeping both iter-3 polish entries above Mobile Parity Week entry, chronological order preserved). F1/F2/F3 auto-resolved by inheriting dev's PR #14 state.
+- **F4 disposition:** ruled non-actionable. `handleError` works as designed per Phase 1A: `updateProfile.mutateAsync` (canonical hook) throws mapped errors via `toAppError`/`toAuthError`, both of which produce messages in the `USER_FACING_MESSAGES` allowlist. Avatar Storage upload happens INSIDE `AvatarUploader` (binary path) BEFORE `handleAvatarChange` runs, so the catch block only sees DB-persist errors. Burden-of-proof: no signal of real failure mode.
+- **F5/F6 disposition:** deferred (nice-to-have; do not block Phase 4).
+- **Smoke checkpoint:** `pnpm test:critical` -> 36/36 green (6 suites, ~4s).
+- **Code dim:** yellow -> green in ledger.
+
+### Learnings (Phase 3 capture, real signal only)
+
+- type: stale_branch_review_artifact
+  description: "Phase 3 review surfaced 3 high-confidence should-fix findings that all converged on a single root cause: iter-3 worktree was forked from `b06c6b3` (before Mobile Parity Week, PR #11-#14) and never merged dev forward. The diff `git diff 7e29ba8..HEAD` shows reverse-direction changes (dev's improvements appear as iter-3 'regressions'). Without ancestor verification (`git merge-base --is-ancestor`), reviewers cannot tell whether they are looking at degradation or stale-branch artifacts. Cost: ~1 hour of reviewer time + 4 token-heavy parallel dispatches that produced 75% non-actionable findings."
+  proposal: "Add a Pre-loop Setup step to `/full-review-loop` SKILL.md: BEFORE dispatching reviewers, verify `git merge-base --is-ancestor <baseline> HEAD`. If false, surface: 'Baseline X is NOT an ancestor of HEAD. Your branch may be behind dev. Recommend `git merge dev` first, then re-run review.' Single command, single output, prevents the entire failure mode. Sister rule could also fire in `~/.claude/rules/worktree-by-default.md` (mid-flight worktree freshness check)."
+
+- type: phase_handoff_invisible_drift
+  description: "The handoff prompt explicitly listed 'Phase 3 scope: diff desde commit 7e29ba8' as a closed decision, but did NOT verify whether 7e29ba8 was an ancestor of HEAD. The premise of using `--since 7e29ba8` only holds when iter-3 was branched from a point that includes 7e29ba8. The handoff format treats baseline commits as data, not as invariants to verify."
+  proposal: "Extend `/handoff` SKILL to include a 'verify-baseline' step in the cold-start kit: when the handoff names a baseline commit, the receiving thread runs `git merge-base --is-ancestor <commit> HEAD` as the FIRST action and surfaces the result. Hands off truth, not assumptions."
+
+### Next
+
+- Phase 4 (cosmetic cleanup: `/deslop` + `/simplify`): likely no-op given Phase 3
+  was clean (no real findings from iter-3 work itself). Run only if smoke surfaces
+  something or user requests.
+- Phase 5 (docs sync via `/update-docs`): after Phase 4.
+- Phase 6 (`/template-readiness` + PR feat -> dev).

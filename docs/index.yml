@@ -405,6 +405,11 @@ files:
     priority: medium
     status: active
     tech: [nextjs, design]
+  - path: decisions/0091-fork-time-index-yml-filtering.md
+    context: "Load when editing scripts/create-project.sh, .templateignore, docs/index.yml, or designing how Pareto-internal artifacts are excluded from forks. ADR 0091: Python post-rsync step filters docs/index.yml entries whose paths match .templateignore, preventing broken Master Map pointers in every fork."
+    priority: medium
+    status: active
+    tech: [domain]
   - path: decisions/0073-progressive-depth-loop-skills.md
     context: "Load when building, reviewing, or modifying any loop/orchestrator skill. ADR 0073: Progressive depth as default. Cheap triage first, escalate on findings, --thorough for full depth."
     priority: medium

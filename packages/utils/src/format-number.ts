@@ -1,24 +1,35 @@
-const numberFormatter = new Intl.NumberFormat("en-US");
+const DEFAULT_LOCALE = "en-US";
+const DEFAULT_CURRENCY = "USD";
 
-const currencyFormatter = new Intl.NumberFormat("en-US", {
+const numberFormatter = new Intl.NumberFormat(DEFAULT_LOCALE);
+
+const defaultCurrencyFormatter = new Intl.NumberFormat(DEFAULT_LOCALE, {
   style: "currency",
-  currency: "USD",
+  currency: DEFAULT_CURRENCY,
 });
+
+function getCurrencyFormatter(locale?: string, currency?: string): Intl.NumberFormat {
+  if (!locale && !currency) return defaultCurrencyFormatter;
+  return new Intl.NumberFormat(locale ?? DEFAULT_LOCALE, {
+    style: "currency",
+    currency: currency ?? DEFAULT_CURRENCY,
+  });
+}
 
 /** Format a number with comma thousands separator (e.g. 1,234). */
 export function formatNumber(value: number): string {
   return numberFormatter.format(value);
 }
 
-/** Format a number as USD currency (e.g. $1,234.56). */
-export function formatCurrency(value: number): string {
-  return currencyFormatter.format(value);
+/** Format a number as currency. Defaults to USD/en-US; pass locale and currency to override. */
+export function formatCurrency(value: number, locale?: string, currency?: string): string {
+  return getCurrencyFormatter(locale, currency).format(value);
 }
 
-/** Format as USD currency, showing "Free" for $0. */
-export function formatPrice(value: number): string {
+/** Format as currency, showing "Free" for $0. Defaults to USD/en-US; pass locale and currency to override. */
+export function formatPrice(value: number, locale?: string, currency?: string): string {
   if (value === 0) return "Free";
-  return currencyFormatter.format(value);
+  return getCurrencyFormatter(locale, currency).format(value);
 }
 
 const FILE_SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
