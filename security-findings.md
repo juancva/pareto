@@ -1,7 +1,36 @@
 # Security Findings
 
-Last reviewed: 2026-05-17 | Reviewer: security-reviewer (opus) | Branch: dev | Baseline: main
-Last updated: 2026-05-17 (iter-7 follow-up: 6 of 8 findings resolved, 2 deferred with refs)
+Last reviewed: 2026-05-18 | Reviewers: security-reviewer + edge-cases-reviewer + db-reviewer (all opus, parallel) | Branch: dev (ca8ff54) | Baseline: main
+Last updated: 2026-05-18 (iter-8 depth re-audit: 0 P0/P1; 1 should-fix new (EC-1 broadcast listener missing private:true); 5 P3/Nit hardening items)
+
+## Iter-8 results (depth re-audit, ADR-0092 in scope)
+
+Iter-7 baseline (8 closed findings) all remain resolved. No re-flags of decided items. New findings below are NOT regressions; they surfaced from depth-first sweeps of high-blast-radius surfaces that iter-7 covered breadth-first.
+
+| ID | Severity | Domain | File:Line | Description | Status | Fixed In |
+|----|----------|--------|-----------|-------------|--------|----------|
+| realtime:app-settings-listener:missing_private_true | Should-fix | Realtime | apps/web/components/realtime/app-settings-listener.tsx:29 | Listener subscribes to `app-settings-updates` without `{ config: { private: true } }`. Server broadcasts (after May 15 hardening, migration `20260515225949_realtime_admin_topics_acl.sql`) use `private=true` gated by RLS on `realtime.messages` (admin-scoped). Result: `router.refresh()` never fires for admins across tabs; sidebar/navbar/title silently stop reflecting app_name edits. Non-admins still see updates via `revalidateTag` on next navigation (no change in their experience). | Fixed | 26bee2e |
+| privacy:use-profile:pii_to_browser_console | Nit | Privacy | packages/hooks/src/use-profile.ts:94 | `console.error("...", { data })` dumps full profile (email, names, org) when RPC shape is malformed. Will leak to session-replay tools (LogRocket/FullStory/Sentry Replay) when wired. Logs only `Object.keys(data ?? {})` now. | Fixed | cfe8a83 |
+| rls:storage_objects:avatars_policies_missing_to_authenticated | P3 hardening | RLS | supabase/migrations/20260510214510_admin_update_user_profile_and_avatar_storage_rls.sql:153-195 | 3 avatar policies default to PUBLIC instead of `TO authenticated` like all sibling `files_*` policies. Not exploitable today (predicates fail closed for anon); copy-paste drift risk for forks adding new buckets. Fix: re-issue policies with `TO authenticated` clause (separate migration; deferred to next batch). | Open |
+| rpc:log_audit_event:no_internal_role_gate | P3 hardening | Function security | supabase/migrations/20260505135208_squashed_baseline.sql:1721-1734 (+ log_email, log_integration_event) | 3 of 7 log RPCs lack the internal `current_setting('role') NOT IN (...)` defense-in-depth gate that the other 4 carry. If a future GRANT-EXECUTE-to-authenticated slips in (the `protect_profile_fields` regression class), audit-log poisoning becomes possible. Fix: 8-line role-check prepend per function (deferred to next batch). | Open |
+| rls:user_files:select_admin_visibility_gap | P3 hardening | RLS | supabase/migrations/20260505135208_squashed_baseline.sql:user_files policies | No admin SELECT policy. Not vulnerable today (no admin UI). Flagged proactively so the next phase (admin file management) ships RLS + UI in the SAME migration, avoiding the silent-zero-rows trap. | Deferred (no UI yet) |
+| config:storage:avatars_omission_undocumented | Nit | Documentation | supabase/functions/_shared/storage-constants.ts:15 | `ALLOWED_UPLOAD_BUCKETS` deliberately omits `avatars` (handled by `packages/storage/src/avatar.ts` direct path). Without a header comment, a fork copying the EF pattern will create an inconsistent ACL surface. Fix: 1-line comment (deferred to next batch). | Open |
+| reportError:throwing_reporter_bubbles | Nit | Observability | packages/db/src/errors.ts:23-25 | Default `_reporter` is console (cannot throw). Once a fork wires PostHog/Sentry, init-failures throw into the call site and convert the auth-error message into a meta-error. Wrapped `_reporter` call in try/catch (observability best-effort). | Fixed | 755d34c |
+| mobile:errorReporter:swap_point_unwired | Nit | Mobile observability | apps/mobile/src/app/_layout.tsx | iter-7 shipped `setErrorReporter(fn)` swap point with CHANGELOG promise "once mobile wires its reporter". Wiring never happened. Wired `setErrorReporter(reportError)` at module level so `@pareto/db` errors reach the mobile observability shim. | Fixed | 369337e |
+
+## Pre-existing discovered (NOT introduced by iter-8)
+
+| ID | File:Line | Description | Status |
+|----|-----------|-------------|--------|
+| mobile:auth-gate:segments_tuple_oauth_callback_skip_broken | apps/mobile/src/app/_layout.tsx:57 (was line 48 pre-iter-8) | `isCallback = segments[1] === "callback"` against `segments: [string]` (length 1 tuple). `segments[1]` is always `undefined`, so `isCallback` is always `false`. The "Skip redirect during OAuth callback to avoid racing with code exchange" guard is a no-op: OAuth callback races with redirect. TS error TS2493 visible on `pnpm turbo typecheck @pareto/mobile`. Existed pre-iter-8 on `ca8ff54`. Fix needs deliberate change (likely `segments.length > 1 && segments[1] === "callback"`) and OAuth flow re-test. Not blocking iter-8 release; flag for next mobile session. | Pre-existing (open) |
+
+## Iter-8 reports (in trees/security-iter-8/reports/)
+
+- `reports/security-iter-8.md` security-reviewer: P0=0, P1=0, P2=0, P3=4, Nit=1
+- `reports/edge-cases-iter-8.md` edge-cases-reviewer: critical=0, should-fix=1, nit=3, pre-existing=1
+- `reports/db-iter-8.md` db-reviewer: 0 critical, 0 should-fix, 3 nit (no new migrations beyond iter-7)
+
+## Iter-7 follow-up (preserved for history)
 
 Scope: 108 security-sensitive files changed dev vs main (auth, storage refactor, edge functions, RLS migrations, mobile auth). Pre-merge release audit for forkable template; defaults here propagate to every fork.
 
@@ -41,8 +70,17 @@ Unchanged from prior version. Summary: iter-5 + iter-6 hardening shipped clean, 
 
 ## Verdict
 
-**Approve.**
+**Iter-7:** Approve (closed 8 findings).
 
-Final tally after iter-7 follow-up: P0=0, P1=0, P2=0 open (2 deferred with ADR-0092 resolution), P3=0 open (5 fixed, 1 deferred with DEBT-014).
+**Iter-8:** Approve with Suggestions. ADR-0092 holds (FORCE asymmetry, public avatars bucket, DEBT-014 mobile avatar EF bypass all confirmed). One functional bug (EC-1 broadcast listener) worth a 1-line fix before next squash to main; 5 P3/Nit hardening items are template-quality polish, not release blockers.
 
-No findings blocking dev -> main release merge.
+Final tally (after this PR):
+- P0=0, P1=0 (no release blockers)
+- Should-fix=0 open (EC-1 Fixed in 26bee2e)
+- P3 hardening=3 open (avatar `TO authenticated`, log RPC role gates, ALLOWED_UPLOAD_BUCKETS comment): deferred to a separate batch; all are defense-in-depth, none exploitable today
+- P3=1 deferred (user_files admin SELECT, ships when admin UI lands)
+- Nit=0 open (3 of 3 Fixed: privacy + reportError isolation + mobile reporter wiring)
+
+Pre-existing: 1 discovered bug in mobile OAuth callback skip-guard (segments tuple). Documented in table above; needs separate session.
+
+No findings re-flag closed iter-7 items. ADR-0092 stands.

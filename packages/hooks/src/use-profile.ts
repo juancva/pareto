@@ -91,7 +91,12 @@ function useProfile() {
       if (error) throw toAppError(error);
       if (!data) return null;
       if (!isProfileRaw(data)) {
-        console.error("[pareto/hooks] Unexpected profile shape from get_my_profile RPC", { data });
+        // Log only the shape (keys), never values: data includes email, names, org id (PII).
+        // Future session-replay tools (LogRocket, FullStory, Sentry Replay) ingest console.error.
+        console.error(
+          "[pareto/hooks] Unexpected profile shape from get_my_profile RPC",
+          { shape: Object.keys((data ?? {}) as Record<string, unknown>) },
+        );
         throw new Error(FALLBACK_MESSAGE);
       }
       return toProfile(data, supabase);

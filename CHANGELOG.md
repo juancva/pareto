@@ -10,6 +10,21 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security (2026-05-18, iter-8 security re-audit, depth-first)
+
+- **Iter-8 re-audit found no P0/P1 regressions; ADR-0092 holds.** Three reviewers (security + edge-cases + db, all opus, read-only) ran in parallel against `dev @ ca8ff54` with explicit briefing not to re-litigate ADR-0092 decisions (FORCE RLS asymmetry, public avatars bucket, DEBT-014 mobile avatar EF bypass). All 8 iter-7 findings remain resolved. New findings are forward-looking hardening; 4 were fixed in this PR (1 functional should-fix + 3 nits). 3 P3 hardening items remain open for a separate batch (no exploitation today). Reports: `reports/security-iter-8.md`, `reports/edge-cases-iter-8.md`, `reports/db-iter-8.md`.
+
+### Fixed (2026-05-18, iter-8 follow-ups)
+
+- **Realtime app-settings listener now subscribes with `private:true` (EC-1).** `apps/web/components/realtime/app-settings-listener.tsx` was created May 9 and missed by the May 15 broadcast hardening (`20260515225949_realtime_admin_topics_acl.sql`). The server emits private; the listener was subscribing public, so `router.refresh()` never fired and admins editing `app_name` saw stale values across tabs until a hard reload. RLS policy on `realtime.messages` scopes the topic to admins; non-admins continue to see updates on next navigation via `revalidateTag` (unchanged behavior). Closes the cross-tab regression introduced by hardening + new listener landing in the same week.
+- **`reportError` is best-effort, never bubbles a reporter exception into the call site (EC-2).** `packages/db/src/errors.ts` wraps the registered `_reporter` call in try/catch. Default `console.error` cannot throw; a future Sentry/PostHog reporter that throws during init (buffer full, transport down) no longer replaces the real auth/postgres error with a meta-error like `"BUFFER_FULL"` on a sign-in failure.
+- **Mobile observability is wired to `@pareto/db` reportError at app start (EC-3).** `apps/mobile/src/app/_layout.tsx` calls `setErrorReporter(reportError)` from `@/lib/observability`. Today behavior is identical (console shim); contract holds so PostHog RN wiring (Phase 6+) becomes a single-file swap. Closes the rotting swap point promised by ADR-0090 CHANGELOG.
+- **`packages/hooks/src/use-profile.ts` no longer logs PII to console.** The "Unexpected profile shape from get_my_profile RPC" diagnostic was dumping the full payload (email, names, org id). Now logs only `Object.keys()` so future session-replay tools (LogRocket/FullStory/Sentry Replay) cannot ingest the values.
+
+### Discovered pre-existing (not fixed in this PR)
+
+- **Mobile OAuth callback skip-guard is a no-op.** `apps/mobile/src/app/_layout.tsx:57` reads `segments[1]` against a `[string]` tuple of length 1 (`segments[1]` is always `undefined`). The "Skip redirect during OAuth callback to avoid racing with code exchange" branch never fires; OAuth callback always redirects. TS error TS2493 visible on `pnpm turbo typecheck @pareto/mobile`. Predates `ca8ff54`. Tracked in `security-findings.md`; needs deliberate fix with OAuth flow re-test in a separate mobile session.
+
 ### Security (2026-05-17, iter-7 security review follow-up)
 
 - **ADR-0092 records FORCE RLS asymmetry decision for `legal_pages` and `user_activity`.** Security review (full `dev` vs `main` audit, 108 files) flagged both tables as missing `FORCE ROW LEVEL SECURITY` (sibling of the iter-5 `push_tokens` hardening). Re-analysis showed naive application would break the admin Legal editor (`upsert_legal_page` SECURITY DEFINER has no INSERT/UPDATE policies); per `rls-pragmatic.md` FORCE is not needed when only `authenticated`/`anon` query and the SECURITY DEFINER writer carries its own authorization. ADR-0092 documents the intentional asymmetry, fork-time triggers to revisit, and consolidates two related fork-readiness notes (avatars bucket PII fork warning, mobile avatar EF bypass DEBT-014).

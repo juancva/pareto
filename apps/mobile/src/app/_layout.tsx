@@ -6,6 +6,7 @@
  */
 import "../global.css";
 
+import { setErrorReporter } from "@pareto/db/errors";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Slot, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -17,11 +18,19 @@ import {
 } from "@/components/error-boundary-screen";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import "@/lib/env"; // Validate EXPO_PUBLIC_* env vars at startup (fail-fast)
+import { reportError } from "@/lib/observability";
 import {
   queryClient,
   setupQueryClientBridges,
   setupQueryPersistence,
 } from "@/lib/query-client";
+
+// Route @pareto/db unexpected errors through the mobile observability shim
+// so the SecureStore degradation paths in packages/db/src/client.native.ts
+// reach the platform crash reporter (today: console; Phase 6+: posthog-react-native).
+// Idempotent: module-level call runs once per JS bundle. Mirrors the contract
+// promised in ADR-0090's reportError section.
+setErrorReporter(reportError);
 
 /**
  * Root ErrorBoundary. Expo Router calls this when a render error bubbles

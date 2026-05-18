@@ -34,7 +34,7 @@ export function AppSettingsRealtimeListener() {
 
     const subscribe = () =>
       supabase
-        .channel("app-settings-updates")
+        .channel("app-settings-updates", { config: { private: true } })
         .on("broadcast", { event: "settings_changed" }, () => {
           routerRef.current.refresh();
         })
