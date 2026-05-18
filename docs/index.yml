@@ -425,8 +425,8 @@ files:
     priority: high
     status: active
     tech: [supabase, nextjs, expo]
-  - path: decisions/0090-handle-error-allowlist-defense-in-depth.md
-    context: "Load when modifying handleError(), toAppError(), error-mapping helpers in packages/db/src/errors.ts, or reviewing info-disclosure risk. ADR 0090-b: handleError returns err.message only when it appears in USER_FACING_MESSAGES allowlist."
+  - path: decisions/0093-handle-error-allowlist-defense-in-depth.md
+    context: "Load when modifying handleError(), toAppError(), error-mapping helpers in packages/db/src/errors.ts, or reviewing info-disclosure risk. ADR-0093: handleError returns err.message only when it appears in USER_FACING_MESSAGES allowlist."
     priority: medium
     status: active
     tech: [domain, supabase]
