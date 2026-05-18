@@ -11,6 +11,12 @@
  * codegen step closes the gap.
  */
 
+// `avatars` is intentionally omitted: profile photos bypass this EF and go
+// through the direct upload path in `packages/storage/src/avatar.ts`
+// (per-user folder, single 5 MB image, no entity-type/MIME negotiation).
+// Forks adding a new bucket here should keep this contract: anything in
+// this set must accept the storage-create-upload-url EF rate-limit + DB
+// row creation flow.
 export const ALLOWED_UPLOAD_BUCKETS = new Set(["files", "temp"]);
 
 export const ALLOWED_ENTITY_TYPES = new Set([
