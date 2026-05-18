@@ -9,6 +9,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Security
+- Closed 2 P0 grant holes in `create_notification` and `log_analytics_event` (anon/authenticated had GRANT ALL with no role gate; any visitor could inject phishing notifications or poison analytics). Added `assert_internal_role(p_allow_direct => true)` gate + REVOKE from PUBLIC/anon/authenticated + explicit GRANT TO service_role. Migration: `20260518195330`.
+- Restored 2 missing SELECT policies on `realtime.messages` for private broadcasts: `"Admin realtime topics"` (4 admin channels, `is_admin()` gate) and `"Profile topic owner only"` (per-user profile channel, `auth.uid()` gate). Migration: `20260518195330`.
+
+### Fixed
+- Test path for `notification-flag-consistency` updated to point to squashed baseline migration (`20260518185121`).
+
 ## [1.0.0] - YYYY-MM-DD
 
 Replace YYYY-MM-DD with your fork date and update entries to reflect your project.

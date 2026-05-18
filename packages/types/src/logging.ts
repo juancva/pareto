@@ -27,13 +27,3 @@ export type AnalyticsEventPayload = {
   properties?: Record<string, unknown>;
   sessionId?: string;
 };
-
-/** Payload for integration_logs via log_integration_event() RPC */
-export type IntegrationLogPayload = {
-  service: string;
-  direction: "inbound" | "outbound";
-  statusCode?: number;
-  requestSummary?: string;
-  responseSummary?: string;
-  durationMs?: number;
-};

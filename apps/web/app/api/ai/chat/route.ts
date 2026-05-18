@@ -12,7 +12,7 @@
 //   - You need raw body access: Route Handlers buffer the body by default
 
 import { createClient } from "@/lib/supabase/server";
-import { logError, logAIUsage } from "@/lib/logging";
+import { logError } from "@/lib/logging";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { streamText } from "ai";
@@ -172,25 +172,6 @@ export async function POST(req: Request) {
     model,
     system: "You are a helpful assistant.",
     messages,
-    onFinish: async ({ usage, finishReason }) => {
-      // 8. Log AI usage (non-blocking, never breaks the stream)
-      void logAIUsage({
-        featureName: "chat",
-        userId,
-        model: MODEL_ID,
-        promptTokens: usage.inputTokens,
-        completionTokens: usage.outputTokens,
-        totalTokens: usage.totalTokens,
-        finishReason,
-      });
-
-      // Optional: persist messages to DB
-      // await supabase.rpc('save_message', {
-      //   p_user_id: userId,
-      //   p_role: 'assistant',
-      //   p_content: text,
-      // })
-    },
   });
 
   // 9. Return the stream (AI SDK v6)
