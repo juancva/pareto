@@ -1701,39 +1701,6 @@ files:
     status: active
     tech: [domain]
 
-  # ── QA Baselines (visual regression reference PNGs) ─────────────────────────
-  # NOTE: PNG files are not loaded into context — these entries exist for discovery only.
-  - path: qa/baselines/legal/desktop.png
-    context: "Visual QA baseline — admin settings Legal tab, desktop viewport. Reference for regression comparison."
-    priority: low
-    status: active
-    tech: [nextjs]
-  - path: qa/baselines/legal/tablet.png
-    context: "Visual QA baseline — admin settings Legal tab, tablet viewport."
-    priority: low
-    status: active
-    tech: [nextjs]
-  - path: qa/baselines/legal/mobile.png
-    context: "Visual QA baseline — admin settings Legal tab, mobile viewport."
-    priority: low
-    status: active
-    tech: [nextjs]
-  - path: qa/baselines/general/desktop.png
-    context: "Visual QA baseline — general admin view, desktop viewport."
-    priority: low
-    status: active
-    tech: [nextjs]
-  - path: qa/baselines/general/tablet.png
-    context: "Visual QA baseline — general admin view, tablet viewport."
-    priority: low
-    status: active
-    tech: [nextjs]
-  - path: qa/baselines/general/mobile.png
-    context: "Visual QA baseline — general admin view, mobile viewport."
-    priority: low
-    status: active
-    tech: [nextjs]
-
   # ── QA Test Plans ───────────────────────────────────────────────────────────
   - path: archive/2026-05/qa-2026-03/2026-03-15-1B-auth-flows.md
     context: "Load when testing auth flows (login, sign-up, forgot-password, OAuth, session management). QA test plan for Phase 1B."
@@ -1746,14 +1713,3 @@ files:
     status: active
     tech: [nextjs, supabase]
 
-  # ── Planning Artifacts (outside docs/, registered for AI discovery) ──────────
-  - path: ../agent-os/specs/pareto-master/plan.md
-    context: "Load when executing or planning Pareto phases. Master plan with 43 YAML task blocks across 10 phases (Phase 0 completed; 1A–3B not-started). Dependency chain: 0 → 1A → 1B → 1C → 1D → 2A/2B/2C → 3A/3B."
-    priority: high
-    status: active
-    tech: [nextjs, supabase, domain]
-  - path: ../agent-os/specs/pareto-master/plan-status.yml
-    context: "Load when checking execution progress or before running /execute-plan. Tracks phase and task completion. sync.tool=linear (PKO workspace, 43 issues PKO-5 to PKO-63, run /sync-plan to push updates)."
-    priority: medium
-    status: active
-    tech: [domain]
