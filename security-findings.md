@@ -22,7 +22,7 @@ Iter-7 baseline (8 closed findings) all remain resolved. No re-flags of decided 
 
 | ID | File:Line | Description | Status |
 |----|-----------|-------------|--------|
-| mobile:auth-gate:segments_tuple_oauth_callback_skip_broken | apps/mobile/src/app/_layout.tsx:57 (was line 48 pre-iter-8) | `isCallback = segments[1] === "callback"` against `segments: [string]` (length 1 tuple). `segments[1]` is always `undefined`, so `isCallback` is always `false`. The "Skip redirect during OAuth callback to avoid racing with code exchange" guard is a no-op: OAuth callback races with redirect. TS error TS2493 visible on `pnpm turbo typecheck @pareto/mobile`. Existed pre-iter-8 on `ca8ff54`. Fix needs deliberate change (likely `segments.length > 1 && segments[1] === "callback"`) and OAuth flow re-test. Not blocking iter-8 release; flag for next mobile session. | Pre-existing (open) |
+| mobile:auth-gate:segments_tuple_oauth_callback_skip_broken | apps/mobile/src/app/_layout.tsx:57 (was line 48 pre-iter-8) | `isCallback = segments[1] === "callback"` against `segments: [string]` (length 1 tuple). `segments[1]` always `undefined`, so `isCallback` always `false`: the "skip redirect during OAuth callback" guard was a no-op. Re-analysis during fix: even if the type were widened, `segments[1]` would have been `"auth"` because the callback file lives at `app/(auth)/auth/callback.tsx` (segments = `["(auth)", "auth", "callback"]`). Fix widened segments to `readonly string[]` and checks the last segment so the guard works for both `(auth)/callback` and `(auth)/auth/callback` layouts. | Fixed (Batch B, commit 7173d52) |
 
 ## Iter-8 reports (in trees/security-iter-8/reports/)
 
