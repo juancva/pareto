@@ -1,7 +1,6 @@
 /**
- * Magic-byte validation for image files (L5 lesson from avatar upload).
- * Never trust browser MIME — validate actual file content bytes.
- * Shared by both the avatar adapter and the file adapter.
+ * Magic-byte validation for image files. Never trust browser MIME; validate
+ * actual file content bytes. Shared by avatar and file adapters.
  */
 
 const MAGIC_BYTES: Record<string, number[]> = {

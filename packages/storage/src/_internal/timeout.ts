@@ -1,10 +1,6 @@
 /**
- * Upload timeout safety net.
- * L4 lesson from avatar upload: without a total timeout, an upload can hang
- * indefinitely if the signed URL expires or the network stalls. 30s is generous
- * enough for a 50MB file on a slow connection (~14 Mbps) while still protecting
- * against hung uploads.
- * See commit 41a2ff1.
+ * Upload timeout safety net. Without a total timeout, an upload can hang
+ * indefinitely if the signed URL expires or the network stalls.
  */
 
 /**
