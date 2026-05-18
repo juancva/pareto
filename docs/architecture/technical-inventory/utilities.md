@@ -46,9 +46,10 @@ Cross-platform upload module. Web + mobile import from `@pareto/storage`. Server
 | `linkFile(fileId, entity)` | `packages/storage/src/file.ts` | Confirms a previously uploaded file by linking it to an entity (e.g. `{ type: "invoice", id }`) via `storage-confirm-file` EF. Idempotent. |
 | `deleteFile(fileId)` | `packages/storage/src/file.ts` | Soft-deletes a file via `storage-delete-file` EF. |
 | `_internal/validateImageMagicBytes` | `packages/storage/src/_internal/validate-image.ts` | Magic-byte image validation (JPEG, PNG, WebP, GIF). Used by both adapters when content is image; rejects browser MIME lies. |
-| `_internal/compressImage` | `packages/storage/src/_internal/compress-image.ts` | Shared `browser-image-compression` wrapper with `useWebWorker:false` default (L1 lesson, avoids Radix Dialog hang). |
+| `_internal/compressImage` | `packages/storage/src/_internal/compress-image.ts` (web) + `compress-image.native.ts` (mobile stub) | Platform-resolved image compressor. Web uses `browser-image-compression` (`useWebWorker:false`, L1 lesson). Mobile stub returns the input File unchanged until a mobile caller uploads images (DEBT-013, ADR-0090 Amendment). |
 | `_internal/toUploadUserMessage` | `packages/storage/src/_internal/error-messages.ts` | Maps Supabase error codes (RLS, payload-too-large, bucket-not-found, network, timeout) to user-friendly copy. |
 | `_internal/withUploadTimeout` | `packages/storage/src/_internal/timeout.ts` | 30s safety net wrapping all storage operations. |
+| `_internal/withRetry` + `defaultShouldRetryUpload` | `packages/storage/src/_internal/with-retry.ts` | Generic retry-with-backoff helper used by both upload adapters. Default policy retries network errors + HTTP 5xx/408/429; surfaces 4xx immediately (no auth-bug masking). Restored after ADR-0090 refactor dropped the pre-existing retry loop. |
 
 ## Shared utils package (`packages/utils/src/`)
 

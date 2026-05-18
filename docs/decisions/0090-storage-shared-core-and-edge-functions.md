@@ -223,6 +223,26 @@ Reviewers in this session asked "shouldn't avatar also go through the EF chain f
 
 The amendment converts an implicit asymmetry into a documented architectural choice. Future contributors that find the asymmetry surprising should read this section before proposing a migration.
 
+## Amendment 2026-05-17 (Post-merge review fixes)
+
+A second review pass on this branch flagged two regressions from the original implementation. Both are fixed in follow-up commits on the same branch before merge:
+
+### A. Cross-platform compress-image was crash-prone on React Native
+
+The package depended on `browser-image-compression` (DOM/Worker only). Metro would resolve and bundle it for any mobile consumer of `@pareto/storage`, crashing on first call with `document is undefined`. ADR-0090's mobile parity promise was structurally false.
+
+Resolution: split `compress-image` into `.ts` (web) + `.native.ts` (mobile stub) so Metro's automatic platform resolution picks the right file. The mobile stub returns the input File unchanged because no mobile UI uploads images today. When that ships, replace the stub with an `expo-image-manipulator` implementation honoring the same `CompressImageOptions` interface. `browser-image-compression` moves to `peerDependencies` (optional) so mobile installs nothing extra. Tracked as DEBT-013.
+
+### B. Upload retry policy was silently removed
+
+The pre-refactor `use-file-upload.ts` retried signed-URL uploads up to 3 times with `[1000, 3000]` ms backoff. The refactor moved upload into `packages/storage` without porting the retry loop. Users on flaky networks would see immediate failures the prior implementation hid.
+
+Resolution: restored constants (`UPLOAD_MAX_RETRIES`, `UPLOAD_RETRY_DELAYS_MS`) and added `withRetry` helper in `_internal/with-retry.ts`. Default policy retries network errors and HTTP 5xx/408/429; surfaces 4xx (validation, auth) immediately so 401/403 do not mask real bugs. Applied symmetrically in `file.ts` and `avatar.ts` per the two-adapters rule (ADR-0080).
+
+### Why both fixes land on the same branch (not a follow-up)
+
+The mobile-parity claim is load-bearing in this ADR; merging the branch as-is would publish a false promise into history. The retry regression is a user-visible reliability degradation. Both are small enough (~10 files combined) that holding the merge until they land is cheaper than two PRs.
+
 ## Related
 
 - ADR-0033: Private-default storage with entity naming (avatars later reversed to public per ADR-0087)
