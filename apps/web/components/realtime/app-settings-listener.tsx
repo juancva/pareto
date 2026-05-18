@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@pareto/db";
 import type { AuthChangeEvent } from "@supabase/supabase-js";
@@ -20,6 +20,14 @@ import type { AuthChangeEvent } from "@supabase/supabase-js";
  */
 export function AppSettingsRealtimeListener() {
   const router = useRouter();
+  // Keep router in a ref so the subscribe effect can run exactly once for the
+  // lifetime of the tab. `useRouter()` returns a stable identity in App Router
+  // production, but Fast Refresh and some test harnesses can swap it; relying
+  // on it as a dep causes channel teardown/rebuild on every render.
+  const routerRef = useRef(router);
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -28,7 +36,7 @@ export function AppSettingsRealtimeListener() {
       supabase
         .channel("app-settings-updates")
         .on("broadcast", { event: "settings_changed" }, () => {
-          router.refresh();
+          routerRef.current.refresh();
         })
         .subscribe();
 
@@ -37,7 +45,10 @@ export function AppSettingsRealtimeListener() {
     const {
       data: { subscription: authSubscription },
     } = supabase.auth.onAuthStateChange((authEvent: AuthChangeEvent) => {
-      if (authEvent === "TOKEN_REFRESHED") {
+      if (authEvent === "TOKEN_REFRESHED" || authEvent === "SIGNED_IN") {
+        // Rebuild on token refresh AND on initial session restore so that
+        // private=true broadcasts (when a fork enables them) inherit the
+        // freshly-restored JWT instead of an anonymous one captured at mount.
         if (activeChannel) supabase.removeChannel(activeChannel);
         activeChannel = subscribe();
       } else if (authEvent === "SIGNED_OUT") {
@@ -50,7 +61,7 @@ export function AppSettingsRealtimeListener() {
       authSubscription.unsubscribe();
       if (activeChannel) supabase.removeChannel(activeChannel);
     };
-  }, [router]);
+  }, []);
 
   return null;
 }
