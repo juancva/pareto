@@ -220,7 +220,11 @@ export function FileUpload({
 
       {/* Error state */}
       {effectiveState === "error" && (
-        <div className="flex flex-col items-center gap-3 text-center">
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="flex flex-col items-center gap-3 text-center"
+        >
           <XCircle className="text-destructive size-5" aria-hidden="true" />
           <p className="text-destructive text-sm">{error ?? "Upload failed"}</p>
           <div className="flex gap-2">
