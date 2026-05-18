@@ -124,7 +124,9 @@ Production-grade database setup.
 - **Extensions:** `pg_trgm` (fuzzy search), `unaccent` (accent-insensitive search via `immutable_unaccent()` wrapper), `pg_stat_statements` (query monitoring), `index_advisor` + `hypopg` (index recommendations, guarded for local dev)
 - **Audit fields on all tables:** `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` (exception: append-only logging tables)
 - **Trigger functions (6 shipped):** `set_updated_at()`, `set_audit_user()`, `auto_create_profile()`, `protect_profile_fields()`, `broadcast_app_settings_change()`, `set_notifications_updated_at()`
-- **41 RPC functions** (16 Tier P0 + 22 Tier P1 + 3 user_files domain in inventory; `touch_user_activity` added for presence tracking; see [`db-functions.md`](../architecture/technical-inventory/db-functions.md)): profile CRUD, org management, org role update, app settings CRUD, four service_role logging RPCs, two consent RPCs, admin user/audit/role RPCs, four user notification RPCs plus `create_notification` (service_role), `log_email`, four push notification RPCs (`register_push_token`, `get_push_tokens_for_users`, `bulk_insert_notifications`, `delete_stale_push_tokens`), three legal page RPCs, three user_files mutation RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`). All with `SET search_path` injection prevention. List RPCs use flat snake_case response envelope (`data` + `total` + `page` + `page_size` + `total_pages` for offset; `data` + `has_more` + `next_cursor` + `total_count` for cursor). Standard: `supabase/response-envelope`.
+- **41 RPC functions + 1 helper** (16 Tier P0 + 22 Tier P1 + 3 user_files domain + `is_valid_entity_type()` IMMUTABLE helper; `touch_user_activity` added for presence tracking; see [`db-functions.md`](../architecture/technical-inventory/db-functions.md)): profile CRUD, org management, org role update, app settings CRUD, four service_role logging RPCs, two consent RPCs, admin user/audit/role RPCs, four user notification RPCs plus `create_notification` (service_role), `log_email`, four push notification RPCs (`register_push_token`, `get_push_tokens_for_users`, `bulk_insert_notifications`, `delete_stale_push_tokens`), three legal page RPCs, three user_files mutation RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`). All with `SET search_path` injection prevention. List RPCs use flat snake_case response envelope (`data` + `total` + `page` + `page_size` + `total_pages` for offset; `data` + `has_more` + `next_cursor` + `total_count` for cursor). Standard: `supabase/response-envelope`.
+- **Storage entity_type allowlist (defense in depth):** `create_user_file` and `confirm_user_file` validate `p_entity_type` against `is_valid_entity_type()` helper (`general`, `documents`, `invoices`, `receipts`, `avatars`, `attachments`). Direct RPC callers cannot bypass the Edge Function with arbitrary values. ERRCODE 22023 on invalid. Forks extend by editing one helper instead of N inline lists. Migration `20260517163827`. ADR-0090 Amendment.
+- **Storage Edge Function integration test (gated):** `packages/storage/src/_internal/edge-functions.integration.test.ts` — 7 tests covering the HTTP chain through the 3 storage EFs (`storage-create-upload-url` + `storage-confirm-file` + `storage-delete-file`) with allowlist positive/negative/null + idempotency + delete. Gated by `SUPABASE_INTEGRATION=1` env var (default `pnpm test` skips). Manual curl runbook in `docs/qa/2026-05-17-storage-edge-functions-smoke.md`. Forks wire to CI by adding `supabase start` step + env var to a GitHub Actions job.
 - **3 RLS helper functions:** `get_my_organization_id()`, `is_admin()`, `is_org_admin()`
 - **Primary key strategy:** UUID by default, bigint GENERATED ALWAYS AS IDENTITY only for internal append-only tables
 - **Soft deletes by default:** `deleted_at` timestamp, filtered in queries and RLS
@@ -134,20 +136,35 @@ Production-grade database setup.
 
 ## 4. Storage
 
-Avatar storage and file uploads shipped.
+Cross-platform upload module with avatar and file flows shipped. Web + mobile share the same code (ADR-0090).
 
-- **`avatars` bucket:** public, 5MB limit, `image/*` MIME types, 4 RLS policies (SELECT/INSERT/UPDATE/DELETE with path-based ownership)
-- **`files` + `temp` buckets:** private buckets for user file uploads. `files` for permanent storage, `temp` for processing pipeline. RLS policies enforce user-scoped access.
-- **`user_files` table:** metadata tracking for uploaded files (name, size, MIME type, bucket path, organization-scoped). Soft deletes, audit fields, RLS.
-- **File upload UI:** `FileUploadButton` component with drag-and-drop, progress indicator, file type/size validation. `useFileUpload` hook manages upload lifecycle via Server Actions.
-- **File upload Server Actions (RPC-backed):** `createUploadUrl`, `confirmFileUpload`, `deleteFile` in `lib/storage/file-actions.ts`. All `user_files` mutations delegate to SECURITY DEFINER RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`) for ownership enforcement and idempotency. Audit logging (`logAudit()`) stays in the server action layer. Delete order: DB soft delete first, then Storage removal (orphan-storage recoverable via janitor cron; orphan-row is not).
-- **Avatar utilities:** `uploadAvatar()`, `removeAvatar()`, `getAvatarPublicUrl()` in `lib/storage/avatars.ts`
-- **Magic bytes MIME validation:** client-side file header verification (JPEG, PNG, WebP RIFF+WEBP, GIF) before compression; rejects non-image files regardless of extension
-- **Two-layer image optimization:** client-side WebP compression via `browser-image-compression` + server-side transforms via Supabase (Pro Plan+)
-- **Storage constants SSoT** (`lib/storage/constants.ts`): central definitions for allowed buckets, allowed MIME types (PDF, JPEG, PNG, WebP, DOCX, XLSX), 50 MB file size cap, MIME-to-extension and MIME-to-label maps, image compression options, and upload retry delays. All upload code reads from this file — no magic strings or numbers elsewhere.
-- **Cross-platform avatar URL helper** (`packages/db/src/storage.ts`): `getPublicStorageUrl(client, bucket, path, version?)` returns the public URL with an optional cache-bust token. Consumers (`useProfile`, `useAdminUsers`, `useAdminAuditLogs`, `auth-button`) pass `profile.updated_at` so a re-upload to the same path produces a new URL and the browser refetches.
-- **Storage standard:** bucket strategy (public/private), signed URLs for private files, resumable uploads (TUS) for large files, RLS patterns for `storage.objects` (see `agent-os/standards/supabase/storage-and-images.md`)
-- Files: `supabase/migrations/`, `lib/storage/`, `components/file-upload/`, `lib/hooks/use-file-upload.ts`
+### What the template gives you
+
+- **`@pareto/storage` package:** single import point for both `uploadAvatar` and `uploadFile`/`linkFile`/`deleteFile`. Web (`apps/web`) and mobile (`apps/mobile`, when its UI lands) consume the same exports. No fork between platforms.
+- **Three storage Edge Functions** (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`): rollback-safe Deno endpoints with JWT auth via `supabase.auth.getUser()`, response envelope `{ data, error }`, and rate limit 20 req/min per user out of the box. Replace the previous Server Actions (ADR-0064 Decision 2 superseded).
+- **`avatars` bucket:** public, 1MB limit, WebP after compression, 4 RLS policies (path = `{userId}/avatar.webp`). `uploadAvatar(file, userId)` returns the storage path; `getPublicAvatarUrl(path)` composes the public URL synchronously.
+- **`files` + `temp` buckets:** private, user-scoped folders (`{userId}/{entityType}/{uuid}.{ext}`). `uploadFile(file, opts)` returns `{ fileId, path }`; `linkFile(fileId, entity)` confirms entity binding for two-step form flows.
+- **`user_files` table:** metadata tracking (name, size, MIME, bucket path, entity link, organization scope). Soft deletes via `soft_delete_user_file` RPC, audit fields, RLS. `is_confirmed` flag enables orphan janitor pattern (documented as extension point, not shipped).
+
+### Seven hardening lessons baked in (so forks do not re-suffer them)
+
+1. **Web worker disabled in image compression** by default. `browser-image-compression` hangs inside Radix Dialog portals when worker mode is on. Main-thread compression of a 400px WebP is ~500ms desktop, ~2-4s low-end mobile. Trade documented as DEBT in `app-snapshot.md`.
+2. **`cacheControl: "60"` for upsert flows**, not the Supabase default of 3600. Otherwise upserted avatars stay stale in browsers for up to an hour.
+3. **User-friendly error mapping** (`toUploadUserMessage`): RLS denials, payload-too-large, bucket-not-found, network, timeout all map to copy a non-technical user can act on.
+4. **30s timeout safety net** wraps every storage operation. Prevents the "Uploading..." infinite state when a signed URL silently expires.
+5. **Magic-byte validation** (`validateImageMagicBytes`): never trusts the browser's MIME header. Reads first 12 bytes and rejects non-image content regardless of extension or `file.type`.
+6. **Rate limit on every EF**: 20 uploads/min per user (`storage:{userId}` key). Closes the DoS vector forks would have inherited open.
+7. **Storage RLS exception header comment**: code that does `supabase.storage.from(...)` from the client carries a comment explaining why this is not precedent for `supabase.from()` from the client. Reviewers and future devs see the rationale at the use site.
+
+### File layout (after refactor)
+
+- `packages/storage/src/{avatar,file,index}.ts` (adapters + exports)
+- `packages/storage/src/_internal/{constants,validate-image,compress-image,error-messages,timeout}.ts` (shared core)
+- `supabase/functions/storage-{create-upload-url,confirm-file,delete-file}/index.ts` (Edge Functions)
+- `apps/web/lib/storage/{avatars,constants}.ts` (re-export shims, zero behavior; can be removed in a future cleanup)
+- `apps/web/lib/hooks/use-file-upload.ts` (thin React wrapper: state, progress, retry; delegates to `@pareto/storage`)
+- `apps/web/components/file-upload.tsx` and `components/admin/avatar-uploader.tsx` (callers, unchanged by the refactor)
+- Standard: `agent-os/standards/supabase/storage-and-images.md`. Two-adapters rule: `agent-os/standards/global/two-adapters-drift.md`.
 
 ## 5. Email Infrastructure
 

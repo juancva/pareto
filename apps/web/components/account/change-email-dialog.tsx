@@ -54,6 +54,7 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
   useEffect(() => {
     if (!open && !form.formState.isSubmitting) {
       form.reset();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset form state on dialog close
       setPendingEmail(null);
     }
   }, [open, form]);
@@ -149,8 +150,9 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
               )}
 
               <div className="flex flex-col gap-4 pb-2">
-                <p className="text-sm text-muted-foreground">
-                  Current address: <span className="font-medium text-foreground">{currentEmail}</span>
+                <p className="text-muted-foreground text-sm">
+                  Current address:{" "}
+                  <span className="text-foreground font-medium">{currentEmail}</span>
                 </p>
                 <Separator />
               </div>

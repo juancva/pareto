@@ -10,6 +10,46 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Fixed (2026-05-17, ADR-0090 post-merge review Group B)
+
+- **Cross-platform compress-image (mobile parity restored).** `packages/storage/src/_internal/compress-image.ts` split into `.ts` (web, unchanged) + `.native.ts` (mobile stub). Metro auto-resolves the platform variant; web bundlers pick the `.ts`. `browser-image-compression` moved from `dependencies` to optional `peerDependencies` so mobile installs nothing extra. Closes the ADR-0090 cross-platform claim regression: Metro would previously crash with `document is undefined`. Tracked as DEBT-013 (replace native stub with `expo-image-manipulator` when mobile uploads images).
+- **Upload retry restored in both adapters.** Pre-refactor `use-file-upload.ts` retried signed-URL uploads up to 3 times with `[1000, 3000]` ms backoff; the refactor silently dropped the loop. New `_internal/with-retry.ts` helper provides the wrapper; `defaultShouldRetryUpload` policy retries network errors + HTTP 5xx/408/429 and surfaces 4xx immediately (no auth-bug masking). Applied symmetrically to `file.ts` and `avatar.ts` per ADR-0080 two-adapters rule. 11 unit tests for the helper + 1 integration test per adapter (58 storage tests pass).
+
+### Fixed (2026-05-17, ADR-0090 post-merge review Group A)
+
+- **FileUpload indeterminate progress is now animated and announced.** Replaced static `<Progress />` (which rendered an empty bar with no `value` prop) with a custom `role="progressbar"` div + `@keyframes indeterminate` in `globals.css`. Adds `aria-valuetext="Uploading"` + `aria-busy="true"` so screen readers announce activity. `prefers-reduced-motion` block neutralizes the animation for opted-out users.
+- **FileUpload error state announced to screen readers.** Added `role="alert" aria-live="assertive"` to the error branch in `file-upload.tsx`. Previously a user with focus elsewhere waiting for an upload to finish heard nothing on failure.
+- **Edge Functions performance and hygiene.** `trackError` in all 3 storage EFs now fire-and-forget (was blocking error responses on a Postgres round-trip, ~20-50ms). `corsHeaders` omits `Access-Control-Allow-Origin` entirely on disallowed origins instead of reflecting an empty string.
+- **Storage allowlists extracted to `_shared/storage-constants.ts`.** Entity-type, MIME, bucket, and MIME-extension sets were duplicated across `storage-create-upload-url` and `storage-confirm-file`. Single Deno source now; TS sister copy and SQL `is_valid_entity_type` remain in their respective layers.
+- **Two-adapters drift cleanup.** `avatar.ts` no longer caches the Supabase client at module scope (`file.ts` did not); per-call `createClient()` aligns both adapters on the same client lifecycle (ADR-0080). `apps/web/lib/storage/constants.ts` no longer leaks the package-internal `UPSERT_CACHE_CONTROL` through its compatibility shim.
+- **`useFileUpload` types and JSDoc clarified.** `progress` is now typed `0 | 100` with a doc comment explaining the binary nature (signed-URL upload exposes no byte-level events). `optsRef` init comment rewritten to clarify React 19 allows first-render ref writes.
+
+### Security (2026-05-17, storage RPC hardening)
+
+- **`entity_type` allowlist in `create_user_file` + `confirm_user_file`** (migration `20260517163827`). Both RPCs now raise ERRCODE 22023 (`invalid_parameter_value`) for any `entity_type` value outside the known set: `general`, `documents`, `invoices`, `receipts`, `avatars`, `attachments`. NULL remains valid in `create_user_file` (unlinked upload flow). Defense in depth: closes the case where an authenticated caller bypasses the Edge Function and passes arbitrary entity_type values directly to the RPC. ADR-0090 post-review-loop hardening.
+
+### Changed (2026-05-17, storage post-review-loop polish, ADR-0090)
+
+- **`EdgeFunctionEnvelope<T>` type** extracted to `packages/storage/src/_internal/types.ts`. Three inlined envelope casts in `file.ts` replaced with the shared generic. DRY at 3.
+- **Dynamic upload timeout**: `uploadFile` now uses `Math.max(30_000, fileSizeBytes / 1_000)` (~1s per KB, 30s floor). Covers mobile slow connections for large files.
+- **Conditional retry button** in `file-upload.tsx`: Retry is hidden for validation errors (wrong MIME, size limit) and shown only for network/server errors. `VALIDATION_ERROR_MESSAGES` exported from `@pareto/storage` makes the coupling explicit.
+- **`file.test.ts` seam refactor**: mocks moved from internal `_internal/` modules to external seams (`@pareto/db` + `browser-image-compression`). Real magic bytes via `withArrayBuffer` helper. 45 tests pass.
+- **Deno IDE diagnostics**: `supabase/functions/deno.json` added. Silences "Cannot find name 'Deno'" across all Edge Functions in IDE without touching source files.
+- **Pre-existing `react-hooks/set-state-in-effect` warnings resolved**: 5 project-code files use inline `eslint-disable-next-line` with reason comments; 3 Tiptap vendor files use ESLint glob override to avoid merge-conflict risk on upgrades. Lint: 0 errors, 0 warnings.
+
+### Changed (2026-05-17, storage shared core + Edge Functions, ADR-0090)
+
+- **New `@pareto/storage` package**: cross-platform upload module (web + mobile). Two adapters (`uploadAvatar`, `uploadFile`/`linkFile`/`deleteFile`) share a private `_internal/` core (validate-image, compress-image, error-messages, timeout, constants). Both adapters inherit the seven hardening lessons from avatar upload by construction.
+- **Three new Edge Functions** (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`): Deno endpoints with Bearer JWT auth via `supabase.auth.getUser()`, response envelope `{ data, error }`, and rate limit 20 req/min per user via `_shared/rate-limit.ts`. Pattern from `_examples/business-logic/index.ts`.
+- **Three Server Actions deleted** (`createUploadUrl`, `confirmFileUpload`, `deleteFile` in `lib/storage/file-actions.ts`). Replaced by Edge Functions. ADR-0064 Decision 2 superseded; Decisions 1, 3, 4, 5 remain in force.
+- **`apps/web/lib/storage/avatars.ts` and `constants.ts`** become re-export shims pointing at `@pareto/storage`. Zero changes at caller sites (`admin/avatar-uploader.tsx`, `components/file-upload.tsx`).
+- **`useFileUpload` hook**: thinned to a React-state wrapper over `uploadFile`. Progress simplifies to 0 -> 100 (no granular byte progress; documented as known limitation).
+- **Rate limit (NEW)**: storage endpoints reject 20+ uploads/min per user with HTTP 429 + `Retry-After`. **Per-operation keys** (`storage:create:{user.id}`, `storage:confirm:{user.id}`, `storage:delete:{user.id}`) prevent a flood on one operation from starving sibling operations. Previously unrate-limited; closes a DoS vector forks would have inherited open.
+- **Upload URL ordering hardened**: `storage-create-upload-url` now calls `create_user_file` RPC first, then mints the signed URL. Eliminates orphan signed URLs when the RPC fails on auth or RLS.
+- **Audit logs in confirm + delete are fire-and-forget**: the response no longer blocks on best-effort `log_event` RPC latency. Failures still surface via `logger.warn` for observability.
+- **`avatar.ts` memoizes the Supabase client at module scope**: callers rendering many avatars (admin user list, comment threads) no longer rebuild the client per call.
+- **`useFileUpload` hook stabilized**: `upload` callback identity is now stable (empty deps); inputs flow via a ref synced in `useEffect`. Consumers passing inline `accept` arrays no longer trigger re-wiring of the dropzone on every parent render.
+- **Deprecated `getClientSignedUrl` removed** (no production callers; deprecated alias of `getPublicAvatarUrl`).
 ### Security (2026-05-17, iter-6 Wave 2)
 
 - **`get_push_tokens_for_users` RPC hardened** (`20260518004403_harden_get_push_tokens_for_users.sql`). Function was `SECURITY DEFINER` with no role gate and granted EXECUTE to `anon` AND `authenticated`. Any caller could fetch (token, platform, user_id) by supplying UUIDs, enabling push-token enumeration and downstream push-spam via the Expo public send endpoint. Fix mirrors sibling `delete_stale_push_tokens`: adds `current_setting('role', true)` gate, REVOKEs anon + authenticated, keeps `service_role` only. Grants verified post-reset.
@@ -86,7 +126,6 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **Mobile admin dashboard (Phase 5):** `apps/mobile/src/app/(app)/admin/dashboard.tsx` — welcome placeholder mirroring web `/admin/dashboard`. Role gate enforced by `admin/_layout.tsx` (`useProfile` + redirect for non-admin/error). Stack.Screen registered for `dashboard` and `audit-logs`. Account screen updated with admin section links (Dashboard, Audit logs).
 - **Mobile admin audit logs (Phase 6, realtime):** `apps/mobile/src/app/(app)/admin/audit-logs.tsx` — cursor-paginated audit log viewer with Previous/Next navigation, parity with web `AdminAuditLogTable`. Consumes canonical `useAdminAuditLogs` from `@pareto/hooks` which subscribes to the `admin-audit-logs-updates` broadcast channel (`event: audit_log_created`, `staleTime: REALTIME`). Actor label fallback: full name → email → "System". P1 tests (8): loading, error, empty, list render, actor fallback, cursor advance/return, disabled states, canonical hook consumption (entity-hook-ssot contract).
 - **Mobile Parity Week — cumulative:** 14 suites / 78 tests (up from 12/69 pre-week). 8 PRs merged (#6-#13). Screens ported: auth flows, auth error, sign-up success, legal pages, admin dashboard, admin audit logs. All hooks consumed from `packages/hooks/` (entity-hook-ssot). Realtime applied to every mutable-data screen (audit logs) per `realtime-by-default` rule.
-
 ### Security (2026-05-16, realtime broadcast ACL hardening)
 
 - **`realtime.messages` RLS policy: `realtime_broadcast_private`** (migration `20260515225949`). Requires `private = true` on every message sent via `realtime.send()`. Prevents unauthenticated or cross-tenant listeners from subscribing to arbitrary broadcast channels. All 4 broadcast trigger functions (`broadcast_profile_change`, `broadcast_admin_users_change`, `broadcast_audit_log_insert`, `broadcast_legal_pages_change`) already passed `private: true`; this policy enforces it as a transport-level constraint.

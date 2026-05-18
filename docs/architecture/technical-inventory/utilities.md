@@ -39,6 +39,23 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 | `handleError(err)` | `packages/db/src/errors.ts` | Unified catch-block helper for forms that hit both auth and PostgREST surfaces (e.g., `ProfileForm`). Routes `AuthError` to `toAuthError`; for plain `Error`, returns `err.message` ONLY if it appears in `USER_FACING_MESSAGES` (allowlist derived from `ERROR_MESSAGES` + `AUTH_ERROR_MESSAGES` + `FALLBACK_MESSAGE`); unmapped messages are replaced with `FALLBACK_MESSAGE` and reported. Defense-in-depth against info-disclosure regressions in future hooks. ADR-0090. |
 | `FALLBACK_MESSAGE` | `packages/db/src/errors.ts` | Canonical user-facing string for unexpected errors. `"Something went wrong. Please try again."` Exported so call sites can reference it explicitly. |
 
+## Shared storage package (`packages/storage/src/`)
+
+Cross-platform upload module. Web + mobile import from `@pareto/storage`. Server-side calls go through three Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). ADR-0090.
+
+| Export | File | Description |
+| ------ | ---- | ----------- |
+| `uploadAvatar(file, userId)` | `packages/storage/src/avatar.ts` | Compresses to WebP (400px max, 1MB cap), validates magic bytes, uploads to `avatars` bucket with `upsert:true` and `cacheControl:60`. Returns the storage path. Wraps the operation in a 30s timeout safety net. |
+| `getPublicAvatarUrl(path)` | `packages/storage/src/avatar.ts` | Synchronous public URL composer for the `avatars` bucket (no network roundtrip). |
+| `uploadFile(file, opts)` | `packages/storage/src/file.ts` | Validates MIME and size client-side, optionally compresses images (useWebWorker:false to avoid Radix Dialog hang), calls `storage-create-upload-url` EF for a signed URL, uploads the blob, returns `{ fileId, path }`. Configurable bucket (`files` or `temp`) and entityType. |
+| `linkFile(fileId, entity)` | `packages/storage/src/file.ts` | Confirms a previously uploaded file by linking it to an entity (e.g. `{ type: "invoice", id }`) via `storage-confirm-file` EF. Idempotent. |
+| `deleteFile(fileId)` | `packages/storage/src/file.ts` | Soft-deletes a file via `storage-delete-file` EF. |
+| `_internal/validateImageMagicBytes` | `packages/storage/src/_internal/validate-image.ts` | Magic-byte image validation (JPEG, PNG, WebP, GIF). Used by both adapters when content is image; rejects browser MIME lies. |
+| `_internal/compressImage` | `packages/storage/src/_internal/compress-image.ts` (web) + `compress-image.native.ts` (mobile stub) | Platform-resolved image compressor. Web uses `browser-image-compression` (`useWebWorker:false`, L1 lesson). Mobile stub returns the input File unchanged until a mobile caller uploads images (DEBT-013, ADR-0090 Amendment). |
+| `_internal/toUploadUserMessage` | `packages/storage/src/_internal/error-messages.ts` | Maps Supabase error codes (RLS, payload-too-large, bucket-not-found, network, timeout) to user-friendly copy. |
+| `_internal/withUploadTimeout` | `packages/storage/src/_internal/timeout.ts` | 30s safety net wrapping all storage operations. |
+| `_internal/withRetry` + `defaultShouldRetryUpload` | `packages/storage/src/_internal/with-retry.ts` | Generic retry-with-backoff helper used by both upload adapters. Default policy retries network errors + HTTP 5xx/408/429; surfaces 4xx immediately (no auth-bug masking). Restored after ADR-0090 refactor dropped the pre-existing retry loop. |
+
 ## Shared utils package (`packages/utils/src/`)
 
 | Export | File | Description |
@@ -221,15 +238,10 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 | `FILE_UPLOAD_MIME_TYPES`     | `lib/storage/constants.ts`      | Readonly array of allowed MIME types for file uploads (PDF, JPG, PNG, WebP, DOCX, XLSX). SSoT for client and server validation.                                                                  |
 | `FILE_UPLOAD_MAX_SIZE_BYTES` | `lib/storage/constants.ts`      | Frontend size limit for file uploads (10 MB). Infra bucket limit is 50 MB; this is the user-facing cap.                                                                                          |
 
-## File Management Server Actions
+## File Management
 
-All three actions delegate `user_files` mutations to SECURITY DEFINER RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`). RPC layer handles ownership enforcement and idempotency; audit logging stays in the server action layer via `logAudit()` (canonical Pareto pattern). See `docs/architecture/technical-inventory/db-functions.md` (user_files domain section) for RPC specs.
+File management operations migrated from Server Actions to Edge Functions in ADR-0090. The three Server Actions (`createUploadUrl`, `confirmFileUpload`, `deleteFile`) at `lib/storage/file-actions.ts` were deleted. Cross-platform replacements live in `@pareto/storage` (`uploadFile`, `linkFile`, `deleteFile`) and call Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). See `docs/architecture/technical-inventory/edge-functions.md` (storage section) for the Edge Function specs and `db-functions.md` for the underlying RPCs.
 
-| Function                                           | File                          | Description                                                                                                                                                                                                                                                                                                                                  |
-| -------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createUploadUrl(bucket, fileName, mimeType, ...)` | `lib/storage/file-actions.ts` | Validates bucket, MIME type, and file size; sanitizes filename; creates signed upload URL via Supabase Storage; calls `create_user_file` RPC to insert unconfirmed `user_files` row. Returns `{ token, path, fileId }`.                                                                                                                      |
-| `confirmFileUpload(fileId, entityType, entityId)`  | `lib/storage/file-actions.ts` | Calls `confirm_user_file` RPC (ownership-checked, idempotent). Skips `logAudit` on idempotent re-confirms (`was_idempotent = true`) to prevent duplicate audit entries. Maps RPC error codes `40001` (conflict) and `P0002` (not found) to typed `ActionError` responses.                                                                   |
-| `deleteFile(fileId)`                               | `lib/storage/file-actions.ts` | Calls `soft_delete_user_file` RPC first (DB soft delete), then removes the Storage object using the bucket and path returned by the RPC. If Storage removal fails, logs the orphan via `logError` (severity: critical) and returns success — the DB row is already hidden and a janitor cron can retry. Logs audit event on every deletion. |
 
 ## Observability Utilities
 

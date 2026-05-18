@@ -81,6 +81,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
 
   // Sync form to user when dialog opens or target changes.
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- reset form state on user change */
     setAvatarChanged(false);
     setAvatarCleared(false);
     setFieldErrors({});
@@ -92,6 +93,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
       setAppRole(user.appRole);
       setAvatarDisplayUrl(user.avatarUrl);
     }
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [user]);
 
   if (!user) return null;
@@ -131,9 +133,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     setSubmitError(null);
 
     const profileChanged =
-      firstName !== (user.firstName ?? "") ||
-      lastName !== (user.lastName ?? "") ||
-      avatarChanged;
+      firstName !== (user.firstName ?? "") || lastName !== (user.lastName ?? "") || avatarChanged;
     const roleChanged = appRole !== user.appRole;
     const emailChanged = includeEmail && email !== user.email;
 
@@ -160,9 +160,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     }
 
     const results = await Promise.allSettled(tasks);
-    const failures = results.filter(
-      (r): r is PromiseRejectedResult => r.status === "rejected",
-    );
+    const failures = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
 
     if (failures.length === 0) {
       toast.success("Changes saved.");
@@ -300,10 +298,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
 
             <div className="grid gap-2">
               <Label htmlFor="edit-role">Role</Label>
-              <Select
-                value={appRole}
-                onValueChange={(v) => setAppRole(v as "admin" | "standard")}
-              >
+              <Select value={appRole} onValueChange={(v) => setAppRole(v as "admin" | "standard")}>
                 <SelectTrigger
                   id="edit-role"
                   aria-invalid={!!fieldErrors.appRole}
@@ -339,12 +334,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
             )}
 
             <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-                disabled={isPending}
-              >
+              <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
                 Cancel
               </Button>
               <Button type="submit" disabled={isPending || isUploading}>
@@ -374,10 +364,9 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Change email address?</AlertDialogTitle>
             <AlertDialogDescription>
-              Change email from{" "}
-              <span className="text-foreground font-medium">{user.email}</span> to{" "}
-              <span className="text-foreground font-medium">{email}</span>?
-              This takes effect immediately. The user is not notified.
+              Change email from <span className="text-foreground font-medium">{user.email}</span> to{" "}
+              <span className="text-foreground font-medium">{email}</span>? This takes effect
+              immediately. The user is not notified.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
