@@ -29,6 +29,8 @@ import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
 import { toUploadUserMessage } from "./_internal/error-messages";
 import { withUploadTimeout } from "./_internal/timeout";
+import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
+import { UPLOAD_MAX_RETRIES, UPLOAD_RETRY_DELAYS_MS } from "./_internal/constants";
 import type { EdgeFunctionEnvelope } from "./_internal/types";
 
 const UPLOAD_TIMEOUT_MIN_MS = 30_000;
@@ -137,14 +139,25 @@ export async function uploadFile(
 
   const { token, path, fileId } = envelope.data;
 
-  // Phase 2: upload directly to Storage via signed URL
-  const uploadFn = supabase.storage
-    .from(bucket)
-    .uploadToSignedUrl(path, token, fileToUpload, {
-      contentType: fileToUpload.type,
-    });
-
-  const { error: uploadError } = await withUploadTimeout(uploadFn, timeout);
+  // Phase 2: upload directly to Storage via signed URL.
+  // Retry transient failures (network, 5xx, 408, 429) to match the prior
+  // hook's behavior on flaky connections. Auth/validation errors surface
+  // immediately. EF calls in Phase 1 are not retried (Supabase Functions
+  // runtime handles its own transport retries and they are rate-limited).
+  const { error: uploadError } = await withRetry(
+    () =>
+      withUploadTimeout(
+        supabase.storage.from(bucket).uploadToSignedUrl(path, token, fileToUpload, {
+          contentType: fileToUpload.type,
+        }),
+        timeout,
+      ),
+    {
+      maxAttempts: UPLOAD_MAX_RETRIES + 1,
+      delaysMs: UPLOAD_RETRY_DELAYS_MS,
+      shouldRetry: defaultShouldRetryUpload,
+    },
+  );
 
   if (uploadError) {
     throw new Error(toUploadUserMessage(uploadError));

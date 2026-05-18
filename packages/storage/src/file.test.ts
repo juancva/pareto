@@ -279,6 +279,32 @@ describe("uploadFile", () => {
       }),
     );
   });
+
+  it("retries uploadToSignedUrl on transient failure and succeeds on second attempt", async () => {
+    vi.useFakeTimers();
+    mockInvoke.mockResolvedValueOnce({
+      data: {
+        data: { token: "tok", path: "uid/general/retry.pdf", fileId: "retry-uuid" },
+        error: null,
+      },
+      error: null,
+    });
+    // First attempt: simulated network drop (plain Error, no status -> retryable).
+    // Second attempt: success.
+    mockUploadToSignedUrl
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce({ error: null });
+
+    const file = makeFile("retry.pdf", "application/pdf", 512);
+    const promise = uploadFile(file);
+    // Advance past the 1s retry delay (UPLOAD_RETRY_DELAYS_MS[0]).
+    await vi.advanceTimersByTimeAsync(1100);
+    const result = await promise;
+
+    expect(result.fileId).toBe("retry-uuid");
+    expect(mockUploadToSignedUrl).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
 });
 
 // ----------------------------------------------------------------
