@@ -4,6 +4,12 @@ import { headers } from "next/headers";
 import { z } from "zod/v4";
 import { createClient } from "@/lib/supabase/server";
 import { logError, logAudit, logAnalytics } from "@/lib/logging";
+import {
+  AUDIT_ACTIONS,
+  AUTH_EVENT_ACTIONS,
+  ENTITY_TYPES,
+  type AuthEventAction,
+} from "@/lib/audit/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import type { ConsentDocumentType } from "@pareto/types/auth";
@@ -12,24 +18,13 @@ import type { ConsentDocumentType } from "@pareto/types/auth";
 const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"]);
 const consentVersionSchema = z.string().min(1).max(50);
 
-/** Auth events that produce audit trail entries */
-const authEventTypeSchema = z.enum([
-  "login",
-  "signup",
-  "password_reset_requested",
-  "password_reset_completed",
-  "password_changed",
-  "password_reauth_failed",
-  "password_signout_others_failed",
-  "password_update_failed",
-  "email_change_requested",
-  "email_reauth_failed",
-  "email_update_failed",
-  "magic_link_request",
-]);
-type AuthEventType = z.infer<typeof authEventTypeSchema>;
+/** Zod runtime gate built from the AUDIT_ACTIONS enum (single source of truth). */
+const authEventTypeSchema = z.enum(AUTH_EVENT_ACTIONS as unknown as [string, ...string[]]);
 
-const ANALYTICS_EVENTS: ReadonlySet<AuthEventType> = new Set<AuthEventType>(["login", "signup"]);
+const ANALYTICS_EVENTS: ReadonlySet<AuthEventAction> = new Set<AuthEventAction>([
+  AUDIT_ACTIONS.LOGIN,
+  AUDIT_ACTIONS.SIGNUP,
+]);
 
 /**
  * Records an auth event in audit_logs and analytics_events (login/signup only).
@@ -46,7 +41,7 @@ export async function logAuthEvent(type: unknown): Promise<void> {
     void logError("logAuthEvent", "invalid_input", { received: typeof type });
     return;
   }
-  const eventType = parsed.data;
+  const eventType = parsed.data as AuthEventAction;
 
   try {
     const supabase = await createClient();
@@ -54,7 +49,7 @@ export async function logAuthEvent(type: unknown): Promise<void> {
     const userId = data.user?.id ?? null;
 
     if (userId) {
-      void logAudit({ userId, action: eventType, entityType: "auth" });
+      void logAudit({ userId, action: eventType, entityType: ENTITY_TYPES.AUTH });
     }
     if (ANALYTICS_EVENTS.has(eventType)) {
       void logAnalytics({ eventName: eventType, userId: userId ?? undefined });

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { logAudit, logError } from "@/lib/logging";
+import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 /**
  * POST /api/auth/logout
@@ -62,8 +63,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       // longer exists. We carry the userId we captured pre-signOut.
       void logAudit({
         userId: userIdBeforeSignOut,
-        action: "logout",
-        entityType: "auth",
+        action: AUDIT_ACTIONS.LOGOUT,
+        entityType: ENTITY_TYPES.AUTH,
       });
     }
   } catch (err) {
