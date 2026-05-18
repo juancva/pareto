@@ -29,6 +29,16 @@ vi.mock("@pareto/db/errors", () => ({
   FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));
 
+// getPublicStorageUrl needs a real supabase.storage namespace; the rpc-only
+// mock above does not provide one. Stub it to a deterministic URL so the
+// profile mapper can build the avatar URL without touching the SDK.
+vi.mock("@pareto/db/storage", () => ({
+  getPublicStorageUrl: vi.fn(
+    (_client: unknown, _bucket: string, path: string) => `mock://avatars/${path}`,
+  ),
+  STORAGE_BUCKETS: { AVATARS: "avatars" },
+}));
+
 // Silence realtime side-effect — not the focus of these tests
 vi.mock("../src/use-realtime-profile", () => ({
   useRealtimeProfile: vi.fn(),
@@ -150,9 +160,12 @@ describe("useProfile", () => {
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
     await waitFor(() => result.current.isError);
+    // Source logs Object.keys() to avoid leaking PII (email, names, org id) to
+    // console transports / session-replay tools. Assert on the shape contract:
+    // tag prefix + a `shape` array of the malformed object's top-level keys.
     expect(mockConsoleError).toHaveBeenCalledWith(
       expect.stringContaining("[pareto/hooks]"),
-      expect.objectContaining({ data: malformed }),
+      expect.objectContaining({ shape: Object.keys(malformed) }),
     );
   });
 
@@ -160,11 +173,13 @@ describe("useProfile", () => {
     mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
     const { Wrapper, queryClient } = makeWrapper();
 
-    renderHook(() => useProfile(), { wrapper: Wrapper });
+    const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
-    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-    const cached = queryClient.getQueryData(profileKeys.mine());
-    expect(cached).toBeDefined();
+    // Wait for the query to settle, then assert the cache holds the result
+    // under the canonical key. Polling mockRpc fires too early; React Query
+    // commits to its cache asynchronously after the queryFn resolves.
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(queryClient.getQueryData(profileKeys.mine())).toBeDefined();
   });
 });
 
@@ -192,7 +207,7 @@ describe("useUpdateProfile", () => {
     );
   });
 
-  it("sets p_clear_first_name=true and p_first_name=null when firstName=null", async () => {
+  it("sets p_clear_first_name=true and leaves p_first_name unset when firstName=null", async () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
     const { Wrapper } = makeWrapper();
 
@@ -200,16 +215,16 @@ describe("useUpdateProfile", () => {
     result.current.mutate({ firstName: null });
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-    expect(mockRpc).toHaveBeenCalledWith(
-      "update_my_profile",
-      expect.objectContaining({
-        p_first_name: null,
-        p_clear_first_name: true,
-      }),
-    );
+    // Source uses `?? undefined`, so when firstName=null the param is sent as
+    // undefined (key present, value undefined; JSON serializer omits it).
+    // RPC has p_first_name DEFAULT NULL, so the effective semantics match the
+    // prior `?? null` contract.
+    const [, params] = mockRpc.mock.calls[0]!;
+    expect(params).toMatchObject({ p_clear_first_name: true });
+    expect((params as Record<string, unknown>).p_first_name).toBeUndefined();
   });
 
-  it("sends null + p_clear_*=false for undefined fields (keep-existing semantics)", async () => {
+  it("leaves unchanged-field params unset when only timezone is sent (keep-existing semantics)", async () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
     const { Wrapper } = makeWrapper();
 
@@ -217,15 +232,20 @@ describe("useUpdateProfile", () => {
     result.current.mutate({ timezone: "UTC" });
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-    expect(mockRpc).toHaveBeenCalledWith(
-      "update_my_profile",
-      expect.objectContaining({
-        p_first_name: null,
-        p_clear_first_name: false,
-        p_timezone: "UTC",
-        p_clear_timezone: false,
-      }),
-    );
+    const [, params] = mockRpc.mock.calls[0]!;
+    // Pin the full clear-flag contract: every nullable field must report
+    // clear=false when its value is unset, so a future refactor that drops
+    // a flag for one column gets caught here.
+    expect(params).toMatchObject({
+      p_timezone: "UTC",
+      p_clear_timezone: false,
+      p_clear_first_name: false,
+      p_clear_last_name: false,
+      p_clear_avatar_url: false,
+    });
+    expect((params as Record<string, unknown>).p_first_name).toBeUndefined();
+    expect((params as Record<string, unknown>).p_last_name).toBeUndefined();
+    expect((params as Record<string, unknown>).p_avatar_url).toBeUndefined();
   });
 
   it("throws toAppError when RPC returns an error", async () => {
