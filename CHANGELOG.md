@@ -10,8 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 ## [Unreleased]
 
 ### Removed
-- `integration_logs` table, `log_integration_event()` RPC, `logIntegration()` wrapper, `IntegrationLogPayload` type, and associated tests. The logging path had zero callers in apps/, packages/, or supabase/functions/ despite being prescribed by ADR-0001/0020. Spec preserved in author project memory for on-demand reinstallation. ADR-0094.
-- `stripe_webhook_events` table and `supabase/functions/_examples/stripe-webhook/` scaffold. Template is auth-only per CLAUDE.md; Stripe lives in `roadmap-ideas.md` for future. Pattern docs preserved in `integrations/stripe-integration.md`. ADR-0094.
+- `stripe_webhook_events` table, `check_and_record_webhook_event()` RPC, and `supabase/functions/_examples/stripe-webhook/` scaffold. Template is auth-only per CLAUDE.md; Stripe lives in `roadmap-ideas.md` for future. Pattern docs preserved in `integrations/stripe-integration.md` and spec in project memory. ADR-0094.
 - `logAIUsage()` function, `AIUsagePayload` type, and its single callsite in `/api/ai/chat/route.ts`. The `log_ai_usage_event` RPC was never migrated to the database, causing silent failures on every AI prompt. ADR-0094.
 
 ### Changed

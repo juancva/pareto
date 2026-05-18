@@ -1,13 +1,18 @@
 /**
  * Centralized server-side logging API.
- * Wraps Supabase RPC functions for system_logs, audit_logs, analytics_events.
+ * Wraps Supabase RPC functions for system_logs, audit_logs, analytics_events, integration_logs.
  * All functions swallow errors silently: logging must never crash app flow.
  */
 import "server-only";
 
 import { createServiceClient } from "@/lib/supabase/service";
 import { reportError } from "@/lib/observability";
-import type { AuditEventPayload, AnalyticsEventPayload, LogLevel } from "@pareto/types";
+import type {
+  AuditEventPayload,
+  AnalyticsEventPayload,
+  IntegrationLogPayload,
+  LogLevel,
+} from "@pareto/types";
 
 async function callRpc(fnName: string, params: Record<string, unknown>): Promise<void> {
   try {
@@ -89,5 +94,17 @@ export function logAnalytics(payload: AnalyticsEventPayload): Promise<void> {
     p_event_name: payload.eventName,
     p_properties: payload.properties ?? null,
     p_session_id: payload.sessionId ?? null,
+  });
+}
+
+/** Record an inbound/outbound third-party API call (Resend, OpenRouter, Stripe, etc.) */
+export function logIntegration(payload: IntegrationLogPayload): Promise<void> {
+  return callRpc("log_integration_event", {
+    p_service: payload.service,
+    p_direction: payload.direction,
+    p_status_code: payload.statusCode ?? null,
+    p_request_summary: payload.requestSummary ?? null,
+    p_response_summary: payload.responseSummary ?? null,
+    p_duration_ms: payload.durationMs ?? null,
   });
 }
