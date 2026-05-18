@@ -127,9 +127,9 @@ function useUpdateProfile() {
       themePreference,
     }: UpdateProfileParams) => {
       const supabase = createClient();
-      // RPC CASE logic for nullable fields: clear=true -> NULL, value IS NOT NULL -> update, value IS NULL + clear=false -> keep existing.
-      // undefined ?? null sends null + clear=false, which correctly falls through to "keep existing".
-      // theme_preference has no clear path (NOT NULL column); null param means "keep existing".
+      // RPC CASE logic for nullable fields: clear=true -> NULL, value IS NOT NULL -> update,
+      // value omitted (undefined) -> RPC default NULL + clear=false -> keep existing.
+      // theme_preference has no clear path (NOT NULL column); omitted param means "keep existing".
       const { data, error } = await supabase.rpc("update_my_profile", {
         p_first_name: firstName ?? undefined,
         p_last_name: lastName ?? undefined,

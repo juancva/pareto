@@ -653,6 +653,10 @@ export type Database = {
         }
         Returns: Json
       }
+      assert_internal_role: {
+        Args: { p_allow_direct?: boolean }
+        Returns: undefined
+      }
       bulk_insert_notifications: { Args: { p_rows: Json }; Returns: Json }
       check_and_record_webhook_event: {
         Args: { p_event_type: string; p_stripe_event_id: string }
@@ -801,6 +805,7 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean }
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean }
+      is_valid_entity_type: { Args: { p_value: string }; Returns: boolean }
       log_analytics_event: {
         Args: {
           p_event_name?: string

@@ -123,7 +123,7 @@ describe("useRealtimeChannel", () => {
       { wrapper: Wrapper },
     );
 
-    expect(mockChannel).toHaveBeenCalledWith("app-settings");
+    expect(mockChannel).toHaveBeenCalledWith("app-settings", { config: { private: true } });
     expect(mockOn).toHaveBeenCalledWith("broadcast", { event: "settings_changed" }, expect.any(Function));
     expect(mockSubscribe).toHaveBeenCalled();
   });

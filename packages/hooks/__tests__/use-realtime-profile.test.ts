@@ -76,7 +76,7 @@ describe("useRealtimeProfile — TOKEN_REFRESHED re-subscribe (Finding #2)", () 
 
     // Wait for async getClaims to resolve
     await vi.waitFor(() => expect(mockChannel).toHaveBeenCalled());
-    expect(mockChannel).toHaveBeenCalledWith("user:user-123:profile");
+    expect(mockChannel).toHaveBeenCalledWith("user:user-123:profile", { config: { private: true } });
     expect(mockSubscribe).toHaveBeenCalled();
   });
 
