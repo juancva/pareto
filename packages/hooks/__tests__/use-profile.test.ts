@@ -160,9 +160,12 @@ describe("useProfile", () => {
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
     await waitFor(() => result.current.isError);
+    // Source logs Object.keys() to avoid leaking PII (email, names, org id) to
+    // console transports / session-replay tools. Assert on the shape contract:
+    // tag prefix + a `shape` array of the malformed object's top-level keys.
     expect(mockConsoleError).toHaveBeenCalledWith(
       expect.stringContaining("[pareto/hooks]"),
-      expect.objectContaining({ data: malformed }),
+      expect.objectContaining({ shape: Object.keys(malformed) }),
     );
   });
 
