@@ -16,7 +16,11 @@
         "next.config.{js,ts,mjs}"
       ],
       "project": ["**/*.{ts,tsx}!"],
-      "ignore": ["components/ui/**", "**/*.d.ts"]
+      "ignore": [
+        "components/ui/**",
+        "**/*.d.ts",
+        "lib/email/templates/**"
+      ]
     },
     "apps/mobile": {
       "entry": ["app/**/*.{ts,tsx}", "App.{ts,tsx}", "metro.config.js"],
@@ -31,6 +35,16 @@
       "project": ["src/**/*.{ts,tsx}!"]
     }
   },
+  "ignoreWorkspaces": [
+    "supabase/functions/_examples",
+    "supabase/functions/_examples/*",
+    "supabase/functions/_shared"
+  ],
+  "ignore": [
+    "scripts/qa/**",
+    "**/*.native.ts",
+    "**/*.native.tsx"
+  ],
   "ignoreExportsUsedInFile": true,
   "ignoreBinaries": ["supabase", "eas", "expo"]
 }
