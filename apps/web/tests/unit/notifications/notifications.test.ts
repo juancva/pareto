@@ -21,6 +21,9 @@ vi.mock("@pareto/db", () => ({
       getClaims: vi
         .fn()
         .mockResolvedValue({ data: { claims: { sub: "test-user-id" } }, error: null }),
+      onAuthStateChange: vi.fn(() => ({
+        data: { subscription: { unsubscribe: vi.fn() } },
+      })),
     },
     channel: vi.fn(() => ({
       on: vi.fn().mockReturnThis(),

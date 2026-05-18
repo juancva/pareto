@@ -19,7 +19,7 @@ This file is the SSoT of "where to change brand". A future clone-time skill can 
 | Primary color (hex)? | `#3367D6` (Pareto blue, OKLCH equivalent in `globals.css`) | [apps/web/app/globals.css](../apps/web/app/globals.css): `--primary` and `--primary-foreground` in both `:root` and `.dark` blocks. Convert hex to OKLCH (Tailwind v4 standard). |
 | Border radius (px or rem)? | `0.625rem` | [apps/web/app/globals.css](../apps/web/app/globals.css) `--radius` in `:root`. All radius scales auto-derive via `calc()`. |
 | Font family? | `Geist` (loaded via `next/font/google`) | [apps/web/app/layout.tsx](../apps/web/app/layout.tsx) line 2 (the `import` from `next/font/google`) and the `<body>` className referencing it. Pick from Google Fonts; cost: zero (next/font self-hosts). |
-| Logo (SVG)? | Pareto SVG embedded in component | [apps/web/components/pareto-logo.tsx](../apps/web/components/pareto-logo.tsx) (replace SVG markup); [apps/web/public/](../apps/web/public/) (`favicon.ico`, `og-image.png`, `apple-icon.png`); rename component (`PartoLogo` -> `MyAppLogo`) and update imports |
+| Logo (SVG)? | Pareto SVG embedded in component | [apps/web/components/pareto-logo.tsx](../apps/web/components/pareto-logo.tsx) (replace SVG markup); [apps/web/public/](../apps/web/public/) (`favicon.ico`, `og-image.png`, `apple-icon.png`); rename component (`ParetoLogo` -> `MyAppLogo`) and update imports |
 
 ## Email constants (consume `app name`)
 

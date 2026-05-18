@@ -11,18 +11,28 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-pnpm dev:start    # Full startup: Docker + Supabase + kill port 3000 + dev server
-pnpm dev          # Start dev server only (assumes Supabase already running)
-pnpm build        # Production build
-pnpm lint         # ESLint
+pnpm dev:start          # Full startup: Docker + Supabase + kill port 3000 + dev server
+pnpm dev                # Web dev server only (assumes Supabase running)
+pnpm dev:mobile         # Expo dev server (mobile, separate terminal)
+pnpm dev:all            # Web + mobile in parallel via Turbo
+pnpm build              # Production build
+pnpm lint               # ESLint
+pnpm supabase:gen:types # Generate database.types.ts from local schema
+
+# Testing tiers
+pnpm test:critical      # P0 only (auth) - deploy gate
+pnpm test:pr            # All unit tests - PR gate
+pnpm test:ci            # P0 + key P1 - CI
+pnpm test:all           # Full suite incl. integration/E2E
 
 # Add shadcn/ui components (never copy-paste)
 pnpm dlx shadcn@latest add <component-name>
 
 # Supabase
-pnpm supabase:start   # Start local Supabase
-pnpm supabase:reset   # Reset DB with migrations + seed
-pnpm supabase:status  # Show local URLs and keys
+pnpm supabase:start     # Start local Supabase
+pnpm supabase:reset     # Reset DB with migrations + seed
+pnpm supabase:status    # Show local URLs and keys
+pnpm sync-env:mobile    # Mirror apps/web/.env.local to apps/mobile/.env.local
 ```
 
 Package manager is **pnpm** (lockfile enforced).
@@ -73,12 +83,23 @@ Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Use the simp
 - **Env vars (web):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - **Env vars (mobile):** `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-## Security Rules
+## Security Rules (CRITICAL, inviolable)
 
-- RLS INSERT/UPDATE parity (business logic in INSERT must also be in UPDATE)
-- Principle of least privilege (default restrictive)
-- Never trust frontend (critical logic in Edge Functions or RPC)
-- Never commit secrets (`.env` gitignored)
+- **RLS INSERT/UPDATE parity:** business logic on INSERT MUST also be on UPDATE. Missing = privilege escalation.
+- **Least privilege:** RLS restrictive by default; expand only with explicit justification.
+- **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `lib/supabase/proxy.ts`. Everything else needs auth.
+- **Never trust frontend:** business logic in Edge Functions or RPC, never client-side.
+- **Never commit secrets:** `.env` gitignored; never hardcode keys.
+- **Redirect validation:** use `validateRedirectUrl()` from `lib/auth/redirect.ts`. Canonical param: `return-url`.
+- **Webhooks:** verify signature, prevent replay, validate amount (financial flows).
+
+## Realtime by Default (MANDATORY)
+
+Every UI displaying mutable data MUST subscribe via Supabase Realtime (`useRealtimeChannel` or `supabase.channel(...)`). Skipping requires authorization comment `// realtime: skipped: {reason}: authorized by {name} on {date}`.
+
+## Logging Strategy
+
+DB-first via `lib/logging/`. Mandatory: `logError()` in all try/catch. Recommended: `logAudit()` (mutations/admin), `logAnalytics()` (business events), `logIntegration()` (external APIs). Opt-in PostHog via `lib/observability/`.
 
 ## Design System
 

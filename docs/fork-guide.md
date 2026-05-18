@@ -112,14 +112,14 @@ cp apps/web/.env.example apps/web/.env.local
 #                                           URLs in JSON-LD, OG tags, sitemap, and
 #                                           auth email redirects)
 #   SUPABASE_SERVICE_ROLE_KEY             - from `pnpm supabase:status` (server-only)
-supabase db reset        # applies 3 squashed migrations + seed
+pnpm supabase:reset      # applies squashed migrations + seed
 npx tsc --noEmit         # TypeScript compiles
 pnpm lint                # ESLint clean
 pnpm vitest run          # tests pass
 pnpm dev                 # app runs on localhost:3000
 ```
 
-Optional mobile: `cp apps/mobile/.env.example apps/mobile/.env.local` with the same Supabase URL and anon key.
+Optional mobile: run `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env (no manual copy needed). Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults).
 
 **Check in browser:**
 

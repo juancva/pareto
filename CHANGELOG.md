@@ -10,6 +10,33 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Security (2026-05-17, iter-6 Wave 2)
+
+- **`get_push_tokens_for_users` RPC hardened** (`20260518004403_harden_get_push_tokens_for_users.sql`). Function was `SECURITY DEFINER` with no role gate and granted EXECUTE to `anon` AND `authenticated`. Any caller could fetch (token, platform, user_id) by supplying UUIDs, enabling push-token enumeration and downstream push-spam via the Expo public send endpoint. Fix mirrors sibling `delete_stale_push_tokens`: adds `current_setting('role', true)` gate, REVOKEs anon + authenticated, keeps `service_role` only. Grants verified post-reset.
+- **5 prior P2/P3 findings closed naturally** (re-audited in Wave 2): `privacy:vercel_url_https_assumption`, `authz:logout_route:no_auth_check`, `audit:logout_route:no_audit_event`, `config:supabase_local_auth_dev_defaults`. Findings ledger archived from repo root to `docs/security/findings.md` (root visibility signaled AI slop to forks).
+
+### Fixed (2026-05-17, iter-6 Wave 3)
+
+- **`useRealtimeNotifications` post-token-refresh subscription loss.** The `postgres_changes` channel was set up on first mount and never re-subscribed on `TOKEN_REFRESHED` (Supabase rotates JWT every ~1h). The badge silently stopped delivering events for the rest of the session. Now subscribes to `onAuthStateChange`: re-creates channel on `TOKEN_REFRESHED`, tears down on `SIGNED_OUT`. Mirrors `useRealtimeChannel` and `useRealtimeProfile`.
+- **`usePublicAppSettings` Realtime skip authorization comment.** Public/unauthenticated routes cannot establish authenticated channels; `STABLE` cache tier (5 min) bounds drift. Added inline `// realtime: skipped` comment per `realtime-by-default` rule.
+- **`auth/confirm/route.ts` dead code.** Final `redirect("/error?reason=invalid-params")` was unreachable (every prior branch throws via `redirect()`). Inverted early-return guard.
+
+### Changed (2026-05-17, iter-6 Wave 1: fork-readiness)
+
+- **`docs/index.yml` filtered at fork time** (`scripts/create-project.sh`). Forks inherited a broken Master Map: index.yml referenced 13 Pareto-internal ADRs + 6 QA baseline images that `.templateignore` excluded from rsync. Script now runs a Python post-rsync step that drops `- path:` blocks whose paths match `.templateignore` rules. Smoke verified: 19 entries removed cleanly.
+- **`security-findings.md` archived** to `docs/security/findings.md`; `docs/security/` added to `.templateignore`. Per the new `polish-template` step 6.
+- **`.templateignore` defensive additions:** `.archive`, `trees`, `plan-status.yml` (all `.gitignore`d but lacked layered defense).
+- **`CLAUDE.md.template` enriched with parity-shipped rules.** Was 3.5 KB vs project CLAUDE.md 10.5 KB. Added commands (`dev:mobile`, `dev:all`, `sync-env:mobile`, `test:*`, `supabase:gen:types`), expanded Security Rules CRITICAL block (RLS parity, redirect validation, webhook signature), added Realtime by Default + Logging Strategy sections.
+- **`README.md` accuracy:** test count 399 -> 528+, RPC count 30 -> 31+, marketing routes claim corrected (single-page landing, not 5 inner routes), Admin Portal "planned" -> "shipped".
+- **`CONTEXT.md`:** removed Onboarding glossary entry (feature dropped in migration `20260507154906`).
+- **`docs/fork-guide.md`:** `pnpm supabase:reset` (was raw CLI); added `pnpm sync-env:mobile` step + `[remotes.production]` uncomment reminder.
+- **`docs/fork-checklist-brand.md`:** `PartoLogo` typo -> `ParetoLogo`.
+
+### Changed (2026-05-17, iter-6 Phase A: skill ecosystem)
+
+- **`~/.claude/skills/polish-template/SKILL.md` step 6 added: archive in-root debt files.** Before Phase A audit, glob root for `*-findings.md`, `*-audit.md`, `*-review.md`, `security-*.md` and archive to `docs/<topic>/` with `.templateignore` update + commit BEFORE reviewers run. Race-safe.
+- **`~/.claude/skills/full-review-loop/SKILL.md` ancestry + clean-tree gate prepended.** Verifies `git status --porcelain` empty and `git merge-base --is-ancestor <base> HEAD` before dispatching. Iter-3 PR #10 burned ~1h on stale branch; 30s gate prevents the class of waste.
+
 ### Security (2026-05-17, iter-5 security hardening migration)
 
 - **`push_tokens` FORCE ROW LEVEL SECURITY** (`20260517163000_security_hardening_iter_5.sql`). `push_tokens` was the only user-data table without FORCE RLS applied. Now consistent with all other data tables. Closing the last gap in the template FORCE RLS coverage.
