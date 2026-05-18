@@ -100,7 +100,13 @@ function timingSafeEqual(a: string, b: string): boolean {
 // browser callers, so envelopeOk/Error are intentionally invoked WITHOUT an
 // `origin` argument and no OPTIONS preflight is provided.
 
-/** Best-effort log_error RPC call. Never throws. */
+/** Best-effort log_event RPC call (level=error). Never throws.
+ *
+ * Note: previously called a non-existent `log_error` RPC, which silently failed
+ * with PGRST202 on every invocation, leaving all error catches in this file
+ * with no DB-backed fallback (only ephemeral Edge platform stdout). Aligned to
+ * the `log_event` pattern used by the storage Edge Functions (db-review Wave 2).
+ */
 async function logError(
   serviceClient: ReturnType<typeof createServiceClient>,
   source: string,
@@ -108,14 +114,15 @@ async function logError(
   context?: Record<string, unknown>,
 ): Promise<void> {
   try {
-    await serviceClient.rpc("log_error", {
+    await serviceClient.rpc("log_event", {
+      p_level: "error",
       p_source: source,
       p_message: message.slice(0, 500),
       p_context: context ?? {},
     });
   } catch {
     // Last-resort: console only
-    console.error(`[log_error fallback] ${source}: ${message}`);
+    console.error(`[log_event fallback] ${source}: ${message}`);
   }
 }
 
