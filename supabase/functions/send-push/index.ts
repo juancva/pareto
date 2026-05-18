@@ -106,6 +106,11 @@ function timingSafeEqual(a: string, b: string): boolean {
  * with PGRST202 on every invocation, leaving all error catches in this file
  * with no DB-backed fallback (only ephemeral Edge platform stdout). Aligned to
  * the `log_event` pattern used by the storage Edge Functions (db-review Wave 2).
+ *
+ * supabase-js `.rpc()` resolves with `{error}` on RPC-level failures (PGRST202
+ * function-not-found, signature drift, validator raises) and only throws on
+ * transport failures. The destructure + console.error guard surfaces the
+ * RPC-level error class that the try/catch alone would silently swallow.
  */
 async function logError(
   serviceClient: ReturnType<typeof createServiceClient>,
@@ -114,12 +119,15 @@ async function logError(
   context?: Record<string, unknown>,
 ): Promise<void> {
   try {
-    await serviceClient.rpc("log_event", {
+    const { error: logErr } = await serviceClient.rpc("log_event", {
       p_level: "error",
       p_source: source,
       p_message: message.slice(0, 500),
       p_context: context ?? {},
     });
+    if (logErr) {
+      console.error(`[log_event] ${source}: ${logErr.message ?? String(logErr)}`);
+    }
   } catch {
     // Last-resort: console only
     console.error(`[log_event fallback] ${source}: ${message}`);
