@@ -11,6 +11,8 @@ STATUS: not-implemented
 
 # Chat
 
+> **Note:** This section describes planned functionality not yet implemented in the template.
+
 Not implemented yet. Document here when chat/messaging is built.
 
 ## What to Document

@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-05-17 (polish-template iter-5 / PR #18: security hardening — FORCE RLS on push_tokens, 8 FKs to auth.users ON DELETE SET NULL, auth email confirmations enabled, session timebox/inactivity configured, NotFoundView deduplication, dead legal-page schema removed, dev-principles.md standard added)
+> Last updated: 2026-05-17
 
 ## What This App Does
 
@@ -226,7 +226,7 @@ All 12 tables are active and fully documented above.
 | Mobile `(auth)/error.tsx` is a parity placeholder route with no caller. Either delete (YAGNI) or record an ADR documenting it as a deep-link error landing for future flows. Flagged by architecture-reviewer during retroactive Mobile Parity Week review (2026-05-17). | nice-to-have | [PKO-278](https://linear.app/pko/issue/PKO-278) | Next mobile review cycle |
 | Security hardening P2: trigger `protect_profile_fields` (migration `20260516195038`) uses `SET search_path = 'pg_temp', 'pg_catalog', 'public'`. Standard prefers `''` + fully qualified refs to eliminate the `pg_temp`/`public` shadowing surface. Not exploitable today (trigger is INVOKER, not SECURITY DEFINER) but a new migration would harden it. Flagged by security-reviewer 2026-05-17. | nice-to-have | [PKO-279](https://linear.app/pko/issue/PKO-279) | Next security sweep |
 | Phase 0 verify-premise (standard `template-polish-discipline.md`) lists grep + ADRs + inventory + git log but NOT "check PM tool for already-closed tickets". iter-3 actual failure mode was exactly a stale Linear status (PKO-216) the roadmap row never reflected. Adding "check Linear/ClickUp/Jira for ticket status" to Phase 0 closes the loop. Flagged by panoramic-review (Lens 5) 2026-05-17. | nice-to-have | — | Next polish iter (template-polish-discipline standard update) |
-| `handleError` allowlist (ADR-0090) closes raw `Error.message` leakage but does not strip Zod parse errors, whose default messages can include the user's raw input (`Expected string, received {value}`). For a form-error mapper this is a real edge case; forks wiring Zod inside hook catch blocks could surface user input in toasts. Either (a) extend `USER_FACING_MESSAGES` matching to strip Zod patterns or (b) document in ADR-0090 alternatives that Zod errors must be caught upstream and re-thrown with a curated message. Flagged by panoramic-review (Lens 5) 2026-05-17. | nice-to-have | — | Next security sweep |
+| `handleError` allowlist (ADR-0093) closes raw `Error.message` leakage but does not strip Zod parse errors, whose default messages can include the user's raw input (`Expected string, received {value}`). For a form-error mapper this is a real edge case; forks wiring Zod inside hook catch blocks could surface user input in toasts. Either (a) extend `USER_FACING_MESSAGES` matching to strip Zod patterns or (b) document in ADR-0093 alternatives that Zod errors must be caught upstream and re-thrown with a curated message. Flagged by panoramic-review (Lens 5) 2026-05-17. | nice-to-have | — | Next security sweep |
 
 ### Architecture Overhaul Decisions (2026-05-04, Phase 2)
 
