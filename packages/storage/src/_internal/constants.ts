@@ -59,3 +59,15 @@ export const MIME_LABELS: Record<string, string> = {
  */
 export const UPSERT_CACHE_CONTROL = "60";
 
+/**
+ * Upload retry policy. Restored after ADR-0090 refactor inadvertently dropped
+ * the prior hook's retry loop. Ported from apps/web/lib/storage/constants.ts
+ * (pre-refactor) to preserve original transient-failure behavior.
+ *
+ * Semantics: number of RETRIES (additional attempts) after the initial try.
+ * Total attempts = UPLOAD_MAX_RETRIES + 1. delaysMs length must equal
+ * UPLOAD_MAX_RETRIES.
+ */
+export const UPLOAD_MAX_RETRIES = 2;
+export const UPLOAD_RETRY_DELAYS_MS = [1000, 3000] as const;
+
