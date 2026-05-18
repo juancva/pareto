@@ -12,7 +12,6 @@ import {
   FILE_UPLOAD_MIME_TYPES,
   MIME_LABELS,
 } from "@/lib/storage/constants";
-import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 
 // ---------------------------------------------------------------------------
@@ -200,8 +199,21 @@ export function FileUpload({
               Uploading…
             </span>
           </div>
-          {/* Progress is indeterminate by design: signed-URL upload exposes no byte-level events. */}
-          <Progress aria-label="Upload progress" />
+          {/* Indeterminate by design: signed-URL upload exposes no byte-level
+              events (ADR-0090). The Radix Progress primitive renders empty
+              without a value, so we use a custom bar with a CSS keyframe. */}
+          <div
+            role="progressbar"
+            aria-label="Upload progress"
+            aria-valuetext="Uploading"
+            aria-busy="true"
+            className="bg-muted relative h-1.5 w-full overflow-hidden rounded-full"
+          >
+            <div
+              className="bg-primary absolute inset-y-0 w-1/3 rounded-full"
+              style={{ animation: "indeterminate 1.5s ease-in-out infinite" }}
+            />
+          </div>
         </div>
       )}
 
