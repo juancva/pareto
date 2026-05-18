@@ -21,37 +21,17 @@ import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
 import { logger } from "../_shared/logger.ts";
 import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
+import {
+  ALLOWED_UPLOAD_BUCKETS,
+  ALLOWED_ENTITY_TYPES,
+  ALLOWED_MIME_TYPES,
+  MIME_EXTENSIONS,
+  FILE_UPLOAD_MAX_SIZE_BYTES,
+} from "../_shared/storage-constants.ts";
 
 const SOURCE = "storage-create-upload-url";
 
 const RATE_LIMIT_CONFIG = { maxRequests: 20, windowSeconds: 60 };
-
-const ALLOWED_UPLOAD_BUCKETS = new Set(["files", "temp"]);
-const ALLOWED_ENTITY_TYPES = new Set([
-  "general",
-  "documents",
-  "invoices",
-  "receipts",
-  "avatars",
-  "attachments",
-]);
-const ALLOWED_MIME_TYPES = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-]);
-const MIME_EXTENSIONS: Record<string, string> = {
-  "application/pdf": "pdf",
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
-};
-const FILE_UPLOAD_MAX_SIZE_BYTES = 52_428_800; // 50 MB
 
 // service-only: do not setSession on this client. Shared across concurrent
 // requests in the same Deno isolate; only used for log_event RPC writes

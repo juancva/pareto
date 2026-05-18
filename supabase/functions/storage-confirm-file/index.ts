@@ -20,19 +20,11 @@ import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
 import { logger } from "../_shared/logger.ts";
 import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
+import { ALLOWED_ENTITY_TYPES } from "../_shared/storage-constants.ts";
 
 const SOURCE = "storage-confirm-file";
 
 const RATE_LIMIT_CONFIG = { maxRequests: 20, windowSeconds: 60 };
-
-const ALLOWED_ENTITY_TYPES = new Set([
-  "general",
-  "documents",
-  "invoices",
-  "receipts",
-  "avatars",
-  "attachments",
-]);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
