@@ -10,6 +10,15 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 
 ## [Unreleased]
 
+### Changed (2026-05-18, fork-readiness polish iter-9)
+
+- **`knip.json` now suppresses template-pattern false positives.** Default knip run flagged ~50 unused files; ~95% were patterns it cannot trace statically (Edge Functions deployed at runtime, QA scripts invoked via CLI, React Email templates loaded dynamically by `send-email`, `.native.ts` resolved by Metro per platform). Ignores added for `scripts/qa/**`, `**/*.native.{ts,tsx}`, `apps/web/lib/email/templates/**`, and `supabase/functions/_examples` + `_shared` workspaces. Forkers running `pnpm dlx knip` now see ~30 actionable findings instead of 50+.
+
+### Removed (2026-05-18, fork-readiness polish iter-9)
+
+- **`apps/web/package.json` drops 7 genuinely unused deps:** `@dnd-kit/core`, `@dnd-kit/modifiers`, `@dnd-kit/sortable`, `@dnd-kit/utilities`, `culori`, `@types/culori`, `motion`. Each verified with grep across `.ts/.tsx/.js/.mjs/.json/.css/.cjs/.html` (0 source matches each). The `motion` package was kept by knip false-confidence: the only project occurrences are `motion-safe:` / `motion-reduce:` Tailwind core utility class names, not the npm package. `react-colorful` kept (used by `components/color-picker.tsx`, consumed by tiptap color section).
+- **`apps/web/package.json` drops `clsx` and `tailwind-merge` from direct deps.** Both are consumed by `packages/utils/src/cn.ts` only; apps/web has zero direct imports. They resolve transitively when apps/web imports `cn` from `@pareto/utils`. Removed to keep `apps/web/package.json` honest about its actual surface.
+
 ### Security (2026-05-18, iter-8 security re-audit, depth-first)
 
 - **Iter-8 re-audit found no P0/P1 regressions; ADR-0092 holds.** Three reviewers (security + edge-cases + db, all opus, read-only) ran in parallel against `dev @ ca8ff54` with explicit briefing not to re-litigate ADR-0092 decisions (FORCE RLS asymmetry, public avatars bucket, DEBT-014 mobile avatar EF bypass). All 8 iter-7 findings remain resolved. New findings are forward-looking hardening; 4 were fixed in this PR (1 functional should-fix + 3 nits). 3 P3 hardening items remain open for a separate batch (no exploitation today). Reports: `reports/security-iter-8.md`, `reports/edge-cases-iter-8.md`, `reports/db-iter-8.md`.
