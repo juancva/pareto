@@ -159,8 +159,9 @@ Cross-platform upload module with avatar and file flows shipped. Web + mobile sh
 ### File layout (after refactor)
 
 - `packages/storage/src/{avatar,file,index}.ts` (adapters + exports)
-- `packages/storage/src/_internal/{constants,validate-image,compress-image,error-messages,timeout}.ts` (shared core)
+- `packages/storage/src/_internal/{constants,validate-image,compress-image,compress-image.native,error-messages,timeout,with-retry,types}.ts` (shared core; `.native.ts` = mobile stub via Metro platform resolution; `with-retry.ts` = generic retry-with-backoff used by both upload adapters)
 - `supabase/functions/storage-{create-upload-url,confirm-file,delete-file}/index.ts` (Edge Functions)
+- `supabase/functions/_shared/storage-constants.ts` (Deno-importable allowlists: upload buckets, entity types, MIME types, file size cap; mirrors `packages/storage/src/_internal/constants.ts` and `is_valid_entity_type()` SQL helper; three-location sync required when extending)
 - `apps/web/lib/storage/{avatars,constants}.ts` (re-export shims, zero behavior; can be removed in a future cleanup)
 - `apps/web/lib/hooks/use-file-upload.ts` (thin React wrapper: state, progress, retry; delegates to `@pareto/storage`)
 - `apps/web/components/file-upload.tsx` and `components/admin/avatar-uploader.tsx` (callers, unchanged by the refactor)

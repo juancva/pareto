@@ -405,6 +405,31 @@ files:
     priority: medium
     status: active
     tech: [nextjs, design]
+  - path: decisions/0087-public-urls-in-hooks-mappers.md
+    context: "Load when composing storage URLs in hooks, choosing between signed URLs and public URLs, or implementing getPublicStorageUrl(). ADR 0087: public URLs composed in hooks mappers via getPublicStorageUrl(), not in UI consumers or Edge Functions."
+    priority: medium
+    status: active
+    tech: [supabase, nextjs, react-query]
+  - path: decisions/0088-entity-hook-ssot.md
+    context: "Load when creating a new domain hook, deciding where a hook lives (packages/ vs apps/), or enforcing entity-hook SSoT. ADR 0088: every domain entity has one canonical hook in packages/hooks/src/; all clients go through it."
+    priority: medium
+    status: active
+    tech: [domain, nextjs, expo]
+  - path: decisions/0089-cross-platform-feature-parity.md
+    context: "Load when porting a web feature to mobile, adding logic to apps/ that should be in packages/, or reviewing cross-platform architecture. ADR 0089: web-first parity flow; DB/RPC/hooks/validators/types in packages/, UI per surface."
+    priority: medium
+    status: active
+    tech: [nextjs, expo, domain]
+  - path: decisions/0090-storage-shared-core-and-edge-functions.md
+    context: "Load when working on file uploads, avatar uploads, packages/storage/, or storage Edge Functions. Supersedes ADR-0064 Decision 2: Server Actions replaced by three storage Edge Functions; shared core in packages/storage/src/_internal/."
+    priority: high
+    status: active
+    tech: [supabase, nextjs, expo]
+  - path: decisions/0090-handle-error-allowlist-defense-in-depth.md
+    context: "Load when modifying handleError(), toAppError(), error-mapping helpers in packages/db/src/errors.ts, or reviewing info-disclosure risk. ADR 0090-b: handleError returns err.message only when it appears in USER_FACING_MESSAGES allowlist."
+    priority: medium
+    status: active
+    tech: [domain, supabase]
   - path: decisions/0091-fork-time-index-yml-filtering.md
     context: "Load when editing scripts/create-project.sh, .templateignore, docs/index.yml, or designing how Pareto-internal artifacts are excluded from forks. ADR 0091: Python post-rsync step filters docs/index.yml entries whose paths match .templateignore, preventing broken Master Map pointers in every fork."
     priority: medium

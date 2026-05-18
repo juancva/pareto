@@ -31,6 +31,7 @@ Shared Deno modules available to all Edge Functions via import. Not deployed as 
 | `logger`                  | `supabase/functions/_shared/logger.ts`     | Structured JSON logger for Deno Edge Functions. Exports `log(level, message, context?)` and level-specific helpers (`logInfo`, `logWarn`, `logError`). Outputs JSON to stdout for Supabase log aggregation. |
 | `rateLimitKeyFromRequest` | `supabase/functions/_shared/rate-limit.ts` | Extracts a rate-limit key from a Deno `Request` (e.g. IP from `x-forwarded-for`). Used by the in-memory rate limiter.                                                                                       |
 | `InMemoryRateLimiter`     | `supabase/functions/_shared/rate-limit.ts` | Token-bucket in-memory rate limiter for Deno Edge Functions. Accepts `{ maxRequests, windowMs }`. Warns that state resets on cold starts; suitable for soft limits, not strict enforcement.                 |
+| `ALLOWED_UPLOAD_BUCKETS`, `ALLOWED_ENTITY_TYPES`, `ALLOWED_MIME_TYPES`, `MIME_EXTENSIONS`, `FILE_UPLOAD_MAX_SIZE_BYTES` | `supabase/functions/_shared/storage-constants.ts` | Storage allowlists consolidated from all three storage EFs into a single Deno-importable module. Mirrors `packages/storage/src/_internal/constants.ts` (TS) and `is_valid_entity_type()` SQL helper (DB). Forks extending entity types must update all three locations. Added in Group B fixes (PR #15). |
 
 ## Client Invoker (`lib/supabase/edge.ts`)
 
