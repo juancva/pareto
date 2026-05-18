@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import { Eye, FileText, Lock, Palette, Shield, UserCog } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 interface Feature {
   id: string;
@@ -60,15 +60,15 @@ interface Feature190Props {
 
 const Feature190 = ({ className }: Feature190Props) => {
   return (
-    <section className={cn("py-32", className)}>
+    <section className={cn("py-20 md:py-24", className)}>
       <div className="container">
         <div className="flex flex-col items-center text-center">
           <h2 className="mb-4 text-4xl font-semibold tracking-tight sm:text-5xl">
             Everything you need, already wired
           </h2>
           <p className="text-muted-foreground mb-8 max-w-3xl text-lg sm:text-xl">
-            Blueprint ships six production-ready pillars so you stop configuring boilerplate and
-            start building your product from day one.
+            Pareto ships six production-ready pillars so you stop configuring boilerplate and start
+            building your product from day one.
           </p>
         </div>
 

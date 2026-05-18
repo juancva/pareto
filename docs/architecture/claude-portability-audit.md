@@ -1,6 +1,6 @@
 # `.claude/` Portability Audit
 
-> Goal: Make `blueprint/.claude/` self-sufficient so a forker (or this user on a fresh machine) gets ~80% of the value without needing the user-level `~/.claude/` ecosystem.
+> Goal: Make `pareto/.claude/` self-sufficient so a forker (or this user on a fresh machine) gets ~80% of the value without needing the user-level `~/.claude/` ecosystem.
 
 **Date:** 2026-04-06
 **Phase:** 1 of 3 (audit, read-only)
@@ -26,7 +26,7 @@
 | `/find-ui-components`                  | CLAUDE.md, design-system-enforcement.md                              | CRITICAL | Port slim version (search order doc only).                       |
 | `/design-first-ui`                     | CLAUDE.md (UI/UX Pipeline)                                           | CRITICAL | Port slim version (workflow checklist).                          |
 | `/update-docs`                         | CLAUDE.md, dac.md, documentation.md, post-migration-doc-sync.md      | CRITICAL | Port slim version (inventory + app-snapshot sync).               |
-| `/ship-feature`                        | CLAUDE.md, blueprint-readme-sync.md, suggest-smoke-test.md           | CRITICAL | Port slim version (mark shipped + template-capabilities update). |
+| `/ship-feature`                        | CLAUDE.md, pareto-readme-sync.md, suggest-smoke-test.md           | CRITICAL | Port slim version (mark shipped + template-capabilities update). |
 | `/capture-knowledge`                   | CLAUDE.md, dac.md                                                    | CRITICAL | Port slim version (append to memory/docs).                       |
 | `/record-decision`                     | CLAUDE.md, dac.md                                                    | CRITICAL | Port slim version (create ADR).                                  |
 | `/smoke-test`                          | CLAUDE.md, suggest-smoke-test.md                                     | CRITICAL | Port slim version (run project test scripts).                    |
@@ -55,12 +55,12 @@
 
 ## Rules from `~/.claude/rules/` not present in project that are CRITICAL to port
 
-| Source rule                       | Why critical for Blueprint                                                                                                                | Action                                                      |
+| Source rule                       | Why critical for Pareto                                                                                                                | Action                                                      |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `protect-prebuilt-code.md`        | Blueprint heavily uses shadcn/ui, Supabase UI, Vercel AI Elements. Without this rule, AI will rewrite vendored code on first review pass. | **PORT** to `.claude/rules/protect-prebuilt-code.md`        |
+| `protect-prebuilt-code.md`        | Pareto heavily uses shadcn/ui, Supabase UI, Vercel AI Elements. Without this rule, AI will rewrite vendored code on first review pass. | **PORT** to `.claude/rules/protect-prebuilt-code.md`        |
 | `verification-before-claims.md`   | Generic quality gate. Prevents "tests pass" claims without running tests.                                                                 | **PORT** to `.claude/rules/verification-before-claims.md`   |
 | `design-first-workflow.md`        | Already referenced in `CLAUDE.md` line 173. Currently broken (file does not exist project-side).                                          | **PORT** to `.claude/rules/design-first-workflow.md`        |
-| `component-install-adaptation.md` | Blueprint installs shadcn/blocks frequently. Auto-adaptation is part of the value prop.                                                   | **PORT** to `.claude/rules/component-install-adaptation.md` |
+| `component-install-adaptation.md` | Pareto installs shadcn/blocks frequently. Auto-adaptation is part of the value prop.                                                   | **PORT** to `.claude/rules/component-install-adaptation.md` |
 
 ## Rules to NOT port (personal / not portable)
 
@@ -85,7 +85,7 @@
 | `suggest-qa-tests.md`          | Suggests `/generate-qa-tests` and `/visual-qa` without fallback                  | Add: "If you don't have user-level skills, run tests manually." |
 | `suggest-smoke-test.md`        | Suggests `/smoke-test` (which we're porting) and `/gcp-verify-deploy` (personal) | Update reference; remove GCP.                                   |
 | `suggest-web-qa.md`            | Suggests `/web-qa` and `/full-review-loop`                                       | Mark as Enhanced.                                               |
-| `blueprint-readme-sync.md`     | Triggers on `/ship-feature` (which we're porting)                                | OK after port.                                                  |
+| `pareto-readme-sync.md`     | Triggers on `/ship-feature` (which we're porting)                                | OK after port.                                                  |
 | `dac.md`                       | References 7+ user-level skills                                                  | Replace with ported slim versions; mark rest Enhanced.          |
 | `session-health-check.md`      | Auto-creates Linear tickets via sub-agents                                       | Mark Linear integration as optional.                            |
 | `documentation.md`             | OK as-is (project-agnostic guidance)                                             | No change.                                                      |
@@ -117,7 +117,7 @@ Priority order (1 = first):
 
 | Line(s)           | Content                                                                | Why remove                 |
 | ----------------- | ---------------------------------------------------------------------- | -------------------------- |
-| 252               | `agent-os/specs/blueprint-master/plan-status.yml`                      | Personal tracking          |
+| 252               | `agent-os/specs/pareto-master/plan-status.yml`                      | Personal tracking          |
 | 244-252 (PM Tool) | Linear PKO config                                                      | Personal workspace         |
 | 191               | `/start-wave` mention                                                  | Personal worktree workflow |
 | 237               | `MEMORY.md` thread-end / session-end note                              | Personal lifecycle         |

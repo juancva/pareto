@@ -195,16 +195,86 @@ switch (event.type) {
 }
 ```
 
+## Supabase Send Email Hook (canonical pattern for Pareto)
+
+For projects on Supabase Auth (Pareto, forks of Pareto), do NOT call `resend.emails.send()` directly from app code for auth flows (signup confirmation, recovery, magic link, invite, email change). Use the **Send Email Hook**: Supabase Auth calls your Edge Function with a signed payload; the function picks a template by `email_action_type` and sends via Resend.
+
+```
+auth.signUp()  ->  Supabase Auth  ->  POST /functions/v1/send-email
+                                       (verify webhook-signature, StandardWebhooks)
+                                       (switch on email_data.email_action_type)
+                                       (render React Email component)
+                                       (resend.emails.send)
+```
+
+Why: the Hook is native to Supabase Auth. No custom DB triggers. Tokens, redirects, and rate limiting stay inside Supabase. Replacing SMTP with a hook gives you React Email plus observability without inventing the wiring.
+
+Companion standards: `supabase/auth-hooks` (hook config, payload shape, secret format), `supabase/serverless-webhook-reliability` (response-first if total time exceeds 500ms), `frontend/transactional-email-templates` (template authoring).
+
+Code reference (source of truth): `~/.claude/skills/resend/send-email/references/supabase-edge-functions.md`.
+
+## Auto-provisioning with Resend Management API
+
+When bootstrapping a new project (or fork), prefer programmatic domain creation over Dashboard clicks. The Resend API returns DNS records on creation; the human only pastes them at the registrar.
+
+```ts
+const { data, error } = await resend.domains.create({
+  name: 'mail.acme.com',                // always a subdomain, never root
+  region: 'us-east-1',                  // or eu-west-1, sa-east-1, ap-northeast-1
+  custom_return_path: 'send',
+});
+// data.records includes SPF TXT, 3x DKIM CNAME, MX, optional DMARC
+```
+
+Key facts:
+
+- **API key scope matters.** Full-access keys can call `domains.create()`. Sending-access keys return 401. Verify scope at skill startup.
+- **Domain region is sticky.** Picking `us-east-1` for EU users hurts latency and weakens GDPR data-residency posture. Prompt the developer, do not auto-select.
+- **Verification is async.** DNS propagation can take 5 minutes to 48 hours. Never block on `domains.get()` polling; return a verify command and let the user run it later.
+- **Least privilege for runtime.** Use the full-access key only at provisioning time. For the Edge Function runtime, generate a restricted sending-only key via `resend.apiKeys.create({ permission: 'sending_access', domain_id })` and store that as the secret. (Optional v2 hardening.)
+- **DNS auto-add by registrar.** Resend cannot push records to the registrar. Skill responsibility: print records and, when possible, run `vercel dns add` (Vercel) or Cloudflare API. Generic registrars fall back to manual copy-paste.
+
+## Welcome vs Confirmation: keep them separate
+
+These are two different emails with two different jobs. Combining them hurts deliverability and confuses users.
+
+| Trait | Confirmation (signup) | Welcome |
+|---|---|---|
+| **Trigger** | `auth.signUp()` (Send Email Hook, `email_action_type: 'signup'`) | `auth.users.email_confirmed_at` transitions NULL to NOT NULL |
+| **Goal** | Security: prove the user owns the inbox | Onboarding: explain what to do next |
+| **Tone** | Transactional, terse, single CTA (verify) | Friendly, richer, multiple links allowed |
+| **Spam-filter posture** | High urgency, plain | More image/CTA tolerance OK |
+| **Reply-to** | `noreply@` is fine | Use a real address (`hello@`, support inbox) |
+
+Mixing them (a "Welcome to Acme, please confirm your email" mega-email) creates one email that fails both jobs: too friendly to feel like a security check, too security-heavy to feel like onboarding. Spam filters notice the mismatch.
+
+Wire welcome via a DB trigger on `auth.users` UPDATE (`email_confirmed_at IS NOT NULL` from `NULL`), calling a separate Edge Function (`send-welcome`) via `pg_net`. Never fire welcome from `INSERT` (would send before confirmation, including to bots and typos).
+
+## Anti-patterns (provider-specific)
+
+| Anti-pattern | Why it fails | Fix |
+|---|---|---|
+| Configure Supabase SMTP with Resend SMTP credentials | Loses React Email plus observability; adds a hop; harder to debug bounces | Use Send Email Hook plus `resend.emails.send()` |
+| Send from frontend (`resend.emails.send()` in a client component) | Leaks API key to bundle; no rate limiting | Edge Function (server-side) only |
+| Combine welcome plus confirmation in one email | See "Welcome vs Confirmation" above | Two separate functions, two separate triggers |
+| Block skill execution on `resend.domains.get()` until verified | DNS propagation is async (minutes to days) | Print verify command; let user run later |
+| Reuse the full-access provisioning key as the Edge Function runtime secret | Violates least privilege; key leak compromises domain config | Generate sending-only key with `apiKeys.create()` for runtime |
+| Hardcode region (`us-east-1`) | Hurts latency for non-US users; weakens GDPR | Prompt at provisioning, store choice |
+| Skip `webhook-signature` verification on the Send Email Hook | Anyone with the URL can spoof emails as your domain | StandardWebhooks v1 verify, no exceptions |
+
 ## Rules
 
-- **Transactional and marketing are separate** — different providers, different domains
-- **React Email for templates** — type-safe, previewable, maintainable
-- **Provider-agnostic interface** — `sendEmail()` wraps the provider (swap without rewriting)
-- **Log every email** — email_logs table for debugging delivery issues
-- **DNS records (SPF, DKIM, DMARC)** — set up on day 1 or emails go to spam
-- **Custom domain required** — `noreply@myapp.com`, not `@resend.dev`
-- **Handle bounces and complaints** — stop sending to bounced/complained addresses
-- **Track webhooks** — delivery status via provider webhooks (see `webhook-handling`)
-- **Test with preview** — `npx react-email dev` to preview templates before sending
+- **Transactional and marketing are separate**: different providers, different domains
+- **React Email for templates**: type-safe, previewable, maintainable
+- **Provider-agnostic interface**: `sendEmail()` wraps the provider (swap without rewriting)
+- **Log every email**: email_logs table for debugging delivery issues
+- **DNS records (SPF, DKIM, DMARC)**: set up on day 1 or emails go to spam
+- **Custom domain required**: `noreply@myapp.com`, not `@resend.dev`
+- **Handle bounces and complaints**: stop sending to bounced/complained addresses
+- **Track webhooks**: delivery status via provider webhooks (see `webhook-handling`)
+- **Test with preview**: `npx react-email dev` to preview templates before sending
+- **Auth flows on Supabase use the Send Email Hook**: see `supabase/auth-hooks`
+- **Welcome separated from confirmation**: different trigger, different function, different tone
 - See also: `webhook-handling` for webhook logs and generic handling patterns
 - See also: `data-privacy` for email retention and opt-out compliance
+- See also: `supabase/auth-hooks`, `frontend/transactional-email-templates`

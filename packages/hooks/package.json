@@ -1,5 +1,5 @@
 {
-  "name": "@blueprint/hooks",
+  "name": "@pareto/hooks",
   "version": "0.0.0",
   "private": true,
   "exports": {
@@ -20,12 +20,13 @@
     "@vitejs/plugin-react": "^4.0.0",
     "happy-dom": "^20.8.9",
     "react-dom": "19.2.0",
+    "rollup": "^4.0.0",
     "vitest": "^4.1.0"
   },
   "dependencies": {
-    "@blueprint/db": "workspace:*",
-    "@blueprint/types": "workspace:*",
-    "@blueprint/utils": "workspace:*",
-    "@tanstack/react-query": "^5.90.21"
+    "@pareto/db": "workspace:*",
+    "@pareto/types": "workspace:*",
+    "@pareto/utils": "workspace:*",
+    "@tanstack/react-query": "^5.100.9"
   }
 }

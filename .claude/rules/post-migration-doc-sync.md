@@ -16,7 +16,7 @@ After creating or modifying files in `supabase/migrations/`, or running `supabas
 
 ## Why this rule exists
 
-Blueprint's app-snapshot said "No custom database tables yet" after 5 tables + triggers + RPCs were already shipped. This rule prevents documentation from falling behind database changes.
+Pareto's app-snapshot said "No custom database tables yet" after 5 tables + triggers + RPCs were already shipped. This rule prevents documentation from falling behind database changes.
 
 ## Scope
 

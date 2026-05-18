@@ -19,7 +19,7 @@ Accepted (2026-04-08)
 
 ## Context
 
-Blueprint's monorepo has a `packages/ui` directory. During the Wave 3 monorepo migration (ADR-0051), the question arose: should `packages/ui` contain shared UI primitives usable by both `apps/web` and `apps/mobile`?
+Pareto's monorepo has a `packages/ui` directory. During the Wave 3 monorepo migration (ADR-0051), the question arose: should `packages/ui` contain shared UI primitives usable by both `apps/web` and `apps/mobile`?
 
 Web uses **shadcn/ui** (Radix UI + DOM elements). Mobile uses **react-native-reusables** (RN primitives). These two component systems are fundamentally incompatible:
 
@@ -64,7 +64,7 @@ Re-evaluate if:
 - Tamagui v2 ships with stable Radix parity and active community (> 2026-Q3)
 - react-native-web reaches production-stable parity with Radix Portal components
 - A use case emerges where 3+ shared components would provide measurable value
-- The Blueprint team adds a third platform (e.g., desktop Electron) where duplication cost is high
+- The Pareto team adds a third platform (e.g., desktop Electron) where duplication cost is high
 
 ## Cross-References
 

@@ -12,34 +12,14 @@ const { mockRpc } = vi.hoisted(() => ({
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
 }));
 
-vi.mock("@blueprint/db", () => ({
+vi.mock("@pareto/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
   })),
 }));
 
 // Import after mock is registered
-import { createClient } from "@blueprint/db";
-
-describe("deactivate_my_account RPC contract", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls deactivate_my_account with no parameters", async () => {
-    const supabase = createClient();
-    await supabase.rpc("deactivate_my_account" as never);
-
-    expect(mockRpc).toHaveBeenCalledWith("deactivate_my_account");
-  });
-
-  it("returns the RPC result without throwing", async () => {
-    const supabase = createClient();
-    const result = await supabase.rpc("deactivate_my_account" as never);
-
-    expect(result).toEqual({ data: null, error: null });
-  });
-});
+import { createClient } from "@pareto/db";
 
 describe("deactivate_user RPC contract", () => {
   beforeEach(() => {

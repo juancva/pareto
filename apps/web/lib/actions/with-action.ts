@@ -48,15 +48,15 @@ interface WithActionOptions<L extends GuardLevel> {
  * Wrap a server action body with auth + error handling.
  *
  * @example
- * export async function updateBrandSettingsAction(input: BrandSettings) {
- *   const parsed = brandSettingsSchema.safeParse(input);
+ * export async function updateNotificationFlagAction(input: { key: string; value: boolean }) {
+ *   const parsed = schema.safeParse(input);
  *   if (!parsed.success) return actionFail("invalid_input", parsed.error.message);
  *
  *   return withAction(
- *     "brand-settings.update",
+ *     "notification-flags.update",
  *     { guard: "admin", revalidate: "/admin/settings" },
  *     async ({ supabase }) => {
- *       const { error } = await supabase.rpc("update_brand_settings", { ... });
+ *       const { error } = await supabase.rpc("update_notification_flag", { ... });
  *       if (error) throw error;
  *       return null;
  *     },

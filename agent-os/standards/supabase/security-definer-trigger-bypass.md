@@ -66,4 +66,4 @@ The `true` parameter scopes the change to the current transaction. After the fun
 
 - Any project using PostgREST (Supabase) with SECURITY DEFINER functions
 - Specifically when combining field-protection triggers with admin RPCs that modify those fields
-- Blueprint example: `update_member_role()` needs to set `org_role` on `profiles`, but `protect_profile_fields()` trigger blocks `org_role` changes for non-service-role callers
+- Pareto example: `update_member_role()` needs to set `org_role` on `profiles`, but `protect_profile_fields()` trigger blocks `org_role` changes for non-service-role callers

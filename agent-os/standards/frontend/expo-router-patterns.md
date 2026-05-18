@@ -1,6 +1,6 @@
 # Expo Router Patterns
 
-Expo Router v4 file-based routing conventions for the Blueprint mobile app. Mirrors the web route structure where possible.
+Expo Router v4 file-based routing conventions for the Pareto mobile app. Mirrors the web route structure where possible.
 
 ## Route group structure
 
@@ -117,16 +117,16 @@ Configure in `app.json`:
 ```json
 {
   "expo": {
-    "scheme": "blueprint",
+    "scheme": "pareto",
     "ios": {
-      "associatedDomains": ["applinks:app.blueprint.dev"]
+      "associatedDomains": ["applinks:app.pareto.dev"]
     },
     "android": {
       "intentFilters": [
         {
           "action": "VIEW",
           "autoVerify": true,
-          "data": [{ "scheme": "https", "host": "app.blueprint.dev" }],
+          "data": [{ "scheme": "https", "host": "app.pareto.dev" }],
           "category": ["BROWSABLE", "DEFAULT"]
         }
       ]
@@ -135,7 +135,7 @@ Configure in `app.json`:
 }
 ```
 
-Custom scheme (`blueprint://`) for development. Universal Links (iOS) and App Links (Android) for production.
+Custom scheme (`pareto://`) for development. Universal Links (iOS) and App Links (Android) for production.
 
 ## Typed routes
 
@@ -242,8 +242,8 @@ Use `router` from `expo-router` for imperative navigation. Never use React Navig
 
 ## Related Standards
 
-- **Auth flow detail:** `frontend/mobile-auth-flow` -- the 3-part pattern (getSession + onAuthStateChange + AppState) and the AuthGate component used in Blueprint's actual root layout
-- **Source layout:** `frontend/expo-app-src-layout` -- Blueprint uses `src/` directory (routes live at `src/app/`, not `app/`)
+- **Auth flow detail:** `frontend/mobile-auth-flow` -- the 3-part pattern (getSession + onAuthStateChange + AppState) and the AuthGate component used in Pareto's actual root layout
+- **Source layout:** `frontend/expo-app-src-layout` -- Pareto uses `src/` directory (routes live at `src/app/`, not `app/`)
 - **Error boundaries:** `frontend/expo-router-error-boundaries` -- ErrorBoundary export pattern per layout
 
 ## Rules

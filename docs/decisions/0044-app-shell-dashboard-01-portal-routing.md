@@ -14,7 +14,7 @@ DEPENDENCIES:
 
 ## Context and Problem Statement
 
-Blueprint needed an authenticated app shell (sidebar + header) to replace the minimal header-only layout in `/protected`. Phase 4A design research evaluated sidebar blocks, admin layout patterns, and route naming conventions. The app shell must serve all authenticated users (regular + admin) with role-based navigation, and the route naming must be generic enough for a boilerplate targeting 23+ app types.
+Pareto needed an authenticated app shell (sidebar + header) to replace the minimal header-only layout in `/protected`. Phase 4A design research evaluated sidebar blocks, admin layout patterns, and route naming conventions. The app shell must serve all authenticated users (regular + admin) with role-based navigation, and the route naming must be generic enough for a boilerplate targeting 23+ app types.
 
 ## Considered Options
 

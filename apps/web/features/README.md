@@ -1,10 +1,10 @@
-# Blueprint Feature Registry
+# Pareto Feature Registry
 
-Installable feature modules for Blueprint forks. Each feature is a self-contained set of files (components, routes, migrations, hooks) that extends the base template.
+Installable feature modules for Pareto forks. Each feature is a self-contained set of files (components, routes, migrations, hooks) that extends the base template.
 
 ## Philosophy
 
-Blueprint's base template includes only what 80%+ of apps need. Everything else is a feature module you install when your fork needs it. Inspired by shadcn/ui (component registry), Supabase UI (block registry), and Canvas by Airdev (feature toggles).
+Pareto's base template includes only what 80%+ of apps need. Everything else is a feature module you install when your fork needs it. Inspired by shadcn/ui (component registry), Supabase UI (block registry), and Canvas by Airdev (feature toggles).
 
 See [ADR-0027](../docs/decisions/0027-minimal-base-installable-features.md) for the full decision.
 
@@ -23,7 +23,7 @@ Each feature has a `README.md` with manual installation steps. The `registry.jso
 The goal is a CLI tool that automates installation:
 
 ```bash
-npx blueprint add social-auth
+npx pareto add social-auth
 ```
 
 This would: copy files, modify existing files (add imports, update routes), run migrations, and update env templates. This is tracked in the roadmap as "Feature Registry CLI".

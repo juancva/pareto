@@ -20,7 +20,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 // Renders Dialog on desktop, bottom Drawer on mobile.
 // Uses useIsMobile() (768px breakpoint, matches Tailwind sm:).

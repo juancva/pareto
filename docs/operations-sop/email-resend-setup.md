@@ -1,6 +1,6 @@
 ---
 TITLE: Email Setup with Resend
-AI_CONTEXT: Load when setting up transactional email for a Blueprint fork, configuring Resend domains, or troubleshooting email deliverability.
+AI_CONTEXT: Load when setting up transactional email for a Pareto fork, configuring Resend domains, or troubleshooting email deliverability.
 DEPENDENCIES:
   - ../integrations/
 TECH: [resend, email]
@@ -8,7 +8,7 @@ TECH: [resend, email]
 
 # Email Setup with Resend
 
-Step-by-step SOP for configuring transactional email on a new Blueprint fork using Resend.
+Step-by-step SOP for configuring transactional email on a new Pareto fork using Resend.
 
 **Automation:** If you are using Claude Code, run `/resend-setup` instead of following this guide manually. The skill does all the API calls and adds DNS records automatically via `vercel dns add` (if domain is on Vercel). No manual DNS step needed.
 
@@ -140,7 +140,7 @@ curl -X POST 'https://api.resend.com/emails' \
 
 ## Step 8: Configure Supabase auth emails
 
-Supabase auth emails (signup confirmation, password reset, magic link) are sent via SMTP. Blueprint pre-configures this in `supabase/config.toml`.
+Supabase auth emails (signup confirmation, password reset, magic link) are sent via SMTP. Pareto pre-configures this in `supabase/config.toml`.
 
 **Update `supabase/config.toml`:**
 
@@ -178,4 +178,4 @@ After this, auth emails will route through Resend instead of Supabase's default 
 
 - Resend docs: https://resend.com/docs
 - React Email (templates): `/resend` skill, `react-email` skill
-- Blueprint email Edge Function: `docs/features/email.md` (when shipped)
+- Pareto email Edge Function: `docs/features/email.md` (when shipped)

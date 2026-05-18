@@ -1,10 +1,7 @@
 /**
- * Sanitize a user search query for safe use in UI and RPC calls.
- * Trims whitespace, collapses multiple spaces, and strips characters
- * that could interfere with SQL LIKE/ILIKE or full-text search.
- *
- * Server RPCs should ALSO sanitize via `v_safe_search` or parameterized queries.
- * This is a client-side convenience for cleaner UI display and reduced noise.
+ * Trim, collapse whitespace, and escape SQL LIKE/ILIKE wildcards (`%`, `\`, `_`)
+ * so they match literally when passed to a search RPC. Does NOT block injection
+ * on its own: server RPCs must still parameterize via `v_safe_search` or equivalent.
  */
 export function sanitizeSearchQuery(query: string): string {
   return query.trim().replace(/\s+/g, " ").replace(/[%\\]/g, "\\$&").replace(/_/g, "\\_");

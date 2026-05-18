@@ -25,11 +25,11 @@ These three modes require offset pagination (not cursor). Cursor cannot jump to 
 
 ### Admin `DataTablePagination` (boilerplate)
 
-For offset admin tables, the shared bar keeps **optional rows per page** (when `SHOW_ADMIN_ROWS_PER_PAGE_SELECT` is true, visible from `lg`), **compact total** (or full **Showing …** behind a flag; search **`BLUEPRINT_PAGINATION_RANGE_COPY`**), **Previous / Next**, and a **numbered rail** (`getOffsetPaginationItems`) at **all** breakpoints: no buttons when `pageCount === 0`, a single active **1** when `pageCount === 1`, ellipsis pattern when `pageCount > 1`. See `frontend/admin-ui-patterns` and ADR-0049.
+For offset admin tables, the shared bar keeps **optional rows per page** (when `SHOW_ADMIN_ROWS_PER_PAGE_SELECT` is true, visible from `lg`), **compact total** (or full **Showing …** behind a flag; search **`PARETO_PAGINATION_RANGE_COPY`**), **Previous / Next**, and a **numbered rail** (`getOffsetPaginationItems`) at **all** breakpoints: no buttons when `pageCount === 0`, a single active **1** when `pageCount === 1`, ellipsis pattern when `pageCount > 1`. See `frontend/admin-ui-patterns` and ADR-0049.
 
 **Runbook:** `docs/architecture/patterns/admin-table-pagination.md` (file map, restore steps, search strings).
 
-**Visual hierarchy:** Summary lines use **`text-muted-foreground`**; “Rows per page” and “Page X of Y” use **`text-foreground`** + **`font-medium`**. No accent color on counts. Full table: `frontend/admin-ui-patterns` → **Pagination color and typography (Blueprint)**.
+**Visual hierarchy:** Summary lines use **`text-muted-foreground`**; “Rows per page” and “Page X of Y” use **`text-foreground`** + **`font-medium`**. No accent color on counts. Full table: `frontend/admin-ui-patterns` → **Pagination color and typography (Pareto)**.
 
 ## Backend Strategy by Feature
 
@@ -58,7 +58,7 @@ const { data, fetchNextPage, hasNextPage } = useInfiniteQuery({
 
 ## Rules
 
-- Default page size: 20 (configurable) for **generic** app tables; **Blueprint admin** Users + Audit logs use **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)** while rows-per-page UI is hidden (`docs/architecture/patterns/admin-table-pagination.md`).
+- Default page size: 20 (configurable) for **generic** app tables; **Pareto admin** Users + Audit logs use **`FIXED_ADMIN_TABLE_PAGE_SIZE` (10)** while rows-per-page UI is hidden (`docs/architecture/patterns/admin-table-pagination.md`).
 - Offset list RPCs must return **`total`**, **`page`**, **`page_size`**, **`total_pages`** at the **root** next to **`data`** (flat, Stripe-style, snake_case); hooks map to camelCase for React (see `supabase/response-envelope`)
 - Never use `.limit(10000)` as a workaround
 - Page number in URL searchParams for shareability — see `state-management` for URL state patterns

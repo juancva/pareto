@@ -5,18 +5,25 @@ import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
+import { AppSettingsRealtimeListener } from "@/components/realtime/app-settings-listener";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
+import { env } from "@/lib/env";
 import "./globals.css";
 
-const defaultUrl = process.env.VERCEL_URL
-  ? `https://${process.env.VERCEL_URL}`
-  : "http://localhost:3000";
+// NEXT_PUBLIC_SITE_URL is the SSoT: Zod-validated as a required URL in lib/env.ts
+// so the scheme is guaranteed and a missing value crashes at boot, not at request.
+const defaultUrl = env.NEXT_PUBLIC_SITE_URL;
 
-export const metadata: Metadata = {
-  metadataBase: new URL(defaultUrl),
-  title: { template: "%s | Blueprint", default: "Blueprint" },
-  description: "Pareto boilerplate for Next.js + Supabase apps",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { appName } = await getPublicAppSettings();
+  return {
+    metadataBase: new URL(defaultUrl),
+    title: { template: `%s | ${appName}`, default: appName },
+    description:
+      "Next.js + Supabase boilerplate with secure defaults and best practices baked in, not bolted on.",
+  };
+}
 
 const geistSans = Geist({
   variable: "--font-sans",
@@ -37,7 +44,7 @@ export default function RootLayout({
       >
         <a
           href="#main-content"
-          className="focus:bg-background focus:text-foreground sr-only focus:not-sr-only focus:absolute focus:z-50 focus:p-4"
+          className="focus-visible:bg-background focus-visible:text-foreground sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:z-50 focus-visible:p-4"
         >
           Skip to content
         </a>
@@ -51,6 +58,7 @@ export default function RootLayout({
             >
               <NuqsAdapter>{children}</NuqsAdapter>
               <CookieConsentBanner />
+              <AppSettingsRealtimeListener />
               <Toaster richColors closeButton position="top-right" />
             </ThemeProvider>
           </QueryProvider>

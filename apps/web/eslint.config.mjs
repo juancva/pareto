@@ -13,6 +13,15 @@ const eslintConfig = defineConfig([
       "react-hooks/set-state-in-effect": "warn",
     },
   },
+  {
+    // Tiptap vendor code: do not touch these files (merge-conflict risk on upgrades).
+    // set-state-in-effect fires in vendor code that uses matchMedia listeners; this
+    // is a known Tiptap pattern, not a bug in our codebase.
+    files: ["components/ui/minimal-tiptap/**"],
+    rules: {
+      "react-hooks/set-state-in-effect": "off",
+    },
+  },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
 ]);
 

@@ -1,0 +1,98 @@
+name: Web CI
+
+# Runs lint + typecheck + unit tests + production build for the Next.js app
+# on every PR to dev and on push to dev (post-merge verification).
+# Path filter limits CI to changes that can actually break the web build:
+# the web app itself or any package it consumes.
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'apps/web/**'
+      - 'packages/config/**'
+      - 'packages/db/**'
+      - 'packages/hooks/**'
+      - 'packages/storage/**'
+      - 'packages/types/**'
+      - 'packages/utils/**'
+      - 'packages/validators/**'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - '.npmrc'
+      - 'turbo.json'
+      - '.nvmrc'
+      - '.github/workflows/web-ci.yml'
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/web/**'
+      - 'packages/config/**'
+      - 'packages/db/**'
+      - 'packages/hooks/**'
+      - 'packages/storage/**'
+      - 'packages/types/**'
+      - 'packages/utils/**'
+      - 'packages/validators/**'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - '.npmrc'
+      - 'turbo.json'
+      - '.nvmrc'
+      - '.github/workflows/web-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Lint, Typecheck, Test, Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      # Build-time env. Production values come from Vercel secrets.
+      # CI only needs values that satisfy "is defined" checks in the build;
+      # the build path does not call Supabase, so placeholders are enough.
+      #
+      # All three NEXT_PUBLIC_* below honor a matching repo Secret when forks
+      # extend CI to integration tests. URL + key must be overridden TOGETHER:
+      # if only one is set the realm mismatches and integration steps fail
+      # silently. Defaults target local Supabase.
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321' }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-key-replaced-in-real-deploys' }}
+      NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000' }}
+      # Keep observability silent on CI so the build does not attempt
+      # to ship telemetry to PostHog.
+      NEXT_PUBLIC_OBSERVABILITY_ENABLED: 'false'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm turbo lint --filter=@pareto/web...
+
+      - name: Typecheck
+        run: pnpm turbo typecheck --filter=@pareto/web...
+
+      - name: Unit tests
+        run: pnpm turbo test --filter=@pareto/web...
+
+      - name: Build
+        run: pnpm turbo build --filter=@pareto/web

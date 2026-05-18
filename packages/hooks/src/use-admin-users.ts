@@ -1,8 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@blueprint/db";
-import { toAppError } from "@blueprint/db/errors";
+import { createClient } from "@pareto/db";
+import type { ParetoClient } from "@pareto/db/types";
+import { toAppError } from "@pareto/db/errors";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
 
 import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
@@ -23,7 +25,10 @@ interface AdminUserRaw {
   org_role: "owner" | "admin" | "member";
   is_active: boolean;
   created_at: string;
+  updated_at: string;
   deactivated_at: string | null;
+  last_sign_in_at: string | null;
+  last_active_at: string | null;
 }
 
 /** CamelCase DTO for UI consumption. */
@@ -38,6 +43,8 @@ export interface AdminUser {
   isActive: boolean;
   createdAt: string;
   deactivatedAt: string | null;
+  lastSignInAt: string | null;
+  lastActiveAt: string | null;
 }
 
 export interface AdminUsersResponse {
@@ -64,18 +71,22 @@ export interface AdminUsersParams {
 /*  Mapping                                                            */
 /* ------------------------------------------------------------------ */
 
-function toAdminUser(raw: AdminUserRaw): AdminUser {
+function toAdminUser(raw: AdminUserRaw, supabase: ParetoClient): AdminUser {
   return {
     id: raw.id,
     email: raw.email,
     firstName: raw.first_name,
     lastName: raw.last_name,
-    avatarUrl: raw.avatar_url,
+    avatarUrl: raw.avatar_url
+      ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url, raw.updated_at)
+      : null,
     appRole: raw.app_role,
     orgRole: raw.org_role,
     isActive: raw.is_active,
     createdAt: raw.created_at,
     deactivatedAt: raw.deactivated_at,
+    lastSignInAt: raw.last_sign_in_at,
+    lastActiveAt: raw.last_active_at,
   };
 }
 
@@ -127,15 +138,18 @@ export function useAdminUsers(params?: AdminUsersParams) {
         total_pages: number;
       };
       return {
-        users: (raw.data ?? []).map(toAdminUser),
+        users: (raw.data ?? []).map((r) => toAdminUser(r, supabase)),
         total: raw.total,
         page: raw.page,
         pageSize: raw.page_size,
         totalPages: raw.total_pages,
       };
     },
-    staleTime: CACHE_TIERS.STABLE,
+    // REALTIME tier: this query is backed by a Realtime broadcast (above) that
+    // invalidates on user_updated. STABLE (5min) would let cross-tab navigation
+    // see stale rows after a role/email change. Realtime is the freshness source.
+    staleTime: CACHE_TIERS.REALTIME,
     placeholderData: (prev) => prev,
-    meta: { errorHandler: (err: unknown) => console.error("[blueprint/hooks] query error", err) },
+    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }

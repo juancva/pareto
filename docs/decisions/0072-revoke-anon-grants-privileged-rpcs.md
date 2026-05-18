@@ -14,7 +14,7 @@ DEPENDENCIES: []
 
 A security review found that 14 Supabase functions (logging RPCs, admin RPCs, and user-facing mutation RPCs) were callable by the `anon` role. While RLS and internal `auth.uid()` checks provide defense-in-depth, anon-callable logging functions enable DoS via fake audit trails, and anon-callable admin functions violate the principle of least privilege.
 
-This is especially critical for Blueprint as a forkable template: every fork inherits these grants.
+This is especially critical for Pareto as a forkable template: every fork inherits these grants.
 
 ## Decision Outcome
 
@@ -27,6 +27,8 @@ Migration: `supabase/migrations/20260412204401_fix_search_path_security.sql`
 - **Logging functions (5):** `log_event`, `log_audit_event`, `log_analytics_event`, `log_integration_event`, `log_email`
 - **Admin functions (7):** `deactivate_user`, `reactivate_user`, `update_user_app_role`, `get_admin_users`, `get_admin_audit_logs`, `upsert_legal_page`, `bulk_insert_notifications`
 - **User mutation functions (2):** `deactivate_my_account`, `auto_create_profile`
+
+> **Note (2026-05-08):** `deactivate_my_account` was dropped via migration `20260508130000_drop_deactivate_my_account.sql`. The anon-revocation pattern in this ADR remains the standard for any future user-mutation RPC. Decision remains valid.
 
 ### Consequences
 

@@ -2,81 +2,62 @@
  * Unit tests for performLogout().
  * P0 — logout is part of the auth flow; silently failing would leave sessions active.
  *
- * The function is best-effort: it swallows errors so callers always proceed to redirect.
- * Tests verify that signOut() is called and that exceptions do NOT propagate.
+ * As of `4eb1dc4`, `performLogout` is a thin client-side wrapper that POSTs to
+ * `/api/auth/logout`. The actual signOut + server-side logging happens in the
+ * route handler (apps/web/app/api/auth/logout/route.ts). These tests verify
+ * the client wrapper only:
+ *   - POSTs to /api/auth/logout with credentials+keepalive
+ *   - Swallows fetch failures so callers always proceed to redirect
+ *
+ * Route handler logging behavior is covered by integration tests; here we
+ * scope to the pure client surface.
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
-
-const { mockSignOut } = vi.hoisted(() => ({
-  mockSignOut: vi.fn(),
-}));
-
-vi.mock("@blueprint/db", () => ({
-  createClient: vi.fn(() => ({
-    auth: { signOut: mockSignOut },
-  })),
-}));
-
-vi.mock("@/lib/logging", () => ({
-  logError: vi.fn().mockResolvedValue(undefined),
-}));
-
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { performLogout } from "@/lib/auth/logout";
-import { logError } from "@/lib/logging";
 
 describe("performLogout", () => {
+  const originalFetch = globalThis.fetch;
+  let fetchMock: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
+    fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
     vi.clearAllMocks();
   });
 
-  it("calls supabase.auth.signOut()", async () => {
-    mockSignOut.mockResolvedValue({});
-
+  it("POSTs to /api/auth/logout with credentials and keepalive", async () => {
     await performLogout();
 
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
-  });
-
-  it("logs when signOut returns an error so failed revocations are visible", async () => {
-    mockSignOut.mockResolvedValue({ error: { message: "auth offline" } });
-
-    await performLogout();
-
-    expect(logError).toHaveBeenCalledWith(
-      "auth.logout",
-      "signOut returned error",
-      expect.objectContaining({ message: "auth offline" }),
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/logout",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+        keepalive: true,
+      }),
     );
   });
 
-  it("logs when signOut throws so swallowed exceptions are visible", async () => {
-    mockSignOut.mockRejectedValue(new Error("Network error during logout"));
-
-    await performLogout();
-
-    expect(logError).toHaveBeenCalledWith(
-      "auth.logout",
-      "signOut threw",
-      expect.objectContaining({ message: "Network error during logout" }),
-    );
-  });
-
-  it("resolves without throwing when signOut succeeds", async () => {
-    mockSignOut.mockResolvedValue({});
-
+  it("resolves without throwing when fetch succeeds", async () => {
+    fetchMock.mockResolvedValue({ ok: true });
     await expect(performLogout()).resolves.toBeUndefined();
   });
 
-  it("resolves without throwing when signOut rejects (best-effort logout)", async () => {
-    mockSignOut.mockRejectedValue(new Error("Network error during logout"));
+  it("resolves without throwing when fetch rejects (best-effort logout)", async () => {
+    fetchMock.mockRejectedValue(new Error("Network error during logout"));
 
     // Must NOT throw — callers depend on this for unconditional redirect
     await expect(performLogout()).resolves.toBeUndefined();
   });
 
-  it("resolves without throwing when signOut throws synchronously", async () => {
-    mockSignOut.mockImplementation(() => {
+  it("resolves without throwing when fetch throws synchronously", async () => {
+    fetchMock.mockImplementation(() => {
       throw new Error("Synchronous client error");
     });
 

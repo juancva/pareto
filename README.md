@@ -1,18 +1,18 @@
-# Blueprint
+# Pareto
 
 **The 20% of functionality that 80% of apps need.**
 
-Blueprint is a Next.js + Supabase + Expo starter template built for teams and solo developers who don't want to spend weeks rebuilding auth, roles, logging, and database patterns from scratch. Ships as a Turborepo monorepo with web and mobile from day one. Fork it, add your business logic, ship your product.
+Pareto is a Next.js + Supabase + Expo starter template built for teams and solo developers who don't want to spend weeks rebuilding auth, roles, logging, and database patterns from scratch. Ships as a Turborepo monorepo with web and mobile from day one. Fork it, add your business logic, ship your product.
 
-**Quality bar: Staff-grade Pareto.** Every pattern in this template is built to a single, explicit standard: Staff Engineer-level quality (the senior+ individual contributor ceiling in US tech, just below engineering management) applied with Pareto discipline. Cover 80% of cases with 20% of effort, but make that 20% excellent. Performant, secure, modular, scalable. Never enterprise (no ceremony, no over-engineering). Never junior (no slop, no insecure defaults). The floor is excellent, not the ceiling. When you fork Blueprint, you inherit that floor.
+**Quality bar: Staff-grade Pareto.** Every pattern in this template is built to a single, explicit standard: Staff Engineer-level quality (the senior+ individual contributor ceiling in US tech, just below engineering management) applied with Pareto discipline. Cover 80% of cases with 20% of effort, but make that 20% excellent. Performant, secure, modular, scalable. Never enterprise (no ceremony, no over-engineering). Never junior (no slop, no insecure defaults). The floor is excellent, not the ceiling. When you fork Pareto, you inherit that floor.
 
-_En espanol: calidad nivel Staff Engineer aplicada con esfuerzo Pareto. El piso ya es excelente. Cuando forkeas Blueprint, lo heredas por defecto._
+_En espanol: calidad nivel Staff Engineer aplicada con esfuerzo Pareto. El piso ya es excelente. Cuando forkeas Pareto, lo heredas por defecto._
 
 ## The Problem
 
 Every new project starts the same way: set up authentication, create user profiles, add role-based access, configure error tracking, build an account page, write database triggers, set up a design system. By the time all of that works, you've spent weeks on infrastructure instead of your actual product.
 
-Most starter templates give you a login form and call it a day. Blueprint gives you the full foundation.
+Most starter templates give you a login form and call it a day. Pareto gives you the full foundation.
 
 ## What You Get
 
@@ -28,7 +28,7 @@ Complete auth flows, not just a login form.
 
 ### Multi-Tenant Architecture
 
-Multi-tenancy is an architectural decision. Adding it later means rewriting your database, your queries, and your security policies. Blueprint ships with it from day one.
+Multi-tenancy is an architectural decision. Adding it later means rewriting your database, your queries, and your security policies. Pareto ships with it from day one.
 
 - **9 database tables** with `organization_id` scoping built in
 - **Two-tier role system:** app-level roles (admin, standard) for platform-wide permissions, plus org-level roles (owner, admin, member) for team-specific access
@@ -38,7 +38,7 @@ Multi-tenancy is an architectural decision. Adding it later means rewriting your
 
 ### Security (Production-Grade)
 
-These are the kind of fixes that only surface after security reviews, production incidents, or careful auditing. Blueprint ships with them already applied.
+These are the kind of fixes that only surface after security reviews, production incidents, or careful auditing. Pareto ships with them already applied.
 
 - **FORCE ROW LEVEL SECURITY** on every table. Even if someone accidentally disables RLS, the database still blocks unauthorized access.
 - **INSERT/UPDATE policy parity.** Without this, a user could create a record with restricted values, then update it to bypass the restriction. Every INSERT policy has a matching UPDATE policy.
@@ -47,11 +47,11 @@ These are the kind of fixes that only surface after security reviews, production
 - **OAuth redirect protection.** The callback handler only redirects to a whitelist of allowed paths, preventing open redirect attacks.
 - **Password validation on both sides.** The same rules (8+ characters, uppercase, lowercase, digit) are enforced in the frontend forms and the database config.
 - **Input validation on all database functions.** Length limits, URL format checks, type validation. Defense in depth, not just one layer.
-- **63+ Architecture Decision Records** documenting every security, architecture, and design choice with context and reasoning.
+- **89+ Architecture Decision Records** documenting every security, architecture, and design choice with context and reasoning.
 
 ### Observability & Logging
 
-Production apps need more than `console.log`. Blueprint ships with a logging system designed for debugging, compliance, and analytics.
+Production apps need more than `console.log`. Pareto ships with a logging system designed for debugging, compliance, and analytics.
 
 - **Centralized observability API:** `reportError()`, `trackEvent()`, `identifyUser()`. Your app code calls these functions. The underlying provider (currently PostHog) can be swapped without changing a single line of application code.
 - **Four-table logging system:** system logs (errors, warnings), audit trail (who changed what, when), analytics events (product metrics), integration logs (third-party API calls). Each table is purpose-built for its use case.
@@ -64,11 +64,11 @@ Production apps need more than `console.log`. Blueprint ships with a logging sys
 
 A consistent, theme-aware design system out of the box.
 
-- **43 shadcn/ui components** pre-installed (radix-vega preset, OKLCH): buttons, forms, dialogs, tables, cards, dropdowns, toasts, Accordion, NavigationMenu, FileUpload, and more. The upstream Supabase starter ships 7; Blueprint is a superset.
+- **43 shadcn/ui components** pre-installed (radix-vega preset, OKLCH): buttons, forms, dialogs, tables, cards, dropdowns, toasts, Accordion, NavigationMenu, FileUpload, and more. The upstream Supabase starter ships 7; Pareto is a superset.
 - **Stone palette by default.** All CSS tokens are standard shadcn/ui defaults (neutral grayscale). No brand colors baked in. Fork it and replace the OKLCH values in `globals.css` to match your brand; every semantic token updates automatically.
 - **Semantic design tokens only.** No hardcoded colors anywhere. `bg-background`, `text-foreground`, `border-border`. Dark mode works automatically because every color is a CSS variable.
 - **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; all theme customization lives in `globals.css` via `@theme inline {}`)
-- **System-aware dark mode** via next-themes
+- **DB-persisted theme preference** (light/dark/system) stored in `profiles.theme_preference`. Synced to next-themes on login via `ThemeSync`. The account Appearance tab changes it instantly with a toast confirmation.
 - **Avatar component** with a 5-level initials fallback cascade (first+last, first two letters, email initial, generic fallback). No flash or loading glitches.
 - **Toast notifications** via Sonner
 - **Brand settings in admin portal:** app name, primary color (react-colorful picker), font family selector, border radius slider, logo upload. Changes preview live via CSS custom properties; persists to the organization's JSONB column via SECURITY DEFINER RPC.
@@ -80,7 +80,7 @@ Ships with a real landing page, not a blank placeholder.
 - **Shadcnblocks Navbar2:** responsive navigation with desktop dropdown menus (shadcn NavigationMenu) and a mobile slide-out Sheet. Customizable logo, links, and CTA.
 - **Shadcnblocks Hero10:** headline, subheading, dual CTA buttons, and a hero image slot. Ready to replace with your value proposition.
 - **Shadcnblocks Footer7:** multi-column link groups, social icons (react-icons), and copyright line.
-- **5 inner marketing routes with real Blueprint content:** `/features` (animated hero + pillar grid + differentiators + CTA), `/pricing` (3-tier table + FAQ), `/docs` (hero + 6-card navigation grid), `/changelog` (versioned release history), `/support` (channel cards + FAQ + contact form stub). All `robots: noindex` until personalized. 13 shadcnblocks blocks total across the marketing section.
+- **Single-page landing (HeroMain + FeatureShowcase + CtaSection):** focused above-the-fold for forks. Add `/features`, `/pricing`, etc. when your product needs them; remove this if you go login-first.
 - **`lib/marketing/site-config.ts` SSoT:** single file drives nav links, footer sections, social icons, legal links, support channels, and the proxy allowlist. Fork it to customize copy without touching component internals.
 - **`(marketing)` route group:** clean separation from the authenticated app shell. Public routes under `/` use their own layout with no sidebar, no auth overhead.
 
@@ -89,19 +89,19 @@ Ships with a real landing page, not a blank placeholder.
 Tests that actually run, not just a testing framework installed.
 
 - **Vitest + React Testing Library** configured and passing
-- **399 tests across 30 files:** auth (guards, password, redirects, server actions, callback/confirm, logout), admin (RPCs, hooks, pagination), consent, email, error mapping, hooks (profile, settings, overflow), logging, notifications, observability, RPCs, storage, utilities, data-table
+- **528+ tests across 40+ files:** auth (guards, password, redirects, server actions, callback/confirm, logout), admin (RPCs, hooks, pagination), consent, email, error mapping, hooks (profile, settings, overflow), logging, notifications, observability, RPCs, storage, utilities, data-table
 - **Test patterns** ready to extend as you add features
 
 ### Mobile Auth Parity
 
 The same auth flows work on web and on iOS/Android. No separate mobile auth system to maintain.
 
-- **Email/password auth on mobile:** login, sign-up, forgot password, and update-password screens. Zod validation from `@blueprint/validators` (shared with web). `friendlyAuthError()` maps Supabase error codes to user-readable messages.
+- **Email/password auth on mobile:** login, sign-up, forgot password, and update-password screens. Zod validation from `@pareto/validators` (shared with web). `friendlyAuthError()` maps Supabase error codes to user-readable messages.
 - **OAuth PKCE (Apple + GitHub) on mobile:** `supabase-js` owns the PKCE verifier. `openAuthSessionAsync` + `exchangeCodeForSession` complete the flow without manual crypto. Never logs token, code, or verifier.
 - **Profile management on mobile:** same `get_my_profile` / `update_my_profile` RPCs and `useProfile` / `useUpdateProfile` hooks as the web app. Avatar upload via `expo-image-picker` to the shared `avatars` Supabase Storage bucket.
-- **Deep-link routing:** `blueprint://update-password` and `blueprint://auth/callback` handle email deep-links and OAuth callbacks.
+- **Deep-link routing:** `pareto://update-password` and `pareto://auth/callback` handle email deep-links and OAuth callbacks.
 
-### 30 Database Functions (RPCs)
+### 31+ Database Functions (RPCs)
 
 A ready-to-use API layer between your app and the database.
 
@@ -124,7 +124,7 @@ A clear decision matrix for where business logic lives, so forks don't drift int
 
 ### Documentation System
 
-Blueprint includes a structured documentation system (DAC) designed to keep AI tools and developers aligned as the project grows.
+Pareto includes a structured documentation system (DAC) designed to keep AI tools and developers aligned as the project grows.
 
 - **`docs/index.yml`** serves as a master manifest. AI tools and developers check it first to find any document.
 - **Technical inventory** registers every component, hook, endpoint, and database function. Check it before creating something new to avoid duplication.
@@ -134,17 +134,17 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 
 > For the complete inventory of every capability, pattern, and tool included, see [Template Capabilities](docs/product/template-capabilities.md).
 
-## Blueprint vs. Alternatives
+## Pareto vs. Alternatives
 
-| What you need         | From Scratch              | Supabase Starter | Blueprint                                        |
+| What you need         | From Scratch              | Supabase Starter | Pareto                                        |
 | --------------------- | ------------------------- | ---------------- | ------------------------------------------------ |
 | Auth (email + OAuth)  | Build it                  | Login form       | Full auth + account management page              |
 | Multi-tenant          | Retrofit later            | Not included     | Ready from day one (9 tables, RLS)               |
 | Role system           | Build it                  | Not included     | Two-tier (app + org level)                       |
 | Observability         | Set up yourself           | Not included     | Centralized layer + 4-table logging              |
-| Security hardening    | Hope you catch everything | Basic            | 63+ ADRs, production-grade defaults              |
+| Security hardening    | Hope you catch everything | Basic            | 89+ ADRs, production-grade defaults              |
 | Design system         | Install + configure       | Minimal          | 43 components, dark mode, semantic tokens        |
-| Testing               | Set up yourself           | Not included     | 399 tests running, patterns ready                |
+| Testing               | Set up yourself           | Not included     | 528+ tests running, patterns ready                |
 | Documentation         | Write from scratch        | README only      | DAC system + 184 standards + structure contract   |
 | Error handling        | Build it                  | Raw SDK errors   | User-friendly messages + reporting               |
 | Database triggers     | Write yourself            | Not included     | Audit, auto-create profile/org, field protection |
@@ -159,8 +159,8 @@ Blueprint includes a structured documentation system (DAC) designed to keep AI t
 | Framework       | Next.js 16 (App Router)                                 | Expo SDK 55 (Expo Router)                   |
 | Database & Auth | Supabase (PostgreSQL, Auth, Storage, Realtime)          | Same (shared)                               |
 | UI              | React 19 + Tailwind v4 + shadcn/ui (radix-vega, OKLCH) | React Native + NativeWind + RN Reusables    |
-| Data Fetching   | TanStack React Query v5                                 | Same (shared via @blueprint/hooks)          |
-| Forms           | react-hook-form + Zod                                   | Zod (shared via @blueprint/validators)      |
+| Data Fetching   | TanStack React Query v5                                 | Same (shared via @pareto/hooks)          |
+| Forms           | react-hook-form + Zod                                   | Zod (shared via @pareto/validators)      |
 | Observability   | PostHog (client + server)                               | PostHog React Native                        |
 | Testing         | Vitest + React Testing Library                          | Vitest (shared packages)                    |
 | Language        | TypeScript (strict mode)                                | Same                                        |
@@ -221,7 +221,7 @@ Local Supabase Studio: [http://127.0.0.1:54323](http://127.0.0.1:54323). Inbucke
 ## Monorepo Structure
 
 ```
-blueprint/
+pareto/
   apps/
     web/                 Next.js 16 (App Router, SSR, proxy.ts session)
       app/               Route groups: (auth), (app), (marketing)
@@ -247,22 +247,22 @@ blueprint/
 
 | Package | Purpose | Consumed By |
 |---------|---------|-------------|
-| `@blueprint/config` | Tailwind design tokens, TypeScript configs | web, mobile |
-| `@blueprint/db` | Supabase clients with platform resolution | web, mobile |
-| `@blueprint/hooks` | TanStack Query hooks (useProfile, etc.) | web, mobile |
-| `@blueprint/types` | Database types, auth types, DTOs | web, mobile, all packages |
-| `@blueprint/utils` | `cn()`, formatters, helpers | web, mobile |
-| `@blueprint/validators` | Zod validation schemas | web, mobile |
+| `@pareto/config` | Tailwind design tokens, TypeScript configs | web, mobile |
+| `@pareto/db` | Supabase clients with platform resolution | web, mobile |
+| `@pareto/hooks` | TanStack Query hooks (useProfile, etc.) | web, mobile |
+| `@pareto/types` | Database types, auth types, DTOs | web, mobile, all packages |
+| `@pareto/utils` | `cn()`, formatters, helpers | web, mobile |
+| `@pareto/validators` | Zod validation schemas | web, mobile |
 
-Platform resolution: `@blueprint/db` exports `.web.ts` (SSR cookies via `@supabase/ssr`) for Next.js and `.native.ts` (expo-secure-store) for Expo. Metro and Next.js resolve the correct file automatically.
+Platform resolution: `@pareto/db` exports `.web.ts` (SSR cookies via `@supabase/ssr`) for Next.js and `.native.ts` (expo-secure-store) for Expo. Metro and Next.js resolve the correct file automatically.
 
 ## Current State & Roadmap
 
-Blueprint's auth foundation is complete and production-hardened. Here is what is coming next:
+Pareto's auth foundation is complete and production-hardened. Here is what is coming next:
 
 - **Email & Notifications** (planned): React Email templates + Resend, in-app notification bell with Realtime delivery
 - **Search & File Uploads** (planned): Full-text search (PostgreSQL), multi-file uploader with Supabase Storage
-- **Admin Portal** (planned): User management, app settings UI, feature flags, email preview
+- **Admin Portal** (shipped): User management, audit logs, app settings (4 tabs). Email template preview pending.
 - **Payments** (planned): Stripe integration (checkout, subscriptions, webhooks with signature verification)
 - **Advanced Features** (planned): Chat (Realtime), AI features (Vercel AI SDK + OpenRouter), onboarding wizard, data export
 
@@ -282,7 +282,7 @@ Copy environment variables from local **`apps/web/.env.local`** into the Vercel 
 
 ## Built On
 
-Blueprint is built on top of the [Next.js and Supabase Starter Kit](https://github.com/vercel/next.js/tree/canary/examples/with-supabase) by Vercel. The original template provides the Supabase client setup and basic auth flow. Blueprint extends it with multi-tenancy, security hardening, observability, testing, and the full account management layer documented above.
+Pareto is built on top of the [Next.js and Supabase Starter Kit](https://github.com/vercel/next.js/tree/canary/examples/with-supabase) by Vercel. The original template provides the Supabase client setup and basic auth flow. Pareto extends it with multi-tenancy, security hardening, observability, testing, and the full account management layer documented above.
 
 ## Claude Code (local)
 

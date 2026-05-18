@@ -57,4 +57,4 @@ export default function LegalIndexPage() {
 
 ### Rule
 
-Blueprint enforces this via `.claude/rules/route-group-index-guard.md` (project-level). ADR-0065.
+Pareto enforces this via `.claude/rules/route-group-index-guard.md` (project-level). ADR-0065.

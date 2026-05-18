@@ -1,23 +1,22 @@
 -- ============================================================
--- Blueprint Boilerplate — Seed Data
+-- Pareto Boilerplate — Seed Data
 -- Idempotent: safe to run multiple times (ON CONFLICT DO NOTHING/UPDATE)
 -- Runs automatically after migrations during `supabase db reset`
 -- ============================================================
 
 -- ===== 1. ORGANIZATIONS =====
 
-INSERT INTO organizations (id, name, slug, is_name_custom, brand_settings)
+INSERT INTO organizations (id, name, slug, is_name_custom)
 VALUES
-  ('00000000-0000-0000-0000-000000000001', 'Northwind', 'northwind', true,
-    '{"appName":"Northwind","primaryColor":"#2563EB","fontFamily":"Inter","borderRadius":8,"logoPath":null}'::jsonb),
-  ('00000000-0000-0000-0000-000000000002', 'Acme', 'acme', true, NULL)
+  ('00000000-0000-0000-0000-000000000001', 'Northwind', 'northwind', true),
+  ('00000000-0000-0000-0000-000000000002', 'Acme', 'acme', true)
 ON CONFLICT (slug) DO NOTHING;
 
 -- ===== 2. DEFAULT APP SETTINGS (global) =====
 
 INSERT INTO app_settings (key, value, description, value_type, is_public)
 VALUES
-  ('app_name',      '"Blueprint"'::jsonb,          'Application display name',  'string', true),
+  ('app_name',      '"Pareto"'::jsonb,          'Application display name',  'string', true),
   ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', true),
   ('alert_email',   '"alerts@example.com"'::jsonb, 'Internal recipient for pipeline/system alerts (replace on fork)', 'string', false)
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description;
@@ -218,7 +217,7 @@ SET session_replication_role = 'origin';
 
 -- ===== 4. SAMPLE SYSTEM LOG =====
 -- log_event() is restricted to service_role only. This works because seeds run as postgres superuser.
-SELECT log_event('info', 'seed', 'Blueprint boilerplate seeded: 2 orgs, 2 settings, 10003 users', '{"version": "2.0"}'::jsonb);
+SELECT log_event('info', 'seed', 'Pareto boilerplate seeded: 2 orgs, 2 settings, 10003 users', '{"version": "2.0"}'::jsonb);
 
 -- ===== 5. AUDIT LOG FIXTURES (/admin/audit-logs) =====
 -- Small sample (50 rows) for functional testing. For bulk performance testing

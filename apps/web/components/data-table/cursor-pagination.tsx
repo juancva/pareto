@@ -7,7 +7,7 @@ import {
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
-import { formatNumber } from "@blueprint/utils";
+import { formatNumber } from "@pareto/utils";
 
 /**
  * Cursor pagination has no total page count from the API. Use a **virtual** page count so the
@@ -38,9 +38,9 @@ export function canActivateCursorPageIndex(
   );
 }
 
-/* BLUEPRINT_PAGINATION_RANGE_COPY — cursor footer left (current page count only)
+/* PARETO_PAGINATION_RANGE_COPY — cursor footer left (current page count only)
  * Default: `No results` | `1 result` | `{n} results`
- * Set `true` for: `Showing N result(s)` prefix. **Search:** `BLUEPRINT_PAGINATION_RANGE_COPY` */
+ * Set `true` for: `Showing N result(s)` prefix. **Search:** `PARETO_PAGINATION_RANGE_COPY` */
 /** Phase 1 preview: `Showing N result(s)`. Set `false` for compact totals. */
 const USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX = true;
 
@@ -65,7 +65,7 @@ interface CursorPaginationProps {
   hasNext: boolean;
   onPrevious: () => void;
   onNext: () => void;
-  /** Number of rows on the current page. Drives compact `1 result` / `{n} results` (see `BLUEPRINT_PAGINATION_RANGE_COPY`). */
+  /** Number of rows on the current page. Drives compact `1 result` / `{n} results` (see `PARETO_PAGINATION_RANGE_COPY`). */
   currentCount?: number;
   /** Total row count across all pages (from server). When provided, shows "X of Y results". */
   totalCount?: number;

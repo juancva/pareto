@@ -21,7 +21,7 @@ Never add `NEXT_PUBLIC_` to secrets like:
 - Stripe secret key
 - Any API key labeled "secret"
 
-## File setup (Blueprint monorepo)
+## File setup (Pareto monorepo)
 
 - **Web (`apps/web`):** copy **`apps/web/.env.example`** to **`apps/web/.env.local`** and fill in values. Next.js resolves env files from the app directory.
 - **Mobile (`apps/mobile`):** copy **`apps/mobile/.env.example`** to **`apps/mobile/.env.local`**. Use `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (same values as web; Supabase’s Expo snippet may call the key `EXPO_PUBLIC_SUPABASE_KEY`).

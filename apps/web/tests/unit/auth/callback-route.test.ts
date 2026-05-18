@@ -68,12 +68,12 @@ describe("GET /callback", () => {
       mockExchangeCodeForSession.mockResolvedValue({ error: null });
 
       try {
-        await GET(makeRequest({ code: "valid-oauth-code", next: "/portal/account" }));
+        await GET(makeRequest({ code: "valid-oauth-code", next: "/account" }));
       } catch {
         // NEXT_REDIRECT
       }
 
-      expect(mockRedirect).toHaveBeenCalledWith("/portal/account");
+      expect(mockRedirect).toHaveBeenCalledWith("/account");
     });
 
     it("falls back to DEFAULT_AUTHENTICATED_ROUTE when next param is an external URL", async () => {

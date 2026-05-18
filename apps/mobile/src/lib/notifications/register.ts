@@ -17,7 +17,7 @@ import * as SecureStore from "expo-secure-store";
 import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 
 import { useAuth } from "@/lib/auth-context";
 import { reportError } from "@/lib/observability";
@@ -30,7 +30,7 @@ import { reportError } from "@/lib/observability";
 // identical across millions of devices: useless for uniquely identifying a
 // push-token holder. We persist a UUID in secure storage instead so the
 // same device/install consistently presents one id to the backend.
-const DEVICE_ID_KEY = "blueprint.push.device_id";
+const DEVICE_ID_KEY = "pareto.push.device_id";
 
 async function getOrCreateDeviceId(): Promise<string | null> {
   try {

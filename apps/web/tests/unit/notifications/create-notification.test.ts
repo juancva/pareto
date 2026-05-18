@@ -38,7 +38,7 @@ describe("createNotification", () => {
 
     await createNotification({
       userId: "user-abc",
-      title: "Welcome to Blueprint",
+      title: "Welcome to Pareto",
       body: "Your account is ready.",
       type: "success",
       metadata: { source: "onboarding" },
@@ -49,7 +49,7 @@ describe("createNotification", () => {
       "create_notification",
       expect.objectContaining({
         p_user_id: "user-abc",
-        p_title: "Welcome to Blueprint",
+        p_title: "Welcome to Pareto",
         p_body: "Your account is ready.",
         p_type: "success",
         p_metadata: { source: "onboarding" },

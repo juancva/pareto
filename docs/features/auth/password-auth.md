@@ -18,8 +18,22 @@ Email/password authentication using `@supabase/ssr` with cookie-based sessions. 
 | LoginForm          | `supabase.auth.signInWithPassword({ email, password })`                   |
 | SignUpForm         | `supabase.auth.signUp({ email, password, options: { emailRedirectTo } })` |
 | ForgotPasswordForm | `supabase.auth.resetPasswordForEmail(email, { redirectTo })`              |
-| UpdatePasswordForm | `supabase.auth.updateUser({ password })`                                  |
+| UpdatePasswordForm | `supabase.auth.updateUser({ password })` — with hash-adoption fallback (see below) |
 | LogoutButton       | `supabase.auth.signOut()`                                                 |
+
+## Hash-Adoption Fallback in UpdatePasswordForm
+
+`@supabase/ssr` hardcodes `flowType: "pkce"` on every client it creates. PKCE recovery links carry a `?code=` query param and are handled by the `/callback` route. Admin-generated recovery links (via `generateRecoveryLinkAction`) emit OTP tokens instead: the URL carries `#access_token`, `#refresh_token`, and `#type=recovery` in the hash fragment.
+
+`UpdatePasswordForm` contains a `useEffect` that runs once on mount and handles this case manually:
+
+1. Parses `window.location.hash` for `#access_token + #refresh_token + #type=recovery`.
+2. Calls `supabase.auth.setSession({ access_token, refresh_token })` to establish the session.
+3. Cleans the hash via `history.replaceState` (prevents token replay if the page reloads).
+
+Without this fallback, admin-generated recovery links land on `/update-password` with no active session, and the form submits to Supabase with no auth context, returning `AuthApiError: Auth session missing`.
+
+This does NOT apply to the self-service `/forgot-password` flow, which uses the user-facing browser client with PKCE and routes through `/callback?code=...`.
 
 ## Redirect Behavior
 

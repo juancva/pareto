@@ -114,6 +114,19 @@ After BUILD, review before merging. Review catches issues that are cheaper to fi
 ### Observability review
 - See `observability-developer-workflow` (REVIEW section) for 4 sub-checklists
 
+### Full review gate (mandatory pre-merge)
+
+**Run `/full-review-loop` before every PR merge.** This is non-negotiable for feature branches. Skip only with explicit justification (copy-only, config-only, single-file trivial patch).
+
+**Why this matters (incident data, 2026-05-17):** Mobile Parity Week skipped `/full-review-loop` on 8 consecutive PRs. Retroactive review surfaced 2 critical bugs (cursor pagination race, htmlparser2 attribute mis-attribution) + 7 should-fix items. Resolution cost: 1 extra branch, 1 extra PR, 3 Linear tickets, ~3h. All would have been caught pre-merge.
+
+**Tier selection** (read from phase `review_tier` in plan.md, or infer):
+- `light`: `/full-review` one-shot (single-pass, no loop). Trivial changes, no risk keywords.
+- `medium`: `/full-review-loop --max 2`. Multi-file, ≤1 risk domain.
+- `heavy`: `/full-review-loop --max 3`. Auth, payments, RLS, migrations, webhooks, billing.
+
+**Also mandatory:** run `/update-docs` (Phase 5.7 for template projects) within the same session as the merge. Skipping `/update-docs` Phase 5.7 for 6 weeks caused `docs/product/template-capabilities.md` drift: ADR count off by 17%, 5 missing hooks, 6 missing screens. Low cost per session; high cost compounded.
+
 ### Iterate
 - Fix review feedback → push → re-review → approve
 

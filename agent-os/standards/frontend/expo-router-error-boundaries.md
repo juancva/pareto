@@ -98,7 +98,7 @@ export function ErrorBoundary(props: Omit<ErrorBoundaryScreenProps, "boundary">)
 }
 ```
 
-## Design decisions captured from Blueprint audit
+## Design decisions captured from Pareto audit
 
 | Decision | Wrong | Correct | Why |
 |----------|-------|---------|-----|

@@ -1,5 +1,5 @@
 {
-  "name": "@blueprint/config",
+  "name": "@pareto/config",
   "version": "0.0.0",
   "private": true,
   "exports": {

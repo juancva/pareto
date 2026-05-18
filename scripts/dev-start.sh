@@ -177,4 +177,4 @@ echo -e "  ${GREEN}Starting Next.js dev server...${NC}"
 echo "  Mobile? Open another terminal: pnpm dev:mobile"
 echo "========================================="
 echo ""
-PORT=${DEV_PORT} pnpm --filter @blueprint/web dev
+PORT=${DEV_PORT} pnpm --filter @pareto/web dev

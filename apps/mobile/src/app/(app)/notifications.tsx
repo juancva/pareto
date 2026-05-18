@@ -9,7 +9,7 @@ import {
   useMarkAllRead,
   useMarkRead,
   useNotifications,
-} from "@blueprint/hooks";
+} from "@pareto/hooks";
 import { useNavigation, useRouter } from "expo-router";
 import { Bell } from "lucide-react-native";
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
@@ -22,7 +22,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import type { Notification } from "@blueprint/hooks";
+import type { Notification } from "@pareto/hooks";
 
 import { Text } from "@/components/ui/text";
 import { safeRouteFromPayload } from "@/lib/notifications/route-allowlist";
@@ -173,7 +173,10 @@ export default function NotificationsScreen() {
             disabled={disabled}
             accessibilityRole="button"
             accessibilityLabel="Mark all notifications as read"
-            accessibilityState={{ disabled }}
+            accessibilityState={{ disabled, busy: markAllPending }}
+            accessibilityValue={
+              markAllPending ? { text: "Marking all notifications as read" } : undefined
+            }
             className="min-h-11 min-w-11 justify-center px-4"
           >
             <Text

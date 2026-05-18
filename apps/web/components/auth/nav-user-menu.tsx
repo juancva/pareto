@@ -2,18 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { AppRole } from "@blueprint/types";
-import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
+import type { AppRole } from "@pareto/types";
+import { cn } from "@pareto/utils";
+import { ACCOUNT_ROUTE, ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import {
   LayoutDashboardIcon,
   LogOutIcon,
-  MonitorIcon,
-  MoonIcon,
   ShieldIcon,
-  SunIcon,
   UserIcon,
+  ChevronDownIcon,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 
 import {
   DropdownMenu,
@@ -21,25 +19,20 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/user-avatar";
+import { NavUserBase, NavUserProfile, getDisplayName } from "@/components/auth/nav-user-profile";
 
 export interface NavUserMenuProps {
-  user: {
-    firstName: string | null;
-    lastName: string | null;
-    email: string;
-    avatarUrl: string | null;
-  };
+  user: NavUserBase;
   role: AppRole;
+  className?: string;
+  compact?: boolean;
 }
 
-export function NavUserMenu({ user, role }: NavUserMenuProps) {
-  const { setTheme, theme } = useTheme();
+export function NavUserMenu({ user, role, className, compact = false }: NavUserMenuProps) {
   // null guard: usePathname() can be null during certain transition states
   const pathname = usePathname() ?? "";
 
@@ -51,35 +44,20 @@ export function NavUserMenu({ user, role }: NavUserMenuProps) {
   // Standard users can navigate to the portal; admins use Admin Portal instead
   const showPortalLink = role !== "admin" && !isOnPortal;
 
-  const displayName =
-    user.firstName && user.lastName
-      ? `${user.firstName} ${user.lastName}`
-      : (user.firstName ?? user.email);
+  const displayName = getDisplayName(user);
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="focus-visible:ring-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
-          aria-label={`Open user menu for ${displayName}`}
-        >
-          <UserAvatar
-            src={user.avatarUrl}
-            firstName={user.firstName ?? undefined}
-            lastName={user.lastName ?? undefined}
-            email={user.email}
-            size="sm"
-          />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-        align="end"
-        sideOffset={4}
-      >
-        <DropdownMenuLabel className="p-0 font-normal">
-          <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+    <div className={className}>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className={cn(
+              "hover:bg-muted focus-visible:ring-ring inline-flex h-11 items-center justify-center gap-1.5 rounded-full pr-2 pl-1 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none",
+              !compact && "md:rounded-md md:px-2",
+            )}
+            aria-label={`Open user menu for ${displayName}`}
+          >
             <UserAvatar
               src={user.avatarUrl}
               firstName={user.firstName ?? undefined}
@@ -87,69 +65,68 @@ export function NavUserMenu({ user, role }: NavUserMenuProps) {
               email={user.email}
               size="sm"
             />
-            <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{displayName}</span>
-              <span className="text-muted-foreground truncate text-xs">{user.email}</span>
-            </div>
-          </div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Theme</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
-            <DropdownMenuRadioItem value="light">
-              <SunIcon aria-hidden="true" />
-              Light
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="dark">
-              <MoonIcon aria-hidden="true" />
-              Dark
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="system">
-              <MonitorIcon aria-hidden="true" />
-              System
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        {showAdminLink || showPortalLink ? (
-          <DropdownMenuGroup>
-            {showAdminLink ? (
-              <DropdownMenuItem asChild>
-                <Link href={ADMIN_ROUTES.users}>
-                  <ShieldIcon aria-hidden="true" />
-                  Admin Portal
-                </Link>
-              </DropdownMenuItem>
-            ) : null}
-            {showPortalLink ? (
-              <DropdownMenuItem asChild>
-                <Link href={PORTAL_ROUTES.dashboard}>
-                  <LayoutDashboardIcon aria-hidden="true" />
-                  Portal
-                </Link>
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuGroup>
-        ) : null}
-        {showAdminLink || showPortalLink ? <DropdownMenuSeparator /> : null}
-        <DropdownMenuItem asChild>
-          <Link href={role === "admin" ? ADMIN_ROUTES.account : PORTAL_ROUTES.account}>
-            <UserIcon aria-hidden="true" />
-            Account
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          asChild
-          className="text-popover-foreground focus:text-accent-foreground [&_svg]:text-current"
+            {!compact && (
+              <div className="hidden min-w-0 flex-1 text-left leading-tight md:grid">
+                <span className="truncate font-medium">{displayName}</span>
+              </div>
+            )}
+            <ChevronDownIcon
+              className={cn(
+                "text-muted-foreground size-4",
+                !compact && "hidden md:block",
+              )}
+              aria-hidden="true"
+            />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+          align="end"
+          sideOffset={4}
         >
-          <Link href={AUTH_ROUTES.logout}>
-            <LogOutIcon aria-hidden="true" />
-            Log out
-          </Link>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <DropdownMenuLabel className="p-0 font-normal">
+            <NavUserProfile user={user} className="px-1 py-1.5" />
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {showAdminLink || showPortalLink ? (
+            <DropdownMenuGroup>
+              {showAdminLink ? (
+                <DropdownMenuItem asChild>
+                  <Link href={ADMIN_ROUTES.users}>
+                    <ShieldIcon aria-hidden="true" />
+                    Admin Portal
+                  </Link>
+                </DropdownMenuItem>
+              ) : null}
+              {showPortalLink ? (
+                <DropdownMenuItem asChild>
+                  <Link href={PORTAL_ROUTES.dashboard}>
+                    <LayoutDashboardIcon aria-hidden="true" />
+                    Portal
+                  </Link>
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuGroup>
+          ) : null}
+          {showAdminLink || showPortalLink ? <DropdownMenuSeparator /> : null}
+          <DropdownMenuItem asChild>
+            <Link href={ACCOUNT_ROUTE}>
+              <UserIcon aria-hidden="true" />
+              Account
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            asChild
+            className="text-popover-foreground focus:text-accent-foreground [&_svg]:text-current"
+          >
+            <Link href={AUTH_ROUTES.logout}>
+              <LogOutIcon aria-hidden="true" />
+              Log out
+            </Link>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }

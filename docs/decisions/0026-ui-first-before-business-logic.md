@@ -6,7 +6,7 @@
 
 ## Context
 
-Blueprint's original plan mixed backend and UI tasks in the same phases (e.g., Phase 1D had both admin RPCs and admin portal UI). This led to UI being wired to RPCs before the visual design was approved, risking rework when the UI needed changes after seeing it live.
+Pareto's original plan mixed backend and UI tasks in the same phases (e.g., Phase 1D had both admin RPCs and admin portal UI). This led to UI being wired to RPCs before the visual design was approved, risking rework when the UI needed changes after seeing it live.
 
 In 2026, Component-Driven Development (CDD) is the standard approach: build UI components with mock/stub data first, get visual approval, then wire to real backend. This prevents wasted work on rejected designs and produces better UX decisions.
 

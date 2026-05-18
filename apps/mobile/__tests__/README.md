@@ -5,9 +5,9 @@ Unit and component tests for `apps/mobile` using Jest + RNTL.
 ## Run
 
 ```bash
-pnpm --filter @blueprint/mobile test          # All tests
-pnpm --filter @blueprint/mobile test:watch    # Watch mode
-pnpm --filter @blueprint/mobile test:ci       # CI with coverage
+pnpm --filter @pareto/mobile test          # All tests
+pnpm --filter @pareto/mobile test:watch    # Watch mode
+pnpm --filter @pareto/mobile test:ci       # CI with coverage
 ```
 
 ## Structure
@@ -18,7 +18,7 @@ __tests__/
   account/        # Profile edit
   notifications/  # Push registration, notification bell
 __mocks__/
-  @blueprint/db.ts      # Supabase client mock
+  @pareto/db.ts      # Supabase client mock
   expo-secure-store.ts  # In-memory key-value store
   expo-notifications.ts # Permission and token stubs
   expo-router.ts        # Navigation mocks
@@ -34,7 +34,7 @@ __mocks__/
 ## Accessing mock internals
 
 ```tsx
-import { createClient } from "@blueprint/db";
+import { createClient } from "@pareto/db";
 
 const mockClient = (createClient as jest.Mock)();
 const mockAuth = mockClient.auth;

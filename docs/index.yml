@@ -11,7 +11,7 @@ files:
     status: active
     tech: [domain]
   - path: product/template-capabilities.md
-    context: "Load when documenting Blueprint's value, checking if a capability exists, or comparing to alternatives. Comprehensive reference of all template capabilities with AI-verifiable counts in frontmatter."
+    context: "Load when documenting Pareto's value, checking if a capability exists, or comparing to alternatives. Comprehensive reference of all template capabilities with AI-verifiable counts in frontmatter."
     priority: high
     status: active
     tech: [domain]
@@ -21,7 +21,7 @@ files:
     status: active
     tech: [domain]
   - path: product/fork-checklist-ui-copy.md
-    context: "Load when forking Blueprint and choosing UI capitalization (sentence vs hybrid vs title case). Human checklist with pros/cons; ties to agent-os ui-text-capitalization."
+    context: "Load when forking Pareto and choosing UI capitalization (sentence vs hybrid vs title case). Human checklist with pros/cons; ties to agent-os ui-text-capitalization."
     priority: medium
     status: active
     tech: [domain, nextjs]
@@ -36,7 +36,7 @@ files:
     status: active
     tech: [domain]
   - path: fork-guide.md
-    context: "Load when forking Blueprint to start a new project. Covers the full fork checklist: rename, env setup, Supabase project config, design system customization, and production launch steps."
+    context: "Load when forking Pareto to start a new project. Covers the full fork checklist: rename, env setup, Supabase project config, design system customization, and production launch steps."
     priority: high
     status: active
     tech: [domain, nextjs, supabase]
@@ -371,7 +371,7 @@ files:
     status: active
     tech: [frontend, nextjs]
   - path: decisions/0067-role-aware-account-routing.md
-    context: "Load when routing the Account link in nav menus across user roles. ADR 0067: admin → /admin/account (redirect to /portal/account); all other roles → /portal/account."
+    context: "Load when routing the Account link in nav menus across user roles. ADR 0067: pathname on /admin/* → /admin/account (same UI as portal, URL preserved); otherwise → /portal/account."
     priority: medium
     status: active
     tech: [frontend, nextjs]
@@ -386,10 +386,55 @@ files:
     status: active
     tech: [frontend, nextjs]
   - path: decisions/0070-sticky-marketing-navbar.md
-    context: "Load when implementing or modifying the marketing navbar, or deciding sticky vs static positioning for top navigation. ADR 0070: sticky + permanent border-b border-border/40, no JS scroll listener."
+    context: "Load when implementing or modifying the marketing navbar, or deciding sticky vs static positioning for top navigation. ADR 0070: sticky nav + conditional border-b border-border-divider via useScrolled() after 10px scroll."
     priority: medium
     status: active
     tech: [frontend, nextjs]
+  - path: decisions/0084-marketing-navbar-mobile-drawer-pattern.md
+    context: "Load when modifying navbar2.tsx mobile Sheet, nav-user-mobile.tsx, or choosing between vaul Drawer and shadcn Sheet for marketing navbar mobile menus. ADR 0084: Sheet with sticky-footer + Accordion user info + destructive Log out treatment."
+    priority: medium
+    status: active
+    tech: [frontend, nextjs]
+  - path: decisions/0085-consent-audit-table-vs-boolean.md
+    context: "Load when working on consent capture, GDPR/SOC2 compliance, or considering schema for legal acceptance. ADR 0085: append-only user_consents audit table over boolean column on profiles (Article 7 evidentiary requirements, asymmetric reversibility)."
+    priority: medium
+    status: active
+    tech: [supabase, domain]
+  - path: decisions/0086-site-header-dry-and-account-route-group.md
+    context: "Load when modifying SiteHeader, NavUserMenu, AppSidebar, app shell layouts, or adding a settings-style sub-flow. ADR 0086: SiteHeader is DRY with hasSidebar+compact props; (account) route group hosts sub-flows without sidebar; ParetoLogo is the brand mark everywhere; mobile avatar visibility fix."
+    priority: medium
+    status: active
+    tech: [nextjs, design]
+  - path: decisions/0087-public-urls-in-hooks-mappers.md
+    context: "Load when composing storage URLs in hooks, choosing between signed URLs and public URLs, or implementing getPublicStorageUrl(). ADR 0087: public URLs composed in hooks mappers via getPublicStorageUrl(), not in UI consumers or Edge Functions."
+    priority: medium
+    status: active
+    tech: [supabase, nextjs, react-query]
+  - path: decisions/0088-entity-hook-ssot.md
+    context: "Load when creating a new domain hook, deciding where a hook lives (packages/ vs apps/), or enforcing entity-hook SSoT. ADR 0088: every domain entity has one canonical hook in packages/hooks/src/; all clients go through it."
+    priority: medium
+    status: active
+    tech: [domain, nextjs, expo]
+  - path: decisions/0089-cross-platform-feature-parity.md
+    context: "Load when porting a web feature to mobile, adding logic to apps/ that should be in packages/, or reviewing cross-platform architecture. ADR 0089: web-first parity flow; DB/RPC/hooks/validators/types in packages/, UI per surface."
+    priority: medium
+    status: active
+    tech: [nextjs, expo, domain]
+  - path: decisions/0090-storage-shared-core-and-edge-functions.md
+    context: "Load when working on file uploads, avatar uploads, packages/storage/, or storage Edge Functions. Supersedes ADR-0064 Decision 2: Server Actions replaced by three storage Edge Functions; shared core in packages/storage/src/_internal/."
+    priority: high
+    status: active
+    tech: [supabase, nextjs, expo]
+  - path: decisions/0093-handle-error-allowlist-defense-in-depth.md
+    context: "Load when modifying handleError(), toAppError(), error-mapping helpers in packages/db/src/errors.ts, or reviewing info-disclosure risk. ADR-0093: handleError returns err.message only when it appears in USER_FACING_MESSAGES allowlist."
+    priority: medium
+    status: active
+    tech: [domain, supabase]
+  - path: decisions/0091-fork-time-index-yml-filtering.md
+    context: "Load when editing scripts/create-project.sh, .templateignore, docs/index.yml, or designing how Pareto-internal artifacts are excluded from forks. ADR 0091: Python post-rsync step filters docs/index.yml entries whose paths match .templateignore, preventing broken Master Map pointers in every fork."
+    priority: medium
+    status: active
+    tech: [domain]
   - path: decisions/0073-progressive-depth-loop-skills.md
     context: "Load when building, reviewing, or modifying any loop/orchestrator skill. ADR 0073: Progressive depth as default. Cheap triage first, escalate on findings, --thorough for full depth."
     priority: medium
@@ -472,7 +517,12 @@ files:
     priority: high
     status: active
     tech: [nextjs, expo]
-  - path: architecture/monorepo/migration-playbook.md
+  - path: architecture/monorepo/structure.md
+    context: "Load when proposing folder structure changes, adding new apps/packages, or verifying the structure lock contract (ADR-0059). Canonical layout with top-5 most-violated rules."
+    priority: high
+    status: active
+    tech: [nextjs, expo, domain]
+  - path: archive/2026-05/migration-playbook.md
     context: "Load when working on the Turborepo monorepo, shared packages, Expo mobile app, or cross-platform code. Includes 13 gotchas from Phase 3 implementation."
     priority: high
     status: active
@@ -533,7 +583,7 @@ files:
     status: active
     tech: [nextjs, react-query]
   - path: architecture/patterns/admin-table-pagination.md
-    context: "Load when changing admin Users or Audit logs pagination, footer copy, rows-per-page visibility, FIXED_ADMIN_TABLE_PAGE_SIZE, or restoring full Showing-range text. Runbook: flags, files, search strings BLUEPRINT_PAGINATION_RANGE_COPY and BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI."
+    context: "Load when changing admin Users or Audit logs pagination, footer copy, rows-per-page visibility, FIXED_ADMIN_TABLE_PAGE_SIZE, or restoring full Showing-range text. Runbook: flags, files, search strings PARETO_PAGINATION_RANGE_COPY and PARETO_ADMIN_ROWS_PER_PAGE_UI."
     priority: high
     status: active
     tech: [nextjs]
@@ -559,7 +609,7 @@ files:
     status: active
     tech: [frontend]
   - path: design-system/comparison-with-upstream.md
-    context: "Load when understanding what Blueprint changed from the original Supabase starter template."
+    context: "Load when understanding what Pareto changed from the original Supabase starter template."
     priority: low
     status: active
     tech: [frontend, domain]
@@ -569,7 +619,7 @@ files:
     status: active
     tech: [frontend]
   - path: design-system/onboarding-brand-setup.md
-    context: "Load when forking Blueprint and customizing brand colors, fonts, and visual identity."
+    context: "Load when forking Pareto and customizing brand colors, fonts, and visual identity."
     priority: medium
     status: active
     tech: [frontend, domain]
@@ -640,11 +690,6 @@ files:
     priority: critical
     status: active
     tech: [supabase]
-  - path: context/domain-rules/commerce-rules.md
-    context: "Load when implementing Stripe, pricing, fees, refunds, or payment flows."
-    priority: high
-    status: stub
-    tech: [domain]
   - path: context/domain-rules/multi-tenant-rules.md
     context: "Load when implementing organization isolation, switching, or scoped queries."
     priority: high
@@ -660,11 +705,6 @@ files:
     priority: medium
     status: active
     tech: [supabase]
-  - path: context/state-transitions/subscription-lifecycle.md
-    context: "Load when implementing billing, plan changes, or subscription state management."
-    priority: high
-    status: stub
-    tech: [domain]
   - path: context/state-transitions/tenant-lifecycle.md
     context: "Load when implementing organization provisioning, suspension, or archival."
     priority: high
@@ -745,6 +785,11 @@ files:
     priority: high
     status: stub
     tech: [nextjs, supabase]
+  - path: features/admin/user-activity-tracking.md
+    context: "Load when working on user presence/last-active/last-login UI, the admin users table dot indicator, write-amplification in Postgres, or extending the three-layer activity capture (proxy middleware + client heartbeat + SQL throttle)."
+    priority: high
+    status: active
+    tech: [nextjs, supabase, react]
   - path: features/admin/analytics/README.md
     context: "Load when implementing Admin Analytics."
     priority: high
@@ -820,81 +865,6 @@ files:
     priority: high
     status: stub
     tech: [nextjs, supabase]
-  - path: features/ai/README.md
-    context: "Load when implementing AI/LLM integrations or prompt templates."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/embeddings/README.md
-    context: "Load when implementing Embeddings."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/embeddings/similarity-search.md
-    context: "Load when implementing Similarity Search."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/embeddings/vector-storage.md
-    context: "Load when implementing Vector Storage."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/prompts/README.md
-    context: "Load when implementing Prompt Management."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/prompts/templates.md
-    context: "Load when implementing Prompt Templates."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/prompts/versioning.md
-    context: "Load when implementing Prompt Versioning."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/providers/README.md
-    context: "Load when implementing AI Providers."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/providers/anthropic.md
-    context: "Load when implementing Anthropic (Direct)."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/providers/openai.md
-    context: "Load when implementing OpenAI (Direct)."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/providers/openrouter.md
-    context: "Load when implementing OpenRouter."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/usage-tracking/README.md
-    context: "Load when implementing Usage Tracking."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/usage-tracking/cost-tracking.md
-    context: "Load when implementing Cost Tracking."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/usage-tracking/rate-limits.md
-    context: "Load when implementing Rate Limits."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
-  - path: features/ai/usage-tracking/token-counting.md
-    context: "Load when implementing Token Counting."
-    priority: medium
-    status: stub
-    tech: [openrouter, nextjs]
   - path: features/auth/magic-link/README.md
     context: "Load when implementing Magic Link Auth."
     priority: critical
@@ -946,10 +916,10 @@ files:
     status: stub
     tech: [supabase]
   - path: features/auth/session/proxy-pattern.md
-    context: "Load when implementing Proxy Pattern (proxy.ts)."
+    context: "Load when implementing or editing proxy.ts, session refresh, PUBLIC_FILES/PUBLIC_ROUTES bypass logic, or any Supabase client variant selection. Includes five-client reference and SEO-file bypass rules."
     priority: critical
-    status: stub
-    tech: [supabase]
+    status: active
+    tech: [supabase, nextjs]
   - path: features/auth/session/realtime-kick-out.md
     context: "Load when implementing Realtime Kick-Out."
     priority: critical
@@ -1180,61 +1150,6 @@ files:
     priority: medium
     status: stub
     tech: [supabase, nextjs]
-  - path: features/export-reports/README.md
-    context: "Load when implementing data exports, CSV/PDF generation, or reports."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/export-reports/async-exports/README.md
-    context: "Load when implementing Async Exports."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/export-reports/async-exports/download-management.md
-    context: "Load when implementing Download Management."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/export-reports/async-exports/job-queue.md
-    context: "Load when implementing Job Queue."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/export-reports/formats/README.md
-    context: "Load when implementing Export Formats."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/export-reports/formats/csv.md
-    context: "Load when implementing CSV Export."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/export-reports/formats/pdf.md
-    context: "Load when implementing PDF Export."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/export-reports/formats/xlsx.md
-    context: "Load when implementing XLSX Export."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/export-reports/generation/README.md
-    context: "Load when implementing Report Generation."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/export-reports/generation/report-templates.md
-    context: "Load when implementing Report Templates."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/export-reports/generation/scheduled-reports.md
-    context: "Load when implementing Scheduled Reports."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
   - path: features/feature-flags/README.md
     context: "Load when implementing feature gating, rollouts, or A/B testing."
     priority: medium
@@ -1660,156 +1575,6 @@ files:
     priority: medium
     status: stub
     tech: [supabase, nextjs]
-  - path: features/sms/README.md
-    context: "Load when implementing SMS notifications or verification."
-    priority: low
-    status: stub
-    tech: [twilio, nextjs]
-  - path: features/sms/delivery-tracking/README.md
-    context: "Load when implementing Delivery Tracking."
-    priority: low
-    status: stub
-    tech: [twilio, nextjs]
-  - path: features/sms/providers/README.md
-    context: "Load when implementing SMS Providers."
-    priority: low
-    status: stub
-    tech: [twilio, nextjs]
-  - path: features/sms/providers/twilio.md
-    context: "Load when implementing Twilio."
-    priority: low
-    status: stub
-    tech: [twilio, nextjs]
-  - path: features/sms/providers/vonage.md
-    context: "Load when implementing Vonage."
-    priority: low
-    status: stub
-    tech: [twilio, nextjs]
-  - path: features/sms/templates/README.md
-    context: "Load when implementing SMS Templates."
-    priority: low
-    status: stub
-    tech: [twilio, nextjs]
-  - path: features/stripe/README.md
-    context: "Load when implementing payments, subscriptions, or Stripe Connect."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/checkout/README.md
-    context: "Load when implementing Stripe Checkout."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/checkout/checkout-sessions.md
-    context: "Load when implementing Checkout Sessions."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/checkout/one-time-payments.md
-    context: "Load when implementing One-Time Payments."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/checkout/pricing-display.md
-    context: "Load when implementing Pricing Display."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/connect/README.md
-    context: "Load when implementing Stripe Connect."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/connect/marketplace-payouts.md
-    context: "Load when implementing Marketplace Payouts."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/connect/platform-fees.md
-    context: "Load when implementing Platform Fees."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/connect/seller-onboarding.md
-    context: "Load when implementing Seller Onboarding."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/invoices/README.md
-    context: "Load when implementing Invoices."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/invoices/generation.md
-    context: "Load when implementing Invoice Generation."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/invoices/pdf-export.md
-    context: "Load when implementing PDF Export."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/pricing/README.md
-    context: "Load when implementing Pricing Architecture."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/pricing/metered-billing.md
-    context: "Load when implementing Metered Billing."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/pricing/tiers.md
-    context: "Load when implementing Pricing Tiers."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/subscriptions/README.md
-    context: "Load when implementing Subscriptions."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/subscriptions/cancellation.md
-    context: "Load when implementing Cancellation Flow."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/subscriptions/plans.md
-    context: "Load when implementing Subscription Plans."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/subscriptions/trials.md
-    context: "Load when implementing Free Trials."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/subscriptions/upgrades-downgrades.md
-    context: "Load when implementing Plan Changes (Upgrades & Downgrades)."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/webhooks/README.md
-    context: "Load when implementing Stripe Webhooks."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/webhooks/event-handlers.md
-    context: "Load when implementing Webhook Event Handlers."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/webhooks/retry-handling.md
-    context: "Load when implementing Retry & Idempotency."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
-  - path: features/stripe/webhooks/signature-verification.md
-    context: "Load when implementing Signature Verification."
-    priority: high
-    status: stub
-    tech: [stripe, supabase]
   - path: infrastructure/ai-provider/README.md
     context: "Load when setting up LLM/AI service configuration."
     priority: medium
@@ -1936,59 +1701,15 @@ files:
     status: active
     tech: [domain]
 
-  # ── QA Baselines (visual regression reference PNGs) ─────────────────────────
-  # NOTE: PNG files are not loaded into context — these entries exist for discovery only.
-  - path: qa/baselines/legal/desktop.png
-    context: "Visual QA baseline — admin settings Legal tab, desktop viewport. Reference for regression comparison."
-    priority: low
-    status: active
-    tech: [nextjs]
-  - path: qa/baselines/legal/tablet.png
-    context: "Visual QA baseline — admin settings Legal tab, tablet viewport."
-    priority: low
-    status: active
-    tech: [nextjs]
-  - path: qa/baselines/legal/mobile.png
-    context: "Visual QA baseline — admin settings Legal tab, mobile viewport."
-    priority: low
-    status: active
-    tech: [nextjs]
-  - path: qa/baselines/general/desktop.png
-    context: "Visual QA baseline — general admin view, desktop viewport."
-    priority: low
-    status: active
-    tech: [nextjs]
-  - path: qa/baselines/general/tablet.png
-    context: "Visual QA baseline — general admin view, tablet viewport."
-    priority: low
-    status: active
-    tech: [nextjs]
-  - path: qa/baselines/general/mobile.png
-    context: "Visual QA baseline — general admin view, mobile viewport."
-    priority: low
-    status: active
-    tech: [nextjs]
-
   # ── QA Test Plans ───────────────────────────────────────────────────────────
-  - path: qa/2026-03-15-1B-auth-flows.md
+  - path: archive/2026-05/qa-2026-03/2026-03-15-1B-auth-flows.md
     context: "Load when testing auth flows (login, sign-up, forgot-password, OAuth, session management). QA test plan for Phase 1B."
     priority: medium
     status: active
     tech: [nextjs, supabase]
-  - path: qa/2026-03-15-1C-avatar-profile.md
+  - path: archive/2026-05/qa-2026-03/2026-03-15-1C-avatar-profile.md
     context: "Load when testing account management features (avatar upload, profile edit, email change, password change, sessions, danger zone). QA test plan for Phase 1C."
     priority: medium
     status: active
     tech: [nextjs, supabase]
 
-  # ── Planning Artifacts (outside docs/, registered for AI discovery) ──────────
-  - path: ../agent-os/specs/blueprint-master/plan.md
-    context: "Load when executing or planning Blueprint phases. Master plan with 43 YAML task blocks across 10 phases (Phase 0 completed; 1A–3B not-started). Dependency chain: 0 → 1A → 1B → 1C → 1D → 2A/2B/2C → 3A/3B."
-    priority: high
-    status: active
-    tech: [nextjs, supabase, domain]
-  - path: ../agent-os/specs/blueprint-master/plan-status.yml
-    context: "Load when checking execution progress or before running /execute-plan. Tracks phase and task completion. sync.tool=linear (PKO workspace, 43 issues PKO-5 to PKO-63, run /sync-plan to push updates)."
-    priority: medium
-    status: active
-    tech: [domain]

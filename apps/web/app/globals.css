@@ -50,6 +50,7 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-border-divider: var(--border-divider);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
@@ -128,6 +129,7 @@
   --warning: oklch(0.75 0.183 76);
   --warning-foreground: oklch(0.145 0 0);
   --border: oklch(0.923 0.003 48.717);
+  --border-divider: oklch(0.91 0.003 48.717);
   --input: oklch(0.923 0.003 48.717);
   --ring: oklch(0.709 0.01 56.259);
   --chart-1: oklch(0.809 0.105 251.813);
@@ -168,6 +170,7 @@
   --warning: oklch(0.8 0.183 76);
   --warning-foreground: oklch(0.145 0 0);
   --border: oklch(1 0 0 / 10%);
+  --border-divider: oklch(1 0 0 / 15%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.553 0.013 58.071);
   --chart-1: oklch(0.809 0.105 251.813);
@@ -198,6 +201,18 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Indeterminate progress: used by FileUpload when the signed-URL upload
+   exposes no byte-level events (ADR-0090). The prefers-reduced-motion block
+   above neutralizes the animation for users who opted out. */
+@keyframes indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
   }
 }
 

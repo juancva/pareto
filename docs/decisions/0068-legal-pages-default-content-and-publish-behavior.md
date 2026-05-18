@@ -13,7 +13,7 @@ DEPENDENCIES:
 
 ## Context and Problem Statement
 
-Blueprint ships legal pages (Terms of Service, Privacy Policy) as blank placeholders with `is_published = false`. Forkers had to write content from scratch and manually toggle a "Published" switch in the admin UI before pages became visible. This created friction: legal pages should be ready to customize, not ready to build. The Published toggle also added complexity that most apps do not need.
+Pareto ships legal pages (Terms of Service, Privacy Policy) as blank placeholders with `is_published = false`. Forkers had to write content from scratch and manually toggle a "Published" switch in the admin UI before pages became visible. This created friction: legal pages should be ready to customize, not ready to build. The Published toggle also added complexity that most apps do not need.
 
 ## Considered Options
 

@@ -43,9 +43,9 @@ When building or reviewing components in a Base UI project:
 | Popup positioning | Props on `<Content>` directly | Add `<Positioner>` wrapper |
 | Label in popup | Anywhere inside | Must nest inside `<Group>` |
 
-## Fork Behavior (Blueprint-specific)
+## Fork Behavior (Pareto-specific)
 
-- **Forks before Blueprint tags `base-ui-complete`**: use `radix-vega` (source code is Radix)
+- **Forks before Pareto tags `base-ui-complete`**: use `radix-vega` (source code is Radix)
 - **Forks after `base-ui-complete` tag**: use `base-vega` (new default)
 
 ## Migration Gate (Radix → Base UI)

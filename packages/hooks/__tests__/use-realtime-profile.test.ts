@@ -3,7 +3,7 @@
  * P1 — realtime re-subscribe on TOKEN_REFRESHED is critical for mobile users
  * who background the app and return to stale data (Finding #2).
  *
- * Mock strategy: mock @blueprint/db to capture the onAuthStateChange listener
+ * Mock strategy: mock @pareto/db to capture the onAuthStateChange listener
  * and verify that TOKEN_REFRESHED triggers removeChannel + new subscribe.
  */
 
@@ -36,7 +36,7 @@ const { mockRemoveChannel, mockChannel, mockSubscribe, mockOnAuthStateChange, mo
     return { mockRemoveChannel, mockChannel, mockSubscribe, mockOnAuthStateChange, mockGetClaims };
   });
 
-vi.mock("@blueprint/db", () => ({
+vi.mock("@pareto/db", () => ({
   createClient: vi.fn(() => ({
     channel: mockChannel,
     removeChannel: mockRemoveChannel,
@@ -76,7 +76,7 @@ describe("useRealtimeProfile — TOKEN_REFRESHED re-subscribe (Finding #2)", () 
 
     // Wait for async getClaims to resolve
     await vi.waitFor(() => expect(mockChannel).toHaveBeenCalled());
-    expect(mockChannel).toHaveBeenCalledWith("user:user-123:profile");
+    expect(mockChannel).toHaveBeenCalledWith("user:user-123:profile", { config: { private: true } });
     expect(mockSubscribe).toHaveBeenCalled();
   });
 

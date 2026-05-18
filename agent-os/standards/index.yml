@@ -148,15 +148,15 @@ frontend:
   number-formatting:
     description: "Comma thousands separator for all user-visible numbers (formatNumber), USD currency (formatCurrency), Intl.NumberFormat en-US"
   expo-app-src-layout:
-    description: "Blueprint mobile uses apps/mobile/src/ as source root. Three configs must align: tsconfig paths @/* -> ./src/*, tailwind content ./src/**/*.{ts,tsx}, metro withNativeWind input ./src/global.css"
+    description: "Pareto mobile uses apps/mobile/src/ as source root. Three configs must align: tsconfig paths @/* -> ./src/*, tailwind content ./src/**/*.{ts,tsx}, metro withNativeWind input ./src/global.css"
   expo-dev-client-vs-go:
-    description: "Dev Client is default for Blueprint mobile (native modules: RevenueCat, secure-store, push). Expo Go only for UI prototyping with zero native deps. Decision matrix, setup steps, CI rule."
+    description: "Dev Client is default for Pareto mobile (native modules: RevenueCat, secure-store, push). Expo Go only for UI prototyping with zero native deps. Decision matrix, setup steps, CI rule."
   expo-router-error-boundaries:
     description: "ErrorBoundary export in each Expo Router layout catches route-segment errors. Mobile equivalent of Next.js error.tsx. Integrates with reportError() wrapper for observability."
   expo-router-patterns:
     description: "Expo Router v4 file-based routing: route groups, auth guard, bottom tabs, deep linking, typed routes, splash screen, programmatic navigation"
   fork-checklist-mobile:
-    description: "Fields to change when forking Blueprint mobile: name, slug, owner, scheme, bundleIdentifier, package, brand color. _fork_checklist convention in app.json extra field."
+    description: "Fields to change when forking Pareto mobile: name, slug, owner, scheme, bundleIdentifier, package, brand color. _fork_checklist convention in app.json extra field."
   ai-design-system-gotchas:
     description: "Common AI-generated UI anti-patterns: token violations, over-abstraction, missing async states, verbose markup. Deferred sections for streaming/chat UI."
   universal-component-pattern:
@@ -210,9 +210,11 @@ global:
   ci-test-gates:
     description: "Which tests block merge (P0 unit + integration), which run post-merge (E2E)"
   cross-platform-development:
-    description: "Shared vs platform-specific file rules: decision matrix, Metro resolution, package exports, UI separation"
+    description: "Shared vs platform-specific rules: decision matrix, Metro resolution, package exports, UI separation, web-first parity flow (DB to UI ordered steps), anti-patterns, enforcement"
   code-quality:
     description: "KISS > YAGNI > DRY, guard clauses, RORO pattern, comment policy, anti-AI-slop checklist"
+  dev-principles:
+    description: "Sister of software-fundamentals. KISS > YAGNI > DRY priority order, measurable-cost rule for reviewers, composition over inheritance, guard clauses. Anti-spam guardrail: only flag violations that cost something measurable."
   response-shaping:
     description: "Named DTO tiers (Ref, Summary, Detail) for API responses. Define types upfront, implement mappers on-demand"
   visual-regression:
@@ -225,6 +227,8 @@ global:
     description: "Deploy often, deploy safely — environment promotion, rollback strategy, preview deploys"
   e2e-playwright-patterns:
     description: "Page Object Model + data-testid + fast auth for 3-5 critical Playwright flows"
+  entity-hook-ssot:
+    description: "Every domain entity has ONE canonical hook in packages/hooks/src/ — DTO mapping, URL derivation, realtime, cache-bust included. No direct supabase.from() from components. always-on"
   env-management:
     description: "t3-env + Zod build-time validation, NEXT_PUBLIC_ rules, .env.example, secrets rotation"
   env-validation:
@@ -292,6 +296,8 @@ global:
     description: "After upgrading a core dependency, document gotchas and new features categorized by agent beneficiary in a memory file"
   stress-testing-basics:
     description: "k6 load testing: baseline (10 VUs), stress (50 VUs), spike (100 concurrent). Red flags and thresholds"
+  template-polish-discipline:
+    description: "Forkable templates use 2 artifacts (progress.md log + quality-ledger.md state, 5 dimensions). Trigger iters by signal (not calendar). Inviolable order: fix real debt -> deepen architecture -> review -> cosmetic -> docs -> verify"
   testing-strategy:
     description: "TDD for critical logic, 80/20 for CRUD. Vitest setup, file org, mocking. Two-layer RLS testing: client SDK (anon key) for hook behavior, pgTAP + supabase-test-helpers for per-policy proofs (throws_ok for INSERT, lives_ok + value check for UPDATE silent filter)"
   this-project-structure:
@@ -319,7 +325,7 @@ integrations:
 
 react-query:
   mobile-query-client:
-    description: "React Query config for React Native: refetchOnWindowFocus must be false, focusManager via AppState, onlineManager via NetInfo, longer stale times for battery. CACHE_TIERS from @blueprint/hooks."
+    description: "React Query config for React Native: refetchOnWindowFocus must be false, focusManager via AppState, onlineManager via NetInfo, longer stale times for battery. CACHE_TIERS from @pareto/hooks."
   mutation-validation:
     description: "Validate mutation inputs with Zod at system boundary — 80/20 rule for validation"
   optimistic-updates:
@@ -338,6 +344,8 @@ supabase:
     description: "RPC and Edge Function versioning — evolve without breaking existing clients"
   auth-flow:
     description: "Auth route structure, client-side form pattern, emailRedirectTo, protected routes"
+  auth-hooks:
+    description: "Supabase Auth Hooks (Send Email, Send SMS, Custom Access Token): when to use, Edge Function contract, security requirements, test patterns"
   auth-listener-sync-only:
     description: "NEVER use async/await inside onAuthStateChange — sync state only"
   background-jobs-async:
@@ -384,6 +392,8 @@ supabase:
     description: "proxy.ts vs middleware.ts, getClaims() vs getUser(), adding public routes"
   storage-and-images:
     description: "Bucket strategy, image optimization, signed URLs, resumable uploads (TUS), RLS for storage.objects, React Native upload via FormData REST API (supabase-js .upload() broken on Hermes)"
+  storage-url-composition:
+    description: "DTO fields exposing a storage object must contain a full URL composed once in the hook mapper via getPublicStorageUrl (public) or createSignedUrl (private). UI consumers never see raw paths. ADR-0087"
   type-generation:
     description: "supabase gen types workflow, Database types in clients, regenerate after schema changes"
   type-safe-rpc:

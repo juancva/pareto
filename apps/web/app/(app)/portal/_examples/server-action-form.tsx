@@ -92,9 +92,7 @@ export function ExampleServerActionForm() {
             {state.error}
           </p>
         )}
-        {state.success && (
-          <p className="text-sm text-green-600 dark:text-green-400">{state.success}</p>
-        )}
+        {state.success && <p className="text-success text-sm">{state.success}</p>}
       </div>
 
       <Button type="submit" disabled={isPending} className="w-fit">

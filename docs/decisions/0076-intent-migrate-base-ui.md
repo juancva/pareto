@@ -1,12 +1,12 @@
 ---
-TITLE: Intent to migrate Blueprint to Base UI
+TITLE: Intent to migrate Pareto to Base UI
 STATUS: accepted
 DATE: 2026-04-13
 DECISION_TYPE: technology-choice
 SUPERSEDES: ADR-0036
 ---
 
-# ADR-0076: Intent to Migrate Blueprint to Base UI
+# ADR-0076: Intent to Migrate Pareto to Base UI
 
 ## Status
 
@@ -36,7 +36,7 @@ changed enough to revisit the decision:
 
 ## Decision
 
-Blueprint will migrate to Base UI (`base-vega` preset). Migration is gradual, component by
+Pareto will migrate to Base UI (`base-vega` preset). Migration is gradual, component by
 component. Code work begins only after the 4 migration gates below are verified as resolved.
 
 **New projects default to Base UI immediately** (`base-vega` preset). Standard:
@@ -49,7 +49,7 @@ component. Code work begins only after the 4 migration gates below are verified 
 3. **`buttonVariants` in Server Components**: issue #9428 resolved (Base UI Button no longer `"use client"`)
 4. **cmdk/vaul/sonner**: no longer depend on Radix internally (or acceptable workaround exists)
 
-## Fork Behavior (important for Blueprint forks)
+## Fork Behavior (important for Pareto forks)
 
 - **Forks created BEFORE code migration is tagged `base-ui-complete`**: use `radix-vega`.
   The source code is Radix; mixing presets would cause import mismatches.

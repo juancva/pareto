@@ -1,6 +1,6 @@
 ---
 TITLE: Template Capabilities
-AI_CONTEXT: Load when documenting what Blueprint provides, writing marketing copy, comparing to alternatives, or checking if a capability already exists before building. Comprehensive reference of all template capabilities with AI-verifiable counts.
+AI_CONTEXT: Load when documenting what Pareto provides, writing marketing copy, comparing to alternatives, or checking if a capability already exists before building. Comprehensive reference of all template capabilities with AI-verifiable counts.
 DEPENDENCIES:
   - ./app-snapshot.md
   - ../../agent-os/standards/index.yml
@@ -14,16 +14,15 @@ verification:
   rpc_functions: "docs/architecture/technical-inventory/db-functions.md"
   routes: "docs/architecture/technical-inventory/routes.md"
   hooks: "docs/architecture/technical-inventory/hooks.md"
-  feature_registry: "features/registry.json"
   error_boundaries: "app/**/error.tsx"
   skeleton_components: "components/**/*skeleton*"
   guard_functions: "lib/auth/guards.ts"
-  query_key_factories: "lib/query-keys/*.ts"
+  query_key_factories: "packages/hooks/src/query-keys/*.ts"
 ---
 
 # Template Capabilities
 
-Everything Blueprint gives you out of the box. This is the comprehensive reference, organized by value dimension. Updated every time a new capability ships (via `/ship-feature`).
+Everything Pareto gives you out of the box. This is the comprehensive reference, organized by value dimension. Updated every time a new capability ships (via `/ship-feature`).
 
 AI tools: use the `verification` paths in frontmatter to programmatically verify counts. When updating this doc, glob/grep the verification paths to get current numbers.
 
@@ -31,7 +30,7 @@ AI tools: use the `verification` paths in frontmatter to programmatically verify
 
 ## Quality Bar: Staff-grade Pareto
 
-Blueprint is built to a single, explicit quality bar: **Staff-grade Pareto**.
+Pareto is built to a single, explicit quality bar: **Staff-grade Pareto**.
 
 - **Staff-grade** = the level of an experienced Staff Engineer (the senior+ individual contributor ceiling in US tech, just below engineering management). Code is performant, secure, modular, and scalable by default. No weak solutions, no slop.
 - **Pareto** = cover 80% of real-world app needs with 20% of the effort. Lean scope, opinionated defaults, no enterprise ceremony.
@@ -39,7 +38,7 @@ Blueprint is built to a single, explicit quality bar: **Staff-grade Pareto**.
 - **Never junior** (no copy-paste, no insecure defaults, no "good enough" workarounds).
 - **The floor is excellent, not the ceiling.** The minimum acceptable quality is already high; everything you fork inherits that floor.
 
-**En espanol:** calidad nivel Staff Engineer (el techo individual senior+ en la industria tech US, antes de management) aplicada con esfuerzo Pareto: cubrir el 80% de los casos con el 20% del esfuerzo, pero ese 20% es excelente. Nunca enterprise, nunca junior. El piso ya es excelente, no es el techo. Cuando forkeas Blueprint heredas ese piso por defecto.
+**En espanol:** calidad nivel Staff Engineer (el techo individual senior+ en la industria tech US, antes de management) aplicada con esfuerzo Pareto: cubrir el 80% de los casos con el 20% del esfuerzo, pero ese 20% es excelente. Nunca enterprise, nunca junior. El piso ya es excelente, no es el techo. Cuando forkeas Pareto heredas ese piso por defecto.
 
 Every capability listed below is held to this bar. If a feature could not meet it, it is not in the template.
 
@@ -48,6 +47,16 @@ Every capability listed below is held to this bar. If a feature could not meet i
 ## How to read this document
 
 Sections **1–25** below are ordered by **product value** (what the template delivers), not by priority or by stack layer.
+
+### Implementation status
+
+Each section heading carries a status tag:
+
+| Tag | Meaning |
+| --- | --- |
+| `[Shipped]` | Available in the template today. Fork and use immediately. |
+| `[Roadmap]` | Standards or scaffolding are defined; full implementation is a planned next step. |
+| `[Backlog]` | Not yet scoped. Intended for a future iteration. |
 
 ### Priority tiers (macro)
 
@@ -77,7 +86,7 @@ Use these when scoping a **fork** or **MVP**. They name **capability areas**, no
 
 ---
 
-## 1. Authentication & Account Management
+## 1. Authentication & Account Management `[Shipped]`
 
 Complete auth flows, not just a login form.
 
@@ -85,19 +94,17 @@ Complete auth flows, not just a login form.
 - **Magic link (passwordless) login:** `MagicLinkForm` with 4 async states (idle, loading, success, error), anti-enumeration protection, 60s resend cooldown
 - **OAuth providers (Apple, GitHub):** `OAuthButtons` component driven by `NEXT_PUBLIC_AUTH_PROVIDERS` env var; PKCE callback at `/callback`
 - **Auth modal:** `AuthModal` controlled Dialog for in-page auth without navigation; `LoginToggle` manages password vs magic-link toggle on `/login`
-- **Two-panel auth layout:** `AuthSplitLayout` with branded left panel (logo, testimonial, dot-grid pattern), form on right; mobile hides left panel
+- **Two-panel auth layout:** `AuthSplitLayout` with branded left panel (logo + dot-grid pattern), form on right; mobile hides left panel
 - **Session management** via `proxy.ts` (Next.js 16 pattern): refreshes JWT on every request with zero database calls using `getClaims()`
 - **Four Supabase client variants:** browser (client components), server (Server Components/Route Handlers), proxy (proxy.ts only), service (for logging RPCs)
 - **Route protection:** `PUBLIC_ROUTES` array in proxy.ts; everything else requires authentication
-- **First-login onboarding wizard:** `OnboardingFlow` modal (3 steps: Welcome, Brand Setup, Done) shown when `profiles.onboarding_completed_at IS NULL`. Reuses `BrandSettingsFields` controlled component (color picker, font, radius, name, logo). Skip option completes onboarding without saving brand changes. `complete_onboarding()` SECURITY DEFINER RPC with `app.bypass_trigger` GUC bypasses trigger guard. `StepWizard` generic shell (progress bar, next/back/skip) is reusable for any multi-step flow.
-- **Account management page** (`/account`): 3-tab interface (Profile, Security, Notifications) with nuqs URL state. Profile: avatar upload with WebP compression, name. Security: password change with 4-rule strength validation, email change with OTP verification, active sessions list with remote logout, account deactivation with typed confirmation. Notifications: Switch-based preference categories (Activity, Updates, Account) — UI complete, DB persistence is a fork enhancement
-- **Notification preferences UI:** `NotificationsTab` renders 3 categories (Activity, Updates, Account), each with Switch-controlled items and descriptions. Sourced from shadcnblocks `settings-notifications3` block. Defaults hardcoded; wire to user DB preferences on fork
+- **Account management page** (`/account`): 3-tab interface (Profile, Security, Appearance) with nuqs URL state. Profile: avatar upload with WebP compression, name. Security: `ChangePasswordDialog` (re-auth + signOut others, OWASP) and `ChangeEmailDialog` (re-auth + Supabase OTP confirmation) — both plain centered `Dialog` (not responsive bottom-sheet). Appearance: `AppearanceSettings` theme switcher (light/dark/system) with write-on-change DB persistence via `useUpdateProfile` (`p_theme_preference`). `ThemeSync` component hydrates next-themes from `profiles.theme_preference` on `(app)` layout mount. SessionsList and DangerZone removed; session revocation is implicit via password-change signOut(others).
 - **Deactivation blocking login state:** after deactivation, `/login?reason=deactivated` shows a blocking Alert screen (no login form) with the support email from `get_public_app_settings()` and a "sign in with different account" link. `requireActiveUser()` redirects deactivated users attempting protected routes.
 - **Password UI components:** `PasswordInput` (eye toggle), `PasswordStrengthMeter` (4-segment bar), `PasswordRequirementsChecklist` (animated) — all consume `PASSWORD_RULES` as SSoT
 - **returnUrl support** on login: whitelist-validated to prevent open redirect
 - **GDPR consent system:** `user_consents` table (append-only), `record_consent` + `check_user_consent` RPCs, feature-flagged T&C checkbox on sign-up (disabled by default)
 - **Legal pages:** `/legal/terms` (9 sections) and `/legal/privacy` (7 sections, GDPR/CCPA rights) with canonical URLs. Cookie consent banner links to `/legal/privacy`.
-- **Auth form skeletons:** Suspense fallback on all 4 auth pages via `AuthFormSkeleton`
+- **Auth form skeletons:** Suspense fallback on all 4 auth pages via `AuthFormSkeleton` (`apps/web/components/auth/auth-form-skeleton.tsx`)
 - **User-friendly error messages:** maps Supabase auth error codes to clear, actionable text (login form, signup form, password reset)
 - **Auth guards:** `requireAuth()` (JWT check), `requireActiveUser()` (deactivation check), `requireRole()` (role-based access)
 - **Guard caching strategy:** `requireActiveUser()` is wrapped in React `cache()` — multiple Server Components in one render tree share a single DB call. `requireAuth()` is intentionally uncached (JWT-only, zero network overhead). `requireRole()` delegates to `requireActiveUser()` and inherits its cache.
@@ -107,7 +114,7 @@ Complete auth flows, not just a login form.
 - **Logout page** (`/logout`) with shared `performLogout()` helper
 - Files: `lib/auth/`, `lib/supabase/`, `components/`, `app/(auth)/`, `app/legal/`
 
-## 2. Multi-Tenant Database Architecture
+## 2. Multi-Tenant Database Architecture `[Shipped]`
 
 Multi-tenancy built in from day one.
 
@@ -119,14 +126,16 @@ Multi-tenancy built in from day one.
 - **Role management RPC:** `update_member_role()` with owner-only escalation prevention, self-revocation guard, and last-owner guard
 - Files: `supabase/migrations/`, `docs/database/supabase-foundation.md`
 
-## 3. Database Infrastructure
+## 3. Database Infrastructure `[Shipped]`
 
 Production-grade database setup.
 
 - **Extensions:** `pg_trgm` (fuzzy search), `unaccent` (accent-insensitive search via `immutable_unaccent()` wrapper), `pg_stat_statements` (query monitoring), `index_advisor` + `hypopg` (index recommendations, guarded for local dev)
 - **Audit fields on all tables:** `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`, `deleted_by` (exception: append-only logging tables)
 - **Trigger functions (6 shipped):** `set_updated_at()`, `set_audit_user()`, `auto_create_profile()`, `protect_profile_fields()`, `broadcast_app_settings_change()`, `set_notifications_updated_at()`
-- **40 RPC functions** (16 Tier P0 + 21 Tier P1 + 3 user_files domain in inventory; see [`db-functions.md`](../architecture/technical-inventory/db-functions.md)): profile CRUD, org management, org role update, app settings CRUD, four service_role logging RPCs, two consent RPCs, admin user/audit/role RPCs, four user notification RPCs plus `create_notification` (service_role), `log_email`, four push notification RPCs (`register_push_token`, `get_push_tokens_for_users`, `bulk_insert_notifications`, `delete_stale_push_tokens`), brand settings, onboarding, three legal page RPCs, three user_files mutation RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`). All with `SET search_path` injection prevention. List RPCs use flat snake_case response envelope (`data` + `total` + `page` + `page_size` + `total_pages` for offset; `data` + `has_more` + `next_cursor` + `total_count` for cursor). Standard: `supabase/response-envelope`.
+- **41 RPC functions + 1 helper** (16 Tier P0 + 22 Tier P1 + 3 user_files domain + `is_valid_entity_type()` IMMUTABLE helper; `touch_user_activity` added for presence tracking; see [`db-functions.md`](../architecture/technical-inventory/db-functions.md)): profile CRUD, org management, org role update, app settings CRUD, four service_role logging RPCs, two consent RPCs, admin user/audit/role RPCs, four user notification RPCs plus `create_notification` (service_role), `log_email`, four push notification RPCs (`register_push_token`, `get_push_tokens_for_users`, `bulk_insert_notifications`, `delete_stale_push_tokens`), three legal page RPCs, three user_files mutation RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`). All with `SET search_path` injection prevention. List RPCs use flat snake_case response envelope (`data` + `total` + `page` + `page_size` + `total_pages` for offset; `data` + `has_more` + `next_cursor` + `total_count` for cursor). Standard: `supabase/response-envelope`.
+- **Storage entity_type allowlist (defense in depth):** `create_user_file` and `confirm_user_file` validate `p_entity_type` against `is_valid_entity_type()` helper (`general`, `documents`, `invoices`, `receipts`, `avatars`, `attachments`). Direct RPC callers cannot bypass the Edge Function with arbitrary values. ERRCODE 22023 on invalid. Forks extend by editing one helper instead of N inline lists. Migration `20260517163827`. ADR-0090 Amendment.
+- **Storage Edge Function integration test (gated):** `packages/storage/src/_internal/edge-functions.integration.test.ts` — 7 tests covering the HTTP chain through the 3 storage EFs (`storage-create-upload-url` + `storage-confirm-file` + `storage-delete-file`) with allowlist positive/negative/null + idempotency + delete. Gated by `SUPABASE_INTEGRATION=1` env var (default `pnpm test` skips). Manual curl runbook in `docs/qa/2026-05-17-storage-edge-functions-smoke.md`. Forks wire to CI by adding `supabase start` step + env var to a GitHub Actions job.
 - **3 RLS helper functions:** `get_my_organization_id()`, `is_admin()`, `is_org_admin()`
 - **Primary key strategy:** UUID by default, bigint GENERATED ALWAYS AS IDENTITY only for internal append-only tables
 - **Soft deletes by default:** `deleted_at` timestamp, filtered in queries and RLS
@@ -134,24 +143,40 @@ Production-grade database setup.
 - **Global settings store:** `app_settings` table with `value_type` CHECK constraint, `is_public` flag for anonymous access, CRUD via RPCs
 - Files: `supabase/migrations/`, `docs/architecture/technical-inventory/db-functions.md`, `docs/architecture/technical-inventory/triggers.md`
 
-## 4. Storage
+## 4. Storage `[Shipped]`
 
-Avatar storage and file uploads shipped.
+Cross-platform upload module with avatar and file flows shipped. Web + mobile share the same code (ADR-0090).
 
-- **`avatars` bucket:** public, 5MB limit, `image/*` MIME types, 4 RLS policies (SELECT/INSERT/UPDATE/DELETE with path-based ownership)
-- **`files` + `temp` buckets:** private buckets for user file uploads. `files` for permanent storage, `temp` for processing pipeline. RLS policies enforce user-scoped access.
-- **`user_files` table:** metadata tracking for uploaded files (name, size, MIME type, bucket path, organization-scoped). Soft deletes, audit fields, RLS.
-- **File upload UI:** `FileUploadButton` component with drag-and-drop, progress indicator, file type/size validation. `useFileUpload` hook manages upload lifecycle via Server Actions.
-- **File upload Server Actions (RPC-backed):** `createUploadUrl`, `confirmFileUpload`, `deleteFile` in `lib/storage/file-actions.ts`. All `user_files` mutations delegate to SECURITY DEFINER RPCs (`create_user_file`, `confirm_user_file`, `soft_delete_user_file`) for ownership enforcement and idempotency. Audit logging (`logAudit()`) stays in the server action layer. Delete order: DB soft delete first, then Storage removal (orphan-storage recoverable via janitor cron; orphan-row is not).
-- **Avatar utilities:** `uploadAvatar()`, `removeAvatar()`, `getAvatarPublicUrl()` in `lib/storage/avatars.ts`
-- **Magic bytes MIME validation:** client-side file header verification (JPEG, PNG, WebP RIFF+WEBP, GIF) before compression; rejects non-image files regardless of extension
-- **Two-layer image optimization:** client-side WebP compression via `browser-image-compression` + server-side transforms via Supabase (Pro Plan+)
-- **Storage constants SSoT** (`lib/storage/constants.ts`): central definitions for allowed buckets, allowed MIME types (PDF, JPEG, PNG, WebP, DOCX, XLSX), 50 MB file size cap, MIME-to-extension and MIME-to-label maps, image compression options, and upload retry delays. All upload code reads from this file — no magic strings or numbers elsewhere.
-- **Server-side signed-URL utility** (`lib/storage/avatars-server.ts`): `getAvatarSignedUrl()` generates a 1-hour signed URL for private avatar access in Server Components and Route Handlers. Distinct from the client-side `getAvatarPublicUrl()` used in the upload flow.
-- **Storage standard:** bucket strategy (public/private), signed URLs for private files, resumable uploads (TUS) for large files, RLS patterns for `storage.objects` (see `agent-os/standards/supabase/storage-and-images.md`)
-- Files: `supabase/migrations/`, `lib/storage/`, `components/file-upload/`, `lib/hooks/use-file-upload.ts`
+### What the template gives you
 
-## 5. Email Infrastructure
+- **`@pareto/storage` package:** single import point for both `uploadAvatar` and `uploadFile`/`linkFile`/`deleteFile`. Web (`apps/web`) and mobile (`apps/mobile`, when its UI lands) consume the same exports. No fork between platforms.
+- **Three storage Edge Functions** (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`): rollback-safe Deno endpoints with JWT auth via `supabase.auth.getUser()`, response envelope `{ data, error }`, and rate limit 20 req/min per user out of the box. Replace the previous Server Actions (ADR-0064 Decision 2 superseded).
+- **`avatars` bucket:** public, 1MB limit, WebP after compression, 4 RLS policies (path = `{userId}/avatar.webp`). `uploadAvatar(file, userId)` returns the storage path; `getPublicAvatarUrl(path)` composes the public URL synchronously.
+- **`files` + `temp` buckets:** private, user-scoped folders (`{userId}/{entityType}/{uuid}.{ext}`). `uploadFile(file, opts)` returns `{ fileId, path }`; `linkFile(fileId, entity)` confirms entity binding for two-step form flows.
+- **`user_files` table:** metadata tracking (name, size, MIME, bucket path, entity link, organization scope). Soft deletes via `soft_delete_user_file` RPC, audit fields, RLS. `is_confirmed` flag enables orphan janitor pattern (documented as extension point, not shipped).
+
+### Seven hardening lessons baked in (so forks do not re-suffer them)
+
+1. **Web worker disabled in image compression** by default. `browser-image-compression` hangs inside Radix Dialog portals when worker mode is on. Main-thread compression of a 400px WebP is ~500ms desktop, ~2-4s low-end mobile. Trade documented as DEBT in `app-snapshot.md`.
+2. **`cacheControl: "60"` for upsert flows**, not the Supabase default of 3600. Otherwise upserted avatars stay stale in browsers for up to an hour.
+3. **User-friendly error mapping** (`toUploadUserMessage`): RLS denials, payload-too-large, bucket-not-found, network, timeout all map to copy a non-technical user can act on.
+4. **30s timeout safety net** wraps every storage operation. Prevents the "Uploading..." infinite state when a signed URL silently expires.
+5. **Magic-byte validation** (`validateImageMagicBytes`): never trusts the browser's MIME header. Reads first 12 bytes and rejects non-image content regardless of extension or `file.type`.
+6. **Rate limit on every EF**: 20 uploads/min per user (`storage:{userId}` key). Closes the DoS vector forks would have inherited open.
+7. **Storage RLS exception header comment**: code that does `supabase.storage.from(...)` from the client carries a comment explaining why this is not precedent for `supabase.from()` from the client. Reviewers and future devs see the rationale at the use site.
+
+### File layout (after refactor)
+
+- `packages/storage/src/{avatar,file,index}.ts` (adapters + exports)
+- `packages/storage/src/_internal/{constants,validate-image,compress-image,compress-image.native,error-messages,timeout,with-retry,types}.ts` (shared core; `.native.ts` = mobile stub via Metro platform resolution; `with-retry.ts` = generic retry-with-backoff used by both upload adapters)
+- `supabase/functions/storage-{create-upload-url,confirm-file,delete-file}/index.ts` (Edge Functions)
+- `supabase/functions/_shared/storage-constants.ts` (Deno-importable allowlists: upload buckets, entity types, MIME types, file size cap; mirrors `packages/storage/src/_internal/constants.ts` and `is_valid_entity_type()` SQL helper; three-location sync required when extending)
+- `apps/web/lib/storage/{avatars,constants}.ts` (re-export shims, zero behavior; can be removed in a future cleanup)
+- `apps/web/lib/hooks/use-file-upload.ts` (thin React wrapper: state, progress, retry; delegates to `@pareto/storage`)
+- `apps/web/components/file-upload.tsx` and `components/admin/avatar-uploader.tsx` (callers, unchanged by the refactor)
+- Standard: `agent-os/standards/supabase/storage-and-images.md`. Two-adapters rule: `agent-os/standards/global/two-adapters-drift.md`.
+
+## 5. Email Infrastructure `[Shipped]`
 
 Transactional email ready to use, with dev fallback for local development.
 
@@ -165,7 +190,7 @@ Transactional email ready to use, with dev fallback for local development.
 - **Dual-runtime architecture:** React Email components for Next.js (Server Actions), inline HTML generators for Deno Edge Functions (runtime limitation)
 - Files: `lib/email/`, `lib/supabase/edge.ts`, `supabase/functions/send-email/`, `supabase/functions/_shared/`, `supabase/migrations/*_email_logs.sql`
 
-## 6. In-App Notifications
+## 6. In-App Notifications `[Shipped]`
 
 Bell icon, unread count, Realtime updates, mark-as-read.
 
@@ -176,7 +201,7 @@ Bell icon, unread count, Realtime updates, mark-as-read.
 - **Realtime subscription:** `postgres_changes` on notifications table filtered by user_id, channel cleanup on unmount, cancelled flag for race condition prevention
 - **UI components:** `NotificationBell` (bell icon + unread badge, popover trigger, a11y labels), `NotificationList` (scrollable list, mark-as-read, 4 async states, relative time display)
 - **Server utility:** `createNotification()` in `lib/notifications/` (server-only, fire-and-forget, uses service_role)
-- **App settings Realtime broadcast:** DB trigger on `app_settings` UPDATE broadcasts via `realtime.send()`. Cache invalidation handled by `useRealtimeChannel` (Phase 3 S1: the four near-clone broadcast hooks collapsed into one deep hook with `{ channel, event, invalidateKey }` config; ADR-0079)
+- **App settings Realtime broadcast:** DB trigger on `app_settings` UPDATE broadcasts via `realtime.send()`. Cache invalidation handled by `useRealtimeChannel` (`packages/hooks/src/use-realtime-channel.ts`; Phase 3 S1: the four near-clone broadcast hooks collapsed into one deep hook with `{ channel, event, invalidateKey }` config; ADR-0079)
 - **Realtime by Default (6 entities):** broadcast triggers on profiles (user-scoped `user:{id}:profile`), admin users (flat `admin-users-updates`, fires on role/status changes only), audit logs (INSERT-only `admin-audit-logs-updates`), legal pages (global `legal-pages-updates`), plus existing app_settings and notifications. All triggers use SECURITY DEFINER + `SET search_path = ''` + REVOKE from public/anon/authenticated/service_role. Minimal payload (`{event, id, updated_at}`, no PII); cache invalidation via React Query `invalidateQueries`. `useUnreadCount` self-mounts its own realtime subscription. `useRealtimeProfile` (user-scoped) and `useRealtimeNotifications` (postgres_changes) stay bespoke (ADR-0079).
 - **Push notification infrastructure (Wave 3 Phase 6):** `push_tokens` table (user_id + token + platform + device_name, RLS: users manage own tokens, service_role reads all). 8 RPCs: `register_push_token`, `get_push_tokens_for_users`, `bulk_insert_notifications`, `delete_stale_push_tokens`, `get_my_notifications` (reused), `mark_notification_read`, `mark_all_notifications_read`, `get_unread_notification_count`. All push RPCs have `REVOKE FROM PUBLIC` as defense-in-depth.
 - **`send-push` Edge Function:** HTTP POST (service-role only, `timingSafeEqual` header check). Payload `{ user_ids, title, body?, type? }`. Inserts `notifications` rows first (audit-first pattern), fetches `push_tokens` via RPC, batches in chunks of 100 to Expo Push API. Handles `DeviceNotRegistered` by calling `delete_stale_push_tokens`. 10s `AbortController` timeout per batch.
@@ -184,23 +209,23 @@ Bell icon, unread count, Realtime updates, mark-as-read.
 - **`NotificationBell` mobile component:** bell icon with unread badge in the tab header. Wired to `useUnreadCount()`. Tap navigates to `/(app)/notifications`. WCAG 2.5.8: 44dp touch target.
 - Files: `packages/hooks/src/use-realtime-channel.ts` (deep broadcast hook; Phase 3 S1), `packages/hooks/src/use-realtime-profile.ts` (bespoke; ADR-0079), `lib/notifications/`, `components/notifications/`, `apps/mobile/src/lib/notifications/register.ts`, `apps/mobile/src/components/notification-bell.tsx`, `supabase/functions/send-push/`
 
-## 7. Admin Portal
+## 7. Admin Portal `[Shipped]`
 
 Platform administration built in, not bolted on.
 
-- **User management** (`/admin/users`): paginated user list with accent-insensitive search (name, email, UUID; descriptive placeholder, X clear, Escape, `minLength` gate with passive hint); "martinez" finds "Martínez"; role filter, status filter; sortable column headers; assign `app_role` (admin/standard); activate/deactivate accounts with confirmation dialogs; real-time audit logging on every action
+- **User management** (`/admin/users`): paginated user list with accent-insensitive search (name, email, UUID; descriptive placeholder, X clear, Escape, `minLength` gate with passive hint); "martinez" finds "Martínez"; role filter, status filter; sortable column headers; assign `app_role` (admin/standard); activate/deactivate accounts with confirmation dialogs; real-time audit logging on every action. **Last active + Last login columns**: relative time (`5m ago`) + exact-timestamp tooltip; green dot indicator for activity within last 2 minutes. Three-layer presence system: proxy middleware ping (route changes) + `ActivityHeartbeat` client component (60s while tab visible) + SQL throttle in `touch_user_activity()` RPC (1 write/min max via ON CONFLICT WHERE). HOT-update friendly `user_activity` table (`fillfactor 80`, no secondary index). `last_sign_in_at` from native `auth.users` (zero new writes). Full design: `docs/features/admin/user-activity-tracking.md`.
 - **Audit logs viewer** (`/admin/audit-logs`; `/admin/audit-log` redirects): cursor-paginated log viewer with keyset pagination on `(created_at DESC, id DESC)`, `total_count` in response envelope for "Showing X of Y results", shared numbered rail pagination; 5 filter dimensions (user, action, entity type, date range); text search (user name/email, action, entity type/ID, audit log UUID) with accent-insensitive matching on name/email columns; sortable columns; Sheet detail panel displaying before/after JSON data snapshots
-- **Admin settings** (`/admin/settings`): 4-tab settings interface (General + Danger zone, Auth & security, System notifications, Roles & permissions read-only); tabs sync to **`?tab=`** via nuqs; tab strip is **narrow-viewport-safe** (start-aligned, internally scrollable when labels overflow, no document-level horizontal scroll). Patterns documented in agent-os **`responsive-design-patterns`** (horizontal overflow prevention) and **`navigation-patterns`** (mobile tab strip).
+- **Admin settings** (`/admin/settings`): 3-tab settings interface (General, Notifications, Legal); tabs sync to **`?tab=`** via nuqs. General tab: `app_name` CRUD via `upsert_app_setting` RPC; value propagates to root `<title>`, sidebar, marketing layout via `getPublicAppSettings()` + Realtime listener (`AppSettingsRealtimeListener`) so every server-rendered consumer refreshes live. Notifications tab: `email_welcome_enabled` toggle. Legal tab: Tiptap legal page editor.
 - **Uniform table styling:** all admin tables follow spacing standard (`min-h-13` rows, `px-3 py-2` cells), flex-based cells with `min-w-0` + `truncate` to prevent column expansion
 - **`/admin` redirect:** permanent 308 redirect to `/admin/users` via `next.config.ts`
 - **Role-gated access:** all `/admin/*` routes enforced by `requireRole("admin")` guard in layout; non-admin users receive a 403/redirect
 - **Admin hooks:** `useAdminUsers` (query), `useUpdateUserRole` (mutation), `useDeactivateUser` (mutation), `useReactivateUser` (mutation), `useAdminAuditLogs` (cursor-paginated query) — all with `adminKeys` query key factory
 - **`logAdminAction` server action:** fire-and-forget audit trail from client hooks; resolves `userId` server-side from session cookie
 - **Admin components:** `AdminUsersTable`, `AdminAuditLogTable`, `AdminSettingsTabs` in `components/admin/`
-- **Admin utilities:** `lib/admin/utils.ts` (display helpers), `lib/admin/server-actions.ts` (server action), `lib/query-keys/admin.ts` (query key factory)
-- Files: `app/(app)/admin/`, `components/admin/`, `lib/hooks/use-admin-users.ts`, `lib/hooks/use-admin-audit-logs.ts`, `lib/admin/`, `lib/query-keys/admin.ts`
+- **Admin utilities:** `apps/web/lib/admin/utils.ts` (display helpers), `apps/web/lib/admin/server-actions.ts` (server action), `packages/hooks/src/query-keys/admin.ts` (query key factory)
+- Files: `apps/web/app/(app)/admin/`, `apps/web/components/admin/`, `apps/web/lib/hooks/use-admin-users.ts`, `apps/web/lib/hooks/use-admin-audit-logs.ts`, `apps/web/lib/admin/`, `packages/hooks/src/query-keys/admin.ts`
 
-## 8. Observability & Logging
+## 8. Observability & Logging `[Shipped]`
 
 DB-first logging (always-on baseline) + PostHog (opt-in complement).
 
@@ -215,7 +240,7 @@ DB-first logging (always-on baseline) + PostHog (opt-in complement).
 - **`logAuthEvent()` writes to both audit and analytics:** auth lifecycle events flow into `audit_logs` (compliance trail) AND `analytics_events` (product funnel). Separate from `logAdminAction` which covers admin mutations only.
 - Files: `lib/logging/`, `lib/observability/`, `lib/audit/`, `lib/auth/server-actions.ts`, `app/error.tsx`
 
-## 9. Security Hardening
+## 9. Security Hardening `[Shipped]`
 
 Production-grade security applied from the start.
 
@@ -238,24 +263,26 @@ Production-grade security applied from the start.
 - **Avatar MIME magic bytes validation:** client-side file header check (JPEG, PNG, WebP, GIF) before upload
 - **Redirect URL sanitization** (`lib/auth/redirect.ts`): `validateRedirectUrl()` blocks protocol-relative paths (`//`), backslash traversal, newline/CR injection (`%0a`/`%0d`), and URL-encoding tricks (`%2F%2F`) before any redirect is issued. Defense-in-depth on top of the `PUBLIC_ROUTES` allowlist.
 - **Input sanitization utilities** (`lib/utils/sanitize.ts`): `sanitizeSearchQuery()` escapes SQL ILIKE wildcards (`%`, `_`) client-side before RPC calls; `sanitizeFilename()` strips path traversal, control characters, URL-encoded sequences, and Windows reserved names before storage.
-- Files: `supabase/migrations/`, `next.config.ts`, `lib/auth/password-schemas.ts`, `lib/auth/redirect.ts`, `lib/utils/sanitize.ts`, `docs/database/supabase-foundation.md` (Sections 4-5)
+- **Error message allowlist** (`packages/db/src/errors.ts`, ADR-0093): `handleError()` and `handleAuthError()` map SDK errors through `USER_FACING_MESSAGES` (derived from `ERROR_MESSAGES` + `AUTH_ERROR_MESSAGES` + `FALLBACK_MESSAGE`). Unmapped messages fall back to `FALLBACK_MESSAGE` and are reported via observability. Defense-in-depth: a future hook that bypasses the mapping helpers cannot leak raw PostgrestError details (column names, query hints, stack traces) to UI toasts.
+- **Tightened auth rate limits** (`supabase/config.toml`, `[auth.rate_limit]`): `sign_in_sign_ups` and `token_verifications` set to 10 / 5 min per IP (vs Supabase defaults of 30). Slows credential stuffing and OTP grinding without breaking legitimate retry flows. `token_refresh` left at 150 (SDK chatter, not a brute-force vector). Inline comments document rationale so forks understand what they are loosening if they raise the values.
+- Files: `supabase/migrations/`, `next.config.ts`, `lib/auth/password-schemas.ts`, `lib/auth/redirect.ts`, `lib/utils/sanitize.ts`, `packages/db/src/errors.ts`, `supabase/config.toml`, `docs/database/supabase-foundation.md` (Sections 4-5), `docs/decisions/0093-handle-error-allowlist-defense-in-depth.md`
 
-## 10. UI & Design System
+## 10. UI & Design System `[Shipped]`
 
 Consistent, theme-aware design system.
 
 - **shadcn/ui component library** (`radix-vega` preset, OKLCH format): 43 primitives pre-installed (accordion, alert, alert-dialog, avatar, badge, breadcrumb, button, calendar, card, chart, checkbox, command, dialog, drawer, dropdown-menu, empty, field, file-upload, form, input-group, input, label, navigation-menu, pagination, popover, progress, radio-group, scroll-area, select, separator, sheet, sidebar, skeleton, slider, sonner, spinner, switch, table, tabs, textarea, toggle-group, toggle, tooltip). Verify: `components/ui/*.tsx`
 - **Neutral palette by default:** achromatic grayscale OKLCH tokens (stone base color), no brand colors baked in. Fork and replace values in `globals.css`. Preset code for forks: `b1Z5tkzpI` (blue accent default), `bIkeymG` (neutral gray alternative).
-- **Brand settings (admin portal):** app name, primary color (react-colorful hex picker in Popover), font family selector (5 options with live preview), border radius slider (0-16px), logo upload. Live CSS preview via `useTokenPreview` hook (modifies `--primary`, `--radius`, `fontFamily`; restores originals on unmount). Persists to `organizations.brand_settings` JSONB column via SECURITY DEFINER RPCs.
+- **App name (admin portal):** `app_name` is the only runtime brand setting. Configured under `/admin/settings?tab=general`, persisted via `upsert_app_setting` RPC, propagated to root `<title>`, sidebar header, and marketing layout via `getPublicAppSettings()` and an `AppSettingsRealtimeListener` that triggers `router.refresh()` on broadcast. All other brand identity (primary color, font, radius, logo) is fork-time per `docs/fork-checklist-brand.md` (ADR-0083).
 - **Semantic design tokens only:** `bg-background`, `text-foreground`, `border-border`. No hardcoded colors anywhere
 - **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; customization lives in `globals.css` via `@theme inline {}`)
-- **System-aware dark mode** via `next-themes` with `defaultTheme="system"`
+- **DB-persisted theme preference** via `profiles.theme_preference` (`'light'|'dark'|'system'`, default `'light'`). `ThemeSync` component reads the DB value on `(app)` layout mount and hands it to next-themes. `AppearanceSettings` writes on change. `defaultTheme="light"` is the fallback before hydration.
 - **Authenticated app shell (`(app)` layout):** `SidebarProvider` + collapsible `AppSidebar` (portal + admin nav, role-gated) + `SidebarInset` + `SiteHeader` with breadcrumbs. On small viewports the global sidebar uses a Sheet; in-sidebar `Link` navigation calls `setOpenMobile(false)` so the overlay closes after the user selects a route (agent-os `navigation-patterns`). Scroll containment: `SidebarProvider` uses `h-svh overflow-hidden` so the sidebar stays fixed while the main content area scrolls independently via `overflow-y-auto` (standard: `frontend/sidebar-scroll-containment`).
 - **`PageShell`** (`components/page-shell.tsx`): standard page wrapper for all `app/(app)/` routes — applies consistent `max-w-5xl`/`max-w-2xl` centering, responsive padding (`px-4 py-6 lg:px-6 lg:py-8`), `<h1>` + muted description, and a `<Separator>`. Use instead of hand-rolling the outer layout on each page.
-- **Blueprint-built components:**
+- **Pareto-built components:**
   - `UserAvatar`: Radix Avatar with 5-level initials fallback cascade, no flash bug
   - `ErrorState`: reusable error display with icon, title, description, and retry action
-  - `DataTable`: generic server-side-ready table with sub-components (`DataTablePagination`, `DataTableToolbar`, `DataTableSkeleton`), sorting, filtering, row selection, column visibility, and empty state (ADR-0023). Two pagination strategies: offset (`DataTablePagination` with compact **`{n} results`**, optional rows-per-page UI flag, **`FIXED_ADMIN_TABLE_PAGE_SIZE` 10**, "Page X of Y") for bounded tables; cursor (`CursorPagination`) for append-only tables (ADR-0049). **Runbook:** `docs/architecture/patterns/admin-table-pagination.md`; repo search **`BLUEPRINT_PAGINATION_RANGE_COPY`**, **`BLUEPRINT_ADMIN_ROWS_PER_PAGE_UI`**. **Wide tables:** `TableWithOverflowHint` + `useHorizontalOverflow` (meaningful overflow **+8px**) + `HorizontalOverflowHint` above the bordered scrollport; agent-os **`scrollbar-overflow-patterns`**. **`SearchInput`:** debounced, `minLength=3` gate with passive hint, focus guard on `defaultValue` sync effect (prevents URL state changes from overwriting active user input), `placeholderData` on backing hook keeps toolbar mounted during filter changes. Pagination nav rail auto-hides when there is only one page (eliminates the "Page 1 of 1" dead control). Sidebar-aware `scrollToTop`: on pagination click, scrolls the `[data-sidebar-inset]` container (not `document`) so the sidebar chrome stays fixed.
+  - `DataTable`: generic server-side-ready table with sub-components (`DataTablePagination`, `DataTableToolbar`, `DataTableSkeleton`), sorting, filtering, row selection, column visibility, and empty state (ADR-0023). Two pagination strategies: offset (`DataTablePagination` with compact **`{n} results`**, optional rows-per-page UI flag, **`FIXED_ADMIN_TABLE_PAGE_SIZE` 10**, "Page X of Y") for bounded tables; cursor (`CursorPagination`) for append-only tables (ADR-0049). **Runbook:** `docs/architecture/patterns/admin-table-pagination.md`; repo search **`PARETO_PAGINATION_RANGE_COPY`**, **`PARETO_ADMIN_ROWS_PER_PAGE_UI`**. **Wide tables:** `TableWithOverflowHint` + `useHorizontalOverflow` (meaningful overflow **+8px**) + `HorizontalOverflowHint` above the bordered scrollport; agent-os **`scrollbar-overflow-patterns`**. **`SearchInput`:** debounced, `minLength=3` gate with passive hint, focus guard on `defaultValue` sync effect (prevents URL state changes from overwriting active user input), `placeholderData` on backing hook keeps toolbar mounted during filter changes. Pagination nav rail auto-hides when there is only one page (eliminates the "Page 1 of 1" dead control). Sidebar-aware `scrollToTop`: on pagination click, scrolls the `[data-sidebar-inset]` container (not `document`) so the sidebar chrome stays fixed.
   - `AccountPageSkeleton`: loading skeleton for account settings page
   - Toast notifications via Sonner
 - **Overlay consistency (ADR-0053):** all overlays (Dialog, AlertDialog, Sheet, Drawer) share `bg-black/50` backdrop with no blur, `data-[state=open]:animate-in data-[state=closed]:animate-out` fade timing, title `text-base font-semibold leading-none tracking-tight`, close button before children, header `px-4 pt-4`, footer `px-4 pb-4`. Right Sheet default for sidebar layouts with `!w-full sm:max-w-lg` mobile pattern. `ResponsiveDialog` composite (7 named exports: `ResponsiveDialog`, `ResponsiveDialogContent`, `…Header`, `…Title`, `…Description`, `…Footer`, `…Close`) auto-switches between Dialog (desktop) and bottom Drawer (mobile) using `useIsMobile()` (768px, matches Tailwind `sm:`). SSR and first render default to Dialog (hydration-safe). Standard: `frontend/modal-sheet-drawer-patterns` (7-row component matrix, bottom Drawer, right Drawer vs Sheet decision).
@@ -263,7 +290,7 @@ Consistent, theme-aware design system.
 - **Content-area layout standard:** 10-section reference covering tabs, forms, cards, overlays, feedback (alert/toast/banner/empty), menus, skeletons, and table cells. Gap over space-y for composition wrappers. Standard: `frontend/content-area-layout`.
 - Files: `components/ui/`, `components/`, `app/(app)/`, `app/globals.css`
 
-## 11. Marketing Landing Page
+## 11. Marketing Landing Page `[Shipped]`
 
 Ships with a real landing page, not a placeholder.
 
@@ -271,20 +298,19 @@ Ships with a real landing page, not a placeholder.
 - **Three shadcnblocks components installed:** `Navbar2` (responsive nav with desktop NavigationMenu dropdowns and mobile Sheet menu), `Hero10` (headline + subheading + dual CTA + hero image), `Footer7` (multi-column link groups + social icons + copyright).
 - **Two new shadcn/ui primitives added:** `Accordion` (used by Navbar2 mobile FAQ-style nav) and `NavigationMenu` (used by Navbar2 desktop dropdowns).
 - **`lib/marketing/site-config.ts`:** SSoT for all marketing content — `MARKETING_ROUTES` (drives nav + footer + proxy allowlist), nav links, footer sections, social links (typed `SocialPlatform`), legal links, copyright text, and `MARKETING_PUBLIC_PREFIXES` consumed by `lib/supabase/proxy.ts`. All components read from this file; no hardcoded strings in the blocks. Forks edit one file to customize copy without touching component internals.
-- **5 marketing routes with real Blueprint content:** `/features` (feature250 motion hero + feature190 pillar grid + feature158 differentiators + cta11), `/pricing` (pricing28 trimmed to 3 tiers + faq1), `/docs` (hero7 + 6-card Link navigation grid), `/changelog` (changelog5 with 3 Blueprint release entries), `/support` (help1 channel cards + faq10 + sonner-stubbed SupportForm). All pages stay `robots: noindex` until personalized. `MARKETING_SUPPORT_CHANNELS` in `site-config.ts` is the SSoT for Discord/GitHub placeholder URLs. `SupportForm` is a thin client wrapper (`components/marketing/support-form.tsx`) that isolates the `onSubmit` stub from the server page. Fork checklist documents the 4 wiring steps (support form backend, channel URLs, pricing tiers, noindex removal).
-- **`MarketingSocialIcon` Client Component** (`components/marketing/social-icon.tsx`): exhaustive switch on the typed `SocialPlatform` union; resolves icons across the RSC/Client boundary. Icons are zero-cost inline SVGs from Simple Icons (MIT) — no `react-icons` dependency (was 430KB CommonJS, not tree-shakeable). Adding a new platform without registering its icon is a TypeScript error.
+- **Marketing reduced to a single landing page (2026-05-09):** the routes `/features`, `/pricing`, `/docs`, `/changelog`, `/support` were removed along with their dedicated blocks (feature250, feature158, feature108, pricing28, faq1, faq10, hero7, changelog5, help1, help4, MarketingPlaceholder, SupportForm, MarketingSocialIcon, social-icon). The boilerplate ships only `/` (landing) with `Hero10`, `Feature190`, `Cta11`. Forks reintroduce specific marketing pages with their own content rather than ripping out 5 placeholder pages. `MARKETING_ROUTES` in `site-config.ts` is now empty by default; populate it to drive nav and footer links.
 - **All internal nav/footer links use `<Link>`:** `navbar2.tsx` and `footer7.tsx` route through `next/link` for client-side navigation; external `href`s fall back to `<a>` via an `isInternalHref` discriminator. Disabled social icon wrappers meet WCAG 2.5.8 (`min-h-11 min-w-11`).
-- **Self-hosted brand logos:** shadcn, Vercel, Supabase, Tailwind, and Blueprint wordmarks live in `public/marketing/logos/`. Background pattern SVG in `public/marketing/patterns/`. Served via `next/image` with no CDN dependency; simplifies CSP (`imgSrc` no longer needs a third-party CDN origin).
+- **Self-hosted brand logos:** shadcn, Vercel, Supabase, Tailwind, and Pareto wordmarks live in `public/marketing/logos/`. Background pattern SVG in `public/marketing/patterns/`. Served via `next/image` with no CDN dependency; simplifies CSP (`imgSrc` no longer needs a third-party CDN origin).
 - **Fork path:** replace or extend `Navbar2`, `Hero10`, `Footer7` in `components/marketing/` with your brand. Update `site-config.ts` for copy. The layout stays; only the components change.
 - Files: `app/(marketing)/`, `components/marketing/`, `lib/marketing/site-config.ts`, `public/marketing/`, `components/ui/accordion.tsx`, `components/ui/navigation-menu.tsx`
 
-## 12. Testing Foundation
+## 12. Testing Foundation `[Shipped]`
 
 Tests that run, not just a framework installed.
 
 - **Vitest + React Testing Library** configured and passing
 - **Security test helpers** (`tests/helpers/security.ts`): reusable payloads and inspectors for security-focused tests — SQL injection strings, XSS payloads, path traversal sequences, and `assertNoErrorLeaks()` (checks that a response does not expose PostgREST PGRST codes or stack traces). Import in any test that touches search, file paths, or error surfaces.
-- **54 test files** (504 web + packages unit tests, 64 mobile) covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout, redirect-by-role, action-guards, auth form), admin (RPCs, users hook, audit logs hook, pagination helpers, app-settings, legal page editor, log-admin-action, upsert-legal-page), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings, horizontal overflow, realtime channel, realtime profile, legal pages, query config), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), security (rate-limit Node+Deno parity, SECURITY DEFINER grants smoke test), storage (avatars client/server, file actions), utilities (cn, initials, sanitize, format-updated-at), data-table (pagination pages, cursor pagination helpers), edge (envelope contract), onboarding (run-completion), settings (get-public-app-settings), supabase (proxy). Verify: `tests/**/*.test.{ts,tsx}`. Phase 6 convergence total: 568 tests (was 552 at Phase 6A closure).
+- **~72 test files** (39 web + 19 packages + 14 mobile; 528 web + packages unit test cases, 78 mobile — 14 mobile Jest suites + 4 Maestro E2E) covering: auth (guards, password schemas, redirects, server actions, callback/confirm routes, logout, redirect-by-role, action-guards, auth form), admin (RPCs, users hook, audit logs hook, pagination helpers, app-settings, legal page editor, log-admin-action, upsert-legal-page, brand-settings), consent, email (dev fallback, error handling), errors (Supabase error mapping), hooks (profile, app settings, horizontal overflow, realtime channel, realtime profile, query config), logging, notifications (hooks, server create), observability (environment, tracking), RPCs (core contracts), security (rate-limit Node+Deno parity, SECURITY DEFINER grants smoke test), storage (avatars client/server, file actions), utilities (cn, initials, sanitize, format-updated-at), data-table (pagination pages, cursor pagination helpers), edge (envelope contract), onboarding (run-completion), settings (get-public-app-settings), supabase (proxy). Mobile suites added in Parity Week (2026-05-16): legal pages, admin dashboard, admin audit logs. Verify: `tests/**/*.test.{ts,tsx}`. Current baseline: 528 web+packages tests (feat/adr-0082-audit-deferral, 2026-05-08); 78 mobile tests (Mobile Parity Week).
 - **Test patterns** ready to extend: factory helpers, mocking strategy (mock external boundaries, not internal logic), colocated tests
 - **Progressive testing strategy (ADR-0019):** P0 (unit, auth/payments) in Phase 1, P1 (integration) in Phase 2, P2 (E2E with Playwright) in Phase 3
 - **`server-only` mock shim** (`tests/__mocks__/server-only.ts`): stub that satisfies Next.js `import 'server-only'` in jsdom, enabling unit tests for server utilities without a full Next.js runtime. `passWithNoTests: true` set so empty suites never fail (safe for forks that haven't added tests yet).
@@ -293,7 +319,7 @@ Tests that run, not just a framework installed.
 - **Mobile: Maestro E2E flows** (4 YAML files in `apps/mobile/e2e/`): `login`, `signup` (`${random}` unique email), `account-update`, `logout`. DRY `runFlow: login.yaml` reuse. Nightly CI workflow with `supabase db reset` + seed env var injection + `maestro test apps/mobile/e2e/`.
 - Files: `apps/mobile/__tests__/`, `apps/mobile/__mocks__/`, `apps/mobile/jest.config.js`, `apps/mobile/e2e/`, `.github/workflows/mobile-e2e.yml`
 
-## 13. Developer Experience
+## 13. Developer Experience `[Shipped]`
 
 One command to start, many scripts to manage.
 
@@ -310,13 +336,13 @@ One command to start, many scripts to manage.
 - **squash-to-main workflow:** `scripts/squash-to-main.sh` automates migration squash + merge
 - Files: `scripts/`, `scripts/sync-mobile-env.mjs`, `package.json`, `proxy.ts`, `supabase/seed.sql`
 
-## 14. Documentation System (DAC)
+## 14. Documentation System (DAC) `[Shipped]`
 
 Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **76 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
+- **94 Architecture Decision Records:** immutable records of every architectural choice with context, alternatives, and consequences. Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation
@@ -324,11 +350,11 @@ Documentation-as-Context designed for AI consumption.
 - **Design system docs** (`docs/design-system/`): 6 files covering ecosystem, tokens, upstream comparison, migration notes, brand setup, third-party registries
 - Files: `docs/`, `docs/index.yml`
 
-## 15. Coding Standards (agent-os)
+## 15. Coding Standards (agent-os) `[Shipped]`
 
 Cross-project conventions that enforce consistency.
 
-- **184 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
+- **193 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
   - **database (20):** audit fields, naming, migrations, soft deletes, primary keys, function security, triggers, pagination, validation
   - **frontend (54):** accessibility (baseline + wcag-22 comprehensive), async UI states, forms, responsive design, SEO, state management, component patterns, dark mode, design-first workflow, route protection patterns, content-area-layout, modal-sheet-drawer-patterns, overlay consistency, UI text capitalization, horizontal overflow prevention, admin-ui-patterns, data-table interactivity, touch targets, Expo/React Native patterns (NativeWind conventions, error boundaries, offline sync), navigation patterns, marketing-layout-rhythm, tailwind-v4-container
   - **global (57):** backend layer selection (ADR-0062), code quality, testing strategy, git workflow, error handling, logging, security, deployment, documentation structure, user state verification, cross-platform development, platform package rules, monorepo/RN standards, worktree safety
@@ -338,14 +364,14 @@ Cross-project conventions that enforce consistency.
 - **Declarative format:** rule first, BAD/GOOD examples, Rules section with cross-references
 - Files: `agent-os/standards/`, `agent-os/standards/index.yml`
 
-## 16. AI Developer Ecosystem
+## 16. AI Developer Ecosystem `[Shipped]`
 
 Comprehensive AI tooling for development, review, and operations.
 
 - **25+ specialized agents** (`~/.claude/agents/`): builder, ui-builder, debugger, error-fixer, migrator, security-reviewer, code-reviewer, architecture-reviewer, and more. Registry: `~/.claude/agents/index.yml`
 - **100+ skills** (`~/.claude/skills/`): planning pipeline, QA tools, code review, documentation sync, browser automation, PM integration, and more
 - **Auto-triggered rules** (`~/.claude/rules/` + `.claude/rules/`): design-first workflow, protect pre-built code, logging enforcement, technical inventory sync, session health check
-- **22 project-level rules** (`.claude/rules/`): beyond the named examples, notable rules include `technical-inventory-sync` (updates inventory on file creation), `post-migration-doc-sync` (docs sync after migrations), `blueprint-readme-sync` (README sync on capability changes), `suggest-qa-tests` / `suggest-smoke-test` / `suggest-web-qa` (proactive QA prompts post-feature), `design-system-enforcement` (token violation guard on `.tsx`), `migration-timestamp` (14-digit UTC enforcement), and platform-pairing rules for cross-platform development.
+- **22 project-level rules** (`.claude/rules/`): beyond the named examples, notable rules include `technical-inventory-sync` (updates inventory on file creation), `post-migration-doc-sync` (docs sync after migrations), `pareto-readme-sync` (README sync on capability changes), `suggest-qa-tests` / `suggest-smoke-test` / `suggest-web-qa` (proactive QA prompts post-feature), `design-system-enforcement` (token violation guard on `.tsx`), `migration-timestamp` (14-digit UTC enforcement), and platform-pairing rules for cross-platform development.
 - **`capture-capability` project skill** (`.claude/skills/capture-capability/`): project-local skill for documenting newly shipped capabilities into `template-capabilities.md` — with tier detection, count verification, and a comprehensive catalog of what AI tends to miss. The self-documentation loop for the boilerplate itself.
 - **`AGENTS.md` cross-tool convention file:** lean (~100 line) subset of `CLAUDE.md` — same stack, commands, architecture, security rules, and DB conventions, stripped of Claude Code-specific syntax (`/commands`, skills, MCPs, `~/.claude/` references). Consumed by Codex, Cursor, OpenCode, Windsurf, and any AI tool that respects the AGENTS.md open standard (backed by Anthropic/OpenAI/Google/AWS). Kept in sync with `CLAUDE.md` via `/agents-md` skill + `agents-md-sync.sh` hook.
 - **Hooks:** `.env.example` sync, pre-commit validation, `agents-md-sync.sh` (detects CLAUDE.md staleness)
@@ -356,25 +382,28 @@ Comprehensive AI tooling for development, review, and operations.
 - **PM integration:** Linear (PKO workspace), bidirectional sync via `/sync-project-status`, retroactive ticket tracking
 - Files: `~/.claude/agents/`, `~/.claude/skills/`, `~/.claude/rules/`, `.claude/rules/`
 
-## 17. Feature Registry & Code Patterns
+## 17. Code Patterns `[Shipped]`
 
-Modular feature system and established patterns.
+Established patterns used across the template.
 
-- **Feature Registry** (`features/registry.json`): schema for installable feature modules with dependencies, file manifests, and install guides (ADR-0027)
-- **Available feature modules:** social-auth (Google OAuth) — not in base template, install per fork. Registry designed for future features (email templates, Stripe, admin panel). See `features/README.md` and ADR-0027.
 - **RPC-first pattern:** no `supabase.from()` from frontend; always through RPC functions or Edge Functions
 - **Response shaping:** max 3 DTO tiers (Ref, Summary, Detail)
 - **Form patterns:** client-side + server-side validation, shared Zod schema (planned), error display strategy
 - **Error handling:** user-friendly messages for auth, loading/error/empty states for every async operation
 - **Auth guards:** composable guards for JWT check, active user, role-based access
 - **Feature flags:** client (`PostHogFeatureFlag`) + server (`isFeatureEnabled()`) via PostHog (opt-in)
-- **16 React Query hooks:** `useProfile`, `useUpdateProfile`, `useUpdateOrganizationName`, `useAppSettings`, `usePublicAppSettings`, `useUpsertAppSetting`, `useNotifications`, `useUnreadCount`, `useMarkRead`, `useMarkAllRead`, `useFileUpload`, `useAdminUsers`, `useUpdateUserRole`, `useDeactivateUser`, `useReactivateUser`, `useAdminAuditLogs` + Realtime hooks (`useRealtimeAppSettings`) with optimistic updates, cache invalidation, `CACHE_TIERS` stale-time presets, and query key factories. Verify: `docs/architecture/technical-inventory/hooks.md`
-- **4 query key factories** (`lib/query-keys/`): `profileKeys`, `appSettingsKeys`, `notificationKeys`, `adminKeys`. No raw string keys anywhere in `useQuery` calls. Verify: `lib/query-keys/*.ts`
+- **17+ React Query hooks** split by ADR-0088 (entity-hook SSoT): shared queries live in `packages/hooks/` (consumed by web + mobile), web-only mutations live in `apps/web/lib/hooks/`. CACHE_TIERS stale-time presets, optimistic updates, query key factories. Verify: `docs/architecture/technical-inventory/hooks.md`
+  - **Shared queries (`packages/hooks/`):** `useProfile`, `useUpdateProfile`, `useAppSettings`, `usePublicAppSettings`, `useAdminUsers`, `useAdminAuditLogs`, `useLegalPages`, `useNotifications`, `useUnreadCount`, `useMarkRead`, `useMarkAllRead`, `useNotificationFlags`, `useHorizontalOverflow`, `useServerSyncedField`, `useRealtimeChannel`, `useRealtimeProfile`
+  - **Web-only mutations (`apps/web/lib/hooks/`):** `useFileUpload`, `useAdminUpdateProfile`, `useAdminUpdateEmail`, `useUpsertAppSetting`, `useUpdateUserRole`, `useDeactivateUser`, `useReactivateUser`, `useUpdateOrganizationName`. Web-only because the file-upload / admin-mutation surfaces are web-only today.
+  - **`useRealtimeChannel` (universal broadcast invalidation):** replaces the 4 near-clone realtime hooks (ADR-0078). Pass `channel`, `event`, `invalidateKey`; the hook handles `TOKEN_REFRESHED` re-subscribe, `SIGNED_OUT` teardown, and `private: true` ACL flag.
+  - **`useServerSyncedField` (controlled input helper):** syncs a field value from the server without clobbering an active user input. The `document.activeElement` guard prevents the classic React bug where a parent refetch wipes what the user is typing.
+  - **`useNotificationFlags` (admin toggles):** read/update `app_settings` flags like `email_welcome_enabled`. Backs the Notifications tab in `/admin/settings`.
+- **4 query key factories** (`packages/hooks/src/query-keys/`): `profileKeys`, `appSettingsKeys`, `notificationKeys`, `adminKeys`. No raw string keys anywhere in `useQuery` calls. Verify: `packages/hooks/src/query-keys/*.ts`
 - **Path aliases:** always `@/` (never relative `../`)
 - **Named exports:** all components use named exports (no `export default`)
-- Files: `features/`, `lib/hooks/`, `lib/auth/`
+- Files: `apps/web/lib/hooks/`, `apps/web/lib/auth/`, `packages/hooks/`
 
-## 18. Configuration & Infrastructure
+## 18. Configuration & Infrastructure `[Shipped]`
 
 Ready-to-use project configuration.
 
@@ -391,13 +420,13 @@ Ready-to-use project configuration.
 
 ---
 
-## 19. Performance Patterns
+## 19. Performance Patterns `[Shipped]`
 
 Optimization patterns baked into the template, not bolted on later.
 
-- **CACHE_TIERS stale-time presets** (`lib/query-config.ts`): frozen constant with `STATIC`, `SLOW`, `NORMAL`, `FAST`, `REALTIME` tiers for React Query `staleTime` configuration. Prevents ad-hoc cache durations.
+- **CACHE_TIERS stale-time presets** (`packages/hooks/src/query-config.ts`): frozen constant with `STATIC`, `SLOW`, `NORMAL`, `FAST`, `REALTIME` tiers for React Query `staleTime` configuration. Prevents ad-hoc cache durations.
 - **Font optimization:** `next/font` with `font-display: swap` for zero layout shift on custom fonts
-- **React Query devtools gating** (`lib/react-query/devtools.tsx`): lazy-loaded only in development, saving ~200KB from production bundle
+- **React Query devtools gating** (`apps/web/components/providers/query-provider.tsx`): lazy-loaded only in development, saving ~200KB from production bundle
 - **WebP image compression:** client-side compression via `browser-image-compression` before upload (avatar flow), reducing storage and bandwidth
 - **Skeleton loading states:** `AccountPageSkeleton`, `DataTableSkeleton` for perceived performance during data fetches
 - **JWT-only session refresh:** `proxy.ts` uses `getClaims()` (zero network calls) instead of `getUser()` (database round-trip) on every request
@@ -405,9 +434,9 @@ Optimization patterns baked into the template, not bolted on later.
 - **Query optimization (benchmarked on 1M rows):** UNION split COUNT for multi-table ILIKE search (GIN activation on each table independently), count-once-cache pattern (skip COUNT on cursor pages, frontend caches), `pg_class.reltuples` for instant unfiltered counts, UUID search detection (exact equality instead of `uuid::text ILIKE`). Benchmarked: COUNT 2085ms to 210ms (10x), data fetch 500ms to 17ms (29x). Standards: `database/count-strategies`, `database/query-anti-patterns`. ADR-0056.
 - **Accent-insensitive search:** `immutable_unaccent()` wrapper + functional GIN indexes on 3 profiles columns (user-generated text). Audit_logs columns keep raw indexes (controlled values). Searching "martinez" finds "Martínez", "munoz" finds "Muñoz". Handles all Latin diacritics (é, ñ, ü, ç, etc.). Default for all search RPCs. No client-side changes needed. Standard: `database/accent-insensitive-search`.
 - **pg_trgm GIN indexes:** 6 functional trigram indexes (3 on profiles, 3 on audit_logs) with `minLength=3` enforcement on frontend `SearchInput`. ILIKE wildcard escaping in RPCs prevents injection.
-- Files: `lib/query-config.ts`, `lib/react-query/`, `proxy.ts`, `components/account/`, `components/data-table/`, `supabase/migrations/20260404*`
+- Files: `packages/hooks/src/query-config.ts`, `apps/web/components/providers/query-provider.tsx`, `apps/web/lib/supabase/proxy.ts`, `apps/web/components/account/`, `apps/web/components/data-table/`, `supabase/migrations/20260404*`
 
-## 20. Error Handling and Resilience
+## 20. Error Handling and Resilience `[Shipped]`
 
 Systematic error handling from day one, not added after the first production incident.
 
@@ -421,7 +450,7 @@ Systematic error handling from day one, not added after the first production inc
 - **Toast notifications:** success/error feedback via Sonner for all user-initiated mutations. Position: top-right with a visible close button. Toast deduplication (300ms window): identical message + type combinations are suppressed so rapid retries or double-clicks never show stacked toasts.
 - Files: `components/error-state.tsx`, `app/error.tsx`, `lib/auth/errors.ts`, `lib/hooks/`, `components/ui/sonner.tsx`
 
-## 21. Code Quality Patterns
+## 21. Code Quality Patterns `[Shipped]`
 
 Architectural patterns that keep the codebase maintainable as it grows.
 
@@ -436,25 +465,25 @@ Architectural patterns that keep the codebase maintainable as it grows.
 - **Data-table utilities** (`lib/data-table/`): `column-meta.ts` (typed `ColumnMeta` helpers for TanStack Table column definitions); `pagination-pages.ts` (`getPaginationPages()` computes the visible page range for the numbered rail). Keep table logic in `lib/data-table/`, not inside page components.
 - Files: `lib/auth/guards.ts`, `lib/observability/`, `lib/hooks/`, `lib/logging/`, `lib/data-table/`
 
-## 22. DRY and Single Source of Truth
+## 22. DRY and Single Source of Truth `[Shipped]`
 
 Constants, rules, and configuration defined once and referenced everywhere.
 
-- **PASSWORD_RULES SSoT** (`lib/auth/password-rules.ts`): password validation rules (8+ chars, uppercase, lowercase, digit) defined once, consumed by sign-up form, update-password form, and Supabase `config.toml`
-- **Canonical routes** (`lib/routes.ts`): `PORTAL_ROUTES`, `ADMIN_ROUTES`, and `ADMIN_BREADCRUMB_SEGMENTS` as pathname SSoT for sidebar links, `next.config` redirects, and breadcrumb labels (see `naming-conventions` standard).
-- **Query key factories** (`lib/query-keys/`): centralized query key definitions for React Query cache management. One factory per domain (profile, organization, settings).
-- **CACHE_TIERS frozen const** (`lib/query-config.ts`): stale-time presets defined once, used by all hooks. No magic numbers in `useQuery` calls.
-- **`cn()` utility** (`lib/utils.ts`): single className merging function (clsx + tailwind-merge) used across all components
-- **FALLBACK_MESSAGE** (`lib/auth/errors.ts`): single fallback error message for unmapped error codes
-- **Semantic design tokens:** colors defined once in `globals.css` via CSS variables, referenced via semantic names (`bg-background`, not `bg-white`)
-- **`appConfig` SSoT** (`lib/config/app.ts`): fork-time toggles — `defaultAuthenticatedRoute` and boolean feature flags. `DEFAULT_AUTHENTICATED_ROUTE` wired from `appConfig`, not hardcoded.
-- **Format utility suite** (`lib/utils/format-date.ts`, `lib/utils/format-number.ts`): `formatDate`, `formatTime`, `formatDateTime` (locale-aware), `formatPrice` (cents to currency), `formatFileSize` (bytes to human-readable). No ad-hoc `Intl` calls in components.
-- **Sanitization suite** (`lib/utils/sanitize.ts`): `sanitizeSearchQuery` (SQL LIKE escaping) and `sanitizeFilename` (path-safe, URL-decoded, truncated). Centralize all user-input cleaning.
-- **Zod string helpers** (`lib/validation/string-validation.ts`): `trimmedString` and `nonWhitespaceString` — reusable primitives, import instead of repeating `.trim().min(1)` refinements.
-- **`getInitials` utility** (`lib/utils/initials.ts`): `getInitials(firstName, lastName, email)` derives display initials via a 6-level cascade (first+last initials, first only, last only, email prefix, "U"). Used by `UserAvatar`. Never duplicate this logic in components.
-- Files: `lib/auth/password-rules.ts`, `lib/routes.ts`, `lib/query-keys/`, `lib/query-config.ts`, `lib/utils.ts`, `lib/config/app.ts`, `lib/utils/format-date.ts`, `lib/utils/format-number.ts`, `lib/utils/sanitize.ts`, `lib/utils/initials.ts`, `lib/validation/string-validation.ts`, `app/globals.css`
+- **PASSWORD_RULES SSoT** (`packages/validators/src/validate-password.ts`): password validation rules (8+ chars, uppercase, lowercase, digit) defined once, consumed by sign-up form, update-password form, and Supabase `config.toml`
+- **Canonical routes** (`apps/web/lib/routes.ts`): `PORTAL_ROUTES`, `ADMIN_ROUTES`, and `ADMIN_BREADCRUMB_SEGMENTS` as pathname SSoT for sidebar links, `next.config` redirects, and breadcrumb labels (see `naming-conventions` standard).
+- **Query key factories** (`packages/hooks/src/query-keys/`): centralized query key definitions for React Query cache management. One factory per domain (profile, organization, settings).
+- **CACHE_TIERS frozen const** (`packages/hooks/src/query-config.ts`): stale-time presets defined once, used by all hooks. No magic numbers in `useQuery` calls.
+- **`cn()` utility** (`packages/utils/src/cn.ts`): single className merging function (clsx + tailwind-merge) used across all components
+- **FALLBACK_MESSAGE** (`packages/db/src/errors.ts`): single fallback error message for unmapped error codes
+- **Semantic design tokens:** colors defined once in `apps/web/app/globals.css` via CSS variables, referenced via semantic names (`bg-background`, not `bg-white`)
+- **`appConfig` SSoT** (`apps/web/lib/config/app.ts`): fork-time toggles — `defaultAuthenticatedRoute` and boolean feature flags. `DEFAULT_AUTHENTICATED_ROUTE` wired from `appConfig`, not hardcoded.
+- **Format utility suite** (`packages/utils/src/format-date.ts`, `packages/utils/src/format-number.ts`): `formatDate`, `formatTime`, `formatDateTime` (locale-aware), `formatPrice` (cents to currency), `formatFileSize` (bytes to human-readable). No ad-hoc `Intl` calls in components.
+- **Sanitization suite** (`packages/utils/src/sanitize.ts`): `sanitizeSearchQuery` (SQL LIKE escaping) and `sanitizeFilename` (path-safe, URL-decoded, truncated). Centralize all user-input cleaning.
+- **Zod string helpers** (`apps/web/lib/validation/string-validation.ts`): `trimmedString` and `nonWhitespaceString` — reusable primitives, import instead of repeating `.trim().min(1)` refinements.
+- **`getInitials` utility** (`packages/utils/src/initials.ts`): `getInitials(firstName, lastName, email)` derives display initials via a 6-level cascade (first+last initials, first only, last only, email prefix, "U"). Used by `UserAvatar`. Never duplicate this logic in components.
+- Files: `packages/validators/src/validate-password.ts`, `apps/web/lib/routes.ts`, `packages/hooks/src/query-keys/`, `packages/hooks/src/query-config.ts`, `packages/utils/src/cn.ts`, `apps/web/lib/config/app.ts`, `packages/utils/src/format-date.ts`, `packages/utils/src/format-number.ts`, `packages/utils/src/sanitize.ts`, `packages/utils/src/initials.ts`, `apps/web/lib/validation/string-validation.ts`, `apps/web/app/globals.css`
 
-## 23. Type Safety
+## 23. Type Safety `[Shipped]`
 
 TypeScript strict mode with runtime validation at system boundaries.
 
@@ -466,7 +495,7 @@ TypeScript strict mode with runtime validation at system boundaries.
 - **`database.types.ts` auto-generation:** `pnpm supabase:gen:types` generates types from local schema, ensuring DB and TypeScript stay in sync
 - Files: `lib/env.ts`, `lib/auth/`, `database.types.ts`, `tsconfig.json`
 
-## 24. Accessibility (a11y)
+## 24. Accessibility (a11y) `[Shipped]`
 
 WCAG 2.1 AA patterns built into the template's components and pages.
 
@@ -482,7 +511,7 @@ WCAG 2.1 AA patterns built into the template's components and pages.
 - **`aria-invalid` ring variant on form controls:** button and input primitives include `aria-invalid:border-destructive aria-invalid:ring-destructive/20` variants — the focus ring color shifts to destructive red when `aria-invalid="true"`, reinforcing error state visually and for AT users simultaneously.
 - Files: `app/layout.tsx`, `components/auth/`, `components/account/`, `components/ui/`
 
-## 25. Data Privacy and Compliance
+## 25. Data Privacy and Compliance `[Shipped]`
 
 - **Cookie consent system:** `CookieConsentBanner` (GDPR/CCPA, fixed bottom, accept/decline), `lib/consent/` utilities (`getConsentStatus`, `setConsentStatus`, `subscribeToConsentChanges`). SSR-safe. Cross-tab sync via StorageEvent. CONSENT_GRANTED_EVENT bridges banner to PostHog.
 - **Consent-gated analytics:** PostHog only initializes after explicit user consent. `opt_out_capturing()` + `reset()` on revocation. `opt_in_capturing()` on re-grant. Environment property preserved across revoke/re-grant.
@@ -493,7 +522,7 @@ WCAG 2.1 AA patterns built into the template's components and pages.
 - **DB-backed consent (fork guidance):** `lib/consent/index.ts` uses localStorage (sufficient for most forks). Forks targeting EU users requiring server-side consent proof should store the decision in the database with a timestamp when the user is authenticated.
 - Files: `lib/consent/index.ts`, `components/cookie-consent-banner.tsx`, `components/providers/posthog-provider.tsx`, `app/legal/`
 
-## 26. Monitoring and Health Checks
+## 26. Monitoring and Health Checks `[Roadmap]`
 
 Standards defined, implementation pending.
 
@@ -501,28 +530,32 @@ Standards defined, implementation pending.
 - **Environment gating shipped:** observability layer tags all events with `environment` property; alert rules only fire for preview + production
 - **Implementation pending:** `/api/health` endpoint, uptime monitoring integration, correlation ID middleware, structured logging with request IDs. Add when deploying to production.
 
-## 27. Cross-Platform (Monorepo + Mobile)
+## 27. Cross-Platform (Monorepo + Mobile) `[Shipped]`
 
 Turborepo monorepo with shared packages and Expo mobile scaffold.
 
 - **Turborepo + pnpm workspaces:** `apps/web/` (Next.js), `apps/mobile/` (Expo), `packages/*` (7 shared packages). Build, lint, typecheck orchestrated via turbo.json
-- **7 shared packages:** `@blueprint/config` (TS configs, design tokens), `@blueprint/types` (database.types.ts, DTOs), `@blueprint/validators` (Zod schemas), `@blueprint/utils` (cn, formatters), `@blueprint/db` (platform-resolved Supabase client), `@blueprint/hooks` (TanStack Query hooks, CACHE_TIERS), `@blueprint/ui` (component strategy stub; web=shadcn/ui, mobile=react-native-reusables, tokens from config)
+- **7 shared packages:** `@pareto/config` (TS configs, design tokens), `@pareto/types` (database.types.ts, DTOs), `@pareto/validators` (Zod schemas), `@pareto/utils` (cn, formatters), `@pareto/db` (platform-resolved Supabase client), `@pareto/hooks` (TanStack Query hooks, CACHE_TIERS), `@pareto/ui` (component strategy stub; web=shadcn/ui, mobile=react-native-reusables, tokens from config)
 - **Structure Lock Contract (ADR-0059):** workspace topology is frozen. Renaming or adding apps/packages requires explicit proposal + team review + ADR update. Prevents accidental restructuring during active multi-platform development.
 - **Platform resolution:** `packages/db` uses `package.json` exports field (`react-native` condition routes to `client.native.ts` with expo-secure-store; `browser`/`default` routes to `client.web.ts` with @supabase/ssr cookies)
 - **Expo mobile scaffold** (`apps/mobile/`): SDK 55, React Native 0.83, NativeWind v4 (Tailwind CSS v3), TanStack Query, expo-secure-store for encrypted auth tokens
 - **Mobile auth infrastructure:** `AuthProvider` context with `onAuthStateChange`, `AppState` listener (start/stop auto-refresh gated on session), `getSession()` with `.catch` error handling, try/catch `signOut` with Alert. `AuthGate` returns null while loading (prevents route flash). `createContext<T | null>(null)` for proper null guard
-- **Mobile auth parity (Wave 3 Phase 5):** Full email/password flows (login, sign-up, forgot password, update password) using `@blueprint/validators` Zod schemas. Margin-free `FormField`/`FormInput`/`FormError` form primitives. `friendlyAuthError()` maps Supabase auth error codes to actionable user text.
+- **Mobile auth parity (Wave 3 Phase 5):** Full email/password flows (login, sign-up, forgot password, update password) using `@pareto/validators` Zod schemas. Margin-free `FormField`/`FormInput`/`FormError` form primitives. `friendlyAuthError()` maps Supabase auth error codes to actionable user text.
 - **OAuth PKCE (Apple + GitHub) on mobile:** `supabase-js` owns the PKCE verifier (never generate manually). `openAuthSessionAsync` callback parses both query params and URL fragment for the `code` (GitHub delivers code in fragment). State validated before exchange. `exchangeCodeForSession` completes the flow. Never logs token, code, or verifier.
 - **PASSWORD_RECOVERY race guard:** `update-password.tsx` calls `getSession()` on mount in addition to listening for `PASSWORD_RECOVERY` event. Prevents premature redirect when deep-link resolves before the auth state listener fires.
 - **Avatar upload on mobile:** `expo-image-picker` -> Supabase Storage `avatars` bucket via `pickAndUploadAvatar(userId, accessToken)`. Uses `FormData {uri, name, type}` against the REST API directly (supabase-js `.upload()` serializes as JSON on Hermes/Android; `blob()` produces 0-byte uploads). Stable filename (`{userId}/avatar.{ext}` with `upsert: true`) prevents orphaned objects. Returns storage path; consumer bumps `avatarVersion` key to force image re-fetch without a cache-buster query string in the DB. MIME allowlist (JPEG/PNG/WebP) + 5 MB cap + 401 handling. Upload and profile save in separate try/catch blocks so a Storage failure does not block profile name save.
-- **Profile management on mobile:** `(app)/account.tsx` backed by `useProfile` + `useUpdateProfile` from `@blueprint/hooks` (same `get_my_profile` / `update_my_profile` RPCs as the web app). Password change calls `signOut({ scope: 'others' })` after success to revoke other sessions.
+- **Profile management on mobile:** `(app)/account.tsx` backed by `useProfile` + `useUpdateProfile` from `@pareto/hooks` (same `get_my_profile` / `update_my_profile` RPCs as the web app). Password change calls `signOut({ scope: 'others' })` after success to revoke other sessions.
 - **Mobile observability shim:** `src/lib/observability/index.ts` exports `reportError` + `trackEvent` backed by `console`. Swap for `posthog-react-native` without touching callers.
-- **Mobile push notifications (Wave 3 Phase 6):** `usePushRegistration()` hook requests APNs/FCM permission on mount and on `AppState` resume (24h throttle). Registers token via `register_push_token` RPC. `NotificationBell` component in tab header shows unread count. Wired to `useUnreadCount()` from `@blueprint/hooks`. `send-push` Edge Function handles server-side delivery (audit-first, batched 100/request, stale token cleanup). Dev Client mandatory for native push modules.
+- **Mobile push notifications (Wave 3 Phase 6):** `usePushRegistration()` hook requests APNs/FCM permission on mount and on `AppState` resume (24h throttle). Registers token via `register_push_token` RPC. `NotificationBell` component in tab header shows unread count. Wired to `useUnreadCount()` from `@pareto/hooks`. `send-push` Edge Function handles server-side delivery (audit-first, batched 100/request, stale token cleanup). Dev Client mandatory for native push modules.
 - **Zod env validation:** `env.ts` imported as side-effect in `_layout.tsx` for fail-fast startup. `zod` is a direct dependency (not transitive)
 - **EAS configuration:** 3 profiles (development/simulator, preview/internal, production/store). Template infrastructure; forks create their own Expo account
-- **Migration playbook** (`docs/architecture/monorepo/migration-playbook.md`): 5-phase step-by-step guide tested on Blueprint, reusable for forks. Phase 5 includes 13 gotchas covering PKCE ownership, race guards, Hermes FormData workaround, and stable avatar filenames
+- **Mobile admin portal (Mobile Parity Week, Phases 5-6):** `apps/mobile/src/app/(app)/admin/` with `dashboard.tsx`, `users.tsx`, `audit-logs.tsx`, `settings.tsx`. Role gate centralized in `_layout.tsx` (useProfile + redirect, fail-closed on error). Audit logs use cursor pagination + Realtime invalidation via canonical `useAdminAuditLogs` hook (`admin-audit-logs-updates` broadcast channel).
+- **Pattern: mobile-admin defers mutations to web.** Settings screen on mobile renders a "managed on web" info card instead of duplicating the mutation forms. Reusable for forks that extend the admin surface without rewriting forms per platform. Aligned with `agent-os/standards/global/cross-platform-development.md` (Web-First Parity Flow).
+- **Mobile legal pages (Mobile Parity Week, Phase 4):** `apps/mobile/src/app/(app)/legal/[slug].tsx` renders DB-driven legal content via `useLegalPages` + a custom `legal-html-renderer.tsx` (htmlparser2 + domhandler turn server-sanitized HTML into a React Native ScrollView tree, no WebView dependency). Realtime broadcast invalidates the cache so admin edits propagate live.
+- **Mobile auth parity screens (Mobile Parity Week):** `(auth)/error.tsx` (deep-link error landing with friendly code mapping), `(auth)/sign-up-success.tsx` (post-signup confirmation when email verification is enabled), native `Alert.alert` sign-out confirmation on account screen (parity with web `AlertDialog`).
+- **Migration playbook** (`docs/archive/2026-05/migration-playbook.md`): 5-phase step-by-step guide tested on Pareto, reusable for forks. Phase 5 includes 13 gotchas covering PKCE ownership, race guards, Hermes FormData workaround, and stable avatar filenames
 - **Structure Audit (ADR-0063, 2026-04-09):** 33 findings cleaned. Tests consolidated per package (own vitest runners for hooks + utils). `.npmrc` owns pnpm config. All tsconfigs extend shared base. Marketing blocks have semantic aliases. packages/ui is a loud-fail stub. 11-rule structure contract enforced (including root cleanliness first-impression test).
-- **ADRs:** 0050 (React Native adoption), 0051 (monorepo with Turborepo), 0052 (universal code sharing strategy), 0059 (structure lock contract), 0063 (structure audit cleanup), 0065 (route group index page convention)
+- **ADRs:** 0050 (React Native adoption), 0051 (monorepo with Turborepo), 0052 (universal code sharing strategy), 0059 (structure lock contract), 0063 (structure audit cleanup), 0065 (route group index page convention), 0078 (`useRealtimeChannel` consolidation), 0088 (entity-hook SSoT), 0089 (cross-platform feature parity)
 - Files: `apps/mobile/`, `packages/`, `turbo.json`, `pnpm-workspace.yaml`, `.npmrc`
 
 ---

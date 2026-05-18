@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 
 function Empty({ className, ...props }: React.ComponentProps<"div">) {
   return (

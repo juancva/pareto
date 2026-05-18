@@ -30,7 +30,7 @@ Adopt a 3-tier architecture for component sources:
 - `/find-ui-components` skill updated with tiered search and conditional options catalog
 - `ui-component-researcher` agent updated with comparison table requirement for Tier 2/3 results
 - `design-system-ecosystem.md` expanded with full tiered registry reference
-- Blueprint CLAUDE.md updated with Magic UI as source #5, COSS UI exclusion warning
+- Pareto CLAUDE.md updated with Magic UI as source #5, COSS UI exclusion warning
 - Future sessions will not re-debate COSS UI inclusion (documented here)
 
 ## Notes

@@ -12,7 +12,7 @@ DEPENDENCIES: []
 
 ## Context and Problem Statement
 
-Next.js App Router route groups with a `layout.tsx` and child routes (e.g., `/legal/terms`, `/legal/privacy`) have no implicit index behavior. Visiting the parent path (e.g., `/legal`) directly results in "localhost sent an invalid response" because there is no `page.tsx` to render. This caused `/legal` to crash in Blueprint before being fixed.
+Next.js App Router route groups with a `layout.tsx` and child routes (e.g., `/legal/terms`, `/legal/privacy`) have no implicit index behavior. Visiting the parent path (e.g., `/legal`) directly results in "localhost sent an invalid response" because there is no `page.tsx` to render. This caused `/legal` to crash in Pareto before being fixed.
 
 ## Considered Options
 

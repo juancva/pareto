@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { cn } from "@blueprint/utils";
+import { cn } from "@pareto/utils";
 import { Input } from "@/components/ui/input";
 
 const PasswordInput = React.forwardRef<

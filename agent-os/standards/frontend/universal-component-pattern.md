@@ -1,6 +1,6 @@
 # Universal Component Pattern
 
-Pattern for building features that work on both web (Next.js) and mobile (Expo) in the Blueprint monorepo.
+Pattern for building features that work on both web (Next.js) and mobile (Expo) in the Pareto monorepo.
 
 ## UI components are NOT universal
 
@@ -28,7 +28,7 @@ export interface NotificationBellProps {
 
 ```tsx
 // apps/web/components/notification-bell.tsx
-import type { NotificationBellProps } from "@blueprint/types";
+import type { NotificationBellProps } from "@pareto/types";
 
 export function NotificationBell({ unreadCount, onPress, showBadge }: NotificationBellProps) {
   return (
@@ -46,7 +46,7 @@ export function NotificationBell({ unreadCount, onPress, showBadge }: Notificati
 
 ```tsx
 // apps/mobile/components/notification-bell.tsx
-import type { NotificationBellProps } from "@blueprint/types";
+import type { NotificationBellProps } from "@pareto/types";
 
 export function NotificationBell({ unreadCount, onPress, showBadge }: NotificationBellProps) {
   return (
@@ -82,10 +82,10 @@ export function useProfile(userId: string) {
 
 ```tsx
 // apps/web/app/(app)/portal/account/page.tsx
-import { useProfile } from "@blueprint/hooks";
+import { useProfile } from "@pareto/hooks";
 
 // apps/mobile/app/(app)/account.tsx
-import { useProfile } from "@blueprint/hooks";
+import { useProfile } from "@pareto/hooks";
 ```
 
 React Query, Zustand, and plain TypeScript utilities work identically on both platforms.

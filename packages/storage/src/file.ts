@@ -1,0 +1,220 @@
+"use client";
+
+/**
+ * File upload adapter (Adapter 2 of the two-adapters storage module).
+ * Sibling: packages/storage/src/avatar.ts (Adapter 1).
+ *
+ * Cross-reference: when fixing a bug or adding a lesson here, check if the
+ * same fix applies to avatar.ts. Both adapters share the same _internal
+ * utilities so most fixes propagate automatically (ADR-0080 two-adapters rule).
+ *
+ * Storage uploads go directly through supabase.storage from the client
+ * (signed URL pattern). This is NOT a license to use supabase.from() for base
+ * tables. The signed URL comes from the storage-create-upload-url Edge Function
+ * which enforces auth + validation on the server side.
+ *
+ * supabase.storage.uploadToSignedUrl is a direct Storage API call (not a base
+ * table query), so it does not violate the "no supabase.from() from frontend"
+ * rule. The RLS on storage.objects enforces who can write.
+ * See: agent-os/standards/supabase/storage-rls-exception.md
+ */
+
+import { createClient } from "@pareto/db";
+import {
+  FILES_BUCKET,
+  FILE_UPLOAD_MAX_SIZE_BYTES,
+  FILE_UPLOAD_MIME_TYPES,
+} from "./_internal/constants";
+import { validateImageMagicBytes } from "./_internal/validate-image";
+import { compressImage } from "./_internal/compress-image";
+import { toUploadUserMessage } from "./_internal/error-messages";
+import { withUploadTimeout } from "./_internal/timeout";
+import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
+import { UPLOAD_MAX_RETRIES, UPLOAD_RETRY_DELAYS_MS } from "./_internal/constants";
+import type { EdgeFunctionEnvelope } from "./_internal/types";
+
+const UPLOAD_TIMEOUT_MIN_MS = 30_000;
+
+/** Dynamic timeout: 30s floor, or ~1s per KB for large files (covers mobile slow). */
+function uploadTimeoutMs(fileSizeBytes: number): number {
+  return Math.max(UPLOAD_TIMEOUT_MIN_MS, fileSizeBytes / 1_000);
+}
+
+export interface FileUploadResult {
+  fileId: string;
+  path: string;
+}
+
+export interface UploadFileOptions {
+  /** Storage bucket. Defaults to "files". */
+  bucket?: "files" | "temp";
+  /** Allowed MIME types. Defaults to FILE_UPLOAD_MIME_TYPES. */
+  mime?: readonly string[];
+  /** Max file size in bytes. Defaults to FILE_UPLOAD_MAX_SIZE_BYTES. */
+  maxSize?: number;
+  /** Compress if image (JPEG/PNG/WebP). Defaults to true. */
+  compressIfImage?: boolean;
+  /** Entity type for path generation (e.g. "documents", "invoices"). */
+  entityType?: string;
+}
+
+function isImageMime(mime: string): boolean {
+  return mime.startsWith("image/");
+}
+
+/**
+ * Uploads a file via the two-phase signed-URL flow.
+ * Phase 1: storage-create-upload-url EF (validation + signed URL + DB row)
+ * Phase 2: supabase.storage.uploadToSignedUrl (direct to Storage)
+ *
+ * Returns { fileId, path } on success. Throws with a user-friendly message on failure.
+ */
+export async function uploadFile(
+  file: File,
+  opts?: UploadFileOptions,
+): Promise<FileUploadResult> {
+  const bucket = opts?.bucket ?? FILES_BUCKET;
+  const allowedMime = opts?.mime ?? FILE_UPLOAD_MIME_TYPES;
+  const maxSize = opts?.maxSize ?? FILE_UPLOAD_MAX_SIZE_BYTES;
+  const compressIfImage = opts?.compressIfImage ?? true;
+  const entityType = opts?.entityType;
+
+  // Client-side validation (fast fail before any network call)
+  if (!allowedMime.includes(file.type as (typeof FILE_UPLOAD_MIME_TYPES)[number])) {
+    throw new Error("This file type is not supported.");
+  }
+  if (file.size <= 0 || file.size > maxSize) {
+    const maxMB = Math.round(maxSize / 1_048_576);
+    throw new Error(`File must be smaller than ${maxMB} MB.`);
+  }
+
+  // Magic-byte validation for images (L5)
+  if (isImageMime(file.type)) {
+    await validateImageMagicBytes(file);
+  }
+
+  // Optional compression for images (L1: useWebWorker:false default).
+  // compressImage forces image/webp output. If a caller narrows `mime` to
+  // exclude webp, re-validate after compression so the rejection surfaces
+  // client-side instead of from the Edge Function.
+  let fileToUpload: File = file;
+  if (compressIfImage && isImageMime(file.type)) {
+    fileToUpload = await compressImage(file);
+    if (!allowedMime.includes(fileToUpload.type as (typeof FILE_UPLOAD_MIME_TYPES)[number])) {
+      throw new Error(
+        "The compressed image format is not allowed. Disable compressIfImage or include image/webp in `mime`.",
+      );
+    }
+  }
+
+  const supabase = createClient();
+
+  // Phase 1: get signed URL from Edge Function
+  const createUrlFn = supabase.functions.invoke("storage-create-upload-url", {
+    body: {
+      bucket,
+      fileName: fileToUpload.name,
+      mimeType: fileToUpload.type,
+      fileSize: fileToUpload.size,
+      entityType,
+    },
+  });
+
+  const timeout = uploadTimeoutMs(fileToUpload.size);
+  const { data: urlData, error: urlError } = await withUploadTimeout(createUrlFn, timeout);
+
+  if (urlError) {
+    throw new Error(toUploadUserMessage(urlError));
+  }
+
+  const envelope = urlData as EdgeFunctionEnvelope<{ token: string; path: string; fileId: string }>;
+
+  if (envelope?.error) {
+    throw new Error(envelope.error.message ?? "Could not prepare the upload.");
+  }
+
+  if (!envelope?.data?.token || !envelope.data.path || !envelope.data.fileId) {
+    throw new Error("Could not prepare the upload. Please try again.");
+  }
+
+  const { token, path, fileId } = envelope.data;
+
+  // Phase 2: upload directly to Storage via signed URL.
+  // Retry transient failures (network, 5xx, 408, 429) to match the prior
+  // hook's behavior on flaky connections. Auth/validation errors surface
+  // immediately. EF calls in Phase 1 are not retried (Supabase Functions
+  // runtime handles its own transport retries and they are rate-limited).
+  const { error: uploadError } = await withRetry(
+    () =>
+      withUploadTimeout(
+        supabase.storage.from(bucket).uploadToSignedUrl(path, token, fileToUpload, {
+          contentType: fileToUpload.type,
+        }),
+        timeout,
+      ),
+    {
+      maxAttempts: UPLOAD_MAX_RETRIES + 1,
+      delaysMs: UPLOAD_RETRY_DELAYS_MS,
+      shouldRetry: defaultShouldRetryUpload,
+    },
+  );
+
+  if (uploadError) {
+    throw new Error(toUploadUserMessage(uploadError));
+  }
+
+  return { fileId, path };
+}
+
+/**
+ * Links a previously uploaded file to an entity.
+ * Calls the storage-confirm-file Edge Function.
+ * Throws with a user-friendly message on failure.
+ */
+export async function linkFile(
+  fileId: string,
+  entity: { type: string; id: string },
+): Promise<void> {
+  const supabase = createClient();
+
+  const { data, error } = await withUploadTimeout(
+    supabase.functions.invoke("storage-confirm-file", {
+      body: { fileId, entityType: entity.type, entityId: entity.id },
+    }),
+    UPLOAD_TIMEOUT_MIN_MS,
+  );
+
+  if (error) {
+    throw new Error(toUploadUserMessage(error));
+  }
+
+  const envelope = data as EdgeFunctionEnvelope<Record<string, never>>;
+  if (envelope?.error) {
+    throw new Error(envelope.error.message ?? "Could not confirm the file.");
+  }
+}
+
+/**
+ * Soft-deletes a file by ID.
+ * Calls the storage-delete-file Edge Function.
+ * Throws with a user-friendly message on failure.
+ */
+export async function deleteFile(fileId: string): Promise<void> {
+  const supabase = createClient();
+
+  const { data, error } = await withUploadTimeout(
+    supabase.functions.invoke("storage-delete-file", {
+      body: { fileId },
+    }),
+    UPLOAD_TIMEOUT_MIN_MS,
+  );
+
+  if (error) {
+    throw new Error(toUploadUserMessage(error));
+  }
+
+  const envelope = data as EdgeFunctionEnvelope<Record<string, never>>;
+  if (envelope?.error) {
+    throw new Error(envelope.error.message ?? "Could not delete the file.");
+  }
+}

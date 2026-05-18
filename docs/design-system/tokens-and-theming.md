@@ -11,7 +11,7 @@ TECH: [frontend]
 
 > Last updated: 2026-03-29
 
-## Current Token Values (Blueprint)
+## Current Token Values (Pareto)
 
 Format: **OKLCH** (migrated 2026-03-29 from HSL legacy)
 
@@ -127,7 +127,7 @@ text-{token}-foreground → text on that surface
 
 ## Radius Scale
 
-Current Blueprint scale (proportional, `@theme inline`):
+Current Pareto scale (proportional, `@theme inline`):
 
 ```css
 --radius-sm: calc(var(--radius) * 0.6); /* ~0.375rem */
@@ -156,7 +156,7 @@ Base token (`--radius: 0.625rem`) lives in `:root`. The full scale is derived in
 
 ## Tailwind v4 Integration
 
-Blueprint uses Tailwind v4's CSS-native approach. Token mapping lives in `globals.css`:
+Pareto uses Tailwind v4's CSS-native approach. Token mapping lives in `globals.css`:
 
 ```css
 @theme inline {
@@ -193,7 +193,7 @@ To add a custom token (e.g., `--brand`):
 
 Usage: `bg-brand text-brand-foreground`
 
-**Existing custom tokens added to Blueprint:**
+**Existing custom tokens added to Pareto:**
 
 - `--success` / `--success-foreground`: confirmation states (ADR-0030)
 - `--warning` / `--warning-foreground`: caution states (ADR-0030)

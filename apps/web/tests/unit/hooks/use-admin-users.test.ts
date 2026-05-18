@@ -30,7 +30,7 @@ const { mockRpc, mockLogAdminAction, mockToAppError, mockReportError, mockChanne
 );
 
 // auth mock needed for use-realtime-admin-users.ts (onAuthStateChange TOKEN_REFRESHED guard)
-vi.mock("@blueprint/db", () => ({
+vi.mock("@pareto/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
     channel: mockChannel,
@@ -41,7 +41,7 @@ vi.mock("@blueprint/db", () => ({
   })),
 }));
 
-vi.mock("@blueprint/db/errors", () => ({
+vi.mock("@pareto/db/errors", () => ({
   toAppError: mockToAppError,
 }));
 
@@ -59,7 +59,7 @@ import {
   useDeactivateUser,
   useReactivateUser,
 } from "@/lib/hooks/use-admin-users";
-import { adminKeys } from "@blueprint/hooks";
+import { adminKeys } from "@pareto/hooks";
 
 function makeWrapper() {
   const queryClient = new QueryClient({
@@ -272,7 +272,12 @@ describe("useDeactivateUser", () => {
   });
 
   it("fires logAdminAction on success", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
+    // RPC returns idempotent envelope (status: 'ok' | 'no_change') since
+    // 20260510222619. Audit fires only when status === 'ok'.
+    mockRpc.mockResolvedValue({
+      data: { status: "ok", user_id: "user-444" },
+      error: null,
+    });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useDeactivateUser(), { wrapper: Wrapper });
@@ -314,7 +319,10 @@ describe("useReactivateUser", () => {
   });
 
   it("fires logAdminAction on success", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
+    mockRpc.mockResolvedValue({
+      data: { status: "ok", user_id: "user-666" },
+      error: null,
+    });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useReactivateUser(), { wrapper: Wrapper });

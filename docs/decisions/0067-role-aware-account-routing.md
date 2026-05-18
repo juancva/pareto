@@ -13,7 +13,7 @@ DEPENDENCIES: []
 ## Context and Problem Statement
 
 The nav user menu dropdown exposes an "Account" link accessible to all authenticated users.
-Blueprint supports two roles: `admin` and `standard`. Admin users operate primarily within
+Pareto supports two roles: `admin` and `standard`. Admin users operate primarily within
 `/admin/*`; standard users within `/portal/*`. Sending all users to a single hardcoded route
 (`/portal/account`) breaks the navigation context for admins who spend most of their time
 in the admin area.
@@ -41,3 +41,11 @@ account page logic.
 - Adding admin-specific account settings in the future only requires replacing the redirect
   in `/admin/account/page.tsx` with real content — no routing changes needed
 - `ADMIN_ROUTES.account` is now a canonical constant; callers must not hardcode the path
+
+## Amendment (2026-05-07)
+
+**Behavior change:** `/admin/account` no longer uses a server redirect to `/portal/account`. Both `/portal/account` and `/admin/account` render the same account settings UI via shared server component [`AccountSettingsView`](../../apps/web/components/account/account-settings-view.tsx). The visible URL stays under `/admin/*` when the user navigates from admin.
+
+**Nav:** The Account menu link is pathname-aware (`isOnAdmin`): on `/admin/*` it targets `/admin/account`; otherwise `/portal/account` (including admins browsing the portal).
+
+**Note:** The 2026-04-11 decision text below remains as historical record; this amendment replaces only the redirect portion of the outcome in production.

@@ -84,7 +84,7 @@ Add `{/* ds-exception: rhythm intentional */}` on the Footer JSX root if the asy
 
 ## Origin
 
-2026-04-06 Blueprint landing page incident: footer was `py-20` while navbar was `py-4` (1:5 ratio). User identified ~80px dead space below the footer at viewport 1512x788. Intermediate fix `py-10` (1:2.5) was still too much because the inner divider row already adds `py-8`. Final fix: `py-4` (1:1 ratio), letting the inner row handle internal breathing. See `feedback-visual-qa-must-read-screenshots.md`.
+2026-04-06 Pareto landing page incident: footer was `py-20` while navbar was `py-4` (1:5 ratio). User identified ~80px dead space below the footer at viewport 1512x788. Intermediate fix `py-10` (1:2.5) was still too much because the inner divider row already adds `py-8`. Final fix: `py-4` (1:1 ratio), letting the inner row handle internal breathing. See `feedback-visual-qa-must-read-screenshots.md`.
 
 ## Navbar-to-content gap (double-padding gotcha)
 
@@ -127,7 +127,7 @@ A page with `Navbar py-4` + `main py-10` produces a **56px gap** that looks like
 
 ### Origin
 
-2026-04-12 Blueprint legal pages: initial `main py-10` with `Navbar py-4` produced visible 56px gap. Fixed to `pt-8 pb-16`. Captured after user noticed the spacing felt wrong on `/legal/terms`.
+2026-04-12 Pareto legal pages: initial `main py-10` with `Navbar py-4` produced visible 56px gap. Fixed to `pt-8 pb-16`. Captured after user noticed the spacing felt wrong on `/legal/terms`.
 
 ## Companion standards
 

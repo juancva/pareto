@@ -1,16 +1,16 @@
 {
   "expo": {
-    "name": "Blueprint",
-    "slug": "blueprint-mobile",
+    "name": "Pareto",
+    "slug": "pareto-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "blueprint",
+    "scheme": "pareto",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "owner": "<FILL_IN>",
     "ios": {
-      "bundleIdentifier": "com.blueprint.mobile",
+      "bundleIdentifier": "com.pareto.mobile",
       "supportsTablet": true,
       "infoPlist": {
         "NSAppTransportSecurity": {
@@ -26,7 +26,7 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "package": "com.blueprint.mobile"
+      "package": "com.pareto.mobile"
     },
     "web": {
       "output": "static",
@@ -54,7 +54,7 @@
       "eas": {
         "projectId": "<FILL_IN>"
       },
-      "_fork_checklist": "Before first EAS build, replace every <FILL_IN>: (1) expo.owner — your EAS account/org slug; (2) extra.eas.projectId — run `eas init` to create the project and get this UUID (required for push tokens on Expo SDK 53+); (3) expo.slug, expo.scheme, ios.bundleIdentifier, android.package — all must be unique to your app (scheme impacts OAuth deep links; bundleIdentifier/package must not be com.blueprint.mobile or App Store will reject). Also update: expo.name, brand color (#208AEF in adaptiveIcon.backgroundColor + splash backgroundColor), and replace assets/images/ icon/splash files. See agent-os/standards/frontend/fork-checklist-mobile.md for the complete checklist."
+      "_fork_checklist": "Before first EAS build, replace every <FILL_IN>: (1) expo.owner — your EAS account/org slug; (2) extra.eas.projectId — run `eas init` to create the project and get this UUID (required for push tokens on Expo SDK 53+); (3) expo.slug, expo.scheme, ios.bundleIdentifier, android.package — all must be unique to your app (scheme impacts OAuth deep links; bundleIdentifier/package must not be com.pareto.mobile or App Store will reject). Also update: expo.name, brand color (#208AEF in adaptiveIcon.backgroundColor + splash backgroundColor), and replace assets/images/ icon/splash files. See agent-os/standards/frontend/fork-checklist-mobile.md for the complete checklist."
     }
   }
 }

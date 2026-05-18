@@ -16,7 +16,7 @@ Accepted
 
 ## Context
 
-Blueprint needs GDPR/CCPA compliance before forks ship to users. Analytics (PostHog) must not initialize until the user explicitly grants consent. The consent decision must persist across page loads and sync across browser tabs.
+Pareto needs GDPR/CCPA compliance before forks ship to users. Analytics (PostHog) must not initialize until the user explicitly grants consent. The consent decision must persist across page loads and sync across browser tabs.
 
 ## Decision
 
@@ -24,7 +24,7 @@ Implement a `lib/consent/` module with `localStorage` persistence and a `CookieC
 
 ### Architecture
 
-**Consent storage:** `localStorage` key `blueprint-cookie-consent` with values `granted` | `denied`. Wrapped in try/catch for SSR and private-browsing compatibility.
+**Consent storage:** `localStorage` key `pareto-cookie-consent` with values `granted` | `denied`. Wrapped in try/catch for SSR and private-browsing compatibility.
 
 **Cross-tab sync:** `window.addEventListener("storage", ...)` in `subscribeToConsentChanges()`. Handles `e.key === null` (fired by `localStorage.clear()`).
 

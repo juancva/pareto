@@ -46,7 +46,7 @@ If the file has no directive (or `"use server"`) → use `@/lib/supabase/server`
 
 ## Mobile Client
 
-On React Native (Expo), import `createClient` from **`@blueprint/db`**. Metro resolves `packages/db/src/client.native.ts`: it uses `@supabase/supabase-js` with an **expo-secure-store adapter** and a **singleton** (safe on mobile; never do this on Next.js server).
+On React Native (Expo), import `createClient` from **`@pareto/db`**. Metro resolves `packages/db/src/client.native.ts`: it uses `@supabase/supabase-js` with an **expo-secure-store adapter** and a **singleton** (safe on mobile; never do this on Next.js server).
 
 Env vars are read from **`process.env`** inside the package (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). The mobile app validates them at startup in `apps/mobile/src/lib/env.ts` (Zod). Do not use `@/env` inside `packages/db` (no Next.js alias there).
 
@@ -96,7 +96,7 @@ export function createClient() {
 
 Singleton is safe on mobile because there is no Fluid Compute -- a single JS context runs for the app lifetime. On web, always create a new client per request.
 
-The `@blueprint/db` package uses `peerDependenciesMeta` to avoid phantom peer warnings:
+The `@pareto/db` package uses `peerDependenciesMeta` to avoid phantom peer warnings:
 
 ```jsonc
 "peerDependenciesMeta": {

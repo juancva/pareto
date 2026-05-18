@@ -1,5 +1,5 @@
 {
-  "name": "@blueprint/validators",
+  "name": "@pareto/validators",
   "version": "0.0.0",
   "private": true,
   "exports": {
@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "zod": "^4.3.6",
-    "@blueprint/types": "workspace:*"
+    "@pareto/types": "workspace:*"
   },
   "devDependencies": {
     "vitest": "^4.1.0"

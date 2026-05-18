@@ -1,8 +1,8 @@
-# Maestro E2E test configuration for Blueprint mobile app
+# Maestro E2E test configuration for Pareto mobile app
 # Docs: https://maestro.mobile.dev/reference/configuration
 
-appId: com.blueprint.app
-name: Blueprint Mobile
+appId: com.pareto.app
+name: Pareto Mobile
 
 # Default flow settings
 flows:

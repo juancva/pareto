@@ -24,10 +24,10 @@ root/
 
 ## Rules
 
-- **Scope naming:** All workspace packages use `@blueprint/*` scope. Forks rename the scope to match their project.
+- **Scope naming:** All workspace packages use `@pareto/*` scope. Forks rename the scope to match their project.
 - **Workspace declaration:** `pnpm-workspace.yaml` declares `apps/*` and `packages/*`.
 - **Root package.json:** devDependencies only (turbo, typescript, eslint). No app-level deps at root.
-- **Workspace protocol:** Packages reference each other via `"@blueprint/types": "workspace:*"` in package.json. Never use file paths or version numbers for internal packages.
+- **Workspace protocol:** Packages reference each other via `"@pareto/types": "workspace:*"` in package.json. Never use file paths or version numbers for internal packages.
 - **Supabase directory:** Stays at repo root. Shared by all apps, never duplicated inside an app.
 - **Type generation:** `supabase gen types` outputs to `packages/types/database.types.ts` (single source of truth).
 
@@ -60,9 +60,9 @@ root/
 App-specific commands use the `--filter` flag:
 
 ```bash
-pnpm --filter @blueprint/web dev
-pnpm --filter @blueprint/mobile start
-pnpm --filter @blueprint/validators test
+pnpm --filter @pareto/web dev
+pnpm --filter @pareto/mobile start
+pnpm --filter @pareto/validators test
 ```
 
 Never `cd` into an app directory to run commands. Always run from root with `--filter`.
@@ -74,7 +74,7 @@ Every package needs three files:
 ```jsonc
 // package.json
 {
-  "name": "@blueprint/types",
+  "name": "@pareto/types",
   "version": "0.0.0",
   "exports": { ".": "./index.ts" },
 }
@@ -83,7 +83,7 @@ Every package needs three files:
 ```jsonc
 // tsconfig.json — extends shared config
 {
-  "extends": "@blueprint/config/tsconfig.base.json",
+  "extends": "@pareto/config/tsconfig.base.json",
 }
 ```
 
@@ -127,7 +127,7 @@ Some packages are intentionally empty stubs. A stub package:
 - Exists to reserve the namespace and communicate intent
 - Documents WHY it is empty and what should go there eventually
 
-`packages/ui` is the canonical Blueprint stub example. It exists to communicate the token-sharing strategy (design tokens are shared via `packages/config`, but components are platform-specific). See ADR-0060.
+`packages/ui` is the canonical Pareto stub example. It exists to communicate the token-sharing strategy (design tokens are shared via `packages/config`, but components are platform-specific). See ADR-0060.
 
 When creating a stub package:
 1. Write a `README.md` that clearly states it is intentional, not WIP

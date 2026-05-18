@@ -1,6 +1,6 @@
 ---
 TITLE: Comparison with Upstream Supabase Starter
-AI_CONTEXT: Load when understanding what Blueprint changed from the original Supabase Next.js starter template.
+AI_CONTEXT: Load when understanding what Pareto changed from the original Supabase Next.js starter template.
 DEPENDENCIES:
   - ./README.md
 TECH: [frontend, domain]
@@ -13,7 +13,7 @@ TECH: [frontend, domain]
 
 ## Delta Table
 
-| Aspect                            | Upstream Starter                                               | Blueprint                                                                        |
+| Aspect                            | Upstream Starter                                               | Pareto                                                                        |
 | --------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | **shadcn style**                  | `new-york`, neutral                                            | **`radix-vega`**, stone (migrated Dec 2025)                                      |
 | **CSS tokens**                    | Default shadcn/ui HSL values                                   | **OKLCH** format, stone base color                                               |
@@ -24,16 +24,16 @@ TECH: [frontend, domain]
 | **Theme provider**                | `next-themes` (`defaultTheme="system"`)                        | Same                                                                             |
 | **Sidebar tokens**                | Not included                                                   | **Defined (8 tokens)**                                                           |
 | **Extra UI deps**                 | None                                                           | sonner, cmdk, react-day-picker, react-hook-form, zod, unified `radix-ui` package |
-| **Color format**                  | HSL                                                            | **OKLCH** (Blueprint is ahead of upstream on this)                               |
+| **Color format**                  | HSL                                                            | **OKLCH** (Pareto is ahead of upstream on this)                               |
 | **`components.json` style field** | `"new-york"` (legacy)                                          | **`"radix-vega"`** (current format)                                              |
 
-## What Blueprint Added (33 components vs 7)
+## What Pareto Added (33 components vs 7)
 
-Components present in Blueprint but not in the upstream starter:
+Components present in Pareto but not in the upstream starter:
 
 alert, alert-dialog, avatar, calendar, command, dialog, form, input-group (custom), pagination, popover, scroll-area, select, separator, sheet, skeleton, sonner, switch, table, tabs, textarea, tooltip, user-avatar (custom)
 
-## What Blueprint Changed
+## What Pareto Changed
 
 1. **Tailwind v3 to v4**: removed `tailwind.config.ts`, moved all config to `globals.css` via `@theme inline {}` block.
 2. **Dark mode syntax**: from v3 config option to v4 `@custom-variant` directive.
@@ -42,17 +42,17 @@ alert, alert-dialog, avatar, calendar, command, dialog, form, input-group (custo
 5. **Radix consolidation**: from individual `@radix-ui/*` packages to unified `radix-ui` package.
 6. **Additional dependencies**: form handling (react-hook-form, zod), toast (sonner), command palette (cmdk), date picker (react-day-picker).
 
-## What Blueprint Kept Unchanged
+## What Pareto Kept Unchanged
 
 - Same `next-themes` setup (`defaultTheme="system"`)
 - Same dark mode CSS class strategy
 - Same component customization approach (props, `cn()`, CSS variables, wrappers)
 
-## Blueprint Is Now Ahead of Upstream
+## Pareto Is Now Ahead of Upstream
 
-As of 2026-03-29, Blueprint has completed the migration to current shadcn/ui conventions. The upstream Supabase starter still uses the legacy configuration:
+As of 2026-03-29, Pareto has completed the migration to current shadcn/ui conventions. The upstream Supabase starter still uses the legacy configuration:
 
 - Upstream: style `"new-york"`, HSL colors, neutral base, `calc(var(--radius) - Npx)` radius
-- Blueprint: style `"radix-vega"`, OKLCH colors, stone base, proportional `calc(var(--radius) * N)` radius
+- Pareto: style `"radix-vega"`, OKLCH colors, stone base, proportional `calc(var(--radius) * N)` radius
 
 See [migration-notes.md](./migration-notes.md) for the migration history.

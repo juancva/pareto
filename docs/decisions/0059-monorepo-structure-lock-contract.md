@@ -15,7 +15,7 @@ DEPENDENCIES:
 
 ## Context and Problem Statement
 
-After completing the Turborepo monorepo migration (Phases 1-3 of blueprint-mobile) and Wave 2 (Phases 4+7+8A), we audited the folder structure against industry best practices: create-t3-turbo, Expo official monorepo guide, byCedric's expo-monorepo-example (Expo core team). The audit confirmed Blueprint is at ~85% of the gold standard. The remaining question: which paths are frozen and which can evolve?
+After completing the Turborepo monorepo migration (Phases 1-3 of pareto-mobile) and Wave 2 (Phases 4+7+8A), we audited the folder structure against industry best practices: create-t3-turbo, Expo official monorepo guide, byCedric's expo-monorepo-example (Expo core team). The audit confirmed Pareto is at ~85% of the gold standard. The remaining question: which paths are frozen and which can evolve?
 
 ## Considered Options
 
@@ -49,6 +49,6 @@ After completing the Turborepo monorepo migration (Phases 1-3 of blueprint-mobil
 ### Consequences
 
 - Future phases (23-31) can add features within existing paths without structural risk
-- `packages/config/` stays as-is (rename to `tooling/` rejected: cosmetic risk for zero gain, would break `@blueprint/config/*` imports across all tsconfig.json and app files)
+- `packages/config/` stays as-is (rename to `tooling/` rejected: cosmetic risk for zero gain, would break `@pareto/config/*` imports across all tsconfig.json and app files)
 - Separate repos rejected: would require npm publishing or git submodules for shared code, breaking the single-install DX
 - Node 22 LTS pinned via `.nvmrc` and `engines` field

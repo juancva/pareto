@@ -38,7 +38,7 @@ Packages that contain platform-specific logic use the `exports` field in `packag
 }
 ```
 
-Metro resolves the `react-native` condition. Webpack/Turbopack resolves `browser`. Consuming code imports `@blueprint/db` without knowing which platform file runs underneath.
+Metro resolves the `react-native` condition. Webpack/Turbopack resolves `browser`. Consuming code imports `@pareto/db` without knowing which platform file runs underneath.
 
 ### File naming convention
 
@@ -55,12 +55,12 @@ This keeps the design language consistent without coupling the rendering layer.
 
 ### Shared hooks
 
-Hooks in `packages/hooks/` import from `@blueprint/db`. Platform resolution happens transparently at the `db` package level. The hook code itself is platform-agnostic.
+Hooks in `packages/hooks/` import from `@pareto/db`. Platform resolution happens transparently at the `db` package level. The hook code itself is platform-agnostic.
 
 ## Consequences
 
 - `AsyncStorage` and `expo-secure-store` are peer dependencies of `packages/db`, resolved by `apps/mobile`.
 - Metro config requires `unstable_enablePackageExports = true` to support the `exports` field.
-- Each app has a separate `tailwind.config.ts` that imports shared tokens from `@blueprint/config`.
+- Each app has a separate `tailwind.config.ts` that imports shared tokens from `@pareto/config`.
 - Adding a new platform-specific concern (e.g., push notifications, biometrics) follows the same pattern: add `.web.ts` / `.native.ts` files in the relevant package, update `exports`.
-- TypeScript path aliases must be configured per app (`tsconfig.json`) to resolve `@blueprint/*` packages correctly.
+- TypeScript path aliases must be configured per app (`tsconfig.json`) to resolve `@pareto/*` packages correctly.

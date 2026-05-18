@@ -1,12 +1,12 @@
 /**
- * Sign-up screen (Blueprint mobile).
+ * Sign-up screen (Pareto mobile).
  *
  * Parity with web: email/password/confirmPassword via supabase.auth.signUp.
  * Email confirmation is disabled in this template, so success routes into (app).
  * If projects re-enable confirmation, branch on `data.session == null`.
  */
-import { createClient } from "@blueprint/db";
-import { signUpSchema, type SignUpInput } from "@blueprint/validators";
+import { createClient } from "@pareto/db";
+import { signUpSchema, type SignUpInput } from "@pareto/validators";
 import { Link, useRouter } from "expo-router";
 import React, { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
@@ -19,8 +19,6 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { friendlyAuthError } from "@/lib/auth/error-messages";
 import { reportError, trackEvent } from "@/lib/observability";
-
-const supabase = createClient();
 
 type FieldErrors = Partial<Record<keyof SignUpInput, string>>;
 
@@ -48,6 +46,9 @@ export default function SignUpScreen() {
     setFieldErrors({});
     setIsPending(true);
     try {
+      // Construct client lazily inside the handler. Module-scope clients couple
+      // import-time execution to side-effects and break Jest mocking of @pareto/db.
+      const supabase = createClient();
       const { data, error } = await supabase.auth.signUp({
         email: parsed.data.email,
         password: parsed.data.password,
@@ -64,11 +65,12 @@ export default function SignUpScreen() {
         return;
       }
       trackEvent("auth_signup_success");
-      // Email confirmation disabled in Blueprint template: session is present immediately.
+      // Email confirmation disabled in Pareto template: session is present immediately.
+      // Forks that re-enable confirmation in Supabase will land on /sign-up-success.
       if (data.session) {
         router.replace("/(app)");
       } else {
-        router.replace("/(auth)/login");
+        router.replace("/(auth)/sign-up-success");
       }
     } catch (err) {
       setFormError("Something went wrong. Please try again.");
@@ -91,7 +93,7 @@ export default function SignUpScreen() {
           <View className="flex flex-col gap-6">
             <View className="flex flex-col gap-2">
               <Text className="text-2xl font-bold text-foreground">Create account</Text>
-              <Text className="text-muted-foreground">Sign up to get started with Blueprint</Text>
+              <Text className="text-muted-foreground">Sign up to get started with Pareto</Text>
             </View>
 
             <View className="flex flex-col gap-4">
@@ -153,7 +155,11 @@ export default function SignUpScreen() {
               </Button>
             </View>
 
-            <Link href="/(auth)/login">
+            <Link
+              href="/(auth)/login"
+              accessibilityRole="link"
+              accessibilityLabel="Already have an account? Sign in"
+            >
               <Text className="text-sm text-muted-foreground">
                 Already have an account?{" "}
                 <Text className="text-primary">Sign in</Text>

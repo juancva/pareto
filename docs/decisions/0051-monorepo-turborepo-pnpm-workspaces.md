@@ -18,11 +18,11 @@ Accepted (2026-04-01)
 
 ## Context
 
-Blueprint needs to share code between a Next.js web app and an Expo mobile app. A single-package structure cannot support two entry points with different bundlers, env var prefixes, and platform-specific dependencies. A monorepo with shared packages is the standard solution.
+Pareto needs to share code between a Next.js web app and an Expo mobile app. A single-package structure cannot support two entry points with different bundlers, env var prefixes, and platform-specific dependencies. A monorepo with shared packages is the standard solution.
 
 ## Decision
 
-Use **Turborepo + pnpm workspaces**. Package scope: `@blueprint/*`.
+Use **Turborepo + pnpm workspaces**. Package scope: `@pareto/*`.
 
 ### Structure
 
@@ -57,11 +57,11 @@ Each app has its own `.env.local`. Web uses `NEXT_PUBLIC_*` prefix, mobile uses 
 
 ### Type generation
 
-`supabase gen types` outputs to `packages/types/database.ts`. Both apps consume types from `@blueprint/types`.
+`supabase gen types` outputs to `packages/types/database.ts`. Both apps consume types from `@pareto/types`.
 
 ## Consequences
 
-- All `pnpm` commands need `--filter` for app-specific work (e.g., `pnpm --filter @blueprint/web dev`).
+- All `pnpm` commands need `--filter` for app-specific work (e.g., `pnpm --filter @pareto/web dev`).
 - Turborepo caches builds across packages, speeding up CI.
 - `supabase/` at the repo root is shared by both apps (single source of truth for schema).
 - Migration from single-package to monorepo requires moving the existing Next.js app into `apps/web/` and updating all import paths.

@@ -2,7 +2,7 @@
 # https://supabase.com/docs/guides/local-development/cli/config
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "blueprint"
+project_id = "pareto"
 
 [api]
 enabled = true
@@ -121,6 +121,14 @@ public = false
 file_size_limit = "50MiB"
 allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "image/webp", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]
 
+[storage.buckets.avatars]
+# Avatars are intentionally shareable: any user with the URL can view.
+# Public bucket avoids signed-URL machinery in every consumer (admin table,
+# account page, dialog) and matches the convention of most SaaS apps.
+public = true
+file_size_limit = "5MiB"
+allowed_mime_types = ["image/jpeg", "image/png", "image/webp", "image/gif"]
+
 # Allow connections via S3 compatible clients
 [storage.s3_protocol]
 enabled = true
@@ -156,7 +164,12 @@ enabled = true
 # in emails.
 site_url = "http://127.0.0.1:3000"
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["https://127.0.0.1:3000"]
+# Local dev: include both 127.0.0.1 and localhost (browsers/users hit either),
+# with /** wildcard so /update-password and /auth/confirm are allowed.
+additional_redirect_urls = [
+  "http://127.0.0.1:3000/**",
+  "http://localhost:3000/**",
+]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to the local API URL (http://127.0.0.1:<port>/auth/v1).
@@ -181,22 +194,40 @@ minimum_password_length = 8
 password_requirements = "lower_upper_letters_digits"
 
 [auth.rate_limit]
+# Tightened from Supabase defaults to give the template a brute-force baseline
+# without relying on application-level middleware. Forks can relax these once
+# they wire up CAPTCHA or an Edge-level limiter. Values mirror prod via
+# `supabase db push` (or the dashboard Auth -> Rate limits panel).
+#
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
+# WARNING: 2/h is the Supabase-bundled SMTP cap; legit users will be locked out on
+# the 3rd email (signup confirm + magic-link retry + password reset = >2). Forks
+# MUST configure custom SMTP (Resend/Postmark) BEFORE going live and raise this
+# to a production limit (e.g., 30-60/h).
 email_sent = 2
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
 # Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
 anonymous_users = 30
 # Number of sessions that can be refreshed in a 5 minute interval per IP address.
+# Refresh is not a brute-force vector, so we keep the SDK-friendly Supabase default.
 token_refresh = 150
 # Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
-sign_in_sign_ups = 30
+# Lowered from 30 -> 10 (120/h per IP). A legitimate user rarely needs more than
+# 2-3 attempts; 10 gives slack for typos while frustrating credential-stuffing bots.
+sign_in_sign_ups = 10
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
-token_verifications = 30
+# Lowered from 30 -> 10. Stops attackers from grinding magic-link / recovery OTPs.
+token_verifications = 10
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
 web3 = 30
 
 # Configure one of the supported captcha providers: `hcaptcha`, `turnstile`.
+# Pareto ships CAPTCHA disabled: the tightened rate limits above (10/5min IP)
+# defend the baseline. Enable when ONE of these is true for your fork:
+#  - Public app expecting > 10k MAU (template baseline starts to feel grindable).
+#  - Processing payments or storing PII (fintech, healthcare, KYC).
+#  - Observed credential-stuffing or account-enumeration attempts in logs.
 # [auth.captcha]
 # enabled = true
 # provider = "hcaptcha"
@@ -209,13 +240,18 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = false
 # If enabled, users need to confirm their email address before signing in.
-# Production uses true — local dev uses false for convenience (Inbucket catches all emails anyway)
-enable_confirmations = false
+# Default ships TRUE (prod-safe): a fork running `supabase db push` without
+# editing this file gets verified-signup mode. For local dev, Mailpit at
+# http://127.0.0.1:54324 captures all confirmation emails so the flow works
+# offline. To run un-confirmed local sign-ups, flip to false in your own
+# .gitignored config override (not in this committed file).
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-# 1s for local dev speed — production should use 60s+
-max_frequency = "1s"
+# Default 60s: prod-safe rate limit to slow account-enumeration and mailbox-spam.
+# Local dev can lower this in a gitignored override; do NOT lower it in the committed file.
+max_frequency = "60s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
@@ -224,14 +260,16 @@ otp_expiry = 3600
 # Use a production-ready SMTP server
 # Default provider: Resend (smtp.resend.com). See docs/operations-sop/email-resend-setup.md.
 # Fork: replace with your provider (Postmark, SendGrid, etc.) and update CLAUDE.md + tech-stack.md.
-[auth.email.smtp]
-enabled = true
-host = "smtp.resend.com"
-port = 465
-user = "resend"
-pass = "env(RESEND_API_KEY)"
-admin_email = "no-reply@mail.findmyhome.dev"
-sender_name = "Blueprint"
+# Disabled for local dev — Mailpit (http://127.0.0.1:54324) handles all emails without SMTP config.
+# Enable this section only when testing with a real SMTP provider (set RESEND_API_KEY in .env.local).
+# [auth.email.smtp]
+# enabled = true
+# host = "smtp.resend.com"
+# port = 465
+# user = "resend"
+# pass = "env(RESEND_API_KEY)"
+# admin_email = "no-reply@mail.findmyhome.dev"
+# sender_name = "Pareto"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]
@@ -258,12 +296,14 @@ max_frequency = "5s"
 # [auth.sms.test_otp]
 # 4152127777 = "123456"
 
-# Configure logged in session timeouts.
-# [auth.sessions]
+# Configure logged in session timeouts. Defaults bias toward sensible safety
+# for a generic template; forks holding sensitive data should tighten, forks
+# building consumer apps can relax.
+[auth.sessions]
 # Force log out after the specified duration.
-# timebox = "24h"
+timebox = "24h"
 # Force log out if the user has been inactive longer than the specified duration.
-# inactivity_timeout = "8h"
+inactivity_timeout = "8h"
 
 # This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
 # [auth.hook.before_user_created]
@@ -405,3 +445,49 @@ s3_region = "env(S3_REGION)"
 s3_access_key = "env(S3_ACCESS_KEY)"
 # Configures AWS_SECRET_ACCESS_KEY for S3 bucket
 s3_secret_key = "env(S3_SECRET_KEY)"
+
+# ============================================================================
+# Production override block
+#
+# When `supabase link --project-ref <prod-ref>` is set to a project tagged as
+# `production` in `supabase/config.toml`, the values below override the local
+# defaults above. This is the dev/prod split required by
+# `agent-os/standards/global/dev-vs-prod-config-split`.
+#
+# WHY this block exists:
+# Local dev runs with relaxed auth (no email confirmation, 1s rate limits,
+# no reauth for password change) so iteration is fast and Mailpit catches
+# everything. Pushing those values to production would let attackers create
+# unverified accounts, brute-force passwords, and spam auth emails.
+#
+# FORK CHECKLIST when going live (uncomment the block below):
+# 1. Set `project_id` to your production Supabase project ref (20 lowercase chars).
+# 2. Replace `<FILL_IN_PROD_DOMAIN>` with your real domain (e.g. https://app.example.com).
+# 3. Run `supabase db push --project-ref <prod-ref>` to apply.
+# 4. Verify in Supabase dashboard: Auth > Settings > "Confirm email" is ON.
+# 5. Verify Auth > Rate limits show production values, not 1s.
+# ============================================================================
+
+# [remotes.production]
+# project_id = "abcdefghijklmnopqrst"
+#
+# [remotes.production.auth]
+# site_url = "https://<FILL_IN_PROD_DOMAIN>"
+# additional_redirect_urls = ["https://<FILL_IN_PROD_DOMAIN>/**"]
+#
+# [remotes.production.auth.email]
+# # Force email confirmation: signups must verify the address before they can log in.
+# enable_confirmations = true
+# # Require reauth or recent login before password change (defense against session hijack).
+# secure_password_change = true
+# # Throttle email sends to 60s minimum so an attacker cannot flood mailboxes.
+# max_frequency = "60s"
+#
+# [remotes.production.auth.sessions]
+# # Template baseline ([auth.sessions] above) is 24h/8h: generic SaaS defaults.
+# # Tighten in production for forks holding sensitive data. Recommended profiles:
+# #   Fintech / healthcare / KYC: timebox = "8h",  inactivity_timeout = "30m"
+# #   Internal admin tooling:     timebox = "12h", inactivity_timeout = "1h"
+# #   Consumer SaaS (default):    keep template baseline 24h / 8h
+# timebox = "8h"
+# inactivity_timeout = "30m"

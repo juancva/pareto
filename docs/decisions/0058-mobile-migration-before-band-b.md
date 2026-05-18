@@ -12,7 +12,7 @@ DEPENDENCIES: []
 
 ## Context and Problem Statement
 
-Blueprint Boilerplate is adding React Native (Expo SDK 53) support via a Turborepo monorepo migration. The plan has 14 pending phases of feature expansion (Band B: content management, auth extensions, chat, payments, AI, etc.). The question was whether to do the mobile migration first or build Band B features on the existing web-only codebase and retrofit mobile later.
+Pareto Boilerplate is adding React Native (Expo SDK 53) support via a Turborepo monorepo migration. The plan has 14 pending phases of feature expansion (Band B: content management, auth extensions, chat, payments, AI, etc.). The question was whether to do the mobile migration first or build Band B features on the existing web-only codebase and retrofit mobile later.
 
 ## Considered Options
 
@@ -26,6 +26,6 @@ Blueprint Boilerplate is adding React Native (Expo SDK 53) support via a Turbore
 ### Consequences
 
 - All Band B features (21-31) will be built with shared packages (packages/hooks, packages/db, packages/types) from the start, requiring no mobile retrofit work later.
-- Developers forking Blueprint after Phase 20 get a monorepo with mobile support out of the box, even before Band B features are added.
+- Developers forking Pareto after Phase 20 get a monorepo with mobile support out of the box, even before Band B features are added.
 - Phase 20 itself is a significant structural migration (moving Next.js to apps/web/, bootstrapping apps/mobile/, creating 6 shared packages) — it must complete cleanly before any feature work resumes.
 - If Phase 20 is abandoned mid-way, Band B phases cannot safely start until the monorepo structure is stable.

@@ -10,7 +10,7 @@ TECH: [global, web, mobile]
 
 # Accessibility (WCAG 2.2) Deep Standard
 
-Canonical reference for accessibility work in Blueprint (web and mobile). Expands `frontend/accessibility-baseline.md` with WCAG 2.2 specifics, POUR principles, contrast tables, and a tiered enforcement checklist.
+Canonical reference for accessibility work in Pareto (web and mobile). Expands `frontend/accessibility-baseline.md` with WCAG 2.2 specifics, POUR principles, contrast tables, and a tiered enforcement checklist.
 
 **When to use this vs. baseline:** `accessibility-baseline.md` gives the quick Pareto checklist for every UI task. This standard is for deeper work: audits, legal-exposure features (payments, auth, healthcare), review by `frontend-reviewer` / `mobile-reviewer`, and WCAG 2.2-specific compliance.
 
@@ -37,13 +37,13 @@ These are the new criteria added in WCAG 2.2 over 2.1. Every one of them is test
 | 2.4.12 | AAA | Focus Not Obscured (Enhanced) | No part of the focused element is hidden |
 | 2.4.13 | AAA | Focus Appearance | Focus indicator meets size + contrast requirements |
 | 2.5.7 | AA | Dragging Movements | Any functionality that uses dragging has a single-pointer alternative (click, tap) |
-| 2.5.8 | AA | Target Size (Minimum) | Pointer targets are at least 24x24 CSS pixels (Blueprint stricter default: 44x44 per `touch-target-minimum`) |
+| 2.5.8 | AA | Target Size (Minimum) | Pointer targets are at least 24x24 CSS pixels (Pareto stricter default: 44x44 per `touch-target-minimum`) |
 | 3.2.6 | A | Consistent Help | Help mechanisms (contact info, chat, FAQ link) appear in the same relative order across pages |
 | 3.3.7 | A | Redundant Entry | Information previously entered is auto-populated or available for selection on subsequent steps |
 | 3.3.8 | AA | Accessible Authentication (Minimum) | No cognitive function test (remembering, transcribing) required for auth unless there is an alternative (paste allowed, biometrics, etc.) |
 | 3.3.9 | AAA | Accessible Authentication (Enhanced) | No cognitive function test at all for auth |
 
-**Blueprint minimum:** AA conformance = all AA criteria including the 2.2 additions above.
+**Pareto minimum:** AA conformance = all AA criteria including the 2.2 additions above.
 
 ## Contrast Tables
 
@@ -54,7 +54,7 @@ These are the new criteria added in WCAG 2.2 over 2.1. Every one of them is test
 | UI components and graphical objects (icons, borders, focus rings) | 3:1 | 3:1 |
 | Incidental text (logos, disabled controls, decoration) | none | none |
 
-Blueprint semantic tokens (OKLCH) are tuned for AA in both light and dark modes. Never override with hardcoded hex/rgb.
+Pareto semantic tokens (OKLCH) are tuned for AA in both light and dark modes. Never override with hardcoded hex/rgb.
 
 ## Tiered Enforcement Checklist
 
@@ -68,7 +68,7 @@ Reviewers (`frontend-reviewer`, `mobile-reviewer`) group findings by severity.
 - [ ] Form fields without programmatic labels (`<label for>`, `aria-label`, or `aria-labelledby`)
 - [ ] Images conveying information without `alt` text
 - [ ] Click-only functionality without keyboard alternative (failing 2.1.1)
-- [ ] Touch targets < 44x44 (Blueprint default; WCAG AA minimum is 24x24)
+- [ ] Touch targets < 44x44 (Pareto default; WCAG AA minimum is 24x24)
 - [ ] Destructive actions reachable by keyboard without confirmation when also requiring confirm for mouse
 - [ ] Mobile: missing `accessibilityLabel` / `accessibilityRole` on Pressable/TouchableOpacity
 
@@ -106,7 +106,7 @@ Reviewers (`frontend-reviewer`, `mobile-reviewer`) group findings by severity.
 - Every `Pressable` / `TouchableOpacity` needs `accessibilityRole` and `accessibilityLabel`.
 - `accessibilityState` for toggles, selected items, disabled.
 - Use `AccessibilityInfo.isScreenReaderEnabled()` for conditional behavior.
-- Touch targets: Blueprint default `min-h-11 min-w-11` (44x44) via NativeWind.
+- Touch targets: Pareto default `min-h-11 min-w-11` (44x44) via NativeWind.
 - Never announce visual-only info (loading spinners) without `accessibilityLiveRegion`.
 - Dark mode contrast verified in both OS themes (not only app theme).
 
