@@ -73,6 +73,8 @@ Trigger an iter on SIGNAL, never on calendar:
 
 Close an iter when: Tier 1 queue empty AND `/polish-template` reflection says converged, OR diminishing returns (<3 changes per pass).
 
+**Severity floor gate:** if ALL findings in an iter are `nice-to-have` (P3) with zero `critical` or `should-fix` (P1/P2), do NOT open a next iter. Record findings in `progress.md` backlog column, mark iter as `closed: severity_floor`, and require a new external signal to re-open. Running another iter against only P3 findings is churn by definition.
+
 ## Order Within an Iter (inviolable)
 
 ```text
