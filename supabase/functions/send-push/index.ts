@@ -153,7 +153,9 @@ Deno.serve(async (req) => {
     return envelopeError("VAL_001", "Invalid JSON body", 400);
   }
 
-  const { title, body, type = "info" } = payload;
+  const { title, body } = payload;
+  // Destructuring default only fires on undefined; treat null the same way.
+  const type: NotificationType = (payload.type ?? "info") as NotificationType;
   let { user_ids } = payload;
 
   if (!Array.isArray(user_ids) || user_ids.length === 0) {
