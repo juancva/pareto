@@ -704,3 +704,44 @@ Web auth + mobile auth flows verified.
   something or user requests.
 - Phase 5 (docs sync via `/update-docs`): after Phase 4.
 - Phase 6 (`/template-readiness` + PR feat -> dev).
+
+---
+
+## Docs-Only Polish (iter-D1)
+
+last_run: 2026-05-18
+branch: feat/template-polish-iter-9
+operator: /polish-template --docs-focus (manual orchestration, 5 phases)
+duration_minutes: in-progress
+status: in-progress
+
+### Scope
+
+Docs-only: no code changes. Target surface identified via 3-agent parallel exploration.
+
+### Phase checklist
+
+- [ ] Phase 1: ADR cleanup (delete 6, add superseded markers to 2, rename duplicate 0090)
+- [ ] Phase 2: Root + product docs (CHANGELOG reset, Linear links strip, app-snapshot cleanup)
+- [ ] Phase 3A: Feature docs archival — stripe, ai, export-reports, sms, context placeholders
+- [ ] Phase 3B: Feature docs audit — chat, billing, residual placeholders
+- [ ] Phase 4: QA + historical cleanup (stale qa reports, agent-os/specs archive)
+- [ ] Phase 5: docs/index.yml sync + docs/decisions/README.md index
+
+### Files targeted
+
+ADRs to delete: 0039, 0057, 0066, 0073, 0074, 0078
+ADRs to mark superseded: 0013 (→ 0028), 0036 (→ 0076)
+ADR to rename: 0090-handle-error-allowlist → 0093-handle-error-allowlist
+CHANGELOG.md: archive existing entries → docs/archive/dev-history/changelog-dev-history.md
+docs/product/roadmap-ideas.md: remove 30+ PKO-XXX Linear links
+docs/product/app-snapshot.md: remove iter/PR refs
+docs/product/template-capabilities.md: add Status column
+docs/features/stripe/, ai/, export-reports/, sms/ → docs/archive/features-backlog/
+docs/context/domain-rules/commerce-rules.md → docs/archive/features-backlog/context/
+docs/context/state-transitions/subscription-lifecycle.md → docs/archive/features-backlog/context/
+docs/qa/2026-05-03-*, 2026-05-09-*, 2026-05-10-* → delete
+agent-os/specs/ → docs/archive/project-specs/
+
+### History (to be populated as phases complete)
+
