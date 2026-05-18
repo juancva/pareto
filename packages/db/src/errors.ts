@@ -1,9 +1,27 @@
 import { isAuthError } from "@supabase/supabase-js";
 import type { AuthError, PostgrestError } from "@supabase/supabase-js";
 
-/** Portable fallback: logs unexpected errors to console. Apps can override by wrapping these functions. */
-function reportError(error: unknown, context?: Record<string, unknown>): void {
+/** Portable error reporter. Defaults to console.error. */
+type ErrorReporter = (error: unknown, context?: Record<string, unknown>) => void;
+
+let _reporter: ErrorReporter = (error, context) => {
   console.error("[pareto/db] Unexpected error", error, context);
+};
+
+/**
+ * Override the default console reporter with a platform-specific impl
+ * (e.g. apps/mobile/src/lib/observability `reportError` at app startup).
+ * Calling without arguments resets to the default.
+ */
+export function setErrorReporter(fn?: ErrorReporter): void {
+  _reporter = fn ?? ((error, context) => {
+    console.error("[pareto/db] Unexpected error", error, context);
+  });
+}
+
+/** Report an unexpected error. Routed through the active reporter (console by default). */
+export function reportError(error: unknown, context?: Record<string, unknown>): void {
+  _reporter(error, context);
 }
 
 /** User-friendly messages for common Supabase/PostgREST error codes. */
