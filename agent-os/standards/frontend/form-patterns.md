@@ -1,19 +1,33 @@
-# Form Patterns: react-hook-form + Zod
+# Form Patterns
 
-Client validation is UX. Server validation is security. Never skip server validation.
+Client validation is UX. Server validation is security. Both consume the same Zod schema. Never skip server validation.
 
 ## Which pattern to use
 
-- **1-2 simple fields:** `useActionState` (see `react-19-forms` standard)
-- **3+ fields, simple layout:** `useForm` + `register` (pattern below)
-- **3+ fields, shadcn layout:** `useForm` + `Controller` + `FieldGroup` + `Field` (see "shadcn/ui field components" section below)
+| Scenario | Pattern |
+|----------|---------|
+| 1-2 simple fields, Server Action available | `useActionState` (see "useActionState" below) |
+| 3+ fields, simple layout | `useForm` + `register` |
+| 3+ fields, shadcn layout | `useForm` + `Controller` + `FieldGroup` + `Field` |
+| Submit button needing pending state | `useFormStatus` (child of `<form>`) |
+| Toggle / like / delete with instant feedback | `useOptimistic` |
+| Complex form with many fields and validation | `useForm` + `zodResolver` |
+
+## Validation flow
+
+```
+Client (Zod)  ──>  Submit  ──>  Server (Zod + DB constraints)
+     │                                │
+     ├─ invalid? → inline errors      ├─ invalid? → field errors + toast
+     └─ valid? → disable button       └─ valid? → success callback
+```
 
 ## Schema = single source of truth
 
-Define the Zod schema once. TypeScript type derived from it — no separate interface.
+Define the Zod schema once in `schemas/`. Reuse in client form AND server action/RPC. TypeScript type derived from it — no separate interface.
 
 ```ts
-// schemas/profile.ts — shared between client form and server action
+// schemas/profile.ts — single source of truth
 import { z } from "zod";
 
 export const profileSchema = z.object({
@@ -25,7 +39,7 @@ export const profileSchema = z.object({
 export type ProfileFormData = z.infer<typeof profileSchema>;
 ```
 
-## Form component pattern
+## Pattern: react-hook-form + Zod (3+ fields)
 
 ```tsx
 "use client";
@@ -67,7 +81,107 @@ export function ProfileForm() {
 }
 ```
 
-## Reuse schema in Server Action
+## Pattern: useActionState (React 19, 1-2 fields with Server Action)
+
+Manages the full lifecycle of a Server Action call (pending, result, error). Replaces manual `isLoading` + `error` state. Reuse the same Zod schema for server-side parsing.
+
+```tsx
+"use client";
+import { useActionState } from "react";
+import { updateProfileAction } from "@/actions/profile";
+
+export function ProfileForm() {
+  const [state, formAction, isPending] = useActionState(
+    updateProfileAction,
+    { error: null, success: false }
+  );
+
+  return (
+    <form action={formAction}>
+      <input name="displayName" required />
+      {state.error && <p className="text-destructive text-sm">{state.error}</p>}
+      <Button type="submit" disabled={isPending}>
+        {isPending ? "Saving..." : "Save"}
+      </Button>
+    </form>
+  );
+}
+```
+
+```ts
+"use server";
+import { profileSchema } from "@/schemas/profile";
+
+export async function updateProfileAction(prevState: unknown, formData: FormData) {
+  const parsed = profileSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    return { error: parsed.error.flatten().fieldErrors, success: false };
+  }
+  // ... save to DB
+  return { error: null, success: true };
+}
+```
+
+Note: `useFormState` from `react-dom` is deprecated in React 19. Use `useActionState` from `react`.
+
+## Pattern: useFormStatus (submit button child of `<form>`)
+
+Reads the pending state of the nearest parent `<form>`. Must be in a **child** component, not the form component itself.
+
+```tsx
+"use client";
+import { useFormStatus } from "react-dom";
+
+function SubmitButton({ label }: { label: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" disabled={pending}>
+      {pending ? "Saving..." : label}
+    </Button>
+  );
+}
+
+function MyForm() {
+  return (
+    <form action={myServerAction}>
+      <input name="email" />
+      <SubmitButton label="Subscribe" />
+    </form>
+  );
+}
+```
+
+## Pattern: useOptimistic (instant UI before server confirms)
+
+Show the result immediately while the server processes. React rolls back automatically if the action fails.
+
+Only use when: operation is reversible, rollback is guaranteed on failure, optimistic update is simple (adding/removing an item).
+
+```tsx
+"use client";
+import { useOptimistic, useTransition } from "react";
+import { toggleLikeAction } from "@/actions/posts";
+
+export function LikeButton({ postId, initialLiked }: { postId: string; initialLiked: boolean }) {
+  const [optimisticLiked, setOptimisticLiked] = useOptimistic(initialLiked);
+  const [, startTransition] = useTransition();
+
+  return (
+    <button
+      onClick={() => {
+        startTransition(async () => {
+          setOptimisticLiked(!optimisticLiked);
+          await toggleLikeAction(postId);
+        });
+      }}
+    >
+      {optimisticLiked ? "Liked" : "Like"}
+    </button>
+  );
+}
+```
+
+## Reuse schema in classic Server Action
 
 ```ts
 "use server";
@@ -117,12 +231,33 @@ const mutation = useMutation({
 });
 ```
 
-| Error type                      | Display                           |
-| ------------------------------- | --------------------------------- |
-| Field validation (email format) | Inline below the field            |
-| Server rejection (email taken)  | Inline below field + toast        |
-| General form error (network)    | Toast notification                |
-| Multiple errors                 | Inline each field + summary count |
+| Error type                          | Display                                  |
+| ----------------------------------- | ---------------------------------------- |
+| Field validation (format, length)   | Inline below the field                   |
+| Server rejection (email taken)      | Inline below field + toast               |
+| General form error (network)        | Toast only                               |
+| Auth error (session expired)        | Toast + redirect                         |
+| Multiple errors                     | Inline each field + summary count        |
+
+## Submit button states
+
+```
+Default  ─>  Submitting (disabled + "Saving...")  ─>  Error (re-enable)
+                                                   ─>  Success (close/reset)
+```
+
+Equivalent disabled state across patterns:
+
+```tsx
+// react-hook-form
+<Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Save"}</Button>
+
+// useActionState
+<Button type="submit" disabled={isPending}>{isPending ? "Saving..." : "Save"}</Button>
+
+// useMutation (React Query)
+<Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? "Saving..." : "Save"}</Button>
+```
 
 ## Password confirmation
 
@@ -141,9 +276,17 @@ export const signupSchema = z
 
 ## Multi-step forms
 
+Validate current step fields before advancing. Never let the user skip to step 3 with invalid step 1.
+
 ```tsx
 const [step, setStep] = useState(1);
 const form = useForm<FullFormData>({ resolver: zodResolver(fullSchema), mode: "onTouched" });
+
+const stepFields: Record<number, (keyof FullFormData)[]> = {
+  1: ["name", "email"],
+  2: ["address", "city"],
+  3: ["cardNumber"],
+};
 
 const handleNext = async () => {
   const isValid = await form.trigger(stepFields[step]);
@@ -153,6 +296,8 @@ const handleNext = async () => {
 
 ## Async field validation
 
+For checks that need a server round-trip (e.g., "is this email taken?"):
+
 ```tsx
 const emailField = form.watch("email");
 const { data: emailExists } = useQuery({
@@ -161,11 +306,15 @@ const { data: emailExists } = useQuery({
   enabled: !!emailField && emailField.includes("@"),
   staleTime: 30_000,
 });
+
+{emailExists && (
+  <p className="text-warning mt-1 text-sm">This email is already registered</p>
+)}
 ```
 
 ## shadcn/ui field components (preferred layout)
 
-When the project has shadcn/ui installed, use `FieldGroup` + `Field` instead of raw divs. This is enforced by the shadcn skill (`rules/forms.md`).
+When the project has shadcn/ui installed, use `FieldGroup` + `Field` instead of raw divs. Enforced by the shadcn skill (`rules/forms.md`).
 
 ```tsx
 import { Controller } from "react-hook-form";
@@ -198,9 +347,8 @@ Available form controls: Input, Textarea, Select, Combobox, NativeSelect, Checkb
 ## Dynamic array fields
 
 ```tsx
-const { fields, append, remove } = useFieldArray({ control: form.control, name: 'emails' })
+const { fields, append, remove } = useFieldArray({ control: form.control, name: "emails" });
 
-// Use field.id as React key (not index, not field value)
 {fields.map((field, index) => (
   <div key={field.id}>
     <Controller name={`emails.${index}.address`} control={form.control} render={...} />
@@ -209,45 +357,50 @@ const { fields, append, remove } = useFieldArray({ control: form.control, name: 
 ))}
 ```
 
+Use `field.id` as React key (not `index`, not the field value).
+
 ## Validation modes
 
-| Mode        | Trigger                    | When to use                                          |
-| ----------- | -------------------------- | ---------------------------------------------------- |
+| Mode        | Trigger                    | When to use                                            |
+| ----------- | -------------------------- | ------------------------------------------------------ |
 | `onTouched` | First blur, then on change | **Default for auth and user-facing forms (3+ fields)** |
-| `onSubmit`  | On form submit only        | Wizards, multi-step, simple 1-2 field forms          |
-| `onChange`  | Every keystroke            | Real-time validation (search, filters)               |
-| `onBlur`    | On focus loss              | Conservative validation (rarely needed)              |
+| `onSubmit`  | On form submit only        | Wizards, multi-step, simple 1-2 field forms            |
+| `onChange`  | Every keystroke            | Real-time validation (search, filters)                 |
+| `onBlur`    | On focus loss              | Conservative validation (rarely needed)                |
 
 ### Recommended defaults by form type
 
 | Form type                        | Mode        | Why                                                    |
 | -------------------------------- | ----------- | ------------------------------------------------------ |
 | Auth (login, sign-up, reset)     | `onTouched` | No errors while typing; feedback on blur               |
-| Settings/account forms           | `onTouched` | Same UX: validate on blur, then live after touched      |
-| Search/filter inputs             | `onChange`   | Real-time feedback expected                            |
+| Settings/account forms           | `onTouched` | Validate on blur, then live after touched              |
+| Search/filter inputs             | `onChange`  | Real-time feedback expected                            |
 | Multi-step wizards               | `onSubmit`  | Validate per step via `form.trigger()`                 |
 | Simple 1-2 field forms           | `onSubmit`  | Default RHF behavior is sufficient                     |
 
 ### Submit button disabled pattern
 
-| Pattern                              | When to use                                           |
-| ------------------------------------ | ----------------------------------------------------- |
-| `disabled={isSubmitting}`            | Standard default (most forms)                         |
-| `disabled={isSubmitting \|\| !isValid}` | Auth forms: prevents submit of obviously invalid form; compatible with `onTouched` (button starts disabled because empty fields fail Zod, enables progressively as fields are completed) |
+| Pattern                                 | When to use                                                                                                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `disabled={isSubmitting}`               | Standard default (most forms)                                                                                                                                                              |
+| `disabled={isSubmitting \|\| !isValid}` | Auth forms: prevents submit of obviously invalid form; compatible with `onTouched` (button starts disabled because empty fields fail Zod, enables progressively as fields are completed)   |
 
 ## Rules
 
-- **Schema in `schemas/`** — shared between client form and server action
-- **Never duplicate validation** — define once in Zod schema
-- **`aria-invalid` + `aria-describedby`** — accessible error display
+- **Schema in `schemas/`** — shared between client form and server action/RPC
+- **Never duplicate validation** — one Zod schema, two consumers (client + server)
+- **`aria-invalid` + `aria-describedby`** — accessible error display on every field with potential errors
 - **`shouldFocusError: true`** — auto-focus first invalid field
 - **Disable submit while pending** — prevent double submissions
 - **Trim strings** — `z.string().trim()` to prevent whitespace-only inputs
+- **Toast for server errors** — never show raw SDK errors to users
 - **Close on success** — invalidate queries + close sheet/modal
-- **Use `react-hook-form`** for 3+ fields, `useActionState` for simple 1-2 field forms
+- **Use `react-hook-form`** for 3+ fields, `useActionState` for simple 1-2 field forms with Server Actions
 - **Use `FieldGroup` + `Field`** for form layout (not raw divs with `space-y-*`)
 - **Use `gap-*`** for spacing (not `space-y-*` or `space-x-*`)
-- See also: `react-19-forms` for useActionState, useFormStatus, useOptimistic
+- **Validate step before advancing** in multi-step forms
+- **Async validation with staleTime** — avoid re-checking on every keystroke
+- See also: `form-handler-guard` for handler-level `isLoading` guard (Enter-key bypass)
 - See also: `mutation-validation` for the 80/20 validation principle
 - See also: `modal-sheet-drawer-patterns` for forms inside Sheets
 - See also: `accessibility-baseline` for general form a11y

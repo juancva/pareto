@@ -113,7 +113,7 @@ Use tiered injection with mandatory domain sweep:
   - When **any code is written/modified, new features are added, or business rules change**, also always inject:
     - The relevant documentation structure standard (if it exists in the index)
 
-- **Core (4-8):** Standards directly required by the task's domain. Always inject without asking. Examples: working on forms → `frontend/forms-zod-rhf` + `frontend/form-submission-patterns`; working on DB → `database/naming-data-model` + `database/migration-safety`; working on edge functions → `supabase/edge-function-design` + `supabase/edge-function-organization`; working on APIs/RPCs/error handling → `global/error-taxonomy` + `supabase/response-envelope`; building features or writing async/error-handling code → `global/observability-developer-workflow` + `global/feature-development-workflow`.
+- **Core (4-8):** Standards directly required by the task's domain. Always inject without asking. Examples: working on forms → `frontend/form-patterns` + `frontend/form-handler-guard`; working on DB → `database/naming-data-model` + `database/migration-safety`; working on edge functions → `supabase/edge-function-design` + `supabase/edge-function-organization`; working on APIs/RPCs/error handling → `global/error-taxonomy` + `supabase/response-envelope`; building features or writing async/error-handling code → `global/observability-developer-workflow` + `global/feature-development-workflow`.
 
 - **Relevant (3-10):** Standards that apply to the broader context (adjacent patterns, quality, testing). Present grouped and let the user confirm ("yes to all" / "just 1, 3, 5" / "none").
 
