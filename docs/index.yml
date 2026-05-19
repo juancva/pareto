@@ -502,6 +502,11 @@ files:
     priority: critical
     status: active
     tech: [nextjs, supabase]
+  - path: qa/testing-strategy.md
+    context: "Cross-cutting testing strategy. P0/P1/P2 tier definitions, command-to-tier mapping, how to add a feature to the right gate, and known P0 gaps (BUG-003/004/005, DEBT-016). Feature overviews link here instead of duplicating tier definitions."
+    priority: high
+    status: active
+    tech: [domain, nextjs, supabase]
   - path: architecture/technical-inventory/triggers.md
     context: "DRY Guard -- check before creating any new database trigger. 12 active triggers across audit, profile creation, and field protection."
     priority: critical
