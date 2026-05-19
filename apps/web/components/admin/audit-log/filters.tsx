@@ -15,28 +15,8 @@ import {
 } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
+import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
 import { cn } from "@pareto/utils";
-
-/* ------------------------------------------------------------------ */
-/*  Known filter options — derived from AUDIT_ACTIONS / ENTITY_TYPES   */
-/* ------------------------------------------------------------------ */
-
-const ACTION_OPTIONS = [
-  { value: AUDIT_ACTIONS.PROFILE_UPDATED, label: "Profile Updated" },
-  { value: AUDIT_ACTIONS.PROFILE_CREATED, label: "Profile Created" },
-  { value: AUDIT_ACTIONS.USER_SIGNUP, label: "User Signup" },
-  { value: AUDIT_ACTIONS.USER_DEACTIVATED, label: "User Deactivated" },
-  { value: AUDIT_ACTIONS.USER_REACTIVATED, label: "User Reactivated" },
-  { value: AUDIT_ACTIONS.ROLE_CHANGED, label: "Role Changed" },
-  { value: AUDIT_ACTIONS.SETTING_UPDATED, label: "Setting Updated" },
-];
-
-const ENTITY_TYPE_OPTIONS = [
-  { value: ENTITY_TYPES.USER, label: "User" },
-  { value: ENTITY_TYPES.SETTING, label: "Setting" },
-  { value: ENTITY_TYPES.ORGANIZATION, label: "Organization" },
-];
 
 /* ------------------------------------------------------------------ */
 /*  Props                                                              */
@@ -95,7 +75,7 @@ export function AuditLogFilters({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All actions</SelectItem>
-              {ACTION_OPTIONS.map((opt) => (
+              {AUDIT_ACTION_OPTIONS.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
                   {opt.label}
                 </SelectItem>

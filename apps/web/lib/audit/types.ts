@@ -67,3 +67,20 @@ export const AUTH_EVENT_ACTIONS = [
 ] as const;
 
 export type AuthEventAction = (typeof AUTH_EVENT_ACTIONS)[number];
+
+/** Filter dropdown options for the admin audit log table. */
+export const AUDIT_ACTION_OPTIONS = [
+  { value: AUDIT_ACTIONS.PROFILE_UPDATED, label: "Profile Updated" },
+  { value: AUDIT_ACTIONS.PROFILE_CREATED, label: "Profile Created" },
+  { value: AUDIT_ACTIONS.USER_SIGNUP, label: "User Signup" },
+  { value: AUDIT_ACTIONS.USER_DEACTIVATED, label: "User Deactivated" },
+  { value: AUDIT_ACTIONS.USER_REACTIVATED, label: "User Reactivated" },
+  { value: AUDIT_ACTIONS.ROLE_CHANGED, label: "Role Changed" },
+  { value: AUDIT_ACTIONS.SETTING_UPDATED, label: "Setting Updated" },
+] as const;
+
+export const ENTITY_TYPE_OPTIONS = [
+  { value: ENTITY_TYPES.USER, label: "User" },
+  { value: ENTITY_TYPES.SETTING, label: "Setting" },
+  { value: ENTITY_TYPES.ORGANIZATION, label: "Organization" },
+] as const;

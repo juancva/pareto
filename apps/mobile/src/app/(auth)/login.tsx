@@ -42,6 +42,9 @@ export default function LoginScreen() {
     if (result.ok) {
       router.replace("/(app)");
     } else if (!result.cancelled) {
+      // OAuth errors come pre-sanitized from signInWithOAuth (OAuthResult.error
+      // is already a user-friendly string). The password path below uses
+      // handleAuthError because signInWithPassword returns AuthError objects.
       setFormError(result.error);
     }
   };

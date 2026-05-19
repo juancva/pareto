@@ -45,13 +45,15 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 /** User-friendly messages for common Supabase Auth error codes. */
-const AUTH_ERROR_MESSAGES: Record<string, string> = {
+export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials: "Invalid email or password.",
   email_not_confirmed: "Please confirm your email before logging in.",
   user_not_found: "Invalid email or password.",
   email_exists: "An account with this email already exists.",
+  user_already_exists: "An account with this email already exists.",
   weak_password: "Password is too weak. Use at least 6 characters.",
   over_request_rate_limit: "Too many attempts. Please wait a moment and try again.",
+  over_email_send_rate_limit: "Too many emails sent. Please try again in a few minutes.",
   same_password: "New password must be different from your current password.",
   otp_expired: "The link has expired. Please request a new one.",
   session_not_found: "Your session has expired. Please request a new reset link.",
