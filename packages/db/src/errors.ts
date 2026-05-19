@@ -45,7 +45,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 /** User-friendly messages for common Supabase Auth error codes. */
-const AUTH_ERROR_MESSAGES: Record<string, string> = {
+export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials: "Invalid email or password.",
   email_not_confirmed: "Please confirm your email before logging in.",
   user_not_found: "Invalid email or password.",
