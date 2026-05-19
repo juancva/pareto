@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added
+- Integration test: real multi-user RLS smoke at `apps/web/tests/integration/rls/multi-user-rls.integration.test.ts`. Creates two users via `auth.signUp` against local Supabase and asserts cross-user isolation on `profiles`, `notifications`, `audit_logs`, `legal_pages` (5 cases). Gated by `SUPABASE_INTEGRATION=1` so default `pnpm test` skips. Runbook: `docs/qa/2026-05-19-rls-real-smoke.md`. Closes BUG-004 (no end-to-end RLS coverage).
+- `apps/web` script `test:integration` (scoped to `tests/integration/`). `test`, `test:unit`, `test:unit:watch`, `test:unit:coverage` now scoped to `tests/unit/` so default runs do not pull in integration suites.
+
 ## [1.0.0] - YYYY-MM-DD
 
 Replace YYYY-MM-DD with your fork date and update entries to reflect your project.
