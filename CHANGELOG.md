@@ -61,6 +61,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 - `/api/auth/logout` uses `AUDIT_ACTIONS.LOGOUT` and `ENTITY_TYPES.AUTH` (previously hardcoded strings).
 
 ### Security
+- Hardened `protect_profile_fields()` trigger function search_path from `'pg_temp', 'pg_catalog', 'public'` to `''` + fully qualified refs (`pg_catalog.current_setting`, `pg_catalog.string_to_array`). Defense-in-depth per standard `supabase/security-definer-trigger-bypass`. Migration `20260519195650_harden_protect_profile_fields_searchpath.sql`. Resolves PKO-279.
 - Closed 2 P0 grant holes in `create_notification` and `log_analytics_event` (anon/authenticated had GRANT ALL with no role gate; any visitor could inject phishing notifications or poison analytics). Added `assert_internal_role(p_allow_direct => true)` gate + REVOKE from PUBLIC/anon/authenticated + explicit GRANT TO service_role. Now in baseline: `20260519015130`.
 - Restored 2 missing SELECT policies on `realtime.messages` for private broadcasts: `"Admin realtime topics"` (4 admin channels, `is_admin()` gate) and `"Profile topic owner only"` (per-user profile channel, `auth.uid()` gate). Now in baseline: `20260519015130`.
 
