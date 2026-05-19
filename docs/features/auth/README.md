@@ -13,6 +13,43 @@ STATUS: implemented (partial coverage)
 
 Hub doc for the auth surface of this template. Every flow below has its own deep doc; this file is the entry index. Use it to pick where to dig.
 
+## User stories
+
+- As a **new visitor**, I want to sign up with email + password, so I can create an account quickly without OAuth setup on my end.
+- As a **new visitor**, I want to sign up with a single OAuth click (Google, GitHub, or Apple), so I can authenticate without creating a new password.
+- As a **returning user**, I want a passwordless magic link, so I can log in without remembering my password.
+- As a **user who forgot my password**, I want a reset link delivered to my inbox and a guided update screen, so I can recover access in under a minute.
+- As an **admin**, I want role-based redirect after login (admin -> `/admin/users`, regular -> default route), so I land in the right surface without a manual jump.
+- As a **fork maintainer**, I want auth providers gated by env vars and OAuth buttons that auto-hide when unconfigured, so the template runs out of the box even without OAuth credentials.
+
+## Journey map: password sign-up (happy path)
+
+```
++--------------+    +---------------+    +-----------------+    +------------------+
+|  /sign-up    | -> | sign-up-form  | -> | supabase.auth   | -> | confirm email    |
+|  (route)     |    | (RHF + Zod)   |    | .signUp()       |    | sent (screen)    |
++--------------+    +---------------+    +-----------------+    +------------------+
+                                                                         |
+                                                                         v
+                                                               +-------------------+
+                                                               |  user clicks      |
+                                                               |  email link       |
+                                                               +-------------------+
+                                                                         |
+                                                                         v
++------------------+    +------------------+    +---------------------+
+|  role-based      | <- |  get_my_profile  | <- |  /auth/confirm      |
+|  redirect        |    |  RPC             |    |  (verify token)     |
++------------------+    +------------------+    +---------------------+
+        |
+        +--> admin       -> /admin/users
+        +--> regular     -> DEFAULT_AUTHENTICATED_ROUTE
+```
+
+Failure branches: email already registered -> inline form error; token expired -> `/error` route with retry CTA; RPC failure on role lookup -> fall back to default route (login still succeeds).
+
+Mobile equivalent: same confirm-and-redirect flow via Expo PKCE; OAuth uses `expo-web-browser` + deep link back to the app. See [`agent-os/standards/frontend/mobile-auth-flow.md`](../../../agent-os/standards/frontend/mobile-auth-flow.md) and the mobile coverage note in the Tests section below.
+
 ## Status at a glance
 
 | Flow | Status | Where it lives | Deep doc |
@@ -61,10 +98,10 @@ Account-scoped flows (profile, email change, password change, sessions list, dan
 
 ## Tests
 
-- Unit + integration tests for password schemas, redirect-by-role, callback route, server actions, and form guards live in `apps/web/__tests__/unit/auth/` (~10 test files).
-- Mobile auth screens (login, sign-up, forgot-password, OAuth PKCE) have RNTL coverage in `apps/mobile/__tests__/`.
-- Gap: OAuth callback flow has no end-to-end test (covered in [`../../qa/`](../../qa/) gap list).
-- Strategy: see [`../../qa/`](../../qa/) and the `pnpm test:critical` gate documented in the root `CLAUDE.md`.
+- Unit + integration tests live in `apps/web/tests/unit/auth/` (password schemas, redirect-by-role, callback route, server actions, form guards).
+- Mobile auth screens (login, sign-up, forgot-password, OAuth PKCE) have RNTL coverage under `apps/mobile/`.
+- Gap: OAuth callback has no end-to-end test. Pre-deploy gate: `pnpm test:critical`.
+- Tier definitions, commands, and gap list: [`../../qa/testing-strategy.md`](../../qa/testing-strategy.md).
 
 ## Related ADRs
 
@@ -74,8 +111,8 @@ Account-scoped flows (profile, email change, password change, sessions list, dan
 
 ## When to use which deep doc
 
+- Sign-up, login, or password reset forms -> [`password-auth.md`](./password-auth.md)
 - Adding a new OAuth provider -> [`oauth/`](./oauth/)
 - Debugging a magic link redirect -> [`magic-link/`](./magic-link/)
 - Implementing MFA in a fork -> [`mfa/`](./mfa/) (scaffold + plan, not shipped)
 - Touching `proxy.ts` or session refresh -> [`session/proxy-pattern.md`](./session/proxy-pattern.md) and [`session/refresh-strategy.md`](./session/refresh-strategy.md)
-- Anything about the password forms or the hash-adoption fallback -> [`password-auth.md`](./password-auth.md)
