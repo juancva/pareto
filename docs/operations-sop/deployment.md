@@ -50,4 +50,5 @@ Set the same variables as local development in **Project Settings > Environment 
 
 ## Related Standards
 
-- See `agent-os/standards/global/deployment-basics.md`
+- Branch strategy: see [CLAUDE.md](../../CLAUDE.md) `## Development Workflow` section
+- Squash-to-main script: [scripts/squash-to-main.sh](../../scripts/squash-to-main.sh)

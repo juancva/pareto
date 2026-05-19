@@ -4,7 +4,7 @@ TITLE: shadcn Skills as User-Level Auto-Invocable Context Injection
 AI_CONTEXT: Load when evaluating shadcn skill setup, component code generation quality, or design system tooling decisions
 DEPENDENCIES:
   - decisions/0035-third-party-ui-registries.md
-  - decisions/0036-stay-radix-defer-base-ui.md
+  - decisions/archive/0036-stay-radix-defer-base-ui.md
   - decisions/0037-shadcn-create-preset-migration.md
 ---
 

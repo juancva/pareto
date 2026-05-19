@@ -3,7 +3,7 @@ ID: ADR-0028
 TITLE: Simplify role system, inline org_role on profiles
 AI_CONTEXT: Load when discussing roles, permissions, org_role, app_role, or authorization architecture. Supersedes ADR-0013.
 DEPENDENCIES:
-  - 0013-two-tier-role-system.md
+  - archive/0013-two-tier-role-system.md
   - 0003-multi-tenant-in-phase-one.md
 ---
 

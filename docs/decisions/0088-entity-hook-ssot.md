@@ -1,7 +1,17 @@
-# ADR-0088: Entity-Hook SSoT Pattern
+---
+ID: ADR-0088
+TITLE: Entity-Hook SSoT pattern (one canonical hook per domain entity)
+AI_CONTEXT: Load when creating or modifying client-side reads of domain entities (Profile, AppRole, Organization, AuditLog), when reviewing why packages/hooks/src exists, or when components are tempted to call supabase.from() directly. Defines the SSoT contract: hooks own DTO mapping, URL derivation, realtime subscription, and cache-bust.
+TECH: [supabase, nextjs, react-query, realtime]
+DEPENDENCIES:
+  - ../../agent-os/standards/global/entity-hook-ssot.md
+  - ../../agent-os/standards/supabase/realtime-by-default.md
+---
 
-**Status:** Accepted  
-**Date:** 2026-05-13  
+# 0088. Entity-Hook SSoT Pattern
+
+**Date:** 2026-05-13
+**Status:** accepted
 **Deciders:** Juan Camilo Vásquez
 
 ## Context

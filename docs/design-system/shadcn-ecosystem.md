@@ -185,7 +185,7 @@ Third-party skills package (`mattbx/shadcn-skills`) referenced in CLI v4 release
 
 ## Primitive Libraries: Radix vs Base UI (Evaluated March 2026)
 
-> **Decision: Pareto uses Radix.** See [ADR-0036](../decisions/0036-stay-radix-defer-base-ui.md) for the formal decision and re-evaluation criteria.
+> **Decision: Pareto uses Radix today, intent to migrate to Base UI.** Current: [ADR-0076](../decisions/0076-intent-migrate-base-ui.md) (intent + gates). Historical: [ADR-0036](../decisions/archive/0036-stay-radix-defer-base-ui.md) (archived, original defer decision).
 
 shadcn/ui supports two primitive libraries since January 2026. You choose one at project creation (`shadcn init --base radix` or `--base base`). They are NOT interchangeable mid-project.
 

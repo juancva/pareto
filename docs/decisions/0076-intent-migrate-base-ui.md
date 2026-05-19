@@ -1,16 +1,19 @@
 ---
+ID: ADR-0076
 TITLE: Intent to migrate Pareto to Base UI
-STATUS: accepted
-DATE: 2026-04-13
+AI_CONTEXT: Load when adding new UI primitives, evaluating shadcn/ui registry choices, or running the Base UI migration gates (Supabase UI, AI Elements #383, buttonVariants #9428, cmdk/vaul). Also load when reviewing component installs or design-system standards updates.
+TECH: [shadcn, base-ui, radix, nextjs]
+DEPENDENCIES:
+  - ./0026-ui-first-decision.md
+  - ./0036-pure-shadcn-radix-stack.md
 DECISION_TYPE: technology-choice
 SUPERSEDES: ADR-0036
 ---
 
-# ADR-0076: Intent to Migrate Pareto to Base UI
+# 0076. Intent to Migrate Pareto to Base UI
 
-## Status
-
-Accepted (2026-04-13). Supersedes ADR-0036.
+**Date:** 2026-04-13
+**Status:** accepted (supersedes ADR-0036)
 
 ## Context
 

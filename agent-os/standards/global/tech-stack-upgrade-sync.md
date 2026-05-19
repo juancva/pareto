@@ -61,4 +61,4 @@ Minor patch bumps (e.g., 16.2.0 to 16.2.1) with no changelog entries can skip th
 - Gotchas must include "How to apply" so future sessions know when the gotcha is relevant
 - Features must be categorized by agent, not listed generically
 - Update MEMORY.md Stack section immediately (stale versions cause wrong suggestions)
-- See also: `global/package-management` (evaluation before adopting), `global/logging-observability` (if upgrade affects observability)
+- See also: `global/logging-observability` (if upgrade affects observability)

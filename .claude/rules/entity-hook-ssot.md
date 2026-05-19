@@ -2,6 +2,8 @@
 paths:
   - "apps/web/**"
   - "apps/mobile/**"
+standards:
+  - global/entity-hook-ssot
 ---
 
 # Entity-Hook SSoT (Edit-Time Enforcement)

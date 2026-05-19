@@ -26,6 +26,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 - `admin-audit-log-table.tsx` reduced from 552 to 314 lines (god-component split into shell + `AuditLogFilters` + `AuditLogDetailSheet`).
 - `admin-settings-tabs.tsx` reduced from 372 to 66 lines (god-component split into shell + three dedicated tab components).
 
+#### Standards curation 2026-05-19
+- Consolidate forms cluster into single SSoT: `agent-os/standards/frontend/form-patterns.md` (407 lines) now absorbs `form-submission-patterns.md` and `react-19-forms.md`. Covers react-hook-form (3+ fields), useActionState (1-2 fields, React 19), useFormStatus, useOptimistic, Zod shared schema, client+server validation flow, error display, submit states, multi-step, async validation, shadcn FieldGroup/Field, validation modes. Net -146 lines, zero info loss.
+- Normalize ADR-0076 and ADR-0088 frontmatter to canonical pattern (ID + TITLE + AI_CONTEXT + TECH + DEPENDENCIES). ADR-0088 previously had no YAML frontmatter at all.
+- Archive 2 superseded ADRs to `docs/decisions/archive/`: ADR-0013 (two-tier-role-system, superseded by ADR-0028) and ADR-0036 (stay-radix-defer-base-ui, superseded by ADR-0076). 8 cross-references updated to archive/ path; `archive/README.md` added as policy + supersession trail.
+- CLAUDE.md adds "Critical Standards by Role" + "ADRs Hot by Domain" tables for discoverability (28 critical standards + 27 hot ADRs as fast lookup vs `index.yml` deep discovery).
+- Add `standards:` frontmatter field to 4 Pareto rules (`backend-layer-selection`, `cross-platform-parity`, `entity-hook-ssot`, `proxy-public-files`) and 3 global rules (in `~/.claude/`) for declarative SSoT pointers.
+- `mobile-builder` agent gets `standards-for-agent` skill (was the only of the top 5 builders missing it).
+
+### Removed
+
+#### Standards curation 2026-05-19
+- 7 orphan standards (Tier A high-certainty + Tier B borderline, user-approved) covered by skills or CLAUDE.md: `global/build-process`, `global/deployment-basics`, `global/spec-driven-development`, `global/ai-assisted-testing`, `global/ai-code-review-checklist`, `global/e2e-playwright-patterns` (0 Playwright usage in Pareto stack), `global/package-management`. Net -706 lines. All gates documented (G2 Obsoleto, G3 Cubierto).
+- Standards inventory: 194 -> 185 (-9 = 2 forms + 7 orphans).
+
 ### Removed
 - `apps/web/lib/validation/string-validation.ts` (`trimmedString`, `nonWhitespaceString`): 0 callers found. Cross-platform equivalents should live in `packages/validators/src/` if needed.
 - `apps/mobile/src/lib/storage/resolve-avatar-url.ts`: was a no-op. `useProfile` already composes the avatar URL via `getPublicStorageUrl` in the hook mapper.
