@@ -1,6 +1,6 @@
 ---
 description: Entity-Hook SSoT (Edit-Time Enforcement)
-globs: "{apps/web/**,apps/mobile/**}"
+globs: "{apps/web/**,apps/mobile/**,global/entity-hook-ssot}"
 alwaysApply: false
 ---
 

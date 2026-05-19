@@ -1,6 +1,9 @@
 ---
 description: "Backend layer hierarchy (RPC > Edge Function > Route Handler > Server Action). NEVER put webhooks in apps/web/app/api/ if mobile exists."
 paths: ["apps/**", "supabase/**"]
+standards:
+  - global/backend-layer-selection
+  - supabase/rpc-first
 ---
 
 # Backend Layer Selection

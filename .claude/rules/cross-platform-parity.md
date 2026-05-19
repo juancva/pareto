@@ -1,3 +1,14 @@
+---
+description: "Web-First Parity Flow: shared layer (hooks, validators, utils, types) lives in packages/; UI per surface. Flags new code in apps/{web,mobile}/ that should be in packages/."
+paths:
+  - "apps/web/**"
+  - "apps/mobile/**"
+  - "packages/**"
+standards:
+  - global/cross-platform-development
+  - global/entity-hook-ssot
+---
+
 # Cross-Platform Parity (Edit-Time Enforcement)
 
 **Policy:** Mobile features that already exist (or have equivalents) on web MUST consume the shared layer in `packages/` instead of re-implementing in `apps/mobile/`. Same applies in reverse for web.
