@@ -4,8 +4,8 @@
  *
  * SSoT consistency for notification flag keys. Each flag must appear in 4 places:
  *   1. apps/web/lib/actions/notification-flags.ts NOTIFICATION_FLAG_KEYS (TS whitelist)
- *   2. supabase/migrations/.../*.sql v_allowed_keys array (RPC whitelist)
- *   3. supabase/migrations/.../*.sql INSERT INTO app_settings (...) seed
+ *   2. supabase/migrations/*.sql (all files, glob) — v_allowed_keys array (RPC whitelist)
+ *   3. supabase/migrations/*.sql (all files, glob) — INSERT INTO app_settings (...) seed
  *   4. supabase/functions/send-email/index.ts TEMPLATE_FLAG_MAP (gated templates)
  *
  * Drift detection: a fork that adds a flag in one place but forgets the others
@@ -15,23 +15,27 @@
  * persists in the admin UI but no email template is gated by it (fork roadmap).
  * The test reports this as informational, not a failure.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 
 import { NOTIFICATION_FLAG_KEYS } from "@/lib/notifications/flag-keys";
 
 const REPO_ROOT = join(__dirname, "..", "..", "..", "..", "..");
-const MIGRATION_PATH = join(REPO_ROOT, "supabase/migrations/20260519015130_squashed_baseline.sql");
+const MIGRATIONS_DIR = join(REPO_ROOT, "supabase/migrations");
 const EDGE_FN_PATH = join(REPO_ROOT, "supabase/functions/send-email/index.ts");
 
-function readFile(path: string): string {
-  return readFileSync(path, "utf8");
+function readAllMigrations(): string {
+  return readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith(".sql"))
+    .sort()
+    .map((f) => readFileSync(join(MIGRATIONS_DIR, f), "utf8"))
+    .join("\n");
 }
 
 describe("notification flag SSoT consistency", () => {
   it("RPC whitelist matches NOTIFICATION_FLAG_KEYS", () => {
-    const sql = readFile(MIGRATION_PATH);
+    const sql = readAllMigrations();
     // v_allowed_keys text[] := ARRAY['key1', 'key2', ...]
     const match = sql.match(/v_allowed_keys text\[\] := ARRAY\[([^\]]+)\]/);
     expect(match, "v_allowed_keys ARRAY not found in migration").toBeTruthy();
@@ -40,7 +44,7 @@ describe("notification flag SSoT consistency", () => {
   });
 
   it("each flag has a seeded INSERT row", () => {
-    const sql = readFile(MIGRATION_PATH);
+    const sql = readAllMigrations();
     for (const key of NOTIFICATION_FLAG_KEYS) {
       expect(
         sql,
@@ -50,7 +54,7 @@ describe("notification flag SSoT consistency", () => {
   });
 
   it("TEMPLATE_FLAG_MAP only references known flag keys", () => {
-    const tsSrc = readFile(EDGE_FN_PATH);
+    const tsSrc = readFileSync(EDGE_FN_PATH, "utf8");
     const match = tsSrc.match(/const TEMPLATE_FLAG_MAP: Record<string, string> = \{([^}]+)\}/);
     expect(match, "TEMPLATE_FLAG_MAP not found in edge function").toBeTruthy();
     // Extract values: e.g. "welcome": "email_welcome_enabled"
@@ -65,7 +69,7 @@ describe("notification flag SSoT consistency", () => {
   });
 
   it("flags without an email template are listed (informational)", () => {
-    const tsSrc = readFile(EDGE_FN_PATH);
+    const tsSrc = readFileSync(EDGE_FN_PATH, "utf8");
     const match = tsSrc.match(/const TEMPLATE_FLAG_MAP: Record<string, string> = \{([^}]+)\}/);
     const valueMatches = match![1].matchAll(/:\s*"([^"]+)"/g);
     const gatedFlags = new Set(Array.from(valueMatches, (m) => m[1]));
