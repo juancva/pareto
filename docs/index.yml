@@ -105,10 +105,10 @@ files:
     priority: medium
     status: active
     tech: [supabase]
-  - path: decisions/0013-two-tier-role-system.md
-    context: "SUPERSEDED by ADR-0028. Load ADR-0028 instead for current role architecture."
+  - path: decisions/archive/0013-two-tier-role-system.md
+    context: "ARCHIVED (superseded by ADR-0028). Load ADR-0028 instead for current role architecture. Read only for historical context."
     priority: low
-    status: superseded
+    status: archived
     tech: [supabase]
   - path: decisions/0014-system-logging-service-role-only.md
     context: "Load when modifying log_event(), system_logs RLS, or adding new log producers. ADR 0014: log_event restricted to service_role."
@@ -300,10 +300,10 @@ files:
     priority: medium
     status: active
     tech: [frontend]
-  - path: decisions/0036-stay-radix-defer-base-ui.md
-    context: "Load for historical context on the original Radix-vs-Base UI decision. Superseded by ADR-0076 (intent to migrate to Base UI). ADR 0036: Stay on Radix, defer Base UI migration."
+  - path: decisions/archive/0036-stay-radix-defer-base-ui.md
+    context: "ARCHIVED (superseded by ADR-0076 intent to migrate to Base UI). Load only for historical context on the original Radix-vs-Base UI decision."
     priority: low
-    status: active
+    status: archived
     tech: [frontend]
   - path: decisions/0037-shadcn-create-preset-migration.md
     context: "Load when working on the design system migration from legacy new-york/HSL to the create/presets/OKLCH format. ADR 0037: Migrate shadcn/ui to Create/Presets System (OKLCH)."

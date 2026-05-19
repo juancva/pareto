@@ -62,6 +62,6 @@ If any gate is unresolved, stay on Radix and document the decision.
 ## Reference
 
 - ADR: `docs/decisions/0076-intent-migrate-base-ui.md`
-- ADR (superseded): `docs/decisions/0036-stay-radix-defer-base-ui.md`
+- ADR (superseded): `docs/decisions/archive/0036-stay-radix-defer-base-ui.md`
 - shadcn/ui changelog: January 2026 Base UI support
 - basecn.dev: migration guide Radix → Base UI
