@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+<<<<<<< HEAD
 ### Removed
 - `apps/mobile/src/app/(auth)/error.tsx`: unused error boundary placeholder with no callers (PKO-278, YAGNI).
 
@@ -61,6 +62,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ### Fixed
 - Test path for `notification-flag-consistency` updated to point to re-squashed baseline migration (`20260519015130`).
+
+#### Cleanup wave 2026-05-19
+- `pnpm test:critical` deploy gate now covers `packages/validators` (validate-password + password-schemas, P0), `packages/hooks` (use-realtime-channel + use-profile + use-realtime-profile, P0/P1 auth), and `packages/utils` (sanitize, P0 security). A regression in these critical paths will now fail the deploy gate. Resolves DEBT-016.
 
 ## [1.0.0] - YYYY-MM-DD
 
