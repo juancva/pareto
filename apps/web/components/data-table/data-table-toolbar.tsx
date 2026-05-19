@@ -19,6 +19,7 @@ interface DataTableToolbarProps<TData> {
   /** When provided, delegates filtering to the server instead of using TanStack client-side filter. */
   onGlobalFilterChange?: (value: string) => void;
   enableGlobalFilter?: boolean;
+  /** Set to false to hide the column visibility toggle. Toolbar-internal; not wired through DataTable props. */
   enableColumnVisibility?: boolean;
 }
 

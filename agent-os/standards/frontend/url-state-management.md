@@ -132,6 +132,10 @@ Reference: `naming-conventions` standard for the full naming rules.
 
 Reference: `redirect-security` standard for redirect URL validation patterns.
 
+## nuqs vs useSearchParams
+
+Use `nuqs` (`useQueryState`, `useQueryStates`) for **stateful filters and pagination** — params that persist across navigation and should be bookmarkable. Use Next.js `useSearchParams()` for **read-once ephemeral params** (auth callbacks, redirect targets, one-time tokens) where you read the value once on mount and never write back.
+
 ## Rules
 
 - Use URL search params for any state the user should be able to share or bookmark

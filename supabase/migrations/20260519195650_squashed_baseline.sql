@@ -3761,6 +3761,9 @@ CREATE POLICY "integration_logs_select_admin" ON "public"."integration_logs" FOR
 
 
 
+-- FORCE ROW LEVEL SECURITY intentionally omitted: all admin writes go through
+-- upsert_legal_page() (SECURITY DEFINER), which bypasses RLS at the function level.
+-- Public reads are gated by the select policy below. No direct table writes by users.
 ALTER TABLE "public"."legal_pages" ENABLE ROW LEVEL SECURITY;
 
 
@@ -3827,6 +3830,10 @@ CREATE POLICY "system_logs_select_admin" ON "public"."system_logs" FOR SELECT TO
 
 
 
+-- FORCE ROW LEVEL SECURITY intentionally omitted: the write path is exclusively
+-- touch_user_activity() (SECURITY DEFINER), which must bypass user_activity RLS
+-- to record activity for any user without needing matching row policies.
+-- See COMMENT ON FUNCTION touch_user_activity() for the authoritative explanation.
 ALTER TABLE "public"."user_activity" ENABLE ROW LEVEL SECURITY;
 
 

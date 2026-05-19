@@ -76,6 +76,10 @@ interface RealtimeRegistration {
   signedOut: boolean;
 }
 
+// One channel per QueryClient instance. Multiple QueryClient providers (e.g., separate apps
+// sharing this package) each maintain their own subscription; deduplication is scoped to
+// the provider boundary, not the process. This is intentional: cross-provider sharing
+// would require a global singleton that breaks SSR and test isolation.
 const realtimeRegistry = new WeakMap<ReturnType<typeof useQueryClient>, RealtimeRegistration>();
 
 function useRealtimeNotifications(): void {
