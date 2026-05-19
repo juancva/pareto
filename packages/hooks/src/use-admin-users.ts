@@ -10,10 +10,6 @@ import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
 import { useRealtimeChannel } from "./use-realtime-channel";
 
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
-
 /** Raw shape from get_admin_users RPC (snake_case). */
 interface AdminUserRaw {
   id: string;
@@ -67,10 +63,6 @@ export interface AdminUsersParams {
   sortDir?: string | null;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Mapping                                                            */
-/* ------------------------------------------------------------------ */
-
 function toAdminUser(raw: AdminUserRaw, supabase: ParetoClient): AdminUser {
   return {
     id: raw.id,
@@ -89,10 +81,6 @@ function toAdminUser(raw: AdminUserRaw, supabase: ParetoClient): AdminUser {
     lastActiveAt: raw.last_active_at,
   };
 }
-
-/* ------------------------------------------------------------------ */
-/*  Hook                                                               */
-/* ------------------------------------------------------------------ */
 
 /** Fetches the admin users list with pagination, search, role, and status
  *  filters. Includes a Realtime subscription that invalidates on user_updated

@@ -8,10 +8,6 @@ import { notificationKeys } from "./query-keys/notifications";
 import { CACHE_TIERS } from "./query-config";
 import type { Json } from "@pareto/types";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 type NotificationType = "info" | "success" | "warning" | "error" | "system";
 
 interface Notification {
@@ -43,10 +39,6 @@ interface NotificationRow {
   created_at: string;
 }
 
-// ---------------------------------------------------------------------------
-// Mapper
-// ---------------------------------------------------------------------------
-
 const VALID_NOTIFICATION_TYPES = new Set<string>(["info", "success", "warning", "error", "system"]);
 
 function isValidNotificationType(type: string): type is NotificationType {
@@ -66,10 +58,6 @@ function toNotification(row: NotificationRow): Notification {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Realtime — module-scoped ref-counted subscription
-// ---------------------------------------------------------------------------
-//
 // Both useNotifications (panel) and useUnreadCount (bell) call this hook;
 // without ref-counting, each gets its own channel and cleanup ordering when
 // one unmounts before the other leaves a stale postgres_changes subscription
@@ -196,10 +184,6 @@ function useRealtimeNotifications(): void {
   }, [queryClient]);
 }
 
-// ---------------------------------------------------------------------------
-// Query hooks
-// ---------------------------------------------------------------------------
-
 const PAGE_SIZE = 20;
 
 function useNotifications(page = 1) {
@@ -253,10 +237,6 @@ function useUnreadCount() {
     },
   });
 }
-
-// ---------------------------------------------------------------------------
-// Mutation hooks
-// ---------------------------------------------------------------------------
 
 function useMarkRead() {
   const queryClient = useQueryClient();
