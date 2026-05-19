@@ -9,6 +9,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Fixed (cleanup wave 2026-05-19)
+- DEBT-014: mobile avatar upload now routes through `@pareto/storage` (`avatar.native.ts`) using `fetch + FormData` instead of a local copy of the same fetch pattern. `apps/mobile/src/lib/storage/avatar.native.ts` is now pure picker logic; upload, retry, timeout, and session management are owned by the shared package.
+
 ## [1.0.0] - YYYY-MM-DD
 
 Replace YYYY-MM-DD with your fork date and update entries to reflect your project.
