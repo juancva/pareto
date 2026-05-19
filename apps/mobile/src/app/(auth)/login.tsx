@@ -17,7 +17,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { friendlyAuthError } from "@/lib/auth/error-messages";
+import { handleAuthError } from "@pareto/db";
 import { signInWithOAuth, type OAuthProvider } from "@/lib/auth/oauth";
 import { reportError, trackEvent } from "@/lib/observability";
 
@@ -42,7 +42,7 @@ export default function LoginScreen() {
     if (result.ok) {
       router.replace("/(app)");
     } else if (!result.cancelled) {
-      setFormError(friendlyAuthError(result.error));
+      setFormError(result.error);
     }
   };
 
@@ -63,7 +63,7 @@ export default function LoginScreen() {
     try {
       const { error } = await supabase.auth.signInWithPassword(parsed.data);
       if (error) {
-        setFormError(friendlyAuthError(error.message));
+        setFormError(handleAuthError(error));
         reportError(error, { scope: "login" });
         return;
       }

@@ -19,7 +19,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { friendlyAuthError } from "@/lib/auth/error-messages";
+import { handleAuthError } from "@pareto/db";
 import { reportError, trackEvent } from "@/lib/observability";
 
 const supabase = createClient();
@@ -108,7 +108,7 @@ export default function UpdatePasswordScreen() {
     try {
       const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
       if (error) {
-        setFormError(friendlyAuthError(error.message));
+        setFormError(handleAuthError(error));
         reportError(error, { scope: "update-password" });
         return;
       }
