@@ -9,6 +9,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Changed (standards curation 2026-05-19)
+- Consolidate forms cluster into single SSoT: `agent-os/standards/frontend/form-patterns.md` (407 lines) now absorbs `form-submission-patterns.md` and `react-19-forms.md`. Covers react-hook-form (3+ fields), useActionState (1-2 fields, React 19), useFormStatus, useOptimistic, Zod shared schema, client+server validation flow, error display, submit states, multi-step, async validation, shadcn FieldGroup/Field, validation modes. Net -146 lines, zero info loss.
+- Normalize ADR-0076 and ADR-0088 frontmatter to canonical pattern (ID + TITLE + AI_CONTEXT + TECH + DEPENDENCIES). ADR-0088 previously had no YAML frontmatter at all.
+- Archive 2 superseded ADRs to `docs/decisions/archive/`: ADR-0013 (two-tier-role-system, superseded by ADR-0028) and ADR-0036 (stay-radix-defer-base-ui, superseded by ADR-0076). 8 cross-references updated to archive/ path; `archive/README.md` added as policy + supersession trail.
+- CLAUDE.md adds "Critical Standards by Role" + "ADRs Hot by Domain" tables for discoverability (28 critical standards + 27 hot ADRs as fast lookup vs `index.yml` deep discovery).
+
+### Removed (standards curation 2026-05-19)
+- 7 orphan standards (Tier A high-certainty + Tier B borderline, user-approved) covered by skills or CLAUDE.md: `global/build-process`, `global/deployment-basics`, `global/spec-driven-development`, `global/ai-assisted-testing`, `global/ai-code-review-checklist`, `global/e2e-playwright-patterns` (0 Playwright usage in Pareto stack), `global/package-management`. Net -706 lines. All gates documented (G2 Obsoleto, G3 Cubierto).
+- Standards inventory: 194 -> 185 (-9 = 2 forms + 7 orphans).
+
 ### Removed
 - `stripe_webhook_events` table, `check_and_record_webhook_event()` RPC, and `supabase/functions/_examples/stripe-webhook/` scaffold. Template is auth-only per CLAUDE.md; Stripe lives in `roadmap-ideas.md` for future. Pattern docs preserved in `integrations/stripe-integration.md` and spec in project memory. ADR-0094.
 - `logAIUsage()` function, `AIUsagePayload` type, and its single callsite in `/api/ai/chat/route.ts`. The `log_ai_usage_event` RPC was never migrated to the database, causing silent failures on every AI prompt. ADR-0094.
