@@ -130,13 +130,18 @@ Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mo
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
-| `loginSchema` / `LoginInput` | `packages/validators/src/auth-schemas.ts` | Email + password login fields. Used by mobile `(auth)/login.tsx` via `safeParse`. |
-| `signUpSchema` / `SignUpInput` | `packages/validators/src/auth-schemas.ts` | Email + password + confirmPassword. Includes `.refine()` equality check. Used by mobile `(auth)/sign-up.tsx`. |
-| `forgotPasswordSchema` / `ForgotPasswordInput` | `packages/validators/src/auth-schemas.ts` | Email-only. Used by mobile `(auth)/forgot-password.tsx`. |
-| `updatePasswordSchema` / `UpdatePasswordInput` | `packages/validators/src/auth-schemas.ts` | Password + confirmPassword with refine equality check. Used by mobile `(auth)/update-password.tsx`. |
+| `adminEditUserSchema` / `AdminEditUserInput` | `packages/validators/src/admin-schemas.ts` | Zod schemas for admin user mutations (edit profile, role assignment). Fields: firstName/lastName 2–100 chars, email 1–254 chars, appRole enum (admin/standard). |
 | `passwordSchema` / `signUpPasswordSchema` / `updatePasswordSchema` | `packages/validators/src/password-schemas.ts` | Web auth form password fields. See web utilities section above. |
 
-**Note:** `auth-schemas.ts` is imported by mobile auth screens but is not yet present in `packages/validators/src/`. The schemas are referenced by mobile code (`loginSchema`, `signUpSchema`, etc.). This file needs to be created and re-exported from `packages/validators/src/index.ts`. [doc-critical: missing file]
+## Shared Types Package (`packages/types/src/`)
+
+Cross-platform TypeScript types shared between web and mobile. Consumed via `@pareto/types` workspace import.
+
+| Export | File | Description |
+| ------ | ---- | ----------- |
+| `AppRole`, `OrgRole`, `JwtClaims`, `UserProfile`, `AuthGuardResult`, `RequireRoleOptions`, `ConsentDocumentType`, `ThemePreference`, `isThemePreference()` | `packages/types/src/auth.ts` | TypeScript types for auth flows — AppRole, OrgRole, UserProfile, JwtClaims, ThemePreference |
+| `ProfileRef`, `ProfileSummary`, `ProfileDetail`, `OrgRef` | `packages/types/src/dto-tiers.ts` | DTO tier type definitions — ProfileRef/Summary/Detail and OrgRef contracts per response-shaping standard |
+| `LogLevel`, `SystemLogPayload`, `AuditEventPayload`, `AnalyticsEventPayload`, `IntegrationLogPayload` | `packages/types/src/logging.ts` | TypeScript types for logging events — SystemLogPayload, AuditEventPayload, AnalyticsEventPayload, IntegrationLogPayload |
 
 ## Admin Display Utilities
 
