@@ -1,9 +1,11 @@
 name: Mobile E2E (Maestro)
 
+# Runs on-demand only. Automatic scheduling is disabled because macos-latest runners
+# do not have Docker, which is required by `npx supabase start`. Re-enable the cron
+# schedule once Maestro Cloud or an Ubuntu runner with Docker is available.
+
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 6 * * *" # Nightly at 6am UTC
 
 concurrency:
   group: mobile-e2e-${{ github.ref }}
