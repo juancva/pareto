@@ -7,7 +7,7 @@ supersedes: []
 superseded-by: []
 ---
 
-# 0090: handleError uses an allowlist of user-facing messages
+# 0093: handleError uses an allowlist of user-facing messages
 
 ## Context
 
