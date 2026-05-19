@@ -592,11 +592,6 @@ files:
     priority: high
     status: active
     tech: [nextjs]
-  - path: ../agent-os/standards/global/spec-driven-development.md
-    context: "Load before implementing features -- defines the Spec -> Tests -> Implementation order, when specs are mandatory vs optional, and minimal spec template."
-    priority: high
-    status: active
-    tech: [domain]
   # ── Design System ──────────────────────────────────────────────────────────
   - path: design-system/README.md
     context: "Load when working on UI, components, theming, or design system decisions. Entry point for all design system docs."
