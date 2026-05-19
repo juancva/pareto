@@ -19,6 +19,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
 import { logger } from "../_shared/logger.ts";
+import { logSystemEvent } from "../_shared/system-log.ts";
 import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
 import { ALLOWED_ENTITY_TYPES } from "../_shared/storage-constants.ts";
@@ -30,22 +31,12 @@ const RATE_LIMIT_CONFIG = { maxRequests: 20, windowSeconds: 60 };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // service-only: do not setSession on this client. Shared across concurrent
-// requests in the same Deno isolate; only used for log_event RPC writes
-// to system_logs (no auth state attached).
+// requests in the same Deno isolate; used for logSystemEvent writes.
 const adminSupabase = createServiceClient();
 
 async function trackError(message: string, context: Record<string, unknown>) {
   logger.error(SOURCE, message, context);
-  try {
-    await adminSupabase.rpc("log_event", {
-      p_level: "error",
-      p_source: SOURCE,
-      p_message: message,
-      p_context: context,
-    });
-  } catch (err) {
-    logger.error(SOURCE, "log_event RPC failed", { err: String(err) });
-  }
+  await logSystemEvent(adminSupabase, "error", SOURCE, message, context);
 }
 
 Deno.serve(async (req: Request) => {
@@ -180,24 +171,14 @@ Deno.serve(async (req: Request) => {
     }
 
     // Audit log for first-time confirms (not idempotent re-confirms).
-    // Fire-and-forget: do not block the happy-path response on log RPC latency.
+    // Fire-and-forget system event for first-time confirms.
     if (!result.was_idempotent) {
-      adminSupabase
-        .rpc("log_event", {
-          p_level: "info",
-          p_source: SOURCE,
-          p_message: "file_confirmed",
-          p_context: {
-            user_id: user.id,
-            file_id: fileId,
-            entity_type: entityType,
-            entity_id: entityId,
-          },
-        })
-        .then(({ error }) => {
-          if (error) logger.warn(SOURCE, "audit log_event failed", { err: error.message });
-        })
-        .catch((err) => logger.warn(SOURCE, "audit log_event threw", { err: String(err) }));
+      void logSystemEvent(adminSupabase, "info", SOURCE, "file_confirmed", {
+        user_id: user.id,
+        file_id: fileId,
+        entity_type: entityType,
+        entity_id: entityId,
+      });
     }
 
     return envelopeOk({ confirmed: true as const }, { origin });
