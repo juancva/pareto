@@ -59,6 +59,15 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   flow_state_expired: "Your reset link has expired. Please request a new one.",
 };
 
+/** User-friendly messages for admin operation errors (Server Action results). */
+export const ADMIN_OPERATION_MESSAGES: Record<string, string> = {
+  admin_forbidden: "You don't have permission to change this user's email.",
+  admin_invalid_input: "Invalid email address.",
+  admin_cannot_modify_admin: "Cannot change another admin's email.",
+  admin_email_exists: "This email is already in use.",
+  admin_invalid_email: "Please enter a valid email address.",
+};
+
 export const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
 
 /**
@@ -72,6 +81,7 @@ const USER_FACING_MESSAGES: ReadonlySet<string> = new Set([
   FALLBACK_MESSAGE,
   ...Object.values(ERROR_MESSAGES),
   ...Object.values(AUTH_ERROR_MESSAGES),
+  ...Object.values(ADMIN_OPERATION_MESSAGES),
 ]);
 
 /** Maps a PostgREST error to a user-friendly Error, logging unexpected errors via observability. */

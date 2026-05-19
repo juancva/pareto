@@ -36,7 +36,7 @@ When a new entity is added, create `packages/hooks/src/use-{entity}.ts` followin
 
 The rule enforces the READ-path (queries that feed UI). It does NOT apply to:
 
-- **Mutation hooks** that have no mobile equivalent yet (e.g., `useAdminUpdateProfile` in `apps/web/lib/hooks/`) — moving them to `packages/hooks` adds overhead without value until mobile needs them
+- **Mutation hooks** that have no mobile equivalent yet (e.g., `useAdminUpdateProfile` in `apps/web/lib/hooks/`) — moving them to `packages/hooks` adds overhead without value until mobile needs them. The canonical pattern for web-only mutations is a file in `apps/web/lib/hooks/use-{entity}.ts` that re-exports the canonical READ hook from `@pareto/hooks` alongside the web-only mutation. This split (reads in packages, mutations in web) is intentional per ADR-0088.
 - **Fire-and-forget RPCs** that produce no UI state (heartbeat `touch_*`, analytics `track_*`, log `log_*`)
 - **Server Components (RSC)** — these can call `supabase.rpc(...)` directly because they don't use React Query; however, if they transform the raw response to a DTO shape, they MUST import the mapper from the canonical package (do not duplicate the mapping logic)
 - **Server Actions and auth guards** — cookie-bound server clients have no client equivalent; these are exempt
