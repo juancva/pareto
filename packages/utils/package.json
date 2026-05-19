@@ -7,7 +7,8 @@
   },
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:critical": "vitest run --reporter=verbose __tests__/sanitize.test.ts"
   },
   "devDependencies": {
     "vitest": "^4.1.0"

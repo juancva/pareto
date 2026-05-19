@@ -9,6 +9,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Changed
+- `pnpm test:critical` (deploy gate) now includes critical test suites from `packages/validators`, `packages/hooks`, `packages/utils`, and `packages/db` in addition to `apps/web` auth+security tests (DEBT-016).
+
 ## [1.0.0] - YYYY-MM-DD
 
 Replace YYYY-MM-DD with your fork date and update entries to reflect your project.
