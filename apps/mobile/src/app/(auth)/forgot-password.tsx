@@ -17,7 +17,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { handleAuthError } from "@pareto/db";
+import { handleAuthError } from "@pareto/db/errors";
 import { reportError, trackEvent } from "@/lib/observability";
 
 const supabase = createClient();
