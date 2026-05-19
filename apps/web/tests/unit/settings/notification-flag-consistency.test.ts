@@ -22,7 +22,7 @@ import { describe, it, expect } from "vitest";
 import { NOTIFICATION_FLAG_KEYS } from "@/lib/notifications/flag-keys";
 
 const REPO_ROOT = join(__dirname, "..", "..", "..", "..", "..");
-const MIGRATION_PATH = join(REPO_ROOT, "supabase/migrations/20260518185121_squashed_baseline.sql");
+const MIGRATION_PATH = join(REPO_ROOT, "supabase/migrations/20260519015130_squashed_baseline.sql");
 const EDGE_FN_PATH = join(REPO_ROOT, "supabase/functions/send-email/index.ts");
 
 function readFile(path: string): string {
