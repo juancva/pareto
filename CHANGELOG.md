@@ -13,6 +13,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 ### Fixed (cleanup wave 2026-05-19)
 - Admin settings tab bar on mobile now shows a right-side fade indicator when tab content overflows horizontally (BUG-002). Uses `useHorizontalOverflow` hook + `bg-gradient-to-l from-background` (semantic token, dark-mode safe).
 - `template-polish-discipline.md` Phase 0 verify-premise now includes "check PM tool (Linear/ClickUp/Jira) for already-closed ticket status". Closes the iter-3 failure mode where PKO-216 was Done in Linear but the roadmap row was stale (no code-visible signal).
+- Mobile image compression is no longer a stub (DEBT-013). `compress-image.native.ts` now uses `expo-image-manipulator` with resize + iterative compression loop (start at 0.8, decrement to 0.3, max 5 iterations) and matches the web sibling interface exactly. WEBP/PNG/JPEG support. Mobile uploads now respect `maxSizeMB` and `maxWidthOrHeight` from day one.
+- Mobile avatar upload now goes through `@pareto/storage` (DEBT-014). New `packages/storage/src/avatar.native.ts` provides the same `uploadAvatar(file, userId)` interface as the web adapter, using Hermes-safe `fetch + FormData` internally (supabase-js `.upload()` is broken on Hermes). Mobile gets the shared retry, timeout, and error handling. `apps/mobile/src/lib/storage/avatar.native.ts` simplified to picker-only logic; `accessToken` parameter removed (session resolved internally). ADR-0090 comment updated to document RN adapter parity.
 
 ### Removed
 - `apps/mobile/src/app/(auth)/error.tsx`: unused error boundary placeholder with no callers (PKO-278, YAGNI).

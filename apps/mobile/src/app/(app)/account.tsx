@@ -14,7 +14,7 @@ import { firstGlyph } from "@pareto/utils";
 import { useRouter } from "expo-router";
 import { LayoutDashboard, ScrollText, Settings, Shield } from "lucide-react-native";
 import { Image } from "expo-image";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -27,6 +27,7 @@ import { Text } from "@/components/ui/text";
 import { useAuth } from "@/lib/auth-context";
 import { reportError, trackEvent } from "@/lib/observability";
 import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
+import { resolveAvatarUrl } from "@/lib/storage/resolve-avatar-url";
 
 export default function AccountScreen() {
   const router = useRouter();
@@ -54,9 +55,10 @@ export default function AccountScreen() {
   // re-fetch from CDN even though the stable URL hasn't changed.
   const [avatarVersion, setAvatarVersion] = useState(0);
   const [avatarLoadError, setAvatarLoadError] = useState(false);
-  // useProfile already composes avatarUrl via getPublicStorageUrl(AVATARS, ..., updated_at),
-  // returning a full CDN URL with ?v= cache-bust. No client-side resolution needed.
-  const avatarUrl = profile?.avatarUrl ?? null;
+  const avatarUrl = useMemo(
+    () => resolveAvatarUrl(profile?.avatarUrl),
+    [profile?.avatarUrl],
+  );
   // Guard: don't overwrite in-progress edits when the profile query refetches.
   const isEditingRef = useRef(false);
   // Guard: avoid setState after unmount for async handlers.
@@ -119,15 +121,15 @@ export default function AccountScreen() {
 
   const handleAvatarUpload = useCallback(async () => {
     const userId = session?.user?.id;
-    const accessToken = session?.access_token;
-    if (!userId || !accessToken) {
+    if (!userId) {
       setFormError("You must be signed in to change your photo.");
       return;
     }
     setFormError(null);
     setAvatarPending(true);
     try {
-      const result = await pickAndUploadAvatar(userId, accessToken);
+      // accessToken no longer passed: @pareto/storage manages auth internally.
+      const result = await pickAndUploadAvatar(userId);
       if (!isMountedRef.current) return;
       if (!result.ok) {
         if (!result.cancelled) setFormError(result.error);
