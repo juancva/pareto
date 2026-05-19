@@ -17,7 +17,7 @@ Append-only record of meaningful state changes. Every entry captures who did wha
 
 ## Architecture
 
-- **Table:** `public.audit_logs` (created in baseline migration `20260518185121_squashed_baseline.sql`)
+- **Table:** `public.audit_logs` (created in baseline migration `20260519015130_squashed_baseline.sql`)
 - **RPC writer:** `log_audit_event(p_user_id, p_action, p_entity_type, p_entity_id, p_before_data, p_after_data, p_ip_address)` (SECURITY DEFINER, service_role only)
 - **App wrapper:** `logAudit()` in `apps/web/lib/logging/index.ts`
 - **Admin wrapper:** `logAdminAction()` in `apps/web/lib/admin/server-actions.ts` (adds admin context)
