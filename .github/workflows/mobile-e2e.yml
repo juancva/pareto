@@ -21,11 +21,11 @@ jobs:
       MAESTRO_APP_ID: com.pareto.mobile
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
@@ -66,7 +66,7 @@ jobs:
 
       - name: Upload Maestro artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: maestro-artifacts
           path: ~/.maestro/tests/

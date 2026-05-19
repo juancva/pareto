@@ -28,7 +28,11 @@ jobs:
   production:
     name: EAS Production Build + Submit
     runs-on: ubuntu-latest
-    # environment: production  # configure in repo settings for manual approval gate
+    # To gate store submission behind manual approval, uncomment the next line AND
+    # create a "production" environment in GitHub repo Settings > Environments
+    # (add required reviewers + move EXPO_APPLE_* secrets there). Without the
+    # environment created, uncommenting will fail the workflow.
+    # environment: production
 
     steps:
       - name: Check EXPO_TOKEN
@@ -44,13 +48,13 @@ jobs:
           fi
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
