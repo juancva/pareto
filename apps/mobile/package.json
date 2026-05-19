@@ -22,6 +22,7 @@
     "@pareto/config": "workspace:*",
     "@pareto/db": "workspace:*",
     "@pareto/hooks": "workspace:*",
+    "@pareto/storage": "workspace:*",
     "@pareto/types": "workspace:*",
     "@pareto/utils": "workspace:*",
     "@pareto/validators": "workspace:*",
