@@ -5,16 +5,19 @@ import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
 import { reportError } from "@/lib/observability";
 import { adminKeys } from "@pareto/hooks";
-import { logAdminAction, sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
+import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 
 // Re-export query hook and types so existing web imports keep working.
 export { useAdminUsers, type AdminUser, type AdminUsersParams } from "@pareto/hooks";
-import type { AdminUsersResponse } from "@pareto/hooks";
 
 /* ------------------------------------------------------------------ */
 /*  Web-only mutations (call Server Actions — cannot move to packages) */
 /* ------------------------------------------------------------------ */
+
+// Audit emission for these 3 mutations is server-side (inside the RPC,
+// atomic with the UPDATE) so the audit row cannot be lost if the tab closes
+// between the response and React Query's onSuccess. Migration:
+// 20260519172423_audit_emit_server_side_admin_mutations.sql.
 
 function useUpdateUserRole() {
   const queryClient = useQueryClient();
@@ -29,21 +32,8 @@ function useUpdateUserRole() {
       if (error) throw toAppError(error);
       return data as { id: string; app_role: string };
     },
-    onSuccess: (_data, variables) => {
-      const allCached = queryClient.getQueriesData<AdminUsersResponse>({
-        queryKey: adminKeys.users(),
-      });
-      const prev = allCached
-        .flatMap(([, d]) => d?.users ?? [])
-        .find((u) => u.id === variables.userId);
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.users() });
-      void logAdminAction({
-        action: AUDIT_ACTIONS.ROLE_CHANGED,
-        entityType: ENTITY_TYPES.USER,
-        entityId: variables.userId,
-        beforeData: prev ? { app_role: prev.appRole } : undefined,
-        afterData: { app_role: variables.newRole },
-      });
     },
     onError: (err) => reportError(err),
   });
@@ -63,16 +53,8 @@ function useDeactivateUser() {
       if (error) throw toAppError(error);
       return data as unknown as AdminMutationStatus;
     },
-    onSuccess: (data, userId) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.users() });
-      // Skip audit on no-op (stale UI click on an already-deactivated user).
-      if (data?.status === "ok") {
-        void logAdminAction({
-          action: AUDIT_ACTIONS.USER_DEACTIVATED,
-          entityType: ENTITY_TYPES.USER,
-          entityId: userId,
-        });
-      }
     },
     onError: (err) => reportError(err),
   });
@@ -90,15 +72,8 @@ function useReactivateUser() {
       if (error) throw toAppError(error);
       return data as unknown as AdminMutationStatus;
     },
-    onSuccess: (data, userId) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.users() });
-      if (data?.status === "ok") {
-        void logAdminAction({
-          action: AUDIT_ACTIONS.USER_REACTIVATED,
-          entityType: ENTITY_TYPES.USER,
-          entityId: userId,
-        });
-      }
     },
     onError: (err) => reportError(err),
   });
