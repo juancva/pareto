@@ -10,10 +10,6 @@ import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
 import { useRealtimeChannel } from "./use-realtime-channel";
 
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
-
 /** Raw shape from get_admin_audit_logs RPC (snake_case). */
 interface AuditLogEntryRaw {
   id: string;
@@ -67,10 +63,6 @@ export interface AuditLogParams {
   dateTo?: string | null;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Mapping                                                            */
-/* ------------------------------------------------------------------ */
-
 function toAuditLogEntry(raw: AuditLogEntryRaw, supabase: ParetoClient): AuditLogEntry {
   return {
     id: raw.id,
@@ -95,10 +87,6 @@ function toAuditLogEntry(raw: AuditLogEntryRaw, supabase: ParetoClient): AuditLo
     createdAt: raw.created_at,
   };
 }
-
-/* ------------------------------------------------------------------ */
-/*  Hook                                                               */
-/* ------------------------------------------------------------------ */
 
 export function useAdminAuditLogs(params: AuditLogParams) {
   useRealtimeChannel({
