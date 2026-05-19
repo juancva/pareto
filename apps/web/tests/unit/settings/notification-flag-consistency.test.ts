@@ -26,11 +26,15 @@ const MIGRATIONS_DIR = join(REPO_ROOT, "supabase/migrations");
 const EDGE_FN_PATH = join(REPO_ROOT, "supabase/functions/send-email/index.ts");
 
 function readAllMigrations(): string {
-  return readdirSync(MIGRATIONS_DIR)
+  const files = readdirSync(MIGRATIONS_DIR)
     .filter((f) => f.endsWith(".sql"))
-    .sort()
-    .map((f) => readFileSync(join(MIGRATIONS_DIR, f), "utf8"))
-    .join("\n");
+    .sort();
+  if (files.length === 0) {
+    throw new Error(
+      `No .sql files found in ${MIGRATIONS_DIR}. Check fork state or migrations folder.`,
+    );
+  }
+  return files.map((f) => readFileSync(join(MIGRATIONS_DIR, f), "utf8")).join("\n");
 }
 
 describe("notification flag SSoT consistency", () => {
