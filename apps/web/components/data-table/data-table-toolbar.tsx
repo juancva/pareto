@@ -1,11 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import { type Table } from "@tanstack/react-table";
 import { Settings2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -14,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SearchInput } from "@/components/data-table/search-input";
 
 interface DataTableToolbarProps<TData> {
   table: Table<TData>;
@@ -29,34 +28,11 @@ export function DataTableToolbar<TData>({
   enableGlobalFilter = true,
   enableColumnVisibility = true,
 }: DataTableToolbarProps<TData>) {
-  const [filterValue, setFilterValue] = useState("");
-
-  const debouncedFilter = useCallback(
-    (value: string) => {
-      if (onGlobalFilterChange) {
-        onGlobalFilterChange(value);
-      } else {
-        table.setGlobalFilter(value);
-      }
-    },
-    [onGlobalFilterChange, table],
-  );
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      debouncedFilter(filterValue);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [filterValue, debouncedFilter]);
-
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex min-w-0 items-center justify-between">
       {enableGlobalFilter && (
-        <Input
-          placeholder="Search..."
-          value={filterValue}
-          onChange={(e) => setFilterValue(e.target.value)}
-          className="max-w-sm"
+        <SearchInput
+          onChange={onGlobalFilterChange ?? ((v) => table.setGlobalFilter(v))}
           aria-label="Search table"
         />
       )}

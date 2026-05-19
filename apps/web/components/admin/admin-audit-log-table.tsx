@@ -5,6 +5,7 @@ import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
 import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/error-state";
 import {
   TableWithOverflowHint,
   TableBody,
@@ -188,19 +189,11 @@ export function AdminAuditLogTable() {
 
   if (isError) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 py-12">
-        <p className="text-muted-foreground text-sm">
-          Failed to load audit logs. Please try again.
-        </p>
-        <Button variant="outline" size="sm" onClick={() => refetch()}>
-          Retry
-        </Button>
-      </div>
+      <ErrorState
+        description="Failed to load audit logs. Please try again."
+        onRetry={() => refetch()}
+      />
     );
-  }
-
-  if (isLoading && !data) {
-    return <DataTableSkeleton columnCount={4} />;
   }
 
   return (
@@ -223,6 +216,9 @@ export function AdminAuditLogTable() {
         onClearFilters={handleClearFilters}
       />
 
+      {isLoading && !data ? (
+        <DataTableSkeleton columnCount={4} />
+      ) : (
       <div className="flex min-w-0 flex-col gap-4">
         {/* Table + Pagination */}
         <TableWithOverflowHint>
@@ -303,6 +299,7 @@ export function AdminAuditLogTable() {
           onPageSizeChange={handlePageSizeChange}
         />
       </div>
+      )}
 
       <AuditLogDetailSheet
         open={sheetOpen}

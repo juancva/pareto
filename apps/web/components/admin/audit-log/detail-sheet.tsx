@@ -45,7 +45,7 @@ interface AuditLogDetailSheetProps {
 export function AuditLogDetailSheet({ open, onOpenChange, entry }: AuditLogDetailSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="!w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent side="right" className="overflow-y-auto sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>Audit log entry</SheetTitle>
           <SheetDescription>Full details for this audit entry.</SheetDescription>
