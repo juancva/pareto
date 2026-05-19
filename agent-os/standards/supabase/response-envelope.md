@@ -57,6 +57,16 @@ RATE_001  — Rate limit exceeded
 - RPC functions: return the data directly (Supabase wraps it), throw for errors
 - See also: `response-shaping` for what goes inside the `data` field (DTO tiers)
 
+## Write RPCs return raw entity (no envelope)
+
+The envelope `{ data, total, ... }` applies to **list reads only**. Write RPCs (`create_*`, `update_*`, `delete_*`, `deactivate_*`, `*_change_*`) return the mutated row **directly**, not wrapped. Rationale:
+
+- Mutations have no pagination metadata to envelope; the caller already knows the operation succeeded if no error is thrown
+- Wrapping a single row in `{ data: row }` is noise: the consumer must unwrap it before use
+- Errors are signalled by `RAISE EXCEPTION` (Postgres) which becomes a Postgrest error response with status code; the envelope is read-side only
+
+If a write needs to return multiple values (e.g., `{ new_role, audit_log_id }`), return a JSON object with those fields at the top level. Do not add an artificial `data` wrapper.
+
 ## Paginated list RPC (boilerplate contract, **snake_case**, **flat**)
 
 Postgres functions that `RETURNS json` use **snake_case** keys. List metadata lives at the **root next to `data`**, same idea as [Stripe list objects](https://docs.stripe.com/api/pagination) (`data` + `has_more` flat), extended with offset fields when the UI uses page numbers.

@@ -19,7 +19,16 @@ export function setErrorReporter(fn?: ErrorReporter): void {
   });
 }
 
-/** Report an unexpected error. Routed through the active reporter (console by default). */
+/**
+ * Report an unexpected error from the DB layer. Routed through the active
+ * reporter (console by default; can be swapped via `setErrorReporter`).
+ *
+ * Note: not the same symbol as the app-level `reportError` from
+ * `lib/observability` in apps/web or apps/mobile. The app-level one is a
+ * higher-level observability sink (PostHog/Sentry/etc.) that the platform
+ * wires INTO this reporter at startup via `setErrorReporter`. This function
+ * is the package-internal hook; the observability symbol is the app entry point.
+ */
 export function reportError(error: unknown, context?: Record<string, unknown>): void {
   // Observability is best-effort: a throwing reporter (Sentry not yet flushed,
   // PostHog buffer full, etc.) must NOT replace the real error message that
