@@ -57,7 +57,7 @@ Targets: 14 tables in `public.*` plus storage policies. Method: read all 25 migr
 | `organizations` | id = my_org_id | created_by, updated_by, deleted_by | id (PK) | OK |
 | `profiles` | id, organization_id | id, organization_id, +4 actor FKs | (organization_id), (organization_id, org_role), email UNIQUE, GIN x3 unaccent | OK |
 | `push_tokens` | user_id | user_id | user_id, token, (user_id, token) UNIQUE | OK |
-| `stripe_webhook_events` | (none, REVOKE) | (none) | stripe_event_id UNIQUE, (event_type, processed_at DESC) | OK |
+| ~~`stripe_webhook_events`~~ | (removed) | | | Removed 2026-05-18, ADR-0094 |
 | `system_logs` | is_admin | (none) | created_at, level | OK |
 | `user_activity` | is_admin | user_id PK | PK only (HOT design) | OK |
 | `user_consents` | user_id | user_id, created_by | user_id, (user_id, document_type, created_at DESC) | OK |

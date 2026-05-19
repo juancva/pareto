@@ -27,6 +27,10 @@ export const AUDIT_ACTIONS = {
   USER_REACTIVATED: "user.reactivated",
   USER_DELETED: "user.deleted",
   ROLE_CHANGED: "user.role_changed",
+  // *_LEGACY: dotted-form variants kept for historical audit_logs rows.
+  // New code should use the bare snake_case auth event keys (PASSWORD_CHANGED,
+  // EMAIL_CHANGE_REQUESTED) above. These are retained so queries by action
+  // string continue to match pre-2026-05-18 rows produced by the prior schema.
   USER_PASSWORD_CHANGED_LEGACY: "user.password_changed",
   USER_EMAIL_CHANGE_REQUESTED_LEGACY: "user.email_change_requested",
   USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN: "user.password_reset_email_sent_by_admin",

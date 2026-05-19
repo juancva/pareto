@@ -19,7 +19,10 @@ const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"])
 const consentVersionSchema = z.string().min(1).max(50);
 
 /** Zod runtime gate built from the AUDIT_ACTIONS enum (single source of truth). */
-const authEventTypeSchema = z.enum(AUTH_EVENT_ACTIONS as unknown as [string, ...string[]]);
+const authEventTypeSchema = z.enum([...AUTH_EVENT_ACTIONS] as [
+  AuthEventAction,
+  ...AuthEventAction[],
+]);
 
 const ANALYTICS_EVENTS: ReadonlySet<AuthEventAction> = new Set<AuthEventAction>([
   AUDIT_ACTIONS.LOGIN,
@@ -41,7 +44,7 @@ export async function logAuthEvent(type: unknown): Promise<void> {
     void logError("logAuthEvent", "invalid_input", { received: typeof type });
     return;
   }
-  const eventType = parsed.data as AuthEventAction;
+  const eventType = parsed.data;
 
   try {
     const supabase = await createClient();

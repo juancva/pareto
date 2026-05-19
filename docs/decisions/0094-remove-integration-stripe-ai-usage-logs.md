@@ -58,4 +58,4 @@ La primera exploración del codebase reportó "cero callers de `logIntegration`"
 
 ## Reversibility
 
-Reversible. Specs completos (DDL de tabla, RPC `check_and_record_webhook_event`, índices, RLS, grants, tipo TypeScript, callsites intended) del scaffold de Stripe preservados en project memory del autor (`~/.claude/projects/-Users-juancamilovasquezardila-code-pareto/memory/removed-features-knowledge.md`). Reinstalación: ver el archivo de specs y seguir el proceso "Cómo reinstalar uno".
+Reversible. Specs completos (DDL de tabla, RPC `check_and_record_webhook_event`, índices, RLS, grants, tipo TypeScript, callsites intended) del scaffold de Stripe preservados en project memory del autor (fuera del repo). Reinstalación: aplicar los snippets siguiendo el proceso "Cómo reinstalar uno" del archivo de specs.
