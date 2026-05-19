@@ -7,7 +7,8 @@
   },
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:critical": "vitest run __tests__/validate-password.test.ts __tests__/password-schemas.test.ts"
   },
   "dependencies": {
     "zod": "^4.3.6",
