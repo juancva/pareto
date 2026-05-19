@@ -9,7 +9,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added
+- `AuditLogFilters` component (`components/admin/audit-log/filters.tsx`): standalone filter bar for the audit log table extracted from the god-component split.
+- `AuditLogDetailSheet` component (`components/admin/audit-log/detail-sheet.tsx`): right-side Sheet with before/after diff, extracted from the god-component split.
+- `GeneralTab`, `NotificationsTab`, `LegalTab` components under `components/admin/settings-tabs/`: three focused settings tab components extracted from the admin-settings-tabs god-component.
+- `AUDIT_ACTION_OPTIONS` and `ENTITY_TYPE_OPTIONS` exported constants in `lib/audit/types.ts`: `{label, value}` arrays built from the existing enums; used by audit log filter dropdowns.
+- `AUTH_ERROR_MESSAGES` exported from `packages/db/src/errors.ts` (was internal). Two new auth error codes added: `user_already_exists` and `over_email_send_rate_limit`.
+- 2 new unit test cases in `apps/web/tests/unit/errors/supabase-errors.test.ts` covering the two new auth error codes.
+
+### Changed
+- `use-horizontal-overflow` hook moved from `packages/hooks/src/` to `apps/web/hooks/` — the hook uses DOM APIs (`ResizeObserver`, `scrollWidth`) and is not cross-platform. Mobile cannot use it; keeping it in the universal package was misleading. Corresponding test moved from `packages/hooks/__tests__/` to `apps/web/tests/unit/hooks/`.
+- `apps/mobile/src/lib/utils.ts` converted to a re-export shim from `@pareto/utils` (cross-platform parity: eliminates mobile-local duplicate).
+- Mobile auth screens (login, sign-up, forgot-password, update-password) migrated from local `friendlyAuthError` to canonical `handleAuthError` from `@pareto/db/errors`. Single error-handling path for both platforms.
+- `apps/mobile/src/lib/auth/oauth.ts`: OAuth init error now sanitized via `handleAuthError` instead of raw error propagation.
+- `apps/mobile/src/app/(auth)/sign-up.tsx`: silent-duplicate guard now uses canonical SSoT error code (`user_already_exists`).
+- `admin-audit-log-table.tsx` reduced from 552 to 314 lines (god-component split into shell + `AuditLogFilters` + `AuditLogDetailSheet`).
+- `admin-settings-tabs.tsx` reduced from 372 to 66 lines (god-component split into shell + three dedicated tab components).
+
 ### Removed
+- `apps/web/lib/validation/string-validation.ts` (`trimmedString`, `nonWhitespaceString`): 0 callers found. Cross-platform equivalents should live in `packages/validators/src/` if needed.
+- `apps/mobile/src/lib/storage/resolve-avatar-url.ts`: was a no-op. `useProfile` already composes the avatar URL via `getPublicStorageUrl` in the hook mapper.
+- `apps/mobile/src/lib/auth/error-messages.ts` (`friendlyAuthError`): replaced by canonical `handleAuthError` from `@pareto/db/errors` across all mobile auth screens.
 - `stripe_webhook_events` table, `check_and_record_webhook_event()` RPC, and `supabase/functions/_examples/stripe-webhook/` scaffold. Template is auth-only per CLAUDE.md; Stripe lives in `roadmap-ideas.md` for future. Pattern docs preserved in `integrations/stripe-integration.md` and spec in project memory. ADR-0094.
 - `logAIUsage()` function, `AIUsagePayload` type, and its single callsite in `/api/ai/chat/route.ts`. The `log_ai_usage_event` RPC was never migrated to the database, causing silent failures on every AI prompt. ADR-0094.
 

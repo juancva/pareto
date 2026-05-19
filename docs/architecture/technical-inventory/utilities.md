@@ -34,8 +34,8 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 | ------ | ---- | ----------- |
 | `getPublicStorageUrl(bucket, path)` | `packages/db/src/storage.ts` | Composes a permanent public URL for a Supabase Storage object using only the project URL and bucket/path. No async call, no client instance required. Platform-agnostic (web + mobile). Exported as `@pareto/db/storage`. Use in hook mappers to compose avatar and asset URLs at the data layer. Replaces signed-URL generation for public buckets. ADR-0087. |
 | `toAppError(error)` | `packages/db/src/errors.ts` | Maps a `PostgrestError` to a user-friendly `Error` via the `ERROR_MESSAGES` lookup (covers PG codes `23505`, `23503`, `42501`, `42883`, `22023`, `28000`, `P0002`, `PGRST116`, `PGRST301`). Falls back to `FALLBACK_MESSAGE` and logs the original via `reportError` for unmapped codes. Exported as `@pareto/db/errors`. |
-| `toAuthError(error)` | `packages/db/src/errors.ts` | Maps a Supabase `AuthError` to a user-friendly `Error` via the `AUTH_ERROR_MESSAGES` lookup (covers `invalid_credentials`, `email_not_confirmed`, `user_not_found`, `email_exists`, `weak_password`, `over_request_rate_limit`, `same_password`, `otp_expired`, `session_not_found`, `flow_state_*`). |
-| `handleAuthError(err)` | `packages/db/src/errors.ts` | Catch-block helper for auth flows. Returns `toAuthError(err).message` if `isAuthError(err)`; otherwise reports and returns `FALLBACK_MESSAGE`. Used by `useAuthForm`, `EmailChangeForm`, `PasswordForm`. |
+| `toAuthError(error)` | `packages/db/src/errors.ts` | Maps a Supabase `AuthError` to a user-friendly `Error` via the `AUTH_ERROR_MESSAGES` lookup (covers `invalid_credentials`, `email_not_confirmed`, `user_not_found`, `email_exists`, `weak_password`, `over_request_rate_limit`, `same_password`, `otp_expired`, `session_not_found`, `flow_state_*`, `user_already_exists`, `over_email_send_rate_limit`). **`AUTH_ERROR_MESSAGES` is now exported** (was internal) — consumers can reference the map directly. |
+| `handleAuthError(err)` | `packages/db/src/errors.ts` | Catch-block helper for auth flows. Returns `toAuthError(err).message` if `isAuthError(err)`; otherwise reports and returns `FALLBACK_MESSAGE`. Used by all four mobile auth screens (login, sign-up, forgot-password, update-password) and web auth forms. |
 | `handleError(err)` | `packages/db/src/errors.ts` | Unified catch-block helper for forms that hit both auth and PostgREST surfaces (e.g., `ProfileForm`). Routes `AuthError` to `toAuthError`; for plain `Error`, returns `err.message` ONLY if it appears in `USER_FACING_MESSAGES` (allowlist derived from `ERROR_MESSAGES` + `AUTH_ERROR_MESSAGES` + `FALLBACK_MESSAGE`); unmapped messages are replaced with `FALLBACK_MESSAGE` and reported. Defense-in-depth against info-disclosure regressions in future hooks. ADR-0093. |
 | `FALLBACK_MESSAGE` | `packages/db/src/errors.ts` | Canonical user-facing string for unexpected errors. `"Something went wrong. Please try again."` Exported so call sites can reference it explicitly. |
 
@@ -117,12 +117,7 @@ Central configuration toggles for fork customization. Import from here — never
 
 ## Validation Helpers (Zod)
 
-Reusable Zod schema helpers for common string validation patterns. Import into feature schemas rather than duplicating refinements.
-
-| Export                  | File                                  | Description                                                                                                                                            |
-| ----------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `trimmedString(min?)`   | `lib/validation/string-validation.ts` | Zod string that trims whitespace before validation. Accepts optional minimum length (default 1). Used for name fields that must not be all-whitespace. |
-| `nonWhitespaceString`   | `lib/validation/string-validation.ts` | Zod string refinement that rejects strings containing only whitespace. Companion to `trimmedString` for required field enforcement.                    |
+`lib/validation/string-validation.ts` was deleted (Phase 0 dead-weight cleanup, 2026-05-19): `trimmedString` and `nonWhitespaceString` had zero callers. If a future feature needs trimmed-string Zod helpers, define them inline in `packages/validators/src/` to keep them cross-platform.
 
 ## Shared Validators Package (`packages/validators/src/`)
 
@@ -144,6 +139,7 @@ Shared display helpers for admin portal tables. Centralized in one file to keep 
 
 | Function                          | File                 | Description                                                                                                         |
 | --------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `AUDIT_ACTION_OPTIONS` / `ENTITY_TYPE_OPTIONS` | `lib/audit/types.ts` | New exported constants (Phase 2, 2026-05-19): `AUDIT_ACTION_OPTIONS` = array of `{label, value}` pairs built from `AUDIT_ACTIONS` enum; `ENTITY_TYPE_OPTIONS` = same from `ENTITY_TYPES`. Used by the audit log filter dropdowns (replaces ad-hoc array construction at call sites). |
 | `getActionVariant(action)`        | `lib/admin/utils.ts` | Maps audit action to Badge variant. Always returns `secondary` (neutral-first strategy per ADR-0054).               |
 | `getRoleBadgeVariant(role)`       | `lib/admin/utils.ts` | Maps user role to Badge variant. `admin` returns `default` (highlighted); others return `secondary` (neutral).      |
 | `getStatusBadgeVariant(isActive)` | `lib/admin/utils.ts` | Maps active status to Badge variant. `true` returns `outline` (neutral); `false` returns `destructive` (exception). |
@@ -293,7 +289,8 @@ Mobile-only utilities. Platform: `[expo]`.
 | `reportError(error, context?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed observability shim. Calls `console.error`. Phase 6+ will swap for `posthog-react-native` without changing callers. |
 | `trackEvent(name, properties?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed event tracking shim. Calls `console.log`. |
 | `pickAndUploadAvatar(userId, accessToken)` | `apps/mobile/src/lib/storage/avatar.native.ts` | Prompts the user to pick an image via `expo-image-picker`, validates MIME type (JPEG/PNG/WebP) and 5 MB cap, then uploads to `avatars/{userId}/avatar.{ext}` via Supabase Storage REST API with `FormData {uri, name, type}` (Hermes-compatible — do NOT use `.upload()` or `blob()`). `upsert: true` with stable filename per extension prevents orphaned objects. Returns storage path (not full URL); caller bumps `avatarVersion` key to force image re-fetch without persisting a cache-buster query string. Handles 401 with session-expired message. Never throws — all paths return `AvatarPickResult`. |
-| `friendlyAuthError(error)` | `apps/mobile/src/lib/auth/error-messages.ts` | Maps Supabase auth error codes to user-readable strings. Mobile equivalent of web `toAuthError()`. |
+| ~~`resolveAvatarUrl(path)`~~ | ~~`apps/mobile/src/lib/storage/resolve-avatar-url.ts`~~ | **Deleted (Phase 0, 2026-05-19).** Was a no-op shim; `useProfile` already composes the avatar URL via `getPublicStorageUrl` (`@pareto/db/storage`) in the hook mapper. |
+| ~~`friendlyAuthError(error)`~~ | ~~`apps/mobile/src/lib/auth/error-messages.ts`~~ | **Deleted (Phase 1, 2026-05-19).** Replaced by the canonical `handleAuthError` from `@pareto/db/errors` — all four mobile auth screens now use the shared error handler instead of the mobile-only duplicate. |
 
 ## Related Standards
 
