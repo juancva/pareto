@@ -9,6 +9,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added
+- Unit tests for `/api/ai/chat` route handler (`tests/unit/api/ai-chat.test.ts`): 21 cases covering 503 missing API key, 401 unauthenticated, 429 IP and per-user rate limits, 400 invalid JSON and missing messages field, 413 oversized body and message count, 200 happy path, Bearer token forwarding, and mock isolation.
+
 ## [1.0.0] - YYYY-MM-DD
 
 Replace YYYY-MM-DD with your fork date and update entries to reflect your project.
