@@ -57,6 +57,8 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   session_not_found: "Your session has expired. Please request a new reset link.",
   flow_state_not_found: "Your reset link has expired. Please request a new one.",
   flow_state_expired: "Your reset link has expired. Please request a new one.",
+  user_already_exists: "An account with this email already exists.",
+  over_email_send_rate_limit: "Too many emails sent. Please try again in a few minutes.",
 };
 
 export const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
