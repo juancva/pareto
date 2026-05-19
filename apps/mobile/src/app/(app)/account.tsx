@@ -54,6 +54,8 @@ export default function AccountScreen() {
   // re-fetch from CDN even though the stable URL hasn't changed.
   const [avatarVersion, setAvatarVersion] = useState(0);
   const [avatarLoadError, setAvatarLoadError] = useState(false);
+  // useProfile already composes avatarUrl via getPublicStorageUrl(AVATARS, ..., updated_at),
+  // returning a full CDN URL with ?v= cache-bust. No client-side resolution needed.
   const avatarUrl = profile?.avatarUrl ?? null;
   // Guard: don't overwrite in-progress edits when the profile query refetches.
   const isEditingRef = useRef(false);
