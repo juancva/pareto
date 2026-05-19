@@ -32,12 +32,13 @@ jobs:
 
     steps:
       - name: Check EXPO_TOKEN
+        id: expo_token
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
-            echo "::error::EXPO_TOKEN not configured. Production builds require it."
-            exit 1
+            echo "::warning::EXPO_TOKEN not configured. Production builds will be skipped. Configure this secret in GitHub repo Settings > Secrets to publish to App Store and Google Play."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Checkout repository
@@ -56,6 +57,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Setup Expo and EAS CLI
+        if: steps.expo_token.outputs.skip != 'true'
         uses: expo/expo-github-action@v8
         with:
           eas-version: 16.0.0
@@ -65,10 +67,12 @@ jobs:
         run: pnpm turbo typecheck --filter=@pareto/mobile...
 
       - name: Build production (iOS + Android)
+        if: steps.expo_token.outputs.skip != 'true'
         run: eas build --platform all --profile production --non-interactive
         working-directory: apps/mobile
 
       - name: Submit to App Store + Google Play
+        if: steps.expo_token.outputs.skip != 'true'
         run: eas submit --platform all --non-interactive
         working-directory: apps/mobile
         env:
