@@ -1,10 +1,13 @@
 /**
  * Unit tests for lib/hooks/use-admin-users.ts
- * P1 — admin mutations call logAdminAction server action on success, which is the audit trail.
+ * P1 — admin mutations call their RPC on success. Audit emission is server-side
+ * (inside the RPC, atomic with the UPDATE) since the pattern audit 2026-05-19;
+ * this file no longer asserts on logAdminAction. Integration coverage lives in
+ * apps/web/tests/unit/admin/admin-rpcs.test.ts.
  *
  * useAdminUsers: calls get_admin_users RPC with filter params, maps snake_case to camelCase.
- * useUpdateUserRole: calls update_user_app_role RPC and fires logAdminAction with before/after data.
- * useDeactivateUser / useReactivateUser: call respective RPCs and fire logAdminAction.
+ * useUpdateUserRole: calls update_user_app_role RPC.
+ * useDeactivateUser / useReactivateUser: call respective RPCs.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -12,7 +15,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
-const { mockRpc, mockLogAdminAction, mockToAppError, mockReportError, mockChannel } = vi.hoisted(
+const { mockRpc, mockToAppError, mockReportError, mockChannel } = vi.hoisted(
   () => {
     const channelStub = {
       on: vi.fn().mockReturnThis(),
@@ -21,7 +24,6 @@ const { mockRpc, mockLogAdminAction, mockToAppError, mockReportError, mockChanne
     };
     return {
       mockRpc: vi.fn(),
-      mockLogAdminAction: vi.fn().mockResolvedValue(undefined),
       mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
       mockReportError: vi.fn(),
       mockChannel: vi.fn(() => channelStub),
@@ -49,8 +51,10 @@ vi.mock("@/lib/observability", () => ({
   reportError: mockReportError,
 }));
 
+// sendPasswordResetEmailAction is referenced by useResetUserPassword but that
+// hook is not exercised here. Stub it so the module import resolves.
 vi.mock("@/lib/admin/server-actions", () => ({
-  logAdminAction: mockLogAdminAction,
+  sendPasswordResetEmailAction: vi.fn().mockResolvedValue({ data: null, error: null }),
 }));
 
 import {
@@ -212,21 +216,10 @@ describe("useUpdateUserRole", () => {
     });
   });
 
-  it("fires logAdminAction on success with before/after role data", async () => {
-    mockRpc.mockResolvedValue({ data: { id: "user-111", app_role: "admin" }, error: null });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => useUpdateUserRole(), { wrapper: Wrapper });
-    result.current.mutate({ userId: "user-111", newRole: "admin" });
-
-    await waitFor(() => result.current.isSuccess);
-    expect(mockLogAdminAction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        entityId: "user-111",
-        afterData: { app_role: "admin" },
-      }),
-    );
-  });
+  // Server-side audit emit lives in the update_user_app_role RPC (migration
+  // 20260519172423). The hook no longer fires logAdminAction; the audit row
+  // is INSERTed atomically with the UPDATE. Integration coverage:
+  // apps/web/tests/unit/admin/admin-rpcs.test.ts.
 
   it("throws toAppError when RPC returns an error", async () => {
     const dbErr = { code: "42501", message: "denied", details: "", hint: "" };
@@ -271,23 +264,8 @@ describe("useDeactivateUser", () => {
     expect(mockRpc).toHaveBeenCalledWith("deactivate_user", { p_user_id: "user-444" });
   });
 
-  it("fires logAdminAction on success", async () => {
-    // RPC returns idempotent envelope (status: 'ok' | 'no_change') since
-    // 20260510222619. Audit fires only when status === 'ok'.
-    mockRpc.mockResolvedValue({
-      data: { status: "ok", user_id: "user-444" },
-      error: null,
-    });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => useDeactivateUser(), { wrapper: Wrapper });
-    result.current.mutate("user-444");
-
-    await waitFor(() => result.current.isSuccess);
-    expect(mockLogAdminAction).toHaveBeenCalledWith(
-      expect.objectContaining({ entityId: "user-444" }),
-    );
-  });
+  // Audit emit moved server-side; see header. The "ok"/"no_change" envelope is
+  // still produced by the RPC but the audit row decision is now also inside it.
 
   it("throws toAppError when RPC returns an error", async () => {
     const dbErr = { code: "42501", message: "denied", details: "", hint: "" };
@@ -318,21 +296,7 @@ describe("useReactivateUser", () => {
     expect(mockRpc).toHaveBeenCalledWith("reactivate_user", { p_user_id: "user-666" });
   });
 
-  it("fires logAdminAction on success", async () => {
-    mockRpc.mockResolvedValue({
-      data: { status: "ok", user_id: "user-666" },
-      error: null,
-    });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => useReactivateUser(), { wrapper: Wrapper });
-    result.current.mutate("user-666");
-
-    await waitFor(() => result.current.isSuccess);
-    expect(mockLogAdminAction).toHaveBeenCalledWith(
-      expect.objectContaining({ entityId: "user-666" }),
-    );
-  });
+  // Audit emit is server-side (see file header).
 
   it("throws toAppError when RPC returns an error", async () => {
     const dbErr = { code: "42501", message: "denied", details: "", hint: "" };
