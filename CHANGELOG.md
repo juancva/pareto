@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Security
+
+- Hardened `protect_profile_fields` trigger function: `search_path` from `'pg_temp', 'pg_catalog', 'public'` to `''` plus fully qualified `pg_catalog.*` refs (`current_setting`, `string_to_array`). Eliminates the `pg_temp`/`public` shadowing surface per `agent-os/standards/supabase/security-definer-trigger-bypass`. CREATE OR REPLACE preserved the BEFORE UPDATE trigger on `public.profiles` and its GRANTs; bypass GUC contract (`app.bypass_columns`) and service_role unconditional bypass verified intact via in-DB smoke tests. Resolves [PKO-279](https://linear.app/pko/issue/PKO-279).
+
 ## [1.0.0] - YYYY-MM-DD
 
 Replace YYYY-MM-DD with your fork date and update entries to reflect your project.
