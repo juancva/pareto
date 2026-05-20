@@ -57,6 +57,12 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   session_not_found: "Your session has expired. Please request a new reset link.",
   flow_state_not_found: "Your reset link has expired. Please request a new one.",
   flow_state_expired: "Your reset link has expired. Please request a new one.",
+  // SECURITY: `user_already_exists` is enumeration-sensitive. Pareto ships with
+  // email confirmations OFF, so Supabase returns success with identities=[] for
+  // already-registered emails (anti-enumeration signal); sign-up screens use
+  // this entry only on the explicit identities-empty path, not on AuthError.
+  // Forks that enable email confirmations MUST audit sign-up flows before
+  // surfacing this string from a catch-AuthError handler.
   user_already_exists: "An account with this email already exists.",
   over_email_send_rate_limit: "Too many emails sent. Please try again in a few minutes.",
 };
@@ -138,9 +144,10 @@ export function handleError(err: unknown): string {
   if (isZodError(err)) {
     // Log the full ZodError for observability; never surface raw Zod messages
     // to the UI — they may echo user input, including injected content.
-    reportError(err instanceof Error ? err : new Error(String(err)), {
-      type: "ZodError",
-    });
+    // Cast to Error if shape-only (e.g. test forgery `{name: "ZodError", issues: [...]}`)
+    // so reportError preserves the issues array instead of `[object Object]`.
+    const reportable = err instanceof Error ? err : Object.assign(new Error("ZodError"), err);
+    reportError(reportable, { type: "ZodError" });
     return "Invalid input. Please check your entries.";
   }
   if (err instanceof Error && USER_FACING_MESSAGES.has(err.message)) {

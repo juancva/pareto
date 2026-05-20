@@ -13,14 +13,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // ── Hoisted mock factories ─────────────────────────────────────────────────────
 // vi.hoisted runs before any import so these refs are available to vi.mock factories.
 
-const { mockGetUser, mockLogError, mockLogAIUsage, mockCheckRateLimit, mockStreamText } =
-  vi.hoisted(() => ({
-    mockGetUser: vi.fn(),
-    mockLogError: vi.fn(),
-    mockLogAIUsage: vi.fn(),
-    mockCheckRateLimit: vi.fn(),
-    mockStreamText: vi.fn(),
-  }));
+const { mockGetUser, mockLogError, mockCheckRateLimit, mockStreamText } = vi.hoisted(() => ({
+  mockGetUser: vi.fn(),
+  mockLogError: vi.fn(),
+  mockCheckRateLimit: vi.fn(),
+  mockStreamText: vi.fn(),
+}));
 
 // ── Module mocks ───────────────────────────────────────────────────────────────
 
@@ -32,7 +30,6 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
-  logAIUsage: mockLogAIUsage,
 }));
 
 vi.mock("@/lib/security/rate-limit", () => ({

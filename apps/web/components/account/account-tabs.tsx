@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { ProfileForm } from "@/components/account/profile-form";
 import { ChangePasswordDialog } from "@/components/account/change-password-dialog";
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
 import { AppearanceSettings } from "@/components/account/appearance-settings";
+import { useHorizontalOverflow } from "@/hooks/use-horizontal-overflow";
 
 const ACCOUNT_TABS = ["profile", "security", "appearance"] as const;
 
@@ -34,22 +35,34 @@ export function AccountTabs({ email }: AccountTabsProps) {
     [setTab],
   );
 
+  const tabsListRef = useRef<HTMLDivElement>(null);
+  const hasOverflow = useHorizontalOverflow(tabsListRef, true);
+
   return (
-    <Tabs className="gap-6" value={tab} onValueChange={handleTabChange}>
-      <TabsList
-        className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
-        aria-label="Account settings"
-      >
-        <TabsTrigger className="flex-none" value="profile">
-          Profile
-        </TabsTrigger>
-        <TabsTrigger className="flex-none" value="security">
-          Security
-        </TabsTrigger>
-        <TabsTrigger className="flex-none" value="appearance">
-          Appearance
-        </TabsTrigger>
-      </TabsList>
+    <Tabs className="w-full min-w-0 gap-6" value={tab} onValueChange={handleTabChange}>
+      <div className="relative">
+        <TabsList
+          ref={tabsListRef}
+          className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
+          aria-label="Account settings"
+        >
+          <TabsTrigger className="flex-none" value="profile">
+            Profile
+          </TabsTrigger>
+          <TabsTrigger className="flex-none" value="security">
+            Security
+          </TabsTrigger>
+          <TabsTrigger className="flex-none" value="appearance">
+            Appearance
+          </TabsTrigger>
+        </TabsList>
+        {hasOverflow && (
+          <div
+            aria-hidden="true"
+            className="from-background pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l to-transparent"
+          />
+        )}
+      </div>
 
       <TabsContent value="profile" className="flex flex-col gap-6">
         <Card>

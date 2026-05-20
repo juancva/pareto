@@ -107,3 +107,15 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+-- Trigger-only function hardening (S2 security-reviewer follow-up).
+-- The function is invoked indirectly via the BEFORE UPDATE trigger on
+-- public.profiles; no client ever calls it directly. Per
+-- agent-os/standards/supabase/security-definer-trigger-bypass.md, revoke
+-- direct EXECUTE from anon/authenticated/PUBLIC and keep only service_role
+-- (the row owner that runs the trigger). CREATE OR REPLACE preserved the
+-- baseline GRANT ALL; this REVOKE narrows the surface explicitly.
+REVOKE ALL ON FUNCTION public.protect_profile_fields() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.protect_profile_fields() FROM anon;
+REVOKE ALL ON FUNCTION public.protect_profile_fields() FROM authenticated;
+GRANT EXECUTE ON FUNCTION public.protect_profile_fields() TO service_role;

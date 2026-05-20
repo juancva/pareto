@@ -14,10 +14,10 @@
  * See: agent-os/standards/supabase/storage-rls-exception.md
  *
  * Cross-references:
- *   - ADR-0090 two-adapters rule: when fixing a bug here, check avatar.ts (web)
- *   - DEBT-013: compress-image.native.ts is currently a stub (returns File
- *     unchanged). When expo-image-manipulator lands, compression will activate
- *     automatically — no changes needed in this file.
+ *   - ADR-0080 two-adapters rule: when fixing a bug here, check avatar.ts (web)
+ *   - DEBT-013 (resolved 2026-05-19): real compression via expo-image-manipulator
+ *     is active in compress-image.native.ts. maxSizeMB and maxWidthOrHeight are
+ *     honored end-to-end.
  *   - DEBT-014 (resolved 2026-05-19): mobile now uses the shared package
  *     instead of an inline fetch in apps/mobile.
  */
@@ -25,10 +25,12 @@
 import { createClient } from "@pareto/db";
 import {
   AVATARS_BUCKET,
+  UPSERT_CACHE_CONTROL,
   UPLOAD_MAX_RETRIES,
   UPLOAD_RETRY_DELAYS_MS,
 } from "./_internal/constants";
 import { compressImage } from "./_internal/compress-image";
+import { toUploadUserMessage } from "./_internal/error-messages";
 import { withUploadTimeout } from "./_internal/timeout";
 import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
 
@@ -36,16 +38,29 @@ const AVATAR_MAX_DIMENSION = 400;
 const UPLOAD_TIMEOUT_MS = 30_000;
 
 /**
- * Compresses (stub for now — DEBT-013) and uploads the user's avatar via the
- * Supabase Storage REST API using FormData + fetch (Hermes-safe).
- * Returns the storage path (e.g., "userId/avatar.webp").
- *
- * Throws with a user-friendly message on any failure.
+ * Resolves the Supabase REST URL from the client object. supabase-js exposes
+ * `supabaseUrl` as a public-looking instance property; accessing it via a
+ * narrow cast keeps packages/storage free of `process.env` reads and keeps
+ * the URL source in sync with whatever createClient() was constructed with.
+ */
+function getSupabaseUrl(client: ReturnType<typeof createClient>): string {
+  const url = (client as unknown as { supabaseUrl?: string }).supabaseUrl;
+  if (!url) {
+    throw new Error(
+      "[pareto/storage] Could not resolve Supabase URL from client. createClient() returned a client without a supabaseUrl property.",
+    );
+  }
+  return url;
+}
+
+/**
+ * Compresses and uploads the user's avatar via the Supabase Storage REST API
+ * using FormData + fetch (Hermes-safe). Returns the storage path
+ * (e.g., "userId/avatar.webp"). Throws with a user-friendly message on failure.
  */
 export async function uploadAvatar(file: File, userId: string): Promise<string> {
-  // Compression: currently a no-op stub on native (DEBT-013). When
-  // expo-image-manipulator is wired up in compress-image.native.ts,
-  // this call will transparently apply maxSizeMB + maxWidthOrHeight.
+  // Compression: maxSizeMB + maxWidthOrHeight enforced end-to-end via
+  // expo-image-manipulator (compress-image.native.ts, DEBT-013).
   const compressed = await compressImage(file, {
     maxSizeMB: 1,
     maxWidthOrHeight: AVATAR_MAX_DIMENSION,
@@ -65,22 +80,14 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
     throw new Error("Session expired. Please sign in again.");
   }
 
-  // Supabase URL comes from process.env (validated at app startup by env.ts).
-  // We read from env directly — cheaper than reaching into the client object's
-  // private supabaseUrl property, and avoids coupling to supabase-js internals.
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  if (!supabaseUrl) {
-    throw new Error(
-      "[pareto/storage] Missing EXPO_PUBLIC_SUPABASE_URL. Ensure env.ts is imported before any upload call.",
-    );
-  }
+  const supabaseUrl = getSupabaseUrl(client);
 
-  // The uri for a compressed File from the stub is the original asset.uri.
-  // When DEBT-013 ships an expo-image-manipulator implementation, it will
-  // return a File-like with uri pointing to the manipulated temp file.
-  // We cast via unknown to satisfy TypeScript: RN's FormData accepts
-  // { uri, name, type } where web expects a Blob.
-  const assetUri = (compressed as unknown as { uri?: string }).uri ?? compressed.name;
+  // The compressed result is the manipulated temp URI; FormData { uri, name, type }
+  // is the canonical RN multipart shape (see avatar.native.ts module header).
+  const assetUri = (compressed as unknown as { uri?: string }).uri;
+  if (!assetUri) {
+    throw new Error(toUploadUserMessage(new Error("Compressed image is missing a URI.")));
+  }
 
   await withRetry(
     async () => {
@@ -95,10 +102,14 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
         fetch(`${supabaseUrl}/storage/v1/object/${AVATARS_BUCKET}/${path}`, {
           method: "POST",
           headers: {
+            // Do NOT log session.access_token. withRetry/reportError must not
+            // capture this header into thrown errors.
             Authorization: `Bearer ${session.access_token}`,
             // x-upsert overwrites the existing object without creating a new
             // version row. Required so the user has at most one avatar object.
             "x-upsert": "true",
+            // Cache-Control parity with avatar.ts (web sets via supabase-js).
+            "Cache-Control": `max-age=${UPSERT_CACHE_CONTROL}`,
           },
           body: formData,
         }),
@@ -106,11 +117,12 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
       );
 
       if (!res.ok) {
-        // Parse error body for classification by withRetry.shouldRetry.
         const body = await res.json().catch(() => ({ message: "Upload failed" }));
-        throw Object.assign(new Error(body.message ?? "Upload failed"), {
-          status: res.status,
-        });
+        // CRITICAL: sanitize via toUploadUserMessage so raw storage REST errors
+        // (e.g., "new row violates row-level security policy") never reach the UI.
+        // Parity with avatar.ts (web) via _internal/error-messages.
+        const sanitized = toUploadUserMessage({ status: res.status, message: body.message });
+        throw Object.assign(new Error(sanitized), { status: res.status });
       }
     },
     {
