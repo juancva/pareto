@@ -9,7 +9,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
-<<<<<<< HEAD
 ### Fixed (cleanup wave 2026-05-19)
 - Admin settings tab bar on mobile now shows a right-side fade indicator when tab content overflows horizontally (BUG-002). Uses `useHorizontalOverflow` hook + `bg-gradient-to-l from-background` (semantic token, dark-mode safe).
 - `template-polish-discipline.md` Phase 0 verify-premise now includes "check PM tool (Linear/ClickUp/Jira) for already-closed ticket status". Closes the iter-3 failure mode where PKO-216 was Done in Linear but the roadmap row was stale (no code-visible signal).
@@ -23,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 - `apps/mobile/src/app/(auth)/error.tsx`: unused error boundary placeholder with no callers (PKO-278, YAGNI).
 
 ### Added
+- `docs/qa/2026-05-19-oauth-callback-e2e-spec.md`: spec for the OAuth callback E2E (BUG-005). Three cases (missing-code negative, invalid-code negative, valid round-trip positive) and a fixture trade-off matrix (real Google OAuth / Supabase test-mode JWT / service-role cookie injection). agent-browser CLI is wired-ready; the remaining blocker is the fixture decision (~2-4h). ADR-0021 amended to record the gap. BUG-005 row in `docs/product/app-snapshot.md` updated with spec link; row stays open until Case 3 ships.
 - `AuditLogFilters` component (`components/admin/audit-log/filters.tsx`): standalone filter bar for the audit log table extracted from the god-component split.
 - `AuditLogDetailSheet` component (`components/admin/audit-log/detail-sheet.tsx`): right-side Sheet with before/after diff, extracted from the god-component split.
 - `GeneralTab`, `NotificationsTab`, `LegalTab` components under `components/admin/settings-tabs/`: three focused settings tab components extracted from the admin-settings-tabs god-component.
