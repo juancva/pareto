@@ -89,4 +89,4 @@ function renderWithQuery(ui: React.ReactElement) {
 - React Query: always provide test QueryClient with `retry: false`
 - Reset mocks in `afterEach` -- stale mocks cause flaky tests
 - If you need 10+ mocks for one test, the code is too coupled -- refactor first
-- Cross-references: `global/testing-strategy`, `global/test-data-management`, `global/ai-assisted-testing`
+- Cross-references: `global/testing-strategy`, `global/test-data-management`

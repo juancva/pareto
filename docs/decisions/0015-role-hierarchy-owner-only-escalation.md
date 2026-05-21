@@ -3,7 +3,7 @@ ID: ADR-0015
 TITLE: Role hierarchy enforcement — owner-only escalation
 AI_CONTEXT: Load when discussing assign_role(), role assignment, privilege escalation, or org ownership transfer
 DEPENDENCIES:
-  - 0013-two-tier-role-system.md
+  - archive/0013-two-tier-role-system.md
   - 0011-rls-strategy.md
 ---
 

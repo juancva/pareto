@@ -1,6 +1,8 @@
 ---
 description: "Preserves PUBLIC_FILES vs PUBLIC_ROUTES distinction in proxy.ts. NEVER omit PUBLIC_FILES (exact-match) for SEO files; missing it silently 307s files to /login."
 paths: ["apps/web/lib/supabase/proxy.ts", "apps/web/lib/supabase/proxy*.ts"]
+standards:
+  - supabase/session-proxy-pattern
 ---
 
 # proxy.ts: PUBLIC_FILES vs PUBLIC_ROUTES

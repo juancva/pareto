@@ -135,14 +135,11 @@ function SiteHeaderStandalone({
   appName,
 }: Pick<SiteHeaderProps, "user" | "role" | "appName">) {
   return (
-    <header
-      aria-label="Page header"
-      className="flex h-14 shrink-0 items-center gap-2 border-b"
-    >
+    <header aria-label="Page header" className="flex h-14 shrink-0 items-center gap-2 border-b">
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
         <Link
           href={MARKETING_LOGO.url}
-          className="hover:opacity-80 focus-visible:ring-ring inline-flex min-h-9 min-w-0 items-center gap-2 rounded-md p-1 transition-opacity focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:ring-ring inline-flex min-h-9 min-w-0 items-center gap-2 rounded-md p-1 transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
         >
           <ParetoLogo className="size-5 shrink-0" />
           <span className="truncate text-base font-semibold">

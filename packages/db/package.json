@@ -20,10 +20,16 @@
     "@supabase/ssr": ">=0.1.0",
     "expo-secure-store": "*"
   },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:critical": "vitest run __tests__/errors-zod-sanitization.test.ts"
+  },
   "devDependencies": {
     "@supabase/supabase-js": "^2.49.8",
     "@supabase/ssr": "^0.7.0",
-    "@types/node": "^22"
+    "@types/node": "^22",
+    "vitest": "^4.1.0"
   },
   "peerDependenciesMeta": {
     "@supabase/supabase-js": { "optional": false },

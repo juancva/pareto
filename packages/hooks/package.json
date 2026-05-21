@@ -8,7 +8,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:critical": "vitest run __tests__/use-realtime-channel.test.ts __tests__/use-profile.test.ts __tests__/use-realtime-profile.test.ts"
   },
   "peerDependencies": {
     "react": ">=18.0.0"

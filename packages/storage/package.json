@@ -23,10 +23,14 @@
     "@pareto/db": "workspace:*"
   },
   "peerDependencies": {
-    "browser-image-compression": ">=2.0.0"
+    "browser-image-compression": ">=2.0.0",
+    "expo-image-manipulator": ">=13.0.0",
+    "expo-file-system": ">=18.0.0"
   },
   "peerDependenciesMeta": {
-    "browser-image-compression": { "optional": true }
+    "browser-image-compression": { "optional": true },
+    "expo-image-manipulator": { "optional": true },
+    "expo-file-system": { "optional": true }
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.0.0",

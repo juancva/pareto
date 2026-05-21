@@ -2,32 +2,9 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
-import { CalendarIcon, X } from "lucide-react";
-import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
-import { SearchInput } from "@/components/data-table/search-input";
-
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
-import { Separator } from "@/components/ui/separator";
-import { UserAvatar } from "@/components/user-avatar";
-import { Badge } from "@/components/ui/badge";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
 import {
   TableWithOverflowHint,
   TableBody,
@@ -41,44 +18,8 @@ import { CursorPagination } from "@/components/data-table/cursor-pagination";
 import { columns } from "@/app/(app)/admin/audit-logs/columns";
 import { useAdminAuditLogs, type AuditLogEntry } from "@pareto/hooks";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { getActionVariant } from "@/lib/admin/utils";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
-import { cn } from "@pareto/utils";
-
-/* ------------------------------------------------------------------ */
-/*  Known filter options — derived from AUDIT_ACTIONS / ENTITY_TYPES   */
-/* ------------------------------------------------------------------ */
-
-const ACTION_OPTIONS = [
-  { value: AUDIT_ACTIONS.PROFILE_UPDATED, label: "Profile Updated" },
-  { value: AUDIT_ACTIONS.PROFILE_CREATED, label: "Profile Created" },
-  { value: AUDIT_ACTIONS.USER_SIGNUP, label: "User Signup" },
-  { value: AUDIT_ACTIONS.USER_DEACTIVATED, label: "User Deactivated" },
-  { value: AUDIT_ACTIONS.USER_REACTIVATED, label: "User Reactivated" },
-  { value: AUDIT_ACTIONS.ROLE_CHANGED, label: "Role Changed" },
-  { value: AUDIT_ACTIONS.SETTING_UPDATED, label: "Setting Updated" },
-];
-
-const ENTITY_TYPE_OPTIONS = [
-  { value: ENTITY_TYPES.USER, label: "User" },
-  { value: ENTITY_TYPES.SETTING, label: "Setting" },
-  { value: ENTITY_TYPES.ORGANIZATION, label: "Organization" },
-];
-
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
-const DETAIL_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "full",
-  timeStyle: "medium",
-});
-
-function formatDetailDate(iso: string): string {
-  const date = new Date(iso);
-  if (isNaN(date.getTime())) return "Unknown date";
-  return DETAIL_DATE_FORMATTER.format(date);
-}
+import { AuditLogFilters } from "@/components/admin/audit-log/filters";
+import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
@@ -264,94 +205,23 @@ export function AdminAuditLogTable() {
 
   return (
     <>
-      <div className="border-border-divider border-b pb-6">
-        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
-          <SearchInput
-            placeholder="Search by user, action, or ID..."
-            aria-label="Search audit logs"
-            defaultValue={filters.search ?? ""}
-            onChange={handleSearchChange}
-            className="lg:flex-1"
-          />
-
-          <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">
-            <Select
-              value={filters.action ?? "all"}
-              onValueChange={(v) => void setFilters({ action: v === "all" ? null : v })}
-            >
-              <SelectTrigger className="w-full min-w-0 lg:w-44" aria-label="Filter by action">
-                <SelectValue placeholder="All actions" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All actions</SelectItem>
-                {ACTION_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={filters["entity-type"] ?? "all"}
-              onValueChange={(v) => void setFilters({ "entity-type": v === "all" ? null : v })}
-            >
-              <SelectTrigger className="w-full min-w-0 lg:w-36" aria-label="Filter by entity type">
-                <SelectValue placeholder="All entities" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All entities</SelectItem>
-                {ENTITY_TYPE_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                className={cn(
-                  "w-full justify-start text-left font-normal lg:w-60",
-                  !dateRange && "text-muted-foreground",
-                )}
-              >
-                <CalendarIcon className="mr-2 size-4" />
-                {dateRange?.from ? (
-                  dateRange.to ? (
-                    <>
-                      {format(dateRange.from, "LLL dd, y")} - {format(dateRange.to, "LLL dd, y")}
-                    </>
-                  ) : (
-                    format(dateRange.from, "LLL dd, y")
-                  )
-                ) : (
-                  "Pick a date range"
-                )}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="range"
-                selected={dateRange}
-                onSelect={handleDateRangeChange}
-                numberOfMonths={2}
-                autoFocus
-              />
-            </PopoverContent>
-          </Popover>
-
-          {hasActiveFilters && (
-            <Button variant="ghost" size="sm" onClick={handleClearFilters}>
-              <X className="mr-1 size-4" />
-              Clear filters
-            </Button>
-          )}
-        </div>
-      </div>
+      <AuditLogFilters
+        filters={{
+          search: filters.search,
+          "user-id": filters["user-id"],
+          action: filters.action,
+          "entity-type": filters["entity-type"],
+          "date-from": filters["date-from"],
+          "date-to": filters["date-to"],
+        }}
+        hasActiveFilters={!!hasActiveFilters}
+        dateRange={dateRange}
+        onSearchChange={handleSearchChange}
+        onActionChange={(v) => void setFilters({ action: v === "all" ? null : v })}
+        onEntityTypeChange={(v) => void setFilters({ "entity-type": v === "all" ? null : v })}
+        onDateRangeChange={handleDateRangeChange}
+        onClearFilters={handleClearFilters}
+      />
 
       <div className="flex min-w-0 flex-col gap-4">
         {/* Table + Pagination */}
@@ -434,119 +304,7 @@ export function AdminAuditLogTable() {
         />
       </div>
 
-      {/* Detail Sheet: right panel on desktop, full-screen on mobile */}
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="right" className="!w-full overflow-y-auto sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>Audit log entry</SheetTitle>
-            <SheetDescription>Full details for this audit entry.</SheetDescription>
-          </SheetHeader>
-
-          <Separator />
-
-          {selectedEntry && (
-            <div className="flex flex-col gap-6 px-4 pb-4">
-              {/* Summary fields */}
-              <div className="flex flex-col gap-3">
-                <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Action</span>
-                  <Badge variant={getActionVariant(selectedEntry.action)}>
-                    {selectedEntry.action}
-                  </Badge>
-                </div>
-
-                <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">User</span>
-                  {selectedEntry.userId ? (
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <UserAvatar
-                          src={selectedEntry.userAvatarUrl}
-                          firstName={selectedEntry.userFirstName ?? undefined}
-                          lastName={selectedEntry.userLastName ?? undefined}
-                          email={selectedEntry.userEmail ?? undefined}
-                          size="sm"
-                          className="size-6 shrink-0"
-                        />
-                        <span className="truncate text-sm">
-                          {[selectedEntry.userFirstName, selectedEntry.userLastName]
-                            .filter(Boolean)
-                            .join(" ") || "Unknown"}
-                        </span>
-                      </div>
-                      {selectedEntry.userEmail && (
-                        <span className="text-muted-foreground w-full text-xs break-all">
-                          {selectedEntry.userEmail}
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-muted-foreground text-sm italic">System</span>
-                  )}
-                </div>
-
-                <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Time</span>
-                  <span className="min-w-0 flex-1 text-sm">
-                    {formatDetailDate(selectedEntry.createdAt)}
-                  </span>
-                </div>
-
-                <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Entity</span>
-                  <span className="min-w-0 flex-1 text-sm break-words">
-                    {selectedEntry.entityType ?? "N/A"}
-                    {selectedEntry.entityId && (
-                      <span className="text-muted-foreground ml-1">({selectedEntry.entityId})</span>
-                    )}
-                  </span>
-                </div>
-
-                {selectedEntry.ipAddress && (
-                  <div className="flex items-start gap-2">
-                    <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">IP</span>
-                    <span className="min-w-0 flex-1 font-mono text-sm break-all">
-                      {selectedEntry.ipAddress}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <Separator />
-
-              {/* Changes section */}
-              {/* Fork enhancement: replace with a key-diff view for richer change visualization */}
-              <div className="flex flex-col gap-3">
-                <h3 className="text-sm font-medium">Changes</h3>
-
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                  <div>
-                    <p className="text-muted-foreground mb-1 text-xs">Before</p>
-                    {selectedEntry.beforeData ? (
-                      <pre className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs">
-                        {JSON.stringify(selectedEntry.beforeData, null, 2)}
-                      </pre>
-                    ) : (
-                      <p className="text-muted-foreground text-sm">N/A</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <p className="text-muted-foreground mb-1 text-xs">After</p>
-                    {selectedEntry.afterData ? (
-                      <pre className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs">
-                        {JSON.stringify(selectedEntry.afterData, null, 2)}
-                      </pre>
-                    ) : (
-                      <p className="text-muted-foreground text-sm">N/A</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </SheetContent>
-      </Sheet>
+      <AuditLogDetailSheet open={sheetOpen} onOpenChange={setSheetOpen} entry={selectedEntry} />
     </>
   );
 }

@@ -53,11 +53,6 @@ const AUTHENTICATED_ALLOW_LIST = new Set<string>([
   "broadcast_legal_pages_change",
   "broadcast_profile_change",
 
-  // Stripe webhook idempotency gate — has internal service_role gate + returns
-  // boolean (no data exposed). The comment check_and_record_webhook_event line 319
-  // enforces service_role. Listed here because has_function_privilege shows anon.
-  "check_and_record_webhook_event",
-
   // User-facing RPCs: users must be authenticated to call these.
   "check_user_consent",
   "create_notification",
@@ -111,7 +106,6 @@ const ANON_ALLOW_LIST = new Set<string>([
   // Public data accessible pre-auth
   "get_all_legal_pages",
   "get_alert_email",
-  "check_and_record_webhook_event", // has internal gate
   "check_user_consent",
 
   // Logging (anon errors should be logged too)

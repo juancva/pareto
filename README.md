@@ -30,7 +30,7 @@ Complete auth flows, not just a login form.
 
 Multi-tenancy is an architectural decision. Adding it later means rewriting your database, your queries, and your security policies. Pareto ships with it from day one.
 
-- **9 database tables** with `organization_id` scoping built in
+- **14 database tables** (organizations, profiles, app_settings, 4 logging tables, email_logs, notifications, user_consents, legal_pages, push_tokens, user_activity, user_files) with `organization_id` scoping and RLS built in
 - **Two-tier role system:** app-level roles (admin, standard) for platform-wide permissions, plus org-level roles (owner, admin, member) for team-specific access
 - **Automatic org creation on signup:** a database trigger creates the organization, profile, and owner role in a single transaction. Zero friction for the user.
 - **Smart org naming:** the organization name updates automatically with the user's name until they manually set one. Small detail, big UX win.

@@ -60,9 +60,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
     // established and the form shows "Link expired".
     const adoptHashSession = async (): Promise<boolean> => {
       if (typeof window === "undefined") return false;
-      const hash = window.location.hash.startsWith("#")
-        ? window.location.hash.slice(1)
-        : "";
+      const hash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
       if (!hash) return false;
       const params = new URLSearchParams(hash);
       const accessToken = params.get("access_token");

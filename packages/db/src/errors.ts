@@ -45,7 +45,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 /** User-friendly messages for common Supabase Auth error codes. */
-const AUTH_ERROR_MESSAGES: Record<string, string> = {
+export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials: "Invalid email or password.",
   email_not_confirmed: "Please confirm your email before logging in.",
   user_not_found: "Invalid email or password.",
@@ -57,6 +57,14 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   session_not_found: "Your session has expired. Please request a new reset link.",
   flow_state_not_found: "Your reset link has expired. Please request a new one.",
   flow_state_expired: "Your reset link has expired. Please request a new one.",
+  // SECURITY: `user_already_exists` is enumeration-sensitive. Pareto ships with
+  // email confirmations OFF, so Supabase returns success with identities=[] for
+  // already-registered emails (anti-enumeration signal); sign-up screens use
+  // this entry only on the explicit identities-empty path, not on AuthError.
+  // Forks that enable email confirmations MUST audit sign-up flows before
+  // surfacing this string from a catch-AuthError handler.
+  user_already_exists: "An account with this email already exists.",
+  over_email_send_rate_limit: "Too many emails sent. Please try again in a few minutes.",
 };
 
 export const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
@@ -105,6 +113,17 @@ export function handleAuthError(err: unknown): string {
 }
 
 /**
+ * Returns true when `err` has the shape of a ZodError without importing zod.
+ * Zod errors carry `name === "ZodError"` and a non-empty `issues` array.
+ * Shape-based detection keeps packages/db dependency-free of zod.
+ */
+function isZodError(err: unknown): boolean {
+  if (err === null || typeof err !== "object") return false;
+  const candidate = err as { name?: unknown; issues?: unknown };
+  return candidate.name === "ZodError" && Array.isArray(candidate.issues);
+}
+
+/**
  * Handles unknown errors from any data mutation (RPC + Auth). Use in form catch
  * blocks that wrap mutation hooks. Returns Error.message only when it matches
  * the USER_FACING_MESSAGES allowlist (mapped via toAppError/toAuthError); any
@@ -112,10 +131,24 @@ export function handleAuthError(err: unknown): string {
  * replaced with FALLBACK_MESSAGE and logged via reportError. This is
  * defense-in-depth against an info-disclosure regression from a future hook
  * that forgets to wrap its errors.
+ *
+ * Zod parse errors are intercepted before the allowlist check because Zod's
+ * default messages echo the input value (e.g. `Expected string, received
+ * "<script>"`). The full ZodError is preserved in observability so developers
+ * can debug validation failures. (ADR-0093 amendment 2026-05-19)
  */
 export function handleError(err: unknown): string {
   if (isAuthError(err)) {
     return toAuthError(err).message;
+  }
+  if (isZodError(err)) {
+    // Log the full ZodError for observability; never surface raw Zod messages
+    // to the UI — they may echo user input, including injected content.
+    // Cast to Error if shape-only (e.g. test forgery `{name: "ZodError", issues: [...]}`)
+    // so reportError preserves the issues array instead of `[object Object]`.
+    const reportable = err instanceof Error ? err : Object.assign(new Error("ZodError"), err);
+    reportError(reportable, { type: "ZodError" });
+    return "Invalid input. Please check your entries.";
   }
   if (err instanceof Error && USER_FACING_MESSAGES.has(err.message)) {
     return err.message;

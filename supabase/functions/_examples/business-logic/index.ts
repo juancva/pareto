@@ -8,7 +8,7 @@
 //   - Logic is SQL-pure (no transformation): use an RPC (supabase.rpc) instead
 //   - Logic is web-only and passes the 2-year test: Server Action is acceptable
 //   - You need AI streaming: use apps/web/app/api/ai/chat/route.ts instead
-//   - You need raw body for webhook signatures: use _examples/stripe-webhook instead
+//   - You need raw body for webhook signatures: create a dedicated Edge Function with raw req.text()
 
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { logger } from '../../_shared/logger.ts'

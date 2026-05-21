@@ -17,6 +17,7 @@
  * Security: never log tokens, code, or callback URL.
  */
 import { createClient } from "@pareto/db";
+import { handleAuthError } from "@pareto/db/errors";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 
@@ -52,7 +53,10 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<OAuthRes
 
     if (error || !data?.url) {
       reportError(error ?? new Error("No OAuth URL returned"), { scope: "oauth", provider });
-      return { ok: false, error: error?.message ?? "Could not start sign-in." };
+      // Route the SDK error through handleAuthError so the user never sees a
+      // raw message (provider config detail, redirect URL mismatch, captcha
+      // payload). Falls back to a generic sanitized string when no error obj.
+      return { ok: false, error: error ? handleAuthError(error) : "Could not start sign-in." };
     }
 
     const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo, {

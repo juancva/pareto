@@ -75,7 +75,7 @@ export function AvatarUploader({
     // orphaned {userId}/avatar.webp may persist on timeout. Acceptable trade-off:
     // RLS scopes the path to the user/admin, upsert: true overwrites on retry.
     const globalTimeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Upload timed out. Please try again.")), 30_000)
+      setTimeout(() => reject(new Error("Upload timed out. Please try again.")), 30_000),
     );
 
     try {

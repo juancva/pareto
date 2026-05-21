@@ -60,9 +60,7 @@ frontend:
   form-handler-guard:
     description: "if (isLoading) return as first line in async form handlers — disabled button is UX, handler guard is protection"
   form-patterns:
-    description: "react-hook-form + Zod shared schema, error display, submit states, multi-step forms"
-  form-submission-patterns:
-    description: "Client+server validation flow, shared Zod schema, error display strategy, submit states, multi-step"
+    description: "Forms SSoT: react-hook-form (3+ fields) + useActionState (1-2 fields, React 19) + useFormStatus + useOptimistic. Zod shared schema, client+server validation flow, error display, submit states, multi-step, async validation, shadcn FieldGroup/Field, validation modes"
   graceful-degradation:
     description: "When something breaks, show something useful — fallbacks for every failure mode"
   interactive-states:
@@ -77,8 +75,6 @@ frontend:
     description: "Measure first, memoize with reason, import specific, lazy-load routes"
   platform-first-ui:
     description: "Check Supabase UI and shadcn for existing components before building custom"
-  react-19-forms:
-    description: "useActionState, useFormStatus, useOptimistic — React 19 form hooks"
   react-anti-patterns:
     description: "7 common AI-generated React bugs: stale closures, missing keys, effect loops, etc."
   design-first-workflow:
@@ -193,16 +189,10 @@ global:
     description: "Return 200 + null for optional lookups (not 404) -- prevents error toasts in mobile apps, reserves 404 for required resources"
   correlation-ids:
     description: "Every request gets a unique x-request-id — trace from frontend click to DB log"
-  ai-assisted-testing:
-    description: "AI generates tests, human approves — 3-layer stack (Vitest + Playwright + autonomous QA)"
   browser-debugging:
     description: "Three browser tools: agent-browser (autonomous headless E2E), claude --chrome (human-assisted QA), Chrome DevTools MCP (debugging). Decision matrix, auth, viewport, combo patterns"
   ai-balance:
     description: "Standards are guidelines with context, not absolute laws — when to relax rules"
-  ai-code-review-checklist:
-    description: "6 AI slop patterns to catch in 3-second scan before committing AI-generated code"
-  build-process:
-    description: "Build pipeline, CI/CD configuration, environment promotion strategy"
   description-writing-style:
     description: "Plain professional English for all descriptions -- active voice, AI-searchable, non-native friendly"
   documentation-structure:
@@ -223,10 +213,6 @@ global:
     description: "Never store auth tokens in localStorage — httpOnly cookies, SameSite, Secure flags"
   data-privacy:
     description: "Users own their data — GDPR deletion, data export, PII handling rules"
-  deployment-basics:
-    description: "Deploy often, deploy safely — environment promotion, rollback strategy, preview deploys"
-  e2e-playwright-patterns:
-    description: "Page Object Model + data-testid + fast auth for 3-5 critical Playwright flows"
   entity-hook-ssot:
     description: "Every domain entity has ONE canonical hook in packages/hooks/src/ — DTO mapping, URL derivation, realtime, cache-bust included. No direct supabase.from() from components. always-on"
   env-management:
@@ -253,8 +239,6 @@ global:
     description: "Observability integration at every dev phase: BUILD (reportError, trackEvent), REVIEW (4 sub-reviews), TEST (post-deploy PostHog check), MONITOR (incident detection), DEBUG (transversal — dev-time, review-time, production via MCP)"
   nextjs-app-router-conventions:
     description: "App Router file conventions, proxy.ts pattern (not middleware.ts), route groups, layouts vs templates, 'use cache' vs deprecated unstable_cache (Next.js 16.2), server-only/client-only boundary enforcement"
-  package-management:
-    description: "Every dependency is a liability — evaluation criteria, lockfile, update strategy"
   pre-launch-checklist:
     description: "Complete checklist before every production deploy: infra, DB, security, Stripe, email, frontend"
   platform-package-rules:
@@ -272,8 +256,6 @@ global:
     description: "Never trust the frontend — server-side validation, RLS, input sanitization"
   user-state-verification:
     description: "getClaims() reads JWT locally (fast, stale). getUser() validates with Auth server (slower, fresh). Use getUser() for mutations and admin ops — getClaims() cannot detect banned/deleted users until token expiry."
-  spec-driven-development:
-    description: "Spec before code -- follow contracts exactly, derive tests from spec, flag deviations"
   security-headers:
     description: "HTTP security headers (HSTS, CSP, X-Frame-Options, Permissions-Policy) on every response"
   server-actions-security:

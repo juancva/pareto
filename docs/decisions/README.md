@@ -155,6 +155,8 @@ Quick navigation for fork developers. Start with **Foundation** to understand th
 
 | ADR | Superseded By |
 |-----|---------------|
-| [0013](0013-two-tier-role-system.md) | [ADR-0028](0028-simplify-role-system-inline-org-role.md) |
+| [0013](archive/0013-two-tier-role-system.md) (archived) | [ADR-0028](0028-simplify-role-system-inline-org-role.md) |
 | [0034](0034-custom-guc-trigger-bypass.md) | Migration 20260516195038 (PG17 compat) |
-| [0036](0036-stay-radix-defer-base-ui.md) | [ADR-0076](0076-intent-to-migrate-base-ui.md) |
+| [0036](archive/0036-stay-radix-defer-base-ui.md) (archived) | [ADR-0076](0076-intent-migrate-base-ui.md) |
+
+See [archive/README.md](archive/README.md) for the archive policy.

@@ -1,10 +1,7 @@
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-
 /**
- * Merges Tailwind CSS class names using clsx and tailwind-merge.
- * Used by react-native-reusables components (NativeWind variant).
+ * Re-export cn() from the canonical cross-platform package.
+ * This shim exists so react-native-reusables vendor components
+ * (components/ui/*.tsx) can continue using the @/lib/utils alias.
+ * Do NOT add new logic here; extend @pareto/utils instead.
  */
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+export { cn } from "@pareto/utils";

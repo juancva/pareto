@@ -82,10 +82,7 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
 
               <div className="bg-border mx-2 my-1 h-px" />
 
-              <NavLink
-                href={AUTH_ROUTES.logout}
-                icon={LogOutIcon}
-              >
+              <NavLink href={AUTH_ROUTES.logout} icon={LogOutIcon}>
                 Log out
               </NavLink>
             </nav>

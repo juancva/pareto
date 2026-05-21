@@ -121,9 +121,4 @@ function useResetUserPassword() {
   });
 }
 
-export {
-  useUpdateUserRole,
-  useDeactivateUser,
-  useReactivateUser,
-  useResetUserPassword,
-};
+export { useUpdateUserRole, useDeactivateUser, useReactivateUser, useResetUserPassword };

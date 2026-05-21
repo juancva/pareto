@@ -3,11 +3,7 @@ import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import { SiteHeader } from "@/components/site-header";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-export default async function AccountLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function AccountLayout({ children }: { children: React.ReactNode }) {
   const [{ profile }, { appName }] = await Promise.all([
     requireActiveUser(),
     getPublicAppSettings(),
@@ -23,12 +19,7 @@ export default async function AccountLayout({
   return (
     <TooltipProvider>
       <div className="flex h-svh flex-col overflow-hidden">
-        <SiteHeader
-          user={navUser}
-          role={profile.app_role}
-          hasSidebar={false}
-          appName={appName}
-        />
+        <SiteHeader user={navUser} role={profile.app_role} hasSidebar={false} appName={appName} />
         <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
           {children}
         </main>

@@ -8,6 +8,9 @@ const OVERFLOW_THRESHOLD_PX = 8;
 /**
  * True when the element's content overflows horizontally (native scrollbar would scroll).
  * Observes the element and its first child (e.g. <table>) for size changes.
+ *
+ * Web-only: relies on DOM APIs (HTMLElement, ResizeObserver, useLayoutEffect).
+ * Lives in apps/web/ intentionally — not suitable for cross-platform packages/.
  */
 export function useHorizontalOverflow(
   ref: RefObject<HTMLElement | null>,

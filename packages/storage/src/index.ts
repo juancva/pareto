@@ -23,6 +23,12 @@
  * compliance-grade audit needs. Forks needing uniform EF-only model for all
  * uploads (fintech/HIPAA) can replace uploadAvatar's body to call the same
  * EF chain; the interface stays stable. See ADR-0090.
+ *
+ * React Native parity: Metro resolves `avatar.native.ts` on RN builds.
+ * That adapter uses `fetch + FormData { uri, name, type }` to bypass the
+ * Hermes bug where supabase-js `.upload()` serializes File as JSON (0 bytes).
+ * Session token management and retry/timeout are handled internally.
+ * Both adapters export the same interface. DEBT-014 resolved 2026-05-19.
  */
 
 export { uploadAvatar, getPublicAvatarUrl } from "./avatar";

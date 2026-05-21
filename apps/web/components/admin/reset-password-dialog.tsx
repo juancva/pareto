@@ -108,10 +108,7 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter className="gap-3 sm:gap-3">
-              <AlertDialogCancel
-                variant="ghost"
-                disabled={resetPwd.isPending || isGeneratingLink}
-              >
+              <AlertDialogCancel variant="ghost" disabled={resetPwd.isPending || isGeneratingLink}>
                 Cancel
               </AlertDialogCancel>
               <Button

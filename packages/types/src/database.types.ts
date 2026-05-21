@@ -456,30 +456,6 @@ export type Database = {
         }
         Relationships: []
       }
-      stripe_webhook_events: {
-        Row: {
-          created_at: string
-          event_type: string
-          id: string
-          processed_at: string
-          stripe_event_id: string
-        }
-        Insert: {
-          created_at?: string
-          event_type: string
-          id?: string
-          processed_at?: string
-          stripe_event_id: string
-        }
-        Update: {
-          created_at?: string
-          event_type?: string
-          id?: string
-          processed_at?: string
-          stripe_event_id?: string
-        }
-        Relationships: []
-      }
       system_logs: {
         Row: {
           context: Json
@@ -658,10 +634,6 @@ export type Database = {
         Returns: undefined
       }
       bulk_insert_notifications: { Args: { p_rows: Json }; Returns: Json }
-      check_and_record_webhook_event: {
-        Args: { p_event_type: string; p_stripe_event_id: string }
-        Returns: boolean
-      }
       check_user_consent: {
         Args: { p_document_type: string; p_document_version: string }
         Returns: boolean

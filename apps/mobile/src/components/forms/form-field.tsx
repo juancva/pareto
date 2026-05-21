@@ -12,7 +12,7 @@ import React from "react";
 import { View } from "react-native";
 
 import { Text } from "@/components/ui/text";
-import { cn } from "@/lib/utils";
+import { cn } from "@pareto/utils";
 
 type FormFieldProps = {
   label: string;

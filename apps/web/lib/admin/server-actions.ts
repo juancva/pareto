@@ -96,7 +96,9 @@ export type AdminUserActionError =
   | "invalid_email"
   | "internal_error";
 
-type AdminUserActionResult<T> = { data: T; error: null } | { data: null; error: AdminUserActionError };
+type AdminUserActionResult<T> =
+  | { data: T; error: null }
+  | { data: null; error: AdminUserActionError };
 
 /**
  * Privilege-escalation guard: blocks an admin from modifying another admin's
@@ -122,8 +124,7 @@ async function assertCanModifyUser(
   const supabase = createServiceClient();
   // entity-hook-ssot: bypass — service-role server action, no React Query context. Reads only 2 columns (id, app_role) for an admin guard check; extracting an RPC adds overhead without value for this narrow auth use case — authorized by juancva on 2026-05-13
   const query = supabase.from("profiles").select("id, app_role");
-  const lookup =
-    "id" in target ? query.eq("id", target.id) : query.eq("email", target.email);
+  const lookup = "id" in target ? query.eq("id", target.id) : query.eq("email", target.email);
   const { data, error } = await lookup.maybeSingle();
 
   if (error) {
@@ -281,10 +282,7 @@ export async function sendPasswordResetEmailAction(
 
     return { data: { ok: true }, error: null };
   } catch (err) {
-    void logError(
-      "sendPasswordResetEmailAction",
-      err instanceof Error ? err.message : String(err),
-    );
+    void logError("sendPasswordResetEmailAction", err instanceof Error ? err.message : String(err));
     return { data: null, error: "internal_error" };
   }
 }
@@ -327,8 +325,9 @@ export async function changeUserEmailAction(
     // Capture old email BEFORE the update so the audit row carries both
     // sides of the change (forensic requirement for an account-takeover-class
     // primitive). Fail-closed if the lookup fails or returns no user.
-    const { data: existing, error: lookupError } =
-      await supabase.auth.admin.getUserById(guard.targetUserId);
+    const { data: existing, error: lookupError } = await supabase.auth.admin.getUserById(
+      guard.targetUserId,
+    );
     if (lookupError || !existing?.user) {
       void logError("changeUserEmailAction", lookupError?.message ?? "user_not_found", {
         code: lookupError?.code,
@@ -360,4 +359,3 @@ export async function changeUserEmailAction(
     return { data: null, error: "internal_error" };
   }
 }
-

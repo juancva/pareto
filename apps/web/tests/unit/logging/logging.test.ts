@@ -214,20 +214,20 @@ describe("logIntegration", () => {
 
   it("calls log_integration_event RPC with correct mapped params", async () => {
     await logIntegration({
-      service: "stripe",
+      service: "resend",
       direction: "outbound",
       statusCode: 200,
-      requestSummary: "POST /v1/charges",
-      responseSummary: "charge created",
+      requestSummary: "Send email to user@example.com: Welcome",
+      responseSummary: "id=msg-123",
       durationMs: 340,
     });
 
     expect(mockRpc).toHaveBeenCalledWith("log_integration_event", {
-      p_service: "stripe",
+      p_service: "resend",
       p_direction: "outbound",
       p_status_code: 200,
-      p_request_summary: "POST /v1/charges",
-      p_response_summary: "charge created",
+      p_request_summary: "Send email to user@example.com: Welcome",
+      p_response_summary: "id=msg-123",
       p_duration_ms: 340,
     });
   });

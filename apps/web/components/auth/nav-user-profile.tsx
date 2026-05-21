@@ -21,7 +21,12 @@ interface NavUserProfileProps {
   textClassName?: string;
 }
 
-export function NavUserProfile({ user, size = "sm", className, textClassName }: NavUserProfileProps) {
+export function NavUserProfile({
+  user,
+  size = "sm",
+  className,
+  textClassName,
+}: NavUserProfileProps) {
   const displayName = getDisplayName(user);
 
   return (

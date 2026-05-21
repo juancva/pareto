@@ -121,6 +121,8 @@ pnpm dev                 # app runs on localhost:3000
 
 Optional mobile: run `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env (no manual copy needed). Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults).
 
+**Mobile production builds (EXPO_TOKEN):** To publish real builds to the App Store and Google Play, add an `EXPO_TOKEN` secret to your GitHub repo (Settings > Secrets and variables > Actions > New repository secret). Without it, the Mobile Production Build workflow passes with a warning but publishes nothing. The token is a personal access token from your [Expo account dashboard](https://expo.dev/settings/access-tokens).
+
 **Check in browser:**
 
 - Landing page loads at localhost:3000

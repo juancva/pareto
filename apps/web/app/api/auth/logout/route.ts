@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { logAudit, logError } from "@/lib/logging";
+import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 /**
  * POST /api/auth/logout
@@ -60,10 +61,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       // logAudit (not logAuthEvent) because the session is gone after signOut
       // and logAuthEvent re-resolves userId from a server-side cookie that no
       // longer exists. We carry the userId we captured pre-signOut.
+      // ipAddress is logged for forensics: token-theft typically logs the
+      // legitimate user out from a different IP. recordConsent already sets
+      // the precedent of capturing IP on auth-adjacent server actions.
+      const ipAddress =
+        request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+        request.headers.get("x-real-ip") ??
+        undefined;
       void logAudit({
         userId: userIdBeforeSignOut,
-        action: "logout",
-        entityType: "auth",
+        action: AUDIT_ACTIONS.LOGOUT,
+        entityType: ENTITY_TYPES.AUTH,
+        ipAddress,
       });
     }
   } catch (err) {

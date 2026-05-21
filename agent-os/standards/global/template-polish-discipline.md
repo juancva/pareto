@@ -73,6 +73,8 @@ Trigger an iter on SIGNAL, never on calendar:
 
 Close an iter when: Tier 1 queue empty AND `/polish-template` reflection says converged, OR diminishing returns (<3 changes per pass).
 
+**Severity floor gate:** if ALL findings in an iter are `nice-to-have` (P3) with zero `critical` or `should-fix` (P1/P2), do NOT open a next iter. Record findings in `progress.md` backlog column, mark iter as `closed: severity_floor`, and require a new external signal to re-open. Running another iter against only P3 findings is churn by definition.
+
 ## Order Within an Iter (inviolable)
 
 ```text
@@ -97,6 +99,7 @@ For every pending item the ledger / roadmap surfaces, run a quick verification B
 2. **Check ADRs.** Search `docs/decisions/` for the entity / pattern named in the item. If an ADR shipped the fix, the item is stale.
 3. **Check `template-capabilities.md` or technical inventory.** If the entity is registered with the SHIPPED tier the ledger says is missing, the ledger entry is stale.
 4. **Check git log** for keywords (`grep -l "<keyword>" $(git log --name-only --pretty=format: <fork-point>..HEAD)`). If the work landed in a previous merge, the item is closed.
+5. **Check the PM tool for already-closed tickets** (Linear / ClickUp / Jira / GitHub Issues). If the ledger row links a ticket ID (e.g., `PKO-216`) AND the ticket is `Done` / `Closed` / `Cancelled`, the row is stale even if grep, ADRs, inventory, and git log all show nothing. Failure mode discovered iter-3 (2026-05-19): the actual closure path was a PM status change, not a code-visible artifact. Use the PM MCP (e.g., `linear-personal:get_issue`) for the canonical truth.
 
 When Phase 0 finds the premise stale: update the ledger entry to `green` with a note pointing at the ADR / PR that closed it, log the finding in `progress.md`, and proceed to the next phase. Do NOT skip Phase 0 to save time. A 5-minute verify pass prevents hours of mis-targeted work, and the failure mode is silent (no error, just churn).
 

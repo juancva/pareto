@@ -71,10 +71,7 @@ export function NavUserMenu({ user, role, className, compact = false }: NavUserM
               </div>
             )}
             <ChevronDownIcon
-              className={cn(
-                "text-muted-foreground size-4",
-                !compact && "hidden md:block",
-              )}
+              className={cn("text-muted-foreground size-4", !compact && "hidden md:block")}
               aria-hidden="true"
             />
           </button>

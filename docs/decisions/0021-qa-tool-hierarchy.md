@@ -41,3 +41,32 @@ The QA ecosystem has four browser automation tools (agent-browser, claude --chro
 - Token consumption drops significantly for E2E workflows (93% fewer tokens with snapshot+refs model)
 - claude --chrome retains value for flows requiring real browser session (cookies, OAuth, CAPTCHA)
 - Visual regression becomes lightweight (agent-browser `diff screenshot`) without requiring full Playwright setup
+
+## Amendments
+
+### 2026-05-19: agent-browser wired-ready; OAuth callback E2E gated on fixture
+
+The agent-browser CLI is installed and reachable (`which agent-browser` returns a
+valid path; the snapshot+refs model in `~/.claude/skills/agent-browser/SKILL.md`
+is current). Wiring it into the Pareto test suite for negative paths costs under
+30 minutes.
+
+The blocker for closing BUG-005 (OAuth callback E2E) is not the tool: it is the
+OAuth fixture. Three options were considered and none has been picked yet:
+
+- Real Google OAuth: credentials policy forbids keys in the repo; CI vault + 2FA
+  ops cost is non-trivial
+- Supabase test-mode JWT via `auth.signInWithIdToken`: 2-4h setup (GoTrue config
+  + local signing key + fixture helper); recommended option going forward
+- Service-role cookie injection: cheap (~1h) but bypasses the handler entirely,
+  so it does not actually exercise the PKCE exchange BUG-005 was filed against
+
+Full spec, including the three test cases (missing-code negative, invalid-code
+negative, valid-round-trip positive): `docs/qa/2026-05-19-oauth-callback-e2e-spec.md`.
+
+BUG-005 remains open in `docs/product/app-snapshot.md`; the row now links to
+the spec and notes the fixture-decision blocker.
+
+This amendment does not change the tool hierarchy decided above; it records the
+known-gap state for the OAuth E2E specifically so future passes start from a
+fixture decision rather than rediscovering the trade-off.

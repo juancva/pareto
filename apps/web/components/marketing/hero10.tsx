@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@pareto/utils";
 
 /** Single-tone partner marks: brightness-0 unifies icon + wordmark to one ink color (no lighter glyphs). */
-const STACK_LOGO_CLASS =
-  "brightness-0 opacity-[0.82] dark:invert dark:opacity-[0.88]";
+const STACK_LOGO_CLASS = "brightness-0 opacity-[0.82] dark:invert dark:opacity-[0.88]";
 
 interface Hero10Props {
   badge?: string;

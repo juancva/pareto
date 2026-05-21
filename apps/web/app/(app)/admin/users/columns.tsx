@@ -47,10 +47,7 @@ function renderTimestampCell(iso: string | null, options?: { activeNow?: boolean
       <TooltipTrigger asChild>
         <span className="text-muted-foreground inline-flex cursor-default items-center gap-2 text-sm">
           {showDot && (
-            <span
-              aria-label="Active now"
-              className="bg-success size-2 shrink-0 rounded-full"
-            />
+            <span aria-label="Active now" className="bg-success size-2 shrink-0 rounded-full" />
           )}
           {formatRelativeTime(iso)}
         </span>

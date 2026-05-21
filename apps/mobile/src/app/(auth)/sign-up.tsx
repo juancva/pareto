@@ -17,7 +17,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { friendlyAuthError } from "@/lib/auth/error-messages";
+import { handleAuthError, AUTH_ERROR_MESSAGES } from "@pareto/db/errors";
 import { reportError, trackEvent } from "@/lib/observability";
 
 type FieldErrors = Partial<Record<keyof SignUpInput, string>>;
@@ -54,14 +54,17 @@ export default function SignUpScreen() {
         password: parsed.data.password,
       });
       if (error) {
-        setFormError(friendlyAuthError(error.message));
+        setFormError(handleAuthError(error));
         reportError(error, { scope: "sign-up" });
         return;
       }
       // Detect "email already exists" silent path: Supabase returns success but
       // identities is empty when the address is already registered.
       if (data.user && data.user.identities && data.user.identities.length === 0) {
-        setFormError(friendlyAuthError("User already registered"));
+        // Supabase returns success (no AuthError) when an email is re-registered.
+        // Reuse the canonical sanitized copy keyed by user_already_exists so
+        // future copy/locale changes flow from a single source of truth.
+        setFormError(AUTH_ERROR_MESSAGES.user_already_exists);
         return;
       }
       trackEvent("auth_signup_success");

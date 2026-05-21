@@ -403,7 +403,6 @@ DECLARE
   v_result json;
 BEGIN
   -- Defense-in-depth: only service_role (Edge Functions) or direct DB may call.
-  -- Pattern mirrors check_and_record_webhook_event.
   IF current_setting('role', true) IS NOT NULL
      AND current_setting('role', true) NOT IN ('service_role', 'supabase_admin', 'postgres', 'none') THEN
     RAISE EXCEPTION 'service_role required'
@@ -437,47 +436,6 @@ ALTER FUNCTION "public"."bulk_insert_notifications"("p_rows" "jsonb") OWNER TO "
 
 
 COMMENT ON FUNCTION "public"."bulk_insert_notifications"("p_rows" "jsonb") IS 'Batch insert notifications. Internal: service_role only. Call via send-push Edge Function which uses the service client. Direct authenticated callers are blocked by REVOKE and by the internal current_setting(''role'') gate (defense-in-depth).';
-
-
-
-CREATE OR REPLACE FUNCTION "public"."check_and_record_webhook_event"("p_stripe_event_id" "text", "p_event_type" "text") RETURNS boolean
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
-    AS $$
-DECLARE
-  v_inserted boolean;
-BEGIN
-  -- Defense-in-depth: only service_role (Edge Functions) or direct DB may call
-  IF current_setting('role', true) IS NOT NULL
-     AND current_setting('role', true) NOT IN ('service_role', 'supabase_admin', 'postgres', 'none') THEN
-    RAISE EXCEPTION 'service_role required'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF p_stripe_event_id IS NULL OR TRIM(p_stripe_event_id) = '' THEN
-    RAISE EXCEPTION 'stripe_event_id is required'
-      USING ERRCODE = '22023';
-  END IF;
-
-  IF p_event_type IS NULL OR TRIM(p_event_type) = '' THEN
-    RAISE EXCEPTION 'event_type is required'
-      USING ERRCODE = '22023';
-  END IF;
-
-  INSERT INTO public.stripe_webhook_events (stripe_event_id, event_type)
-  VALUES (p_stripe_event_id, p_event_type)
-  ON CONFLICT (stripe_event_id) DO NOTHING
-  RETURNING true INTO v_inserted;
-
-  RETURN COALESCE(v_inserted, false);
-END;
-$$;
-
-
-ALTER FUNCTION "public"."check_and_record_webhook_event"("p_stripe_event_id" "text", "p_event_type" "text") OWNER TO "postgres";
-
-
-COMMENT ON FUNCTION "public"."check_and_record_webhook_event"("p_stripe_event_id" "text", "p_event_type" "text") IS 'Atomic idempotency claim for Stripe webhook events. Returns true if this call inserted the row (process the event), false if the event was already recorded (skip). service_role only.';
 
 
 
@@ -609,6 +567,10 @@ CREATE OR REPLACE FUNCTION "public"."create_notification"("p_user_id" "uuid", "p
     SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
 BEGIN
+  -- Defense-in-depth role gate. Mirrors bulk_insert_notifications pattern.
+  -- p_allow_direct => true so seeds and direct psql migrations still work.
+  PERFORM public.assert_internal_role(p_allow_direct => true);
+
   INSERT INTO public.notifications (user_id, title, body, type, metadata, created_by, updated_by)
   VALUES (p_user_id, p_title, p_body, p_type, p_metadata, p_created_by, p_created_by);
 END;
@@ -618,7 +580,7 @@ $$;
 ALTER FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text", "p_type" "text", "p_metadata" "jsonb", "p_created_by" "uuid") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text", "p_type" "text", "p_metadata" "jsonb", "p_created_by" "uuid") IS 'Creates a notification for a user. Service_role only (REVOKE from authenticated).';
+COMMENT ON FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text", "p_type" "text", "p_metadata" "jsonb", "p_created_by" "uuid") IS 'Creates a notification for a user. service_role only via assert_internal_role + REVOKE from anon/authenticated. p_allow_direct => true so seeds can backfill. Standard: supabase/security-definer-trigger-bypass.';
 
 
 
@@ -1800,6 +1762,22 @@ CREATE OR REPLACE FUNCTION "public"."log_analytics_event"("p_user_id" "uuid" DEF
     SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
     AS $$
 BEGIN
+  -- Defense-in-depth role gate. Mirrors log_event pattern. p_allow_direct => true
+  -- so seeds work; runtime callers must be service_role (Edge Functions).
+  PERFORM public.assert_internal_role(p_allow_direct => true);
+
+  IF p_event_name IS NULL OR length(p_event_name) > 200 THEN
+    RAISE EXCEPTION 'p_event_name must be 1..200 chars (NULL rejected)'
+      USING ERRCODE = '22023';
+  END IF;
+
+  -- 64KB payload cap matches log_event:p_context exactly. Without it, an
+  -- attacker (if grants ever regress) can spam 1MB rows.
+  IF p_properties IS NOT NULL AND pg_column_size(p_properties) > 65536 THEN
+    RAISE EXCEPTION 'p_properties exceeds 64KB cap'
+      USING ERRCODE = '22023';
+  END IF;
+
   INSERT INTO public.analytics_events (user_id, event_name, properties, session_id)
   VALUES (p_user_id, p_event_name, p_properties, p_session_id);
 END;
@@ -1809,7 +1787,7 @@ $$;
 ALTER FUNCTION "public"."log_analytics_event"("p_user_id" "uuid", "p_event_name" "text", "p_properties" "jsonb", "p_session_id" "text") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "public"."log_analytics_event"("p_user_id" "uuid", "p_event_name" "text", "p_properties" "jsonb", "p_session_id" "text") IS 'Inserts an analytics event. SECURITY DEFINER bypasses RLS.';
+COMMENT ON FUNCTION "public"."log_analytics_event"("p_user_id" "uuid", "p_event_name" "text", "p_properties" "jsonb", "p_session_id" "text") IS 'Inserts an analytics event. service_role only via assert_internal_role + REVOKE from anon/authenticated. Caps event_name at 200 chars (identifier, not free text) and properties at 64KB (matches log_event). Standard: supabase/security-definer-trigger-bypass.';
 
 
 
@@ -2000,17 +1978,20 @@ COMMENT ON FUNCTION "public"."mark_notification_read"("p_notification_id" bigint
 
 
 CREATE OR REPLACE FUNCTION "public"."protect_profile_fields"() RETURNS "trigger"
-    LANGUAGE "plpgsql"
-    SET "search_path" TO 'pg_temp', 'pg_catalog', 'public'
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
     AS $$
 DECLARE
   v_allowed text[] := COALESCE(
-    string_to_array(NULLIF(current_setting('app.bypass_columns', true), ''), ','),
+    pg_catalog.string_to_array(
+      NULLIF(pg_catalog.current_setting('app.bypass_columns', true), ''),
+      ','
+    ),
     '{}'::text[]
   );
 BEGIN
   -- service_role retains unconditional bypass (direct DB access, seed scripts).
-  IF current_setting('role', true) = 'service_role' THEN
+  IF pg_catalog.current_setting('role', true) = 'service_role' THEN
     RETURN NEW;
   END IF;
 
@@ -3216,24 +3197,6 @@ COMMENT ON COLUMN "public"."push_tokens"."last_seen_at" IS 'Updated on every reg
 
 
 
-CREATE TABLE IF NOT EXISTS "public"."stripe_webhook_events" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "stripe_event_id" "text" NOT NULL,
-    "event_type" "text" NOT NULL,
-    "processed_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
-);
-
-ALTER TABLE ONLY "public"."stripe_webhook_events" FORCE ROW LEVEL SECURITY;
-
-
-ALTER TABLE "public"."stripe_webhook_events" OWNER TO "postgres";
-
-
-COMMENT ON TABLE "public"."stripe_webhook_events" IS 'Idempotency ledger for Stripe webhooks. One row per unique stripe_event_id.';
-
-
-
 CREATE TABLE IF NOT EXISTS "public"."system_logs" (
     "id" bigint NOT NULL,
     "level" "text" NOT NULL,
@@ -3407,16 +3370,6 @@ ALTER TABLE ONLY "public"."push_tokens"
 
 
 
-ALTER TABLE ONLY "public"."stripe_webhook_events"
-    ADD CONSTRAINT "stripe_webhook_events_pkey" PRIMARY KEY ("id");
-
-
-
-ALTER TABLE ONLY "public"."stripe_webhook_events"
-    ADD CONSTRAINT "stripe_webhook_events_stripe_event_id_key" UNIQUE ("stripe_event_id");
-
-
-
 ALTER TABLE ONLY "public"."system_logs"
     ADD CONSTRAINT "system_logs_pkey" PRIMARY KEY ("id");
 
@@ -3522,10 +3475,6 @@ CREATE INDEX "idx_push_tokens_token" ON "public"."push_tokens" USING "btree" ("t
 
 
 CREATE INDEX "idx_push_tokens_user_id" ON "public"."push_tokens" USING "btree" ("user_id");
-
-
-
-CREATE INDEX "idx_stripe_webhook_events_event_type" ON "public"."stripe_webhook_events" USING "btree" ("event_type", "processed_at" DESC);
 
 
 
@@ -3871,9 +3820,6 @@ CREATE POLICY "push_tokens_update_own" ON "public"."push_tokens" FOR UPDATE TO "
 
 
 
-ALTER TABLE "public"."stripe_webhook_events" ENABLE ROW LEVEL SECURITY;
-
-
 ALTER TABLE "public"."system_logs" ENABLE ROW LEVEL SECURITY;
 
 
@@ -4203,12 +4149,15 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 
 REVOKE ALL ON FUNCTION "public"."admin_update_user_profile"("p_user_id" "uuid", "p_first_name" "text", "p_last_name" "text", "p_avatar_url" "text", "p_clear_avatar" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_update_user_profile"("p_user_id" "uuid", "p_first_name" "text", "p_last_name" "text", "p_avatar_url" "text", "p_clear_avatar" boolean) TO "anon";
 GRANT ALL ON FUNCTION "public"."admin_update_user_profile"("p_user_id" "uuid", "p_first_name" "text", "p_last_name" "text", "p_avatar_url" "text", "p_clear_avatar" boolean) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."admin_update_user_profile"("p_user_id" "uuid", "p_first_name" "text", "p_last_name" "text", "p_avatar_url" "text", "p_clear_avatar" boolean) TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."assert_internal_role"("p_allow_direct" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."assert_internal_role"("p_allow_direct" boolean) TO "anon";
+GRANT ALL ON FUNCTION "public"."assert_internal_role"("p_allow_direct" boolean) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."assert_internal_role"("p_allow_direct" boolean) TO "service_role";
 
 
@@ -4262,13 +4211,6 @@ GRANT ALL ON FUNCTION "public"."bulk_insert_notifications"("p_rows" "jsonb") TO 
 
 
 
-REVOKE ALL ON FUNCTION "public"."check_and_record_webhook_event"("p_stripe_event_id" "text", "p_event_type" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."check_and_record_webhook_event"("p_stripe_event_id" "text", "p_event_type" "text") TO "anon";
-GRANT ALL ON FUNCTION "public"."check_and_record_webhook_event"("p_stripe_event_id" "text", "p_event_type" "text") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."check_and_record_webhook_event"("p_stripe_event_id" "text", "p_event_type" "text") TO "service_role";
-
-
-
 GRANT ALL ON FUNCTION "public"."check_user_consent"("p_document_type" "text", "p_document_version" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."check_user_consent"("p_document_type" "text", "p_document_version" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."check_user_consent"("p_document_type" "text", "p_document_version" "text") TO "service_role";
@@ -4282,8 +4224,7 @@ GRANT ALL ON FUNCTION "public"."confirm_user_file"("p_file_id" "uuid", "p_entity
 
 
 
-GRANT ALL ON FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text", "p_type" "text", "p_metadata" "jsonb", "p_created_by" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text", "p_type" "text", "p_metadata" "jsonb", "p_created_by" "uuid") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text", "p_type" "text", "p_metadata" "jsonb", "p_created_by" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."create_notification"("p_user_id" "uuid", "p_title" "text", "p_body" "text", "p_type" "text", "p_metadata" "jsonb", "p_created_by" "uuid") TO "service_role";
 
 
@@ -4296,12 +4237,15 @@ GRANT ALL ON FUNCTION "public"."create_user_file"("p_bucket" "text", "p_storage_
 
 
 REVOKE ALL ON FUNCTION "public"."deactivate_user"("p_user_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."deactivate_user"("p_user_id" "uuid") TO "anon";
 GRANT ALL ON FUNCTION "public"."deactivate_user"("p_user_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."deactivate_user"("p_user_id" "uuid") TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") TO "anon";
+GRANT ALL ON FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."delete_stale_push_tokens"("p_pairs" "jsonb") TO "service_role";
 
 
@@ -4360,17 +4304,21 @@ GRANT ALL ON FUNCTION "public"."get_my_organization_id"() TO "service_role";
 
 
 REVOKE ALL ON FUNCTION "public"."get_my_profile"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_my_profile"() TO "anon";
 GRANT ALL ON FUNCTION "public"."get_my_profile"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_my_profile"() TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."get_notification_flag"("p_key" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_notification_flag"("p_key" "text") TO "anon";
+GRANT ALL ON FUNCTION "public"."get_notification_flag"("p_key" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_notification_flag"("p_key" "text") TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."get_notification_flags"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_notification_flags"() TO "anon";
 GRANT ALL ON FUNCTION "public"."get_notification_flags"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_notification_flags"() TO "service_role";
 
@@ -4574,13 +4522,13 @@ GRANT ALL ON FUNCTION "public"."mark_notification_read"("p_notification_id" bigi
 
 
 
-GRANT ALL ON FUNCTION "public"."protect_profile_fields"() TO "anon";
-GRANT ALL ON FUNCTION "public"."protect_profile_fields"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."protect_profile_fields"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."protect_profile_fields"() TO "service_role";
 
 
 
 REVOKE ALL ON FUNCTION "public"."reactivate_user"("p_user_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."reactivate_user"("p_user_id" "uuid") TO "anon";
 GRANT ALL ON FUNCTION "public"."reactivate_user"("p_user_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."reactivate_user"("p_user_id" "uuid") TO "service_role";
 
@@ -4619,6 +4567,7 @@ GRANT ALL ON FUNCTION "public"."soft_delete_user_file"("p_file_id" "uuid") TO "s
 
 
 REVOKE ALL ON FUNCTION "public"."touch_user_activity"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."touch_user_activity"() TO "anon";
 GRANT ALL ON FUNCTION "public"."touch_user_activity"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."touch_user_activity"() TO "service_role";
 
@@ -4637,6 +4586,7 @@ GRANT ALL ON FUNCTION "public"."update_my_organization_name"("p_name" "text") TO
 
 
 REVOKE ALL ON FUNCTION "public"."update_my_profile"("p_first_name" "text", "p_last_name" "text", "p_avatar_url" "text", "p_timezone" "text", "p_theme_preference" "text", "p_clear_first_name" boolean, "p_clear_last_name" boolean, "p_clear_avatar_url" boolean, "p_clear_timezone" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."update_my_profile"("p_first_name" "text", "p_last_name" "text", "p_avatar_url" "text", "p_timezone" "text", "p_theme_preference" "text", "p_clear_first_name" boolean, "p_clear_last_name" boolean, "p_clear_avatar_url" boolean, "p_clear_timezone" boolean) TO "anon";
 GRANT ALL ON FUNCTION "public"."update_my_profile"("p_first_name" "text", "p_last_name" "text", "p_avatar_url" "text", "p_timezone" "text", "p_theme_preference" "text", "p_clear_first_name" boolean, "p_clear_last_name" boolean, "p_clear_avatar_url" boolean, "p_clear_timezone" boolean) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."update_my_profile"("p_first_name" "text", "p_last_name" "text", "p_avatar_url" "text", "p_timezone" "text", "p_theme_preference" "text", "p_clear_first_name" boolean, "p_clear_last_name" boolean, "p_clear_avatar_url" boolean, "p_clear_timezone" boolean) TO "service_role";
 
@@ -4649,6 +4599,7 @@ GRANT ALL ON TABLE "public"."app_settings" TO "service_role";
 
 
 REVOKE ALL ON FUNCTION "public"."update_notification_flag"("p_key" "text", "p_value" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."update_notification_flag"("p_key" "text", "p_value" boolean) TO "anon";
 GRANT ALL ON FUNCTION "public"."update_notification_flag"("p_key" "text", "p_value" boolean) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."update_notification_flag"("p_key" "text", "p_value" boolean) TO "service_role";
 
@@ -4766,12 +4717,6 @@ GRANT ALL ON TABLE "public"."profiles" TO "service_role";
 GRANT ALL ON TABLE "public"."push_tokens" TO "anon";
 GRANT ALL ON TABLE "public"."push_tokens" TO "authenticated";
 GRANT ALL ON TABLE "public"."push_tokens" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."stripe_webhook_events" TO "anon";
-GRANT ALL ON TABLE "public"."stripe_webhook_events" TO "authenticated";
-GRANT ALL ON TABLE "public"."stripe_webhook_events" TO "service_role";
 
 
 

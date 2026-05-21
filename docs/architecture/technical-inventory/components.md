@@ -128,6 +128,25 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 | NotificationBell | `components/notifications/notification-bell.tsx` | Client | Bell icon button showing unread count badge; opens NotificationList in a dropdown Popover; calls `useUnreadCount()` and `useMarkAllRead()`; subscribes to Realtime via `useRealtimeNotifications` |
 | NotificationList | `components/notifications/notification-list.tsx` | Client | Scrollable list of notification items rendered inside NotificationBell dropdown; calls `useNotifications()` and `useMarkRead()`; shows skeleton while loading, empty state when no notifications  |
 
+## Admin Sub-components (god-component splits, 2026-05-19)
+
+Extracted from `admin-audit-log-table.tsx` (552 → 314 lines) and `admin-settings-tabs.tsx` (372 → 66 lines) during Phase 3 of the `/improve-codebase-architecture` pipeline. Each original file is now a thin shell.
+
+### Audit Log Sub-components
+
+| Component | File | Type | Description |
+| --------- | ---- | ---- | ----------- |
+| `AuditLogFilters` | `components/admin/audit-log/filters.tsx` | Client | Filter bar for the audit log viewer: controls user_id, action, entity_type, date_from, date_to filters. Reads filter options from `AUDIT_ACTION_OPTIONS` and `ENTITY_TYPE_OPTIONS` constants in `lib/audit/types.ts`. |
+| `AuditLogDetailSheet` | `components/admin/audit-log/detail-sheet.tsx` | Client | Right-side Sheet panel with full audit log entry detail including before/after JSON diff view. Opens on row click in the audit log table. |
+
+### Settings Tab Sub-components
+
+| Component | File | Type | Description |
+| --------- | ---- | ---- | ----------- |
+| `GeneralTab` | `components/admin/settings-tabs/general-tab.tsx` | Client | General settings tab content: `app_name` CRUD via `upsert_app_setting` RPC + Realtime broadcast. |
+| `NotificationsTab` | `components/admin/settings-tabs/notifications-tab.tsx` | Client | Notifications settings tab content: admin email gating flags via `app_settings` (`useNotificationFlags` hook). |
+| `LegalTab` | `components/admin/settings-tabs/legal-tab.tsx` | Client | Legal settings tab content: `LegalPageEditor` for terms and privacy pages with optimistic concurrency guard. |
+
 ## Legal / Consent Components
 
 | Component           | File                                     | Type   | Description                                                                                                                                                                                                                                                                                     |

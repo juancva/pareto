@@ -95,6 +95,7 @@ supabase/.temp
 
 trees/
 .claude/worktrees/
+.claire/
 .turbo/
 
 # Expo export artifacts
@@ -108,3 +109,4 @@ plan-status.yml
 
 # Visual QA baselines (local machine state)
 docs/qa/screenshots/mobile-baseline/
+docs/qa/full-review-loop/

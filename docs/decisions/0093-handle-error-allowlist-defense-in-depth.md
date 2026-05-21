@@ -7,7 +7,7 @@ supersedes: []
 superseded-by: []
 ---
 
-# 0090: handleError uses an allowlist of user-facing messages
+# 0093: handleError uses an allowlist of user-facing messages
 
 ## Context
 
@@ -54,3 +54,27 @@ Forks add new user-facing messages by extending `ERROR_MESSAGES` (PostgREST / RP
 - Implementation: `packages/db/src/errors.ts` (commit `7a76d21`)
 - Review pass: `/full-review-loop` iter-3 (PR #10)
 - Related: ADR-0072 (post-2026-04-12 security review hardening)
+
+## Amendments
+
+### 2026-05-19: Zod parse-error sanitization
+
+The original ADR closed raw `Error.message` leakage through Supabase/PostgREST shapes but did not address `ZodError`. Zod's default messages echo the input value, which can include user-pasted content (`<script>` tags, JSON dumps, sensitive tokens) in UI toasts and inline form errors.
+
+**Fix:** `handleError` now detects `ZodError` by shape (`name === "ZodError"` and `Array.isArray(issues)`) and returns a curated generic message: `"Invalid input. Please check your entries."` The full `ZodError` is preserved in the `reportError` payload (with `context: { type: "ZodError" }`) for observability. Shape-based detection is used to keep `packages/db` dependency-free of zod at runtime.
+
+The Zod guard fires BEFORE the allowlist check to prevent a hypothetical future hook that wraps a Zod parse inside `new Error(zodErr.message)` from slipping through.
+
+**Callers audited (2 real callers of `@pareto/db/errors handleError`):**
+
+- `apps/web/components/account/profile-form.tsx:12` (import)
+- `apps/web/components/account/profile-form.tsx:106` (`toast.error(handleError(err))`)
+- `apps/web/components/account/profile-form.tsx:144` (`setSubmitError(handleError(err))`)
+
+The 4 grep matches in `apps/web/components/ui/minimal-tiptap/extensions/image/image.ts` are a local function with the same name, NOT imports of `@pareto/db/errors`.
+
+Real callers receive errors from hooks that use `toAppError`/`toAuthError`. The Zod guard is transparent for these callers today: they currently never pass a ZodError. If a future change does, the guard kicks in as intended.
+
+**Change is transparent for all non-Zod errors.** The `USER_FACING_MESSAGES` allowlist is unchanged.
+
+**Tests:** `packages/db/__tests__/errors-zod-sanitization.test.ts` (7 P0 cases: XSS reflection, JSON leakage, observability roundtrip, allowlist regression, fallback regression, shape detection edge cases).

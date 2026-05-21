@@ -70,4 +70,4 @@ No tests for critical paths  TDD for auth + payments       100% coverage mandate
 - Performance is measurable: claim "performant" only with evidence (benchmark, profiler output, or known pattern). See `global/monitoring-health-checks`.
 - Default-excellent: the minimum bar is already high. Raising it further is optional. Lowering it is not.
 
-**See also:** `global/code-quality`, `global/security-first`, `global/safe-refactoring`, `global/spec-driven-development`
+**See also:** `global/code-quality`, `global/security-first`, `global/safe-refactoring`, `global/software-fundamentals`

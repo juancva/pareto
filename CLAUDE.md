@@ -144,13 +144,45 @@ DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) op
 
 ## Standards & Documentation
 
-- **agent-os standards** (`agent-os/standards/index.yml`): 90+ conventions. Consult before writing/reviewing.
+- **agent-os standards** (`agent-os/standards/index.yml`): 194 conventions. Full discovery via index; load-bearing ones tabulated below.
 - **DAC docs** (`docs/index.yml`): technical inventory (DRY guard), domain rules, features, SOPs. Check master map first.
 - **Technical inventory** (`docs/architecture/technical-inventory/`): check before creating components/hooks/functions.
+
+### Critical Standards by Role (selective load; SSoT in `index.yml`)
+
+| Role | Standards (path under `agent-os/standards/`) |
+|------|----------------------------------------------|
+| **Foundation** | global/software-fundamentals, global/dev-principles, global/staff-grade-pareto, global/worktree-safety |
+| **Backend** | global/backend-layer-selection, global/entity-hook-ssot, global/cross-platform-development, supabase/response-envelope, supabase/rpc-first, supabase/rls-pragmatic, supabase/session-proxy-pattern |
+| **Queries** | database/search-progressive-upgrade, database/accent-insensitive-search, database/cursor-pagination, database/migration-safety |
+| **Frontend** | frontend/design-first-workflow, frontend/modal-sheet-drawer-patterns, frontend/form-patterns, frontend/spacing-scale, frontend/pagination, frontend/accessibility-baseline, frontend/admin-ui-patterns |
+| **Mobile** | frontend/mobile-auth-flow, frontend/expo-router-patterns, frontend/react-native-review-checklist |
+| **Quality** | global/testing-strategy, global/ai-loop-safety-patterns, global/feature-development-workflow |
+
+### ADRs Hot by Domain (load on demand; full index in `docs/index.yml`)
+
+| Domain | ADRs |
+|--------|------|
+| **Foundation & Logging** | 0001 (logging tables), 0011 (RLS pragmatic), 0020 (logging strategy), 0022 (PostHog observability) |
+| **Architecture & Monorepo** | 0059 (monorepo structure), 0060 (packages/ui stub), 0061 (sync-env mobile), 0062 (backend layer), 0088 (entity-hook SSoT), 0089 (cross-platform parity) |
+| **Auth & Security** | 0034 (column allowlist), 0041 (redirect security), 0043 (return-url canonical), 0072 (RLS silent failures) |
+| **UI & Design** | 0026 (UI-first), 0049 (pagination patterns), 0053 (overlay patterns), 0065 (route group index convention), 0070 (marketing navbar sticky), 0076 (Base UI intent), 0084 (mobile drawer Sheet) |
+| **Recent foundation** | 0080 (two-adapters drift), 0090 (error mapper allowlist), 0091 (fork-time index filter), 0095 (DB dump strategy) |
 
 DAC sync: small (1-2 docs) -> `/update-docs` main thread; large (3+ files or architectural) -> `doc-manager` agent. Verbal business rule/threshold -> `/capture-knowledge`.
 
 Standards injection: `/agent-os:inject-standards` runs main thread only. Sub-agents need explicit list in prompt.
+
+## Pattern SSoT (code-as-context)
+
+Highest-traffic patterns; consult BEFORE writing equivalents. AI tends to re-derive them otherwise.
+
+- **Search (RPC + UI):** debounce + minLength=3 + `placeholderData: (prev) => prev` on the backing hook (prevents SearchInput focus loss). Standard: `agent-os/standards/database/search-progressive-upgrade.md`.
+- **Accent-insensitive search:** `immutable_unaccent()` wrapper + functional GIN indexes; default for any RPC over user-entered text. Standard: `agent-os/standards/database/accent-insensitive-search.md`.
+- **Pagination:** offset (`DataTablePagination`, bounded "Page X of Y") vs cursor (`CursorPagination`, append-only, keyset on `created_at DESC, id DESC`). Standards: `agent-os/standards/frontend/pagination.md` + `agent-os/standards/database/cursor-pagination.md`. Decision: `docs/architecture/patterns/admin-table-pagination.md`.
+- **Response envelopes (MANDATORY):** RPC flat snake_case: `{data, total, page, page_size, total_pages}` (offset) or `{data, has_more, next_cursor}` (cursor). Edge Functions: `{data, error}` + HTTP status. SSoT: `agent-os/standards/supabase/response-envelope.md`.
+- **DRY / DB functions:** check `docs/architecture/technical-inventory/db-functions.md` (RPC registry) and `docs/architecture/technical-inventory/` (full inventory) before creating new logic.
+- **Performance defaults:** cache tiers via `packages/hooks/src/query-config.ts` (`CACHE_TIERS`: STATIC/SLOW/NORMAL/FAST/REALTIME). React Query: `retry: 1`, `placeholderData` for perceived speed.
 
 ## Lifecycle Documentation
 

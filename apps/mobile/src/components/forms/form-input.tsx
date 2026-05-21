@@ -8,7 +8,7 @@ import React from "react";
 
 import { useFormFieldLabelId } from "@/components/forms/form-field";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { cn } from "@pareto/utils";
 
 type FormInputProps = React.ComponentProps<typeof Input> & {
   invalid?: boolean;

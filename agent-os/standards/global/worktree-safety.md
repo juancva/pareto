@@ -17,9 +17,9 @@ Rules for safe parallel development using git worktrees, whether via Claude Code
 - **Clean up merged worktrees before starting new waves.** Stale worktrees waste disk (each carries its own `node_modules`).
 - **Phases that share files should NOT run in parallel.** Review task file lists before launching. If two phases edit the same migration, component, or config file, serialize them.
 
-## Concurrency Limit
+## Concurrency
 
-Max 3 concurrent worktrees (convention). Each worktree carries a full `node_modules` copy; more than 3 inflates disk usage and slows `pnpm install` during setup.
+No fixed cap. Claude Code v2.1.145+ auto-isolates subagents with `isolation: worktree` and auto-cleans worktrees when no changes were made. Practical limit: each worktree carries its own `node_modules` (~500MB-2GB); monitor disk if running 5+ in parallel.
 
 ## Two Worktree Mechanisms
 
