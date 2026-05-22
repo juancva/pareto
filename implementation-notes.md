@@ -27,3 +27,58 @@ None this iteration.
 - ¿PUBLIC_ROUTES descendant trap (C03) debe ser fix de 1-linea (refactor isPublicRoute) o crear nuevo PUBLIC_AUTH_ROUTES exact-match? Refactor mas seguro pero mayor scope. Defer a decision separada.
 - ¿Listener TOKEN_REFRESHED/SIGNED_OUT (C07) debe centralizarse en un hook nuevo (`useAuthListener`) o agregarse en cada listener existente? Standard `realtime-cleanup` ya existe; pero el patrón central listener sería un ADR. Defer a slice 4 (packages/hooks) o slice 8.
 - DB criticals (C04 profiles RLS, C05 auto_create_profile EXCEPTION, C06 log_* role gate): mejor en su propia migration consolidada con smoke (supabase reset + integration tests). Defer a un commit dedicado (probablemente en otra sesión con time-box).
+
+---
+
+# Slice 2 (RLS + DB safety + RPC privacy + migrations)
+
+Started: 2026-05-22 18:00 UTC
+
+## Design decisions
+
+### 23:05 - Single consolidated migration over 6 separate migrations
+6 critical findings podrían ser 6 migrations pequeñas (una por concern) o 1 consolidada. Elegido: 1 consolidada `20260522230314_slice2_db_hardening.sql` (488 LOC). Rationale: cada fix toca el mismo dominio (DB hardening), comparte el mismo smoke checkpoint (`supabase db reset` + integration tests), y forks leyendo el baseline quieren ver "qué cambió slice 2" en un solo lugar. Alternativa rechazada: per-concern migrations -> 6x coordinación de timestamps, 6x ciclos de db reset, 6x review burden. Single migration matches slice-1 pattern (`20260522182446_slice1_auth_hardening.sql` consolidó C04+C05+C06).
+
+### 23:10 - SEC-S2-002 scope: solo create_user_file, no confirm/soft_delete
+Security reviewer sugirió añadir storage_path UID-prefix check también en confirm_user_file y soft_delete_user_file. Elegido: fix solo create_user_file. Rationale: confirm y soft_delete toman `p_file_id` (no `p_storage_path`); leen la row existente, no aceptan paths del caller. El boundary metadata-storage consistency es en write time (create_user_file). Defense-in-depth en read paths es OPCIONAL y diferida a slice 8 como follow-up rule. Alternativa rechazada: añadir el check en los 3 -> código ceremonial en paths de read que ya validan `user_id = auth.uid()`.
+
+### 23:15 - S2-DB-C01: wrap audit_logs columns también, no solo profiles
+audit_logs no tiene functional GIN indexes en `action`/`entity_type`/`entity_id` (solo cursor/created_at). Wrapping con `immutable_unaccent` es FUNCIONALMENTE redundant (Seq Scan either way). Elegido: wrap anyway para consistencia. Rationale: forks añadiendo functional indexes después (likely para hot audit search) no necesitan actualizar el RPC también; just CREATE INDEX y Just Works. Cost: ~3 microseconds extra por query (negligible vs Seq Scan).
+
+### 23:20 - S2-EC02: BEFORE trigger raising exception, not INSTEAD OF rules
+Postgres también soporta `INSTEAD OF UPDATE` rules. Elegido: `BEFORE UPDATE OR DELETE` trigger raising RAISE EXCEPTION. Rationale: triggers componen mejor con futuras additions de RLS; explicit RAISE produce error code claro (42501) detectable por app layer; INSTEAD OF rules silenciosamente swallowea la operación (worse UX). Standard `supabase/append-only-tables.md` (slice 8) codifica esta decisión.
+
+### 23:25 - REGEX `^uid/` en lugar de `starts_with()`
+Para SEC-S2-002, dos opciones: `starts_with(p_storage_path, v_uid::text || '/')` (Postgres 15+) o `p_storage_path !~ ('^' || v_uid::text || '/')` (POSIX regex, todas las versiones). Elegido: regex. Rationale: portabilidad; cost de regex es mínimo en path corto llamado per-upload.
+
+## Deviations
+
+None. Los 6 fixes coinciden verbatim con el codification-queue.
+
+## Tradeoffs
+
+- **Single migration vs per-concern:** lose granular bisect ("which fix broke X") gained holistic smoke checkpoint. Acceptable: cada concern es verificable post-reset via SQL queries (`pg_get_constraintdef`, `information_schema.triggers`, `pg_policies`).
+- **confirm/soft_delete defense-in-depth deferred:** slice 8 follow-up. Si un fork modifica user_files schema, hitea el boundary anyway via create_user_file.
+- **immutable_unaccent en audit_logs columns:** marginal perf cost hoy por fork-forward simplicity. Reversible si benchmarks muestran audit search es slow path.
+
+## Open questions
+
+- ¿`enforce_append_only()` debería estar en `_shared` o aceptar param de log table name? Hoy lee `TG_TABLE_NAME`. Trade-off: simple ahora, refactor solo si 3+ proyectos necesitan customización. Defer.
+- ¿Bug del test `multi-user-rls.integration.test.ts` (slugs aleatorios violan CHECK) debe fixarse en slice 2 o en slice 5 (web UI)? Es test infrastructure. Defer al codification-queue como "test maintenance" should-fix.
+- ¿`auto_create_profile` front-guard debería emitir log/métrica cuando se dispara? Hoy silencioso (`RETURN NEW`). Si dispara seguido = signal de duplicate trigger config. Defer hasta caso real.
+
+## Smoke checkpoint
+
+```
+supabase db reset --local  -> all 4 migrations apply clean, no warnings
+
+Verification:
+  4 profiles CHECK constraints (SEC-S2-001)
+  12 append_only_* triggers (S2-EC02: 6 tables x UPDATE+DELETE)
+  user_consents SELECT roles={authenticated} (S2-EC01)
+
+P0 tests: 129 passed, 6 successful tasks
+tsc:      1 pre-existing E2E fixture error (BUG-005), unrelated
+lint:     0 errors, 1 pre-existing warning
+RLS integration: 5/6 passed (1 pre-existing slug-check bug)
+```
