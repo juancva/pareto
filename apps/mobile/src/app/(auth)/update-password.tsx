@@ -164,7 +164,7 @@ export default function UpdatePasswordScreen() {
                 <FormInput
                   value={password}
                   onChangeText={setPassword}
-                  placeholder="At least 6 characters"
+                  placeholder="8+ chars, upper, lower, number"
                   secureTextEntry
                   autoComplete="new-password"
                   textContentType="newPassword"
