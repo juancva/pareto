@@ -98,7 +98,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!sessionRef.current) return;
       if (state === "active") {
         supabase.auth.startAutoRefresh();
-      } else {
+      } else if (state === "background") {
+        // S1-S16: only stop refresh on "background"; "inactive" is iOS-only transient
+        // state (notification pull-down, app switcher) and should not interrupt refresh
         supabase.auth.stopAutoRefresh();
       }
     });
