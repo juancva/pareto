@@ -205,6 +205,8 @@ global:
     description: "KISS > YAGNI > DRY, guard clauses, RORO pattern, comment policy, anti-AI-slop checklist"
   dev-principles:
     description: "Sister of software-fundamentals. KISS > YAGNI > DRY priority order, measurable-cost rule for reviewers, composition over inheritance, guard clauses. Anti-spam guardrail: only flag violations that cost something measurable."
+  change-burden-of-proof:
+    description: "A change without signal (real friction, fork failure, security finding, measured slowness) is churn. Default no-op when in doubt. Doing nothing is a first-class output. Symmetry is not signal. Apply burden to your own proposals (consolation features, side flags) with the same rigor."
   response-shaping:
     description: "Named DTO tiers (Ref, Summary, Detail) for API responses. Define types upfront, implement mappers on-demand"
   visual-regression:
