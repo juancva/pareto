@@ -1,4 +1,20 @@
-/** Shared storage constants for client and cross-platform modules. */
+/**
+ * Shared storage constants for client and cross-platform modules.
+ *
+ * Two-adapters parity (ADR-0080): this file is the TypeScript half of a
+ * cross-runtime pair. The Deno half lives at:
+ *   supabase/functions/_shared/storage-constants.ts
+ *
+ * Keep both files in sync. Buckets, entity types, MIME allowlist, and size
+ * cap MUST match. Drift between them produces a confused trust boundary
+ * (client validates one set, Edge Function accepts another) and a security
+ * landmine for forks. When adding or removing any value here, edit the Deno
+ * file in the same commit. The SQL last-line-of-defense lives in:
+ *   supabase/migrations/.../is_valid_entity_type
+ *
+ * Until a codegen step closes the gap, forks adding a new entity type or
+ * MIME must edit all three locations.
+ */
 export const AVATARS_BUCKET = "avatars";
 export const FILES_BUCKET = "files";
 export const TEMP_BUCKET = "temp";
