@@ -18,8 +18,6 @@ import { Alert, AppState } from "react-native";
 
 import { createClient } from "@pareto/db";
 
-const supabase = createClient();
-
 type AuthContextValue = {
   session: Session | null;
   isLoading: boolean;
@@ -29,6 +27,8 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  // S1-S11: lazy construction; SecureStore adapter is ready when component mounts
+  const supabase = useRef(createClient()).current;
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 

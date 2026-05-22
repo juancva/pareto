@@ -21,8 +21,6 @@ import { handleAuthError } from "@pareto/db/errors";
 import { signInWithOAuth, type OAuthProvider } from "@/lib/auth/oauth";
 import { reportError, trackEvent } from "@/lib/observability";
 
-const supabase = createClient();
-
 type FieldErrors = Partial<Record<keyof LoginInput, string>>;
 
 export default function LoginScreen() {
@@ -64,6 +62,8 @@ export default function LoginScreen() {
     setFieldErrors({});
     setIsPending(true);
     try {
+      // S1-S11: lazy construction; SecureStore adapter is ready when user submits
+      const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword(parsed.data);
       if (error) {
         setFormError(handleAuthError(error));

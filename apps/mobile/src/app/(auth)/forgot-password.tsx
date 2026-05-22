@@ -20,8 +20,6 @@ import { Text } from "@/components/ui/text";
 import { handleAuthError } from "@pareto/db/errors";
 import { reportError, trackEvent } from "@/lib/observability";
 
-const supabase = createClient();
-
 type FieldErrors = Partial<Record<keyof ForgotPasswordInput, string>>;
 
 export default function ForgotPasswordScreen() {
@@ -46,6 +44,8 @@ export default function ForgotPasswordScreen() {
     setFieldErrors({});
     setIsPending(true);
     try {
+      // S1-S11: lazy construction; SecureStore adapter is ready when user submits
+      const supabase = createClient();
       const redirectTo = Linking.createURL("/update-password");
       const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
         redirectTo,
