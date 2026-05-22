@@ -107,7 +107,9 @@ export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
         ))}
       </div>
 
-      {error && <p className="text-destructive text-center text-sm">{error}</p>}
+      <p role="alert" aria-live="assertive" className="text-destructive text-center text-sm">
+        {error ?? ""}
+      </p>
     </div>
   );
 }

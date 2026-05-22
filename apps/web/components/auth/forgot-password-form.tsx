@@ -55,6 +55,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
       {success ? (
         <Card>
           <CardHeader>
+            <h1 className="sr-only">Check your email</h1>
             <CardTitle className="text-2xl">Check your email</CardTitle>
           </CardHeader>
           <CardContent>
@@ -76,6 +77,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
       ) : (
         <Card>
           <CardHeader>
+            <h1 className="sr-only">Reset your password</h1>
             <CardTitle className="text-2xl">Reset your password</CardTitle>
             <CardDescription>
               Type in your email and we&apos;ll send you a link to reset your password

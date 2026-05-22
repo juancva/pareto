@@ -128,6 +128,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
         </div>
         <Card>
           <CardHeader>
+            <h1 className="sr-only">Link expired</h1>
             <CardTitle className="text-2xl">Link expired</CardTitle>
             <CardDescription>Your password reset link has expired or is invalid.</CardDescription>
           </CardHeader>
@@ -149,6 +150,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
         </div>
         <Card>
           <CardHeader>
+            <h1 className="sr-only">Password updated</h1>
             <CardTitle className="text-2xl">Password updated</CardTitle>
             <CardDescription>Your password has been changed successfully.</CardDescription>
           </CardHeader>
@@ -172,6 +174,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
       </div>
       <Card>
         <CardHeader>
+          <h1 className="sr-only">Reset your password</h1>
           <CardTitle className="text-2xl">Reset your password</CardTitle>
           <CardDescription>Please enter your new password below.</CardDescription>
         </CardHeader>
