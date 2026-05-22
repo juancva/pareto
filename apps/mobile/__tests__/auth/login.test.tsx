@@ -48,7 +48,9 @@ describe("LoginScreen", () => {
     expect(mockSignIn).not.toHaveBeenCalled();
   });
 
-  it("calls signInWithPassword and navigates on success", async () => {
+  // S1-S15: navigation is handled by AuthGate in _layout.tsx after SIGNED_IN fires;
+  // calling router.replace from handleSubmit would race with AuthGate.
+  it("calls signInWithPassword on success and does NOT navigate directly (AuthGate handles it)", async () => {
     render(<LoginScreen />);
     fireEvent.changeText(screen.getByPlaceholderText("you@example.com"), "test@example.com");
     fireEvent.changeText(screen.getByPlaceholderText("Your password"), "ValidPass1!");
@@ -60,7 +62,8 @@ describe("LoginScreen", () => {
         password: "ValidPass1!",
       });
     });
-    expect(mockReplace).toHaveBeenCalledWith("/(app)");
+    // AuthGate (not handleSubmit) triggers navigation; no direct router.replace expected
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it("displays error message on auth failure", async () => {
@@ -106,9 +109,11 @@ describe("LoginScreen", () => {
       data: { session: { user: { id: "u1" } } },
       error: null,
     });
+    // S1-S15: button re-enables after success; AuthGate handles navigation (no router.replace)
     await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Sign in")).toBeOnTheScreen();
     });
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it("handles network rejection (promise throw, not Supabase error shape)", async () => {
