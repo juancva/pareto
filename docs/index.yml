@@ -310,11 +310,6 @@ files:
     priority: medium
     status: active
     tech: [frontend, nextjs]
-  - path: decisions/0039-planning-id-schema-v2.md
-    context: "Load when creating, reviewing, or migrating plan task IDs, or when running planning skills (shape-spec, audit-plan, refine-phase, execute-plan, review-to-plan). ADR 0039: Planning ID Schema V2."
-    priority: medium
-    status: active
-    tech: [domain]
   - path: decisions/0046-permission-matrix-read-only.md
     context: "Load when building admin settings roles/permissions UI or considering RBAC schema changes. ADR 0046: Permission Matrix as Read-Only Reference Table."
     priority: medium
@@ -345,11 +340,6 @@ files:
     priority: medium
     status: active
     tech: [nextjs, supabase]
-  - path: decisions/0057-wave-1-3-implementation-decisions.md
-    context: "Load when reviewing boilerplate implementation decisions from Waves 1-3 (sticky headers, action menus, search-first, DataTable column visibility, URL state sync). ADR 0057: Wave 1-3 Boilerplate Implementation Decisions."
-    priority: medium
-    status: active
-    tech: [frontend, nextjs]
   - path: decisions/0060-packages-ui-stub-vs-real.md
     context: "Load when considering adding shared UI components to packages/ui, evaluating cross-platform component libraries, or deciding whether to implement Tamagui/react-native-web. ADR 0060: packages/ui Intentional Stub -- Shared Token Strategy Over Shared Components."
     priority: medium
@@ -365,11 +355,6 @@ files:
     priority: medium
     status: active
     tech: [nextjs]
-  - path: decisions/0066-sticky-toolbar-pattern.md
-    context: "Load when implementing sticky toolbars, filter bars, or tab bars in sidebar-layout pages. ADR 0066: stick filters/tabs, let title scroll away (breadcrumb provides wayfinding)."
-    priority: medium
-    status: active
-    tech: [frontend, nextjs]
   - path: decisions/0067-role-aware-account-routing.md
     context: "Load when routing the Account link in nav menus across user roles. ADR 0067: pathname on /admin/* → /admin/account (same UI as portal, URL preserved); otherwise → /portal/account."
     priority: medium
@@ -435,16 +420,6 @@ files:
     priority: medium
     status: active
     tech: [domain]
-  - path: decisions/0073-progressive-depth-loop-skills.md
-    context: "Load when building, reviewing, or modifying any loop/orchestrator skill. ADR 0073: Progressive depth as default. Cheap triage first, escalate on findings, --thorough for full depth."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0074-model-aware-dispatch-review-agents.md
-    context: "Load when dispatching reviewer agents, choosing model tiers for review loops, or optimizing token cost in orchestrators. ADR 0074: Model-Aware Dispatch."
-    priority: medium
-    status: active
-    tech: [domain]
   - path: decisions/0076-intent-migrate-base-ui.md
     context: "Load when choosing a UI primitive library for a new project, evaluating Base UI vs Radix, or planning a migration from shadcn/ui to base-vega. ADR 0076: Intent to Migrate to Base UI."
     priority: medium
@@ -456,16 +431,6 @@ files:
     status: active
     tech: [supabase, database]
   # ── Feature Registry ────────────────────────────────────────────────────────
-  - path: ../features/README.md
-    context: "Load when installing a feature module, deciding what belongs in the base template, or understanding the feature registry philosophy. Entry point for all installable feature modules."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: ../features/registry.json
-    context: "Load when automating feature installation, reading module file manifests, or understanding what files each feature module touches."
-    priority: medium
-    status: active
-    tech: [domain]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
@@ -717,26 +682,6 @@ files:
     tech: [domain]
   - path: features/account/README.md
     context: "Load when building user settings, profile page, or account management."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/account/billing/README.md
-    context: "Load when implementing Billing & Payments."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/account/billing/invoice-history.md
-    context: "Load when implementing Invoice History."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/account/billing/payment-methods.md
-    context: "Load when implementing Payment Methods."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/account/billing/plan-management.md
-    context: "Load when implementing Plan Management."
     priority: medium
     status: stub
     tech: [nextjs, supabase]
@@ -1490,51 +1435,6 @@ files:
     priority: medium
     status: stub
     tech: [supabase, nextjs]
-  - path: features/onboarding/README.md
-    context: "Load when implementing wizards, user tours, or onboarding checklists. Wizard sub-feature is shipped; checklist and tours are stubs."
-    priority: medium
-    status: active
-    tech: [nextjs, supabase]
-  - path: features/onboarding/checklist/README.md
-    context: "Load when implementing Onboarding Checklist."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/checklist/progress-tracking.md
-    context: "Load when implementing Progress Tracking."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/tours/README.md
-    context: "Load when implementing Product Tours."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/tours/guided-tours.md
-    context: "Load when implementing Guided Tours."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/tours/tooltips.md
-    context: "Load when implementing Tooltips."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/wizard/README.md
-    context: "Load when implementing Onboarding Wizard."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/wizard/skip-logic.md
-    context: "Load when implementing Skip Logic."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/wizard/step-flow.md
-    context: "Load when working with the onboarding wizard: 3-step Dialog (Welcome, Brand Setup, Done), StepWizard shell, complete_onboarding() RPC, completeOnboardingAction server action."
-    priority: medium
-    status: active
-    tech: [nextjs, supabase]
   - path: features/search/README.md
     context: "Load when implementing full-text search, filtering, or sorting."
     priority: medium

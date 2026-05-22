@@ -26,14 +26,14 @@ Standard: `agent-os/standards/global/template-polish-discipline.md`
 | Architecture  | green  | 2026-05-18 (iter-10) | iter-10 reviewers found 0 shallow modules in `packages/storage/`. The `client()` wrapper in avatar.ts was flagged as shallow but provides a type-seam under un-built worktrees; deepening tabled until type-annotation strategy is decided (T3-9). | post iter-11 |
 | Security      | yellow | 2026-05-18 (iter-10) | iter-10 security-reviewer + db-reviewer on storage surface: 1 P2 (M1 — `confirm_user_file` doesn't validate entity_id ownership; theoretical for the template, real fork-safety landmine), 4 P3, 2 P1 (REVOKE EXECUTE FROM anon on 3 write RPCs; add user_files to realtime publication). Defense-in-depth: server-side magic-byte gap (T2-6 / T3-7). | post iter-11 |
 | Docs (DAC)    | green  | 2026-05-18 (iter-10) | iter-D1 closed the docs cleanup; iter-10 added one in-root archive rescue (`security-findings.md` → `docs/security/findings-2026-05-17.md`). | post iter-11 |
-| Tests         | yellow | 2026-05-17          | No E2E framework (PKO-15); body-size check Edge (perf P1). `pnpm test:critical` green (36/36) post Phase 1A | post iter-3                             |
+| Tests         | yellow | 2026-05-17          | No E2E framework; body-size check Edge (perf P1). `pnpm test:critical` green (36/36) post Phase 1A | post iter-3                             |
 
 ## Optional dimensions (add only on signal)
 
 Not tracked yet. Add a row when one of these accumulates concrete pending items:
 - Design system
 - Performance
-- Mobile parity (currently tracked in app-snapshot PKO-278/279, watching for promotion)
+- Mobile parity (currently tracked in app-snapshot, watching for promotion)
 - Build / CI
 - Observability
 

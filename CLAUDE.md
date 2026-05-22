@@ -144,7 +144,7 @@ DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) op
 
 ## Standards & Documentation
 
-- **agent-os standards** (`agent-os/standards/index.yml`): 194 conventions. Full discovery via index; load-bearing ones tabulated below.
+- **agent-os standards** (`agent-os/standards/index.yml`): 187 conventions. Full discovery via index; load-bearing ones tabulated below.
 - **DAC docs** (`docs/index.yml`): technical inventory (DRY guard), domain rules, features, SOPs. Check master map first.
 - **Technical inventory** (`docs/architecture/technical-inventory/`): check before creating components/hooks/functions.
 
