@@ -17,11 +17,25 @@ export function validateRedirectUrl(url: string | null, fallback?: string): stri
   // Reject newline/carriage-return injection
   if (/[\n\r]|%0[aAdD]/i.test(url)) return safeFallback;
 
+  // S1-S07: reject ASCII control chars (tab, NUL, DEL, etc.)
+
+  if (/[\x00-\x1F\x7F]/.test(url)) return safeFallback;
+
   // Use URL parser to catch encoding tricks (%2F%2F, etc.)
   try {
     const parsed = new URL(url, "http://n");
     if (parsed.host !== "n") return safeFallback;
   } catch {
+    return safeFallback;
+  }
+
+  // S1-S12: reject auth-flow routes that would cause redirect loops
+  // These routes are terminal (they redirect internally); using them as
+  // return-url values creates infinite loops or confuses the auth state machine.
+  const AUTH_LOOP_ROUTES = ["/login", "/sign-up", "/forgot-password", "/callback", "/confirm"];
+  if (
+    AUTH_LOOP_ROUTES.some((r) => url === r || url.startsWith(`${r}?`) || url.startsWith(`${r}/`))
+  ) {
     return safeFallback;
   }
 
