@@ -43,5 +43,13 @@ export async function compressImage(file: File, opts?: CompressImageOptions): Pr
     throw new Error("Image compression produced an empty file.");
   }
 
+  // Fallback: if "compression" produced a larger file than the original
+  // (common for already-optimized small PNGs converted to webp), return the
+  // original. Forks shipping file uploads from screenshots, app-generated
+  // PNGs, or small icons would otherwise upload an inflated payload.
+  if (compressed.size > file.size) {
+    return file;
+  }
+
   return compressed as File;
 }
