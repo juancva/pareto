@@ -120,6 +120,7 @@ A clear decision matrix for where business logic lives, so forks don't drift int
 - **Webhooks** (Stripe, Resend, RevenueCat) live in Edge Functions, surviving Vercel rollbacks
 - **AI streaming** uses Route Handlers with Vercel AI SDK + AI Gateway (multi-provider fallback)
 - **Server Actions** only when the flow passes the 2-year web-only test
+- **Edge Function CORS:** set `ALLOWED_ORIGINS` per Supabase project before going live: `supabase secrets set ALLOWED_ORIGINS=https://app.example.com,https://example.com --project-ref <ref>`. Local dev is permissive; prod requires an explicit allow-list (see `apps/web/.env.example`).
 - Full matrix, anti-patterns, and cost analysis: `agent-os/standards/global/backend-layer-selection.md` (ADR-0062)
 
 ### Documentation System
