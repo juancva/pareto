@@ -64,12 +64,16 @@ function AuthGate() {
 
     if (!session && !inAuthGroup) {
       router.replace("/(auth)/login");
+      // S1-S14: return before hideAsync so splash stays until navigation lands
+      return;
     } else if (session && inAuthGroup && !isCallback) {
       // Skip redirect during OAuth callback to avoid racing with code exchange
       router.replace("/(app)");
+      // S1-S14: return before hideAsync so splash stays until navigation lands
+      return;
     }
 
-    // Hide splash after navigation decision (not before)
+    // Only hide splash when already on the correct route (no navigation pending)
     SplashScreen.hideAsync();
   }, [session, isLoading, segments, router]);
 

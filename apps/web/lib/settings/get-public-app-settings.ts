@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createAnonServerClient } from "@/lib/supabase/anon";
 import { logError } from "@/lib/logging";
@@ -40,8 +41,12 @@ const fetchPublicAppSettings = unstable_cache(
 /**
  * Returns public app settings (anon-safe), cached server-side.
  * Cache invalidates via `revalidateTag(PUBLIC_APP_SETTINGS_TAG)` after admin updates.
+ *
+ * S1-S17: React.cache() deduplicates calls within the same RSC request (e.g., login/page.tsx
+ * and AuthSplitLayout both call this; without cache() the DB round-trip runs twice).
+ * unstable_cache() handles cross-request caching (5-minute TTL).
  */
-export async function getPublicAppSettings(): Promise<PublicAppSettings> {
+export const getPublicAppSettings = cache(async (): Promise<PublicAppSettings> => {
   const raw = await fetchPublicAppSettings();
   const appName =
     (raw.find((s) => s.key === "app_name")?.value as string | undefined) ?? FALLBACK_APP_NAME;
@@ -50,4 +55,4 @@ export async function getPublicAppSettings(): Promise<PublicAppSettings> {
     FALLBACK_SUPPORT_EMAIL;
 
   return { appName, supportEmail, raw };
-}
+});

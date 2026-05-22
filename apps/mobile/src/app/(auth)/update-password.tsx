@@ -22,12 +22,12 @@ import { Text } from "@/components/ui/text";
 import { handleAuthError } from "@pareto/db/errors";
 import { reportError, trackEvent } from "@/lib/observability";
 
-const supabase = createClient();
-
 type FieldErrors = Partial<Record<keyof UpdatePasswordInput, string>>;
 
 export default function UpdatePasswordScreen() {
   const router = useRouter();
+  // S1-S11: lazy construction; SecureStore adapter is ready when component mounts
+  const supabase = useRef(createClient()).current;
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -164,7 +164,7 @@ export default function UpdatePasswordScreen() {
                 <FormInput
                   value={password}
                   onChangeText={setPassword}
-                  placeholder="At least 6 characters"
+                  placeholder="8+ chars, upper, lower, number"
                   secureTextEntry
                   autoComplete="new-password"
                   textContentType="newPassword"

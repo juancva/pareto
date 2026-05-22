@@ -50,7 +50,10 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   email_not_confirmed: "Please confirm your email before logging in.",
   user_not_found: "Invalid email or password.",
   email_exists: "An account with this email already exists.",
-  weak_password: "Password is too weak. Use at least 6 characters.",
+  // SSoT for password policy lives in @pareto/validators (validate-password.ts / PASSWORD_RULES).
+  // Keep this string aligned with validatePassword()'s return message.
+  weak_password:
+    "Password must be at least 8 characters and include uppercase, lowercase, and a number.",
   over_request_rate_limit: "Too many attempts. Please wait a moment and try again.",
   same_password: "New password must be different from your current password.",
   otp_expired: "The link has expired. Please request a new one.",

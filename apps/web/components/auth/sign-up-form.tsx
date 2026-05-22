@@ -40,6 +40,10 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const [termsError, setTermsError] = useState(false);
   const pendingConsentRef = useRef(false);
   const consentRecordedRef = useRef(false);
+  // S1-S21: bind the listener to the specific user ID from signUp() to prevent
+  // consent being recorded for a different user if a concurrent SIGNED_IN event
+  // fires (e.g., another tab signs in between signUp() and SIGNED_IN callbacks).
+  const pendingUserIdRef = useRef<string | null>(null);
 
   // Record consent and audit event after session cookie is available.
   // signUp() creates the session client-side, but the cookie hasn't round-tripped
@@ -70,11 +74,25 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
     const supabase = createClient();
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" && pendingConsentRef.current) {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // S1-S21: only fire for the user ID captured at signUp() time; a concurrent
+      // SIGNED_IN from another tab must not trigger consent recording for a
+      // different user. pendingUserIdRef is set before the signUp() call resolves.
+      if (
+        event === "SIGNED_IN" &&
+        pendingConsentRef.current &&
+        session?.user.id === pendingUserIdRef.current
+      ) {
         pendingConsentRef.current = false;
         handlePostSignUp();
       }
+      if (event === "TOKEN_REFRESHED" && session) {
+        // Keeps realtime channels (if any) alive after token refresh.
+        // Standard: supabase/realtime-cleanup (slice 8 standard amend).
+        supabase.realtime.setAuth(session.access_token);
+      }
+      // SIGNED_OUT: pendingConsentRef stays; component unmounts via navigation.
+      // USER_UPDATED: no action needed in sign-up flow.
     });
     return () => subscription.unsubscribe();
   }, [handlePostSignUp]);
@@ -105,11 +123,21 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         throw error;
       }
 
-      // When email confirmation is disabled (this project's default), Supabase returns
-      // an empty identities array for already-registered emails (prevents enumeration).
-      // data.session is also null when confirmation IS enabled (legitimate new signup).
+      // S1-S21: capture the new user's ID before the listener can fire so the
+      // SIGNED_IN handler can reject events from concurrent sessions.
+      pendingUserIdRef.current = data.user?.id ?? null;
+
+      // S1-S24: identities.length === 0 is Supabase's anti-enumeration signal for
+      // duplicate emails regardless of email-confirmation setting:
+      //   - confirm OFF (default): existing user → identities=[], session returned
+      //   - confirm ON (fork): existing user → identities=[], session=null
+      //   - confirm ON (fork): new user → identities=[{...}], session=null
+      // Fork-time: if you enable email confirmation in Supabase, also change
+      // router.push(returnUrl) below to router.push('/sign-up-success') so that
+      // unconfirmed new users see the "check your email" page instead of the app.
       if (data.user && data.user.identities?.length === 0) {
         pendingConsentRef.current = false;
+        pendingUserIdRef.current = null;
         formInstance.setError("root", {
           message: "Unable to create account. Please try a different email or log in.",
         });

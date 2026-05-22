@@ -38,8 +38,13 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
       });
-      if (error) throw error;
-      logAuthEvent("password_reset_requested").catch(() => {});
+      // S1-S23: anti-enumeration guard — always show the success state regardless of
+      // whether Supabase found the email. Throwing here would let an attacker infer
+      // "email is registered" vs "not found" via different UI states or timing.
+      // Only log the audit event when the reset actually went through.
+      if (!error) {
+        logAuthEvent("password_reset_requested").catch(() => {});
+      }
       setSubmittedEmail(email);
       setSuccess(true);
     },
@@ -55,6 +60,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
       {success ? (
         <Card>
           <CardHeader>
+            <h1 className="sr-only">Check your email</h1>
             <CardTitle className="text-2xl">Check your email</CardTitle>
           </CardHeader>
           <CardContent>
@@ -76,6 +82,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
       ) : (
         <Card>
           <CardHeader>
+            <h1 className="sr-only">Reset your password</h1>
             <CardTitle className="text-2xl">Reset your password</CardTitle>
             <CardDescription>
               Type in your email and we&apos;ll send you a link to reset your password

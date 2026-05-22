@@ -25,8 +25,6 @@ import { reportError, trackEvent } from "@/lib/observability";
 
 WebBrowser.maybeCompleteAuthSession();
 
-const supabase = createClient();
-
 export type OAuthProvider = "apple" | "github";
 
 export type OAuthResult =
@@ -40,6 +38,8 @@ export type OAuthResult =
  */
 export async function signInWithOAuth(provider: OAuthProvider): Promise<OAuthResult> {
   try {
+    // S1-S11: lazy construction; SecureStore adapter is ready when user invokes OAuth
+    const supabase = createClient();
     const redirectTo = Linking.createURL("/auth/callback");
 
     // supabase-js generates and stores the PKCE verifier internally.

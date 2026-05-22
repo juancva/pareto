@@ -46,9 +46,7 @@ export function PasswordStrengthMeter({
           )}
         />
       ))}
-      <span className="text-foreground text-xs" aria-live="polite" aria-atomic="true">
-        {label}
-      </span>
+      <span className="text-foreground text-xs">{label}</span>
     </div>
   );
 }

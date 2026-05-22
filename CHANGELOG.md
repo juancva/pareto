@@ -22,6 +22,38 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
   - **ALLOWED_ORIGINS documentation:** `apps/web/.env.example` now documents the server-side `ALLOWED_ORIGINS` CORS allow-list with the canonical `supabase secrets set` command. `README.md` Backend Layer Strategy section mirrors the hint. A missing or wildcard `ALLOWED_ORIGINS` in prod is a CSRF/data-exfil risk; this surfaces the variable so forks set it before going live.
   - **SMTP placeholder genericization:** `supabase/config.toml` SMTP block changes `admin_email = "no-reply@mail.findmyhome.dev"` to `"no-reply@mail.example.com"` with an inline FORK comment explaining the verified-Resend-domain requirement. Removes a per-project domain leak from the template.
   - **`enable_signup` invite-only hint:** `supabase/config.toml` `[remotes.production]` block now documents when to flip `enable_signup = false` (internal/closed-beta apps, post-launch lockdown after credential stuffing or spam signups). The override is commented but ready to uncomment.
+### Security (auth hardening 2026-05-22)
+
+Findings from async 7-reviewer slice (code · security · frontend · mobile · perf · edge-cases · db). 14 commits; 25 IDs addressed.
+
+**Critical fixes (C):**
+- C03: `PUBLIC_ROUTES` prefix-match now uses exact segments. `/portal/dashboard` no longer matches `/portal-admin` routes (regex anchor fix in `proxy.ts`).
+- C04: `profiles` INSERT policy now mirrors UPDATE policy — prevents privilege escalation by newly-created users setting `app_role` on themselves. Migration `20260522182446`.
+- C05: `protect_profile_fields()` trigger now raises a structured exception instead of silently ignoring mutations on locked columns. Migration `20260522182446`.
+- C06: `assert_internal_role()` gate added to `update_user_app_role` RPC — rejects direct calls from `anon`/`authenticated` roles. Migration `20260522182446`.
+- C07: `onAuthStateChange` now handles `TOKEN_REFRESHED` and `SIGNED_OUT` on web auth-context and sign-up form — prevents realtime channels dying ~1h post-login after token expiry.
+
+**Auth flow fixes (S1):**
+- S1-S01: Hidden `<h1 className="sr-only">` page headings added to `update-password-form` (3 states), `forgot-password-form` (2 states) — WCAG 2.2 heading landmark.
+- S1-S02: Removed `aria-atomic="true"` from password-requirements live region — screen readers no longer re-read the full list on each keystroke.
+- S1-S03: `OAuthButtons` error region is now persistent (`{error ?? ""}` fallback) so `role="alert"` fires once on error, not every render.
+- S1-S04: `LoginToggle` and `MagicLinkForm` buttons now meet 44×44px touch target (`min-h-11`).
+- S1-S05: Magic-link success sent state now has an `sr-only` live region announcement.
+- S1-S06: Nested `aria-live/aria-atomic` inside `role="progressbar"` removed from `PasswordStrengthMeter`.
+- S1-S07: `PUBLIC_ROUTES` and `PUBLIC_FILES` split is now enforced in proxy: exact-path files no longer need the prefix check.
+- S1-S09: `/confirm` route now redirects `type=recovery` to `/update-password` instead of `/` — recovery links land on the correct form.
+- S1-S10: External URL redirect blocked in `/confirm`: `validateRedirectUrl()` fallback now uses type-appropriate default (`/update-password` for recovery, `/portal/dashboard` otherwise).
+- S1-S11: All mobile auth screens (`login`, `forgot-password`, `update-password`, `auth-context`, `oauth`) now lazily construct the Supabase client inside handlers, not at module scope — prevents SecureStore adapter initialization race on cold start.
+- S1-S12: Redirect parameter in web auth forms migrated from legacy `returnUrl` to canonical `return-url` (ADR-0043).
+- S1-S13: `passwordSchema` max length reduced from 128 → 72 (bcrypt truncation guard). Whitespace-only passwords rejected via `.refine()`. `loginSchema.password` capped at 72 to prevent bcrypt DoS.
+- S1-S14: `SplashScreen.hideAsync()` now only fires when navigation is NOT pending — prevents splash-screen flash on cold start with stale session.
+- S1-S15: Duplicate `router.replace("/(app)")` removed from `login.tsx` `handleSubmit` — AuthGate in `_layout.tsx` owns all navigation post-SIGNED_IN.
+- S1-S16: `AppState` token refresh handler now only stops refresh on `"background"` (not `"inactive"`) — iOS transient states (notification bar, app switcher) no longer interrupt auth.
+- S1-S17: `getPublicAppSettings()` wrapped with `React.cache()` — deduplicates DB calls within an RSC request when both `login/page.tsx` and `AuthSplitLayout` call it.
+- S1-S21: Sign-up consent listener now binds to the specific `user.id` captured at `signUp()` time via `pendingUserIdRef` — concurrent SIGNED_IN from another tab cannot hijack consent recording.
+- S1-S23: Forgot-password always shows success state regardless of Supabase error — prevents email enumeration via UI timing difference.
+- S1-S24: Duplicate-email detection now checks `identities?.length === 0` (works regardless of email-confirm fork setting) with fork-time comment guiding config path.
+- S1-S25: `login.tsx` `handleSubmit` and OAuth handler now guard all state updates with `mountedRef` — prevents state updates after component unmounts during long async operations.
 
 ### Fixed (cleanup wave 2026-05-19)
 - Admin settings tab bar on mobile now shows a right-side fade indicator when tab content overflows horizontally (BUG-002). Uses `useHorizontalOverflow` hook + `bg-gradient-to-l from-background` (semantic token, dark-mode safe).
