@@ -74,7 +74,7 @@ describe("GET /confirm", () => {
       expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
     });
 
-    it("redirects to / when next param is absent", async () => {
+    it("redirects to /update-password when next param is absent and type is recovery", async () => {
       mockVerifyOtp.mockResolvedValue({ error: null });
 
       try {
@@ -83,10 +83,10 @@ describe("GET /confirm", () => {
         // NEXT_REDIRECT
       }
 
-      expect(mockRedirect).toHaveBeenCalledWith("/");
+      expect(mockRedirect).toHaveBeenCalledWith("/update-password");
     });
 
-    it("falls back to / when next param is an external URL (open redirect guard)", async () => {
+    it("falls back to /update-password when next is an external URL and type is recovery", async () => {
       mockVerifyOtp.mockResolvedValue({ error: null });
 
       try {
@@ -101,14 +101,22 @@ describe("GET /confirm", () => {
         // NEXT_REDIRECT
       }
 
-      expect(mockRedirect).toHaveBeenCalledWith("/");
+      // Open-redirect blocked; falls back to defaultNext for recovery = /update-password
+      expect(mockRedirect).toHaveBeenCalledWith("/update-password");
     });
 
     it("handles all valid OTP types without error", async () => {
-      const validTypes = ["signup", "recovery", "invite", "magiclink", "email_change", "email"];
-      mockVerifyOtp.mockResolvedValue({ error: null });
+      // recovery → /update-password; all others → DEFAULT_AUTHENTICATED_ROUTE (/portal/dashboard)
+      const cases: [string, string][] = [
+        ["signup", "/portal/dashboard"],
+        ["recovery", "/update-password"],
+        ["invite", "/portal/dashboard"],
+        ["magiclink", "/portal/dashboard"],
+        ["email_change", "/portal/dashboard"],
+        ["email", "/portal/dashboard"],
+      ];
 
-      for (const type of validTypes) {
+      for (const [type, expectedRedirect] of cases) {
         vi.clearAllMocks();
         makeRedirectThrow();
         mockVerifyOtp.mockResolvedValue({ error: null });
@@ -119,7 +127,7 @@ describe("GET /confirm", () => {
           // NEXT_REDIRECT
         }
 
-        expect(mockRedirect).toHaveBeenCalledWith("/");
+        expect(mockRedirect).toHaveBeenCalledWith(expectedRedirect);
         expect(mockRedirect).not.toHaveBeenCalledWith("/error?reason=invalid-params");
       }
     });

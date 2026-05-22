@@ -138,7 +138,7 @@ describe("UpdatePasswordForm — adoptHashSession", () => {
     render(<UpdatePasswordForm />);
 
     await waitFor(() => {
-      expect(screen.getByText(/link expired/i)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
     });
 
     expect(mockSetSession).not.toHaveBeenCalled();
@@ -154,7 +154,7 @@ describe("UpdatePasswordForm — adoptHashSession", () => {
     render(<UpdatePasswordForm />);
 
     await waitFor(() => {
-      expect(screen.getByText(/link expired/i)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
     });
 
     expect(mockSetSession).not.toHaveBeenCalled();
@@ -169,7 +169,7 @@ describe("UpdatePasswordForm — adoptHashSession", () => {
     render(<UpdatePasswordForm />);
 
     await waitFor(() => {
-      expect(screen.getByText(/link expired/i)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
     });
 
     expect(mockSetSession).not.toHaveBeenCalled();
@@ -190,7 +190,7 @@ describe("UpdatePasswordForm — adoptHashSession", () => {
     render(<UpdatePasswordForm />);
 
     await waitFor(() => {
-      expect(screen.getByText(/link expired/i)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
     });
 
     expect(mockSetSession).toHaveBeenCalledOnce();
@@ -207,7 +207,7 @@ describe("UpdatePasswordForm — adoptHashSession", () => {
     render(<UpdatePasswordForm />);
 
     await waitFor(() => {
-      expect(screen.getByText(/link expired/i)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
     });
 
     expect(mockSetSession).not.toHaveBeenCalled();
@@ -227,7 +227,7 @@ describe("UpdatePasswordForm — adoptHashSession", () => {
     expect(() => render(<UpdatePasswordForm />)).not.toThrow();
 
     await waitFor(() => {
-      expect(screen.getByText(/link expired/i)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
     });
 
     expect(mockSetSession).not.toHaveBeenCalled();
