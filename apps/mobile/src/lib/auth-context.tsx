@@ -70,6 +70,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         initialSessionFiredRef.current = true;
         setIsLoading(false);
       }
+      if (event === "TOKEN_REFRESHED" && s) {
+        // Refresh auth on all realtime channels so private=true subscriptions
+        // don't lose their JWT after ~1h. supabase.realtime.setAuth is sync.
+        // Standard: supabase/realtime-cleanup (slice 8 standard amend).
+        supabase.realtime.setAuth(s.access_token);
+      }
+      // SIGNED_OUT: setSession(null) below triggers AuthGate navigation.
+      // USER_UPDATED: setSession(s) below propagates fresh user data.
       setSession(s);
     });
 

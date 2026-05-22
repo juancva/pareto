@@ -70,11 +70,18 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
     const supabase = createClient();
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && pendingConsentRef.current) {
         pendingConsentRef.current = false;
         handlePostSignUp();
       }
+      if (event === "TOKEN_REFRESHED" && session) {
+        // Keeps realtime channels (if any) alive after token refresh.
+        // Standard: supabase/realtime-cleanup (slice 8 standard amend).
+        supabase.realtime.setAuth(session.access_token);
+      }
+      // SIGNED_OUT: pendingConsentRef stays; component unmounts via navigation.
+      // USER_UPDATED: no action needed in sign-up flow.
     });
     return () => subscription.unsubscribe();
   }, [handlePostSignUp]);
