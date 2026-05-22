@@ -625,10 +625,10 @@ Bucket naming follows entity-based convention (name describes content, not acces
 | `avatars`          | User profile photos                        | Public  | Account page              | P0    | Shipped |
 | `app-assets`       | App branding (logos, favicons, OG)         | Public  | Admin portal              | P0    | Shipped |
 | `org-assets`       | Organization branding (logos, email logos) | Public  | Multi-tenant + Onboarding | P2    | Planned |
-| `documents`        | User file uploads (PDFs, images)           | Private | File uploads (PKO-99)     | P1    | Planned |
-| `temp`             | Temporary upload staging (auto-cleaned)    | Private | File uploads (PKO-99)     | P1    | Planned |
-| `exports`          | Data export files (CSV, PDF)               | Private | Data export (PKO-102)     | P2    | Planned |
-| `chat-attachments` | Chat message files                         | Private | Chat (PKO-116)            | P3    | Planned |
+| `documents`        | User file uploads (PDFs, images)           | Private | File uploads             | P1    | Planned |
+| `temp`             | Temporary upload staging (auto-cleaned)    | Private | File uploads             | P1    | Planned |
+| `exports`          | Data export files (CSV, PDF)               | Private | Data export              | P2    | Planned |
+| `chat-attachments` | Chat message files                         | Private | Chat                     | P3    | Planned |
 
 ### 9.4 Upload Edge Functions
 
@@ -713,4 +713,4 @@ Apply the same values to remote projects via `supabase db push` or Supabase Dash
 | RPC functions | `pg_rate_limiter` extension or application-level | When RPCs are called from untrusted clients |
 | CAPTCHA (`[auth.captcha]`) | hCaptcha / Turnstile | If brute-force pressure exceeds what rate limits alone can absorb |
 
-**Why the template tunes these values instead of leaving Supabase defaults:** the default `sign_in_sign_ups = 30` and `token_verifications = 30` are permissive enough that PKO-217 flagged the template as missing brute-force protection. Tightening to 10 ships a sane floor while staying inside `config.toml` (no application middleware, no extra dependencies). Forks can relax the values if their UX needs more headroom, but the floor is now deliberate, not accidental.
+**Why the template tunes these values instead of leaving Supabase defaults:** the default `sign_in_sign_ups = 30` and `token_verifications = 30` are permissive enough that the 2026-03-31 security review flagged the template as missing brute-force protection. Tightening to 10 ships a sane floor while staying inside `config.toml` (no application middleware, no extra dependencies). Forks can relax the values if their UX needs more headroom, but the floor is now deliberate, not accidental.
