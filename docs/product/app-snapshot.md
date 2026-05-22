@@ -210,7 +210,7 @@ All 14 active tables documented above. `stripe_webhook_events` removed 2026-05-1
 
 | ID      | Description                                                                                                                                      | Severity     | Discovered | Linear |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ---------- | ------ |
-| BUG-005 | OAuth callback (`apps/web/app/(auth)/callback/route.ts`) has unit coverage but no end-to-end test. The full Google/Github redirect, PKCE exchange, and session cookie set is not exercised by any automated browser run. agent-browser CLI is wired-ready (`which agent-browser` ok); spec for 3 cases (2 negative, 1 positive) in `docs/qa/2026-05-19-oauth-callback-e2e-spec.md`. Gated on OAuth fixture decision (recommendation: Supabase test-mode JWT, ~2-4h). See ADR-0021 amendment 2026-05-19. P0 test gap per `docs/qa/testing-strategy.md`. | should-fix | 2026-05-18 | —      |
+| _none currently open_ | — | — | — | — |
 
 ### Tech Debt
 

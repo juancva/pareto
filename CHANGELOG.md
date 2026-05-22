@@ -55,6 +55,9 @@ Findings from async 7-reviewer slice (code · security · frontend · mobile · 
 - S1-S24: Duplicate-email detection now checks `identities?.length === 0` (works regardless of email-confirm fork setting) with fork-time comment guiding config path.
 - S1-S25: `login.tsx` `handleSubmit` and OAuth handler now guard all state updates with `mountedRef` — prevents state updates after component unmounts during long async operations.
 
+### Fixed
+- BUG-005: OAuth callback E2E shipped. `apps/web/tests/e2e/auth/oauth-callback.spec.ts` exercises 3 cases via the agent-browser CLI: missing code (`/error?reason=invalid-params`), invalid code (`/error?reason=oauth-failed`), and authenticated session reaches `/portal/dashboard` with the `sb-127-auth-token` cookie family set. The Case 3 fixture mints a real Supabase JWT via `signInWithPassword` and serialises it into the @supabase/ssr cookie shape (`base64-` prefix, base64url, chunked at 3180 chars). Gated by `E2E=1` (default `pnpm test`, `pnpm test:critical`, and `pnpm test:pr` continue to skip). Wire-up: `apps/web/tests/e2e/auth/{fixtures,helpers}/`, new script `pnpm --filter @pareto/web test:e2e`. The handler's positive PKCE branch (`exchangeCodeForSession(code) -> success`) still requires a real OAuth provider to round-trip; unit coverage in `tests/unit/auth/callback-route.test.ts` continues to cover that path with mocks.
+
 ### Fixed (cleanup wave 2026-05-19)
 - Admin settings tab bar on mobile now shows a right-side fade indicator when tab content overflows horizontally (BUG-002). Uses `useHorizontalOverflow` hook + `bg-gradient-to-l from-background` (semantic token, dark-mode safe).
 - `template-polish-discipline.md` Phase 0 verify-premise now includes "check PM tool (Linear/ClickUp/Jira) for already-closed ticket status". Closes the iter-3 failure mode where PKO-216 was Done in Linear but the roadmap row was stale (no code-visible signal).
