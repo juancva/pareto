@@ -9,7 +9,7 @@ TECH: [domain]
 
 # App Snapshot
 
-> Last updated: 2026-05-19
+> Last updated: 2026-05-22
 
 ## What This App Does
 
@@ -123,6 +123,7 @@ Branch-level project evolution timeline. Complements CHANGELOG (release-oriented
 
 | Date | Branch | Feature | Notes |
 |------|--------|---------|-------|
+| 2026-05-22 | dev | iter-10 milestone: standards curation + cleanup wave + review-loop (commit 5f0d339f) | DEBT-013 resolved: `compress-image.native.ts` now uses `expo-image-manipulator` (real compression). DEBT-014 resolved: `avatar.native.ts` created as RN parity adapter (removes inline fetch from `apps/mobile`). `protect_profile_fields` trigger hardened (SET search_path + FQN refs + REVOKE PUBLIC). ADR-0093 amendment: `handleError` sanitizes ZodErrors. 3 new test files: `ai-chat.test.ts` (21 tests), `multi-user-rls.integration.test.ts` (5), `errors-zod-sanitization.test.ts` (7). AUTH_ERROR_MESSAGES: `user_already_exists` + `over_email_send_rate_limit` added. Admin tabs scroll affordance via `useHorizontalOverflow`. Mobile auth error.tsx placeholder removed. |
 | 2026-05-19 | dev | Codebase architecture improvement pipeline (13 commits) | Dead-weight cleanup (Phase 0-1): deleted `string-validation.ts` (0 callers), `resolve-avatar-url.ts` (no-op), `error-messages.ts` (replaced by canonical `handleAuthError`). `use-horizontal-overflow` moved from `packages/hooks/` to `apps/web/hooks/` (DOM-only). Mobile auth screens migrated to shared `handleAuthError`. God-component splits (Phase 3): `admin-audit-log-table.tsx` 552→314 lines (new: `audit-log/filters.tsx`, `audit-log/detail-sheet.tsx`); `admin-settings-tabs.tsx` 372→66 lines (new: `settings-tabs/{general,notifications,legal}-tab.tsx`). Review-loop Pass 2: `AUTH_ERROR_MESSAGES` exported + 2 codes added (`user_already_exists`, `over_email_send_rate_limit`); `AUDIT_ACTION_OPTIONS` + `ENTITY_TYPE_OPTIONS` constants added to `lib/audit/types.ts`; OAuth init error sanitized via `handleAuthError`; 2 new error test cases. |
 | 2026-05-18 | refactor/deepen-storage | Storage refactor + ADR-0090 hardening (PR #15) | `@pareto/storage` package; 3 Edge Functions (create-upload-url, confirm-file, delete-file); entity_type allowlist in RPCs (migration `20260516195038`); compress-image platform split (.ts/.native.ts); withRetry helper; 58 storage tests. Group A: a11y progress + role=alert, CORS omit-header, trackError fire-and-forget. DEBT-013 added. ADR-0090 Amendment 2026-05-17 (both sections). |
 | 2026-05-17 | dev | polish-template iter-5 (PR #18) | Security: FORCE RLS push_tokens, 8 FKs ON DELETE SET NULL, auth email confirmations + session timebox/inactivity. Code quality: NotFoundView deduplication, dead legal-page schema removed, formatCurrency/formatPrice locale params, sanitizeSearchQuery JSDoc fix. Standard: dev-principles.md (KISS/YAGNI/DRY axis). |
