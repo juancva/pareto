@@ -7,8 +7,8 @@
  */
 import { createClient } from "@pareto/db";
 import { loginSchema, type LoginInput } from "@pareto/validators";
-import { Link, useRouter } from "expo-router";
-import React, { useState } from "react";
+import { Link } from "expo-router";
+import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -24,22 +24,26 @@ import { reportError, trackEvent } from "@/lib/observability";
 type FieldErrors = Partial<Record<keyof LoginInput, string>>;
 
 export default function LoginScreen() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
   const [oauthPending, setOauthPending] = useState<OAuthProvider | null>(null);
+  // S1-S25: guard against state updates after the component unmounts during long-running
+  // operations (especially the OAuth browser session which the user can abandon)
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
 
   const handleOAuth = async (provider: OAuthProvider) => {
     setFormError(null);
     setOauthPending(provider);
     const result = await signInWithOAuth(provider);
+    if (!mountedRef.current) return;
     setOauthPending(null);
-    if (result.ok) {
-      router.replace("/(app)");
-    } else if (!result.cancelled) {
+    // S1-S15: AuthGate in _layout.tsx handles navigation after SIGNED_IN fires;
+    // calling router.replace here is a duplicate that races with AuthGate.
+    if (result.ok === false && !result.cancelled) {
       // OAuth errors come pre-sanitized from signInWithOAuth (OAuthResult.error
       // is already a user-friendly string). The password path below uses
       // handleAuthError because signInWithPassword returns AuthError objects.
@@ -65,18 +69,21 @@ export default function LoginScreen() {
       // S1-S11: lazy construction; SecureStore adapter is ready when user submits
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword(parsed.data);
+      if (!mountedRef.current) return; // S1-S25: component may unmount during async sign-in
       if (error) {
         setFormError(handleAuthError(error));
         reportError(error, { scope: "login" });
         return;
       }
       trackEvent("auth_login_success");
-      router.replace("/(app)");
+      // S1-S15: AuthGate in _layout.tsx handles navigation after SIGNED_IN fires;
+      // calling router.replace here is a duplicate that races with AuthGate.
     } catch (err) {
+      if (!mountedRef.current) return; // S1-S25
       setFormError("Something went wrong. Please try again.");
       reportError(err, { scope: "login" });
     } finally {
-      setIsPending(false);
+      if (mountedRef.current) setIsPending(false); // S1-S25
     }
   };
 
