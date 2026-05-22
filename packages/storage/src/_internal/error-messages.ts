@@ -65,16 +65,22 @@ function isStatusCode(err: unknown, code: number): boolean {
 }
 
 /**
- * Exact error strings produced by uploadFile for validation failures (client-side,
- * before any network call). Used by UI components to distinguish retryable errors
- * (network, server) from non-retryable ones (wrong MIME type, file too large).
- * Coupling is intentional: the constant makes the coupling explicit and type-safe.
+ * Error prefixes produced by uploadFile for client-side validation failures
+ * (thrown before any network call). Callers match with `.startsWith(prefix)`,
+ * so each entry is treated as a prefix. Exact strings are valid prefixes of
+ * themselves; entries with dynamic suffixes (size in MB) MUST be listed as
+ * just the static prefix.
+ *
+ * Used by UI components (e.g. file-upload.tsx) to distinguish retryable
+ * errors (network, server) from non-retryable ones (wrong MIME, empty, oversized).
+ * Coupling is intentional: this constant makes the contract explicit and type-safe.
+ *
+ * Keep in sync with the throws in uploadFile (file.ts client-side validation block).
  */
-export const VALIDATION_ERROR_MESSAGES: readonly string[] = [
+export const VALIDATION_ERROR_PREFIXES: readonly string[] = [
   "This file type is not supported.",
-  // Size error uses a dynamic maxMB suffix; match via startsWith in callers
-  // or add the specific size string. For broad matching we export the prefix.
-  "File must be smaller than",
+  "File is empty.",
+  "File must be smaller than", // dynamic suffix: " {N} MB."
   "The compressed image format is not allowed. Disable compressIfImage or include image/webp in `mime`.",
 ] as const;
 
