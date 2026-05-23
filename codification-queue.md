@@ -939,259 +939,222 @@ Axes audited: realtime SIGNED_OUT-during-setup race, React Query mutation / opti
 APPROVE WITH FIXES. 0 critical (no data loss, no auth bypass, no money). The 4 should-fix items are robustness improvements (silent failures, race windows, UI flicker) that compound at scale and should land before this slice merges. The 5 nice-to-have can batch into a follow-up.
 
 
-## Code findings (slice 5)
+---
 
-> Reviewer: code-reviewer (Pareto Principal Engineer audit). READ-ONLY. Scope: `apps/web/app/(app)/portal/**`, `apps/web/app/(app)/admin/**`, `apps/web/app/(account)/**`, `apps/web/components/**` (excl. ui/), `apps/web/lib/**` (excl. auth/supabase/storage). Combined with edge-cases axis since not dispatched separately.
+## Mobile findings (slice 7)
 
-### Inline counts
-
-- 0 critical, 6 should-fix, 5 nice-to-have, 0 pre-existing.
-
-### Top 5 (by likelihood × impact)
-
-1. **S5-S01** Audit log entity-type filter dropdown is missing `AUTH` (and any future entity), so admins cannot ever filter for the auth events that the same log table is producing.
-2. **S5-S02** `getActionVariant` (admin badges) hardcodes 3 of ~20 audit action constants and drifts silently when new actions are added in `AUDIT_ACTIONS`.
-3. **S5-S03** `formatRelativeTime` is reimplemented in `apps/web/app/(app)/admin/users/columns.tsx` while `@pareto/utils` already exports the canonical version (used by `notification-list.tsx`).
-4. **S5-S04** `useResetUserPassword.onError` does no `reportError`/`logError` despite the comment claiming the hook handles it; the catch block in `reset-password-dialog.tsx` swallows generic failures with only a toast.
-5. **S5-S05** `EditUserDialog.executeSubmit` runs the 3 mutations with `Promise.allSettled` but the `submitError` rollup concatenates raw `err.message` strings (which can be Supabase Postgrest raw on the role/profile path) into the UI verbatim.
-
-### Should-fix (6)
-
-| ID | File:line | Description | Fix |
-|---|---|---|---|
-| S5-S01 | `apps/web/lib/audit/types.ts:82-86` | `ENTITY_TYPE_OPTIONS` drops `ENTITY_TYPES.AUTH` from the filter dropdown, yet `logAuthEvent` writes rows with `entity_type='auth'` (see `AUTH_EVENT_ACTIONS`). The filter is therefore silently incomplete: an admin investigating a failed login has no way to narrow to `auth` rows. **Cost:** real forensic gap on the highest-value audit category. Add `AUTH` to the options list (or generate the list from `Object.values(ENTITY_TYPES)`). Same drift risk exists for `AUDIT_ACTION_OPTIONS` (lines 72-80): only 7 of ~20 actions are in the dropdown; missing the entire admin-action subset (`USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN`, `USER_EMAIL_CHANGED_BY_ADMIN`, etc.). Either generate from `AUDIT_ACTIONS` or add the missing ones explicitly. Fundamentals F2 (ubiquitous language) + dev-principles SSoT. |
-| S5-S02 | `apps/web/lib/admin/utils.ts:8-15` | `getActionVariant` matches 6 hardcoded strings (`user.signup`, `profile.created`, etc.). The constants live in `lib/audit/types.ts` as `AUDIT_ACTIONS.*`, and new constants (e.g. `USER_EMAIL_CHANGED_BY_ADMIN`, `USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN`) fall through to `"secondary"` even though they are admin-on-admin events worth highlighting. **Cost:** badge color silently goes stale as the constants table grows. Use the `AUDIT_ACTIONS` constants as map keys (`{ [AUDIT_ACTIONS.USER_SIGNUP]: "success", ... }`) so adding to one list forces a decision in the other. Fundamentals F2 + cross-feature DRY. |
-| S5-S03 | `apps/web/app/(app)/admin/users/columns.tsx:19-31` | Reinvents `formatRelativeTime` while `@pareto/utils` already exports `formatRelativeTime` (used by `apps/web/components/notifications/notification-list.tsx`). Comparable but not identical thresholds (1m/1h/24h/30d/12mo) drift over time. **Cost:** "X ago" copy diverges between admin users table and notifications. Import from `@pareto/utils` and delete the local copy. Sister rule: `cross-platform-parity` (this exact case). |
-| S5-S04 | `apps/web/components/admin/reset-password-dialog.tsx:82-88` | `handleGetLink` catches the `generateRecoveryLinkAction` error and calls `reportError(err)` but the **other** error path (when `res.error` is non-null and NOT `cannot_modify_admin`, line 76-77) only shows a toast: no `reportError`, no `logError`. The "Could not generate link. Please try again." copy reaches the admin with the failure reason hidden in `res.error` (could be `invalid_input`, `forbidden`, `internal_error`). **Cost:** forensic gap on a security-sensitive admin primitive. Either surface a per-error-code toast (as `EditUserDialog`'s `useAdminUpdateEmail` does) or call `reportError(new Error(\`generateRecoveryLink:\${res.error}\`))` before the generic toast. ADR-0022 logging. |
-| S5-S05 | `apps/web/components/admin/edit-user-dialog.tsx:170-174` | `executeSubmit` rolls up the 3 parallel mutation failures by `.join(" / ")`-ing raw `err.message` strings. The profile + role mutations call `toAppError`/`handleError` so their messages are allowlisted; the email mutation (line 80-86 of `use-admin-update-user.ts`) maps to user-friendly copy. BUT `toAppError` only handles Postgrest-shaped errors: network/timeout/unknown errors fall through to `String(err)` and land in the UI verbatim. **Cost:** raw error reaches admin under partial failure (e.g. profile saved, role failed with network error → "Failed to fetch" or similar). Wrap the per-failure message through `handleError(reason)` (same allowlist as `profile-form.tsx`) instead of the raw string. ADR-0090 allowlist. |
-| S5-S06 | `apps/web/app/(app)/admin/dashboard/page.tsx` + `apps/web/app/(app)/portal/dashboard/page.tsx` | Both pages have identical 12-line bodies importing and rendering `DashboardHome` with the same `metadata` literal. ADR-0047 redirects `/admin` → `/admin/users` and `/portal` → `/portal/dashboard`, so admin landing always passes through `/admin/dashboard` only if explicitly navigated; portal users land via `/portal/dashboard`. This is a deliberate seam (forks may diverge admin vs portal dashboards), but the current dashboard-home is a 10-line placeholder with no role-aware logic. **Cost:** 100% duplication today; if a fork edits one and forgets the other, they silently diverge. Either: (a) keep the seam but add a 1-line comment on each page citing the intent (recommended; pre-merge codification target); (b) delete one and route both to the other. Standard: `dev-principles` DRY at 2-occurrence flag. |
-
-### Nice-to-have (5)
-
-| ID | File:line | Description |
-|---|---|---|
-| S5-N01 | `apps/web/components/admin/audit-log/detail-sheet.tsx:131,142` | `JSON.stringify(entry.beforeData, null, 2)` rendered inside `<pre>` is safe (React auto-escapes text children), but `entry.beforeData` is a `Record<string, unknown>` typed at the RPC boundary. If an admin's prior edit captured a malformed/non-serializable payload (circular ref or function), `JSON.stringify` throws and crashes the sheet. Wrap in a try/catch with a "Could not render diff" fallback. Sister: edge-cases axis "Audit log UI with malformed before/after_data". |
-| S5-N02 | `apps/web/components/admin/admin-audit-log-table.tsx:147-153` | `dateRange` is constructed inline on every render via `new Date(filters["date-from"])`. Inexpensive but creates new objects each render that the Calendar then compares by reference. `useMemo` (deps: `filters["date-from"]`, `filters["date-to"]`) makes the intent explicit. |
-| S5-N03 | `apps/web/lib/admin/server-actions.ts:159-164` | `mapAuthError` maps `validation_failed` to `invalid_email` even though Supabase's `validation_failed` covers more than email (it is the generic input-validation code). A failure on `password` policy or generic schema would surface as "Please enter a valid email address." to the admin. Narrow by inspecting `err.message`, or rename the returned code. |
-| S5-N04 | `apps/web/components/admin/admin-users-table.tsx:114-141` | `handleConfirm` does not capture the user inside the closure: if the row is re-fetched mid-confirm (realtime invalidation), `dialog.user` may point at a stale snapshot. The mutation arg is `dialog.user.id` (stable), but the success toast (`"User deactivated"`) does not include the email. Acceptable today; flag if forks want "Deactivated user@example.com" copy. |
-| S5-N05 | `apps/web/components/data-table/search-input.tsx:115-123` | Clear button (`<button>` with X icon) has `p-0.5 rounded-sm` only. No `min-h-11 min-w-11` or focus-visible style, while every other interactive element in this slice respects the 44x44 touch target. a11y baseline pointer (deferred to /frontend-review for depth, but flag here because of high keyboard-traffic context). |
-
-### Positive observations
-
-- `apps/web/lib/admin/server-actions.ts:117-153` `assertCanModifyUser` is excellent: keys the guard by the same identifier the SDK uses downstream (email for `generateLink`, id for `updateUserById`), fail-closes on DB lookup error, self-modification only after server-resolved id. The "non-admin userId + admin email" bypass is correctly prevented.
-- `apps/web/lib/actions/with-action.ts` centralizes guard + 40001 conflict + 42501 forbidden + sanitized "unexpected" copy. `logError` namespacing (`action.${name}`) makes Sentry/PostHog drill-down trivial. Standard `error-sanitization` correctly applied.
-- `apps/web/lib/actions/admin/upsert-legal-page.ts:76` calls `sanitizeLegalPageHtml` server-side before the RPC even though the editor only emits Tiptap-approved HTML: belt-and-suspenders for the cookie-XSS vector. RPC `REVOKE` from `authenticated` (cited in the comment) makes the action the only path, which is the right layering.
-- `apps/web/components/admin/legal-page-editor.tsx:83-88` baseline-resync `useEffect` is genuinely thoughtful: gated on `!isSaving && !conflictOpen && content === initialContent` to avoid (a) mid-flight baseline drift, (b) silently swallowing a third admin's edit while the conflict dialog is open. The comment block on lines 73-82 documents the reasoning precisely.
-- `apps/web/components/admin/admin-audit-log-table.tsx:182-187` Sheet cleanup (`setSheetOpen(false)` on unmount) prevents the removeChild crash that bites Radix portals on hot-reload + route change. Same pattern in `admin-users-table.tsx:90-96`.
-- `apps/web/components/admin/edit-user-dialog.tsx:101-104` parallel `Promise.allSettled` over independent mutations (profile/role/email) with partial-failure rollup is correct given there is no cross-layer transaction. The comment block on lines 48-57 documents the trade-off.
-- `apps/web/components/realtime/app-settings-listener.tsx:32-64` correctly handles `TOKEN_REFRESHED`, `SIGNED_IN`, and `SIGNED_OUT` for private-channel JWT lifecycle (the gap S1-C07 in slice 1 is closed here for app_settings). `routerRef` keeps the subscribe effect to lifetime-of-tab; auth subscription is unsubscribed in cleanup.
-- `apps/web/components/data-table/search-input.tsx:46-50` enforces the "do not overwrite while focused" guard for `defaultValue` sync (sister of design-system-enforcement Check 23); `placeholderData: (prev) => prev` is correctly applied on the backing hook (see `use-admin-audit-logs.ts:155`).
-- `apps/web/lib/actions/app-settings.ts:52-56` discriminated union per `key` is the right shape for a key-value setting store: invalid `{key:'support_email', value:42}` combos are rejected at the schema before the RPC ever sees them. Forks adding new keys must add a variant: the type system enforces it.
-- `apps/web/components/admin/admin-users-table.tsx:174-200` Radix tooltip-over-disabled-menu-item pattern is documented inline (Radix limitation: disabled has `pointer-events:none`). The `<span tabIndex={0}>` wrapping is the canonical fix.
-
-### Slice-5-specific checks verdict
-
-| Check | Verdict | Notes |
-|---|---|---|
-| 1. Server Action vs Route Handler vs Edge Function | PASS | All server actions in `lib/actions/` and `lib/admin/server-actions.ts` are web-only by design (revalidate cache tags, generate admin recovery links via SDK, sanitize legal HTML). Documented in the `_examples/server-action-form.tsx` 2-year test comment. |
-| 2. Logging (try/catch + logError, mutations + logAudit) | PASS | `withAction` does the namespacing; admin server actions log every failure with `logError("action.${name}")`. Admin mutations route through `logAdminAction` (server-side audit) or `logAudit` (inside the action). S5-S04 is the one gap. |
-| 3. Form submission flow consistency | PASS | New `useActionState` example in `_examples/`; account dialogs (`change-password`, `change-email`) use react-hook-form + Zod; admin tables use react-hook-form-light + manual `safeParse` (profile-form, edit-user-dialog). Two acceptable patterns, no mixed-in-one-file drift. |
-| 4. Hook consumption via `@pareto/hooks` | PASS | `useAdminAuditLogs`, `useAdminUsers`, `useNotificationFlags`, `useProfile`, `useLegalPages` all from `@pareto/hooks`. `lib/hooks/use-admin-users.ts` is a thin re-export shim (web-only mutations live next to the read hook, comment explains why). Direct `supabase.from`/`rpc` calls in client are limited to: `activity-heartbeat.tsx` (fire-and-forget), `auth-button.tsx` (server component), `assertCanModifyUser` (service-role server action with authorized-skip comment). All exempt. |
-| 5. Component composition / god-component split | PASS | `admin-settings-tabs.tsx` extracted to 3 children (general/notifications/legal), each ≤120 lines. `admin-audit-log-table.tsx` (310 lines) extracted to `filters.tsx` + `detail-sheet.tsx` + `columns.tsx`. `admin-users-table.tsx` is 419 lines; the action-cell `useMemo` is the only fat block (60 lines) and is correctly memoized to currentUserId. No further split needed; splitting the action cell would just shuffle JSX. |
-| 6. Audit log UI: before/after diff + escape | PARTIAL (S5-N01) | `JSON.stringify` inside `<pre>` is safe-by-React for normal payloads, but no guard for circular/non-serializable. |
-| 7. Edge-cases in handlers (unmount, mutate-while-mounted) | PASS | All overlay components have explicit unmount cleanup (`admin-users-table:90`, `admin-audit-log-table:183`). `useAdminAuditLogs` filter `useEffect` (line 77-89) correctly resets cursor on filter change. |
-| 8. Error states user-facing (handleError allowlist) | MOSTLY PASS | `profile-form.tsx` and `change-*` dialogs use `handleError`/`handleAuthError` correctly. `EditUserDialog.executeSubmit` (S5-S05) is the one place raw `err.message` from `Promise.allSettled` reasons can leak. |
-| 9. AI verbosity / slop | PASS | Comments are dense but informative (cite reasons + ADRs + race-window mechanics). No restating-the-code comments. No shallow wrappers in this slice. `RichTextEditor` (60 lines) is genuinely a Tiptap thin-shim, justified by `ssr: false` `dynamic()` import. |
-
-### Edge-cases axis (combined: not dispatched separately)
-
-- **Concurrent admin mutations (two admins on same user):** `useDeactivateUser` returns `{status: "ok" | "no_change"}` and the table copy distinguishes them (`admin-users-table:121-122,131-133`). Edge case correctly handled. Same pattern for role/email: server is the SSoT, optimistic UI is not used here. PASS.
-- **Pagination edge cases (last page, empty, beyond data):** `DataTable.pagination` clamps via `Math.min(Math.max(0, pageIndex), maxIndex)` (line 104) and notifies parent when the clamp actually changed the index (line 114-119). Empty result + active filters branches in both tables (`admin-users-table:336-341`, `admin-audit-log-table:265-283`). PASS.
-- **Audit log UI with malformed before/after_data:** see S5-N01.
-- **Settings save race when realtime broadcasts arrive mid-edit:** `legal-page-editor.tsx:83-88` documents and gates this exact race (clean + !saving + !conflictOpen). PASS, best-in-class.
+> Slice 7 scope: `apps/mobile/src/app/(app)/**`, `apps/mobile/src/lib/{notifications,observability,storage,query-client,env}`, mobile config (`app.json`, `eas.json`, `metro.config.js`, `tailwind.config.ts`). Auth was covered slice 1; shared packages slice 4.
+> Reviewer: mobile-reviewer (RN + frontend + perf consolidated). READ-ONLY.
 
 ### Verdict
 
-APPROVE WITH FIXES. 0 critical (no auth bypass, no XSS, no privilege escalation, no money). The 6 should-fix items are: 1 forensic gap (S5-S01), 2 silent drift cases (S5-S02 + S5-S03), 1 logging gap (S5-S04), 1 raw-error leak (S5-S05), 1 codification choice (S5-S06). All measurable-cost. The 5 nice-to-have can batch into a follow-up or be folded into the slice 8 codification pass.
-
-### Codification candidates (for slice 8)
-
-- **Standard amend `database/event-logging`:** `logError` is mandatory in **both** branches of every `if (result.error) {...}` block in client mutations, not only inside try/catch. Today many hooks rely on the action-side `logError`; if the action returns `{error}` to the client and the client only `toast.error`s without `reportError`, the admin sees the toast but Sentry never receives the event. Triggered by S5-S04.
-- **Standard new `frontend/audit-filter-completeness`:** filter dropdowns over an enum constant (`AUDIT_ACTIONS`, `ENTITY_TYPES`) MUST be generated from `Object.values(ENUM)` or include a test asserting every constant is represented. Triggered by S5-S01 + S5-S02.
-- **Rule amend `entity-hook-ssot`:** add explicit allowlist for `lib/hooks/use-*.ts` files in `apps/web/**` that re-export `@pareto/hooks` symbols + co-locate web-only mutations. Today the rule's exempt-patterns table covers Server Actions and auth/storage, but the "web-only mutation next to the read shim" pattern is implicit. Triggered by `use-admin-users.ts` re-export pattern.
-
----
-
-## Design findings (slice 5)
-
-> Reviewer: design-reviewer (Principal Visual Designer). READ-ONLY. Scope: `apps/web/app/(app)/portal/**`, `admin/**`, `(account)/**`; `apps/web/components/admin/**`, `components/portal/**`, `components/account/**`; `apps/web/components/data-table/**`.
-
-**Standards applied:** `frontend/spacing-scale`, `frontend/content-area-layout`, `frontend/admin-ui-patterns`, `frontend/modal-sheet-drawer-patterns`, `frontend/component-patterns`, `frontend/tailwind-design-tokens`, `frontend/typography-spacing-system`
-
-### Inline counts
-
-0 critical, 4 should-fix, 1 nice-to-have, 0 pre-existing.
-
-### Top 5 (by visual impact)
-
-1. **DS-S5-001** (should-fix) `admin-users-table.tsx:289` + `audit-log/filters.tsx:58` — toolbar wrapper `border-b pb-6` on two sibling components: systematic margin-free violation. Remove `pb-6`; use parent composition wrapper gap for rhythm.
-2. **DS-S5-004** (should-fix) `data-table-toolbar.tsx:53` — `flex items-center justify-between` without `flex-wrap gap-3` overflows on sidebar-constrained viewports. Change to `flex flex-wrap items-center gap-3`.
-3. **DS-S5-003** (should-fix) `data-table-skeleton.tsx` — skeleton lacks outer `flex min-w-0 flex-col gap-4` composition wrapper; causes layout shift (CLS) when loading resolves.
-4. **DS-S5-002** (should-fix) `account-page-skeleton.tsx:12` — `space-y-4` instead of `flex flex-col gap-4` breaks skeleton-mirrors-real contract.
-5. **DS-S5-005** (should-fix) `account-tabs.tsx:96-103, 120-125` — Dialog components placed inside CardHeader flex row; should be at TabsContent root level per overlay placement standard.
-
-### Should-fix (4)
-
-#### DS-S5-001 Toolbar wrapper `border-b pb-6` violates margin-free component principle (2 occurrences)
-
-**Files:**
-- `apps/web/components/admin/admin-users-table.tsx:289`
-- `apps/web/components/admin/audit-log/filters.tsx:58`
-
-Both files wrap their toolbar in `<div className="border-border-divider border-b pb-6">`. The `spacing-scale` standard is explicit: toolbar root has NO `pb-*`; spacing between toolbar and table is owned by the parent composition wrapper (`flex min-w-0 flex-col gap-4`). The `border-b` divider adds visual separation that fights the intended flow.
-
-Additionally in `admin-users-table.tsx`: the toolbar and data table are in sibling elements under a fragment `<>`, not inside a single composition wrapper that groups toolbar + table + pagination.
-
-**Fix pattern:**
-```tsx
-// Remove pb-6 and border-b from toolbar wrapper.
-// Group toolbar + table + pagination in one composition wrapper:
-<div className="flex min-w-0 flex-col gap-4">
-  <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
-    {/* toolbar content */}
-  </div>
-  <DataTable ... />
-  <DataTablePagination ... />
-</div>
-```
-
-**Standard:** `agent-os/standards/frontend/spacing-scale.md` (composition wrapper + margin-free sections)
-
----
-
-#### DS-S5-002 AccountPageSkeleton uses `space-y-4` instead of `flex flex-col gap-4`
-
-**File:** `apps/web/components/account/account-page-skeleton.tsx:12`
-
-The skeleton mirroring principle requires skeletons to use identical layout classes as the real component. `space-y-4` produces different computed spacing than `flex flex-col gap-4` and has different box-model behavior: when data loads the layout shifts from margin-stack to flex-gap.
-
-**Fix:** Replace `space-y-4` with `flex flex-col gap-4`.
-
-**Standard:** `agent-os/standards/frontend/content-area-layout.md` (skeleton mirroring section)
-
----
-
-#### DS-S5-003 DataTableSkeleton missing outer composition wrapper — causes layout shift on load
-
-**File:** `apps/web/components/data-table/data-table-skeleton.tsx`
-
-The skeleton returns only `TableWithOverflowHint`. When `DataTable` is loading it renders `<DataTableSkeleton>`, which has a different DOM shape than the loaded state (loaded has outer `flex min-w-0 flex-col gap-4` containing table + pagination). This causes a visible CLS event when loading resolves.
-
-**Fix:** Wrap `DataTableSkeleton`'s return in `<div className="flex min-w-0 flex-col gap-4">` to match the real table's composition wrapper — even if no pagination rows are in the skeleton, the outer wrapper must be present so the bounding box is stable.
-
-**Standard:** `agent-os/standards/frontend/content-area-layout.md` (skeleton mirroring), `agent-os/standards/frontend/spacing-scale.md` (composition wrapper)
-
----
-
-#### DS-S5-004 DataTableToolbar root missing `flex-wrap gap-3` — overflow risk at narrow viewports
-
-**File:** `apps/web/components/data-table/data-table-toolbar.tsx:53`
-
-The generic toolbar uses `<div className="flex items-center justify-between">` without `flex-wrap gap-3`. On sidebar-constrained viewports (768px with 240px sidebar = ~528px content), two toolbar controls compress or overflow rather than wrapping.
-
-**Fix:** Change to `flex flex-wrap items-center gap-3`; apply `ml-auto` to the right-side control group for the same visual separation without `justify-between`.
-
-**Standard:** `agent-os/standards/frontend/admin-ui-patterns.md` (toolbar pattern A)
-
-[handoff: frontend-reviewer] Overflow risk at 375-768px viewport range; CSS fix is responsive, not design-only.
-
----
-
-#### DS-S5-005 Dialog components placed inside CardHeader flex row rather than at TabsContent level
-
-**File:** `apps/web/components/account/account-tabs.tsx:96-103, 120-125`
-
-`ChangePasswordDialog` and `ChangeEmailDialog` are JSX siblings inside the `CardHeader > div.flex.items-start.justify-between` row alongside their trigger buttons. The `modal-sheet-drawer-patterns` standard says overlay components should be placed at the closest full-content-area ancestor (TabsContent root), not nested inside the flex layout that contains their trigger.
-
-**Fix:** Move both Dialog components to be direct children of their respective `<TabsContent>` elements. The `open`/`onClose` props are unchanged.
-
-**Standard:** `agent-os/standards/frontend/modal-sheet-drawer-patterns.md` (overlay placement section)
-
----
-
-### Nice-to-have (1)
-
-#### DS-S5-006 Non-sortable column headers use manual `<span>` instead of shared styling token
-
-**File:** `apps/web/app/(app)/admin/users/columns.tsx:124-125`
-
-"Last active" and "Last login" headers use `<span className="text-sm font-medium">` inline. Sortable columns use `DataTableColumnHeader`. While visually equivalent today, the manual span will diverge if `DataTableColumnHeader` is restyled. Consider a `DataTableColumnHeader` variant with sort button omitted, or extract a shared `cn()` constant for header text styling.
-
----
-
-### What looks great (slice 5)
-
-- **PageShell** (`components/page-shell.tsx`): `text-2xl font-bold tracking-tight md:text-3xl` heading scale, `text-muted-foreground mt-1` description, Separator between header and content. Textbook implementation.
-- **AdminSettingsTabs** (`components/admin/admin-settings-tabs.tsx`): perfect Tabs anatomy. `gap-6` on `<Tabs>`, `no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden` on TabsList, `flex-none` on all triggers, `useHorizontalOverflow` gradient. This is the reference implementation for the project.
-- **AuditLogDetailSheet** (`components/admin/audit-log/detail-sheet.tsx`): `SheetContent` uses `!w-full overflow-y-auto sm:max-w-lg`. Description rows use `flex items-start gap-2` with `w-20 shrink-0 pt-0.5 text-sm` label and `min-w-0 flex-1` value — exactly per `content-area-layout` standard.
-- **SearchInput** (`components/data-table/search-input.tsx`): debounce 300ms, minLength gate, `document.activeElement` focus guard, clear button, hint text with `mt-1`. `w-full min-w-0 lg:max-w-sm` outer wrapper correct.
-- **ProfileForm** (`components/account/profile-form.tsx`): `flex flex-col gap-6` full-page form, `grid gap-2` field units, `flex justify-end` submit row. Skeleton mirrors layout exactly. Canonical form pattern reference.
-- **EditUserDialog** (`components/admin/edit-user-dialog.tsx`): inline comment at line 221 documents `gap-4` (dialog) vs `gap-6` (full-page form) distinction — excellent knowledge transfer for template forks.
-- **Badge color strategy**: admin=`default`, standard=`secondary`, active=`outline`, deactivated=`destructive`. Consistent across all table cells. Matches `admin-ui-patterns` spec exactly.
-- **Semantic tokens**: zero hardcoded colors found across all reviewed files. `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-muted` used consistently.
-- **AlertDialog for destructive actions**: all destructive operations (deactivate, reactivate, delete user) use `AlertDialog` with cancel + confirm. No `window.confirm`.
-- **Error/empty states**: `ErrorState` and empty table rows present in all tables. Empty state has icon + message + action where appropriate.
-
-### Verdict
-
-APPROVE WITH FIXES. 0 critical. The 4 should-fix items are systematic spacing anti-patterns (toolbar `pb-6` appears in 2 files) and skeleton layout mismatches that cause CLS. They are mechanical fixes, not design rethinks. The 1 nice-to-have can batch into a follow-up. Overall design quality is high: the design system is applied consistently, semantic tokens are clean throughout, and the canonical patterns (Tabs, Sheet, AlertDialog, SearchInput, PageShell) are implemented correctly.
-
-## Frontend findings (slice 5)
-
-> Reviewer: frontend-reviewer (Frontend Principal). READ-ONLY. Scope: `apps/web/app/(app)/portal/**`, `apps/web/app/(app)/admin/**`, `apps/web/app/(account)/**`, `apps/web/components/**` (excl. `ui/`, shadcn protected), `apps/web/lib/**` (excl. auth/supabase, covered in earlier slices). Worktree: `review-slice-5-web-ui`. Standards applied: form-patterns, admin-ui-patterns, accessibility-baseline, accessibility-wcag-22, entity-hook-ssot, realtime-by-default, pagination, spacing-scale, dev-principles (DRY), content-area-layout.
-> Verdict: 0 critical, 4 should-fix, 3 nice-to-have.
+APPROVE WITH FIXES. 0 critical, 5 should-fix, 6 nice-to-have, 2 pre-existing observations. Mobile slice is at staff-grade quality: AuthGate hardened (slice 1), token storage in SecureStore via `@pareto/db` (correct), AsyncStorage scoped to RQ persistence (not tokens), DEBT-014 resolved (`@pareto/storage` uploadAvatar replaces direct supabase.upload that broke on Hermes), all FlatLists use `keyExtractor` + `removeClippedSubviews` + stable `renderItem` refs, expo-image preferred over RN Image, `setErrorReporter(reportError)` correctly wired at root, push registration retries with cooldown + per-user reset, push-route allowlist defends against open-redirect with strong scheme/traversal/control-char filters, no `posthog-react-native` imported outside the shim, no `StyleSheet.create` in any new code, NativeWind className-only across the slice, `EXPO_PUBLIC_*` prefix enforced via Zod fail-fast. The should-fix items are coverage gaps (missing FlatList tuning props, missing Android channel post-permission update, NotificationBell badge legibility) and one a11y miss; none break the slice.
 
 ### Critical
 
-None. All mutable-data UIs confirmed to have realtime baked into their canonical entity hooks in `packages/hooks/src/`.
+None.
 
 ### Should-fix
 
-| ID | File:Line | Description | Recommended fix |
-|---|---|---|---|
-| S5-SF01 | `apps/web/components/account/change-password-dialog.tsx:15` and `apps/web/components/account/appearance-settings.tsx:6` | Direct `import { toast } from "sonner"` bypasses the project's `@/components/ui/sonner` dedup wrapper. `components/ui/sonner.tsx` has an explicit SSoT comment: "all consumers must import `{ toast }` from `@/components/ui/sonner`". The wrapper enforces a 300ms dedup window on success/error/warning/info toasts; these two files get no dedup protection and can fire duplicate toasts on double-submit or rapid re-render. | Change both imports to `import { toast } from "@/components/ui/sonner"`. One-line fix per file. |
-| S5-SF02 | `apps/web/app/(app)/admin/users/columns.tsx:19-31` | Local `formatRelativeTime` function (13 LOC) duplicates the export at `packages/utils/src/format-relative-time.ts`. The sibling `apps/web/components/notifications/notification-list.tsx` already imports the shared version correctly via `import { formatRelativeTime } from "@pareto/utils"`. Two implementations of the same function will diverge silently. Per `global/dev-principles` DRY rule (extract at 3, flag at 2). | Delete lines 19-31 and add `import { formatRelativeTime } from "@pareto/utils"` to the import block. One commit, zero behavior change. |
-| S5-SF03 | `apps/web/components/admin/edit-user-dialog.tsx` | 4-field admin form (firstName, lastName, email, appRole) uses manual `useState` per field plus a custom `validate()` function instead of `react-hook-form` + Zod. Per `frontend/form-patterns` standard, 3+ fields require react-hook-form. The current approach duplicates per-field error state, lacks field-level dirty tracking, and will grow fragile as the form evolves. The parallel-mutation pattern (`Promise.allSettled`) is a real complication but does not block conversion: react-hook-form `handleSubmit` can call `Promise.allSettled` in its async handler. | Migrate to `react-hook-form` + Zod schema. The `emailSchema`, `nameSchema` from `@pareto/validators` can be composed. The existing mutation hooks remain unchanged; only the form state management changes. |
-| S5-SF04 | `apps/web/components/data-table/search-input.tsx:115-122` | The clear ("X") button has `className="... p-0.5 ..."` containing a `size-4` (16px) icon. Effective touch target is approximately 20x20px. WCAG 2.5.8 (SC new in WCAG 2.2, AA) requires a minimum 24x24px target area. This component appears on every admin search bar with a clear action. | Change `p-0.5` to `p-1` (gives 24px effective target with the 16px icon) or add `min-h-6 min-w-6` to the button `className`. |
+| ID | Source | File:line | Description | Action |
+|---|---|---|---|---|
+| S7-S01 | notifications | `apps/mobile/src/lib/notifications/register.ts:97-99` | After permission moves from "denied" -> "granted" (e.g. user toggles in Settings then returns), code returns `{ kind: "denied" }` without re-running setup. Subsequent foreground re-runs work, but the FIRST registration after the user grants permission outside the app fails silently because the in-process `finalStatus` is set on the early branch. The retry loop catches it because `lastRegistered.current` is 0 on `denied` return, but the user experiences a perceived "I granted permission and nothing happened" gap until next foreground. Surface a `trackEvent("push:denied")` so denial frequency is visible in observability. | Add `trackEvent("push:denied")` and consider re-checking permission state on `AppState === "active"` even when `lastRegistered.current` is within throttle, so a Settings-app round-trip triggers immediate registration. |
+| S7-S02 | notifications | `apps/mobile/src/lib/notifications/register.ts:71-77` | `setNotificationChannelAsync` runs BEFORE permission request. On Android 13+ (API 33+), POST_NOTIFICATIONS runtime permission is required; setting a channel without permission still works, but the standard order per Expo docs is: request permission FIRST, then create channel. Current order is harmless but inconsistent with platform guidance and could confuse a fork copying this pattern. | Move channel creation to AFTER `finalStatus === "granted"` check. |
+| S7-S03 | notification-bell | `apps/mobile/src/components/notification-bell.tsx:48-54` | Badge uses `bg-primary` (Pareto blue `#208AEF`) with `text-primary-foreground`. The badge is `h-5 min-w-5` (20px) at the top-right of a 44px Pressable: 4:5 ratio between badge and target. On the brand blue, the small "99+" text may fall below WCAG 2.2 AA contrast (4.5:1 for <18px). Standard `frontend/touch-target-minimum` plus `accessibility-wcag-22` SC 1.4.3 want minimum 4.5:1; `bg-primary` foreground depends on the OKLCH lightness. The token usage is correct; the concern is the assumption that the brand color passes. | Verify the resolved contrast of `var(--primary-foreground)` on `var(--primary)` at the actual brand hex; if it fails, add a dedicated `--badge` token (matches design-system-enforcement rule check #1: create CSS variable first when no semantic token fits the use). |
+| S7-S04 | flatlist perf | `apps/mobile/src/app/(app)/notifications.tsx:233-244` + `admin/users.tsx:107-122` + `admin/audit-logs.tsx:164-221` | Three FlatLists use `initialNumToRender` + `removeClippedSubviews` + stable `renderItem` (good) but lack `windowSize`, `maxToRenderPerBatch`, and `getItemLayout`. Row heights are predictable (notifications row ~80px with body, ~52px without; admin user row ~72px; audit-log row ~88px) so `getItemLayout` is feasible and removes off-screen measurement work. Without it, FlatList re-measures on every scroll batch, producing measurable jank on low-end Android. | Add `windowSize={5} maxToRenderPerBatch={8} getItemLayout={(_, i) => ({ length: ROW_H, offset: ROW_H * i, index: i })}` where rows are uniform; for notifications (variable height) skip getItemLayout but add the other two. |
+| S7-S05 | account a11y | `apps/mobile/src/app/(app)/account.tsx:104-107,194-196` | The "Saved." confirmation text uses `accessibilityLiveRegion="polite"` (good) but rendered conditionally on `saved`. When `saved` flips from false to true, the live-region element mounts fresh, and some screen readers debounce announcements for newly-mounted nodes. Pattern recommended by `accessibility-wcag-22.md` (Live Regions): keep the node mounted and toggle its text/visibility, not its presence. Also: the `<Text>{session?.user?.email ?? ""}</Text>` on line 195 renders an empty Text node when email is null. | Render the "Saved." container always with `accessibilityLiveRegion="polite"`, and toggle inner text via state. For the email, guard with `{session?.user?.email ? <Text>...</Text> : null}` so screen readers don't pause on an empty announcement. |
 
 ### Nice-to-have
 
-| ID | File:Line | Description | Recommended fix |
-|---|---|---|---|
-| S5-N01 | `apps/web/app/(app)/portal/_examples/server-action-form.tsx:91-95` | Reference/example file: the inline error `<p id="value-error">` and success `<p>` lack `role="alert"` or `aria-live="polite"`. Since this is a template pattern that fork developers will copy, the missing live region will propagate to production forms. Low blast radius today (unused route), high blast radius at fork time. | Add `role="alert"` to both `<p>` elements in the error and success states. Add a code comment: `{/* role="alert" required for screen reader announcement -- do not omit */}`. Two-line fix. |
-| S5-N02 | `apps/web/components/admin/admin-audit-log-table.tsx:191-200` | Error state uses inline custom HTML (`<div className="flex flex-col gap-3 py-8 text-center">`) with a bespoke Retry button, while the sibling `admin-users-table.tsx` uses the `<ErrorState>` reusable component for the same scenario. Inconsistency within the same feature area; fork developers will not know which pattern to follow. | Replace the inline error block with `<ErrorState message="Failed to load audit logs" onRetry={refetch} />` matching the admin-users-table pattern. |
-| S5-N03 | `apps/web/app/(app)/admin/users/columns.tsx:37,57` | Copy vs code constant mismatch: `isActiveNow` at line 37 uses `2 * 60_000` (2-minute window), but the Tooltip at line 57 reads "Active in the last 5 minutes". A user seeing the tooltip expects 5-minute freshness; the code enforces 2-minute freshness. If the window changes, the copy must be updated separately. | Option (a): align copy to "Active in the last 2 minutes". Option (b, DRY-safe): extract `const ACTIVE_NOW_WINDOW_MS = 2 * 60_000` and derive the tooltip text: `` `Active in the last ${ACTIVE_NOW_WINDOW_MS / 60_000} minutes` ``. |
+| ID | File:line | Description |
+|---|---|---|
+| S7-N01 | `apps/mobile/src/app/(app)/_layout.tsx:25-54` | `safeRequire` runtime check using `require()` is necessary for Expo Go (expo-notifications stripped in SDK 53), but the eslint-disable comments add visual noise and the fallback `null`/no-op pattern is duplicated 3 times. Consider extracting to `lib/notifications/safe-require.ts` so the trick is named and documented in one place. |
+| S7-N02 | `apps/mobile/src/lib/observability/index.ts:18-28` | `reportError` and `trackEvent` use `console.error`/`console.info` as Phase 5 placeholders. Comments correctly mark this as a Phase 6 swap point. Add a `// TODO(phase-6): wire posthog-react-native` so the swap is grep-able. The standard `~/.claude/agent-os/standards/integrations/observability-environment.md` says ALL events need `environment` property; even the console placeholder should `props.environment ?? "development"` so downstream filtering is wired from day one. |
+| S7-N03 | `apps/mobile/src/lib/query-client.ts:83-101` | `setupQueryPersistence` defaults buster to `"1.0.0"`. After EAS bumps the bundle version, callers must remember to pass the new version, otherwise stale cache from a previous schema survives. Wire to `Constants.expoConfig?.version` from `expo-constants` as the default so the buster auto-bumps with app version. |
+| S7-N04 | `apps/mobile/src/lib/notifications/register.ts:150-156` | `THROTTLE_MS = 24h`, `MAX_ERROR_RETRIES = 3`, `RETRY_COOLDOWN_MS = 30min` are good defaults but hardcoded. Forks adapting to high-churn use cases will benefit from environment-overridable values (`EXPO_PUBLIC_PUSH_THROTTLE_MS` etc.). Low priority. |
+| S7-N05 | `apps/mobile/src/app/(app)/admin/audit-logs.tsx:108-118` | Cursor-stack pagination is correctly implemented (frozen during `isPaginating`, idempotent Next/Previous). The "Next" button styling uses `bg-primary` when enabled and `bg-muted` when disabled; the disabled "Previous" matches `bg-muted`. Consider unifying disabled state via `disabled` styling on `Button` from `components/ui/button.tsx` (already has `disabled && 'opacity-50'`) to reduce visual divergence vs. the rest of the app. Currently the Pressables in audit-logs are custom-styled instead of using `<Button>`. |
+| S7-N06 | `apps/mobile/src/app/(app)/index.tsx:71-79` | `DashboardStatCard` values are hardcoded `"0"` and `"1"` (Notifications, Team). Templates often ship placeholder values, but the dashboard is the most likely first-impression screen for a fork's user; consider wiring `useUnreadCount()` to the Notifications stat so it shows live data instead of stale "0". Currently the bell shows the live count but the stat card doesn't. |
 
-### Passed checks (do not regress)
+### Pre-existing observations (informational, not slice-7 introduced)
 
-- **Realtime-by-default:** ALL canonical entity hooks verified to include `useRealtimeChannel`. No client component reads directly from `supabase.from()`. PASS.
-- **placeholderData on searchable admin tables:** `use-admin-users.ts` and `use-admin-audit-logs.ts` in `packages/hooks/src/` both have `placeholderData: (prev) => prev`. PASS.
-- **Pagination types:** Admin users table uses `DataTablePagination` (offset, bounded "Page X of Y"). Audit log table uses `CursorPagination` (cursor, append-only). Correct per ADR-0049. PASS.
-- **SearchInput controlled-input sync guard:** External value sync at `search-input.tsx:46-49` correctly checks `document.activeElement !== inputRef.current` before overwriting. PASS.
-- **44x44 touch targets:** Notification bell `min-h-11 min-w-11`, row actions button `size-11`, all verified. Only the clear button fails (S5-SF04 above); all other interactive targets pass. PASS on others.
-- **Async UI states (loading/error/empty):** All async query consumers have all three states covered across admin tables, portal components, and account settings. PASS.
-- **PageShell usage:** All `(app)` group routes wrap content in `PageShell`. PASS.
-- **Semantic tokens only:** No hardcoded palette colors found in any reviewed file. PASS.
-- **Form patterns (3+ fields):** `change-email-dialog.tsx` and `change-password-dialog.tsx` both use `react-hook-form` + Zod (PASS). `profile-form.tsx` uses manual `useState` for 2 fields with `useServerSyncedField` -- valid per standard (PASS). `edit-user-dialog.tsx` fails (S5-SF03).
-- **`components/ui/` untouched:** No edits to shadcn-managed components. PASS.
+- `apps/mobile/src/lib/storage/avatar.native.ts:95-100`: the `as unknown as File` cast is the documented bridge to `@pareto/storage`'s File-like interface. Not slice-7 work, and it's the correct adapter because RN does not implement the DOM `File` constructor. Mentioned in case slice-8 codifies the adapter contract as a standard.
+- `apps/mobile/tailwind.config.ts:30-32`: the cast `darkMode: "media" as unknown as "class"` is documented inline (Tailwind v3 type doesn't accept `"media"`; NativeWind reads it at runtime). Correct, but a `// @ts-expect-error` would be cleaner once the upstream type is updated. Tracked in `~/.claude/agent-os/standards/frontend/nativewind-conventions.md` as a known v4-on-v3 quirk.
 
-### Codification artifacts to create in Slice 8
+### Mobile-specific compliance verdict (M1-M6 SSoT `frontend/react-native-review-checklist.md`)
 
-- [ ] Rule `apps/web/.claude/rules/sonner-import-guard.md` (path-scoped `apps/web/**`): flag any `import.*toast.*from "sonner"` that does not go through `@/components/ui/sonner`. Single grep check, `critical` severity. Pattern from S5-SF01.
-- [ ] Standard amend `agent-os/standards/frontend/form-patterns.md`: add worked example for "parallel-mutation form" (react-hook-form + `handleSubmit` calling `Promise.allSettled`). Current standard mandates react-hook-form for 3+ fields but lacks a pattern for parallel mutations from one submit. Pattern from S5-SF03.
-- [ ] Standard amend `agent-os/standards/frontend/accessibility-baseline.md` (or `accessibility-wcag-22.md`): add WCAG 2.5.8 (Target Size Minimum, WCAG 2.2 new SC, AA) with concrete table: `p-0.5` + `size-4` = 20px (fails 24px floor); `p-1` + `size-4` = 24px (passes floor); `min-h-11 min-w-11` = 44px (surpasses, mobile-first recommended). Pattern from S5-SF04.
-- [ ] CHANGELOG/Fixed (when S5-SF01-SF04 are applied): Toast dedup bypass fixed in change-password-dialog and appearance-settings; `formatRelativeTime` DRY consolidation in columns.tsx; edit-user-dialog migrated to react-hook-form; search-input clear button touch target corrected.
+| Checklist | Status | Evidence |
+|---|---|---|
+| M1 Component quality | PASS | FlatList everywhere lists are dynamic; ScrollView only on fixed-height screens (dashboard, account, dashboard-stub, legal). expo-image used for avatar. Pressable used (not TouchableOpacity). SafeAreaView wraps every screen. KeyboardAvoidingView on account. |
+| M2 NativeWind compliance | PASS | Zero `StyleSheet.create()` in new code. All semantic tokens from `packages/config/tailwind/tokens.ts` via `global.css` CSS vars. Dark mode handled via NativeWind `media` strategy + Appearance API. No inline styles in slice. |
+| M3 Performance | PASS WITH NIT | FlatList stable renderItem via `useCallback`. `React.memo` on row components. RQ persistence wired via AsyncStorage. AppState bridge handled idempotently. S7-S04 covers FlatList tuning gap. |
+| M4 Auth + security | PASS | Tokens via expo-secure-store (`@pareto/db/client.native.ts`). AppState handles startAutoRefresh/stopAutoRefresh on session presence. PKCE flow (slice 1). EXPO_PUBLIC prefix enforced by Zod env. No `next/headers`, no `'use server'`. Push payload routes through `safeRouteFromPayload` allowlist (admin routes explicitly excluded - good defense in depth). |
+| M5 Accessibility | PASS WITH MINOR | All Pressables have `accessibilityRole` + `accessibilityLabel`. Touch targets `min-h-11`/`min-w-11` consistently. `accessibilityState`/`accessibilityValue` on disabled pagination buttons. Heading semantics via `Text variant="h1..h4"` with proper aria-level. S7-S05 covers the live-region remount pattern. |
+| M6 UX states | PASS | Every screen with data has loading/error/empty branches. RefreshControl on dashboard, notifications, admin users, audit-logs. ErrorBoundary at root, (app), (auth), admin. +not-found.tsx present. Sign-out confirmation via Alert.alert. |
+
+
+## Security findings (slice 7)
+
+Scope: mobile-specific security checks against `apps/mobile/src/**`, `apps/mobile/app.json`, `apps/mobile/eas.json`, `apps/mobile/.env.example`, plus the mobile-consumed packages (`@pareto/db` native client, `@pareto/storage` native avatar). Read-only review against the 11 dimensions in the slice 7 brief.
+
+### Critical (block merge)
+
+None.
+
+The four canonical blockers for a mobile slice (private/service key in `EXPO_PUBLIC_*`, auth tokens in `AsyncStorage`, missing PKCE on OAuth, plaintext token storage on Android) are all absent. Evidence:
+
+- `apps/mobile/.env.example:9-14` only references `EXPO_PUBLIC_SUPABASE_URL` (URL) and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (anon). No `SERVICE_ROLE_KEY`, no `whsec_*` webhook secret, no Stripe `sk_*`, no Resend API key. Confirmed by grep across `apps/mobile/`, `packages/db/`, `packages/storage/` for `sk_|whsec_|service_role|SERVICE_ROLE_KEY|eyJ[A-Za-z0-9_-]{20,}` (zero matches).
+- `packages/db/src/client.native.ts:16-39` wires `ExpoSecureStoreAdapter` (uses `expo-secure-store`, keychain/keystore-backed) as the Supabase auth storage. No `AsyncStorage` usage for auth (AsyncStorage IS used in `apps/mobile/src/lib/query-client.ts:21-101` but only for the RQ cache, with explicit exclusion of `auth.*` queries on line 92-95).
+- `packages/db/src/client.native.ts:62` sets `flowType: "pkce"` on the native Supabase client. The comment at lines 58-61 explicitly documents that supabase-js v2 defaults to `implicit` on `createClient()` (PKCE is only the default on `@supabase/ssr.createBrowserClient`), so this is a real fix, not a no-op. `apps/mobile/src/lib/auth/oauth.ts:39-103` consumes it correctly: lets supabase-js own the verifier (no manual `code_challenge` generation), uses `signInWithOAuth({ skipBrowserRedirect: true })` then `WebBrowser.openAuthSessionAsync` then `exchangeCodeForSession(code)`. This is the canonical PKCE flow for Expo.
+- `app.json` `expo.scheme: "pareto"` is set; OAuth redirect is built via `Linking.createURL("/auth/callback")` (oauth.ts:43), which resolves to `pareto://auth/callback`. No web callback URL is leaked to the mobile flow.
+
+### Should-fix
+
+- [ ] **S7-SEC01 (should-fix / `register_push_token` EXECUTE granted to `anon`):** `supabase/migrations/20260519195650_squashed_baseline.sql:4544` `GRANT ALL ON FUNCTION "public"."register_push_token"(...) TO "anon"`. The RPC body at lines 2173-2176 raises `28000 "Not authenticated"` when `auth.uid() IS NULL`, so an unauthenticated caller cannot actually register a token. However, granting EXECUTE to `anon` widens the unauthenticated attack surface: an attacker can hit the RPC repeatedly to probe error responses, time the rejection, or DoS the function before the `auth.uid()` guard fires. The principle of least privilege says: if the function requires `auth.uid() IS NOT NULL` on the first line of its body, the EXECUTE grant should be `authenticated` only, not `anon`. This pattern is repeated across this codebase (90 `TO "anon"` grants in the squashed baseline), so it is global hygiene rather than a slice-7-specific regression, but `register_push_token` is the most visible mobile-touched example. Fix: drop the `GRANT ALL ... TO "anon"` line for `register_push_token` (and audit the other 89). Note: this finding is borderline `nice-to-have` because the body-level guard is correct; it is `should-fix` because the slice-7 brief explicitly named "push_tokens RPC validates user ownership; tokens not leaked to other users" as a dimension. Ownership IS enforced (token is keyed by `v_user_id := auth.uid()` and the `ON CONFLICT (user_id, token)` clause prevents cross-user upsert), but the grant goes wider than the body requires.
+
+### Nice-to-have
+
+- [ ] **S7-SEC02 (nice-to-have / `Notifications.setNotificationChannelAsync("default", ...)` uses `AndroidImportance.DEFAULT` without overriding `lockscreenVisibility`):** `apps/mobile/src/lib/notifications/register.ts:71-74`. On Android, the default channel inherits `Notifications.AndroidNotificationVisibility.PUBLIC` for the lockscreen, which means push payloads with sensitive titles/bodies are visible on a locked device. For a template that targets fintech / admin tools, the secure default is `lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE` (shows the app name but redacts content). Fix: pass `lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE` to `setNotificationChannelAsync`. Defer if the template assumes non-sensitive notification content, but flag in `agent-os/standards/frontend/mobile-push-notifications.md`.
+
+- [ ] **S7-SEC03 (nice-to-have / `eas.json` has empty `production` build profile):** `apps/mobile/eas.json:16` `"production": {}`. Empty profile means production builds inherit defaults; there is no explicit declaration of `developmentClient: false`, `distribution: "store"`, `env: { ... }`, or `cache.disabled` for prod. For a fork-ready template, the `production` profile should at least set `distribution: "store"` and pin Node version. Also no `submit.production` config (line 19 is also empty). Fix: add `distribution: "store"` and `node: "22.x"` (or the project's Node version) to `production`, and add iOS/Android submit credentials placeholders. Defer if forks are expected to configure this themselves, but document in `docs/fork-guide.md`.
+
+- [ ] **S7-SEC04 (nice-to-have / source map exposure in default Metro/Expo builds):** Mobile slice does not set `enableHermes: true`-only config or strip source maps in `metro.config.js` or `eas.json`. By default Expo dev builds ship JS bundles WITH inline source maps that can be extracted from a decompiled APK / `.app` bundle, revealing `apps/mobile/src/` path structure and reading the original source line numbers. This is a low-impact finding (no secrets leak, since secrets are not in the JS bundle), but it gives an attacker file-level reconnaissance for free. Fix: in `eas.json` `production` profile, set `"buildArtifactPaths": ["..."]` to exclude source maps, OR upload source maps to Sentry / PostHog via CI and not bundle them. Codify in a future `agent-os/standards/frontend/expo-production-bundle-hygiene.md`.
+
+### Pre-existing / informational (not blocking, not part of slice 7 diff)
+
+- [ ] **S7-SEC05 (informational / dev-only `NSAllowsLocalNetworking: true`):** `apps/mobile/app.json:16-19` sets `NSAppTransportSecurity.NSAllowsLocalNetworking: true`. This does NOT disable ATS globally (only `NSAllowsArbitraryLoads` does that). `NSAllowsLocalNetworking` only opens ATS for `localhost`, `*.local`, and link-local addresses, which is required to talk to local Supabase at `127.0.0.1:54321` during dev. Production builds still enforce HTTPS for all non-local hosts. Not a finding; documenting as positive observation because it would be tempting for a future change to "simplify" this to `NSAllowsArbitraryLoads: true` (which IS a critical regression). Add comment to `app.json` if app-config supports JSON-with-comments via expo-config-plugins.
+
+- [ ] **S7-SEC06 (informational / `<FILL_IN>` placeholders in app.json):** `app.json` lines 11 (`expo.owner`) and 55 (`extra.eas.projectId`) are `<FILL_IN>` placeholders, with a `_fork_checklist` string at line 57 documenting the fork ramp-up. This is correct for a template repo (not a vulnerability), but the `eas init` step is critical: forks that build with `<FILL_IN>` projectId will silently get `getExpoPushTokenAsync({ projectId: undefined })` which on Expo SDK 53+ returns a NULL token (push registration silently fails). Already covered by the existing fork checklist string; flag is informational.
+
+### Positive observations
+
+The mobile slice consistently does the things that are easy to get wrong:
+
+- `apps/mobile/src/lib/notifications/route-allowlist.ts` is a rigorous deep-link sanitizer: blocks protocol-relative URLs, query/fragment, backslash, control chars, unicode line-separators, double-encoded path traversal (`%252e%252e`), and uses a closed-form prefix allowlist that explicitly excludes `/(app)/admin`. The comment at lines 7-8 documents the reasoning: a push payload is untrusted input. This is the canonical pattern other projects should copy.
+- `apps/mobile/src/app/(auth)/update-password.tsx:43-66` relies EXCLUSIVELY on the `PASSWORD_RECOVERY` auth event to mark a session as a recovery session, with an explicit comment (lines 44-50) explaining the shared-device account-takeover attack vector that a `getSession()` fallback would create. This is exactly the right call.
+- `apps/mobile/src/lib/auth/oauth.ts:46-104` never logs tokens, never logs the callback URL, sanitizes errors through `handleAuthError` before surfacing to UI, and lets supabase-js own the PKCE verifier (does not generate `code_challenge` manually). The fragment-vs-query code extraction (lines 77-86) handles the GitHub OAuth edge case without enabling open-redirect.
+- `apps/mobile/src/lib/notifications/register.ts:33-46` uses a per-install UUID stored in SecureStore for device id, NOT `Device.modelId` (which is the iPhone hardware model, identical across millions of devices and useless for unique identification AND a weak fingerprint signal that could be abused).
+- `apps/mobile/src/lib/query-client.ts:91-97` explicitly excludes `auth.*` query keys from React Query persistence to AsyncStorage. AsyncStorage is plaintext on Android (unencrypted on rooted devices); the exclusion ensures session tokens never leak into the cache file.
+- `packages/storage/src/avatar.native.ts:107` documents that the Authorization Bearer header must NEVER be captured into thrown errors by withRetry/reportError. Sanitization (`toUploadUserMessage`) prevents Postgrest RLS messages like "new row violates row-level security policy" from reaching the UI.
+- `apps/mobile/src/lib/auth-context.tsx:73-78` re-applies the new JWT to `supabase.realtime.setAuth(s.access_token)` on `TOKEN_REFRESHED`, preventing the "private=true channels die ~1h after sign-in" failure mode documented in the realtime-cleanup standard.
+- `apps/mobile/src/lib/observability/index.ts:18-28` swallows transport errors so a failing observability provider never crashes the app. All `reportError` callsites use scope tags (e.g., `{ scope: "login" }`, `{ scope: "oauth", provider }`) without including email, password, full user objects, or tokens.
+- `apps/mobile/src/app/(app)/admin/_layout.tsx:17-28` gates admin routes client-side via `useProfile().appRole === "admin"`, but the comment at lines 17-19 explicitly notes that the server-side RLS is the authoritative boundary and the client gate is for UX (avoid flashes + wasted network calls). Fail-closed on error (`isError -> router.replace("/(app)")`) is correct.
+
+### Inline counts and top 5
+
+- 0 critical, 1 should-fix, 3 nice-to-have, 2 informational/pre-existing.
+- Top 5 (by likelihood x impact, mobile-scoped):
+  1. **S7-SEC01** `register_push_token` granted to `anon` (least-privilege drift; body-guard is correct so impact is low, but the principle matters across 90 RPCs).
+  2. **S7-SEC02** Android default notification channel uses `lockscreenVisibility: PUBLIC` (push content visible on locked Android device).
+  3. **S7-SEC04** Source maps in default Expo production bundles (file-level recon for attacker, no secret leak).
+  4. **S7-SEC03** Empty `eas.json` `production` profile (no explicit distribution/node/env declarations).
+  5. **S7-SEC06** `<FILL_IN>` placeholders silently break push tokens on Expo SDK 53+ if fork skips `eas init`.
 
 ### Verdict
 
-APPROVE WITH FIXES. 0 critical (realtime fully wired, no auth surface touched, no data-loss risk). The 4 should-fix items are: 1 design system contract violation (toast dedup bypass, S5-SF01), 1 DRY violation (duplicate utility function, S5-SF02), 1 form pattern gap (manual state on 4-field form, S5-SF03), 1 WCAG 2.5.8 touch target miss (S5-SF04). All have one-to-three-line fixes. The 3 nice-to-have items can batch into a follow-up or be fixed opportunistically.
+APPROVE. 0 critical, 0 P0 mobile-specific issues. The mobile slice clears the four classic mobile blockers (private key in EXPO_PUBLIC, AsyncStorage for tokens, missing PKCE, plaintext token storage). The 1 should-fix is a least-privilege drift in the underlying SQL grants (template-wide hygiene, not slice-7 specific). The 3 nice-to-have items are hardening improvements that should batch into a follow-up `agent-os/standards/frontend/mobile-production-hardening.md` consolidation.
+
+---
+
+## Edge case findings (slice 7)
+
+Scope: `apps/mobile/src/**` (auth-context, OAuth, login/forgot/update-password, push notifications, observability shim, avatar storage, query-client bridges, error boundary, deep-link allowlist, admin layout, legal renderer).
+
+Methodology: 10-domain audit (AppState/network/OAuth/recovery/push/storage/Hermes/ExpoGo/iOS-vs-Android/OTA) plus the 13-category generic edge-case sweep restricted to mobile relevance. Cross-checked findings against slice 1 codification queue (`S1-S14`..`S1-S25`, `S1-N26`..`N28`) to avoid duplicating already-noted entries.
+
+### Critical (must fix before merge)
+
+(none)
+
+The mobile slice 7 surface (auth-context, OAuth, password recovery, push registration, avatar upload, query-client bridges) does not introduce a defect that loses data, leaks credentials, or bypasses auth in a fresh-fork state. The push registration RPC has retry caps; the OAuth flow uses SDK-owned PKCE; the recovery flow is fail-closed by design (no getSession() fallback); the avatar uploader validates MIME + size client-side and delegates auth to `@pareto/storage`. Realtime cleanup on `TOKEN_REFRESHED` was already added (S1-C07). The closest-to-critical finding is `S7-EC02` (recovery 15s timer races with cold-start deep-link resolution on slow networks): it surfaces a "link no longer valid" error to a user holding a valid link, so it is should-fix not critical (the link is still valid; a fresh tap recovers; no data loss, no takeover).
+
+### Should-fix (fix in this PR)
+
+- [ ] **S7-EC01 (should-fix / push-register RPC fires before session lands on cold-start with cached session):** `apps/mobile/src/lib/notifications/register.ts:166-220` `usePushRegistration` reacts to `userId` from `useAuth()`. On cold-start with a cached session in expo-secure-store, `auth-context.tsx:42-60` resolves `getSession()` asynchronously; the bridges in `query-client.ts:130-138` flip focus to "active" on first AppState change. There is a window where `userId` is briefly set BEFORE the access token is fully restored on the supabase client instance. `createClient()` inside `registerForPushNotificationsAsync()` (line 128) creates a fresh client per call: that fresh client reads SecureStore via its own auto-refresh path, which on iOS keychain "first-unlock-after-boot" can return a stale or empty token (expo-secure-store throws on locked-keychain after boot until user unlocks). Edge case: device just rebooted, user opens app from a notification tap, FaceID-gated keychain not yet unlocked, `userId` is non-null (cached profile data still in RQ persist) but Supabase client has no JWT to attach. The RPC `register_push_token` fires unauthenticated and RLS rejects with `null user_id`, the catch returns `kind: "error"`, error retries increment, and the token never registers until the cooldown window. Likelihood: weekly per device using biometric unlock. Fix: in `tryRegister()`, do `const { data: { session } } = await supabase.auth.getSession()` and bail with no retry-counter increment if `!session?.user`; alternatively require `useAuth().session?.access_token` instead of just `userId` so the gate is the token presence, not the profile shape. Codify: standard `agent-os/standards/frontend/mobile-cold-start-rpc-gate.md` (RPCs called during cold-start must verify the session token is present, not just the user id, before consuming a retry budget).
+
+- [ ] **S7-EC02 (should-fix / 15s fallback timer races slow networks in PASSWORD_RECOVERY):** `apps/mobile/src/app/(auth)/update-password.tsx:72-78` `setTimeout(..., 15000)` fires "This recovery link is no longer valid" if `PASSWORD_RECOVERY` did not arrive within 15s. Edge case: cold-start deep-link resolution on a poor mobile network (3G handoff, captive portal, VPN). The Supabase auth token exchange routinely takes 5-12s; add JS bundle parse on an older device and the user sees the "invalid" error on a link that IS valid. They tap "Update password", the button is disabled, they request a new link, and the cycle repeats. Likelihood: weekly in emerging markets and on older devices. Fix: bump fallback to 30s; OR detect online state via NetInfo and pause the timer while `state.isConnected === false`; OR keep the form usable and only show the error once the user actually attempts to submit (the submit handler already gates on `isRecoverySession`, so the error message can be reactive instead of preemptive). Compare slice 1 `S1-S20` (PASSWORD_RECOVERY cold-start deep link miss) which is a DEFER: this is a related but distinct symptom that does not need a session-binding ADR, just a copy/UX tweak. Codify: standard `agent-os/standards/frontend/mobile-recovery-detection.md` (already on slice 1 list) should include "fallback timer must be at least 30s OR pause on offline, never preempt before submit attempt".
+
+- [ ] **S7-EC03 (should-fix / dual `mountedRef` and `isMountedRef` pattern drift across screens):** Slice 7 uses TWO different unmount-guard patterns simultaneously in the same screen tree: `login.tsx:35-36` and `update-password.tsx` use `mountedRef = useRef(true); useEffect(() => () => { mountedRef.current = false; }, [])`, while `account.tsx:60-67` uses `isMountedRef` AND sets `isMountedRef.current = true` on mount (idempotent but redundant under React 19 StrictMode double-mount). Under StrictMode (Expo SDK 55 default in dev), the effect runs -> cleanup -> effect again: in `account.tsx` the second mount resets to `true` (correct), in `login.tsx` the cleanup runs and sets `false` then the second effect runs but the ref is NEVER reset to `true` (the ref is created with `useRef(true)` once; cleanup sets false; no re-init). Result: any setState after the second cleanup-then-mount cycle silently no-ops in dev StrictMode, masking bugs that only surface in production where StrictMode does not double-invoke effects. Likelihood: rare in production (the pattern works), but the asymmetry creates dev-vs-prod behavior divergence that hides real bugs. Fix: pick one canonical pattern (the `account.tsx` form is correct: set true on mount, false on cleanup) and propagate to `login.tsx`, `forgot-password.tsx`, `update-password.tsx`, `sign-up.tsx`. Codify: standard `agent-os/standards/frontend/react-handler-unmount-guard.md` (already on slice 1 list); SSoT one pattern with example.
+
+- [ ] **S7-EC04 (should-fix / OAuth fragment parser drops portions of token with `=`):** `apps/mobile/src/lib/auth/oauth.ts:77-85` parses URL fragment via `pair.split("=")` taking only the first split. Edge case: providers occasionally URL-encode tokens that contain `=` (e.g. base64-padded JWT segments). The `split("=")` returns `["code", "abc"]` from `code=abc=def=ghi`, throwing away `=def=ghi`. The destructured `[k, v]` is then a partial code; `exchangeCodeForSession` fails. Compare to the standard `URLSearchParams(hash)` approach which handles this correctly. The current code is also vulnerable to duplicate keys: a hostile redirect with `code=GOOD&code=EVIL` puts EVIL into the dictionary because the loop overwrites, instead of erroring. Likelihood: rare with Apple/GitHub (both use query string today), but the fragment path is the reason this code exists and is the brittle one. Fix: replace the IIFE with `Object.fromEntries(new URLSearchParams(hash))`, well-tested for both edge cases. Alternatively: `const [k, ...rest] = pair.split("="); ... out[k] = decodeURIComponent(rest.join("="))`. Codify: standard amend to existing `agent-os/standards/frontend/mobile-auth-flow.md` (fragment parsing).
+
+- [ ] **S7-EC05 (should-fix / NotificationBell badge flickers on optimistic mark-read):** `apps/mobile/src/components/notification-bell.tsx:23` `const count = isError ? null : (unreadCount ?? 0)`. Edge case: between the optimistic decrement (when user marks a notification read in `notifications.tsx`) and the realtime invalidation, the displayed count can momentarily drop to 0 -> the badge disappears -> realtime invalidates -> count returns to the correct value -> badge re-appears. The bell glyph "flicks" between badge-shown and badge-hidden during a fast mark-read. Mirror of `S4-EC03` from slice 4 (double-decrement) but from the read-side: even with idempotent server, the optimistic update produces visible flicker. Likelihood: daily on power users. Fix: keep badge state stable while a `useMarkRead` or `useMarkAllRead` mutation is `isPending`; OR debounce the bell's visual update by 150ms so the badge does not flash off and back on. Codify: standard `agent-os/standards/frontend/optimistic-counter-flicker.md` (counter UIs must not toggle visibility on optimistic-to-real transitions; use a "settling" delay or pin to last positive value during pending mutation).
+
+- [ ] **S7-EC06 (should-fix / push-register `tryRegister` burns retry budget under AppState churn):** `apps/mobile/src/lib/notifications/register.ts:219-227` calls `tryRegister()` on mount AND subscribes to `AppState.change`. Edge case: app mounts in foreground (normal cold-start). Effect runs -> call #1. If call #1 returns `error`, line 202 resets `lastRegistered.current = 0` (no throttle). Then any subsequent `active` AppState transition (user pulls notification center then dismisses; user backgrounds and immediately re-foregrounds) immediately re-fires registration. Under repeated foregrounding the budget exhausts in <30s instead of being spread across 24h. Result: device on flaky network burns its 3-attempt budget in seconds, then waits 30min before any chance of recovery. Likelihood: weekly on flaky networks. Fix: on error, set `lastRegistered.current = now` (not 0) and rely solely on `errorRetries.current` + `lastErrorTime.current` for the cooldown. OR add a minimum gap (e.g. 60s) between error-triggered retries regardless of AppState events. Codify in the same standard cited in S7-EC01 (`mobile-cold-start-rpc-gate.md`): "retry budgets must use wall-clock cooldowns, not throttle bypass via lastRegistered = 0".
+
+- [ ] **S7-EC07 (should-fix / `relativeTime()` returns "12mo ago" instead of "1y ago" at year boundary):** `apps/mobile/src/app/(app)/notifications.tsx:34-50`:
+
+  ```ts
+  const months = Math.floor(days / 30);
+  if (days < 365) return `${months}mo ago`;
+  const years = Math.floor(days / 365);
+  return `${years}y ago`;
+  ```
+
+  Edge case: `days = 360`, `months = 12`, returns `"12mo ago"` instead of "almost 1y ago". Defect is the 360-364 day range showing "12mo". Likelihood: rare per notification (most are <30d), but on the cusp of the year boundary it confuses the user about age. Fix: cap `months` at 11, OR branch on `days < 365` first and use ceil. Codify: this duplicates logic that should live in `@pareto/utils/format-relative-time` (referenced by S4-EC06); consolidate AND fix in one place.
+
+- [ ] **S7-EC08 (should-fix / persisted query cache survives sign-out across users on shared device):** `apps/mobile/src/lib/query-client.ts:83-101` `setupQueryPersistence` excludes only queries with `queryKey[0]` starting with `"auth"`. Edge case: user A signs in, queries hydrate profile, admin users, notifications, audit logs into AsyncStorage. User A signs out -> `auth-context.tsx:111-117` calls `supabase.auth.signOut()` which clears the token, but the QueryClient cache (in-memory) is NOT cleared, AND the AsyncStorage snapshot still has User A's data. User B signs in on the same device: queryClient hydrates from AsyncStorage, the `useProfile` hook briefly shows User A's name/email/avatar/role until the network request returns User B's data. For an admin-vs-non-admin scenario, `account.tsx:291` reads `profile?.appRole === "admin"`, and the admin link block flashes for User B even though User B is not admin. Likelihood: weekly on shared devices (family iPad, demo phone), rare on personal devices. Fix: on `SIGNED_OUT` event in `auth-context.tsx:79`, also call `queryClient.clear()` AND `AsyncStorage.removeItem(CACHE_KEY)`. Codify: standard `agent-os/standards/frontend/mobile-cache-on-signout.md` (every persistence layer must be torn down on sign-out, not just the in-memory state).
+
+### Nice-to-have (defer or batch)
+
+- [ ] **S7-EC09 (nice-to-have / AppState "extension" status escapes union narrowing):** `apps/mobile/src/lib/auth-context.tsx:96-109` AppState listener and `query-client.ts:130-138` handle only `"active"` and `"background"` (auth-context also acknowledges "inactive"). React Native 0.76+ exposes `"extension"` as an AppState value for iOS share extensions; it falls into the empty else branch silently. Benign today (no behavior expected); becomes a defect if future code adds another transition. Fix: switch over the union exhaustively with `assertNever` default, or document the no-op explicitly.
+
+- [ ] **S7-EC10 (nice-to-have / `Math.floor(days / 365)` ignores leap years for "y ago"):** Same `relativeTime` function as S7-EC07. Notifications created exactly 365 days ago show "1y" on most calendars but should show "12mo" or "almost 1y" if leap year intervened. Negligible UX impact; same fix locus as S7-EC07.
+
+- [ ] **S7-EC11 (nice-to-have / Hermes `JSON.parse` on huge AsyncStorage payload blocks JS thread):** `apps/mobile/src/lib/query-client.ts:67-69` `restoreClient` does `JSON.parse(data)` synchronously. Edge case: a fork accumulates large RQ data (large admin tables with 1000s of rows persisted under `STABLE` tier). On cold-start, the synchronous parse can block the JS thread for 200-400ms on older Android devices, delaying `SplashScreen.hideAsync()` in `_layout.tsx:77`. Likelihood: rare for the current template (auth-only data), weekly for forks that persist large query results. Fix: chunk JSON parsing via a worker; OR switch to MMKV (already mentioned in the file's comments) for large caches. Documentation in same standard as S7-EC08.
+
+- [ ] **S7-EC12 (nice-to-have / `firstGlyph` on email with non-alpha first char produces non-alpha initial):** `apps/mobile/src/app/(app)/account.tsx:221-225` `(firstGlyph(profile?.firstName) + firstGlyph(profile?.lastName) || firstGlyph(session?.user?.email) || "?")`. Edge case: emails like `+contact@example.com` (RFC-valid plus-prefix) start with `+` shown as the avatar initial. The "?" fallback is only reached when all three are empty. Likelihood: rare. Fix in `@pareto/utils.firstGlyph` (cross-platform), out of slice 7 scope.
+
+- [ ] **S7-EC13 (nice-to-have / OAuth fragment parser throws on malformed UTF-8 percent-encoding):** `apps/mobile/src/lib/auth/oauth.ts:82` calls `decodeURIComponent(k)` and `decodeURIComponent(v)` inline. If a hostile or malformed redirect returns `code=%E0%A4%A` (incomplete UTF-8 sequence), `decodeURIComponent` throws `URIError`, the IIFE rejects, and the entire OAuth flow falls to the outer catch -> generic "Something went wrong" message. Likelihood: rare. Fix: try/catch around each decode; treat invalid as no-code. Bundle with S7-EC04 fix.
+
+- [ ] **S7-EC14 (nice-to-have / `expo-image` cachePolicy memory-disk persists avatars across users):** `apps/mobile/src/app/(app)/account.tsx:213` `cachePolicy="memory-disk"` with `key={avatarVersion}` forces a fresh mount on save, but the disk cache key is derived from URL not from `key`. If User A signs out and User B signs in with a different user-id-pathed avatar URL, expo-image fetches the new URL (correct). But if a fork uses non-userId-pathed avatars, this becomes stale. Documentation flag; no code change for template.
+
+- [ ] **S7-EC15 (nice-to-have / `handleSignOutPress` Alert.alert re-entry on rapid double-tap):** `apps/mobile/src/app/(app)/account.tsx:34-43` uses `Alert.alert` confirmation. On rapid tap, the Alert is shown twice on iOS (queued; second prompt appears after first dismisses). User can accidentally confirm sign-out twice; no functional harm (idempotent) but the second Alert blocks navigation transitions. Likelihood: rare. Fix: gate with `signingOutRef.current` while Alert is open. Codify in existing `react-handler-unmount-guard.md` standard as "Alert/Dialog re-entry guard" subsection.
+
+- [ ] **S7-EC16 (nice-to-have / `safeRouteFromPayload` trailing-slash normalization unclear):** `apps/mobile/src/lib/notifications/route-allowlist.ts:63-65` allows `route === prefix || route.startsWith(\`${prefix}/\`)`. Edge case: a push payload with `route: "/(app)/"` (trailing slash, no further path) matches via `startsWith` but `router.push("/(app)/")` may resolve differently than `router.push("/(app)")` depending on expo-router version. Likelihood: rare (server-side payloads should be normalized). Fix: strip trailing slash before push, OR document the canonical form.
+
+- [ ] **S7-EC17 (nice-to-have / `useNotificationDeepLink` does not handle notification received while foregrounded):** `apps/mobile/src/app/(app)/_layout.tsx:79-88` only wires `addNotificationResponseReceivedListener` (tap-triggered). If a push arrives while user is in the app, the foreground handler shows the banner; if user does NOT tap (banner times out, user dismisses), no deep link happens (correct). For features like "new message: open chat" some forks may want auto-navigation on foreground receive. Documentation flag; no fix needed for template.
+
+- [ ] **S7-EC18 (nice-to-have / SecureStore lock errors burn `getOrCreateDeviceId` retry budget):** `apps/mobile/src/lib/notifications/register.ts:35-46` catches the SecureStore error and returns `null`. The caller (line 119-122) then returns `{ kind: "error" }`, consuming a retry slot. On iOS keychain locked-after-boot, this is a transient SecureStore unavailability (would self-recover on biometric unlock), not a true error. Likelihood: weekly on biometric-locked devices after device reboot. Fix: classify SecureStore lock errors as `kind: "transient-skip"` (no retry budget burn, just skip until next foreground). Requires SDK-specific error code inspection.
+
+- [ ] **S7-EC19 (nice-to-have / `legal-html-renderer` silently truncates on unbalanced inline tags):** `apps/mobile/src/components/legal-html-renderer.tsx:71-180` parses HTML via htmlparser2 with a custom inline-stack. Edge case: malformed input with unbalanced `<a><strong></a></strong>` (intentional or sanitizer-bug-produced) leaves an orphaned entry on the inline stack; the next `inlineTarget()` call routes text into a dead branch never flushed to the document. Output is silently truncated. Today `sanitizeLegalPageHtml` (web side) is the SSoT and is strict; if a fork loosens sanitization or stores raw editor output, this becomes a defect. Likelihood: never on template, rare on forks. Fix: at parse end (after `parser.end()`), if `inlineStack.length > 0` or `currentListItem !== null`, flush them to the last block, or `reportError("legal-html-renderer: unbalanced inline stack")`.
+
+- [ ] **S7-EC20 (nice-to-have / avatar `onError` does not `reportError`):** `apps/mobile/src/app/(app)/account.tsx:214` `onError={() => setAvatarLoadError(true)}` sets state but does not log. If the Supabase Storage public URL returns 5xx or the CDN is down, every user sees their initials with no observability signal in aggregate. Likelihood: rare per device, observable in aggregate via 5xx counts. Fix: `reportError(new Error("avatar-load-failed"), { scope: "account-avatar", url: avatarUrl })` once per URL. Cap at 1 per session per URL to avoid log spam.
+
+### Pre-existing (informational, not in slice 7 diff)
+
+- [ ] **S7-EC21 (pre-existing / `signOut` Alert inside auth-context):** Restate of `S1-N04`. `auth-context.tsx:111-117` calls `Alert.alert` inside the context layer; couples UI to state management. Tests need to mock Alert globally. Defer to S1-N04 resolution.
+
+- [ ] **S7-EC22 (pre-existing / `setErrorReporter` registered at module load may double-register on Fast Refresh):** `apps/mobile/src/app/_layout.tsx:33` calls `setErrorReporter(reportError)` at module top level. On Fast Refresh (dev only), the module re-evaluates and re-registers. Idempotent if `setErrorReporter` overwrites the previous reference (most likely); becomes a leak if it accumulates. Verify in `@pareto/db/errors`. Documentation only.
+
+- [ ] **S7-EC23 (pre-existing / supabase ref stability in auth-context):** `apps/mobile/src/lib/auth-context.tsx:42-85` reads `supabase` from `useRef(createClient()).current` (line 31) and is stable for AuthProvider lifetime. The `useEffect(() => { ... }, [])` empty deps is correct. Documentation only.
+
+### Edge case audit notes (positive observations)
+
+- `apps/mobile/src/lib/notifications/route-allowlist.ts` is a textbook hardened allowlist: blocks protocol-relative, control chars, bidi/zero-width, percent-encoded traversal (single + double), backslash, fragments, query strings. Defense-in-depth correct for untrusted push payload. Comment at lines 7-8 ("do NOT include /(app)/admin") captures the trust-boundary reasoning.
+- `apps/mobile/src/app/(auth)/update-password.tsx:43-50` deliberately rejects `getSession()` fallback for recovery detection. Comment block explicitly cites the account-takeover risk on shared devices. Correct trade-off (security > convenience) and annotated `SECURITY:` so future maintainers cannot accidentally weaken it.
+- `apps/mobile/src/lib/auth/oauth.ts:39-103` correctly trusts the supabase-js PKCE state machine and does NOT generate its own code_challenge (file header explicitly warns against this). Retry on cancel/dismiss is non-retryable; tokens never logged.
+- `apps/mobile/src/lib/storage/avatar.native.ts:73-87` checks `fileSize === 0`, `fileSize == null`, and `fileSize > MAX_BYTES` in three distinct branches. The middle (`null`) branch documented with iCloud-optimized-photo reason. MIME allowlist (line 24) stricter than picker default.
+- `apps/mobile/src/lib/query-client.ts:120-171` `setupQueryClientBridges` idempotent via `bridgesInstalled` and explicitly tears down `focusSubscription` and `netInfoUnsubscribe` on unmount. Fast Refresh cannot double-subscribe.
+- `apps/mobile/src/lib/query-client.ts:144-152` seeds `onlineManager` from `NetInfo.fetch()` before first event arrives AND treats `isConnected === null` as online. Both gotchas (cold-start offline window, NetInfo null-on-Android) handled.
+- `apps/mobile/src/app/_layout.tsx:46-78` AuthGate correctly skips the OAuth-callback redirect (line 69) and early-returns before `SplashScreen.hideAsync()` so splash stays visible during navigation, preventing blank-frame flash (S1-S14).
+- `apps/mobile/src/lib/notifications/register.ts:174-180` resets throttle on user-change so user B's token is registered immediately even within user A's 24h throttle window.
+- `apps/mobile/src/lib/notifications/register.ts:186-216` `cancelled` flag checked in BOTH `.then()` and `.catch()` paths; throttle/retry counters NOT mutated after cancellation.
+- `apps/mobile/src/components/error-boundary-screen.tsx:29-37` normalizes non-Error throws. `__DEV__`-gated raw message disclosure (line 67-70) correct: production users see generic message.
+- `apps/mobile/src/lib/observability/index.ts:18-28` `reportError` double-try/catched: a failing console.error (rare) cannot crash the caller. Shim intentionally minimal so Phase 6+ posthog/Sentry swap is a one-file change.
+- `apps/mobile/src/app/(app)/notifications.tsx:106-141` uses `navigatingRef` to block double-tap navigation race; `navigateTimerRef` cancellable on unmount (line 152-159), preventing setState-on-unmount on fast back navigation.
+- `apps/mobile/src/app/(app)/account.tsx:59-67` `isEditingRef` correctly gates the profile-refetch-overwrites-in-progress-edit case: server refetch will NOT clobber unsaved field state.
+- `apps/mobile/src/app/(app)/admin/_layout.tsx:23-28` fail-closed on `isError || !isAdmin`. Server-side RLS is real gate; UI gate is defense-in-depth. Comment correctly captures `router.replace` idempotence.
+
+### Inline counts and top 5
+
+- 0 critical, 8 should-fix, 12 nice-to-have, 3 pre-existing.
+- Top 5 (by likelihood x impact):
+  1. **S7-EC08** persisted query cache survives sign-out -> User B sees User A's profile/admin link flash on shared devices.
+  2. **S7-EC01** push-register RPC fires before session token is restored on biometric-locked cold-start -> RLS rejects, retry budget burned silently.
+  3. **S7-EC02** 15s fallback timer races slow networks during PASSWORD_RECOVERY deep link -> users on poor mobile see "link invalid" on a valid link.
+  4. **S7-EC06** push registration error-path resets throttle to 0, burning retry budget in ~5s under repeated AppState `active` transitions.
+  5. **S7-EC03** `mountedRef` pattern drift (login.tsx vs account.tsx) -> dev StrictMode masks setState-after-unmount that production exposes.
+
+### Verdict (slice 7 edge cases)
+
+APPROVE WITH FIXES. 0 critical (no data loss, no auth bypass, no money). 8 should-fix items are mobile-specific robustness gaps (cold-start RPC gating, persisted-cache lifecycle on sign-out, recovery timer race, OAuth fragment parsing, push retry budget) that compound at fork ramp-up or on shared/biometric-locked devices; recommend landing in this PR or codifying for slice 8 standards bundle. 12 nice-to-have are smaller polish items (calendar boundary, AppState extension status, Alert re-entry, deep-link listener variants) that can batch into a follow-up.
