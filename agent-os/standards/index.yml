@@ -241,6 +241,8 @@ global:
     description: "Observability integration at every dev phase: BUILD (reportError, trackEvent), REVIEW (4 sub-reviews), TEST (post-deploy PostHog check), MONITOR (incident detection), DEBUG (transversal — dev-time, review-time, production via MCP)"
   nextjs-app-router-conventions:
     description: "App Router file conventions, proxy.ts pattern (not middleware.ts), route groups, layouts vs templates, 'use cache' vs deprecated unstable_cache (Next.js 16.2), server-only/client-only boundary enforcement"
+  pre-fork-security-checklist:
+    description: "Mandatory items every fork MUST verify before first non-local deploy: ALLOWED_ORIGINS secret, NSAllowsLocalNetworking removed, RESEND_FROM_EMAIL verified domain, OPENROUTER_API_KEY, enable_signup business choice, vendor placeholders replaced, dev/prod env split, prod auth overrides (sessions/rate_limit/captcha), Supabase Dashboard configured, public bucket trade-offs. Each item has a grep verification command for CI gating."
   pre-launch-checklist:
     description: "Complete checklist before every production deploy: infra, DB, security, Stripe, email, frontend"
   platform-package-rules:
