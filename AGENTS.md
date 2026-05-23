@@ -64,6 +64,7 @@ main (forkable) <-- squash -- dev (functional) <-- merge -- feat/*
 - **`pnpm sync-env:mobile`:** copies web Supabase URL + publishable key into `apps/mobile/.env.local` (ADR-0061)
 - Observability: `lib/observability/` only (`reportError`, `trackEvent`, `identifyUser`)
 - Components: `components/ui/` is read-only (shadcn). Custom in `components/` with named exports.
+- **llms.txt:** expose `/public/llms.txt` for AI crawler discovery (Claude, GPT, Perplexity). Standard: `agent-os/standards/frontend/ai-seo-aeo-basics.md`.
 
 ## Security Rules
 

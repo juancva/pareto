@@ -48,6 +48,9 @@ These are the kind of fixes that only surface after security reviews, production
 - **Password validation on both sides.** The same rules (8+ characters, uppercase, lowercase, digit) are enforced in the frontend forms and the database config.
 - **Input validation on all database functions.** Length limits, URL format checks, type validation. Defense in depth, not just one layer.
 - **89+ Architecture Decision Records** documenting every security, architecture, and design choice with context and reasoning.
+- **CI security scanning out of the box.** A dedicated `.github/workflows/security.yml` runs CodeQL static analysis (security-extended queries) and `pnpm audit --prod --audit-level=high` on every PR, every push to `dev`/`main`, and on a daily 06:00 UTC schedule. The audit job blocks merges on high or critical CVEs in production deps. Uses `pull_request` not `pull_request_target` to keep secrets safe from fork PRs.
+- **Dependabot auto-updates.** `.github/dependabot.yml` opens weekly PRs against `dev` for npm + GitHub Actions versions. Capped at 5 npm + 3 actions PRs and grouped minor+patch to avoid avalanche. Forks get patch coverage automatically.
+- **Vulnerability disclosure policy.** `.github/SECURITY.md` gives external reporters a private channel (GitHub Security Advisory + email fallback) with concrete SLAs: 72-hour acknowledgment, 7-day initial assessment, 30 days for critical fixes, 90 days for high.
 
 ### Observability & Logging
 
@@ -144,6 +147,7 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 | Role system           | Build it                  | Not included     | Two-tier (app + org level)                       |
 | Observability         | Set up yourself           | Not included     | Centralized layer + 4-table logging              |
 | Security hardening    | Hope you catch everything | Basic            | 89+ ADRs, production-grade defaults              |
+| CI security scanning  | Add it yourself           | Not included     | CodeQL + pnpm audit + Dependabot + SECURITY.md   |
 | Design system         | Install + configure       | Minimal          | 43 components, dark mode, semantic tokens        |
 | Testing               | Set up yourself           | Not included     | 528+ tests running, patterns ready                |
 | Documentation         | Write from scratch        | README only      | DAC system + 184 standards + structure contract   |

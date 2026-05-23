@@ -9,6 +9,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: CI security scanning baseline (2026-05-23, PR #52)
+
+Closed SE-01 from build-new reverse engineering. The Pareto template now ships the full forkable security baseline. Every fork inherits these from commit zero.
+
+- **`.github/workflows/security.yml`:** two parallel jobs. `codeql` runs static analysis on JS/TS source (security-extended queries, 499 TS + 26 JS + 6 Actions files scanned). `audit` runs `pnpm audit --prod --audit-level=high` and gates merges on high or critical CVEs in production dependencies.
+- **Triggers:** pull_request + push to `dev`/`main`, daily 06:00 UTC schedule (catches CVEs without commits), workflow_dispatch for manual reruns. Uses `pull_request` (NOT `pull_request_target`) to keep secrets safe from fork PRs.
+- **`.github/dependabot.yml`:** weekly auto-PRs for npm + github-actions ecosystems. Capped at 5 npm + 3 actions PRs, grouped minor + patch to reduce avalanche, target branch `dev` to match git topology.
+- **`.github/SECURITY.md`:** private vulnerability disclosure policy. 72h ack, 7d assessment, 30d/90d fix SLA. Highlights template-level patterns (RLS, auth, webhook signatures, payment idempotency).
+- **Standard `global/ci-security-scanning` expanded:** now requires all three companion files (workflow + dependabot + SECURITY.md). Added pnpm / yarn / bun variants. Documented why `pull_request_target` is unsafe and indexed in `agent-os/standards/index.yml` so sub-agents pick it up via `standards-for-agent`.
+- **Note on CodeQL while repo is private:** CodeQL upload requires GitHub Advanced Security on private repos. The workflow uses `continue-on-error` on the analyze step until the repo flips to public; the audit job is the real merge gate today.
+
+### Build-new reverse engineering (2026-05-23)
+
+Codification sprint triggered by reverse-engineering how Pareto would be rebuilt from scratch. Added 7 new agent-os standards, 2 project-level rules, and 9 handoff prompts for capabilities that need follow-up implementation work. One of the standards (`ci-security-scanning`) has since shipped fully (see "Added" entry above).
+
+- **7 new standards:** `global/ci-security-scanning` (CodeQL + pnpm audit + Dependabot + SECURITY.md; SHIPPED 2026-05-23 via PR #52), `global/logging-parameter-sanitizer` (PII field allowlist for structured logs), `frontend/mandatory-page-metadata` (SSR `<title>` + `description` + OG contract), `frontend/semantic-html-base-styling` (base element styles via `@layer components`), `frontend/admin-design-system-route` (`/admin/design-system` visual QA route pattern), `frontend/tailwind-layer-components` (layer discipline), `supabase/worktree-db-isolation` (per-worktree Supabase instance for parallel agent work)
+- **2 standards updated:** `global/testing-strategy` (added SSR smoke tier for metadata drift detection), `supabase/rate-limiting-tiers` (added auth endpoint rate limit requirements)
+- **2 new project rules:** `.claude/rules/mandatory-page-metadata` (enforces metadata on new routes), `.claude/rules/log-sanitization` (blocks PII field names at call sites)
+- **9 handoff prompts** (`docs/research/2026-05-23-handoffs/`): security CI scanning (now SHIPPED, marked at top of file), worktree DB isolation, SSR smoke test, log sanitizer, semantic HTML, admin design system route, Playwright system tests, README redesign, fork light profile
+- **Research doc:** `docs/research/2026-05-23-build-new-reverse-engineering.md` (full gap analysis)
+
 ### Mobile hardening (slice 7 review 2026-05-22)
 
 Findings from async 3-reviewer slice 7 (mobile · security · edge-cases). 0 critical + 3 should-fix applied. Slice 7 already at staff-grade; remaining ~11 should-fix items deferred to slice 8 (FlatList perf, badge contrast token, retry semantics polish).

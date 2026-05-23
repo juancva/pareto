@@ -1,5 +1,9 @@
 # Handoff: Security Scanning en CI
 
+> **STATUS: SHIPPED 2026-05-23 via PR #52** (commit `cc7cf8e4`). Final implementation differs from the original Trivy + Gitleaks proposal: shipped CodeQL + pnpm audit (the audit gate matches the `dependency-audit-discipline` standard already in use). Plus `.github/dependabot.yml` and `.github/SECURITY.md` as mandatory companions.
+>
+> This file is preserved as the original research artifact. For the current implementation see `agent-os/standards/global/ci-security-scanning.md` (canonical) and `.github/workflows/security.yml`.
+>
 > **Origen:** docs/research/2026-05-23-build-new-reverse-engineering.md hallazgo SE-01
 > **Tier:** 2 (DEFER que requiere worktree + tests + verification)
 > **Estimacion:** M

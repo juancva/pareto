@@ -67,6 +67,7 @@ main (forkable) <-- squash -- dev (functional) <-- merge -- feat/*
 - Env vars mobile: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - Observability: `lib/observability/` only (`reportError`, `trackEvent`, `identifyUser`)
 - Components: `components/ui/` is read-only (shadcn). Custom in `components/` with named exports.
+- llms.txt: expose `/public/llms.txt` for AI crawler discovery (Claude, GPT, Perplexity). Standard: `agent-os/standards/frontend/ai-seo-aeo-basics.md`.
 
 ## Security Rules
 

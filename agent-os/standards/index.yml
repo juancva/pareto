@@ -177,6 +177,14 @@ frontend:
     description: "App Store Optimization: iOS keyword fields (title/subtitle/100-char keyword field), Android (title+short+full desc), screenshot strategy (first 3 determine CVR), A/B testing, review prompt placement, store metadata SSoT in docs/product/aso-metadata.md"
   design-system-primitive:
     description: "Cross-project primitive selection: Radix UI (shadcn/ui) for stable projects, Base UI (base-vega) for new greenfield projects. Migration path, preset codes, timeline, and decision criteria."
+  mandatory-page-metadata:
+    description: "Every Next.js page MUST export Metadata with title, description, and OG tags. SSR contract verified by automated SSR smoke test. Rule: .claude/rules/mandatory-page-metadata.md."
+  semantic-html-base-styling:
+    description: "Base element styles (a, h1-h6, ul/ol, code, blockquote) via Tailwind @layer components so prose content renders correctly without wrapping every element in a utility class."
+  admin-design-system-route:
+    description: "/admin/design-system page pattern: fork-time visual QA route showing all shadcn/ui primitives, semantic tokens, and spacing scale. Remove before first production deploy."
+  tailwind-layer-components:
+    description: "Layer discipline: @layer base for resets/base styles, @layer components for component abstractions, @layer utilities for one-off utilities. Never put component styles in utilities layer."
 
 global:
   software-fundamentals:
@@ -302,6 +310,8 @@ global:
     description: "strict + noUncheckedIndexedAccess, satisfies over as, Zod at system boundaries"
   worktree-safety:
     description: "Anti-patterns and rules for parallel development with git worktrees (native and /start-wave)"
+  logging-parameter-sanitizer:
+    description: "Structured log field allowlist for logError/logInfo call sites. Blocks PII-adjacent field names (email, token, password, phone, ip, etc.) at the call site before they reach DB logs. Rule: .claude/rules/log-sanitization.md."
 
 integrations:
   push-notifications-expo:
@@ -404,3 +414,5 @@ supabase:
     description: "Generated types from database — without them, TypeScript strict mode is useless"
   webhook-handling:
     description: "Log, verify signature, deduplicate, process — every incoming webhook must be safe"
+  worktree-db-isolation:
+    description: "Per-worktree Supabase instance pattern for parallel agent work without DB collision. Each worktree runs its own `supabase start` on a sequential port slot (54321/54322/...). Standard ready; full implementation is a fork handoff (docs/research/2026-05-23-handoffs/02-worktree-db-isolation.md)."
