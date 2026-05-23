@@ -213,6 +213,8 @@ global:
     description: "A change without signal (real friction, fork failure, security finding, measured slowness) is churn. Default no-op when in doubt. Doing nothing is a first-class output. Symmetry is not signal. Apply burden to your own proposals (consolation features, side flags) with the same rigor."
   dependency-audit-discipline:
     description: "Two-tier cadence for npm/pnpm deps. Tier 1 (auth, crypto, payments, supabase, stripe, server framework) pins exact versions and audits weekly. Tier 2 caret pinning, monthly. Every PR runs pnpm audit --prod --audit-level=high as merge gate. Major version bumps on Tier 1 require full test + smoke + CHANGELOG entry."
+  ci-security-scanning:
+    description: "Mandatory security scanning baseline for forkable templates. Three companion artifacts MUST ship together: .github/workflows/security.yml (CodeQL + dep audit), .github/dependabot.yml (weekly auto-PRs for npm + github-actions), .github/SECURITY.md (vulnerability disclosure). Triggers: pull_request, push, schedule (daily/weekly). NEVER pull_request_target (secret leak to forks). Audit gate at --audit-level=high. Sister of dependency-audit-discipline (cadence outside CI)."
   response-shaping:
     description: "Named DTO tiers (Ref, Summary, Detail) for API responses. Define types upfront, implement mappers on-demand"
   secret-rotation-lifecycle:
