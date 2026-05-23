@@ -56,6 +56,12 @@ import { provisionOAuthFixture, type FixtureHandle } from "./fixtures/oauth-sess
 const RUN = process.env.E2E === "1";
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 
+// Each case cold-launches Chrome via agent-browser (~3s per command, 3-4
+// commands per case). Vitest's 5s default fires before the first navigation
+// settles, even though the helper-level command timeout is 15s. 60s gives
+// generous headroom while still failing fast on a hung daemon.
+const E2E_TEST_TIMEOUT_MS = 60_000;
+
 async function assertAppReachable(): Promise<void> {
   try {
     const res = await fetch(APP_URL, { method: "HEAD" });
@@ -83,43 +89,57 @@ describe.skipIf(!RUN)("OAuth callback E2E (BUG-005)", () => {
     await close().catch(() => undefined);
   });
 
-  it("Case 1: missing code -> /error?reason=invalid-params", async () => {
-    const location = await navigateAndReadLocation(`${APP_URL}/callback`);
-    expect(location).toBe("/error?reason=invalid-params");
-  });
+  it(
+    "Case 1: missing code -> /error?reason=invalid-params",
+    async () => {
+      const location = await navigateAndReadLocation(`${APP_URL}/callback`);
+      expect(location).toBe("/error?reason=invalid-params");
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
 
-  it("Case 2: invalid code -> /error?reason=oauth-failed", async () => {
-    const location = await navigateAndReadLocation(`${APP_URL}/callback?code=not-a-real-pkce-code`);
-    expect(location).toBe("/error?reason=oauth-failed");
-  });
+  it(
+    "Case 2: invalid code -> /error?reason=oauth-failed",
+    async () => {
+      const location = await navigateAndReadLocation(
+        `${APP_URL}/callback?code=not-a-real-pkce-code`,
+      );
+      expect(location).toBe("/error?reason=oauth-failed");
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
 
-  it("Case 3: authenticated session reaches dashboard with sb-* cookie", async () => {
-    fixture = await provisionOAuthFixture();
-    try {
-      // Open the root page first so agent-browser has a context to attach the
-      // cookie to. Then install every cookie chunk (sessions exceed 3180
-      // chars and get chunked into <name>.0, <name>.1, ...). Finally navigate
-      // to the protected route; the proxy reads our cookies the same way it
-      // would after a real OAuth /callback exchange.
-      await open(`${APP_URL}/`);
-      for (const cookie of fixture.cookies) {
-        await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
+  it(
+    "Case 3: authenticated session reaches dashboard with sb-* cookie",
+    async () => {
+      fixture = await provisionOAuthFixture();
+      try {
+        // Open the root page first so agent-browser has a context to attach the
+        // cookie to. Then install every cookie chunk (sessions exceed 3180
+        // chars and get chunked into <name>.0, <name>.1, ...). Finally navigate
+        // to the protected route; the proxy reads our cookies the same way it
+        // would after a real OAuth /callback exchange.
+        await open(`${APP_URL}/`);
+        for (const cookie of fixture.cookies) {
+          await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
+        }
+        await open(`${APP_URL}/portal/dashboard`);
+        await waitNetworkIdle();
+        const location = await evalJs("location.pathname + location.search");
+
+        expect(location.startsWith("/portal/dashboard")).toBe(true);
+
+        const cookieString = await readDocumentCookie();
+        // sb-* is the @supabase/ssr cookie family. The exact observed cookie
+        // name (sb-127-auth-token on the local stack) is documented in
+        // docs/qa/2026-05-19-oauth-callback-e2e-spec.md so the verification
+        // checklist can cite it without parsing the cookie string here.
+        expect(cookieString).toMatch(/sb-127-auth-token/);
+      } finally {
+        await fixture.cleanup();
+        fixture = null;
       }
-      await open(`${APP_URL}/portal/dashboard`);
-      await waitNetworkIdle();
-      const location = await evalJs("location.pathname + location.search");
-
-      expect(location.startsWith("/portal/dashboard")).toBe(true);
-
-      const cookieString = await readDocumentCookie();
-      // sb-* is the @supabase/ssr cookie family. The exact observed cookie
-      // name (sb-127-auth-token on the local stack) is documented in
-      // docs/qa/2026-05-19-oauth-callback-e2e-spec.md so the verification
-      // checklist can cite it without parsing the cookie string here.
-      expect(cookieString).toMatch(/sb-127-auth-token/);
-    } finally {
-      await fixture.cleanup();
-      fixture = null;
-    }
-  });
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
 });
