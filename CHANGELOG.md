@@ -9,6 +9,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Packages hardening (slice 4 review 2026-05-22)
+
+Findings from async 4-reviewer slice 4 (architecture · code · security · edge-cases). 2 critical + 3 should-fix applied; 1 critical deferred (option b documented).
+
+- **S4-C01 + S4-EC01:** 3 realtime hooks (`useRealtimeChannel`, `useRealtimeProfile`, `useNotifications`) now handle `SIGNED_IN` in addition to `TOKEN_REFRESHED` + `SIGNED_OUT`. supabase-js fires `SIGNED_IN` (not `TOKEN_REFRESHED`) on initial sign-in; cross-tab SIGNED_OUT -> SIGNED_IN would leave channels torn down until page reload. `useNotifications` also gains the `signedOut` flag pattern (slice-3 S3-C04) closing the SIGNED_OUT-during-setup race.
+- **S4-S01:** `useAdminUsers` and `useAdminAuditLogs` lowered `staleTime` from `CACHE_TIERS.REALTIME` (0ms) to `CACHE_TIERS.FRESH` (30s). Realtime broadcast remains the freshness driver; staleTime is the failsafe window for channel reconnects. Closes double-invalidation surface.
+- **S4-S03:** `confirmPassword` and `currentPassword` Zod schemas now have `.max(72)` (matching `passwordSchema` slice-1 S1-S13 bcrypt cap). Closes asymmetric DoS surface: Zod parses full string before reaching cross-field `.refine()`.
+- **ARCH-S4-C01 (option b documented):** `packages/storage/src/file.ts` marked web-only in module header. Web File API dependency (`file.slice + arrayBuffer` for magic-byte validation) has no `.native.ts` sibling yet. Today no mobile caller; future mobile feature must create `file.native.ts` mirroring `avatar.native.ts`. Option (a) creating native adapter now: deferred to slice 8 (no current mobile caller).
+
 ### Security (Edge + Realtime hardening 2026-05-22, slice 3 review)
 
 Findings from async 5-reviewer slice 3 (security · code · performance · edge-cases · architecture). Four critical fixes + 1 DEBT entry.
