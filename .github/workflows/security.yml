@@ -65,8 +65,17 @@ jobs:
       - name: Autobuild
         uses: github/codeql-action/autobuild@v3
 
+      # The analyze step itself runs CodeQL queries fine on any repo, but
+      # the final SARIF upload to the Security tab requires GitHub Advanced
+      # Security (GHAS) on private repos. GHAS is included free on public
+      # repos. Pareto is published as a public template, so once the repo
+      # is public this step will succeed end-to-end. While the repo is
+      # private (template hardening phase), continue-on-error lets the job
+      # finish so the audit gate keeps protecting merges. Remove this flag
+      # in the same commit that flips the repo to public.
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
+        continue-on-error: true
         with:
           category: /language:javascript-typescript
 
