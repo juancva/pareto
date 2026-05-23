@@ -148,9 +148,10 @@ export function useAdminAuditLogs(params: AuditLogParams) {
         totalCount: raw.total_count ?? undefined,
       };
     },
-    // REALTIME tier: audit logs are append-only and broadcast invalidates on insert.
-    // STABLE would let cross-tab navigation miss new entries for up to 5 min.
-    staleTime: CACHE_TIERS.REALTIME,
+    // S4-S01: FRESH tier (30s), not REALTIME (0ms). Realtime broadcast above
+    // invalidates on insert; staleTime is the failsafe for channel drops.
+    // REALTIME (0ms) caused double-invalidation: every remount refetched.
+    staleTime: CACHE_TIERS.FRESH,
     placeholderData: (prev: AuditLogsResponse | undefined) => prev,
     meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });

@@ -81,6 +81,11 @@ interface RealtimeRegistration {
   count: number;
   channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null;
   cancelled: boolean;
+  // S4-EC01: signedOut tracks SIGNED_OUT firing during in-flight setupChannel().
+  // Without it, the post-await assignment `reg.channel = ch` would overwrite the
+  // null set by the SIGNED_OUT branch, leaking a channel for the just-ended
+  // session until unmount. Mirrors use-realtime-profile.ts S3-C04 fix.
+  signedOut: boolean;
 }
 
 const realtimeRegistry = new WeakMap<ReturnType<typeof useQueryClient>, RealtimeRegistration>();
@@ -91,13 +96,14 @@ function useRealtimeNotifications(): void {
   useEffect(() => {
     let registration = realtimeRegistry.get(queryClient);
     if (!registration) {
-      registration = { count: 0, channel: null, cancelled: false };
+      registration = { count: 0, channel: null, cancelled: false, signedOut: false };
       realtimeRegistry.set(queryClient, registration);
     }
 
     const reg = registration;
     reg.count += 1;
     reg.cancelled = false;
+    reg.signedOut = false;
 
     // First mount installs the channel; subsequent mounts ride along.
     // postgres_changes (not broadcast) gets ACL from notifications RLS, not
@@ -110,7 +116,10 @@ function useRealtimeNotifications(): void {
       try {
         const { data } = await supabase.auth.getClaims();
         const userId = data?.claims?.sub;
-        if (!userId || reg.cancelled) return;
+        // S4-EC01: signedOut guards the SIGNED_OUT-during-setup race: if sign-out
+        // fires while we are awaiting getClaims(), do not create a channel for
+        // the session that just ended.
+        if (!userId || reg.cancelled || reg.signedOut) return;
 
         // Tear down any prior channel before re-subscribing (token refresh path).
         if (reg.channel) {
@@ -134,7 +143,10 @@ function useRealtimeNotifications(): void {
           )
           .subscribe();
 
-        if (reg.cancelled) {
+        // S4-EC01: also check signedOut. SIGNED_OUT may fire between the
+        // pre-await gate and subscribe() completion; without this branch the
+        // channel for the just-ended session would leak until unmount.
+        if (reg.cancelled || reg.signedOut) {
           supabase.removeChannel(ch);
           return;
         }
@@ -153,11 +165,19 @@ function useRealtimeNotifications(): void {
     // useRealtimeProfile already handle these; this hook missed them and
     // silently stopped delivering events ~1h after login.
     const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "TOKEN_REFRESHED" && reg.count > 0) {
+      // S4-C01: rebuild on TOKEN_REFRESHED OR SIGNED_IN (cross-tab sign-in
+      // after sign-out fires SIGNED_IN, not TOKEN_REFRESHED).
+      if ((event === "TOKEN_REFRESHED" || event === "SIGNED_IN") && reg.count > 0) {
+        reg.signedOut = false;
         void setupChannel();
-      } else if (event === "SIGNED_OUT" && reg.channel) {
-        supabase.removeChannel(reg.channel);
-        reg.channel = null;
+      } else if (event === "SIGNED_OUT") {
+        // S4-EC01: set signedOut first to short-circuit any in-flight setup()
+        // that is still awaiting getClaims().
+        reg.signedOut = true;
+        if (reg.channel) {
+          supabase.removeChannel(reg.channel);
+          reg.channel = null;
+        }
       }
     });
 
