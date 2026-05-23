@@ -101,7 +101,9 @@ describe("uploadFile", () => {
   it("rejects empty file before any network call", async () => {
     const file = makeFile("empty.pdf", "application/pdf", 0);
     Object.defineProperty(file, "size", { value: 0 });
-    await expect(uploadFile(file)).rejects.toThrow("smaller than");
+    // file.ts:86-87 short-circuits with "File is empty." BEFORE the size
+    // guard runs; the "smaller than" assertion belongs to the oversize case.
+    await expect(uploadFile(file)).rejects.toThrow("empty");
     expect(mockInvoke).not.toHaveBeenCalled();
   });
 

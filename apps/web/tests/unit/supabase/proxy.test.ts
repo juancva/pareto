@@ -79,10 +79,21 @@ describe("isPublicRoute", () => {
       expect(isPublicRoute(route)).toBe(true);
     });
 
-    it.each(["/login/sso", "/error/details", "/legal/terms", "/legal/privacy", "/callback/oauth"])(
+    // Only PUBLIC_ROUTES (prefix-match: `/`, `/legal`, marketing) expose
+    // descendants. PUBLIC_AUTH_ROUTES are exact-match per the "descendant trap"
+    // closure (commit c4485c42, ADR slice 8). The companion regression suite
+    // for the auth-route side lives in `tests/unit/auth/proxy-public-routes.test.ts`.
+    it.each(["/legal/terms", "/legal/privacy"])(
       "returns true for paths under a PUBLIC_ROUTES prefix: %s",
       (path) => {
         expect(isPublicRoute(path)).toBe(true);
+      },
+    );
+
+    it.each(["/login/sso", "/error/details", "/callback/oauth", "/logout/confirm"])(
+      "returns false for descendants of PUBLIC_AUTH_ROUTES (exact-match only): %s",
+      (path) => {
+        expect(isPublicRoute(path)).toBe(false);
       },
     );
   });
@@ -174,8 +185,13 @@ describe("isPublicRoute", () => {
   });
 
   describe("trailing slash edge cases", () => {
-    it("treats /login/ as a child of /login (prefix match)", () => {
-      expect(isPublicRoute("/login/")).toBe(true);
+    // /login itself is in PUBLIC_AUTH_ROUTES (exact-match). With the trailing
+    // slash it becomes a descendant, which under the post-ADR contract is no
+    // longer public — Next.js usually normalises `/login/` to `/login` before
+    // the proxy ever sees it, but if it ever does land here, the safe default
+    // is to require auth (closes the descendant trap).
+    it("treats /login/ as a descendant of /login (auth required)", () => {
+      expect(isPublicRoute("/login/")).toBe(false);
     });
 
     it("treats /portal/ as protected", () => {

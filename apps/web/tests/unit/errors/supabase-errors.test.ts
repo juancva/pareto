@@ -118,7 +118,13 @@ describe("toAuthError", () => {
     ["user_not_found", "Invalid email or password."],
     ["email_exists", "An account with this email already exists."],
     ["user_already_exists", "An account with this email already exists."],
-    ["weak_password", "Password is too weak. Use at least 6 characters."],
+    // SSoT for password policy lives in @pareto/validators (validate-password.ts /
+    // PASSWORD_RULES). The mapping in packages/db/src/errors.ts cites the same
+    // standard and was hardened from the legacy 6-character policy at iter-7.
+    [
+      "weak_password",
+      "Password must be at least 8 characters and include uppercase, lowercase, and a number.",
+    ],
     ["over_request_rate_limit", "Too many attempts. Please wait a moment and try again."],
     ["over_email_send_rate_limit", "Too many emails sent. Please try again in a few minutes."],
     ["same_password", "New password must be different from your current password."],
