@@ -182,21 +182,24 @@ export async function POST(req: Request) {
     messages,
     abortSignal: req.signal,
     onFinish: ({ usage, finishReason }) => {
+      // IntegrationLogPayload requires string fields. JSON-stringify so audit
+      // table preserves all keys searchable via jsonb path queries
+      // (`responseSummary->>'total_tokens'`). Hotfix for slice-3 regression.
       logIntegration({
         service: "openrouter",
         direction: "outbound",
         statusCode: finishReason === "error" ? 500 : 200,
-        requestSummary: {
+        requestSummary: JSON.stringify({
           model: MODEL_ID,
           user_id: userId,
           message_count: messages.length,
-        },
-        responseSummary: {
+        }),
+        responseSummary: JSON.stringify({
           finish_reason: finishReason,
           input_tokens: usage?.inputTokens ?? null,
           output_tokens: usage?.outputTokens ?? null,
           total_tokens: usage?.totalTokens ?? null,
-        },
+        }),
         durationMs: Date.now() - startedAt,
       }).catch(() => {});
     },
