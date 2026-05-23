@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Mobile hardening (slice 7 review 2026-05-22)
+
+Findings from async 3-reviewer slice 7 (mobile · security · edge-cases). 0 critical + 3 should-fix applied. Slice 7 already at staff-grade; remaining ~11 should-fix items deferred to slice 8 (FlatList perf, badge contrast token, retry semantics polish).
+
+- **S7-EC01:** `usePushRegistration` now gates on `session?.access_token` not just `userId`. iOS cold-start with FaceID-locked keychain rehydrates userId from RQ persist BEFORE the JWT is restored from SecureStore; the RPC would hit RLS unauth and burn retry budget silently. Effect dep array includes `accessToken` to re-run after keychain unlock.
+- **S7-EC08:** new `clearPersistedCache()` helper in `lib/query-client.ts`; `auth-context` calls it on `SIGNED_OUT`. Clears React Query in-memory cache + AsyncStorage persisted cache. Prevents User A's profile/admin data flashing while User B's network response is in flight on a shared device. The `auth`-prefix exclusion in persistQueryClient only covered auth queries.
+- **S7-SEC01:** migration `20260523021455_slice7_push_token_revoke_anon.sql` REVOKEs EXECUTE on `register_push_token` from anon (function is auth-gated internally but squashed baseline granted to anon). Least privilege: authenticated + service_role only.
+
 ### Web UI hardening (slice 5 review 2026-05-22)
 
 Findings from async 3-reviewer slice 5 (frontend · code · design). 0 critical + 4 should-fix applied.
