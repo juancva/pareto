@@ -1,0 +1,60 @@
+# Dependabot config for the Pareto template.
+#
+# Standard SSoT: agent-os/standards/global/ci-security-scanning.md
+# Companion files: .github/workflows/security.yml (CI scanning), .github/SECURITY.md (disclosure)
+#
+# Scanning catches what is broken NOW (CVEs in current deps).
+# Dependabot prevents the gap from forming by opening weekly PRs against
+# outdated deps. Without it, the template ages out of patch coverage in weeks.
+#
+# Target branch: dev (matches the project git topology feat/* -> dev -> main).
+# Forks inherit this config; they should update target-branch if their
+# topology differs.
+
+version: 2
+updates:
+  # npm ecosystem covers the whole pnpm workspace (pnpm-lockfile is detected
+  # via the same npm ecosystem; explicit pnpm ecosystem is not yet GA on all
+  # GitHub plans as of 2026-05).
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    target-branch: "dev"
+    labels:
+      - "dependencies"
+      - "automated"
+    commit-message:
+      prefix: "chore(deps)"
+      include: "scope"
+    # Group minor + patch updates per ecosystem to reduce PR avalanche.
+    # Major updates stay as individual PRs because they may have breaking
+    # changes that require a CHANGELOG entry and manual smoke testing.
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # GitHub Actions versions. Same workflow files use third-party actions
+  # (actions/checkout, pnpm/action-setup, github/codeql-action). When a
+  # vulnerability is found in any of them, Dependabot opens a PR with the
+  # safer pinned version.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 3
+    target-branch: "dev"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "chore(actions)"
