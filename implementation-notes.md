@@ -138,3 +138,59 @@ Worktree TS server diagnostics (NativeWind className, @pareto/db resolution,
 Deno globals): false positives because worktree has no pnpm install. Real
 validation via main-repo pnpm commands above.
 ```
+
+---
+
+# Slice 4 (Shared packages SSoT: db, hooks, validators, types, storage)
+
+Started: 2026-05-22 (post-slice-3 merge)
+
+## Design decisions
+
+### Multi-fix realtime auth events: SIGNED_IN handler + signedOut race
+4-reviewer review surfaced two related issues across 3 hooks: (1) SIGNED_IN never handled (cross-tab sign-in after sign-out leaves channels dead), (2) `useNotifications` lacks `signedOut` flag from slice-3 S3-C04 pattern. Elegido: fix both en una sola sesión porque tocan los mismos archivos. Alternativa rechazada: 2 commits separados -> redundancia ya que SIGNED_IN handler revisa cleanup pattern de cada hook.
+
+### staleTime: 0 con realtime = double-invalidation
+useAdminUsers/useAdminAuditLogs comentaban "REALTIME tier es freshness source" pero también `staleTime: 0` = cada remount refetch. Sister hook `useNotifications` ya usa FRESH (30s) correcto. Elegido: alinear los dos admin hooks con FRESH (30s) y dejar el realtime broadcast como driver. Trade-off: cross-tab navigation puede ver stale data hasta 30s si el realtime channel está reconectando. Acceptable: el upper bound es 30s, no infinito.
+
+### ARCH-S4-C01 file.ts web-only: opción b (document) en lugar de a (build native adapter)
+Reviewer sugiere ya sea crear `file.native.ts` ahora o documentar web-only. Elegido: opción b. Rationale: zero callers mobile hoy = ship adapter native = YAGNI. Documenting in module header surfaces el contract a futuros developers + fork-time readers. Cuando el primer mobile feature de file upload llegue, crear `file.native.ts` con patrón `avatar.native.ts` (Hermes-safe `fetch + FormData`).
+
+### confirmPassword/currentPassword .max(72): symmetry con passwordSchema
+S1-S13 (slice 1) capó passwordSchema en 72. Las confirmaciones quedaron sin cap -> asymmetric DoS surface. Elegido: cap a 72 en los 4 sites (sign-up, update-password, change-password, change-email's currentPassword). Sin alteración del `.refine` cross-field check. Conservador: nadie puede legítimamente confirmar password mayor a 72 (porque la password original ya está capada en 72).
+
+### Hotfix dev: AI route slice-3 regression
+Durante smoke checkpoint detecté que slice-3 PR mergeado a dev rompía tsc (IntegrationLogPayload espera string, pasé objects). Aplicado hotfix directo a dev con JSON.stringify de los payloads. Rebase del worktree slice 4 onto updated dev evitó conflict permanente. Lesson: slice-3 tsc check pasó porque ran from main repo durante el dispatch, pero la regresión apareció en CI/build time.
+
+## Deviations
+
+None. Los 4 fixes aplicados coinciden con codification-queue.
+
+## Tradeoffs
+
+- **file.ts web-only documented vs build native adapter:** ganado: foco en slice 4 scope, no premature work. Perdido: forks targeting mobile file upload tendrán que escribir `file.native.ts` ellos mismos. Compromise: comentario en module header con guidance específica.
+- **staleTime 30s vs realtime-only freshness:** ganado: failsafe para channel drops. Perdido: hasta 30s de stale data en cross-tab si realtime está reconectando. Acceptable: realtime broadcast cubre el >99% de casos.
+- **Single commit vs per-concern commits:** el git add inicial capturó todos los staged files. Hubo un único commit grande en lugar de 4 separados. Trade-off: harder bisect, easier review (all related).
+
+## Open questions
+
+- ¿Slice 8 codification debe consolidar el storage constants drift (`FILE_UPLOAD_MIME_TYPES` vs `ALLOWED_MIME_TYPES`) en `_shared/`? El review lo marcó como should-fix. Defer hasta confirmar que la rename refactor no rompe consumers.
+- ¿Crear ADR para "realtime hooks must handle 4-event lifecycle: TOKEN_REFRESHED + SIGNED_OUT + SIGNED_IN + USER_UPDATED"? Standard `realtime-cleanup.md` lo cubre parcialmente pero sin enumerar los 4 explícitamente.
+- ¿`onFinish` JSON.stringify es el patrón correcto o `logIntegration` debería aceptar object + stringify internamente? Forks que llaman a logIntegration con objects van a tener el mismo bug. Defer a slice 8 (touch packages/types).
+
+## Smoke checkpoint
+
+```
+pnpm --filter @pareto/web exec tsc --noEmit
+  → 1 pre-existing E2E fixture error (BUG-005), unrelated. AI route hotfix
+    eliminated the slice-3 regression.
+
+pnpm test:critical
+  → 6 successful tasks, P0 tests green
+
+pnpm lint
+  → 0 errores nuevos
+
+Worktree TS diagnostics: false positives (NativeWind className, @pareto/db
+resolution) por falta de pnpm install local en el worktree.
+```

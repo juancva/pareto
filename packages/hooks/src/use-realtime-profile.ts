@@ -73,7 +73,10 @@ function useRealtimeProfile(): void {
     const {
       data: { subscription: authSubscription },
     } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "TOKEN_REFRESHED") {
+      // S4-C01: SIGNED_IN rebuild branch. supabase-js fires SIGNED_IN (not
+      // TOKEN_REFRESHED) on initial sign-in; cross-tab SIGNED_OUT -> SIGNED_IN
+      // would leave the channel torn down without this branch.
+      if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") {
         // Fire async setup without awaiting — sync listener requirement.
         // setup() will removeChannel(channel) before re-subscribing.
         signedOut = false;
