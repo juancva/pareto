@@ -938,3 +938,260 @@ Axes audited: realtime SIGNED_OUT-during-setup race, React Query mutation / opti
 
 APPROVE WITH FIXES. 0 critical (no data loss, no auth bypass, no money). The 4 should-fix items are robustness improvements (silent failures, race windows, UI flicker) that compound at scale and should land before this slice merges. The 5 nice-to-have can batch into a follow-up.
 
+
+## Code findings (slice 5)
+
+> Reviewer: code-reviewer (Pareto Principal Engineer audit). READ-ONLY. Scope: `apps/web/app/(app)/portal/**`, `apps/web/app/(app)/admin/**`, `apps/web/app/(account)/**`, `apps/web/components/**` (excl. ui/), `apps/web/lib/**` (excl. auth/supabase/storage). Combined with edge-cases axis since not dispatched separately.
+
+### Inline counts
+
+- 0 critical, 6 should-fix, 5 nice-to-have, 0 pre-existing.
+
+### Top 5 (by likelihood × impact)
+
+1. **S5-S01** Audit log entity-type filter dropdown is missing `AUTH` (and any future entity), so admins cannot ever filter for the auth events that the same log table is producing.
+2. **S5-S02** `getActionVariant` (admin badges) hardcodes 3 of ~20 audit action constants and drifts silently when new actions are added in `AUDIT_ACTIONS`.
+3. **S5-S03** `formatRelativeTime` is reimplemented in `apps/web/app/(app)/admin/users/columns.tsx` while `@pareto/utils` already exports the canonical version (used by `notification-list.tsx`).
+4. **S5-S04** `useResetUserPassword.onError` does no `reportError`/`logError` despite the comment claiming the hook handles it; the catch block in `reset-password-dialog.tsx` swallows generic failures with only a toast.
+5. **S5-S05** `EditUserDialog.executeSubmit` runs the 3 mutations with `Promise.allSettled` but the `submitError` rollup concatenates raw `err.message` strings (which can be Supabase Postgrest raw on the role/profile path) into the UI verbatim.
+
+### Should-fix (6)
+
+| ID | File:line | Description | Fix |
+|---|---|---|---|
+| S5-S01 | `apps/web/lib/audit/types.ts:82-86` | `ENTITY_TYPE_OPTIONS` drops `ENTITY_TYPES.AUTH` from the filter dropdown, yet `logAuthEvent` writes rows with `entity_type='auth'` (see `AUTH_EVENT_ACTIONS`). The filter is therefore silently incomplete: an admin investigating a failed login has no way to narrow to `auth` rows. **Cost:** real forensic gap on the highest-value audit category. Add `AUTH` to the options list (or generate the list from `Object.values(ENTITY_TYPES)`). Same drift risk exists for `AUDIT_ACTION_OPTIONS` (lines 72-80): only 7 of ~20 actions are in the dropdown; missing the entire admin-action subset (`USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN`, `USER_EMAIL_CHANGED_BY_ADMIN`, etc.). Either generate from `AUDIT_ACTIONS` or add the missing ones explicitly. Fundamentals F2 (ubiquitous language) + dev-principles SSoT. |
+| S5-S02 | `apps/web/lib/admin/utils.ts:8-15` | `getActionVariant` matches 6 hardcoded strings (`user.signup`, `profile.created`, etc.). The constants live in `lib/audit/types.ts` as `AUDIT_ACTIONS.*`, and new constants (e.g. `USER_EMAIL_CHANGED_BY_ADMIN`, `USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN`) fall through to `"secondary"` even though they are admin-on-admin events worth highlighting. **Cost:** badge color silently goes stale as the constants table grows. Use the `AUDIT_ACTIONS` constants as map keys (`{ [AUDIT_ACTIONS.USER_SIGNUP]: "success", ... }`) so adding to one list forces a decision in the other. Fundamentals F2 + cross-feature DRY. |
+| S5-S03 | `apps/web/app/(app)/admin/users/columns.tsx:19-31` | Reinvents `formatRelativeTime` while `@pareto/utils` already exports `formatRelativeTime` (used by `apps/web/components/notifications/notification-list.tsx`). Comparable but not identical thresholds (1m/1h/24h/30d/12mo) drift over time. **Cost:** "X ago" copy diverges between admin users table and notifications. Import from `@pareto/utils` and delete the local copy. Sister rule: `cross-platform-parity` (this exact case). |
+| S5-S04 | `apps/web/components/admin/reset-password-dialog.tsx:82-88` | `handleGetLink` catches the `generateRecoveryLinkAction` error and calls `reportError(err)` but the **other** error path (when `res.error` is non-null and NOT `cannot_modify_admin`, line 76-77) only shows a toast: no `reportError`, no `logError`. The "Could not generate link. Please try again." copy reaches the admin with the failure reason hidden in `res.error` (could be `invalid_input`, `forbidden`, `internal_error`). **Cost:** forensic gap on a security-sensitive admin primitive. Either surface a per-error-code toast (as `EditUserDialog`'s `useAdminUpdateEmail` does) or call `reportError(new Error(\`generateRecoveryLink:\${res.error}\`))` before the generic toast. ADR-0022 logging. |
+| S5-S05 | `apps/web/components/admin/edit-user-dialog.tsx:170-174` | `executeSubmit` rolls up the 3 parallel mutation failures by `.join(" / ")`-ing raw `err.message` strings. The profile + role mutations call `toAppError`/`handleError` so their messages are allowlisted; the email mutation (line 80-86 of `use-admin-update-user.ts`) maps to user-friendly copy. BUT `toAppError` only handles Postgrest-shaped errors: network/timeout/unknown errors fall through to `String(err)` and land in the UI verbatim. **Cost:** raw error reaches admin under partial failure (e.g. profile saved, role failed with network error → "Failed to fetch" or similar). Wrap the per-failure message through `handleError(reason)` (same allowlist as `profile-form.tsx`) instead of the raw string. ADR-0090 allowlist. |
+| S5-S06 | `apps/web/app/(app)/admin/dashboard/page.tsx` + `apps/web/app/(app)/portal/dashboard/page.tsx` | Both pages have identical 12-line bodies importing and rendering `DashboardHome` with the same `metadata` literal. ADR-0047 redirects `/admin` → `/admin/users` and `/portal` → `/portal/dashboard`, so admin landing always passes through `/admin/dashboard` only if explicitly navigated; portal users land via `/portal/dashboard`. This is a deliberate seam (forks may diverge admin vs portal dashboards), but the current dashboard-home is a 10-line placeholder with no role-aware logic. **Cost:** 100% duplication today; if a fork edits one and forgets the other, they silently diverge. Either: (a) keep the seam but add a 1-line comment on each page citing the intent (recommended; pre-merge codification target); (b) delete one and route both to the other. Standard: `dev-principles` DRY at 2-occurrence flag. |
+
+### Nice-to-have (5)
+
+| ID | File:line | Description |
+|---|---|---|
+| S5-N01 | `apps/web/components/admin/audit-log/detail-sheet.tsx:131,142` | `JSON.stringify(entry.beforeData, null, 2)` rendered inside `<pre>` is safe (React auto-escapes text children), but `entry.beforeData` is a `Record<string, unknown>` typed at the RPC boundary. If an admin's prior edit captured a malformed/non-serializable payload (circular ref or function), `JSON.stringify` throws and crashes the sheet. Wrap in a try/catch with a "Could not render diff" fallback. Sister: edge-cases axis "Audit log UI with malformed before/after_data". |
+| S5-N02 | `apps/web/components/admin/admin-audit-log-table.tsx:147-153` | `dateRange` is constructed inline on every render via `new Date(filters["date-from"])`. Inexpensive but creates new objects each render that the Calendar then compares by reference. `useMemo` (deps: `filters["date-from"]`, `filters["date-to"]`) makes the intent explicit. |
+| S5-N03 | `apps/web/lib/admin/server-actions.ts:159-164` | `mapAuthError` maps `validation_failed` to `invalid_email` even though Supabase's `validation_failed` covers more than email (it is the generic input-validation code). A failure on `password` policy or generic schema would surface as "Please enter a valid email address." to the admin. Narrow by inspecting `err.message`, or rename the returned code. |
+| S5-N04 | `apps/web/components/admin/admin-users-table.tsx:114-141` | `handleConfirm` does not capture the user inside the closure: if the row is re-fetched mid-confirm (realtime invalidation), `dialog.user` may point at a stale snapshot. The mutation arg is `dialog.user.id` (stable), but the success toast (`"User deactivated"`) does not include the email. Acceptable today; flag if forks want "Deactivated user@example.com" copy. |
+| S5-N05 | `apps/web/components/data-table/search-input.tsx:115-123` | Clear button (`<button>` with X icon) has `p-0.5 rounded-sm` only. No `min-h-11 min-w-11` or focus-visible style, while every other interactive element in this slice respects the 44x44 touch target. a11y baseline pointer (deferred to /frontend-review for depth, but flag here because of high keyboard-traffic context). |
+
+### Positive observations
+
+- `apps/web/lib/admin/server-actions.ts:117-153` `assertCanModifyUser` is excellent: keys the guard by the same identifier the SDK uses downstream (email for `generateLink`, id for `updateUserById`), fail-closes on DB lookup error, self-modification only after server-resolved id. The "non-admin userId + admin email" bypass is correctly prevented.
+- `apps/web/lib/actions/with-action.ts` centralizes guard + 40001 conflict + 42501 forbidden + sanitized "unexpected" copy. `logError` namespacing (`action.${name}`) makes Sentry/PostHog drill-down trivial. Standard `error-sanitization` correctly applied.
+- `apps/web/lib/actions/admin/upsert-legal-page.ts:76` calls `sanitizeLegalPageHtml` server-side before the RPC even though the editor only emits Tiptap-approved HTML: belt-and-suspenders for the cookie-XSS vector. RPC `REVOKE` from `authenticated` (cited in the comment) makes the action the only path, which is the right layering.
+- `apps/web/components/admin/legal-page-editor.tsx:83-88` baseline-resync `useEffect` is genuinely thoughtful: gated on `!isSaving && !conflictOpen && content === initialContent` to avoid (a) mid-flight baseline drift, (b) silently swallowing a third admin's edit while the conflict dialog is open. The comment block on lines 73-82 documents the reasoning precisely.
+- `apps/web/components/admin/admin-audit-log-table.tsx:182-187` Sheet cleanup (`setSheetOpen(false)` on unmount) prevents the removeChild crash that bites Radix portals on hot-reload + route change. Same pattern in `admin-users-table.tsx:90-96`.
+- `apps/web/components/admin/edit-user-dialog.tsx:101-104` parallel `Promise.allSettled` over independent mutations (profile/role/email) with partial-failure rollup is correct given there is no cross-layer transaction. The comment block on lines 48-57 documents the trade-off.
+- `apps/web/components/realtime/app-settings-listener.tsx:32-64` correctly handles `TOKEN_REFRESHED`, `SIGNED_IN`, and `SIGNED_OUT` for private-channel JWT lifecycle (the gap S1-C07 in slice 1 is closed here for app_settings). `routerRef` keeps the subscribe effect to lifetime-of-tab; auth subscription is unsubscribed in cleanup.
+- `apps/web/components/data-table/search-input.tsx:46-50` enforces the "do not overwrite while focused" guard for `defaultValue` sync (sister of design-system-enforcement Check 23); `placeholderData: (prev) => prev` is correctly applied on the backing hook (see `use-admin-audit-logs.ts:155`).
+- `apps/web/lib/actions/app-settings.ts:52-56` discriminated union per `key` is the right shape for a key-value setting store: invalid `{key:'support_email', value:42}` combos are rejected at the schema before the RPC ever sees them. Forks adding new keys must add a variant: the type system enforces it.
+- `apps/web/components/admin/admin-users-table.tsx:174-200` Radix tooltip-over-disabled-menu-item pattern is documented inline (Radix limitation: disabled has `pointer-events:none`). The `<span tabIndex={0}>` wrapping is the canonical fix.
+
+### Slice-5-specific checks verdict
+
+| Check | Verdict | Notes |
+|---|---|---|
+| 1. Server Action vs Route Handler vs Edge Function | PASS | All server actions in `lib/actions/` and `lib/admin/server-actions.ts` are web-only by design (revalidate cache tags, generate admin recovery links via SDK, sanitize legal HTML). Documented in the `_examples/server-action-form.tsx` 2-year test comment. |
+| 2. Logging (try/catch + logError, mutations + logAudit) | PASS | `withAction` does the namespacing; admin server actions log every failure with `logError("action.${name}")`. Admin mutations route through `logAdminAction` (server-side audit) or `logAudit` (inside the action). S5-S04 is the one gap. |
+| 3. Form submission flow consistency | PASS | New `useActionState` example in `_examples/`; account dialogs (`change-password`, `change-email`) use react-hook-form + Zod; admin tables use react-hook-form-light + manual `safeParse` (profile-form, edit-user-dialog). Two acceptable patterns, no mixed-in-one-file drift. |
+| 4. Hook consumption via `@pareto/hooks` | PASS | `useAdminAuditLogs`, `useAdminUsers`, `useNotificationFlags`, `useProfile`, `useLegalPages` all from `@pareto/hooks`. `lib/hooks/use-admin-users.ts` is a thin re-export shim (web-only mutations live next to the read hook, comment explains why). Direct `supabase.from`/`rpc` calls in client are limited to: `activity-heartbeat.tsx` (fire-and-forget), `auth-button.tsx` (server component), `assertCanModifyUser` (service-role server action with authorized-skip comment). All exempt. |
+| 5. Component composition / god-component split | PASS | `admin-settings-tabs.tsx` extracted to 3 children (general/notifications/legal), each ≤120 lines. `admin-audit-log-table.tsx` (310 lines) extracted to `filters.tsx` + `detail-sheet.tsx` + `columns.tsx`. `admin-users-table.tsx` is 419 lines; the action-cell `useMemo` is the only fat block (60 lines) and is correctly memoized to currentUserId. No further split needed; splitting the action cell would just shuffle JSX. |
+| 6. Audit log UI: before/after diff + escape | PARTIAL (S5-N01) | `JSON.stringify` inside `<pre>` is safe-by-React for normal payloads, but no guard for circular/non-serializable. |
+| 7. Edge-cases in handlers (unmount, mutate-while-mounted) | PASS | All overlay components have explicit unmount cleanup (`admin-users-table:90`, `admin-audit-log-table:183`). `useAdminAuditLogs` filter `useEffect` (line 77-89) correctly resets cursor on filter change. |
+| 8. Error states user-facing (handleError allowlist) | MOSTLY PASS | `profile-form.tsx` and `change-*` dialogs use `handleError`/`handleAuthError` correctly. `EditUserDialog.executeSubmit` (S5-S05) is the one place raw `err.message` from `Promise.allSettled` reasons can leak. |
+| 9. AI verbosity / slop | PASS | Comments are dense but informative (cite reasons + ADRs + race-window mechanics). No restating-the-code comments. No shallow wrappers in this slice. `RichTextEditor` (60 lines) is genuinely a Tiptap thin-shim, justified by `ssr: false` `dynamic()` import. |
+
+### Edge-cases axis (combined: not dispatched separately)
+
+- **Concurrent admin mutations (two admins on same user):** `useDeactivateUser` returns `{status: "ok" | "no_change"}` and the table copy distinguishes them (`admin-users-table:121-122,131-133`). Edge case correctly handled. Same pattern for role/email: server is the SSoT, optimistic UI is not used here. PASS.
+- **Pagination edge cases (last page, empty, beyond data):** `DataTable.pagination` clamps via `Math.min(Math.max(0, pageIndex), maxIndex)` (line 104) and notifies parent when the clamp actually changed the index (line 114-119). Empty result + active filters branches in both tables (`admin-users-table:336-341`, `admin-audit-log-table:265-283`). PASS.
+- **Audit log UI with malformed before/after_data:** see S5-N01.
+- **Settings save race when realtime broadcasts arrive mid-edit:** `legal-page-editor.tsx:83-88` documents and gates this exact race (clean + !saving + !conflictOpen). PASS, best-in-class.
+
+### Verdict
+
+APPROVE WITH FIXES. 0 critical (no auth bypass, no XSS, no privilege escalation, no money). The 6 should-fix items are: 1 forensic gap (S5-S01), 2 silent drift cases (S5-S02 + S5-S03), 1 logging gap (S5-S04), 1 raw-error leak (S5-S05), 1 codification choice (S5-S06). All measurable-cost. The 5 nice-to-have can batch into a follow-up or be folded into the slice 8 codification pass.
+
+### Codification candidates (for slice 8)
+
+- **Standard amend `database/event-logging`:** `logError` is mandatory in **both** branches of every `if (result.error) {...}` block in client mutations, not only inside try/catch. Today many hooks rely on the action-side `logError`; if the action returns `{error}` to the client and the client only `toast.error`s without `reportError`, the admin sees the toast but Sentry never receives the event. Triggered by S5-S04.
+- **Standard new `frontend/audit-filter-completeness`:** filter dropdowns over an enum constant (`AUDIT_ACTIONS`, `ENTITY_TYPES`) MUST be generated from `Object.values(ENUM)` or include a test asserting every constant is represented. Triggered by S5-S01 + S5-S02.
+- **Rule amend `entity-hook-ssot`:** add explicit allowlist for `lib/hooks/use-*.ts` files in `apps/web/**` that re-export `@pareto/hooks` symbols + co-locate web-only mutations. Today the rule's exempt-patterns table covers Server Actions and auth/storage, but the "web-only mutation next to the read shim" pattern is implicit. Triggered by `use-admin-users.ts` re-export pattern.
+
+---
+
+## Design findings (slice 5)
+
+> Reviewer: design-reviewer (Principal Visual Designer). READ-ONLY. Scope: `apps/web/app/(app)/portal/**`, `admin/**`, `(account)/**`; `apps/web/components/admin/**`, `components/portal/**`, `components/account/**`; `apps/web/components/data-table/**`.
+
+**Standards applied:** `frontend/spacing-scale`, `frontend/content-area-layout`, `frontend/admin-ui-patterns`, `frontend/modal-sheet-drawer-patterns`, `frontend/component-patterns`, `frontend/tailwind-design-tokens`, `frontend/typography-spacing-system`
+
+### Inline counts
+
+0 critical, 4 should-fix, 1 nice-to-have, 0 pre-existing.
+
+### Top 5 (by visual impact)
+
+1. **DS-S5-001** (should-fix) `admin-users-table.tsx:289` + `audit-log/filters.tsx:58` — toolbar wrapper `border-b pb-6` on two sibling components: systematic margin-free violation. Remove `pb-6`; use parent composition wrapper gap for rhythm.
+2. **DS-S5-004** (should-fix) `data-table-toolbar.tsx:53` — `flex items-center justify-between` without `flex-wrap gap-3` overflows on sidebar-constrained viewports. Change to `flex flex-wrap items-center gap-3`.
+3. **DS-S5-003** (should-fix) `data-table-skeleton.tsx` — skeleton lacks outer `flex min-w-0 flex-col gap-4` composition wrapper; causes layout shift (CLS) when loading resolves.
+4. **DS-S5-002** (should-fix) `account-page-skeleton.tsx:12` — `space-y-4` instead of `flex flex-col gap-4` breaks skeleton-mirrors-real contract.
+5. **DS-S5-005** (should-fix) `account-tabs.tsx:96-103, 120-125` — Dialog components placed inside CardHeader flex row; should be at TabsContent root level per overlay placement standard.
+
+### Should-fix (4)
+
+#### DS-S5-001 Toolbar wrapper `border-b pb-6` violates margin-free component principle (2 occurrences)
+
+**Files:**
+- `apps/web/components/admin/admin-users-table.tsx:289`
+- `apps/web/components/admin/audit-log/filters.tsx:58`
+
+Both files wrap their toolbar in `<div className="border-border-divider border-b pb-6">`. The `spacing-scale` standard is explicit: toolbar root has NO `pb-*`; spacing between toolbar and table is owned by the parent composition wrapper (`flex min-w-0 flex-col gap-4`). The `border-b` divider adds visual separation that fights the intended flow.
+
+Additionally in `admin-users-table.tsx`: the toolbar and data table are in sibling elements under a fragment `<>`, not inside a single composition wrapper that groups toolbar + table + pagination.
+
+**Fix pattern:**
+```tsx
+// Remove pb-6 and border-b from toolbar wrapper.
+// Group toolbar + table + pagination in one composition wrapper:
+<div className="flex min-w-0 flex-col gap-4">
+  <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
+    {/* toolbar content */}
+  </div>
+  <DataTable ... />
+  <DataTablePagination ... />
+</div>
+```
+
+**Standard:** `agent-os/standards/frontend/spacing-scale.md` (composition wrapper + margin-free sections)
+
+---
+
+#### DS-S5-002 AccountPageSkeleton uses `space-y-4` instead of `flex flex-col gap-4`
+
+**File:** `apps/web/components/account/account-page-skeleton.tsx:12`
+
+The skeleton mirroring principle requires skeletons to use identical layout classes as the real component. `space-y-4` produces different computed spacing than `flex flex-col gap-4` and has different box-model behavior: when data loads the layout shifts from margin-stack to flex-gap.
+
+**Fix:** Replace `space-y-4` with `flex flex-col gap-4`.
+
+**Standard:** `agent-os/standards/frontend/content-area-layout.md` (skeleton mirroring section)
+
+---
+
+#### DS-S5-003 DataTableSkeleton missing outer composition wrapper — causes layout shift on load
+
+**File:** `apps/web/components/data-table/data-table-skeleton.tsx`
+
+The skeleton returns only `TableWithOverflowHint`. When `DataTable` is loading it renders `<DataTableSkeleton>`, which has a different DOM shape than the loaded state (loaded has outer `flex min-w-0 flex-col gap-4` containing table + pagination). This causes a visible CLS event when loading resolves.
+
+**Fix:** Wrap `DataTableSkeleton`'s return in `<div className="flex min-w-0 flex-col gap-4">` to match the real table's composition wrapper — even if no pagination rows are in the skeleton, the outer wrapper must be present so the bounding box is stable.
+
+**Standard:** `agent-os/standards/frontend/content-area-layout.md` (skeleton mirroring), `agent-os/standards/frontend/spacing-scale.md` (composition wrapper)
+
+---
+
+#### DS-S5-004 DataTableToolbar root missing `flex-wrap gap-3` — overflow risk at narrow viewports
+
+**File:** `apps/web/components/data-table/data-table-toolbar.tsx:53`
+
+The generic toolbar uses `<div className="flex items-center justify-between">` without `flex-wrap gap-3`. On sidebar-constrained viewports (768px with 240px sidebar = ~528px content), two toolbar controls compress or overflow rather than wrapping.
+
+**Fix:** Change to `flex flex-wrap items-center gap-3`; apply `ml-auto` to the right-side control group for the same visual separation without `justify-between`.
+
+**Standard:** `agent-os/standards/frontend/admin-ui-patterns.md` (toolbar pattern A)
+
+[handoff: frontend-reviewer] Overflow risk at 375-768px viewport range; CSS fix is responsive, not design-only.
+
+---
+
+#### DS-S5-005 Dialog components placed inside CardHeader flex row rather than at TabsContent level
+
+**File:** `apps/web/components/account/account-tabs.tsx:96-103, 120-125`
+
+`ChangePasswordDialog` and `ChangeEmailDialog` are JSX siblings inside the `CardHeader > div.flex.items-start.justify-between` row alongside their trigger buttons. The `modal-sheet-drawer-patterns` standard says overlay components should be placed at the closest full-content-area ancestor (TabsContent root), not nested inside the flex layout that contains their trigger.
+
+**Fix:** Move both Dialog components to be direct children of their respective `<TabsContent>` elements. The `open`/`onClose` props are unchanged.
+
+**Standard:** `agent-os/standards/frontend/modal-sheet-drawer-patterns.md` (overlay placement section)
+
+---
+
+### Nice-to-have (1)
+
+#### DS-S5-006 Non-sortable column headers use manual `<span>` instead of shared styling token
+
+**File:** `apps/web/app/(app)/admin/users/columns.tsx:124-125`
+
+"Last active" and "Last login" headers use `<span className="text-sm font-medium">` inline. Sortable columns use `DataTableColumnHeader`. While visually equivalent today, the manual span will diverge if `DataTableColumnHeader` is restyled. Consider a `DataTableColumnHeader` variant with sort button omitted, or extract a shared `cn()` constant for header text styling.
+
+---
+
+### What looks great (slice 5)
+
+- **PageShell** (`components/page-shell.tsx`): `text-2xl font-bold tracking-tight md:text-3xl` heading scale, `text-muted-foreground mt-1` description, Separator between header and content. Textbook implementation.
+- **AdminSettingsTabs** (`components/admin/admin-settings-tabs.tsx`): perfect Tabs anatomy. `gap-6` on `<Tabs>`, `no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden` on TabsList, `flex-none` on all triggers, `useHorizontalOverflow` gradient. This is the reference implementation for the project.
+- **AuditLogDetailSheet** (`components/admin/audit-log/detail-sheet.tsx`): `SheetContent` uses `!w-full overflow-y-auto sm:max-w-lg`. Description rows use `flex items-start gap-2` with `w-20 shrink-0 pt-0.5 text-sm` label and `min-w-0 flex-1` value — exactly per `content-area-layout` standard.
+- **SearchInput** (`components/data-table/search-input.tsx`): debounce 300ms, minLength gate, `document.activeElement` focus guard, clear button, hint text with `mt-1`. `w-full min-w-0 lg:max-w-sm` outer wrapper correct.
+- **ProfileForm** (`components/account/profile-form.tsx`): `flex flex-col gap-6` full-page form, `grid gap-2` field units, `flex justify-end` submit row. Skeleton mirrors layout exactly. Canonical form pattern reference.
+- **EditUserDialog** (`components/admin/edit-user-dialog.tsx`): inline comment at line 221 documents `gap-4` (dialog) vs `gap-6` (full-page form) distinction — excellent knowledge transfer for template forks.
+- **Badge color strategy**: admin=`default`, standard=`secondary`, active=`outline`, deactivated=`destructive`. Consistent across all table cells. Matches `admin-ui-patterns` spec exactly.
+- **Semantic tokens**: zero hardcoded colors found across all reviewed files. `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-muted` used consistently.
+- **AlertDialog for destructive actions**: all destructive operations (deactivate, reactivate, delete user) use `AlertDialog` with cancel + confirm. No `window.confirm`.
+- **Error/empty states**: `ErrorState` and empty table rows present in all tables. Empty state has icon + message + action where appropriate.
+
+### Verdict
+
+APPROVE WITH FIXES. 0 critical. The 4 should-fix items are systematic spacing anti-patterns (toolbar `pb-6` appears in 2 files) and skeleton layout mismatches that cause CLS. They are mechanical fixes, not design rethinks. The 1 nice-to-have can batch into a follow-up. Overall design quality is high: the design system is applied consistently, semantic tokens are clean throughout, and the canonical patterns (Tabs, Sheet, AlertDialog, SearchInput, PageShell) are implemented correctly.
+
+## Frontend findings (slice 5)
+
+> Reviewer: frontend-reviewer (Frontend Principal). READ-ONLY. Scope: `apps/web/app/(app)/portal/**`, `apps/web/app/(app)/admin/**`, `apps/web/app/(account)/**`, `apps/web/components/**` (excl. `ui/`, shadcn protected), `apps/web/lib/**` (excl. auth/supabase, covered in earlier slices). Worktree: `review-slice-5-web-ui`. Standards applied: form-patterns, admin-ui-patterns, accessibility-baseline, accessibility-wcag-22, entity-hook-ssot, realtime-by-default, pagination, spacing-scale, dev-principles (DRY), content-area-layout.
+> Verdict: 0 critical, 4 should-fix, 3 nice-to-have.
+
+### Critical
+
+None. All mutable-data UIs confirmed to have realtime baked into their canonical entity hooks in `packages/hooks/src/`.
+
+### Should-fix
+
+| ID | File:Line | Description | Recommended fix |
+|---|---|---|---|
+| S5-SF01 | `apps/web/components/account/change-password-dialog.tsx:15` and `apps/web/components/account/appearance-settings.tsx:6` | Direct `import { toast } from "sonner"` bypasses the project's `@/components/ui/sonner` dedup wrapper. `components/ui/sonner.tsx` has an explicit SSoT comment: "all consumers must import `{ toast }` from `@/components/ui/sonner`". The wrapper enforces a 300ms dedup window on success/error/warning/info toasts; these two files get no dedup protection and can fire duplicate toasts on double-submit or rapid re-render. | Change both imports to `import { toast } from "@/components/ui/sonner"`. One-line fix per file. |
+| S5-SF02 | `apps/web/app/(app)/admin/users/columns.tsx:19-31` | Local `formatRelativeTime` function (13 LOC) duplicates the export at `packages/utils/src/format-relative-time.ts`. The sibling `apps/web/components/notifications/notification-list.tsx` already imports the shared version correctly via `import { formatRelativeTime } from "@pareto/utils"`. Two implementations of the same function will diverge silently. Per `global/dev-principles` DRY rule (extract at 3, flag at 2). | Delete lines 19-31 and add `import { formatRelativeTime } from "@pareto/utils"` to the import block. One commit, zero behavior change. |
+| S5-SF03 | `apps/web/components/admin/edit-user-dialog.tsx` | 4-field admin form (firstName, lastName, email, appRole) uses manual `useState` per field plus a custom `validate()` function instead of `react-hook-form` + Zod. Per `frontend/form-patterns` standard, 3+ fields require react-hook-form. The current approach duplicates per-field error state, lacks field-level dirty tracking, and will grow fragile as the form evolves. The parallel-mutation pattern (`Promise.allSettled`) is a real complication but does not block conversion: react-hook-form `handleSubmit` can call `Promise.allSettled` in its async handler. | Migrate to `react-hook-form` + Zod schema. The `emailSchema`, `nameSchema` from `@pareto/validators` can be composed. The existing mutation hooks remain unchanged; only the form state management changes. |
+| S5-SF04 | `apps/web/components/data-table/search-input.tsx:115-122` | The clear ("X") button has `className="... p-0.5 ..."` containing a `size-4` (16px) icon. Effective touch target is approximately 20x20px. WCAG 2.5.8 (SC new in WCAG 2.2, AA) requires a minimum 24x24px target area. This component appears on every admin search bar with a clear action. | Change `p-0.5` to `p-1` (gives 24px effective target with the 16px icon) or add `min-h-6 min-w-6` to the button `className`. |
+
+### Nice-to-have
+
+| ID | File:Line | Description | Recommended fix |
+|---|---|---|---|
+| S5-N01 | `apps/web/app/(app)/portal/_examples/server-action-form.tsx:91-95` | Reference/example file: the inline error `<p id="value-error">` and success `<p>` lack `role="alert"` or `aria-live="polite"`. Since this is a template pattern that fork developers will copy, the missing live region will propagate to production forms. Low blast radius today (unused route), high blast radius at fork time. | Add `role="alert"` to both `<p>` elements in the error and success states. Add a code comment: `{/* role="alert" required for screen reader announcement -- do not omit */}`. Two-line fix. |
+| S5-N02 | `apps/web/components/admin/admin-audit-log-table.tsx:191-200` | Error state uses inline custom HTML (`<div className="flex flex-col gap-3 py-8 text-center">`) with a bespoke Retry button, while the sibling `admin-users-table.tsx` uses the `<ErrorState>` reusable component for the same scenario. Inconsistency within the same feature area; fork developers will not know which pattern to follow. | Replace the inline error block with `<ErrorState message="Failed to load audit logs" onRetry={refetch} />` matching the admin-users-table pattern. |
+| S5-N03 | `apps/web/app/(app)/admin/users/columns.tsx:37,57` | Copy vs code constant mismatch: `isActiveNow` at line 37 uses `2 * 60_000` (2-minute window), but the Tooltip at line 57 reads "Active in the last 5 minutes". A user seeing the tooltip expects 5-minute freshness; the code enforces 2-minute freshness. If the window changes, the copy must be updated separately. | Option (a): align copy to "Active in the last 2 minutes". Option (b, DRY-safe): extract `const ACTIVE_NOW_WINDOW_MS = 2 * 60_000` and derive the tooltip text: `` `Active in the last ${ACTIVE_NOW_WINDOW_MS / 60_000} minutes` ``. |
+
+### Passed checks (do not regress)
+
+- **Realtime-by-default:** ALL canonical entity hooks verified to include `useRealtimeChannel`. No client component reads directly from `supabase.from()`. PASS.
+- **placeholderData on searchable admin tables:** `use-admin-users.ts` and `use-admin-audit-logs.ts` in `packages/hooks/src/` both have `placeholderData: (prev) => prev`. PASS.
+- **Pagination types:** Admin users table uses `DataTablePagination` (offset, bounded "Page X of Y"). Audit log table uses `CursorPagination` (cursor, append-only). Correct per ADR-0049. PASS.
+- **SearchInput controlled-input sync guard:** External value sync at `search-input.tsx:46-49` correctly checks `document.activeElement !== inputRef.current` before overwriting. PASS.
+- **44x44 touch targets:** Notification bell `min-h-11 min-w-11`, row actions button `size-11`, all verified. Only the clear button fails (S5-SF04 above); all other interactive targets pass. PASS on others.
+- **Async UI states (loading/error/empty):** All async query consumers have all three states covered across admin tables, portal components, and account settings. PASS.
+- **PageShell usage:** All `(app)` group routes wrap content in `PageShell`. PASS.
+- **Semantic tokens only:** No hardcoded palette colors found in any reviewed file. PASS.
+- **Form patterns (3+ fields):** `change-email-dialog.tsx` and `change-password-dialog.tsx` both use `react-hook-form` + Zod (PASS). `profile-form.tsx` uses manual `useState` for 2 fields with `useServerSyncedField` -- valid per standard (PASS). `edit-user-dialog.tsx` fails (S5-SF03).
+- **`components/ui/` untouched:** No edits to shadcn-managed components. PASS.
+
+### Codification artifacts to create in Slice 8
+
+- [ ] Rule `apps/web/.claude/rules/sonner-import-guard.md` (path-scoped `apps/web/**`): flag any `import.*toast.*from "sonner"` that does not go through `@/components/ui/sonner`. Single grep check, `critical` severity. Pattern from S5-SF01.
+- [ ] Standard amend `agent-os/standards/frontend/form-patterns.md`: add worked example for "parallel-mutation form" (react-hook-form + `handleSubmit` calling `Promise.allSettled`). Current standard mandates react-hook-form for 3+ fields but lacks a pattern for parallel mutations from one submit. Pattern from S5-SF03.
+- [ ] Standard amend `agent-os/standards/frontend/accessibility-baseline.md` (or `accessibility-wcag-22.md`): add WCAG 2.5.8 (Target Size Minimum, WCAG 2.2 new SC, AA) with concrete table: `p-0.5` + `size-4` = 20px (fails 24px floor); `p-1` + `size-4` = 24px (passes floor); `min-h-11 min-w-11` = 44px (surpasses, mobile-first recommended). Pattern from S5-SF04.
+- [ ] CHANGELOG/Fixed (when S5-SF01-SF04 are applied): Toast dedup bypass fixed in change-password-dialog and appearance-settings; `formatRelativeTime` DRY consolidation in columns.tsx; edit-user-dialog migrated to react-hook-form; search-input clear button touch target corrected.
+
+### Verdict
+
+APPROVE WITH FIXES. 0 critical (realtime fully wired, no auth surface touched, no data-loss risk). The 4 should-fix items are: 1 design system contract violation (toast dedup bypass, S5-SF01), 1 DRY violation (duplicate utility function, S5-SF02), 1 form pattern gap (manual state on 4-field form, S5-SF03), 1 WCAG 2.5.8 touch target miss (S5-SF04). All have one-to-three-line fixes. The 3 nice-to-have items can batch into a follow-up or be fixed opportunistically.
