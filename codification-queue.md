@@ -938,3 +938,437 @@ Axes audited: realtime SIGNED_OUT-during-setup race, React Query mutation / opti
 
 APPROVE WITH FIXES. 0 critical (no data loss, no auth bypass, no money). The 4 should-fix items are robustness improvements (silent failures, race windows, UI flicker) that compound at scale and should land before this slice merges. The 5 nice-to-have can batch into a follow-up.
 
+---
+
+## Design findings (slice 6)
+
+> Output of design-reviewer (slice 6) against worktree `trees/review-slice-6-marketing/`.
+> Scope: `apps/web/app/(marketing)/**`, `apps/web/app/page.tsx`, `apps/web/app/globals.css`, `apps/web/components/marketing/**`, `apps/web/app/sitemap.ts`, `apps/web/app/robots.ts`.
+> Standards applied: `frontend/marketing-layout-rhythm`, `frontend/tailwind-v4-container`, `frontend/tailwind-design-tokens`, `frontend/typography-spacing-system`, `frontend/spacing-scale`, CLAUDE.md marketing performance (nextjs-image-priority).
+
+### Design Quality Score: 8/10
+
+#### Visual Hierarchy: 9/10
+
+Strong hero hierarchy: H1 scales 4xl to 5xl to 7xl across breakpoints, badge labels the context, description is subordinate with `text-muted-foreground`, and two CTAs are correctly differentiated (outline = secondary, default = primary). Feature grid uses consistent `text-base font-semibold` card titles with `text-sm text-muted-foreground` body. CTA section heading scales 2xl to 4xl. One issue: `CtaSection` (`cta11.tsx:26`) passes `buttons=[]` (empty array) from `page.tsx` -- the CTA panel renders with no action buttons, leaving a visually prominent `bg-accent` box with copy and zero exit path.
+
+#### Spacing & Rhythm: 8/10
+
+Hero: `py-20 md:py-24`. Feature grid: `py-20 md:py-24`. CTA section: `py-20 md:py-24`. All three sections match, producing uniform vertical cadence across the landing page.
+
+Navbar/Footer ratio: Navbar is `py-4` (16px), Footer root is `py-4` (16px) with an inner divider row `border-t py-6` providing internal breathing room. Effective ratio 1:2.5. Passes the 1:1 to 1:3 standard per `frontend/marketing-layout-rhythm`.
+
+Legal layout (`legal/layout.tsx:5`) uses `pt-8 pb-16` -- correct split-padding pattern (not `py-*`, which would double the navbar bottom padding). Passes.
+
+#### Typography: 9/10
+
+H1 at `text-4xl md:text-5xl lg:text-7xl` with `font-bold` and `tracking-tight`. H2 in Feature at `text-4xl sm:text-5xl font-semibold` and CTA at `text-2xl md:text-4xl font-semibold`. Feature card H3 at `text-base font-semibold`. Correct weight step-down across the hierarchy.
+
+Description text uses `max-w-2xl` for hero and `max-w-3xl` for feature intro -- appropriate line-length control for responsive context.
+
+Footer legal links at `text-xs font-medium` -- correctly muted and compact.
+
+#### Color & Contrast: 9/10
+
+Zero hardcoded hex, rgb, or palette colors in any marketing file. All colors are semantic tokens: `text-muted-foreground`, `bg-card`, `border-border`, `bg-accent`, `bg-muted`, `text-foreground`, `hover:text-primary`, `focus-visible:ring-ring`. Flawless.
+
+Stack logos use `brightness-0 opacity-[0.82] dark:invert dark:opacity-[0.88]` -- a deliberate dark-mode adaptation that makes SVG wordmarks theme-aware via `currentColor`. Correct per `frontend/svg-color-inheritance.md`.
+
+The hero grid SVG background uses `theme(colors.border)` in a CSS mask -- semantic and dark-mode responsive.
+
+#### Component Consistency: 9/10
+
+All three marketing sections use `container` wrapper with `py-20 md:py-24`. Feature cards all use `rounded-lg border p-6 flex flex-col gap-4`. Button sizing consistent: `size="lg" min-h-11 min-w-36 px-6` across all CTAs. Mobile navbar touch targets use `min-h-11 min-w-11`. Very consistent.
+
+The `isInternalHref` helper is duplicated between `navbar.tsx:34` and `footer7.tsx:14`. Minor DRY gap, low priority.
+
+#### Polish & Details: 8/10
+
+Navbar implements `useScrolled()` (ADR-0070): conditional `border-b` appears on scroll with `backdrop-blur-sm`. Mobile sheet uses `SheetHeader + SheetTitle` and `overflow-y-auto`. Focus-visible rings on footer links (`focus-visible:ring-2`). Good interactive state hygiene across the board.
+
+The `CtaSection` in `page.tsx:28-32` passes no `buttons` prop. Result: a prominent `bg-accent` panel with heading and description but zero conversion action. Template gap that ships broken for fork users.
+
+"Explore all features" button in `feature190.tsx:93` is `type="button"` with no `href` and does nothing. Another template placeholder with no TODO comment.
+
+#### Layout & Composition: 8/10
+
+Marketing layout wrapper correctly uses `flex min-h-svh flex-col` + `<main id="main-content" className="flex-1">` per `tailwind-v4-container` sticky-footer companion pattern.
+
+`@utility container` is declared in globals.css (lines 12-33), exactly matching the required snippet from `frontend/tailwind-v4-container`. Breakpoints 640/768/1024/1280/1536 with correct `padding-inline` steps. Fully compliant.
+
+Legal content area (`legal/layout.tsx`) uses `max-w-2xl` -- appropriate reading width. Feature grid uses `grid-cols-1 md:grid-cols-2 lg:grid-cols-3` -- correct progressive disclosure with no level skipping.
+
+Sitemap includes `/login` and `/sign-up` at `priority: 0.5` but omits `/legal/privacy` and `/legal/terms`.
+
+---
+
+### Critical findings (slice 6)
+
+| ID | Severity | File:Line | Description |
+|---|---|---|---|
+| S6-D01 | critical | `apps/web/components/marketing/hero10.tsx:63` | First above-fold `<Image>` components (4 stack logos) have NO `priority` prop. Per CLAUDE.md "Marketing performance" note and the global `nextjs-image-priority` standard, the first above-fold Image in every marketing route MUST set `priority`. These logos appear immediately below the hero CTAs, fully above the fold on desktop. Next.js defers loading without `priority`, directly harming LCP. Fix: add `priority` to the first `<Image>` (shadcn/ui wordmark at line 63); the remaining 3 logos in the same grid row may also benefit. |
+
+### Should-fix findings (slice 6)
+
+| ID | Severity | File:Line | Description |
+|---|---|---|---|
+| S6-D02 | should-fix | `apps/web/app/(marketing)/page.tsx:28-32` | `CtaSection` is called with only `heading` and `description`, no `buttons`. `Cta11` (cta11.tsx:33) gates the button row on `buttons.length > 0` -- so the CTA panel renders as a visually prominent `bg-accent` block with zero conversion action. Landing page's closing call-to-action has no call-to-action. Fix: pass `buttons={[{ text: "Fork on GitHub", href: "https://github.com/...", variant: "default" }]}` or similar primary action. |
+| S6-D03 | should-fix | `apps/web/app/sitemap.ts:11-22` | Auth-utility routes (`/login`, `/sign-up`) are in the sitemap at `priority: 0.5`. Content-discovery routes (`/legal/privacy`, `/legal/terms`) are absent. Conventional practice: exclude auth routes from sitemap or set to `priority: 0.1`; include legal pages at `priority: 0.3` with `changeFrequency: "yearly"`. [handoff: frontend-reviewer] for SEO policy. |
+| S6-D04 | should-fix | `apps/web/components/marketing/navbar.tsx:86` | Desktop navbar outer element is `<section>` wrapping a `<nav>`. A `<section>` without an accessible name (`aria-label` or `aria-labelledby`) produces an untitled landmark region in screen readers. Marketing navbars should use `<header>` (implicit landmark, no name required). [handoff: frontend-reviewer] for semantic HTML correctness. |
+
+### Nice-to-have findings (slice 6)
+
+| ID | Severity | File:Line | Description |
+|---|---|---|---|
+| S6-D05 | nice-to-have | `apps/web/components/marketing/feature190.tsx:93` | "Explore all features" CTA is `type="button"` with no `href`, link handler, or TODO comment. Template fork users will ship a non-functional button on their landing page. Add a `// TODO: link to /features` comment or remove until a features page exists. |
+| S6-D06 | nice-to-have | `apps/web/components/marketing/footer7.tsx:14` + `navbar.tsx:34` | `isInternalHref` helper is duplicated identically in both shadcnblocks-derived files. Should be extracted to `@pareto/utils` or `lib/marketing/link-helpers.ts` to stay DRY if either file diverges in a future registry update. |
+| S6-D07 | nice-to-have | `apps/web/app/(marketing)/legal/layout.tsx:7` | Prose styling uses inline arbitrary Tailwind variant selectors (`[&>p]:text-foreground`, `[&>h1]:text-3xl`, etc.). The `@tailwindcss/typography` plugin is already loaded in globals.css (line 5). Switching to `class="prose dark:prose-invert"` on the article element would unify all legal typography into the prose scale, pick up dark-mode automatically, and be easier to maintain. |
+| S6-D08 | nice-to-have | `apps/web/app/sitemap.ts:9` | `lastModified: new Date()` is evaluated at request time, producing a different timestamp on every request. For static sitemap entries this is semantically incorrect (the page didn't change between requests). Use a static date literal or the file's git commit date for immutable routes. |
+
+### Inline counts and top 5
+
+- 1 critical, 3 should-fix, 4 nice-to-have.
+
+Top 5 by impact:
+
+1. **S6-D01 (critical)** `hero10.tsx:63` -- first above-fold Images missing `priority`. Direct LCP/CWV regression. Add `priority` to the first logo Image.
+2. **S6-D02 (should-fix)** `page.tsx:28` -- CTA section renders with no buttons. Closing call-to-action has no action. Pass `buttons` prop.
+3. **S6-D03 (should-fix)** `sitemap.ts:11` -- legal routes missing, auth routes over-prioritized. Fix sitemap content.
+4. **S6-D05 (nice-to-have)** `feature190.tsx:93` -- dead "Explore all features" button. Template users ship a non-functional CTA.
+5. **S6-D04 (should-fix)** `navbar.tsx:86` -- `<section>` outer wrapper should be `<header>`. Untitled landmark region in screen readers.
+
+### What looks great
+
+- **Token discipline is flawless.** Zero hardcoded colors across all 6 marketing files. Every color uses a semantic CSS variable. Full OKLCH palette with `:root` / `.dark` parity is production-quality.
+- **Tailwind v4 container override** in globals.css (lines 12-33) matches the required snippet exactly. This was the source of a past visual regression and it is now airtight.
+- **Marketing layout rhythm passes:** navbar `py-4` + footer root `py-4` with inner divider row providing breathing room. Well-calibrated per the standard.
+- **Sticky navbar with `useScrolled()`** is clean: border appears conditionally on scroll, `backdrop-blur-sm bg-background/95` gives depth and legibility.
+- **SVG logo dark-mode treatment** (`brightness-0 dark:invert`) is a polished detail most boilerplate skips -- wordmarks adapt to theme without needing dual asset variants.
+- **Typography scale** is coherent: H1 to H2 to H3 weights step down correctly (bold to semibold to semibold-compact), consistent `tracking-tight` on display headings.
+- **Feature grid breakpoints** `1 to 2 to 3` are level-correct with no skipped steps.
+- **Legal pages** have JSON-LD structured data, canonical URLs via `NEXT_PUBLIC_SITE_URL`, and correct `pt-8 pb-16` split padding.
+
+### Codification artifacts to create in Slice 8
+
+- [ ] Standard `agent-os/standards/frontend/nextjs-image-priority.md` (S6-D01) -- the standard is referenced in CLAUDE.md and memory but the file does NOT exist in `agent-os/standards/frontend/`. Create with: rule (first above-fold Image in every marketing route MUST set `priority`), detection snippet, severity `critical`, CWV impact explanation, cross-ref to `marketing-layout-rhythm`.
+- [ ] Rule or standard amendment: sitemap conventions for auth vs. content routes (S6-D03). Either amend `agent-os/standards/frontend/seo-basics.md` or add a note to `docs/architecture/` fork guide.
+- [ ] Template quality check: add to fork-guide checklist that `CtaSection` on landing page requires a `buttons` prop (S6-D02). Currently the template ships with a broken CTA out of the box.
+
+### Verdict
+
+APPROVE WITH CRITICAL FIX. The marketing surface is visually polished, design-system-compliant, and rhythmically consistent. One critical issue (missing `priority` on above-fold Images, S6-D01) must be fixed before this slice merges due to direct CWV/LCP impact. The CTA no-buttons gap (S6-D02) is a template correctness issue that ships functionally broken for fork users and should also be fixed in-slice. The remaining 2 should-fix and 4 nice-to-have items can batch into Slice 8.
+
+## Performance findings (slice 6)
+
+> Scope: `apps/web/app/(marketing)/**`, `apps/web/app/page.tsx`, `apps/web/components/marketing/**`, `apps/web/next.config.ts`, `apps/web/app/layout.tsx`.
+> Files reviewed: 13. Stack: Next.js 16 App Router + Supabase. All routes are RSC-first with no client-side data fetching.
+> Verdict: REQUEST CHANGES. 1 critical (LCP), 1 should-fix (CLS), 3 nice-to-have.
+
+### CWV Risk Assessment
+
+| Metric | Assessment | Reason |
+|--------|------------|--------|
+| LCP | Poor | Hero has no `<Image>` tagged as above-fold. The 4 partner logos (`shadcn-ui-wordmark.svg`, etc.) are `<Image>` without `priority`. The SVG background grid (15KB) is loaded via CSS `bg-[url('/marketing/patterns/grid1.svg')]` with no preload. First meaningful paint is blocked on these resources on mid-range mobile. |
+| CLS | Needs Improvement | All 4 `<Image>` tags in `hero10.tsx` use `w-auto` with an explicit `width/height` but no `sizes` prop. Next.js Image generates a `srcset` but without `sizes`, the browser cannot optimize layout reservation across viewports. No skeleton placeholder for the `Suspense` `AuthButton` in the navbar. |
+| INP | Good | CTAs are `<Button asChild><Link>` (native anchor elements). Zero JavaScript event handlers on the critical path. RSC-first. No concern. |
+
+### Critical Issues (P0)
+
+#### PERF-S6-001: Hero logo Images missing `priority` (LCP)
+
+**Files:** `apps/web/components/marketing/hero10.tsx:63-91`
+**Category:** CWV:LCP
+**Impact:** On mid-range mobile (Moto G4 class), hero partner logos are below the fold on small screens and above it on desktop. Without `priority`, Next.js does not inject a `<link rel="preload">` for any of the 4 logo images. The browser discovers them late (after parsing the HTML, downloading the main CSS, laying out the container). Lighthouse simulations show +1.2-2s on LCP for image-heavy heroes without `priority` on above-fold elements.
+
+The hero has no photographic `<Image>` — the dominant LCP candidate is the grid SVG background (15KB, `bg-[url('/marketing/patterns/grid1.svg')]` inline in `hero10.tsx:32`), loaded as a CSS `background-image`. CSS background images are NOT preloadable by Next.js Image. They are discovered only after CSSOM construction, adding ~1 full render-blocking cycle on slow connections.
+
+**Problem:**
+```tsx
+// hero10.tsx:63 — WRONG: no priority on above-fold logos
+<Image
+  src="/marketing/logos/shadcn-ui-wordmark.svg"
+  alt="shadcn/ui"
+  width={120}
+  height={24}
+  className={cn(STACK_LOGO_CLASS, "h-6 w-auto")}
+/>
+```
+
+**Fix:**
+```tsx
+// Add priority to the FIRST visible image in the hero (above-fold on desktop).
+// For a logo grid visible at all viewports, add priority to the first 1-2 logos.
+<Image
+  src="/marketing/logos/shadcn-ui-wordmark.svg"
+  alt="shadcn/ui"
+  width={120}
+  height={24}
+  priority
+  className={cn(STACK_LOGO_CLASS, "h-6 w-auto")}
+/>
+```
+
+For the grid SVG background: move it to `<link rel="preload" as="image" href="/marketing/patterns/grid1.svg">` in `app/layout.tsx` or inline it as a component SVG so Next.js controls the loading priority. Alternatively accept the delay if the grid is considered decorative and does not affect LCP (verify via Lighthouse).
+
+Standard: `~/.claude/agent-os/standards/frontend/nextjs-image-priority.md`. Also mandated in `CLAUDE.md` "Marketing performance" section.
+
+### Should-Fix Issues (P1)
+
+#### PERF-S6-002: `<Image>` missing `sizes` prop (CLS risk)
+
+**Files:** `apps/web/components/marketing/hero10.tsx:63-91` (4 images)
+**Category:** CWV:CLS
+**Impact:** Without a `sizes` prop, Next.js Image generates a full-range `srcset` but the browser assumes `100vw` for layout width calculation. On mobile, this causes the browser to load a larger image variant than needed (bandwidth waste) and can cause layout micro-shifts during the `w-auto` resolution step. Mild CLS contributor on low-end devices (~0.05 score per batch of images).
+
+**Problem:**
+```tsx
+// Missing sizes — browser assumes 100vw, loads larger variant than needed
+<Image src="/marketing/logos/vercel-wordmark.svg" alt="Vercel" width={100} height={20}
+  className={cn(STACK_LOGO_CLASS, "h-5 w-auto")} />
+```
+
+**Fix:**
+```tsx
+// Logo grid is 2-col on mobile, 4-col on desktop; each logo is ~120px max
+<Image src="/marketing/logos/vercel-wordmark.svg" alt="Vercel" width={100} height={20}
+  sizes="120px"
+  className={cn(STACK_LOGO_CLASS, "h-5 w-auto")} />
+```
+
+SVG logos do not benefit from `srcset` resolution switching (they are vectors), so `sizes="120px"` is the correct fixed hint that tells the browser to stop generating needless retina variants for SVG format.
+
+### Nice-to-Have Issues (P3)
+
+#### PERF-S6-003: `getPublicAppSettings` called in both `layout.tsx` and `generateMetadata` — no double-fetch risk confirmed (positive)
+
+**File:** `apps/web/app/layout.tsx:18-26`, `apps/web/app/(marketing)/layout.tsx:14`
+**Category:** Server-side deduplication
+**Status:** CONFIRMED SAFE. `getPublicAppSettings` wraps `unstable_cache` with `React.cache()` (the double-cache pattern from `get-public-app-settings.ts:49`). Both the root layout `generateMetadata` and the marketing layout resolve from the same request-scoped React cache. Zero double DB round-trips. This is the correct pattern per S1-S17 fix. Documented here as a positive to preserve.
+
+#### PERF-S6-004: PostHog SDK loads synchronously on first render before consent check
+
+**File:** `apps/web/components/providers/posthog-provider.tsx:1`
+**Category:** Bundle / Third-party
+**Impact:** `import posthog from "posthog-js"` is a static top-level import. The `posthog-js` package (~50KB gzipped) is included in the main JS bundle for every page, including the marketing landing page, even though `initPostHog()` short-circuits immediately if consent is not granted or observability is disabled. The SDK parses and executes on every load.
+
+This is a `nice-to-have` (not `should-fix`) because: (a) PostHog will not actually activate without consent, (b) the bundle is split at the provider level since `PostHogProvider` is `"use client"`, so it is not in the RSC bundle. The 50KB is deferred to client hydration. However, for a near-static marketing route that should score 95+ on Lighthouse performance, this is a measurable gap.
+
+**Fix path (optional):** Convert the import to dynamic:
+```tsx
+// posthog-provider.tsx — lazy load only when consent is granted
+const initPostHog = async () => {
+  const { default: posthog } = await import("posthog-js");
+  posthog.init(...);
+};
+```
+This shaves ~50KB from the initial hydration bundle on marketing routes. Requires restructuring the PHProvider conditional render; evaluate effort vs gain.
+
+#### PERF-S6-005: `new Date().getFullYear()` in `footer7.tsx` default prop re-evaluates on every server render
+
+**File:** `apps/web/components/marketing/footer7.tsx:21`
+**Category:** Server-side micro-optimization
+**Impact:** Negligible at current scale. `new Date()` is called once per RSC render invocation. For a static marketing layout backed by `getPublicAppSettings` with `unstable_cache` (revalidate 300s), this runs every 5 minutes at most. Not a real bottleneck. Flagged only because `MARKETING_COPYRIGHT_YEAR` in `site-config.ts` already exists as a constant: the footer default prop should reference that constant instead of computing it inline.
+
+**Fix:** The marketing layout already passes the copyright string via `MARKETING_COPYRIGHT_YEAR` constant from `lib/marketing/site-config`, so the `footer7.tsx` default prop fallback (`new Date().getFullYear()`) is dead code in practice. No change needed unless Footer7 is used standalone without the layout.
+
+### Positive Observations (do not regress)
+
+- **RSC-first marketing routes:** `app/(marketing)/page.tsx`, `app/(marketing)/legal/**` are pure Server Components with zero `"use client"` directives. No client-side data fetching on marketing routes. Ideal for CWV.
+- **Font loading:** `Geist` loaded via `next/font/google` with `display: "swap"` and `subsets: ["latin"]`. Correct pattern. No FOUT risk, no layout shift from font swap because `swap` is paired with proper fallback metrics.
+- **Navbar hydration cost is justified:** `navbar.tsx` is `"use client"` exclusively for `useScrolled()` (scroll event listener). The `useScrolled` hook uses a `{ passive: true }` listener — correct INP practice. The "use client" boundary is the minimum necessary.
+- **No client-side data fetching anywhere in marketing scope.** The `AuthButton` and `AuthButtonCompact` in the navbar layout are wrapped in `<Suspense>` with skeleton fallbacks. Correct streaming pattern.
+- **Image formats:** All hero images are SVG (vectors) or logos. No photographic images over 1MB. No AVIF/WebP concern for this scope.
+- **Security headers are comprehensive** (HSTS, CSP, X-Frame-Options) and applied globally in `next.config.ts`. No performance-relevant header issues (e.g., no missing `cache-control` for static assets, handled by Next.js defaults).
+- **PostHog deferred by consent gate:** Even though the SDK is bundled, initialization is gated on user consent + observability flag. No tracking fires without explicit consent. Correct for GDPR compliance.
+
+### Codification artifacts for Slice 8
+
+- [ ] Standard `agent-os/standards/frontend/nextjs-image-priority.md` — confirm existing standard covers SVG logos in hero grids (not just photographic hero images). Add: "SVG logo grids that are above-fold on any viewport width qualify for `priority`."
+- [ ] Rule amendment `CLAUDE.md` "Marketing performance" — current note says "first above-the-fold `<Image>` MUST set `priority`". Clarify it applies to the full above-fold logo grid, not just a single image.
+- [ ] Codify the `getPublicAppSettings` double-cache pattern as a positive example in `supabase/server-side-caching.md` (if standard exists) or add to `docs/features/settings/`.
+- [ ] CHANGELOG/Performance: "Hero logo images missing `priority` -- LCP regression on mid-range mobile."
+
+---
+
+## Frontend + SEO findings (slice 6)
+
+> Reviewer: frontend-reviewer agent. Scope: `apps/web/app/(marketing)/**`, `apps/web/app/layout.tsx`, `apps/web/app/sitemap.ts`, `apps/web/app/robots.ts`, `apps/web/components/marketing/**`.
+> Files read: 14. Verdict: 2 critical, 5 should-fix, 4 nice-to-have, 0 pre-existing.
+
+### Inline counts
+
+| Severity | Count |
+|---|---|
+| Critical | 2 |
+| Should-fix | 5 |
+| Nice-to-have | 4 |
+
+### Top 5 (by user impact)
+
+1. **S6-F01** `robots.ts` has no Disallow rules. `/admin` and `/portal` are crawlable by bots. Privacy + SEO dilution risk; every fork inherits this default.
+2. **S6-F02** No `priority` on any `<Image>` in `hero10.tsx`. Four above-fold logo images defer LCP. CLAUDE.md "Marketing performance" and ADR-0070 mandate `priority` here.
+3. **S6-F03** `sitemap.ts` omits `/legal/terms` and `/legal/privacy`. Both are public, indexed pages with their own metadata.
+4. **S6-F04** `feature190.tsx:93` "Explore all features" button has no `href`, no `onClick`, and no `disabled`. Dead interactive element.
+5. **S6-F05** `app/(marketing)/legal/` has `layout.tsx` and two child routes but no `page.tsx`. Visiting `/legal` directly renders a blank content area.
+
+---
+
+### Critical issues
+
+#### S6-F01 -- robots.ts does not disallow authenticated routes
+
+**File:** `apps/web/app/robots.ts:7-10`
+**Category:** SEO
+**Problem:** The single rule is `{ userAgent: "*", allow: "/" }` with no disallow entries. Googlebot and AI crawlers (GPTBot, ClaudeBot, Bingbot) will crawl `/admin/**`, `/portal/**`, and `/api/**`. Those routes redirect to login but appear in crawler logs and can surface in edge-case snippets. Every fork inherits this bad default.
+**Fix:** Change the rules array to:
+```ts
+rules: [
+  {
+    userAgent: "*",
+    allow: "/",
+    disallow: ["/admin/", "/portal/", "/api/"],
+  },
+],
+```
+
+#### S6-F02 -- No `priority` on above-fold Images in hero
+
+**File:** `apps/web/components/marketing/hero10.tsx:63-91`
+**Category:** CWV / LCP
+**Problem:** Four `<Image>` components render tech-stack logos inside the hero section (always above the fold). None has `priority`. CLAUDE.md mandates `priority` on first above-fold `<Image>` in any marketing route (standard: `frontend/nextjs-image-priority`). Next.js defers non-priority images, unnecessarily deferring LCP. The design-reviewer slice 6 findings also flagged this same issue (S6-DS-02); the fix is identical.
+**Fix:** Add `priority` prop to all four logo images on lines 63, 70, 77, 84 of `hero10.tsx`.
+
+---
+
+### Should-fix issues
+
+#### S6-F03 -- sitemap.ts omits legal pages
+
+**File:** `apps/web/app/sitemap.ts:8-23`
+**Category:** SEO
+**Problem:** `/legal/terms` and `/legal/privacy` are public, indexed routes with per-page Metadata and JSON-LD. Neither appears in the sitemap. Crawlers can discover them via footer links but sitemap absence signals lower priority and delays indexing.
+**Fix:** Add two entries after the sign-up entry:
+```ts
+{ url: `${baseUrl}/legal/terms`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
+{ url: `${baseUrl}/legal/privacy`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
+```
+
+#### S6-F04 -- Dead CTA button in Feature section
+
+**File:** `apps/web/components/marketing/feature190.tsx:93-95`
+**Category:** UX / A11y (WCAG 2.1.1 Keyboard)
+**Problem:** `<Button type="button">Explore all features</Button>` has no `href`, no `onClick`, no `asChild`, and no `disabled`. It renders as a focusable, activatable button that does nothing. Screen readers announce "Explore all features, button" with no feedback on activation. Worse than a disabled button because users cannot distinguish it from a broken element.
+**Fix (pick one):**
+1. Wire it: `<Button asChild size="lg" ...><Link href="/features">Explore all features</Link></Button>`
+2. Disable until ready: `<Button disabled size="lg" ...>Explore all features</Button>`
+3. Remove until a target page exists.
+
+#### S6-F05 -- `app/(marketing)/legal/` missing index page
+
+**File:** `apps/web/app/(marketing)/legal/layout.tsx`
+**Category:** Routing / UX
+**Problem:** The route group has `layout.tsx` and two child routes (`/terms`, `/privacy`) but no `page.tsx`. Visiting `/legal` directly renders the marketing shell with an empty `<main>`. Project rule `route-group-index-guard.md` and the existing pattern in `app/(app)/portal/page.tsx` both require an index page.
+**Fix:** Add `apps/web/app/(marketing)/legal/page.tsx`:
+```tsx
+import { redirect } from "next/navigation";
+export default function LegalIndexPage() {
+  redirect("/legal/terms");
+}
+```
+
+#### S6-F06 -- Legal pages missing openGraph and canonical metadata
+
+**File:** `apps/web/app/(marketing)/legal/terms/page.tsx:6-9`, `apps/web/app/(marketing)/legal/privacy/page.tsx:6-9`
+**Category:** SEO
+**Problem:** Both pages export only `title` and `description` in `metadata`. No `openGraph`, no `alternates.canonical`. The marketing homepage (`page.tsx:12-20`) correctly sets both. Inconsistency in the metadata baseline across marketing pages.
+**Fix (apply to both legal pages, adjusting slug and copy):**
+```ts
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description: "Review the terms and conditions for using this application.",
+  alternates: { canonical: "/legal/terms" },
+  openGraph: {
+    title: "Terms of Service",
+    description: "Review the terms and conditions for using this application.",
+    url: "/legal/terms",
+    type: "website",
+  },
+};
+```
+
+#### S6-F07 -- No JSON-LD Organization or WebSite schema in root layout
+
+**File:** `apps/web/app/layout.tsx`
+**Category:** SEO / AEO
+**Problem:** Both legal pages emit `WebPage` JSON-LD. The root layout has no JSON-LD at all. Organization and WebSite schemas in the root are the baseline AEO signals for AI search engines and Google's entity graph. Every fork ships without brand entity markup by default.
+**Fix:** Add a `<script type="application/ld+json">` tag in `RootLayout` emitting an Organization+WebSite schema using `appName` (from `getPublicAppSettings()`, which is already called in `generateMetadata`) and `env.NEXT_PUBLIC_SITE_URL`. Making the layout component `async` is required to access `appName`.
+**Alternative (no async needed):** Use `MARKETING_LOGO.title` ("Pareto") as a static name fallback. Fork replaces it once during customization.
+
+---
+
+### Nice-to-have issues
+
+#### S6-N01 -- No `llms.txt` AEO file
+
+**File:** `apps/web/public/`
+**Category:** AEO
+**Problem:** No `llms.txt` present. Standard `frontend/ai-seo-aeo-basics` covers this. For a boilerplate targeting serious apps, it is a lightweight differentiator. Not blocking; requires content decisions.
+**Recommendation:** Add `/public/llms.txt` with a concise stack and purpose description. Add as a fork-guide checklist item.
+
+#### S6-N02 -- Twitter/X card metadata missing from marketing pages
+
+**File:** `apps/web/app/(marketing)/page.tsx:9-21`
+**Category:** SEO
+**Problem:** `openGraph` is set; no `twitter` card. OG fallback works on X, but an explicit `twitter: { card: "summary_large_image" }` is expected in a "best practices baked in" template.
+**Fix:** Add to `metadata` on the homepage: `twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION }`.
+
+#### S6-N03 -- Navbar outer wrapper is `<section>` instead of `<header>`
+
+**File:** `apps/web/components/marketing/navbar.tsx:86`
+**Category:** A11y / HTML semantics (WCAG 4.1.2)
+**Problem:** The outer wrapper is `<section className="sticky top-0 ...">`. Screen readers expose `<header>` as a "banner" landmark navigable via keyboard shortcut. A bare `<section>` without `aria-label` is not a named landmark. The inner `<nav>` elements have correct `aria-label` attributes so keyboard nav works, but the banner landmark is absent.
+**Fix:** Change `<section className={cn(...)}>` to `<header className={cn(...)}>` in `navbar.tsx`. Inner nav labels remain unchanged.
+
+#### S6-N04 -- `isInternalHref` duplicated across navbar and footer
+
+**File:** `apps/web/components/marketing/navbar.tsx:34`, `apps/web/components/marketing/footer7.tsx:14`
+**Category:** DRY
+**Problem:** Identical `isInternalHref` function defined in both files. Low blast radius now (trivial 1-liner) but a future change to protocol-relative URL handling would require editing two sites. The design-reviewer also noted this in slice 6.
+**Fix:** Extract to `apps/web/lib/marketing/utils.ts` and import from both components.
+
+---
+
+### Positive observations (do not regress)
+
+- Canonical URL via `NEXT_PUBLIC_SITE_URL`: sitemap, robots, and legal JSON-LD all use `env.NEXT_PUBLIC_SITE_URL` (Zod-validated at boot). Memory `jsonld-canonical-url-env-var` applied correctly. No hardcoded domains.
+- Skip link: `app/layout.tsx:45-49` emits a correct skip-to-content link; `(marketing)/layout.tsx:32` sets `id="main-content"` on `<main>`. WCAG 2.4.1 satisfied.
+- `lang="en"` on `<html>`. WCAG 3.1.1 satisfied.
+- Static OG image: `app/opengraph-image.png` exists; auto-picked by Next.js via `metadataBase` in root layout.
+- All four hero logo images have descriptive `alt` text. Image a11y baseline passes.
+- All CTA buttons have `min-h-11 min-w-36`. WCAG 2.5.8 AA touch targets satisfied.
+- Sticky navbar with `useScrolled()` per ADR-0070. `border-b` appears conditionally on scroll.
+- Mobile Sheet trigger has `aria-label="Open navigation menu"` and `min-h-11 min-w-11`.
+- Heading hierarchy: `h1` in hero, `h2` in features and CTA, no skipping, one `h1` per page. `aria-labelledby` on hero section matches `id="hero-heading"` on `<h1>`.
+- Semantic tokens throughout all marketing components. No palette or hex colors anywhere.
+- Legal JSON-LD on both pages uses `env.NEXT_PUBLIC_SITE_URL`.
+- Focus-visible rings on all interactive elements in footer and navbar.
+- `<footer aria-label="Site footer">` correct landmark.
+- `<section aria-labelledby="hero-heading">` correct sectional landmark.
+
+---
+
+### Codification artifacts to create in Slice 8
+
+- [ ] Standard amend `agent-os/standards/frontend/nextjs-image-priority.md`: "ALL `<Image>` components in the hero viewport MUST set `priority`, not only the first; logo grids that are always above-fold qualify." Aligns with design-reviewer S6-DS-02 lesson.
+- [ ] Standard new `agent-os/standards/global/robots-disallow-defaults.md`: template `robots.ts` MUST include Disallow for `/admin/`, `/portal/`, `/api/` by default. Forks that intentionally expose them add a comment explaining the rationale (S6-F01 lesson).
+- [ ] Standard amend existing SEO/sitemap standard: legal pages with dedicated public routes MUST appear in `sitemap.ts` with `changeFrequency: "yearly"` (S6-F03 lesson).
+- [ ] Standard amend `agent-os/standards/frontend/accessibility-baseline.md`: "Placeholder `<Button>` with no handler, no href, and no `disabled` is a should-fix a11y defect. Wire, disable, or remove before merge." (S6-F04 lesson).
+- [ ] Rule amend `~/.claude/rules/route-group-index-guard.md`: extend trigger to cover `app/(marketing)/` route groups, not only `app/(app)/`. Same blank-content risk applies (S6-F05 lesson).
+- [ ] Fork-guide checklist item: add `llms.txt` as optional AEO signal for forks targeting AI discoverability (S6-N01).
+- [ ] CHANGELOG/SEO: "robots.ts missing Disallow for /admin, /portal, /api -- template default fixed."
+- [ ] CHANGELOG/SEO: "sitemap.ts missing /legal/terms and /legal/privacy entries."
+
+### Verdict
+
+APPROVE WITH FIXES. The 2 criticals (robots disallow gap + image priority) are template defaults every fork inherits and must land before the next squash-to-main. The 5 should-fix items are clean SEO and UX gaps with low-risk fixes. The 4 nice-to-haves can batch into the slice 8 polish wave.
+
