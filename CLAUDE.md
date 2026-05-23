@@ -128,13 +128,14 @@ Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. 
 - **Observability (opt-in):** PostHog via `lib/observability/` only. Functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`. OFF localhost; `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022.
 - **MCPs:** shadcn (`.mcp.json`) for component search. PostHog + Sentry: delegate to `debugger`/`error-fixer`.
 - **Worktrees:** `.worktreeinclude` copies `.env.local` into native Claude Code worktrees. Safety: `global/worktree-safety`.
+- **llms.txt:** expose `/public/llms.txt` for AI crawler discovery (Claude, GPT, Perplexity). Standard: `agent-os/standards/frontend/ai-seo-aeo-basics.md`.
 
 ## Security Rules (CRITICAL, inviolable)
 
 - **RLS INSERT/UPDATE parity:** business logic on INSERT policy MUST also be on UPDATE. Missing = privilege escalation.
 - **Least privilege:** RLS restrictive by default; expand only with explicit justification.
 - **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `lib/supabase/proxy.ts`. Everything else needs auth.
-- **Never trust frontend:** business logic in Edge Functions or RPC, never client-side.
+- **Never trust frontend:** business logic in Edge Functions or RPC, never client-side. [Known footgun pattern: docs in `MEMORY.md > footgun-pedagogy`]
 - **Never commit secrets:** `.env` gitignored; never hardcode keys.
 - **Redirect validation:** use `validateRedirectUrl()` from `lib/auth/redirect.ts`. Canonical param: `return-url`. Standard: `global/redirect-security`. ADRs 0041, 0043.
 

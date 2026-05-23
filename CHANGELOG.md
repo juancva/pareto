@@ -140,6 +140,11 @@ Findings from async 7-reviewer slice (code · security · frontend · mobile · 
 - `AUDIT_ACTION_OPTIONS` and `ENTITY_TYPE_OPTIONS` exported constants in `lib/audit/types.ts`: `{label, value}` arrays built from the existing enums; used by audit log filter dropdowns.
 - `AUTH_ERROR_MESSAGES` exported from `packages/db/src/errors.ts` (was internal). Two new auth error codes added: `user_already_exists` and `over_email_send_rate_limit`.
 - 2 new unit test cases in `apps/web/tests/unit/errors/supabase-errors.test.ts` covering the two new auth error codes.
+- `docs/qa/pattern-audit/`: 9 files rescued from orphan worktree `feat/pattern-audit-2026-05-19`. Captures 2026-05-19 code-as-context audit methodology, findings (5 categories: architecture, code, db, frontend, inventory-drift), fix plan, and architectural proposals deferred from that session. Preserved for archeology; most recommendations were superseded by slices 1-8.
+- `docs/decisions/0100-pagination-and-url-state-criteria.md` (ADR-0100): criteria for choosing offset vs cursor pagination and URL state management. Renumbered from 0096 (collision with `post-squash-hardening` ADR).
+- `docs/qa/2026-05-23-worktree-rescue-inventory.md`: forensic inventory of the 2026-05-19 orphan worktrees incident (13 worktrees, 27 unmerged commits). Per-worktree dossier with triage classification (P0-P3) and recovery decisions.
+- `agent-os/standards/global/git-workflow.md`: Worktree lifecycle section propagated from user-scope SSoT. Covers native cleanup behavior, required guardrails, non-interactive runs, failure-path cleanup, and post-implementation handoff requirements.
+- `docs/research/2026-05-23-build-new-raw-outputs/` and `docs/research/2026-05-23-build-new-reverse-engineering.md`: 7 parallel research agent outputs + synthesis from a 2026-05-23 build-new tooling reverse-engineering session. Preserved to prevent loss; not tied to an open feature.
 
 ### Changed
 - `use-horizontal-overflow` hook moved from `packages/hooks/src/` to `apps/web/hooks/` — the hook uses DOM APIs (`ResizeObserver`, `scrollWidth`) and is not cross-platform. Mobile cannot use it; keeping it in the universal package was misleading. Corresponding test moved from `packages/hooks/__tests__/` to `apps/web/tests/unit/hooks/`.

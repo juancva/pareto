@@ -465,6 +465,11 @@ files:
     priority: medium
     status: active
     tech: [supabase, database]
+  - path: decisions/0100-pagination-and-url-state-criteria.md
+    context: "Load when choosing pagination strategy (offset vs cursor) or URL state management for a new list/table. ADR-0100: criteria decision tree for pagination and URL state."
+    priority: medium
+    status: active
+    tech: [nextjs, database, domain]
   # ── Feature Registry ────────────────────────────────────────────────────────
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
@@ -505,6 +510,16 @@ files:
   - path: qa/testing-strategy.md
     context: "Cross-cutting testing strategy. P0/P1/P2 tier definitions, command-to-tier mapping, how to add a feature to the right gate, and known P0 gaps (BUG-003/004/005, DEBT-016). Feature overviews link here instead of duplicating tier definitions."
     priority: high
+    status: active
+    tech: [domain, nextjs, supabase]
+  - path: qa/2026-05-23-worktree-rescue-inventory.md
+    context: "Load when investigating the 2026-05-19 orphan worktrees incident or understanding how the worktree radar/session-end guardrails were designed. Forensic inventory: 13 worktrees, 27 unmerged commits, triage P0-P3, recovery decisions."
+    priority: low
+    status: active
+    tech: [domain]
+  - path: qa/pattern-audit/2026-05-19-exit-report.md
+    context: "Load when reviewing the methodology and decisions from the 2026-05-19 code-as-context pattern audit. Most recommendations were superseded by slices 1-8 but the architectural proposals section contains deferred decisions."
+    priority: low
     status: active
     tech: [domain, nextjs, supabase]
   - path: architecture/technical-inventory/triggers.md
