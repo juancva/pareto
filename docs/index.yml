@@ -415,6 +415,26 @@ files:
     priority: medium
     status: active
     tech: [domain, supabase]
+  - path: decisions/0092-force-rls-asymmetry-legal-pages-user-activity.md
+    context: "Load when reviewing FORCE ROW LEVEL SECURITY on legal_pages or user_activity, or when evaluating whether table-owner RLS bypass is intentional. ADR-0092: both tables intentionally omit FORCE RLS because writes are service-role only; the asymmetry is documented to prevent future 'fix' regressions."
+    priority: low
+    status: active
+    tech: [supabase, database]
+  - path: decisions/0094-remove-integration-stripe-ai-usage-logs.md
+    context: "Load when wondering where stripe_webhook_events scaffold or ai_usage_logs/logAIUsage code went, or when evaluating whether to re-add Stripe or AI logging tables to the template. ADR-0094: both removed 2026-05-18 (no active callers; stripe scaffold had no idempotency ledger, ai_usage_logs had dead logAIUsage function). Specs preserved for on-demand re-introduction."
+    priority: low
+    status: active
+    tech: [supabase, database, domain]
+  - path: decisions/0095-re-squash-baseline-absorb-forward-migrations.md
+    context: "Load when running scripts/squash-to-main.sh, evaluating whether forward migrations landed since last squash need to be re-absorbed, or debugging a post-squash schema mismatch. ADR-0095: after initial squash on 2026-05-18, two forward migrations required a second squash pass to avoid runtime drift."
+    priority: medium
+    status: active
+    tech: [supabase, database]
+  - path: decisions/0096-post-squash-hardening-protocol.md
+    context: "Load BEFORE running any migration squash or db dump. ADR-0096: three regression classes silently introduced by pg_dump-based squash: (A) GRANT ALL PUBLIC restored on internal SECURITY DEFINER functions, (B) cross-schema realtime.messages RLS policies skipped, (C) storage role policies regressed. Mandatory pre-squash inventory + post-squash hardening migration + verification probes."
+    priority: high
+    status: active
+    tech: [supabase, database]
   - path: decisions/0091-fork-time-index-yml-filtering.md
     context: "Load when editing scripts/create-project.sh, .templateignore, docs/index.yml, or designing how Pareto-internal artifacts are excluded from forks. ADR 0091: Python post-rsync step filters docs/index.yml entries whose paths match .templateignore, preventing broken Master Map pointers in every fork."
     priority: medium

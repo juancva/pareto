@@ -20,11 +20,13 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------ | ------------------------------------------- |
 | `route-guards.test.ts`      | Server-side auth guards — `requireAuth()` redirect on no session, `requireActiveUser()` deactivation redirect, `requireRole()` role mismatch redirect, successful pass-through | P0       | pass   | `tests/unit/auth/route-guards.test.ts`      |
 | `callback-route.test.ts`    | OAuth PKCE callback route — code exchange, session creation, redirect-to-returnUrl, error redirect to `/error`; 9 tests                                                        | P0       | pass   | `tests/unit/auth/callback-route.test.ts`    |
-| `confirm-route.test.ts`     | OTP confirmation route — email verification + password-reset flows, error handling; 10 tests                                                                                   | P0       | pass   | `tests/unit/auth/confirm-route.test.ts`     |
+| `confirm-route.test.ts`     | OTP confirmation route — email verification + password-reset flows, error handling; 10 tests (updated Slice 1: added PUBLIC_ROUTES prefix trap regression cases)               | P0       | pass   | `tests/unit/auth/confirm-route.test.ts`     |
+| `proxy-public-routes.test.ts` | `PUBLIC_ROUTES` prefix matching — verifies `/confirm` is not accidentally matched by a broader public-route prefix; regression guard for C03 fix                             | P0       | pass   | `tests/unit/auth/proxy-public-routes.test.ts` |
+| `update-password-form.test.tsx` | `UpdatePasswordForm` component — Zod password validation rendered, bcrypt 72-byte cap enforced, whitespace rejection displayed; Slice 1 S1-S13 regression guard            | P0       | pass   | `tests/unit/auth/update-password-form.test.tsx` |
 | `logout.test.ts`            | `performLogout()` — session sign-out, `logError()` on signOut error/throw (Phase 6 convergence), always resolves without throwing; 6 tests                                     | P0       | pass   | `tests/unit/auth/logout.test.ts`            |
 | `rate-limit.test.ts`        | `lib/security/rate-limit.ts` + Deno `_shared/rate-limit.ts` parity — LRU-on-write under flood, `MAX_STORE_SIZE` eviction order, Node/Deno semantic alignment; 16 tests        | P0       | pass   | `tests/unit/security/rate-limit.test.ts`    |
 | `security-definer-grants.test.ts` | SECURITY DEFINER smoke test — no public RPC callable by anon/authenticated outside the explicit allow-list; wired into `pnpm test:critical`; prevents post-squash regression | P0 | pass | `tests/unit/security/security-definer-grants.test.ts` |
-| `password-schemas.test.ts`  | Zod password schemas — valid/invalid passwords, confirm mismatch, schema reuse across forms; 15 tests                                                                          | P0       | pass   | `tests/unit/auth/password-schemas.test.ts`  |
+| `password-schemas.test.ts`  | Zod password schemas — valid/invalid passwords, confirm mismatch, schema reuse across forms, bcrypt 72-byte cap (max 72), whitespace rejection via `.refine()`; updated Slice 1 S1-S13 | P0 | pass | `packages/validators/__tests__/password-schemas.test.ts` |
 | `redirect.test.ts`          | `validateRedirectUrl()` open-redirect prevention — same-origin pass, external domain block, URL encoding tricks; 19 tests                                                      | P0       | pass   | `tests/unit/auth/redirect.test.ts`          |
 | `server-actions.test.ts`    | `recordConsentAction()` + `logAuthEvent()` server actions — consent persistence, auth event audit logging; 14 tests                                                            | P0       | pass   | `tests/unit/auth/server-actions.test.ts`    |
 | `validate-password.test.ts` | `validatePassword()` + `PASSWORD_RULES` — policy enforcement, all rule branches; 13 tests                                                                                      | P0       | pass   | `tests/unit/auth/validate-password.test.ts` |
@@ -72,7 +74,11 @@ Shared fixtures and utilities imported by test files. Not counted as test files 
 
 ## E2E Tests
 
-Not yet configured. Planned: Phase 3F (Playwright).
+Framework: **agent-browser CLI** (not Playwright). Run: `pnpm --filter @pareto/web test:e2e`. Gate: `process.env.E2E === "1"`. Requires live local dev server + Supabase running.
+
+| Test File | What It Tests | Priority | Status | File |
+|---|---|---|---|---|
+| `oauth-callback.spec.ts` | OAuth callback route — missing code → `/error?reason=invalid-params`, invalid code → `/error?reason=oauth-failed`, authenticated session fixture → `/portal/dashboard` with `sb-127-auth-token` cookie set. Uses `provisionOAuthFixture` helper (mints real Supabase JWT via `signInWithPassword`, serializes into `@supabase/ssr` cookie shape). 3 test cases. | P0 | pass | `tests/e2e/auth/oauth-callback.spec.ts` |
 
 ## Priority Levels
 
