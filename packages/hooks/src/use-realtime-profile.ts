@@ -53,9 +53,11 @@ function useRealtimeProfile(): void {
         })
         .subscribe();
 
-      // Check cancelled again after subscribe() in case cleanup fired while
-      // we were awaiting getClaims() (realtime-cleanup fast-unmount pattern).
-      if (cancelled) {
+      // S3-C04: also check signedOut. SIGNED_OUT may fire between the line-37
+      // gate and subscribe() completion; without this branch the channel for
+      // the just-ended session would leak until unmount. The unconditional
+      // removeChannel covers both fast-unmount AND mid-setup sign-out.
+      if (cancelled || signedOut) {
         supabase.removeChannel(ch);
         return;
       }

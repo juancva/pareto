@@ -23,6 +23,7 @@ import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
 import { logger } from "../_shared/logger.ts";
 import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
+import { readWithBodyCap } from "../_shared/body-cap.ts";
 
 const SOURCE = "storage-delete-file";
 
@@ -101,10 +102,19 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // 3. Parse body
+  // 3. Body size cap (before JSON parse; OOM defense per slice-3 S3-EC01).
+  //    delete-file accepts only {fileId} as a UUID. 32 KB matches the storage
+  //    -create-upload-url / -confirm-file cap; 8 KB would also work but the
+  //    common cap simplifies the per-EF reasoning.
+  const cap = await readWithBodyCap(req, 32_000);
+  if (!cap.ok) {
+    return envelopeError("payload_too_large", "Request payload too large", 413, { origin });
+  }
+
+  // 3b. Parse body
   let body: { fileId?: unknown };
   try {
-    body = await req.json();
+    body = JSON.parse(cap.raw);
   } catch {
     return envelopeError("invalid_body", "Invalid JSON body", 400, { origin });
   }

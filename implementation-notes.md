@@ -82,3 +82,59 @@ tsc:      1 pre-existing E2E fixture error (BUG-005), unrelated
 lint:     0 errors, 1 pre-existing warning
 RLS integration: 5/6 passed (1 pre-existing slug-check bug)
 ```
+
+---
+
+# Slice 3 (Edge Functions + Route Handlers + Realtime + Storage)
+
+Started: 2026-05-22 13:00 UTC
+
+## Design decisions
+
+### 13:30 - Body cap extracted to `_shared/body-cap.ts` instead of inline copy
+S3-EC01 afecta 3 storage EFs + send-email ya tiene el pattern inline (4 callsites total). Per dev-principles "extract at 3, flag at 2 if growth expected", elegido: extract a `_shared/body-cap.ts` con `readWithBodyCap()` que retorna `{ ok, raw } | { ok: false, reason }`. Alternativa rechazada: inline copy en cada EF -> diverge silenciosamente (un fork podría omitir el encoding step en una EF futura). send-email mantiene su pattern inline en esta iteración para minimizar blast-radius; migrable en Slice 8 cleanup.
+
+### 13:35 - 32 KB cap (no 8 KB ni 64 KB) en storage EFs
+Cap más estricto que send-email (64 KB) y más laxo que strict minimum. Rationale: storage EFs aceptan `{bucket, fileName, mimeType, fileSize, entityType?}` (~4 KB realista). 8 KB sería suficiente pero 32 KB simplifica el reasoning per-EF (one cap, three EFs) y deja headroom para futuros campos opcionales. AI chat sigue en 64 KB (conversation history).
+
+### 13:40 - useRealtimeProfile: 1-line check, no refactor a helper
+S3-C04 fix sugería pattern `if (cancelled || signedOut)` o "extract a helper". Elegido: 1-line check inline con comentario que explica el race. Refactor sería over-engineering para 3 hooks que comparten el patrón (la próxima vez que aparezca otro, sí extraer). useRealtimeChannel factory no aplica aquí (useRealtimeProfile tiene setup async distinto = getClaims).
+
+### 13:45 - DEBT-015: documentar en lugar de ship el janitor
+S3-EC02 (janitor cron prometido no existe) tiene dos resoluciones válidas: (1) ship el cron (~1-2h, out-of-scope para slice 3 que ya tocó 4 commits), (2) drop los comentarios y aceptar leak como template default. Elegido: opción 3 = surface as DEBT-015 con ambas resoluciones documentadas. Forks targeting compliance saben qué hacer; template-default queda explícito.
+
+### 13:50 - AI route: logIntegration en lugar de logAIUsage dedicado
+Considerado crear `logAIUsage()` helper específico, pero `integration_logs` ya tiene la shape correcta (service, direction, status_code, request_summary, response_summary, duration_ms). Crear helper específico por provider = premature abstraction. Query `SELECT * FROM integration_logs WHERE service='openrouter'` es la SSoT del AI usage; si forks añaden anthropic/openai/replicate, todos van al mismo lugar.
+
+## Deviations
+
+None. Los 5 fixes coinciden verbatim con el codification-queue.
+
+## Tradeoffs
+
+- **send-email mantiene pattern inline (4 callsites total post-extract):** ganado: minimal blast-radius del fix. Perdido: small drift hasta que slice 8 unifica.
+- **32 KB cap homogéneo en 3 storage EFs:** ganado: simplicidad de reasoning. Perdido: ~28 KB headroom innecesario en delete-file. Trade-off aceptable.
+- **DEBT-015 documentation vs ship the cron:** ganado: foco en slice scope. Perdido: tech debt acumulado. Compromise: doble resolución explícita en app-snapshot.
+
+## Open questions
+
+- ¿`onFinish` debería incluir un sample del prompt para audit forense? Hoy solo guarda counts. Trade-off: privacy (PII en prompts) vs forensic visibility. Defer hasta product decision.
+- ¿`readWithBodyCap` debería logear cuando rechaza para detectar attack patterns? Hoy retorna `{ok: false}` silenciosamente. Defer (rate limit ya cubre attack pattern).
+- ¿signedOut race también aplica a useNotifications? El hook ya implementa TOKEN_REFRESHED + SIGNED_OUT pero la review no lo flageó. Verify en slice 4 (packages).
+
+## Smoke checkpoint
+
+```
+pnpm --filter @pareto/web exec tsc --noEmit
+  → 1 pre-existing E2E fixture error (BUG-005), unrelated
+
+pnpm test:critical
+  → 6 successful tasks, all P0 tests cached/green
+
+pnpm lint
+  → 2 successful tasks, 0 errors
+
+Worktree TS server diagnostics (NativeWind className, @pareto/db resolution,
+Deno globals): false positives because worktree has no pnpm install. Real
+validation via main-repo pnpm commands above.
+```
