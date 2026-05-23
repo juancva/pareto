@@ -1,0 +1,111 @@
+name: Security Scan
+
+# Mandatory security scanning baseline for the Pareto template.
+# Two parallel jobs: CodeQL (static analysis on source code) and Dependency
+# Audit (known CVE detection in pnpm production deps). Both run on every PR
+# to dev/main, on every push to dev/main, and once a day on a schedule so
+# CVEs that appear without a commit still get caught.
+#
+# Standard SSoT: agent-os/standards/global/ci-security-scanning.md
+# Companion files: .github/dependabot.yml, .github/SECURITY.md
+#
+# Why pull_request (not pull_request_target):
+#   pull_request_target runs WITH secrets, which a malicious fork PR can
+#   exfiltrate. pull_request runs WITHOUT secrets, which is safe for forks.
+#   Security scanning never needs secrets, so pull_request is the right call.
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  schedule:
+    # Daily at 06:00 UTC (01:00 Colombia). Catches CVEs published overnight
+    # in transitive deps without requiring a commit to trigger scanning.
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+# Job-level permissions are escalated inside each job. The top-level scope
+# stays minimal (read-only) so forks of this template inherit a safe default.
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: CodeQL Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # security-events: write is REQUIRED for CodeQL to upload SARIF results
+    # to the Security tab. Without it, the analysis succeeds but findings
+    # never appear in the dashboard.
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          # javascript-typescript covers both .js and .ts files in one pass.
+          # security-extended adds queries beyond the default set (more
+          # findings, slightly higher false-positive rate but acceptable
+          # for a template baseline).
+          languages: javascript-typescript
+          queries: security-extended
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@v3
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:javascript-typescript
+
+  audit:
+    name: Dependency Audit (pnpm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      # pnpm version is read from package.json packageManager field
+      # (currently pinned at pnpm@10.11.0). Matches the convention used
+      # in web-ci.yml so the two workflows stay in sync.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      # frozen-lockfile is required for audit accuracy: a drifted lockfile
+      # would give misleading CVE counts. This step also primes the cache
+      # so subsequent runs are faster.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Production deps only. --audit-level=high blocks the merge on CVEs
+      # at severity high or critical; moderate/low warnings appear in the
+      # log but do not fail the job (caught in the periodic discipline
+      # cadence per standard global/dependency-audit-discipline).
+      #
+      # If a transitive false positive blocks CI, the escalation path is:
+      # 1. Verify the CVE actually affects production (read advisory)
+      # 2. If false positive: scope with pnpm --filter @pareto/web... audit
+      #    or wait for upstream fix
+      # 3. Document the decision in PR description before bypassing
+      - name: Run pnpm audit (production deps)
+        run: pnpm audit --prod --audit-level=high
