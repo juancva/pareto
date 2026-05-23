@@ -9,6 +9,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Web UI hardening (slice 5 review 2026-05-22)
+
+Findings from async 3-reviewer slice 5 (frontend · code · design). 0 critical + 4 should-fix applied.
+
+- **S5-S01:** `AUDIT_ACTION_OPTIONS` filter dropdown now includes all 25 `AUDIT_ACTIONS` keys (auth events, admin-on-admin, user lifecycle, setting). Previously omitted the entire auth subset and admin-on-admin actions, leaving admins unable to filter to the highest-value forensic categories.
+- **S5-S03:** `apps/web/app/(app)/admin/users/columns.tsx` now imports `formatRelativeTime` from `@pareto/utils` instead of duplicating the 13-line function locally. Sister callsite (notification-list) already used the canonical version.
+- **S5-S04:** `reset-password-dialog` now calls `reportError()` on unexpected `res.error` branches (not just inside the catch block). Sister catch path already had it; if-branch was silently swallowing observability signal.
+- **S5-SF01:** 2 callsites (`change-password-dialog`, `appearance-settings`) now import toast from `@/components/ui/sonner` wrapper (300ms dedup) instead of direct `"sonner"`.
+
 ### Marketing + SEO hardening (slice 6 review 2026-05-22)
 
 Findings from async 3-reviewer slice 6 (design · frontend+SEO · performance). 3 critical + 3 should-fix applied.
