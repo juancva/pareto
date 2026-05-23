@@ -158,13 +158,18 @@ const RETRY_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes
 export function usePushRegistration(): void {
   const { session } = useAuth();
   const userId = session?.user?.id;
+  // S7-EC01: gate on session.access_token, not just userId. On iOS cold-start
+  // with FaceID-locked keychain, RQ-persisted user data can rehydrate userId
+  // BEFORE the supabase client has its JWT restored from SecureStore. The RPC
+  // call would then hit RLS as unauthenticated and burn retry budget silently.
+  const accessToken = session?.access_token;
   const lastRegistered = useRef<number>(0);
   const lastUserId = useRef<string | undefined>(undefined);
   const errorRetries = useRef<number>(0);
   const lastErrorTime = useRef<number>(0);
 
   useEffect(() => {
-    if (!userId) {
+    if (!userId || !accessToken) {
       lastUserId.current = undefined;
       lastRegistered.current = 0;
       errorRetries.current = 0;
@@ -230,5 +235,7 @@ export function usePushRegistration(): void {
       cancelled = true;
       subscription.remove();
     };
-  }, [userId]);
+    // S7-EC01: depend on accessToken to re-run when JWT becomes available
+    // after cold-start (keychain unlock) without needing userId to change.
+  }, [userId, accessToken]);
 }

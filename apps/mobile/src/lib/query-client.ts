@@ -74,6 +74,22 @@ const asyncStoragePersister: Persister = {
 };
 
 /**
+ * S7-EC08: clear RQ in-memory cache + AsyncStorage persisted cache on sign-out.
+ *
+ * The "auth"-prefix exclusion in persistQueryClient only protects auth queries
+ * from being rehydrated for the wrong user. Profile + admin queries DO persist
+ * and would flash User A's data while User B's network response is in flight
+ * on a shared device. Calling this on SIGNED_OUT prevents that flash.
+ *
+ * Fire-and-forget: AsyncStorage.removeItem is async but auth flow does not
+ * await it. queryClient.clear() is sync.
+ */
+export function clearPersistedCache(): void {
+  queryClient.clear();
+  void AsyncStorage.removeItem(CACHE_KEY);
+}
+
+/**
  * Wire cache persistence. Call once at app startup (after queryClient is
  * created but before the first query fires). Returns a cleanup function.
  *

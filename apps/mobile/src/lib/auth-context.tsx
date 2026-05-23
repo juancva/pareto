@@ -18,6 +18,8 @@ import { Alert, AppState } from "react-native";
 
 import { createClient } from "@pareto/db";
 
+import { clearPersistedCache } from "./query-client";
+
 type AuthContextValue = {
   session: Session | null;
   isLoading: boolean;
@@ -75,6 +77,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // don't lose their JWT after ~1h. supabase.realtime.setAuth is sync.
         // Standard: supabase/realtime-cleanup (slice 8 standard amend).
         supabase.realtime.setAuth(s.access_token);
+      }
+      // S7-EC08: clear RQ cache + persisted AsyncStorage on sign-out to
+      // prevent User A's profile/admin data flashing while User B's network
+      // response is in flight on a shared device. The "auth" prefix
+      // exclusion in persistQueryClient only protects auth queries.
+      if (event === "SIGNED_OUT") {
+        clearPersistedCache();
       }
       // SIGNED_OUT: setSession(null) below triggers AuthGate navigation.
       // USER_UPDATED: setSession(s) below propagates fresh user data.
