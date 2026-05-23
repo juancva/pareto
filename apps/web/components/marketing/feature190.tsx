@@ -1,7 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Eye, FileText, Lock, Palette, Shield, UserCog } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { cn } from "@pareto/utils";
 
 interface Feature {
@@ -89,11 +88,10 @@ const Feature190 = ({ className }: Feature190Props) => {
           ))}
         </div>
 
-        <div className="mt-12 text-center">
-          <Button type="button" size="lg" className="min-h-11 min-w-36 px-6">
-            Explore all features
-          </Button>
-        </div>
+        {/* S6-D05 / S6-F04: removed dead "Explore all features" button. It had
+            no href and no onClick; keyboard users could activate it with no
+            feedback (WCAG 2.1.1 violation). Forks adding a /features page
+            should re-add a `<Button asChild><Link href="/features">` here. */}
       </div>
     </section>
   );

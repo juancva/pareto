@@ -60,11 +60,16 @@ const Hero10 = ({
             <div className="mt-12 flex flex-col items-center gap-4 lg:mt-16">
               <p className="text-muted-foreground text-center text-sm">{logosHeading}</p>
               <div className="grid grid-cols-2 place-items-center items-center justify-center gap-6 md:grid-cols-4 md:gap-4">
+                {/* S6-D01 / S6-F02 / PERF-S6-001: priority on above-fold images
+                    triggers Next.js preload, improves LCP. sizes hint prevents
+                    100vw assumption for fixed-width SVG logos (CLS guard). */}
                 <Image
                   src="/marketing/logos/shadcn-ui-wordmark.svg"
                   alt="shadcn/ui"
                   width={120}
                   height={24}
+                  priority
+                  sizes="120px"
                   className={cn(STACK_LOGO_CLASS, "h-6 w-auto")}
                 />
                 <Image
@@ -72,6 +77,8 @@ const Hero10 = ({
                   alt="Vercel"
                   width={100}
                   height={20}
+                  priority
+                  sizes="100px"
                   className={cn(STACK_LOGO_CLASS, "h-5 w-auto")}
                 />
                 <Image
@@ -79,6 +86,8 @@ const Hero10 = ({
                   alt="Supabase"
                   width={140}
                   height={24}
+                  priority
+                  sizes="140px"
                   className={cn(STACK_LOGO_CLASS, "h-6 w-auto")}
                 />
                 <Image
@@ -86,6 +95,8 @@ const Hero10 = ({
                   alt="Tailwind CSS"
                   width={140}
                   height={20}
+                  priority
+                  sizes="140px"
                   className={cn(STACK_LOGO_CLASS, "h-5 w-auto")}
                 />
               </div>
