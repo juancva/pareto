@@ -435,6 +435,21 @@ files:
     priority: high
     status: active
     tech: [supabase, database]
+  - path: decisions/0097-mobile-oauth-pkce-explicit.md
+    context: "Load when implementing OAuth flows in the mobile app, creating/reviewing packages/db/src/client.native.ts, or debugging silent OAuth failures on iOS/Android. ADR-0097: mobile OAuth MUST explicitly set flowType: 'pkce' in createClient() — vanilla factory defaults to implicit flow which silently fails on React Native. Codified from slice 8 review."
+    priority: medium
+    status: active
+    tech: [supabase, expo, mobile]
+  - path: decisions/0098-realtime-hooks-4-event-lifecycle.md
+    context: "Load when writing or reviewing any hook that subscribes to Supabase Realtime (useRealtimeChannel, useRealtimeProfile, useRealtimeAdminUsers, useRealtimeAuditLogs, useRealtimeLegalPages). ADR-0098: every realtime hook MUST handle 4 auth events (TOKEN_REFRESHED, SIGNED_IN, SIGNED_OUT, USER_UPDATED) plus SIGNED_OUT-during-setup race guard. Hooks using useRealtimeChannel factory get all 5 guards automatically. Standard: supabase/realtime-auth-event-lifecycle.md."
+    priority: high
+    status: active
+    tech: [supabase, realtime, react]
+  - path: decisions/0099-storage-janitor-template-default.md
+    context: "Load when reviewing the storage module, adding file-lifecycle logic, or evaluating cleanup cron jobs. ADR-0099: Pareto template ships WITHOUT an active storage janitor cron — gap is documented as DEBT-015 in app-snapshot.md. Chosen option (b): document the gap + keep partial index idx_user_files_unconfirmed; forks implement cleanup per their own retention policy. Active janitor in template would couple forks to a specific business rule they may not want."
+    priority: medium
+    status: active
+    tech: [supabase, storage]
   - path: decisions/0091-fork-time-index-yml-filtering.md
     context: "Load when editing scripts/create-project.sh, .templateignore, docs/index.yml, or designing how Pareto-internal artifacts are excluded from forks. ADR 0091: Python post-rsync step filters docs/index.yml entries whose paths match .templateignore, preventing broken Master Map pointers in every fork."
     priority: medium
