@@ -1798,6 +1798,11 @@ sync:
     "W3-3F": { external_id: "PKO-270", last_pushed_status: "shipped" }
     # Phase 20b umbrella (atomized into 21A-21F; closed 2026-05-10)
     "20b": { external_id: "PKO-243", last_pushed_status: "shipped" }
-  last_synced: "2026-05-10T19:14:00Z"
-  updated_at: "2026-05-10"
+    # Slice 1 deferred findings (async review plan de-todo-el-app-async-ullman.md; deferred to Slice 8 consolidation)
+    "S1-S18": { external_id: "PKO-280", last_pushed_status: "not-started" }
+    "S1-S19": { external_id: "PKO-281", last_pushed_status: "not-started" }
+    "S1-S20": { external_id: "PKO-282", last_pushed_status: "not-started" }
+    "S1-S22": { external_id: "PKO-283", last_pushed_status: "not-started" }
+  last_synced: "2026-05-23T01:38:00Z"
+  updated_at: "2026-05-23"
 
