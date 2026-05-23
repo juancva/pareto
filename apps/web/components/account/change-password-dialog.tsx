@@ -12,7 +12,9 @@ import {
   type ChangePasswordWithCurrentValues,
 } from "@pareto/validators";
 import { AlertCircle } from "lucide-react";
-import { toast } from "sonner";
+// S5-SF01: use wrapper with dedup guards (300ms window); never import toast
+// directly from "sonner".
+import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
