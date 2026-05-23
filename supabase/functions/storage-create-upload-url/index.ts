@@ -21,6 +21,7 @@ import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
 import { logger } from "../_shared/logger.ts";
 import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
+import { readWithBodyCap } from "../_shared/body-cap.ts";
 import {
   ALLOWED_UPLOAD_BUCKETS,
   ALLOWED_ENTITY_TYPES,
@@ -122,10 +123,19 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // 3. Parse body
+  // 3. Body size cap (before JSON parse; OOM defense per slice-3 S3-EC01).
+  //    Storage create-upload-url accepts {bucket, fileName, mimeType, fileSize,
+  //    entityType?} — no field can legitimately be > ~4 KB combined. 32 KB is
+  //    8x the headroom and matches the storage-delete-file/-confirm-file cap.
+  const cap = await readWithBodyCap(req, 32_000);
+  if (!cap.ok) {
+    return envelopeError("payload_too_large", "Request payload too large", 413, { origin });
+  }
+
+  // 3b. Parse body
   let body: { bucket?: unknown; fileName?: unknown; mimeType?: unknown; fileSize?: unknown; entityType?: unknown };
   try {
-    body = await req.json();
+    body = JSON.parse(cap.raw);
   } catch {
     return envelopeError("invalid_body", "Invalid JSON body", 400, { origin });
   }
