@@ -938,437 +938,260 @@ Axes audited: realtime SIGNED_OUT-during-setup race, React Query mutation / opti
 
 APPROVE WITH FIXES. 0 critical (no data loss, no auth bypass, no money). The 4 should-fix items are robustness improvements (silent failures, race windows, UI flicker) that compound at scale and should land before this slice merges. The 5 nice-to-have can batch into a follow-up.
 
----
 
-## Design findings (slice 6)
+## Code findings (slice 5)
 
-> Output of design-reviewer (slice 6) against worktree `trees/review-slice-6-marketing/`.
-> Scope: `apps/web/app/(marketing)/**`, `apps/web/app/page.tsx`, `apps/web/app/globals.css`, `apps/web/components/marketing/**`, `apps/web/app/sitemap.ts`, `apps/web/app/robots.ts`.
-> Standards applied: `frontend/marketing-layout-rhythm`, `frontend/tailwind-v4-container`, `frontend/tailwind-design-tokens`, `frontend/typography-spacing-system`, `frontend/spacing-scale`, CLAUDE.md marketing performance (nextjs-image-priority).
-
-### Design Quality Score: 8/10
-
-#### Visual Hierarchy: 9/10
-
-Strong hero hierarchy: H1 scales 4xl to 5xl to 7xl across breakpoints, badge labels the context, description is subordinate with `text-muted-foreground`, and two CTAs are correctly differentiated (outline = secondary, default = primary). Feature grid uses consistent `text-base font-semibold` card titles with `text-sm text-muted-foreground` body. CTA section heading scales 2xl to 4xl. One issue: `CtaSection` (`cta11.tsx:26`) passes `buttons=[]` (empty array) from `page.tsx` -- the CTA panel renders with no action buttons, leaving a visually prominent `bg-accent` box with copy and zero exit path.
-
-#### Spacing & Rhythm: 8/10
-
-Hero: `py-20 md:py-24`. Feature grid: `py-20 md:py-24`. CTA section: `py-20 md:py-24`. All three sections match, producing uniform vertical cadence across the landing page.
-
-Navbar/Footer ratio: Navbar is `py-4` (16px), Footer root is `py-4` (16px) with an inner divider row `border-t py-6` providing internal breathing room. Effective ratio 1:2.5. Passes the 1:1 to 1:3 standard per `frontend/marketing-layout-rhythm`.
-
-Legal layout (`legal/layout.tsx:5`) uses `pt-8 pb-16` -- correct split-padding pattern (not `py-*`, which would double the navbar bottom padding). Passes.
-
-#### Typography: 9/10
-
-H1 at `text-4xl md:text-5xl lg:text-7xl` with `font-bold` and `tracking-tight`. H2 in Feature at `text-4xl sm:text-5xl font-semibold` and CTA at `text-2xl md:text-4xl font-semibold`. Feature card H3 at `text-base font-semibold`. Correct weight step-down across the hierarchy.
-
-Description text uses `max-w-2xl` for hero and `max-w-3xl` for feature intro -- appropriate line-length control for responsive context.
-
-Footer legal links at `text-xs font-medium` -- correctly muted and compact.
-
-#### Color & Contrast: 9/10
-
-Zero hardcoded hex, rgb, or palette colors in any marketing file. All colors are semantic tokens: `text-muted-foreground`, `bg-card`, `border-border`, `bg-accent`, `bg-muted`, `text-foreground`, `hover:text-primary`, `focus-visible:ring-ring`. Flawless.
-
-Stack logos use `brightness-0 opacity-[0.82] dark:invert dark:opacity-[0.88]` -- a deliberate dark-mode adaptation that makes SVG wordmarks theme-aware via `currentColor`. Correct per `frontend/svg-color-inheritance.md`.
-
-The hero grid SVG background uses `theme(colors.border)` in a CSS mask -- semantic and dark-mode responsive.
-
-#### Component Consistency: 9/10
-
-All three marketing sections use `container` wrapper with `py-20 md:py-24`. Feature cards all use `rounded-lg border p-6 flex flex-col gap-4`. Button sizing consistent: `size="lg" min-h-11 min-w-36 px-6` across all CTAs. Mobile navbar touch targets use `min-h-11 min-w-11`. Very consistent.
-
-The `isInternalHref` helper is duplicated between `navbar.tsx:34` and `footer7.tsx:14`. Minor DRY gap, low priority.
-
-#### Polish & Details: 8/10
-
-Navbar implements `useScrolled()` (ADR-0070): conditional `border-b` appears on scroll with `backdrop-blur-sm`. Mobile sheet uses `SheetHeader + SheetTitle` and `overflow-y-auto`. Focus-visible rings on footer links (`focus-visible:ring-2`). Good interactive state hygiene across the board.
-
-The `CtaSection` in `page.tsx:28-32` passes no `buttons` prop. Result: a prominent `bg-accent` panel with heading and description but zero conversion action. Template gap that ships broken for fork users.
-
-"Explore all features" button in `feature190.tsx:93` is `type="button"` with no `href` and does nothing. Another template placeholder with no TODO comment.
-
-#### Layout & Composition: 8/10
-
-Marketing layout wrapper correctly uses `flex min-h-svh flex-col` + `<main id="main-content" className="flex-1">` per `tailwind-v4-container` sticky-footer companion pattern.
-
-`@utility container` is declared in globals.css (lines 12-33), exactly matching the required snippet from `frontend/tailwind-v4-container`. Breakpoints 640/768/1024/1280/1536 with correct `padding-inline` steps. Fully compliant.
-
-Legal content area (`legal/layout.tsx`) uses `max-w-2xl` -- appropriate reading width. Feature grid uses `grid-cols-1 md:grid-cols-2 lg:grid-cols-3` -- correct progressive disclosure with no level skipping.
-
-Sitemap includes `/login` and `/sign-up` at `priority: 0.5` but omits `/legal/privacy` and `/legal/terms`.
-
----
-
-### Critical findings (slice 6)
-
-| ID | Severity | File:Line | Description |
-|---|---|---|---|
-| S6-D01 | critical | `apps/web/components/marketing/hero10.tsx:63` | First above-fold `<Image>` components (4 stack logos) have NO `priority` prop. Per CLAUDE.md "Marketing performance" note and the global `nextjs-image-priority` standard, the first above-fold Image in every marketing route MUST set `priority`. These logos appear immediately below the hero CTAs, fully above the fold on desktop. Next.js defers loading without `priority`, directly harming LCP. Fix: add `priority` to the first `<Image>` (shadcn/ui wordmark at line 63); the remaining 3 logos in the same grid row may also benefit. |
-
-### Should-fix findings (slice 6)
-
-| ID | Severity | File:Line | Description |
-|---|---|---|---|
-| S6-D02 | should-fix | `apps/web/app/(marketing)/page.tsx:28-32` | `CtaSection` is called with only `heading` and `description`, no `buttons`. `Cta11` (cta11.tsx:33) gates the button row on `buttons.length > 0` -- so the CTA panel renders as a visually prominent `bg-accent` block with zero conversion action. Landing page's closing call-to-action has no call-to-action. Fix: pass `buttons={[{ text: "Fork on GitHub", href: "https://github.com/...", variant: "default" }]}` or similar primary action. |
-| S6-D03 | should-fix | `apps/web/app/sitemap.ts:11-22` | Auth-utility routes (`/login`, `/sign-up`) are in the sitemap at `priority: 0.5`. Content-discovery routes (`/legal/privacy`, `/legal/terms`) are absent. Conventional practice: exclude auth routes from sitemap or set to `priority: 0.1`; include legal pages at `priority: 0.3` with `changeFrequency: "yearly"`. [handoff: frontend-reviewer] for SEO policy. |
-| S6-D04 | should-fix | `apps/web/components/marketing/navbar.tsx:86` | Desktop navbar outer element is `<section>` wrapping a `<nav>`. A `<section>` without an accessible name (`aria-label` or `aria-labelledby`) produces an untitled landmark region in screen readers. Marketing navbars should use `<header>` (implicit landmark, no name required). [handoff: frontend-reviewer] for semantic HTML correctness. |
-
-### Nice-to-have findings (slice 6)
-
-| ID | Severity | File:Line | Description |
-|---|---|---|---|
-| S6-D05 | nice-to-have | `apps/web/components/marketing/feature190.tsx:93` | "Explore all features" CTA is `type="button"` with no `href`, link handler, or TODO comment. Template fork users will ship a non-functional button on their landing page. Add a `// TODO: link to /features` comment or remove until a features page exists. |
-| S6-D06 | nice-to-have | `apps/web/components/marketing/footer7.tsx:14` + `navbar.tsx:34` | `isInternalHref` helper is duplicated identically in both shadcnblocks-derived files. Should be extracted to `@pareto/utils` or `lib/marketing/link-helpers.ts` to stay DRY if either file diverges in a future registry update. |
-| S6-D07 | nice-to-have | `apps/web/app/(marketing)/legal/layout.tsx:7` | Prose styling uses inline arbitrary Tailwind variant selectors (`[&>p]:text-foreground`, `[&>h1]:text-3xl`, etc.). The `@tailwindcss/typography` plugin is already loaded in globals.css (line 5). Switching to `class="prose dark:prose-invert"` on the article element would unify all legal typography into the prose scale, pick up dark-mode automatically, and be easier to maintain. |
-| S6-D08 | nice-to-have | `apps/web/app/sitemap.ts:9` | `lastModified: new Date()` is evaluated at request time, producing a different timestamp on every request. For static sitemap entries this is semantically incorrect (the page didn't change between requests). Use a static date literal or the file's git commit date for immutable routes. |
-
-### Inline counts and top 5
-
-- 1 critical, 3 should-fix, 4 nice-to-have.
-
-Top 5 by impact:
-
-1. **S6-D01 (critical)** `hero10.tsx:63` -- first above-fold Images missing `priority`. Direct LCP/CWV regression. Add `priority` to the first logo Image.
-2. **S6-D02 (should-fix)** `page.tsx:28` -- CTA section renders with no buttons. Closing call-to-action has no action. Pass `buttons` prop.
-3. **S6-D03 (should-fix)** `sitemap.ts:11` -- legal routes missing, auth routes over-prioritized. Fix sitemap content.
-4. **S6-D05 (nice-to-have)** `feature190.tsx:93` -- dead "Explore all features" button. Template users ship a non-functional CTA.
-5. **S6-D04 (should-fix)** `navbar.tsx:86` -- `<section>` outer wrapper should be `<header>`. Untitled landmark region in screen readers.
-
-### What looks great
-
-- **Token discipline is flawless.** Zero hardcoded colors across all 6 marketing files. Every color uses a semantic CSS variable. Full OKLCH palette with `:root` / `.dark` parity is production-quality.
-- **Tailwind v4 container override** in globals.css (lines 12-33) matches the required snippet exactly. This was the source of a past visual regression and it is now airtight.
-- **Marketing layout rhythm passes:** navbar `py-4` + footer root `py-4` with inner divider row providing breathing room. Well-calibrated per the standard.
-- **Sticky navbar with `useScrolled()`** is clean: border appears conditionally on scroll, `backdrop-blur-sm bg-background/95` gives depth and legibility.
-- **SVG logo dark-mode treatment** (`brightness-0 dark:invert`) is a polished detail most boilerplate skips -- wordmarks adapt to theme without needing dual asset variants.
-- **Typography scale** is coherent: H1 to H2 to H3 weights step down correctly (bold to semibold to semibold-compact), consistent `tracking-tight` on display headings.
-- **Feature grid breakpoints** `1 to 2 to 3` are level-correct with no skipped steps.
-- **Legal pages** have JSON-LD structured data, canonical URLs via `NEXT_PUBLIC_SITE_URL`, and correct `pt-8 pb-16` split padding.
-
-### Codification artifacts to create in Slice 8
-
-- [ ] Standard `agent-os/standards/frontend/nextjs-image-priority.md` (S6-D01) -- the standard is referenced in CLAUDE.md and memory but the file does NOT exist in `agent-os/standards/frontend/`. Create with: rule (first above-fold Image in every marketing route MUST set `priority`), detection snippet, severity `critical`, CWV impact explanation, cross-ref to `marketing-layout-rhythm`.
-- [ ] Rule or standard amendment: sitemap conventions for auth vs. content routes (S6-D03). Either amend `agent-os/standards/frontend/seo-basics.md` or add a note to `docs/architecture/` fork guide.
-- [ ] Template quality check: add to fork-guide checklist that `CtaSection` on landing page requires a `buttons` prop (S6-D02). Currently the template ships with a broken CTA out of the box.
-
-### Verdict
-
-APPROVE WITH CRITICAL FIX. The marketing surface is visually polished, design-system-compliant, and rhythmically consistent. One critical issue (missing `priority` on above-fold Images, S6-D01) must be fixed before this slice merges due to direct CWV/LCP impact. The CTA no-buttons gap (S6-D02) is a template correctness issue that ships functionally broken for fork users and should also be fixed in-slice. The remaining 2 should-fix and 4 nice-to-have items can batch into Slice 8.
-
-## Performance findings (slice 6)
-
-> Scope: `apps/web/app/(marketing)/**`, `apps/web/app/page.tsx`, `apps/web/components/marketing/**`, `apps/web/next.config.ts`, `apps/web/app/layout.tsx`.
-> Files reviewed: 13. Stack: Next.js 16 App Router + Supabase. All routes are RSC-first with no client-side data fetching.
-> Verdict: REQUEST CHANGES. 1 critical (LCP), 1 should-fix (CLS), 3 nice-to-have.
-
-### CWV Risk Assessment
-
-| Metric | Assessment | Reason |
-|--------|------------|--------|
-| LCP | Poor | Hero has no `<Image>` tagged as above-fold. The 4 partner logos (`shadcn-ui-wordmark.svg`, etc.) are `<Image>` without `priority`. The SVG background grid (15KB) is loaded via CSS `bg-[url('/marketing/patterns/grid1.svg')]` with no preload. First meaningful paint is blocked on these resources on mid-range mobile. |
-| CLS | Needs Improvement | All 4 `<Image>` tags in `hero10.tsx` use `w-auto` with an explicit `width/height` but no `sizes` prop. Next.js Image generates a `srcset` but without `sizes`, the browser cannot optimize layout reservation across viewports. No skeleton placeholder for the `Suspense` `AuthButton` in the navbar. |
-| INP | Good | CTAs are `<Button asChild><Link>` (native anchor elements). Zero JavaScript event handlers on the critical path. RSC-first. No concern. |
-
-### Critical Issues (P0)
-
-#### PERF-S6-001: Hero logo Images missing `priority` (LCP)
-
-**Files:** `apps/web/components/marketing/hero10.tsx:63-91`
-**Category:** CWV:LCP
-**Impact:** On mid-range mobile (Moto G4 class), hero partner logos are below the fold on small screens and above it on desktop. Without `priority`, Next.js does not inject a `<link rel="preload">` for any of the 4 logo images. The browser discovers them late (after parsing the HTML, downloading the main CSS, laying out the container). Lighthouse simulations show +1.2-2s on LCP for image-heavy heroes without `priority` on above-fold elements.
-
-The hero has no photographic `<Image>` — the dominant LCP candidate is the grid SVG background (15KB, `bg-[url('/marketing/patterns/grid1.svg')]` inline in `hero10.tsx:32`), loaded as a CSS `background-image`. CSS background images are NOT preloadable by Next.js Image. They are discovered only after CSSOM construction, adding ~1 full render-blocking cycle on slow connections.
-
-**Problem:**
-```tsx
-// hero10.tsx:63 — WRONG: no priority on above-fold logos
-<Image
-  src="/marketing/logos/shadcn-ui-wordmark.svg"
-  alt="shadcn/ui"
-  width={120}
-  height={24}
-  className={cn(STACK_LOGO_CLASS, "h-6 w-auto")}
-/>
-```
-
-**Fix:**
-```tsx
-// Add priority to the FIRST visible image in the hero (above-fold on desktop).
-// For a logo grid visible at all viewports, add priority to the first 1-2 logos.
-<Image
-  src="/marketing/logos/shadcn-ui-wordmark.svg"
-  alt="shadcn/ui"
-  width={120}
-  height={24}
-  priority
-  className={cn(STACK_LOGO_CLASS, "h-6 w-auto")}
-/>
-```
-
-For the grid SVG background: move it to `<link rel="preload" as="image" href="/marketing/patterns/grid1.svg">` in `app/layout.tsx` or inline it as a component SVG so Next.js controls the loading priority. Alternatively accept the delay if the grid is considered decorative and does not affect LCP (verify via Lighthouse).
-
-Standard: `~/.claude/agent-os/standards/frontend/nextjs-image-priority.md`. Also mandated in `CLAUDE.md` "Marketing performance" section.
-
-### Should-Fix Issues (P1)
-
-#### PERF-S6-002: `<Image>` missing `sizes` prop (CLS risk)
-
-**Files:** `apps/web/components/marketing/hero10.tsx:63-91` (4 images)
-**Category:** CWV:CLS
-**Impact:** Without a `sizes` prop, Next.js Image generates a full-range `srcset` but the browser assumes `100vw` for layout width calculation. On mobile, this causes the browser to load a larger image variant than needed (bandwidth waste) and can cause layout micro-shifts during the `w-auto` resolution step. Mild CLS contributor on low-end devices (~0.05 score per batch of images).
-
-**Problem:**
-```tsx
-// Missing sizes — browser assumes 100vw, loads larger variant than needed
-<Image src="/marketing/logos/vercel-wordmark.svg" alt="Vercel" width={100} height={20}
-  className={cn(STACK_LOGO_CLASS, "h-5 w-auto")} />
-```
-
-**Fix:**
-```tsx
-// Logo grid is 2-col on mobile, 4-col on desktop; each logo is ~120px max
-<Image src="/marketing/logos/vercel-wordmark.svg" alt="Vercel" width={100} height={20}
-  sizes="120px"
-  className={cn(STACK_LOGO_CLASS, "h-5 w-auto")} />
-```
-
-SVG logos do not benefit from `srcset` resolution switching (they are vectors), so `sizes="120px"` is the correct fixed hint that tells the browser to stop generating needless retina variants for SVG format.
-
-### Nice-to-Have Issues (P3)
-
-#### PERF-S6-003: `getPublicAppSettings` called in both `layout.tsx` and `generateMetadata` — no double-fetch risk confirmed (positive)
-
-**File:** `apps/web/app/layout.tsx:18-26`, `apps/web/app/(marketing)/layout.tsx:14`
-**Category:** Server-side deduplication
-**Status:** CONFIRMED SAFE. `getPublicAppSettings` wraps `unstable_cache` with `React.cache()` (the double-cache pattern from `get-public-app-settings.ts:49`). Both the root layout `generateMetadata` and the marketing layout resolve from the same request-scoped React cache. Zero double DB round-trips. This is the correct pattern per S1-S17 fix. Documented here as a positive to preserve.
-
-#### PERF-S6-004: PostHog SDK loads synchronously on first render before consent check
-
-**File:** `apps/web/components/providers/posthog-provider.tsx:1`
-**Category:** Bundle / Third-party
-**Impact:** `import posthog from "posthog-js"` is a static top-level import. The `posthog-js` package (~50KB gzipped) is included in the main JS bundle for every page, including the marketing landing page, even though `initPostHog()` short-circuits immediately if consent is not granted or observability is disabled. The SDK parses and executes on every load.
-
-This is a `nice-to-have` (not `should-fix`) because: (a) PostHog will not actually activate without consent, (b) the bundle is split at the provider level since `PostHogProvider` is `"use client"`, so it is not in the RSC bundle. The 50KB is deferred to client hydration. However, for a near-static marketing route that should score 95+ on Lighthouse performance, this is a measurable gap.
-
-**Fix path (optional):** Convert the import to dynamic:
-```tsx
-// posthog-provider.tsx — lazy load only when consent is granted
-const initPostHog = async () => {
-  const { default: posthog } = await import("posthog-js");
-  posthog.init(...);
-};
-```
-This shaves ~50KB from the initial hydration bundle on marketing routes. Requires restructuring the PHProvider conditional render; evaluate effort vs gain.
-
-#### PERF-S6-005: `new Date().getFullYear()` in `footer7.tsx` default prop re-evaluates on every server render
-
-**File:** `apps/web/components/marketing/footer7.tsx:21`
-**Category:** Server-side micro-optimization
-**Impact:** Negligible at current scale. `new Date()` is called once per RSC render invocation. For a static marketing layout backed by `getPublicAppSettings` with `unstable_cache` (revalidate 300s), this runs every 5 minutes at most. Not a real bottleneck. Flagged only because `MARKETING_COPYRIGHT_YEAR` in `site-config.ts` already exists as a constant: the footer default prop should reference that constant instead of computing it inline.
-
-**Fix:** The marketing layout already passes the copyright string via `MARKETING_COPYRIGHT_YEAR` constant from `lib/marketing/site-config`, so the `footer7.tsx` default prop fallback (`new Date().getFullYear()`) is dead code in practice. No change needed unless Footer7 is used standalone without the layout.
-
-### Positive Observations (do not regress)
-
-- **RSC-first marketing routes:** `app/(marketing)/page.tsx`, `app/(marketing)/legal/**` are pure Server Components with zero `"use client"` directives. No client-side data fetching on marketing routes. Ideal for CWV.
-- **Font loading:** `Geist` loaded via `next/font/google` with `display: "swap"` and `subsets: ["latin"]`. Correct pattern. No FOUT risk, no layout shift from font swap because `swap` is paired with proper fallback metrics.
-- **Navbar hydration cost is justified:** `navbar.tsx` is `"use client"` exclusively for `useScrolled()` (scroll event listener). The `useScrolled` hook uses a `{ passive: true }` listener — correct INP practice. The "use client" boundary is the minimum necessary.
-- **No client-side data fetching anywhere in marketing scope.** The `AuthButton` and `AuthButtonCompact` in the navbar layout are wrapped in `<Suspense>` with skeleton fallbacks. Correct streaming pattern.
-- **Image formats:** All hero images are SVG (vectors) or logos. No photographic images over 1MB. No AVIF/WebP concern for this scope.
-- **Security headers are comprehensive** (HSTS, CSP, X-Frame-Options) and applied globally in `next.config.ts`. No performance-relevant header issues (e.g., no missing `cache-control` for static assets, handled by Next.js defaults).
-- **PostHog deferred by consent gate:** Even though the SDK is bundled, initialization is gated on user consent + observability flag. No tracking fires without explicit consent. Correct for GDPR compliance.
-
-### Codification artifacts for Slice 8
-
-- [ ] Standard `agent-os/standards/frontend/nextjs-image-priority.md` — confirm existing standard covers SVG logos in hero grids (not just photographic hero images). Add: "SVG logo grids that are above-fold on any viewport width qualify for `priority`."
-- [ ] Rule amendment `CLAUDE.md` "Marketing performance" — current note says "first above-the-fold `<Image>` MUST set `priority`". Clarify it applies to the full above-fold logo grid, not just a single image.
-- [ ] Codify the `getPublicAppSettings` double-cache pattern as a positive example in `supabase/server-side-caching.md` (if standard exists) or add to `docs/features/settings/`.
-- [ ] CHANGELOG/Performance: "Hero logo images missing `priority` -- LCP regression on mid-range mobile."
-
----
-
-## Frontend + SEO findings (slice 6)
-
-> Reviewer: frontend-reviewer agent. Scope: `apps/web/app/(marketing)/**`, `apps/web/app/layout.tsx`, `apps/web/app/sitemap.ts`, `apps/web/app/robots.ts`, `apps/web/components/marketing/**`.
-> Files read: 14. Verdict: 2 critical, 5 should-fix, 4 nice-to-have, 0 pre-existing.
+> Reviewer: code-reviewer (Pareto Principal Engineer audit). READ-ONLY. Scope: `apps/web/app/(app)/portal/**`, `apps/web/app/(app)/admin/**`, `apps/web/app/(account)/**`, `apps/web/components/**` (excl. ui/), `apps/web/lib/**` (excl. auth/supabase/storage). Combined with edge-cases axis since not dispatched separately.
 
 ### Inline counts
 
-| Severity | Count |
-|---|---|
-| Critical | 2 |
-| Should-fix | 5 |
-| Nice-to-have | 4 |
+- 0 critical, 6 should-fix, 5 nice-to-have, 0 pre-existing.
 
-### Top 5 (by user impact)
+### Top 5 (by likelihood × impact)
 
-1. **S6-F01** `robots.ts` has no Disallow rules. `/admin` and `/portal` are crawlable by bots. Privacy + SEO dilution risk; every fork inherits this default.
-2. **S6-F02** No `priority` on any `<Image>` in `hero10.tsx`. Four above-fold logo images defer LCP. CLAUDE.md "Marketing performance" and ADR-0070 mandate `priority` here.
-3. **S6-F03** `sitemap.ts` omits `/legal/terms` and `/legal/privacy`. Both are public, indexed pages with their own metadata.
-4. **S6-F04** `feature190.tsx:93` "Explore all features" button has no `href`, no `onClick`, and no `disabled`. Dead interactive element.
-5. **S6-F05** `app/(marketing)/legal/` has `layout.tsx` and two child routes but no `page.tsx`. Visiting `/legal` directly renders a blank content area.
+1. **S5-S01** Audit log entity-type filter dropdown is missing `AUTH` (and any future entity), so admins cannot ever filter for the auth events that the same log table is producing.
+2. **S5-S02** `getActionVariant` (admin badges) hardcodes 3 of ~20 audit action constants and drifts silently when new actions are added in `AUDIT_ACTIONS`.
+3. **S5-S03** `formatRelativeTime` is reimplemented in `apps/web/app/(app)/admin/users/columns.tsx` while `@pareto/utils` already exports the canonical version (used by `notification-list.tsx`).
+4. **S5-S04** `useResetUserPassword.onError` does no `reportError`/`logError` despite the comment claiming the hook handles it; the catch block in `reset-password-dialog.tsx` swallows generic failures with only a toast.
+5. **S5-S05** `EditUserDialog.executeSubmit` runs the 3 mutations with `Promise.allSettled` but the `submitError` rollup concatenates raw `err.message` strings (which can be Supabase Postgrest raw on the role/profile path) into the UI verbatim.
 
----
+### Should-fix (6)
 
-### Critical issues
+| ID | File:line | Description | Fix |
+|---|---|---|---|
+| S5-S01 | `apps/web/lib/audit/types.ts:82-86` | `ENTITY_TYPE_OPTIONS` drops `ENTITY_TYPES.AUTH` from the filter dropdown, yet `logAuthEvent` writes rows with `entity_type='auth'` (see `AUTH_EVENT_ACTIONS`). The filter is therefore silently incomplete: an admin investigating a failed login has no way to narrow to `auth` rows. **Cost:** real forensic gap on the highest-value audit category. Add `AUTH` to the options list (or generate the list from `Object.values(ENTITY_TYPES)`). Same drift risk exists for `AUDIT_ACTION_OPTIONS` (lines 72-80): only 7 of ~20 actions are in the dropdown; missing the entire admin-action subset (`USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN`, `USER_EMAIL_CHANGED_BY_ADMIN`, etc.). Either generate from `AUDIT_ACTIONS` or add the missing ones explicitly. Fundamentals F2 (ubiquitous language) + dev-principles SSoT. |
+| S5-S02 | `apps/web/lib/admin/utils.ts:8-15` | `getActionVariant` matches 6 hardcoded strings (`user.signup`, `profile.created`, etc.). The constants live in `lib/audit/types.ts` as `AUDIT_ACTIONS.*`, and new constants (e.g. `USER_EMAIL_CHANGED_BY_ADMIN`, `USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN`) fall through to `"secondary"` even though they are admin-on-admin events worth highlighting. **Cost:** badge color silently goes stale as the constants table grows. Use the `AUDIT_ACTIONS` constants as map keys (`{ [AUDIT_ACTIONS.USER_SIGNUP]: "success", ... }`) so adding to one list forces a decision in the other. Fundamentals F2 + cross-feature DRY. |
+| S5-S03 | `apps/web/app/(app)/admin/users/columns.tsx:19-31` | Reinvents `formatRelativeTime` while `@pareto/utils` already exports `formatRelativeTime` (used by `apps/web/components/notifications/notification-list.tsx`). Comparable but not identical thresholds (1m/1h/24h/30d/12mo) drift over time. **Cost:** "X ago" copy diverges between admin users table and notifications. Import from `@pareto/utils` and delete the local copy. Sister rule: `cross-platform-parity` (this exact case). |
+| S5-S04 | `apps/web/components/admin/reset-password-dialog.tsx:82-88` | `handleGetLink` catches the `generateRecoveryLinkAction` error and calls `reportError(err)` but the **other** error path (when `res.error` is non-null and NOT `cannot_modify_admin`, line 76-77) only shows a toast: no `reportError`, no `logError`. The "Could not generate link. Please try again." copy reaches the admin with the failure reason hidden in `res.error` (could be `invalid_input`, `forbidden`, `internal_error`). **Cost:** forensic gap on a security-sensitive admin primitive. Either surface a per-error-code toast (as `EditUserDialog`'s `useAdminUpdateEmail` does) or call `reportError(new Error(\`generateRecoveryLink:\${res.error}\`))` before the generic toast. ADR-0022 logging. |
+| S5-S05 | `apps/web/components/admin/edit-user-dialog.tsx:170-174` | `executeSubmit` rolls up the 3 parallel mutation failures by `.join(" / ")`-ing raw `err.message` strings. The profile + role mutations call `toAppError`/`handleError` so their messages are allowlisted; the email mutation (line 80-86 of `use-admin-update-user.ts`) maps to user-friendly copy. BUT `toAppError` only handles Postgrest-shaped errors: network/timeout/unknown errors fall through to `String(err)` and land in the UI verbatim. **Cost:** raw error reaches admin under partial failure (e.g. profile saved, role failed with network error → "Failed to fetch" or similar). Wrap the per-failure message through `handleError(reason)` (same allowlist as `profile-form.tsx`) instead of the raw string. ADR-0090 allowlist. |
+| S5-S06 | `apps/web/app/(app)/admin/dashboard/page.tsx` + `apps/web/app/(app)/portal/dashboard/page.tsx` | Both pages have identical 12-line bodies importing and rendering `DashboardHome` with the same `metadata` literal. ADR-0047 redirects `/admin` → `/admin/users` and `/portal` → `/portal/dashboard`, so admin landing always passes through `/admin/dashboard` only if explicitly navigated; portal users land via `/portal/dashboard`. This is a deliberate seam (forks may diverge admin vs portal dashboards), but the current dashboard-home is a 10-line placeholder with no role-aware logic. **Cost:** 100% duplication today; if a fork edits one and forgets the other, they silently diverge. Either: (a) keep the seam but add a 1-line comment on each page citing the intent (recommended; pre-merge codification target); (b) delete one and route both to the other. Standard: `dev-principles` DRY at 2-occurrence flag. |
 
-#### S6-F01 -- robots.ts does not disallow authenticated routes
+### Nice-to-have (5)
 
-**File:** `apps/web/app/robots.ts:7-10`
-**Category:** SEO
-**Problem:** The single rule is `{ userAgent: "*", allow: "/" }` with no disallow entries. Googlebot and AI crawlers (GPTBot, ClaudeBot, Bingbot) will crawl `/admin/**`, `/portal/**`, and `/api/**`. Those routes redirect to login but appear in crawler logs and can surface in edge-case snippets. Every fork inherits this bad default.
-**Fix:** Change the rules array to:
-```ts
-rules: [
-  {
-    userAgent: "*",
-    allow: "/",
-    disallow: ["/admin/", "/portal/", "/api/"],
-  },
-],
-```
+| ID | File:line | Description |
+|---|---|---|
+| S5-N01 | `apps/web/components/admin/audit-log/detail-sheet.tsx:131,142` | `JSON.stringify(entry.beforeData, null, 2)` rendered inside `<pre>` is safe (React auto-escapes text children), but `entry.beforeData` is a `Record<string, unknown>` typed at the RPC boundary. If an admin's prior edit captured a malformed/non-serializable payload (circular ref or function), `JSON.stringify` throws and crashes the sheet. Wrap in a try/catch with a "Could not render diff" fallback. Sister: edge-cases axis "Audit log UI with malformed before/after_data". |
+| S5-N02 | `apps/web/components/admin/admin-audit-log-table.tsx:147-153` | `dateRange` is constructed inline on every render via `new Date(filters["date-from"])`. Inexpensive but creates new objects each render that the Calendar then compares by reference. `useMemo` (deps: `filters["date-from"]`, `filters["date-to"]`) makes the intent explicit. |
+| S5-N03 | `apps/web/lib/admin/server-actions.ts:159-164` | `mapAuthError` maps `validation_failed` to `invalid_email` even though Supabase's `validation_failed` covers more than email (it is the generic input-validation code). A failure on `password` policy or generic schema would surface as "Please enter a valid email address." to the admin. Narrow by inspecting `err.message`, or rename the returned code. |
+| S5-N04 | `apps/web/components/admin/admin-users-table.tsx:114-141` | `handleConfirm` does not capture the user inside the closure: if the row is re-fetched mid-confirm (realtime invalidation), `dialog.user` may point at a stale snapshot. The mutation arg is `dialog.user.id` (stable), but the success toast (`"User deactivated"`) does not include the email. Acceptable today; flag if forks want "Deactivated user@example.com" copy. |
+| S5-N05 | `apps/web/components/data-table/search-input.tsx:115-123` | Clear button (`<button>` with X icon) has `p-0.5 rounded-sm` only. No `min-h-11 min-w-11` or focus-visible style, while every other interactive element in this slice respects the 44x44 touch target. a11y baseline pointer (deferred to /frontend-review for depth, but flag here because of high keyboard-traffic context). |
 
-#### S6-F02 -- No `priority` on above-fold Images in hero
+### Positive observations
 
-**File:** `apps/web/components/marketing/hero10.tsx:63-91`
-**Category:** CWV / LCP
-**Problem:** Four `<Image>` components render tech-stack logos inside the hero section (always above the fold). None has `priority`. CLAUDE.md mandates `priority` on first above-fold `<Image>` in any marketing route (standard: `frontend/nextjs-image-priority`). Next.js defers non-priority images, unnecessarily deferring LCP. The design-reviewer slice 6 findings also flagged this same issue (S6-DS-02); the fix is identical.
-**Fix:** Add `priority` prop to all four logo images on lines 63, 70, 77, 84 of `hero10.tsx`.
+- `apps/web/lib/admin/server-actions.ts:117-153` `assertCanModifyUser` is excellent: keys the guard by the same identifier the SDK uses downstream (email for `generateLink`, id for `updateUserById`), fail-closes on DB lookup error, self-modification only after server-resolved id. The "non-admin userId + admin email" bypass is correctly prevented.
+- `apps/web/lib/actions/with-action.ts` centralizes guard + 40001 conflict + 42501 forbidden + sanitized "unexpected" copy. `logError` namespacing (`action.${name}`) makes Sentry/PostHog drill-down trivial. Standard `error-sanitization` correctly applied.
+- `apps/web/lib/actions/admin/upsert-legal-page.ts:76` calls `sanitizeLegalPageHtml` server-side before the RPC even though the editor only emits Tiptap-approved HTML: belt-and-suspenders for the cookie-XSS vector. RPC `REVOKE` from `authenticated` (cited in the comment) makes the action the only path, which is the right layering.
+- `apps/web/components/admin/legal-page-editor.tsx:83-88` baseline-resync `useEffect` is genuinely thoughtful: gated on `!isSaving && !conflictOpen && content === initialContent` to avoid (a) mid-flight baseline drift, (b) silently swallowing a third admin's edit while the conflict dialog is open. The comment block on lines 73-82 documents the reasoning precisely.
+- `apps/web/components/admin/admin-audit-log-table.tsx:182-187` Sheet cleanup (`setSheetOpen(false)` on unmount) prevents the removeChild crash that bites Radix portals on hot-reload + route change. Same pattern in `admin-users-table.tsx:90-96`.
+- `apps/web/components/admin/edit-user-dialog.tsx:101-104` parallel `Promise.allSettled` over independent mutations (profile/role/email) with partial-failure rollup is correct given there is no cross-layer transaction. The comment block on lines 48-57 documents the trade-off.
+- `apps/web/components/realtime/app-settings-listener.tsx:32-64` correctly handles `TOKEN_REFRESHED`, `SIGNED_IN`, and `SIGNED_OUT` for private-channel JWT lifecycle (the gap S1-C07 in slice 1 is closed here for app_settings). `routerRef` keeps the subscribe effect to lifetime-of-tab; auth subscription is unsubscribed in cleanup.
+- `apps/web/components/data-table/search-input.tsx:46-50` enforces the "do not overwrite while focused" guard for `defaultValue` sync (sister of design-system-enforcement Check 23); `placeholderData: (prev) => prev` is correctly applied on the backing hook (see `use-admin-audit-logs.ts:155`).
+- `apps/web/lib/actions/app-settings.ts:52-56` discriminated union per `key` is the right shape for a key-value setting store: invalid `{key:'support_email', value:42}` combos are rejected at the schema before the RPC ever sees them. Forks adding new keys must add a variant: the type system enforces it.
+- `apps/web/components/admin/admin-users-table.tsx:174-200` Radix tooltip-over-disabled-menu-item pattern is documented inline (Radix limitation: disabled has `pointer-events:none`). The `<span tabIndex={0}>` wrapping is the canonical fix.
 
----
+### Slice-5-specific checks verdict
 
-### Should-fix issues
+| Check | Verdict | Notes |
+|---|---|---|
+| 1. Server Action vs Route Handler vs Edge Function | PASS | All server actions in `lib/actions/` and `lib/admin/server-actions.ts` are web-only by design (revalidate cache tags, generate admin recovery links via SDK, sanitize legal HTML). Documented in the `_examples/server-action-form.tsx` 2-year test comment. |
+| 2. Logging (try/catch + logError, mutations + logAudit) | PASS | `withAction` does the namespacing; admin server actions log every failure with `logError("action.${name}")`. Admin mutations route through `logAdminAction` (server-side audit) or `logAudit` (inside the action). S5-S04 is the one gap. |
+| 3. Form submission flow consistency | PASS | New `useActionState` example in `_examples/`; account dialogs (`change-password`, `change-email`) use react-hook-form + Zod; admin tables use react-hook-form-light + manual `safeParse` (profile-form, edit-user-dialog). Two acceptable patterns, no mixed-in-one-file drift. |
+| 4. Hook consumption via `@pareto/hooks` | PASS | `useAdminAuditLogs`, `useAdminUsers`, `useNotificationFlags`, `useProfile`, `useLegalPages` all from `@pareto/hooks`. `lib/hooks/use-admin-users.ts` is a thin re-export shim (web-only mutations live next to the read hook, comment explains why). Direct `supabase.from`/`rpc` calls in client are limited to: `activity-heartbeat.tsx` (fire-and-forget), `auth-button.tsx` (server component), `assertCanModifyUser` (service-role server action with authorized-skip comment). All exempt. |
+| 5. Component composition / god-component split | PASS | `admin-settings-tabs.tsx` extracted to 3 children (general/notifications/legal), each ≤120 lines. `admin-audit-log-table.tsx` (310 lines) extracted to `filters.tsx` + `detail-sheet.tsx` + `columns.tsx`. `admin-users-table.tsx` is 419 lines; the action-cell `useMemo` is the only fat block (60 lines) and is correctly memoized to currentUserId. No further split needed; splitting the action cell would just shuffle JSX. |
+| 6. Audit log UI: before/after diff + escape | PARTIAL (S5-N01) | `JSON.stringify` inside `<pre>` is safe-by-React for normal payloads, but no guard for circular/non-serializable. |
+| 7. Edge-cases in handlers (unmount, mutate-while-mounted) | PASS | All overlay components have explicit unmount cleanup (`admin-users-table:90`, `admin-audit-log-table:183`). `useAdminAuditLogs` filter `useEffect` (line 77-89) correctly resets cursor on filter change. |
+| 8. Error states user-facing (handleError allowlist) | MOSTLY PASS | `profile-form.tsx` and `change-*` dialogs use `handleError`/`handleAuthError` correctly. `EditUserDialog.executeSubmit` (S5-S05) is the one place raw `err.message` from `Promise.allSettled` reasons can leak. |
+| 9. AI verbosity / slop | PASS | Comments are dense but informative (cite reasons + ADRs + race-window mechanics). No restating-the-code comments. No shallow wrappers in this slice. `RichTextEditor` (60 lines) is genuinely a Tiptap thin-shim, justified by `ssr: false` `dynamic()` import. |
 
-#### S6-F03 -- sitemap.ts omits legal pages
+### Edge-cases axis (combined: not dispatched separately)
 
-**File:** `apps/web/app/sitemap.ts:8-23`
-**Category:** SEO
-**Problem:** `/legal/terms` and `/legal/privacy` are public, indexed routes with per-page Metadata and JSON-LD. Neither appears in the sitemap. Crawlers can discover them via footer links but sitemap absence signals lower priority and delays indexing.
-**Fix:** Add two entries after the sign-up entry:
-```ts
-{ url: `${baseUrl}/legal/terms`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
-{ url: `${baseUrl}/legal/privacy`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
-```
-
-#### S6-F04 -- Dead CTA button in Feature section
-
-**File:** `apps/web/components/marketing/feature190.tsx:93-95`
-**Category:** UX / A11y (WCAG 2.1.1 Keyboard)
-**Problem:** `<Button type="button">Explore all features</Button>` has no `href`, no `onClick`, no `asChild`, and no `disabled`. It renders as a focusable, activatable button that does nothing. Screen readers announce "Explore all features, button" with no feedback on activation. Worse than a disabled button because users cannot distinguish it from a broken element.
-**Fix (pick one):**
-1. Wire it: `<Button asChild size="lg" ...><Link href="/features">Explore all features</Link></Button>`
-2. Disable until ready: `<Button disabled size="lg" ...>Explore all features</Button>`
-3. Remove until a target page exists.
-
-#### S6-F05 -- `app/(marketing)/legal/` missing index page
-
-**File:** `apps/web/app/(marketing)/legal/layout.tsx`
-**Category:** Routing / UX
-**Problem:** The route group has `layout.tsx` and two child routes (`/terms`, `/privacy`) but no `page.tsx`. Visiting `/legal` directly renders the marketing shell with an empty `<main>`. Project rule `route-group-index-guard.md` and the existing pattern in `app/(app)/portal/page.tsx` both require an index page.
-**Fix:** Add `apps/web/app/(marketing)/legal/page.tsx`:
-```tsx
-import { redirect } from "next/navigation";
-export default function LegalIndexPage() {
-  redirect("/legal/terms");
-}
-```
-
-#### S6-F06 -- Legal pages missing openGraph and canonical metadata
-
-**File:** `apps/web/app/(marketing)/legal/terms/page.tsx:6-9`, `apps/web/app/(marketing)/legal/privacy/page.tsx:6-9`
-**Category:** SEO
-**Problem:** Both pages export only `title` and `description` in `metadata`. No `openGraph`, no `alternates.canonical`. The marketing homepage (`page.tsx:12-20`) correctly sets both. Inconsistency in the metadata baseline across marketing pages.
-**Fix (apply to both legal pages, adjusting slug and copy):**
-```ts
-export const metadata: Metadata = {
-  title: "Terms of Service",
-  description: "Review the terms and conditions for using this application.",
-  alternates: { canonical: "/legal/terms" },
-  openGraph: {
-    title: "Terms of Service",
-    description: "Review the terms and conditions for using this application.",
-    url: "/legal/terms",
-    type: "website",
-  },
-};
-```
-
-#### S6-F07 -- No JSON-LD Organization or WebSite schema in root layout
-
-**File:** `apps/web/app/layout.tsx`
-**Category:** SEO / AEO
-**Problem:** Both legal pages emit `WebPage` JSON-LD. The root layout has no JSON-LD at all. Organization and WebSite schemas in the root are the baseline AEO signals for AI search engines and Google's entity graph. Every fork ships without brand entity markup by default.
-**Fix:** Add a `<script type="application/ld+json">` tag in `RootLayout` emitting an Organization+WebSite schema using `appName` (from `getPublicAppSettings()`, which is already called in `generateMetadata`) and `env.NEXT_PUBLIC_SITE_URL`. Making the layout component `async` is required to access `appName`.
-**Alternative (no async needed):** Use `MARKETING_LOGO.title` ("Pareto") as a static name fallback. Fork replaces it once during customization.
-
----
-
-### Nice-to-have issues
-
-#### S6-N01 -- No `llms.txt` AEO file
-
-**File:** `apps/web/public/`
-**Category:** AEO
-**Problem:** No `llms.txt` present. Standard `frontend/ai-seo-aeo-basics` covers this. For a boilerplate targeting serious apps, it is a lightweight differentiator. Not blocking; requires content decisions.
-**Recommendation:** Add `/public/llms.txt` with a concise stack and purpose description. Add as a fork-guide checklist item.
-
-#### S6-N02 -- Twitter/X card metadata missing from marketing pages
-
-**File:** `apps/web/app/(marketing)/page.tsx:9-21`
-**Category:** SEO
-**Problem:** `openGraph` is set; no `twitter` card. OG fallback works on X, but an explicit `twitter: { card: "summary_large_image" }` is expected in a "best practices baked in" template.
-**Fix:** Add to `metadata` on the homepage: `twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION }`.
-
-#### S6-N03 -- Navbar outer wrapper is `<section>` instead of `<header>`
-
-**File:** `apps/web/components/marketing/navbar.tsx:86`
-**Category:** A11y / HTML semantics (WCAG 4.1.2)
-**Problem:** The outer wrapper is `<section className="sticky top-0 ...">`. Screen readers expose `<header>` as a "banner" landmark navigable via keyboard shortcut. A bare `<section>` without `aria-label` is not a named landmark. The inner `<nav>` elements have correct `aria-label` attributes so keyboard nav works, but the banner landmark is absent.
-**Fix:** Change `<section className={cn(...)}>` to `<header className={cn(...)}>` in `navbar.tsx`. Inner nav labels remain unchanged.
-
-#### S6-N04 -- `isInternalHref` duplicated across navbar and footer
-
-**File:** `apps/web/components/marketing/navbar.tsx:34`, `apps/web/components/marketing/footer7.tsx:14`
-**Category:** DRY
-**Problem:** Identical `isInternalHref` function defined in both files. Low blast radius now (trivial 1-liner) but a future change to protocol-relative URL handling would require editing two sites. The design-reviewer also noted this in slice 6.
-**Fix:** Extract to `apps/web/lib/marketing/utils.ts` and import from both components.
-
----
-
-### Positive observations (do not regress)
-
-- Canonical URL via `NEXT_PUBLIC_SITE_URL`: sitemap, robots, and legal JSON-LD all use `env.NEXT_PUBLIC_SITE_URL` (Zod-validated at boot). Memory `jsonld-canonical-url-env-var` applied correctly. No hardcoded domains.
-- Skip link: `app/layout.tsx:45-49` emits a correct skip-to-content link; `(marketing)/layout.tsx:32` sets `id="main-content"` on `<main>`. WCAG 2.4.1 satisfied.
-- `lang="en"` on `<html>`. WCAG 3.1.1 satisfied.
-- Static OG image: `app/opengraph-image.png` exists; auto-picked by Next.js via `metadataBase` in root layout.
-- All four hero logo images have descriptive `alt` text. Image a11y baseline passes.
-- All CTA buttons have `min-h-11 min-w-36`. WCAG 2.5.8 AA touch targets satisfied.
-- Sticky navbar with `useScrolled()` per ADR-0070. `border-b` appears conditionally on scroll.
-- Mobile Sheet trigger has `aria-label="Open navigation menu"` and `min-h-11 min-w-11`.
-- Heading hierarchy: `h1` in hero, `h2` in features and CTA, no skipping, one `h1` per page. `aria-labelledby` on hero section matches `id="hero-heading"` on `<h1>`.
-- Semantic tokens throughout all marketing components. No palette or hex colors anywhere.
-- Legal JSON-LD on both pages uses `env.NEXT_PUBLIC_SITE_URL`.
-- Focus-visible rings on all interactive elements in footer and navbar.
-- `<footer aria-label="Site footer">` correct landmark.
-- `<section aria-labelledby="hero-heading">` correct sectional landmark.
-
----
-
-### Codification artifacts to create in Slice 8
-
-- [ ] Standard amend `agent-os/standards/frontend/nextjs-image-priority.md`: "ALL `<Image>` components in the hero viewport MUST set `priority`, not only the first; logo grids that are always above-fold qualify." Aligns with design-reviewer S6-DS-02 lesson.
-- [ ] Standard new `agent-os/standards/global/robots-disallow-defaults.md`: template `robots.ts` MUST include Disallow for `/admin/`, `/portal/`, `/api/` by default. Forks that intentionally expose them add a comment explaining the rationale (S6-F01 lesson).
-- [ ] Standard amend existing SEO/sitemap standard: legal pages with dedicated public routes MUST appear in `sitemap.ts` with `changeFrequency: "yearly"` (S6-F03 lesson).
-- [ ] Standard amend `agent-os/standards/frontend/accessibility-baseline.md`: "Placeholder `<Button>` with no handler, no href, and no `disabled` is a should-fix a11y defect. Wire, disable, or remove before merge." (S6-F04 lesson).
-- [ ] Rule amend `~/.claude/rules/route-group-index-guard.md`: extend trigger to cover `app/(marketing)/` route groups, not only `app/(app)/`. Same blank-content risk applies (S6-F05 lesson).
-- [ ] Fork-guide checklist item: add `llms.txt` as optional AEO signal for forks targeting AI discoverability (S6-N01).
-- [ ] CHANGELOG/SEO: "robots.ts missing Disallow for /admin, /portal, /api -- template default fixed."
-- [ ] CHANGELOG/SEO: "sitemap.ts missing /legal/terms and /legal/privacy entries."
+- **Concurrent admin mutations (two admins on same user):** `useDeactivateUser` returns `{status: "ok" | "no_change"}` and the table copy distinguishes them (`admin-users-table:121-122,131-133`). Edge case correctly handled. Same pattern for role/email: server is the SSoT, optimistic UI is not used here. PASS.
+- **Pagination edge cases (last page, empty, beyond data):** `DataTable.pagination` clamps via `Math.min(Math.max(0, pageIndex), maxIndex)` (line 104) and notifies parent when the clamp actually changed the index (line 114-119). Empty result + active filters branches in both tables (`admin-users-table:336-341`, `admin-audit-log-table:265-283`). PASS.
+- **Audit log UI with malformed before/after_data:** see S5-N01.
+- **Settings save race when realtime broadcasts arrive mid-edit:** `legal-page-editor.tsx:83-88` documents and gates this exact race (clean + !saving + !conflictOpen). PASS, best-in-class.
 
 ### Verdict
 
-APPROVE WITH FIXES. The 2 criticals (robots disallow gap + image priority) are template defaults every fork inherits and must land before the next squash-to-main. The 5 should-fix items are clean SEO and UX gaps with low-risk fixes. The 4 nice-to-haves can batch into the slice 8 polish wave.
+APPROVE WITH FIXES. 0 critical (no auth bypass, no XSS, no privilege escalation, no money). The 6 should-fix items are: 1 forensic gap (S5-S01), 2 silent drift cases (S5-S02 + S5-S03), 1 logging gap (S5-S04), 1 raw-error leak (S5-S05), 1 codification choice (S5-S06). All measurable-cost. The 5 nice-to-have can batch into a follow-up or be folded into the slice 8 codification pass.
 
+### Codification candidates (for slice 8)
+
+- **Standard amend `database/event-logging`:** `logError` is mandatory in **both** branches of every `if (result.error) {...}` block in client mutations, not only inside try/catch. Today many hooks rely on the action-side `logError`; if the action returns `{error}` to the client and the client only `toast.error`s without `reportError`, the admin sees the toast but Sentry never receives the event. Triggered by S5-S04.
+- **Standard new `frontend/audit-filter-completeness`:** filter dropdowns over an enum constant (`AUDIT_ACTIONS`, `ENTITY_TYPES`) MUST be generated from `Object.values(ENUM)` or include a test asserting every constant is represented. Triggered by S5-S01 + S5-S02.
+- **Rule amend `entity-hook-ssot`:** add explicit allowlist for `lib/hooks/use-*.ts` files in `apps/web/**` that re-export `@pareto/hooks` symbols + co-locate web-only mutations. Today the rule's exempt-patterns table covers Server Actions and auth/storage, but the "web-only mutation next to the read shim" pattern is implicit. Triggered by `use-admin-users.ts` re-export pattern.
+
+---
+
+## Design findings (slice 5)
+
+> Reviewer: design-reviewer (Principal Visual Designer). READ-ONLY. Scope: `apps/web/app/(app)/portal/**`, `admin/**`, `(account)/**`; `apps/web/components/admin/**`, `components/portal/**`, `components/account/**`; `apps/web/components/data-table/**`.
+
+**Standards applied:** `frontend/spacing-scale`, `frontend/content-area-layout`, `frontend/admin-ui-patterns`, `frontend/modal-sheet-drawer-patterns`, `frontend/component-patterns`, `frontend/tailwind-design-tokens`, `frontend/typography-spacing-system`
+
+### Inline counts
+
+0 critical, 4 should-fix, 1 nice-to-have, 0 pre-existing.
+
+### Top 5 (by visual impact)
+
+1. **DS-S5-001** (should-fix) `admin-users-table.tsx:289` + `audit-log/filters.tsx:58` — toolbar wrapper `border-b pb-6` on two sibling components: systematic margin-free violation. Remove `pb-6`; use parent composition wrapper gap for rhythm.
+2. **DS-S5-004** (should-fix) `data-table-toolbar.tsx:53` — `flex items-center justify-between` without `flex-wrap gap-3` overflows on sidebar-constrained viewports. Change to `flex flex-wrap items-center gap-3`.
+3. **DS-S5-003** (should-fix) `data-table-skeleton.tsx` — skeleton lacks outer `flex min-w-0 flex-col gap-4` composition wrapper; causes layout shift (CLS) when loading resolves.
+4. **DS-S5-002** (should-fix) `account-page-skeleton.tsx:12` — `space-y-4` instead of `flex flex-col gap-4` breaks skeleton-mirrors-real contract.
+5. **DS-S5-005** (should-fix) `account-tabs.tsx:96-103, 120-125` — Dialog components placed inside CardHeader flex row; should be at TabsContent root level per overlay placement standard.
+
+### Should-fix (4)
+
+#### DS-S5-001 Toolbar wrapper `border-b pb-6` violates margin-free component principle (2 occurrences)
+
+**Files:**
+- `apps/web/components/admin/admin-users-table.tsx:289`
+- `apps/web/components/admin/audit-log/filters.tsx:58`
+
+Both files wrap their toolbar in `<div className="border-border-divider border-b pb-6">`. The `spacing-scale` standard is explicit: toolbar root has NO `pb-*`; spacing between toolbar and table is owned by the parent composition wrapper (`flex min-w-0 flex-col gap-4`). The `border-b` divider adds visual separation that fights the intended flow.
+
+Additionally in `admin-users-table.tsx`: the toolbar and data table are in sibling elements under a fragment `<>`, not inside a single composition wrapper that groups toolbar + table + pagination.
+
+**Fix pattern:**
+```tsx
+// Remove pb-6 and border-b from toolbar wrapper.
+// Group toolbar + table + pagination in one composition wrapper:
+<div className="flex min-w-0 flex-col gap-4">
+  <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
+    {/* toolbar content */}
+  </div>
+  <DataTable ... />
+  <DataTablePagination ... />
+</div>
+```
+
+**Standard:** `agent-os/standards/frontend/spacing-scale.md` (composition wrapper + margin-free sections)
+
+---
+
+#### DS-S5-002 AccountPageSkeleton uses `space-y-4` instead of `flex flex-col gap-4`
+
+**File:** `apps/web/components/account/account-page-skeleton.tsx:12`
+
+The skeleton mirroring principle requires skeletons to use identical layout classes as the real component. `space-y-4` produces different computed spacing than `flex flex-col gap-4` and has different box-model behavior: when data loads the layout shifts from margin-stack to flex-gap.
+
+**Fix:** Replace `space-y-4` with `flex flex-col gap-4`.
+
+**Standard:** `agent-os/standards/frontend/content-area-layout.md` (skeleton mirroring section)
+
+---
+
+#### DS-S5-003 DataTableSkeleton missing outer composition wrapper — causes layout shift on load
+
+**File:** `apps/web/components/data-table/data-table-skeleton.tsx`
+
+The skeleton returns only `TableWithOverflowHint`. When `DataTable` is loading it renders `<DataTableSkeleton>`, which has a different DOM shape than the loaded state (loaded has outer `flex min-w-0 flex-col gap-4` containing table + pagination). This causes a visible CLS event when loading resolves.
+
+**Fix:** Wrap `DataTableSkeleton`'s return in `<div className="flex min-w-0 flex-col gap-4">` to match the real table's composition wrapper — even if no pagination rows are in the skeleton, the outer wrapper must be present so the bounding box is stable.
+
+**Standard:** `agent-os/standards/frontend/content-area-layout.md` (skeleton mirroring), `agent-os/standards/frontend/spacing-scale.md` (composition wrapper)
+
+---
+
+#### DS-S5-004 DataTableToolbar root missing `flex-wrap gap-3` — overflow risk at narrow viewports
+
+**File:** `apps/web/components/data-table/data-table-toolbar.tsx:53`
+
+The generic toolbar uses `<div className="flex items-center justify-between">` without `flex-wrap gap-3`. On sidebar-constrained viewports (768px with 240px sidebar = ~528px content), two toolbar controls compress or overflow rather than wrapping.
+
+**Fix:** Change to `flex flex-wrap items-center gap-3`; apply `ml-auto` to the right-side control group for the same visual separation without `justify-between`.
+
+**Standard:** `agent-os/standards/frontend/admin-ui-patterns.md` (toolbar pattern A)
+
+[handoff: frontend-reviewer] Overflow risk at 375-768px viewport range; CSS fix is responsive, not design-only.
+
+---
+
+#### DS-S5-005 Dialog components placed inside CardHeader flex row rather than at TabsContent level
+
+**File:** `apps/web/components/account/account-tabs.tsx:96-103, 120-125`
+
+`ChangePasswordDialog` and `ChangeEmailDialog` are JSX siblings inside the `CardHeader > div.flex.items-start.justify-between` row alongside their trigger buttons. The `modal-sheet-drawer-patterns` standard says overlay components should be placed at the closest full-content-area ancestor (TabsContent root), not nested inside the flex layout that contains their trigger.
+
+**Fix:** Move both Dialog components to be direct children of their respective `<TabsContent>` elements. The `open`/`onClose` props are unchanged.
+
+**Standard:** `agent-os/standards/frontend/modal-sheet-drawer-patterns.md` (overlay placement section)
+
+---
+
+### Nice-to-have (1)
+
+#### DS-S5-006 Non-sortable column headers use manual `<span>` instead of shared styling token
+
+**File:** `apps/web/app/(app)/admin/users/columns.tsx:124-125`
+
+"Last active" and "Last login" headers use `<span className="text-sm font-medium">` inline. Sortable columns use `DataTableColumnHeader`. While visually equivalent today, the manual span will diverge if `DataTableColumnHeader` is restyled. Consider a `DataTableColumnHeader` variant with sort button omitted, or extract a shared `cn()` constant for header text styling.
+
+---
+
+### What looks great (slice 5)
+
+- **PageShell** (`components/page-shell.tsx`): `text-2xl font-bold tracking-tight md:text-3xl` heading scale, `text-muted-foreground mt-1` description, Separator between header and content. Textbook implementation.
+- **AdminSettingsTabs** (`components/admin/admin-settings-tabs.tsx`): perfect Tabs anatomy. `gap-6` on `<Tabs>`, `no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden` on TabsList, `flex-none` on all triggers, `useHorizontalOverflow` gradient. This is the reference implementation for the project.
+- **AuditLogDetailSheet** (`components/admin/audit-log/detail-sheet.tsx`): `SheetContent` uses `!w-full overflow-y-auto sm:max-w-lg`. Description rows use `flex items-start gap-2` with `w-20 shrink-0 pt-0.5 text-sm` label and `min-w-0 flex-1` value — exactly per `content-area-layout` standard.
+- **SearchInput** (`components/data-table/search-input.tsx`): debounce 300ms, minLength gate, `document.activeElement` focus guard, clear button, hint text with `mt-1`. `w-full min-w-0 lg:max-w-sm` outer wrapper correct.
+- **ProfileForm** (`components/account/profile-form.tsx`): `flex flex-col gap-6` full-page form, `grid gap-2` field units, `flex justify-end` submit row. Skeleton mirrors layout exactly. Canonical form pattern reference.
+- **EditUserDialog** (`components/admin/edit-user-dialog.tsx`): inline comment at line 221 documents `gap-4` (dialog) vs `gap-6` (full-page form) distinction — excellent knowledge transfer for template forks.
+- **Badge color strategy**: admin=`default`, standard=`secondary`, active=`outline`, deactivated=`destructive`. Consistent across all table cells. Matches `admin-ui-patterns` spec exactly.
+- **Semantic tokens**: zero hardcoded colors found across all reviewed files. `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-muted` used consistently.
+- **AlertDialog for destructive actions**: all destructive operations (deactivate, reactivate, delete user) use `AlertDialog` with cancel + confirm. No `window.confirm`.
+- **Error/empty states**: `ErrorState` and empty table rows present in all tables. Empty state has icon + message + action where appropriate.
+
+### Verdict
+
+APPROVE WITH FIXES. 0 critical. The 4 should-fix items are systematic spacing anti-patterns (toolbar `pb-6` appears in 2 files) and skeleton layout mismatches that cause CLS. They are mechanical fixes, not design rethinks. The 1 nice-to-have can batch into a follow-up. Overall design quality is high: the design system is applied consistently, semantic tokens are clean throughout, and the canonical patterns (Tabs, Sheet, AlertDialog, SearchInput, PageShell) are implemented correctly.
+
+## Frontend findings (slice 5)
+
+> Reviewer: frontend-reviewer (Frontend Principal). READ-ONLY. Scope: `apps/web/app/(app)/portal/**`, `apps/web/app/(app)/admin/**`, `apps/web/app/(account)/**`, `apps/web/components/**` (excl. `ui/`, shadcn protected), `apps/web/lib/**` (excl. auth/supabase, covered in earlier slices). Worktree: `review-slice-5-web-ui`. Standards applied: form-patterns, admin-ui-patterns, accessibility-baseline, accessibility-wcag-22, entity-hook-ssot, realtime-by-default, pagination, spacing-scale, dev-principles (DRY), content-area-layout.
+> Verdict: 0 critical, 4 should-fix, 3 nice-to-have.
+
+### Critical
+
+None. All mutable-data UIs confirmed to have realtime baked into their canonical entity hooks in `packages/hooks/src/`.
+
+### Should-fix
+
+| ID | File:Line | Description | Recommended fix |
+|---|---|---|---|
+| S5-SF01 | `apps/web/components/account/change-password-dialog.tsx:15` and `apps/web/components/account/appearance-settings.tsx:6` | Direct `import { toast } from "sonner"` bypasses the project's `@/components/ui/sonner` dedup wrapper. `components/ui/sonner.tsx` has an explicit SSoT comment: "all consumers must import `{ toast }` from `@/components/ui/sonner`". The wrapper enforces a 300ms dedup window on success/error/warning/info toasts; these two files get no dedup protection and can fire duplicate toasts on double-submit or rapid re-render. | Change both imports to `import { toast } from "@/components/ui/sonner"`. One-line fix per file. |
+| S5-SF02 | `apps/web/app/(app)/admin/users/columns.tsx:19-31` | Local `formatRelativeTime` function (13 LOC) duplicates the export at `packages/utils/src/format-relative-time.ts`. The sibling `apps/web/components/notifications/notification-list.tsx` already imports the shared version correctly via `import { formatRelativeTime } from "@pareto/utils"`. Two implementations of the same function will diverge silently. Per `global/dev-principles` DRY rule (extract at 3, flag at 2). | Delete lines 19-31 and add `import { formatRelativeTime } from "@pareto/utils"` to the import block. One commit, zero behavior change. |
+| S5-SF03 | `apps/web/components/admin/edit-user-dialog.tsx` | 4-field admin form (firstName, lastName, email, appRole) uses manual `useState` per field plus a custom `validate()` function instead of `react-hook-form` + Zod. Per `frontend/form-patterns` standard, 3+ fields require react-hook-form. The current approach duplicates per-field error state, lacks field-level dirty tracking, and will grow fragile as the form evolves. The parallel-mutation pattern (`Promise.allSettled`) is a real complication but does not block conversion: react-hook-form `handleSubmit` can call `Promise.allSettled` in its async handler. | Migrate to `react-hook-form` + Zod schema. The `emailSchema`, `nameSchema` from `@pareto/validators` can be composed. The existing mutation hooks remain unchanged; only the form state management changes. |
+| S5-SF04 | `apps/web/components/data-table/search-input.tsx:115-122` | The clear ("X") button has `className="... p-0.5 ..."` containing a `size-4` (16px) icon. Effective touch target is approximately 20x20px. WCAG 2.5.8 (SC new in WCAG 2.2, AA) requires a minimum 24x24px target area. This component appears on every admin search bar with a clear action. | Change `p-0.5` to `p-1` (gives 24px effective target with the 16px icon) or add `min-h-6 min-w-6` to the button `className`. |
+
+### Nice-to-have
+
+| ID | File:Line | Description | Recommended fix |
+|---|---|---|---|
+| S5-N01 | `apps/web/app/(app)/portal/_examples/server-action-form.tsx:91-95` | Reference/example file: the inline error `<p id="value-error">` and success `<p>` lack `role="alert"` or `aria-live="polite"`. Since this is a template pattern that fork developers will copy, the missing live region will propagate to production forms. Low blast radius today (unused route), high blast radius at fork time. | Add `role="alert"` to both `<p>` elements in the error and success states. Add a code comment: `{/* role="alert" required for screen reader announcement -- do not omit */}`. Two-line fix. |
+| S5-N02 | `apps/web/components/admin/admin-audit-log-table.tsx:191-200` | Error state uses inline custom HTML (`<div className="flex flex-col gap-3 py-8 text-center">`) with a bespoke Retry button, while the sibling `admin-users-table.tsx` uses the `<ErrorState>` reusable component for the same scenario. Inconsistency within the same feature area; fork developers will not know which pattern to follow. | Replace the inline error block with `<ErrorState message="Failed to load audit logs" onRetry={refetch} />` matching the admin-users-table pattern. |
+| S5-N03 | `apps/web/app/(app)/admin/users/columns.tsx:37,57` | Copy vs code constant mismatch: `isActiveNow` at line 37 uses `2 * 60_000` (2-minute window), but the Tooltip at line 57 reads "Active in the last 5 minutes". A user seeing the tooltip expects 5-minute freshness; the code enforces 2-minute freshness. If the window changes, the copy must be updated separately. | Option (a): align copy to "Active in the last 2 minutes". Option (b, DRY-safe): extract `const ACTIVE_NOW_WINDOW_MS = 2 * 60_000` and derive the tooltip text: `` `Active in the last ${ACTIVE_NOW_WINDOW_MS / 60_000} minutes` ``. |
+
+### Passed checks (do not regress)
+
+- **Realtime-by-default:** ALL canonical entity hooks verified to include `useRealtimeChannel`. No client component reads directly from `supabase.from()`. PASS.
+- **placeholderData on searchable admin tables:** `use-admin-users.ts` and `use-admin-audit-logs.ts` in `packages/hooks/src/` both have `placeholderData: (prev) => prev`. PASS.
+- **Pagination types:** Admin users table uses `DataTablePagination` (offset, bounded "Page X of Y"). Audit log table uses `CursorPagination` (cursor, append-only). Correct per ADR-0049. PASS.
+- **SearchInput controlled-input sync guard:** External value sync at `search-input.tsx:46-49` correctly checks `document.activeElement !== inputRef.current` before overwriting. PASS.
+- **44x44 touch targets:** Notification bell `min-h-11 min-w-11`, row actions button `size-11`, all verified. Only the clear button fails (S5-SF04 above); all other interactive targets pass. PASS on others.
+- **Async UI states (loading/error/empty):** All async query consumers have all three states covered across admin tables, portal components, and account settings. PASS.
+- **PageShell usage:** All `(app)` group routes wrap content in `PageShell`. PASS.
+- **Semantic tokens only:** No hardcoded palette colors found in any reviewed file. PASS.
+- **Form patterns (3+ fields):** `change-email-dialog.tsx` and `change-password-dialog.tsx` both use `react-hook-form` + Zod (PASS). `profile-form.tsx` uses manual `useState` for 2 fields with `useServerSyncedField` -- valid per standard (PASS). `edit-user-dialog.tsx` fails (S5-SF03).
+- **`components/ui/` untouched:** No edits to shadcn-managed components. PASS.
+
+### Codification artifacts to create in Slice 8
+
+- [ ] Rule `apps/web/.claude/rules/sonner-import-guard.md` (path-scoped `apps/web/**`): flag any `import.*toast.*from "sonner"` that does not go through `@/components/ui/sonner`. Single grep check, `critical` severity. Pattern from S5-SF01.
+- [ ] Standard amend `agent-os/standards/frontend/form-patterns.md`: add worked example for "parallel-mutation form" (react-hook-form + `handleSubmit` calling `Promise.allSettled`). Current standard mandates react-hook-form for 3+ fields but lacks a pattern for parallel mutations from one submit. Pattern from S5-SF03.
+- [ ] Standard amend `agent-os/standards/frontend/accessibility-baseline.md` (or `accessibility-wcag-22.md`): add WCAG 2.5.8 (Target Size Minimum, WCAG 2.2 new SC, AA) with concrete table: `p-0.5` + `size-4` = 20px (fails 24px floor); `p-1` + `size-4` = 24px (passes floor); `min-h-11 min-w-11` = 44px (surpasses, mobile-first recommended). Pattern from S5-SF04.
+- [ ] CHANGELOG/Fixed (when S5-SF01-SF04 are applied): Toast dedup bypass fixed in change-password-dialog and appearance-settings; `formatRelativeTime` DRY consolidation in columns.tsx; edit-user-dialog migrated to react-hook-form; search-input clear button touch target corrected.
+
+### Verdict
+
+APPROVE WITH FIXES. 0 critical (realtime fully wired, no auth surface touched, no data-loss risk). The 4 should-fix items are: 1 design system contract violation (toast dedup bypass, S5-SF01), 1 DRY violation (duplicate utility function, S5-SF02), 1 form pattern gap (manual state on 4-field form, S5-SF03), 1 WCAG 2.5.8 touch target miss (S5-SF04). All have one-to-three-line fixes. The 3 nice-to-have items can batch into a follow-up or be fixed opportunistically.

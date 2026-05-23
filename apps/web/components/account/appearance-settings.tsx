@@ -3,7 +3,8 @@
 import * as React from "react";
 import { useTheme } from "next-themes";
 import { LaptopIcon, MoonIcon, SunIcon } from "lucide-react";
-import { toast } from "sonner";
+// S5-SF01: use wrapper with dedup guards.
+import { toast } from "@/components/ui/sonner";
 import { useUpdateProfile } from "@pareto/hooks";
 import { isThemePreference } from "@pareto/types/auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
