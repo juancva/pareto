@@ -105,6 +105,10 @@ frontend:
     description: "8px-grid spacing scale, page layout tokens, PageShell component, toolbar layout pattern, anti-patterns for double-padding, arbitrary values, py-4 on pagination nav (use pt-4), and inline pagination nav (use CursorPagination or DataTablePagination)"
   marketing-layout-rhythm:
     description: "Navbar/Footer py-* ratio in marketing layouts must stay between 1:1 and 1:3. Shadcnblocks footers ship with py-20 assuming py-20 navbar; with compact py-4 navbars this creates 1:5 dead-space asymmetry. Account for inner divider row py-8 before sizing root."
+  nextjs-image-priority:
+    description: "MANDATORY: first <Image> above the fold on any marketing/public route MUST set priority. Logo grids in hero sections: all 4-6 logos must have priority. sizes prop required when CSS classes auto-size (h-6 w-auto). Fixes LCP regression of 1-2s on mid-range mobile. Codified from slice-6 review (PERF-S6-001, 4 hero logos missing priority in hero10.tsx)."
+  marketing-image-cwv:
+    description: "3-prop minimum for marketing above-fold images (priority + explicit width/height + sizes hint) to guarantee LCP < 2.5s and CLS = 0 on mobile. Bundles slice-6 findings (S6-D01/F02/PERF-S6-001). Narrower rule: nextjs-image-priority.md. Also requires WebP/AVIF for raster, no CSS background-image for above-fold critical content."
   tailwind-v4-container:
     description: "Tailwind v4 removed default container auto-center. Must declare @utility container in globals.css with margin-inline:auto + max-width per breakpoint or every className=container glues to viewport left edge. Sticky-footer companion pattern for marketing layouts."
   svg-color-inheritance:
@@ -346,6 +350,8 @@ supabase:
     description: "Supabase connection limits — pooler modes, when to use direct vs pooled"
   cors-shared-module:
     description: "One centralized CORS module for all Edge Functions"
+  edge-function-body-cap:
+    description: "MANDATORY: every Edge Function must enforce a UTF-8 byte size cap on req.body BEFORE req.json(). Use TextEncoder.encode(raw).byteLength (not raw.length, UTF-16 trap). Default 32 KB for short payloads, 64 KB for conversation/multi-record. Use readWithBodyCap() from _shared/body-cap.ts. HTTP 413 on cap exceeded. Codified from slice 3 S3-EC01 (3 storage EFs without cap)."
   edge-function-design:
     description: "Stateless, idempotent Edge Functions with proper HTTP status codes"
   edge-function-organization:
@@ -356,10 +362,14 @@ supabase:
     description: "NEVER trust client-provided prices — server-side amount verification, webhook validation"
   rate-limiting-tiers:
     description: "Progressive rate limiting: start simple, upgrade as traffic grows"
+  realtime-auth-event-lifecycle:
+    description: "MANDATORY: every realtime hook must handle 4 auth events (TOKEN_REFRESHED, SIGNED_IN, SIGNED_OUT, USER_UPDATED) plus SIGNED_OUT-during-setup race guard. Codifies slice 1-7 findings (S1-C07, S3-C04, S4-C01, S4-EC01). Hooks using useRealtimeChannel factory get all 5 guards automatically. ADR-0098."
   realtime-by-default:
     description: "Mandatory policy: every mutable-data UI must use Supabase Realtime. Valid skip reasons, authorization format, severity tiers"
   realtime-cleanup:
     description: "Subscribe/unsubscribe pattern, cleanup on unmount, channel naming conventions"
+  rls-insert-update-parity:
+    description: "MANDATORY (inviolable): every table with UPDATE policy business logic must have matching INSERT policy enforcing same invariants. Missing parity = privilege escalation. Tables routed via SECURITY DEFINER RPC still require explicit FOR INSERT WITH CHECK (false). SQL verification query included. Codified from slice 1-2 findings (S1 profiles gap + S2 migration 20260522182446)."
   response-envelope:
     description: "Edge/handlers: { data, error }; list RPCs add flat snake_case siblings next to data (total, page, page_size, total_pages or has_more, next_cursor)"
   rls-pragmatic:
