@@ -9,6 +9,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Security (Edge + Realtime hardening 2026-05-22, slice 3 review)
+
+Findings from async 5-reviewer slice 3 (security · code · performance · edge-cases · architecture). Four critical fixes + 1 DEBT entry.
+
+- **S3-EC03 / S3-C02 / S3-P01:** `apps/web/app/api/ai/chat/route.ts` now passes `abortSignal: req.signal` to `streamText`. When the client closes the tab or navigates away, the OpenRouter generation stops, billed tokens stop accruing, and the server generator releases its CPU budget. Flagged concurrently by edge-cases, code-reviewer, and performance-reviewer.
+- **S3-C03:** AI chat route now writes per-request token usage to `integration_logs` via `logIntegration({ service: "openrouter", ... })` on `onFinish`. Forks inherit per-user AI spend visibility (input_tokens, output_tokens, total_tokens, finish_reason, duration_ms) without needing additional plumbing.
+- **S3-EC01:** Storage Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`) now enforce a 32 KB UTF-8 byte cap on the request body BEFORE `req.json()`. Closes a defense-in-depth gap where an authenticated caller with 20 req/min/op budget could OOM the Deno isolate with a 100 MB JSON payload. New helper `supabase/functions/_shared/body-cap.ts` exports `readWithBodyCap()` (DRY at 3+ callsites per dev-principles).
+- **S3-C04:** `packages/hooks/src/use-realtime-profile.ts` post-subscribe guard now checks `signedOut` in addition to `cancelled`. If `SIGNED_OUT` fires between the pre-subscribe check and `.subscribe()` resolution, the channel for the just-ended session is removed instead of leaking until unmount.
+
+### Tech debt logged
+
+- **DEBT-015:** Storage janitor cron missing. 5 comments in storage EFs reference a janitor that does not exist. Supporting partial index `idx_user_files_unconfirmed` exists; no `pg_cron` job is wired. Forks targeting compliance must implement the cron (~1-2h work); template-default option is to drop the cleanup comments. Tracked in App Health.
+
 ### Security (DB hardening 2026-05-22, slice 2 review)
 
 Findings from async 5-reviewer slice 2 (security · db · code · architecture · edge-cases). Six critical findings consolidated in `supabase/migrations/20260522230314_slice2_db_hardening.sql`.
