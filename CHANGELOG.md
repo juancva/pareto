@@ -9,6 +9,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Marketing + SEO hardening (slice 6 review 2026-05-22)
+
+Findings from async 3-reviewer slice 6 (design · frontend+SEO · performance). 3 critical + 3 should-fix applied.
+
+- **S6-D01 / S6-F02 / PERF-S6-001 (critical):** 4 hero logo `<Image>` in `hero10.tsx` now have `priority` + `sizes` props. LCP improvement on marketing landing (without priority, Next.js defers preload). `sizes` hint prevents 100vw default for fixed-width SVG logos.
+- **S6-F01 (critical):** `robots.ts` now disallows `/admin/`, `/portal/`, `/api/`. Closes SEO + cost-burn surface where bot traffic was hitting auth-gated 401 routes.
+- **S6-D02 (should-fix):** `CtaSection` on landing now has 2 conversion buttons (View on GitHub, Read the docs). Previously the closing card had heading + description but no action.
+- **S6-F03 (should-fix):** `sitemap.ts` now includes `/legal/terms` + `/legal/privacy` and demotes auth utilities to priority 0.2.
+- **S6-F05 (should-fix):** new `/legal/page.tsx` redirects to `/legal/terms`. Previously `/legal` rendered empty `<main>`.
+- **S6-D05 / S6-F04 (should-fix):** removed dead "Explore all features" Button in `feature190.tsx` (no href = WCAG 2.1.1 violation). Fork guidance comment replaces it.
+
 ### Packages hardening (slice 4 review 2026-05-22)
 
 Findings from async 4-reviewer slice 4 (architecture · code · security · edge-cases). 2 critical + 3 should-fix applied; 1 critical deferred (option b documented).
