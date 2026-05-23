@@ -28,6 +28,18 @@ export default function Home() {
       <CtaSection
         heading="Fork Pareto and ship your idea"
         description="A production-ready Next.js + Supabase base where best practices are baked in, not bolted on. Fork it, customize it, and ship without gluing auth and admin from scratch."
+        buttons={[
+          {
+            text: "View on GitHub",
+            href: "https://github.com/juancva/pareto",
+            variant: "default",
+          },
+          {
+            text: "Read the docs",
+            href: "/legal/terms",
+            variant: "outline",
+          },
+        ]}
       />
     </>
   );
