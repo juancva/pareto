@@ -1,6 +1,6 @@
 ---
 name: Dependency Audit Discipline
-description: Cadence and pinning rules for npm/pnpm dependencies. Critical paths (auth, crypto, payments, Supabase, Stripe) pin exact versions and audit weekly. Non-critical paths follow caret pinning with monthly audit. Every PR runs npm audit clean as a merge gate.
+description: Cadence and pinning for npm/pnpm deps. Tier 1 (auth, crypto, payments, Supabase, Stripe) pins exact, audits weekly. Tier 2 caret pinning, monthly. Every PR runs pnpm audit --prod as a merge gate.
 domain: global
 tech: [global, nextjs, expo, supabase, stripe]
 status: active

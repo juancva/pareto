@@ -1,6 +1,6 @@
 ---
 name: Secret Rotation Lifecycle
-description: Periodic rotation schedule plus trigger-driven rotations for every secret in the stack (Supabase service role, JWT signing keys, Resend, OpenRouter, Stripe, OAuth client secrets). Zero-downtime two-key window. Incident, departure, and CVE rotations override the schedule.
+description: Rotation schedule per secret type (Supabase service role, JWT, Resend, OpenRouter, Stripe, OAuth) plus override events (compromise, offboarding, CVE, public-commit leak). Zero-downtime two-key 24-72h window. Logged in rotation-log SOP.
 domain: global
 tech: [global, supabase, stripe, resend, expo, vercel]
 status: active
