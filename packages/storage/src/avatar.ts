@@ -45,6 +45,14 @@ function client(): ParetoClient {
  * Throws with a user-friendly message on any failure.
  */
 export async function uploadAvatar(file: File, userId: string): Promise<string> {
+  // Session guard first: avoids paying compression cost for an unauthenticated caller.
+  const {
+    data: { session },
+  } = await client().auth.getSession();
+  if (!session?.access_token) {
+    throw new Error("Session expired. Please sign in again.");
+  }
+
   await validateImageMagicBytes(file);
 
   const compressed = await compressImage(file, {
