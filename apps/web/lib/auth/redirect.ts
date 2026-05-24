@@ -1,5 +1,5 @@
 import { appConfig } from "@/lib/config/app";
-import { PUBLIC_AUTH_ROUTES } from "@/lib/supabase/proxy";
+import { PUBLIC_AUTH_ROUTES } from "@/lib/auth/routes";
 
 export const DEFAULT_AUTHENTICATED_ROUTE = appConfig.defaultAuthenticatedRoute;
 
@@ -10,12 +10,7 @@ export const DEFAULT_AUTHENTICATED_ROUTE = appConfig.defaultAuthenticatedRoute;
 //   /sign-up-success  - terminal confirmation page (no further auth action)
 //   /error            - error display page (no auth loop risk)
 //   /logout           - actively clearing session; using as return-url makes no sense
-const NON_LOOP_AUTH_ROUTES = new Set([
-  "/update-password",
-  "/sign-up-success",
-  "/error",
-  "/logout",
-]);
+const NON_LOOP_AUTH_ROUTES = new Set(["/update-password", "/sign-up-success", "/error", "/logout"]);
 
 // Derived from PUBLIC_AUTH_ROUTES minus terminal/error-state pages.
 // If a new auth route is added to PUBLIC_AUTH_ROUTES and it IS a re-login candidate
