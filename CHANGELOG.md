@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: Semantic HTML base styles (2026-05-23, PR #60)
+
+Closes DS-01 / handoff #05 from build-new reverse engineering. `apps/web/app/globals.css` now ships `@layer base` rules for `h1-h6`, `label`, `blockquote`, plus `:not([class])`-scoped rules for `a`, `ul`, `ol`. Content-heavy pages (legal, MDX, marketing) no longer require utility classes on every heading or list.
+
+- `<p>` is INTENTIONALLY omitted to avoid regressing `<p>{text}</p>` inside Radix `TooltipContent` (3 sites: admin/users columns x2 + minimal-tiptap toolbar). Long-form copy should opt in via `@tailwindcss/typography` `prose` or an explicit className. Trigger to flip the rule is documented in the standard.
+- Auth form headings (sign-up, magic-link, etc.) keep their visible size via the utility cascade (`text-2xl` beats base `text-4xl` per-property); they pick up `tracking-tight` (-0.025em, imperceptible) and `text-foreground`. No visible regression.
+- Standard `frontend/semantic-html-base-styling` updated: clarified when `:not([class])` is actually needed (behavior-changing defaults only; cascade handles per-property overrides otherwise) and documented the `<p>` exception.
+
 ### Added: Per-worktree Supabase isolation (2026-05-23, PR #57)
 
 Closed CP-01 / handoff #02 from build-new reverse engineering. Worktrees can now run Supabase Local in parallel without port collisions or schema contention.

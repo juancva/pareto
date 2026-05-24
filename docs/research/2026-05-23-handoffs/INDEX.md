@@ -10,7 +10,7 @@
 
 | Total | Done | Pending | Canceled |
 |---|---|---|---|
-| 9 (originales) | 6 | 2 | 1 (06 admin-design-system-route REVERT) |
+| 9 (originales) | 7 | 1 | 1 (06 admin-design-system-route REVERT) |
 
 ## Tabla de handoffs
 
@@ -20,7 +20,7 @@
 | 02 | [worktree-db-isolation](02-worktree-db-isolation.md) | CORRECT | Wave 1 | DONE | [#57](https://github.com/juancva/pareto/pull/57) | M | medium (ADR required) |
 | 03 | [ssr-smoke-test](03-ssr-smoke-test.md) | CORRECT | Wave 2 | DONE | [#58](https://github.com/juancva/pareto/pull/58) | M | low |
 | 04 | [log-sanitizer](04-log-sanitizer.md) | CORRECT | Wave 1 | DONE | [#54](https://github.com/juancva/pareto/pull/54) | S-M | low |
-| 05 | [semantic-html-base-styling](05-semantic-html-base-styling.md) | CORRECT | Wave 3 (single) | pending | - | M | high (afecta UI completa, requiere visual QA) |
+| 05 | [semantic-html-base-styling](05-semantic-html-base-styling.md) | CORRECT | Wave 3 (single) | DONE | [#60](https://github.com/juancva/pareto/pull/60) | M | high (afecta UI completa, requiere visual QA) |
 | 06 | ~~admin-design-system-route~~ | REVERT | - | CANCELED | - | - | Audit: solucion sin problema |
 | 07 | [playwright-system-tests-ci](07-playwright-system-tests-ci.md) | MARGINAL | Wave 2 | DEFERRED (testsprite first) | - | M | low |
 | 08 | [readme-redesign](08-readme-redesign.md) | MARGINAL | Wave 1 | DONE | [#53](https://github.com/juancva/pareto/pull/53) | S | low |
