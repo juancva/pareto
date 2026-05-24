@@ -1,11 +1,15 @@
-export const adminKeys = {
-  all: ["admin"] as const,
-  users: (filters?: Record<string, unknown>) =>
+export const adminUsersKeys = {
+  all: ["admin", "users"] as const,
+  list: (filters?: Record<string, unknown>) =>
     (filters === undefined
-      ? [...adminKeys.all, "users"]
-      : [...adminKeys.all, "users", filters]) as readonly unknown[],
-  auditLogs: (filters?: Record<string, unknown>) =>
+      ? [...adminUsersKeys.all]
+      : [...adminUsersKeys.all, filters]) as readonly unknown[],
+};
+
+export const adminAuditLogsKeys = {
+  all: ["admin", "audit-logs"] as const,
+  list: (filters?: Record<string, unknown>) =>
     (filters === undefined
-      ? [...adminKeys.all, "audit-logs"]
-      : [...adminKeys.all, "audit-logs", filters]) as readonly unknown[],
+      ? [...adminAuditLogsKeys.all]
+      : [...adminAuditLogsKeys.all, filters]) as readonly unknown[],
 };

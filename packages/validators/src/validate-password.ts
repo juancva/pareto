@@ -5,11 +5,8 @@ export const PASSWORD_RULES = [
   { label: "Number", regex: /[0-9]/ },
 ] as const;
 
-/** Returns an error message if the password doesn't meet policy, null if valid. */
+/** Returns the label of the first failing rule, or null if all rules pass. */
 export function validatePassword(password: string): string | null {
-  const allMet = PASSWORD_RULES.every((rule) => rule.regex.test(password));
-  if (!allMet) {
-    return "Password must be at least 8 characters and include uppercase, lowercase, and a number";
-  }
-  return null;
+  const failedRule = PASSWORD_RULES.find((r) => !r.regex.test(password));
+  return failedRule?.label ?? null;
 }

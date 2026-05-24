@@ -2,11 +2,13 @@
 
 import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
 import { notificationKeys } from "./query-keys/notifications";
 import { CACHE_TIERS } from "./query-config";
-import type { Json } from "@pareto/types";
+import type { AuthChangeEvent } from "@supabase/supabase-js";
+import type { Json, PaginatedOffsetEnvelope } from "@pareto/types";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -88,7 +90,7 @@ interface RealtimeRegistration {
   signedOut: boolean;
 }
 
-const realtimeRegistry = new WeakMap<ReturnType<typeof useQueryClient>, RealtimeRegistration>();
+const realtimeRegistry = new WeakMap<QueryClient, RealtimeRegistration>();
 
 function useRealtimeNotifications(): void {
   const queryClient = useQueryClient();
@@ -164,7 +166,7 @@ function useRealtimeNotifications(): void {
     // Sibling drift caught by iter-6 Wave 3: useRealtimeChannel and
     // useRealtimeProfile already handle these; this hook missed them and
     // silently stopped delivering events ~1h after login.
-    const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
+    const { data: authSub } = supabase.auth.onAuthStateChange((event: AuthChangeEvent) => {
       // S4-C01: rebuild on TOKEN_REFRESHED OR SIGNED_IN (cross-tab sign-in
       // after sign-out fires SIGNED_IN, not TOKEN_REFRESHED).
       if ((event === "TOKEN_REFRESHED" || event === "SIGNED_IN") && reg.count > 0) {
@@ -217,13 +219,7 @@ function useNotifications(page = 1) {
       });
       if (error) throw toAppError(error);
 
-      const raw = (data ?? {}) as unknown as {
-        data: NotificationRow[];
-        total: number;
-        page: number;
-        page_size: number;
-        total_pages: number;
-      };
+      const raw = (data ?? {}) as unknown as PaginatedOffsetEnvelope<NotificationRow>;
 
       return {
         notifications: (raw.data ?? []).map(toNotification),

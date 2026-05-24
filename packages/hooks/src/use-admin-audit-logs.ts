@@ -5,8 +5,9 @@ import { createClient } from "@pareto/db";
 import type { ParetoClient } from "@pareto/db/types";
 import { toAppError } from "@pareto/db/errors";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
+import type { PaginatedCursorEnvelope } from "@pareto/types";
 
-import { adminKeys } from "./query-keys/admin";
+import { adminAuditLogsKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
 import { useRealtimeChannel } from "./use-realtime-channel";
 
@@ -104,7 +105,7 @@ export function useAdminAuditLogs(params: AuditLogParams) {
   useRealtimeChannel({
     channel: "admin-audit-logs-updates",
     event: "audit_log_created",
-    invalidateKey: adminKeys.auditLogs(),
+    invalidateKey: adminAuditLogsKeys.all,
   });
 
   const filters = {
@@ -119,7 +120,7 @@ export function useAdminAuditLogs(params: AuditLogParams) {
   };
 
   return useQuery({
-    queryKey: adminKeys.auditLogs(filters),
+    queryKey: adminAuditLogsKeys.list(filters),
     queryFn: async (): Promise<AuditLogsResponse> => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("get_admin_audit_logs", {
@@ -134,15 +135,12 @@ export function useAdminAuditLogs(params: AuditLogParams) {
       });
       if (error) throw toAppError(error);
 
-      const raw = data as unknown as {
-        data: AuditLogEntryRaw[];
-        has_more: boolean;
-        next_cursor: string | null;
+      const raw = data as unknown as PaginatedCursorEnvelope<AuditLogEntryRaw> & {
         total_count: number | null;
       };
 
       return {
-        data: (raw.data ?? []).map((r) => toAuditLogEntry(r, supabase)),
+        data: (raw.data ?? []).map((r: AuditLogEntryRaw) => toAuditLogEntry(r, supabase)),
         hasMore: Boolean(raw.has_more),
         nextCursor: raw.next_cursor,
         totalCount: raw.total_count ?? undefined,

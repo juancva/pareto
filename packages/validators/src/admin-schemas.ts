@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { emailSchema } from "./password-schemas";
 
 export const adminEditUserSchema = z.object({
   firstName: z
@@ -9,11 +10,7 @@ export const adminEditUserSchema = z.object({
     .string()
     .min(2, "Last name must be at least 2 characters")
     .max(100, "Last name must be 100 characters or fewer"),
-  email: z
-    .string()
-    .min(1, "Email is required")
-    .email("Please enter a valid email")
-    .max(254, "Email must be 254 characters or fewer"),
+  email: emailSchema,
   appRole: z.enum(["admin", "standard"]),
 });
 
