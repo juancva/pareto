@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import { useCallback, type ComponentProps } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
@@ -30,7 +30,7 @@ const adminItems = [
   { title: "App settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
 ];
 
-interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
+interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   user: NavUserProps["user"];
   appRole: AppRole;
   appName: string;
@@ -43,7 +43,7 @@ export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps
   const dashboardUrl = onAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
   const { setOpenMobile } = useSidebar();
 
-  const closeMobileSidebar = React.useCallback(() => {
+  const closeMobileSidebar = useCallback(() => {
     setOpenMobile(false);
   }, [setOpenMobile]);
 
