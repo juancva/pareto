@@ -10,7 +10,7 @@
 
 | Total | Done | Pending | Canceled |
 |---|---|---|---|
-| 9 (originales) | 3 | 5 | 1 (06 admin-design-system-route REVERT) |
+| 9 (originales) | 4 | 4 | 1 (06 admin-design-system-route REVERT) |
 
 ## Tabla de handoffs
 
@@ -24,7 +24,7 @@
 | 06 | ~~admin-design-system-route~~ | REVERT | - | CANCELED | - | - | Audit: solucion sin problema |
 | 07 | [playwright-system-tests-ci](07-playwright-system-tests-ci.md) | MARGINAL | Wave 2 | pending | - | M | low |
 | 08 | [readme-redesign](08-readme-redesign.md) | MARGINAL | Wave 1 | DONE | [#53](https://github.com/juancva/pareto/pull/53) | S | low |
-| 09 | [fork-light-profile](09-fork-light-profile.md) | CORRECT | Wave 1 | pending | - | M | medium (ADR required) |
+| 09 | [fork-light-profile](09-fork-light-profile.md) | CORRECT | Wave 1 | DONE | [#56](https://github.com/juancva/pareto/pull/56) | M | medium (ADR required) |
 
 ## Waves de paralelizacion
 
@@ -33,11 +33,11 @@
 | # | Handoff | Files owned |
 |---|---|---|
 | 02 | worktree-db-isolation | `scripts/dev-start.sh`, ADR new |
-| 04 | log-sanitizer | `apps/web/lib/logging/sanitizer.ts` + test |
-| 08 | readme-redesign | `README.md`, `FORK-GUIDE.md` (nuevo) |
-| 09 | fork-light-profile | `scripts/create-project-light.sh`, `docs/fork-guide.md` |
+| ~~04~~ | ~~log-sanitizer~~ | DONE [#54](https://github.com/juancva/pareto/pull/54) |
+| ~~08~~ | ~~readme-redesign~~ | DONE [#53](https://github.com/juancva/pareto/pull/53) |
+| ~~09~~ | ~~fork-light-profile~~ | DONE [#56](https://github.com/juancva/pareto/pull/56) |
 
-Como arrancar: 4 ventanas Claude Code en paralelo. Cada una abre uno de los handoffs, copia el prompt copy-paste, sigue las instrucciones (worktree desde dev, implement, PR). Zero conflicts entre los 4.
+Como arrancar: solo queda 02 en Wave 1. Wave 1 esencialmente cerrada (3 de 4 mergeadas).
 
 ### Wave 2 (despues Wave 1 done, 2 paralelos)
 
