@@ -9,7 +9,7 @@
  */
 
 // ParetoClient type is platform-agnostic; sourced from the types-only file.
-export type { ParetoClient } from "./client";
+export type { ParetoClient } from "./types";
 
 // createClient: the web implementation is the default. Platform-specific
 // bundlers override this via the exports conditions map in package.json.
