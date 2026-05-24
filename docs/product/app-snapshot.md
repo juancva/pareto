@@ -211,7 +211,8 @@ All 14 active tables documented above. `stripe_webhook_events` removed 2026-05-1
 
 | ID      | Description                                                                                                                                      | Severity     | Discovered | Linear |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ---------- | ------ |
-| BUG-005 | Parallel route conflict on `/legal`: both `apps/web/app/legal/page.tsx` AND `apps/web/app/(marketing)/legal/page.tsx` resolve to `/legal`. Next.js dev returns 500 for EVERY route (router cannot build tree). Surfaced by SSR smoke test (PR #58). Slice-6 commit `eb08a64a` reintroduced `(marketing)/legal/` after history (`docs/archive/dev-history/changelog-dev-history.md:495`) had explicitly deleted it as "inferior old implementation" vs canonical `app/legal/[slug]/page.tsx`. Resolution needs product decision: (A) restore historical canonical, delete `(marketing)/legal/` tree, port JSON-LD into `[slug]/page.tsx`; or (B) accept slice-6 direction, delete `app/legal/` tree (and consequence: lose `generateStaticParams` + `LastUpdatedCaption` + canonical URL alternates). Blocks: dev server, all CI runs, SSR smoke test (PR #58) cannot validate green. | critical | 2026-05-23 | — |
+
+_No known bugs._
 
 ### Tech Debt
 
