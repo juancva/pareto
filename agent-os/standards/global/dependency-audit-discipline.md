@@ -103,5 +103,6 @@ pnpm audit --prod --audit-level=high
 
 - Sister standard: `agent-os/standards/global/secret-rotation-lifecycle.md` (deps and secrets rotate on related schedules)
 - Sister standard: `agent-os/standards/global/pre-fork-security-checklist.md` (a fork inherits the pinning; audit-after-fork is non-negotiable)
+- Sister standard: `agent-os/standards/global/ci-security-scanning.md` (CI baseline that runs the `pnpm audit` merge gate alongside CodeQL + Dependabot)
 - CI gate placement: `.github/workflows/*.yml` should include the audit step
 - Memory: cross-app version drift is a documented gotcha in monorepo work

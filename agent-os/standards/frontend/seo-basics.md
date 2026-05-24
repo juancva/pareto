@@ -168,3 +168,4 @@ Excluded by design (beyond Pareto scope):
 - `/seo-review`: dedicated Pareto SEO audit (auto-invoked by /full-review)
 - `/frontend-review`: includes SEO as HIGH priority for public pages
 - `/web-qa`: Lighthouse SEO score (quantitative)
+- Enforcement: `frontend/mandatory-page-metadata` requires every `page.tsx` to export `metadata`; CI grep gate complements this checklist

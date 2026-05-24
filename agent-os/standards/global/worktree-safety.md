@@ -40,3 +40,7 @@ Both use the same git primitive but at different scopes. Native worktrees are si
 6. `git branch -d feat/phase-{id}-{slug}`
 7. Repeat for next worktree
 8. `git worktree prune` after all merges
+
+## See also
+
+- `supabase/worktree-db-isolation` (Supabase local-slot rule per worktree to avoid schema contention; sister to this file at the DB layer)

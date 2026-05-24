@@ -89,6 +89,7 @@ Wire into a `scripts/pre-deploy-check.sh` that the fork runs before every prod d
 - Sister standard: `agent-os/standards/global/dev-vs-prod-config-split.md` (the mechanism for items 5, 7, 8)
 - Sister standard: `agent-os/standards/global/vendor-placeholder-strings.md` (the mechanism for item 6)
 - Sister standard: `agent-os/standards/supabase/post-squash-hardening.md` (DB primitives that ship via squash baseline)
+- Sister standard: `agent-os/standards/global/ci-security-scanning.md` (the CI workflow that enforces several checklist items pre-merge)
 - Skill: `/template-readiness` Tier 1 audits items 1-6 automatically
 - Skill: `/polish-template` includes a pre-fork checklist sweep
 - ADR: `docs/decisions/0091-fork-time-index-yml-filtering.md` (fork hygiene at template level)

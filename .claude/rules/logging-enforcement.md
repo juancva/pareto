@@ -33,3 +33,4 @@ If `lib/logging/` exists but CLAUDE.md has no `## Logging Strategy`: offer to ad
 - Non-blocking, bundled at end of response. One reminder per pattern per file per session.
 - Only new code in diff, not existing untouched code. Skip: client-side, tests, type definitions, `lib/logging/` itself.
 - Edge Functions (Deno) cannot import `lib/logging/`; they call RPCs directly.
+- Sister rule: `.claude/rules/log-sanitization.md` (PII/secret filtering for the same logging calls; presence enforcement here, content enforcement there).

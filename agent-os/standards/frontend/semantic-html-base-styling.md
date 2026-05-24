@@ -127,3 +127,4 @@ where you want full typography defaults including `code`, `pre`, `table`, and `f
 - `@layer base` applies below `@layer components` and above `@layer utilities` in Tailwind's cascade.
 - See also: `frontend/tailwind-design-tokens` for the token system.
 - See also: `frontend/tailwind-layer-components` for `@layer components` patterns.
+- See also: `frontend/typography-spacing-system` for the token reference (text-4xl / font-bold values) applied automatically by the base layer.

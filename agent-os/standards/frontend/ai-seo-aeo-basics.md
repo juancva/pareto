@@ -100,6 +100,8 @@ export default function robots(): MetadataRoute.Robots {
 
 This standard adds the AI-specific layer on top. Both are required for full coverage.
 
+Foundation: `frontend/mandatory-page-metadata` enforces that every `page.tsx` exports `title + description + openGraph`; AI engines rely on the same metadata block they consume.
+
 ## Rules
 
 - Answer-first paragraph structure is mandatory for all long-form content pages

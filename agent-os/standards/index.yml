@@ -181,10 +181,6 @@ frontend:
     description: "Every Next.js page MUST export Metadata with title, description, and OG tags. SSR contract verified by automated SSR smoke test. Rule: .claude/rules/mandatory-page-metadata.md."
   semantic-html-base-styling:
     description: "Base element styles (a, h1-h6, ul/ol, code, blockquote) via Tailwind @layer components so prose content renders correctly without wrapping every element in a utility class."
-  admin-design-system-route:
-    description: "/admin/design-system page pattern: fork-time visual QA route showing all shadcn/ui primitives, semantic tokens, and spacing scale. Remove before first production deploy."
-  tailwind-layer-components:
-    description: "Layer discipline: @layer base for resets/base styles, @layer components for component abstractions, @layer utilities for one-off utilities. Never put component styles in utilities layer."
 
 global:
   software-fundamentals:
