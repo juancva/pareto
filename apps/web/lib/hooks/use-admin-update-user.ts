@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
-import { adminKeys } from "@pareto/hooks";
+import { adminUsersKeys } from "@pareto/hooks";
 import { reportError } from "@/lib/observability";
 import { changeUserEmailAction } from "@/lib/admin/server-actions";
 
@@ -46,7 +46,7 @@ export function useAdminUpdateProfile() {
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.users() });
+      queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
     onError: (err) => reportError(err),
   });
@@ -88,7 +88,7 @@ export function useAdminUpdateEmail() {
       return result.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.users() });
+      queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
     onError: (err) => reportError(err),
   });

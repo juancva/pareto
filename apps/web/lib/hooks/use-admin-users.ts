@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
 import { reportError } from "@/lib/observability";
-import { adminKeys } from "@pareto/hooks";
+import { adminUsersKeys } from "@pareto/hooks";
 import { logAdminAction, sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
@@ -31,12 +31,12 @@ function useUpdateUserRole() {
     },
     onSuccess: (_data, variables) => {
       const allCached = queryClient.getQueriesData<AdminUsersResponse>({
-        queryKey: adminKeys.users(),
+        queryKey: adminUsersKeys.all,
       });
       const prev = allCached
         .flatMap(([, d]) => d?.users ?? [])
         .find((u) => u.id === variables.userId);
-      queryClient.invalidateQueries({ queryKey: adminKeys.users() });
+      queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
       void logAdminAction({
         action: AUDIT_ACTIONS.ROLE_CHANGED,
         entityType: ENTITY_TYPES.USER,
@@ -64,7 +64,7 @@ function useDeactivateUser() {
       return data as unknown as AdminMutationStatus;
     },
     onSuccess: (data, userId) => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.users() });
+      queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
       // Skip audit on no-op (stale UI click on an already-deactivated user).
       if (data?.status === "ok") {
         void logAdminAction({
@@ -91,7 +91,7 @@ function useReactivateUser() {
       return data as unknown as AdminMutationStatus;
     },
     onSuccess: (data, userId) => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.users() });
+      queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
       if (data?.status === "ok") {
         void logAdminAction({
           action: AUDIT_ACTIONS.USER_REACTIVATED,

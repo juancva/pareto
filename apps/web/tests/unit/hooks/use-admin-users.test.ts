@@ -59,7 +59,7 @@ import {
   useDeactivateUser,
   useReactivateUser,
 } from "@/lib/hooks/use-admin-users";
-import { adminKeys } from "@pareto/hooks";
+import { adminUsersKeys } from "@pareto/hooks";
 
 function makeWrapper() {
   const queryClient = new QueryClient({
@@ -187,8 +187,8 @@ describe("useAdminUsers", () => {
     const { result } = renderHook(() => useAdminUsers(ADMIN_PARAMS), { wrapper: Wrapper });
 
     await waitFor(() => result.current.isSuccess && result.current.data != null);
-    // adminKeys.users(filters) key starts with adminKeys.all (["admin"])
-    const cached = queryClient.getQueriesData({ queryKey: adminKeys.all });
+    // adminUsersKeys.list(filters) key starts with adminUsersKeys.all (["admin", "users"])
+    const cached = queryClient.getQueriesData({ queryKey: adminUsersKeys.all });
     expect(cached.length).toBeGreaterThan(0);
   });
 });

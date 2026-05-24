@@ -7,7 +7,7 @@ import { toAppError } from "@pareto/db/errors";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
 import type { PaginatedOffsetEnvelope } from "@pareto/types";
 
-import { adminKeys } from "./query-keys/admin";
+import { adminUsersKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
 import { useRealtimeChannel } from "./use-realtime-channel";
 
@@ -103,7 +103,7 @@ export function useAdminUsers(params?: AdminUsersParams) {
   useRealtimeChannel({
     channel: "admin-users-updates",
     event: "user_updated",
-    invalidateKey: adminKeys.users(),
+    invalidateKey: adminUsersKeys.all,
   });
 
   const filters = {
@@ -117,7 +117,7 @@ export function useAdminUsers(params?: AdminUsersParams) {
   };
 
   return useQuery({
-    queryKey: adminKeys.users(filters),
+    queryKey: adminUsersKeys.list(filters),
     queryFn: async (): Promise<AdminUsersResponse> => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("get_admin_users", {
