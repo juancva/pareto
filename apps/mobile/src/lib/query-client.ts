@@ -90,6 +90,29 @@ export function clearPersistedCache(): void {
 }
 
 /**
+ * Allowlist of query-key root segments that are safe to persist to AsyncStorage.
+ *
+ * Rationale: AsyncStorage is readable on rooted/jailbroken devices. Queries
+ * whose root key is NOT in this set may contain PII (emails, names, audit
+ * entries) that must not be stored at rest.
+ *
+ * Safe to persist (public/static-ish data, no user PII):
+ *   - app-settings: global feature flags and configuration
+ *   - legal: terms of service and privacy policy pages
+ *
+ * Excluded (contain PII or sensitive data):
+ *   - auth: session tokens managed by expo-secure-store
+ *   - profile: user email, name, avatar URL
+ *   - notifications: user-scoped notification preferences and history
+ *   - admin-users: full user list with emails (admin only)
+ *   - admin-audit-logs: action audit trail with user identifiers
+ *
+ * When adding new query key roots, default to excluded unless the data
+ * is confirmed free of PII and safe to persist indefinitely.
+ */
+const PERSISTABLE_QUERY_KEYS = new Set(["app-settings", "legal"]);
+
+/**
  * Wire cache persistence. Call once at app startup (after queryClient is
  * created but before the first query fires). Returns a cleanup function.
  *
@@ -102,13 +125,13 @@ export function setupQueryPersistence(buster?: string): () => void {
     persister: asyncStoragePersister,
     maxAge: MAX_CACHE_AGE_MS,
     buster: buster ?? "1.0.0",
-    // Exclude auth session queries from persistence: tokens are managed by
-    // expo-secure-store and must not be cached in the RQ persist store.
     dehydrateOptions: {
       shouldDehydrateQuery: (query) => {
-        const key = query.queryKey[0];
-        if (typeof key === "string" && key.startsWith("auth")) return false;
-        return query.state.status === "success";
+        if (query.state.status !== "success") return false;
+        const root = Array.isArray(query.queryKey)
+          ? query.queryKey[0]
+          : query.queryKey;
+        return typeof root === "string" && PERSISTABLE_QUERY_KEYS.has(root);
       },
     },
   });
