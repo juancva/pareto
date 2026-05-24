@@ -10,7 +10,7 @@
 
 | Total | Done | Pending | Canceled |
 |---|---|---|---|
-| 9 (originales) | 1 | 7 | 1 (06 admin-design-system-route REVERT) |
+| 9 (originales) | 2 | 6 | 1 (06 admin-design-system-route REVERT) |
 
 ## Tabla de handoffs
 
@@ -24,7 +24,7 @@
 | 06 | ~~admin-design-system-route~~ | REVERT | - | CANCELED | - | - | Audit: solucion sin problema |
 | 07 | [playwright-system-tests-ci](07-playwright-system-tests-ci.md) | MARGINAL | Wave 2 | pending | - | M | low |
 | 08 | [readme-redesign](08-readme-redesign.md) | MARGINAL | Wave 1 | pending | - | S | low |
-| 09 | [fork-light-profile](09-fork-light-profile.md) | CORRECT | Wave 1 | pending | - | M | medium (ADR required) |
+| 09 | [fork-light-profile](09-fork-light-profile.md) | CORRECT | done | DONE (PR pending) | feat/build-new-fork-light | M | medium (ADR required) |
 
 ## Waves de paralelizacion
 
@@ -35,9 +35,9 @@
 | 02 | worktree-db-isolation | `scripts/dev-start.sh`, ADR new |
 | 04 | log-sanitizer | `apps/web/lib/logging/sanitizer.ts` + test |
 | 08 | readme-redesign | `README.md`, `FORK-GUIDE.md` (nuevo) |
-| 09 | fork-light-profile | `scripts/create-project-light.sh`, `docs/fork-guide.md` |
+| ~~09~~ | ~~fork-light-profile~~ | ~~`scripts/create-project-light.sh`, `docs/fork-guide.md`~~ DONE 2026-05-23 |
 
-Como arrancar: 4 ventanas Claude Code en paralelo. Cada una abre uno de los handoffs, copia el prompt copy-paste, sigue las instrucciones (worktree desde dev, implement, PR). Zero conflicts entre los 4.
+Como arrancar: 3 ventanas Claude Code en paralelo (09 ya cerrado). Cada una abre uno de los handoffs, copia el prompt copy-paste, sigue las instrucciones (worktree desde dev, implement, PR). Zero conflicts entre los 3.
 
 ### Wave 2 (despues Wave 1 done, 2 paralelos)
 
