@@ -8,9 +8,9 @@
 
 ## Estado actual
 
-| Total | Done | In progress | Pending | Canceled |
-|---|---|---|---|---|
-| 9 (originales) | 2 | 1 (08 readme-redesign, PR pending) | 5 | 1 (06 admin-design-system-route REVERT) |
+| Total | Done | Pending | Canceled |
+|---|---|---|---|
+| 9 (originales) | 3 | 5 | 1 (06 admin-design-system-route REVERT) |
 
 ## Tabla de handoffs
 
@@ -19,11 +19,11 @@
 | 01 | [security-scanning-ci](01-security-scanning-ci.md) | CORRECT | done | DONE | [#52](https://github.com/juancva/pareto/pull/52) | M | low |
 | 02 | [worktree-db-isolation](02-worktree-db-isolation.md) | CORRECT | Wave 1 | pending | - | M | medium (ADR required) |
 | 03 | [ssr-smoke-test](03-ssr-smoke-test.md) | CORRECT | Wave 2 | pending | - | M | low |
-| 04 | [log-sanitizer](04-log-sanitizer.md) | CORRECT | Wave 1 | PR-open | [#54](https://github.com/juancva/pareto/pull/54) | S-M | low |
+| 04 | [log-sanitizer](04-log-sanitizer.md) | CORRECT | Wave 1 | DONE | [#54](https://github.com/juancva/pareto/pull/54) | S-M | low |
 | 05 | [semantic-html-base-styling](05-semantic-html-base-styling.md) | CORRECT | Wave 3 (single) | pending | - | M | high (afecta UI completa, requiere visual QA) |
 | 06 | ~~admin-design-system-route~~ | REVERT | - | CANCELED | - | - | Audit: solucion sin problema |
 | 07 | [playwright-system-tests-ci](07-playwright-system-tests-ci.md) | MARGINAL | Wave 2 | pending | - | M | low |
-| 08 | [readme-redesign](08-readme-redesign.md) | MARGINAL | Wave 1 | in-progress (feat/build-new-readme, PR pending) | - | S | low |
+| 08 | [readme-redesign](08-readme-redesign.md) | MARGINAL | Wave 1 | DONE | [#53](https://github.com/juancva/pareto/pull/53) | S | low |
 | 09 | [fork-light-profile](09-fork-light-profile.md) | CORRECT | Wave 1 | pending | - | M | medium (ADR required) |
 
 ## Waves de paralelizacion
