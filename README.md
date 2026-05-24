@@ -1,6 +1,11 @@
 # Pareto
 
-> **The AI-native full-stack template.** Next.js + Supabase + Expo, a curated coding ecosystem (200 standards, 93 ADRs, Claude Code rules + skills), and production-grade defaults. Batteries included, AI-fluent from day one.
+> **The AI-native full-stack template.** Next.js + Supabase + Expo, a curated coding ecosystem (200 standards, 100+ ADRs, Claude Code rules + skills), and production-grade defaults. Batteries included, AI-fluent from day one.
+
+<!-- TODO(fork): replace this placeholder with a screenshot of your app's landing page or admin portal. -->
+<!-- Suggested: 1280x720 PNG captured via `/visual-qa` or `/web-qa`. Renders inline in GitHub repo header. -->
+<!-- ![Pareto screenshot](docs/qa/screenshots/landing-desktop.png) -->
+
 
 **Quality bar: Staff-grade Pareto.** Staff Engineer floor (senior+ individual contributor ceiling in US tech) applied with Pareto discipline: 80% of cases with 20% of effort, but that 20% excellent. Never enterprise (no ceremony). Never junior (no slop). When you fork Pareto, you inherit that floor.
 
