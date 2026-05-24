@@ -44,17 +44,18 @@ $$;
 
 ```sql
 -- DEFINER: runs as the function owner (superuser-level)
--- pg_temp FIRST to prevent temp object hijacking
+-- search_path = '' eliminates ALL implicit schemas (no pg_temp, no public);
+-- body MUST schema-qualify every reference (public.tabla, pg_catalog.now(), auth.uid())
 CREATE OR REPLACE FUNCTION public.get_user_stats(p_user_id uuid)
 RETURNS TABLE(total_orders int, total_spent numeric)
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_temp, pg_catalog, public
+SET search_path = ''
 AS $$
 BEGIN
-  RETURN QUERY SELECT count(*)::int, sum(amount)
-  FROM orders WHERE user_id = p_user_id;
+  RETURN QUERY SELECT pg_catalog.count(*)::int, pg_catalog.sum(amount)
+  FROM public.orders WHERE user_id = p_user_id;
 END;
 $$;
 
@@ -68,7 +69,7 @@ GRANT EXECUTE ON FUNCTION public.get_user_stats(uuid) TO authenticated;
 | Type | `SET search_path` | Why |
 |------|-------------------|-----|
 | SECURITY INVOKER | `pg_catalog, public` | Deterministic resolution, no elevation |
-| SECURITY DEFINER | `pg_temp, pg_catalog, public` | `pg_temp` first blocks temp object hijacking |
+| SECURITY DEFINER | `''` (empty) | Forces full schema-qualification; eliminates `pg_temp` AND `public` shadowing surface entirely. ADR-0101. |
 
 ## RETURNS TABLE Narrowing
 
@@ -77,12 +78,13 @@ Prefer `RETURNS TABLE(...)` over `RETURNS SETOF tablename`. Narrowing the return
 ```sql
 -- BAD: exposes ALL columns, including future sensitive ones
 CREATE OR REPLACE FUNCTION public.get_app_settings()
-RETURNS SETOF app_settings
+RETURNS SETOF public.app_settings
 LANGUAGE plpgsql STABLE
-SET search_path = pg_temp, pg_catalog, public
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 BEGIN
-  RETURN QUERY SELECT * FROM app_settings;
+  RETURN QUERY SELECT * FROM public.app_settings;
 END;
 $$;
 
@@ -90,10 +92,11 @@ $$;
 CREATE OR REPLACE FUNCTION public.get_app_settings()
 RETURNS TABLE(key text, value jsonb, description text)
 LANGUAGE plpgsql STABLE
-SET search_path = pg_temp, pg_catalog, public
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 BEGIN
-  RETURN QUERY SELECT s.key, s.value, s.description FROM app_settings s;
+  RETURN QUERY SELECT s.key, s.value, s.description FROM public.app_settings s;
 END;
 $$;
 ```
@@ -143,7 +146,9 @@ This pattern is critical for SECURITY DEFINER functions that write to audit/log 
 
 - Every function MUST include `SET search_path` -- no exceptions
 - SECURITY DEFINER functions: always `REVOKE ALL ... FROM PUBLIC, anon, authenticated` + `GRANT EXECUTE` to specific roles. Never `REVOKE FROM authenticated` alone.
-- SECURITY DEFINER functions: always `pg_temp` first in `search_path`
+- SECURITY DEFINER functions: always `SET search_path = ''` (empty). Body MUST schema-qualify every ref (`public.tabla`, `pg_catalog.now()`, `auth.uid()`). ADR-0101.
+- SECURITY INVOKER functions: `SET search_path = pg_catalog, public` is acceptable (deterministic, no elevation).
 - Prefer SECURITY INVOKER unless the function needs to bypass RLS or access restricted schemas
 - When reviewing existing functions missing `search_path`, flag as `[improvement: critical]`
-- Cross-references: `supabase/rpc-first` (function design), `database/naming-data-model` (function naming), `supabase/audit-log-rpc` (logging function grants)
+- When reviewing a new SECURITY DEFINER function without `SET search_path = ''`, flag as `[improvement: critical]`
+- Cross-references: `supabase/rpc-first` (function design), `database/naming-data-model` (function naming), `supabase/audit-log-rpc` (logging function grants), ADR-0101 (search_path hardening migration)

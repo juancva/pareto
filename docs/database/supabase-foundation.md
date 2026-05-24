@@ -146,11 +146,13 @@ Affected FKs:
 
 ## 4. RPC Functions
 
-All functions use `SET search_path = pg_temp, pg_catalog, public` to prevent search_path injection. See `docs/architecture/technical-inventory/db-functions.md` for full signatures.
+All SECURITY DEFINER functions use `SET search_path = ''` (empty) to eliminate ALL implicit schemas; bodies schema-qualify every reference (`public.tabla`, `pg_catalog.now()`, `auth.uid()`). ADR-0101. See `docs/architecture/technical-inventory/db-functions.md` for full signatures.
 
-**Security:** ALL functions MUST have explicit `SET search_path`. See `agent-os/standards/database/function-security.md`.
+**Security:** ALL functions MUST have explicit `SET search_path`. SECURITY DEFINER functions: always `SET search_path = ''`. See `agent-os/standards/database/function-security.md`.
 
-**Migration `20260412204401` — search_path hardening (2026-04-12):** 10 SECURITY DEFINER functions were updated from `SET search_path = pg_temp, pg_catalog, public` to the stricter empty form `SET search_path = ''`. The stricter form eliminates the public schema from the search path entirely, preventing any search_path-based injection via objects planted in `public`. Functions hardened: `bulk_insert_notifications`, `delete_stale_push_tokens`, `get_my_notifications`, `get_push_tokens_for_users`, `get_unread_notification_count`, `mark_all_notifications_read`, `mark_notification_read`, `register_push_token`, `get_alert_email`, `get_legal_page`. All references to schema-qualified objects inside these functions were audited to use explicit schema prefixes (`public.`, `auth.`, `extensions.`) to remain functional with the empty search_path.
+**Migration `20260412204401` — search_path hardening (2026-04-12):** 10 SECURITY DEFINER functions were updated from `SET search_path = pg_temp, pg_catalog, public` to the stricter empty form `SET search_path = ''`. Functions hardened: `bulk_insert_notifications`, `delete_stale_push_tokens`, `get_my_notifications`, `get_push_tokens_for_users`, `get_unread_notification_count`, `mark_all_notifications_read`, `mark_notification_read`, `register_push_token`, `get_alert_email`, `get_legal_page`.
+
+**Migration `20260524011120` — universal DEFINER search_path hardening (2026-05-23, ADR-0101):** 44 remaining SECURITY DEFINER functions in `public` were upgraded from `SET search_path TO 'pg_temp', 'pg_catalog', 'public'` to `SET search_path = ''` via `ALTER FUNCTION` (one statement per function, body untouched). Pre-flight audit (`docs/qa/phase-1-definer-audit-2026-05-23.md`) confirmed all targeted bodies already schema-qualify refs. Post-migration: 50/50 public DEFINER functions report `proconfig = search_path=""`. Validated via E2E signup smoke (`auto_create_profile` trigger chain). This closes the `pg_temp` shadowing surface across the entire DEFINER inventory.
 
 ### Shipped (P0)
 
@@ -380,7 +382,7 @@ Supports keyset pagination in `get_admin_audit_logs`. Avoids full-table scans fo
 
 Lessons from production and from this implementation:
 
-**`search_path` on all functions** — always set `SET search_path = pg_temp, pg_catalog, public` on every function. Prevents search_path injection where a malicious user creates a shadowing schema.
+**`search_path` on all functions** — SECURITY DEFINER: always `SET search_path = ''` (empty) and schema-qualify every body reference (ADR-0101). SECURITY INVOKER: `SET search_path = pg_catalog, public` is acceptable. Never omit the directive: a missing `search_path` is exploitable via shadowing schema.
 
 **Silent RLS detection** — RLS silently returns 0 rows instead of an error when a policy blocks access. Test by running queries as a non-admin user and verifying the row count, not just the absence of errors.
 
