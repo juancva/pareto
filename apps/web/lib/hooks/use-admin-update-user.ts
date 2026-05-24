@@ -8,9 +8,6 @@ import { reportError } from "@/lib/observability";
 import { changeUserEmailAction } from "@/lib/admin/server-actions";
 import { adminActionErrorMessage } from "@/lib/admin/errors";
 
-// Re-export for dialog convenience — consumers only need one import path.
-export { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
-
 /* ------------------------------------------------------------------ */
 /*  useAdminUpdateProfile                                               */
 /* ------------------------------------------------------------------ */
