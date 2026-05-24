@@ -22,10 +22,16 @@ function QueryProvider({ children }: { children: React.ReactNode }) {
           // Global error handler: all query failures surface here once, regardless
           // of which hook triggered them. Avoids per-hook meta.errorHandler
           // boilerplate which was removed in React Query v5 (now a no-op).
+          //
+          // PII safety: pass queryKey as navigable array + the stable hash, NOT
+          // JSON.stringify. The observability scrubber walks objects to redact
+          // emails/UUIDs/JWTs by leaf-value shape; a stringified payload hides
+          // those leaves and bypasses the scrub.
           onError: (error, query) => {
             reportError(error, {
               context: "react-query",
-              queryKey: JSON.stringify(query.queryKey),
+              queryKey: query.queryKey,
+              queryHash: query.queryHash,
             });
           },
         }),
