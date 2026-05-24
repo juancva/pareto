@@ -480,6 +480,11 @@ files:
     priority: medium
     status: active
     tech: [domain]
+  - path: decisions/0106-client-safe-route-allowlists.md
+    context: "Load when adding route constants (PUBLIC_AUTH_ROUTES, PUBLIC_ROUTES, PUBLIC_FILES), importing route helpers in Client Components, or touching lib/supabase/proxy.ts. ADR-0106: route allowlists live in lib/auth/routes.ts (client-safe); proxy.ts re-exports for back-compat. Prevents server-only transitive import errors in production builds."
+    priority: high
+    status: active
+    tech: [nextjs]
   # ── Feature Registry ────────────────────────────────────────────────────────
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
