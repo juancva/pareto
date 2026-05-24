@@ -63,15 +63,17 @@ Chosen approach mutates the working-tree copy of `config.toml` in place and shie
 ## Consequences
 
 **Positive:**
-- Up to 10 parallel worktrees with zero port collisions and zero schema contention.
+- Design ceiling of 10 parallel slots with zero port collisions and zero schema contention. Practical cap on a 16-32 GB dev Mac is roughly 3-4 concurrent slots (each Supabase stack is Postgres + PostgREST + GoTrue + Studio + Realtime + Edge Runtime + Mailpit, easily 1.5-3 GB per slot per `memory/dev-environment-tuning.md`); the binding constraint is RAM, not slot exhaustion.
 - No new dependencies, no Supabase cloud account required.
 - Works with `claude --worktree` (native isolation) and with manual `git worktree add` flows.
 - The slot is observable from `pnpm supabase:status` (ports), `docker ps` (container names contain `-N`), and the dev-start.sh banner.
+- Race mitigation: first-run slot detection also scans sibling worktrees' `config.toml` markers, so two near-simultaneous `pnpm dev:start` invocations land on different slots without an external lock.
 
 **Negative:**
-- Each active slot is a separate Postgres + Studio + Mailpit + Edge Runtime stack. Five parallel worktrees roughly multiplies Docker RAM by 5; monitor and stop unused worktrees with `supabase stop --project-id pareto-N`.
+- Each active slot is a separate Postgres + Studio + Mailpit + Edge Runtime stack. Stop unused worktrees with `supabase stop --project-id pareto-N` to free RAM before reaching the practical 3-4 slot cap.
 - Slot DBs do NOT share state. Auth users created in slot 0 do not exist in slot 1. Worktrees that need real data must `pnpm supabase:reset` to reseed.
-- The `git update-index --skip-worktree` flag is sticky: switching worktree purposes (e.g. promoting a feature branch to dev) requires `--no-skip-worktree` before `git checkout`. The dev-start.sh banner makes the slot visible to reduce surprise.
+- **Upstream config drift (load-bearing):** `git update-index --skip-worktree` hides legitimate upstream changes to `supabase/config.toml`. If `dev` merges a security tightening (e.g., `enable_signup = false`, OTP changes, JWT expiry, new storage bucket), the worktree silently keeps the stale local version. Mitigation requires manual hygiene: when a known config change lands on `dev`, run the undo sequence in the worktree, pull, then let dev-start.sh re-apply the offset. The dev-start.sh banner prints the exact undo command on every run to keep this visible.
+- The `--skip-worktree` flag itself is sticky: certain operations (`git stash`, `git reset --hard`, some `git checkout` flows) can re-materialize the tracked content. Treat the worktree as a single-purpose checkout; do not reuse it for unrelated work.
 
 **Out of scope (future work, not in this ADR):**
 - Cross-slot data seeding (a script that snapshots slot 0 and restores into slot N).
