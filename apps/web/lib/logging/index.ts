@@ -7,12 +7,23 @@ import "server-only";
 
 import { createServiceClient } from "@/lib/supabase/service";
 import { reportError } from "@/lib/observability";
+import { sanitize } from "@/lib/logging/sanitizer";
 import type {
   AuditEventPayload,
   AnalyticsEventPayload,
   IntegrationLogPayload,
   LogLevel,
 } from "@pareto/types";
+
+function sanitizeContext(context?: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!context) return context;
+  return sanitize(context) as Record<string, unknown>;
+}
+
+function sanitizeJson(value: unknown): unknown {
+  if (value === null || value === undefined) return value;
+  return sanitize(value);
+}
 
 async function callRpc(fnName: string, params: Record<string, unknown>): Promise<void> {
   try {
@@ -38,7 +49,7 @@ function logSystem(
     p_level: level,
     p_source: source,
     p_message: message,
-    p_context: context ?? {},
+    p_context: sanitizeContext(context) ?? {},
   });
 }
 
@@ -81,8 +92,8 @@ export function logAudit(payload: AuditEventPayload): Promise<void> {
     p_action: payload.action,
     p_entity_type: payload.entityType ?? null,
     p_entity_id: payload.entityId ?? null,
-    p_before_data: payload.beforeData ?? null,
-    p_after_data: payload.afterData ?? null,
+    p_before_data: sanitizeJson(payload.beforeData) ?? null,
+    p_after_data: sanitizeJson(payload.afterData) ?? null,
     p_ip_address: payload.ipAddress ?? null,
   });
 }
@@ -92,7 +103,7 @@ export function logAnalytics(payload: AnalyticsEventPayload): Promise<void> {
   return callRpc("log_analytics_event", {
     p_user_id: payload.userId ?? null,
     p_event_name: payload.eventName,
-    p_properties: payload.properties ?? null,
+    p_properties: sanitizeJson(payload.properties) ?? null,
     p_session_id: payload.sessionId ?? null,
   });
 }
@@ -103,8 +114,8 @@ export function logIntegration(payload: IntegrationLogPayload): Promise<void> {
     p_service: payload.service,
     p_direction: payload.direction,
     p_status_code: payload.statusCode ?? null,
-    p_request_summary: payload.requestSummary ?? null,
-    p_response_summary: payload.responseSummary ?? null,
+    p_request_summary: sanitizeJson(payload.requestSummary) ?? null,
+    p_response_summary: sanitizeJson(payload.responseSummary) ?? null,
     p_duration_ms: payload.durationMs ?? null,
   });
 }
