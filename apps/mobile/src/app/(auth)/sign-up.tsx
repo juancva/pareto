@@ -8,7 +8,7 @@
 import { createClient } from "@pareto/db";
 import { signUpSchema, type SignUpInput } from "@pareto/validators";
 import { Link, useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -30,6 +30,17 @@ export default function SignUpScreen() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
+
+  // Prevent setState-after-unmount when the user navigates away while the
+  // async sign-up request is still in-flight (e.g. back button during network
+  // call). Without this guard React Native logs a "Can't perform a React state
+  // update on an unmounted component" warning that may cause subtle bugs.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const handleSubmit = async () => {
     setFormError(null);
@@ -54,6 +65,7 @@ export default function SignUpScreen() {
         password: parsed.data.password,
       });
       if (error) {
+        if (!mountedRef.current) return;
         setFormError(handleAuthError(error));
         reportError(error, { scope: "sign-up" });
         return;
@@ -64,6 +76,7 @@ export default function SignUpScreen() {
         // Supabase returns success (no AuthError) when an email is re-registered.
         // Reuse the canonical sanitized copy keyed by user_already_exists so
         // future copy/locale changes flow from a single source of truth.
+        if (!mountedRef.current) return;
         setFormError(AUTH_ERROR_MESSAGES.user_already_exists);
         return;
       }
@@ -76,10 +89,11 @@ export default function SignUpScreen() {
         router.replace("/(auth)/sign-up-success");
       }
     } catch (err) {
+      if (!mountedRef.current) return;
       setFormError("Something went wrong. Please try again.");
       reportError(err, { scope: "sign-up" });
     } finally {
-      setIsPending(false);
+      if (mountedRef.current) setIsPending(false);
     }
   };
 
