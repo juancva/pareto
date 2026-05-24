@@ -128,13 +128,14 @@ Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. 
 - **Observability (opt-in):** PostHog via `lib/observability/` only. Functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`. OFF localhost; `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022.
 - **MCPs:** shadcn (`.mcp.json`) for component search. PostHog + Sentry: delegate to `debugger`/`error-fixer`.
 - **Worktrees:** `.worktreeinclude` copies `.env.local` into native Claude Code worktrees. Safety: `global/worktree-safety`.
+- **llms.txt:** expose `/public/llms.txt` for AI crawler discovery (Claude, GPT, Perplexity). Standard: `agent-os/standards/frontend/ai-seo-aeo-basics.md`.
 
 ## Security Rules (CRITICAL, inviolable)
 
 - **RLS INSERT/UPDATE parity:** business logic on INSERT policy MUST also be on UPDATE. Missing = privilege escalation.
 - **Least privilege:** RLS restrictive by default; expand only with explicit justification.
 - **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `lib/supabase/proxy.ts`. Everything else needs auth.
-- **Never trust frontend:** business logic in Edge Functions or RPC, never client-side.
+- **Never trust frontend:** business logic in Edge Functions or RPC, never client-side. [Known footgun pattern: docs in `MEMORY.md > footgun-pedagogy`]
 - **Never commit secrets:** `.env` gitignored; never hardcode keys.
 - **Redirect validation:** use `validateRedirectUrl()` from `lib/auth/redirect.ts`. Canonical param: `return-url`. Standard: `global/redirect-security`. ADRs 0041, 0043.
 
@@ -144,7 +145,7 @@ DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) op
 
 ## Standards & Documentation
 
-- **agent-os standards** (`agent-os/standards/index.yml`): 194 conventions. Full discovery via index; load-bearing ones tabulated below.
+- **agent-os standards** (`agent-os/standards/index.yml`): 187 conventions. Full discovery via index; load-bearing ones tabulated below.
 - **DAC docs** (`docs/index.yml`): technical inventory (DRY guard), domain rules, features, SOPs. Check master map first.
 - **Technical inventory** (`docs/architecture/technical-inventory/`): check before creating components/hooks/functions.
 
@@ -196,7 +197,7 @@ Full pipeline and decision tree in global CLAUDE.md. Docs: `~/.claude/docs/plann
 
 ## PM Tool
 
-Linear, project Pareto Boilerplate, workspace PKO (issues `PKO-`). URL: https://linear.app/pko/project/pareto-boilerplate-c6b533dd3cc7. MCP: `linear-personal` ALWAYS, never `linear-iquilez`. Sync: `/sync-project-status`. Tracking: `agent-os/specs/pareto-master/plan-status.yml`.
+Forks: replace this line with your PM tool (Linear, ClickUp, Jira, GitHub Issues). Reference pattern: a short ticket prefix (e.g., `FOO-NNN`) + workspace URL + the MCP/CLI integration name. Sync skill: `/sync-project-status`. Local tracking SSoT: `agent-os/specs/<spec-name>/plan-status.yml`.
 
 ## Commit Convention
 

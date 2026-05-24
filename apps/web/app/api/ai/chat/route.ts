@@ -12,7 +12,7 @@
 //   - You need raw body access: Route Handlers buffer the body by default
 
 import { createClient } from "@/lib/supabase/server";
-import { logError } from "@/lib/logging";
+import { logError, logIntegration } from "@/lib/logging";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { streamText } from "ai";
@@ -168,10 +168,41 @@ export async function POST(req: Request) {
       headers: { "Content-Type": "application/json" },
     });
   }
+  // S3-EC03 / S3-C02 / S3-P01: abortSignal stops OpenRouter generation when the
+  // client disconnects (closed tab, navigation). Without it, billed tokens
+  // continue accruing until the model finishes naturally and the server
+  // generator stays open holding CPU budget.
+  // S3-C03: onFinish writes usage to integration_logs (the `integration_logs`
+  // table is the SSoT for third-party API calls; ADR-0022). Forks inherit
+  // per-user AI spend visibility from day one.
+  const startedAt = Date.now();
   const result = streamText({
     model,
     system: "You are a helpful assistant.",
     messages,
+    abortSignal: req.signal,
+    onFinish: ({ usage, finishReason }) => {
+      // IntegrationLogPayload requires string fields. JSON-stringify so audit
+      // table preserves all keys searchable via jsonb path queries
+      // (`responseSummary->>'total_tokens'`). Hotfix for slice-3 regression.
+      logIntegration({
+        service: "openrouter",
+        direction: "outbound",
+        statusCode: finishReason === "error" ? 500 : 200,
+        requestSummary: JSON.stringify({
+          model: MODEL_ID,
+          user_id: userId,
+          message_count: messages.length,
+        }),
+        responseSummary: JSON.stringify({
+          finish_reason: finishReason,
+          input_tokens: usage?.inputTokens ?? null,
+          output_tokens: usage?.outputTokens ?? null,
+          total_tokens: usage?.totalTokens ?? null,
+        }),
+        durationMs: Date.now() - startedAt,
+      }).catch(() => {});
+    },
   });
 
   // 9. Return the stream (AI SDK v6)

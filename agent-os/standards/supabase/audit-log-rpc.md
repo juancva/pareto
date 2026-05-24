@@ -35,9 +35,11 @@ CREATE POLICY X_select_admin ON public.X
 - SELECT always admin-only — users must never read raw logs from the client
 - Do not grant `authenticated` EXECUTE on log RPCs even temporarily — use `service_role` path for all server-side writes
 - Always `REVOKE ALL FROM PUBLIC, anon, authenticated` (not just `REVOKE FROM authenticated`). Named roles inherit PUBLIC grants; the shorter form silently leaves the vector open.
+- After ANY migration squash, the REVOKE above MUST be re-asserted in a post-squash hardening migration. `supabase db dump` (pg_dump) re-emits its default `GRANT ALL ... TO anon, authenticated, service_role` on every public function, silently undoing the REVOKE. See `supabase/post-squash-hardening` for the protocol (pre-squash inventory + hardening migration + verification probes). This regression class is the 2026-05-22 ADR-0096 root cause.
 
 ## Cross-references
 
 - `supabase/service-role-client` — how to instantiate the service-role client safely
 - `supabase/rls-pragmatic` — RLS policy design and FORCE ROW LEVEL SECURITY usage
+- `supabase/post-squash-hardening` — mandatory hardening migration after pg_dump-based squash (re-applies REVOKEs + cross-schema policies)
 - `database/audit-fields` — audit field conventions for log tables

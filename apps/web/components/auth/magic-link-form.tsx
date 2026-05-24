@@ -108,6 +108,10 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
   if (sentToEmail) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
+        {/* S1-S05: announce state transition to screen readers */}
+        <div role="status" aria-live="polite" className="sr-only">
+          Magic link sent. Check your inbox.
+        </div>
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold">Check your inbox</h1>
           <p className="text-muted-foreground text-sm">
@@ -146,7 +150,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
           <button
             type="button"
             onClick={onSwitchToPassword}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm text-center text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm px-2 text-center text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
           >
             Use password instead
           </button>
@@ -192,7 +196,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
             <button
               type="button"
               onClick={onSwitchToPassword}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm px-2 underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
             >
               Use password instead
             </button>

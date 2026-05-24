@@ -9,6 +9,211 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Fixed: Parallel route conflict on /legal (BUG-005, 2026-05-23)
+
+Both `apps/web/app/legal/page.tsx` AND `apps/web/app/(marketing)/legal/page.tsx` resolved to `/legal`, causing Next.js to return 500 for every route in dev (router could not build tree). Surfaced by SSR smoke test (PR #58). Decision: Option A from BUG-005 description. Kept the canonical `app/legal/[slug]/page.tsx` (has `generateStaticParams` + `LastUpdatedCaption` + `alternates.canonical` + dynamic slug allowlist); deleted the slice-6 `(marketing)/legal/` tree (privacy + terms + layout + index). Trade-off: lost per-page JSON-LD structured data from slice-6; gained better SEO baseline + working dev server. JSON-LD port deferred (requires a sanitized inline-script component to satisfy the security hook on inline HTML injection).
+
+### Security + Quality hardening pass 2 (2026-05-23, review-loop Phase 2)
+
+Review-loop pass 2 findings applied across security, storage, accessibility, React Query, and mobile. 11 fixes in pass 1 (commit `52623edf`) + 2 regressions fixed in pass 2 (commit `56c122dc`) + cron hardening (commit `3f6cb827`).
+
+**DB / Security:**
+- FORCE RLS on `legal_pages` + `user_activity` tables (migration `20260524032123`). Both tables were missing explicit FORCE ROW LEVEL SECURITY, meaning the table owner could bypass policies.
+- `cleanup_orphan_user_files()` pg_cron janitor shipped: soft-deletes `user_files` rows where `is_confirmed=false AND created_at < now() - 24h`. Scheduled daily 03:00 UTC. Direction A only (DB only; never touches `storage.objects`). Execution logged to `system_logs`. Idempotent reschedule pattern (unschedule-before-reschedule). Migrations `20260524032255` + `20260524035450`. **DEBT-015 resolved.**
+- `update_user_app_role` and `update_member_role` now call `log_audit_event()` directly with `action`, `before_data`, and `after_data` for role changes. Narrow bypass via `app.bypass_columns` (single column) instead of full `app.bypass_trigger` GUC. Migrations `20260524032436` + `20260524034939`.
+- `confirm_user_file` T3-5 KNOWN GAP documented: function does not verify that `p_entity_id` belongs to an entity owned by the caller. COMMENT added in migration `20260524033149`. Deferred until entity-ownership API exists.
+
+**Storage:**
+- `withUploadTimeout` now uses `AbortController.abort()` to actually cancel the pending upload on timeout (previously only rejected the promise wrapper but left the upload running). Storage constants centralized; `uploadTimeoutMs` capped.
+- `email.safeUrl()` now returns the normalized `href` from `URL()` instead of the raw input string. Prevents XSS via crafted values that pass the URL parse but retain unsafe characters.
+
+**React Query:**
+- Global `QueryCache.onError` replaces the dead per-query `meta.errorHandler` pattern. `onError` on QueryObserver options was removed in TanStack Query v5; existing calls were silently no-ops.
+- QueryKey factories scrubbed of PII: `email` removed from admin query keys where it appeared as a filter parameter (keys are serialized to devtools + persisted cache).
+
+**Accessibility (5 WCAG 2.2 AA fixes):**
+- Touch target size raised to `min-h-11` on 2 action buttons.
+- `role="alert"` added to form error live regions that were missing it.
+- Focus ring visibility restored on 1 interactive element where `outline-none` was incorrectly applied.
+- `aria-describedby` linked correctly on 1 input where the description ID was mismatched.
+- Icon-only button: visible `<span class="sr-only">` label added.
+
+**Mobile:**
+- `sign-up` screen: `mountedRef` guard prevents `setState`-after-unmount in the async post-signup consent recording flow.
+
+### Docs polish — PKO leaks scrubbed (2026-05-23, Phase 3)
+
+- `README.md`: screenshot `<img>` placeholder replaces a PKO-specific project URL that would be confusing to forks.
+- `README.md`: ADR count bumped to 94 (through ADR-0102).
+- Minor copy tightening for fork-readiness.
+
+### Added: Security hardening for all DEFINER functions (2026-05-23, ADR-0101)
+
+Closes residual `pg_temp` shadowing surface on 44 SECURITY DEFINER functions in `public`. Migration `20260524011120_harden_definer_searchpath_empty.sql` upgrades from `SET search_path TO 'pg_temp', 'pg_catalog', 'public'` to `SET search_path = ''` via `ALTER FUNCTION` (one statement per function, bodies untouched). Pre-flight audit (`docs/qa/phase-1-definer-audit-2026-05-23.md`) verified all targeted bodies already schema-qualify refs. Post-migration: 50/50 public DEFINER functions report `proconfig = search_path=""`. Validated via E2E signup smoke (`auto_create_profile` trigger chain). Standards updated: `database/function-security.md`, `docs/database/supabase-foundation.md`, `docs/architecture/technical-inventory/db-functions.md`.
+
+### Added: Semantic HTML base styles (2026-05-23, PR #60)
+
+Closes DS-01 / handoff #05 from build-new reverse engineering. `apps/web/app/globals.css` now ships `@layer base` rules for `h1-h6`, `label`, `blockquote`, plus `:not([class])`-scoped rules for `a`, `ul`, `ol`. Content-heavy pages (legal, MDX, marketing) no longer require utility classes on every heading or list.
+
+- `<p>` is INTENTIONALLY omitted to avoid regressing `<p>{text}</p>` inside Radix `TooltipContent` (3 sites: admin/users columns x2 + minimal-tiptap toolbar). Long-form copy should opt in via `@tailwindcss/typography` `prose` or an explicit className. Trigger to flip the rule is documented in the standard.
+- Auth form headings (sign-up, magic-link, etc.) keep their visible size via the utility cascade (`text-2xl` beats base `text-4xl` per-property); they pick up `tracking-tight` (-0.025em, imperceptible) and `text-foreground`. No visible regression.
+- Standard `frontend/semantic-html-base-styling` updated: clarified when `:not([class])` is actually needed (behavior-changing defaults only; cascade handles per-property overrides otherwise) and documented the `<p>` exception.
+
+### Added: Per-worktree Supabase isolation (2026-05-23, PR #57)
+
+Closed CP-01 / handoff #02 from build-new reverse engineering. Worktrees can now run Supabase Local in parallel without port collisions or schema contention.
+
+- **`scripts/dev-start.sh`:** detects a numeric slot (0-9) per worktree, rewrites every port in `supabase/config.toml` with offset `SLOT * 10`, suffixes `project_id` with `-N`, then `git update-index --skip-worktree` so the mutation never lands in a commit. Detection precedence: explicit `SUPABASE_WORKTREE_SLOT` env > existing config marker > path-based candidate (`trees/phase-N`, trailing digit, basename hash) > docker-aware first-free slot walk including sibling-worktree marker scan (TOCTOU race mitigation). Atomic temp-file rewrite + trap for SIGINT safety. Post-rewrite assertion catches any port line that lands outside the expected decade (future Supabase CLI additions).
+- **`.env.worktree.template`:** documented override file (ships in git via `!.env.worktree.template` exception in `.gitignore`).
+- **ADR-0102:** `docs/decisions/0102-per-worktree-supabase-isolation.md` records the four alternatives weighed (`--project-id` only, `--workdir`, cloud preview branches, untracked overlay), the chosen mechanism, the upstream config drift caveat, and the realistic 3-4 slot RAM ceiling on 16-32 GB dev Macs.
+- **Standard `supabase/worktree-db-isolation` rewritten** to match shipped mechanism. Previous content prescribed the rejected `--project-id`-only alternative and would have misled forks.
+- **Smoke-validated** with three coexisting Supabase instances (slot 0 + foreign project on slot 1 + this worktree on slot 2). Slot 4 dry-run hit all expected ports (54360-54369 + inspector 8123) and passed the post-rewrite assertion.
+- **Review:** `/full-review-loop --max 2` ran 4 reviewers (code, security, architecture, edge-cases); 4 critical + 10 should-fix from pass 1 resolved, 2 should-fix + 2 nice-to-have from pass 2 regression check resolved.
+
+### Added: PII/secret sanitizer for DB logs (2026-05-23, PR #54)
+
+Closes CP-03 + SE-02 from build-new reverse engineering. Every log call that passes JSON-typed payloads now runs them through a recursive sanitizer before the data reaches any of the four DB log tables (`system_logs`, `audit_logs`, `analytics_events`, `integration_logs`).
+
+- **`apps/web/lib/logging/sanitizer.ts`:** new module (~180 LOC). `sanitize(obj)` recursively walks any JSON-compatible value and redacts values whose keys match a canonical sensitive-key list (case-insensitive substring): `passw`, `token`, `secret`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`, `authorization`, `bearer`, `cookie`, `credit_card`, `card_number`, `phone`, `address`, `dob`, `national_id`, `iban`, `passcode`, `mfa_code`. `REDACTED` constant is the canonical replacement string. `scrubMessage(str)` applies regex patterns to redact PII that may appear inline in log message strings (JWTs, bearer tokens, API keys with common prefixes).
+- **`apps/web/lib/logging/index.ts` (wired):** `sanitize()` applied to all JSON-typed payload fields (`context`, `before`, `after`, `properties`, `request_summary`, `response_summary`); `scrubMessage()` applied to the `p_message` string argument in all 7 log functions.
+- **Email handling:** partial mask `jua***@example.com` by default (preserves 3 chars of local part + domain for support triage). `LOG_STRICT_PII=true` env var forces full `[REDACTED]` for compliance-heavy contexts.
+- **`apps/web/tests/unit/logging/sanitizer.test.ts`:** 33 tests covering recursive redaction, partial email mask, idempotency on safe objects, nested arrays, and `LOG_STRICT_PII` toggle.
+- **`agent-os/standards/global/logging-parameter-sanitizer.md` (updated):** canonical sensitive-key list expanded; behavior section documents partial email mask + `LOG_STRICT_PII`; idempotency allowlist documented.
+- **ADR-0022 addendum:** decision to partial-mask email (vs full redact) recorded in `docs/decisions/0022-posthog-optional-db-logging-default.md`.
+- **`.claude/rules/log-sanitization.md`:** edit-time rule flags unsanitized sensitive fields at logging call sites.
+
+### Added: CI security scanning baseline (2026-05-23, PR #52)
+
+Closed SE-01 from build-new reverse engineering. The Pareto template now ships the full forkable security baseline. Every fork inherits these from commit zero.
+
+- **`.github/workflows/security.yml`:** two parallel jobs. `codeql` runs static analysis on JS/TS source (security-extended queries, 499 TS + 26 JS + 6 Actions files scanned). `audit` runs `pnpm audit --prod --audit-level=high` and gates merges on high or critical CVEs in production dependencies.
+- **Triggers:** pull_request + push to `dev`/`main`, daily 06:00 UTC schedule (catches CVEs without commits), workflow_dispatch for manual reruns. Uses `pull_request` (NOT `pull_request_target`) to keep secrets safe from fork PRs.
+- **`.github/dependabot.yml`:** weekly auto-PRs for npm + github-actions ecosystems. Capped at 5 npm + 3 actions PRs, grouped minor + patch to reduce avalanche, target branch `dev` to match git topology.
+- **`.github/SECURITY.md`:** private vulnerability disclosure policy. 72h ack, 7d assessment, 30d/90d fix SLA. Highlights template-level patterns (RLS, auth, webhook signatures, payment idempotency).
+- **Standard `global/ci-security-scanning` expanded:** now requires all three companion files (workflow + dependabot + SECURITY.md). Added pnpm / yarn / bun variants. Documented why `pull_request_target` is unsafe and indexed in `agent-os/standards/index.yml` so sub-agents pick it up via `standards-for-agent`.
+- **Note on CodeQL while repo is private:** CodeQL upload requires GitHub Advanced Security on private repos. The workflow uses `continue-on-error` on the analyze step until the repo flips to public; the audit job is the real merge gate today.
+
+### Build-new reverse engineering (2026-05-23)
+
+Codification sprint triggered by reverse-engineering how Pareto would be rebuilt from scratch. Added 7 new agent-os standards, 2 project-level rules, and 9 handoff prompts for capabilities that need follow-up implementation work. One of the standards (`ci-security-scanning`) has since shipped fully (see "Added" entry above).
+
+- **7 new standards:** `global/ci-security-scanning` (CodeQL + pnpm audit + Dependabot + SECURITY.md; SHIPPED 2026-05-23 via PR #52), `global/logging-parameter-sanitizer` (PII field allowlist for structured logs), `frontend/mandatory-page-metadata` (SSR `<title>` + `description` + OG contract), `frontend/semantic-html-base-styling` (base element styles via `@layer components`), `frontend/admin-design-system-route` (`/admin/design-system` visual QA route pattern), `frontend/tailwind-layer-components` (layer discipline), `supabase/worktree-db-isolation` (per-worktree Supabase instance for parallel agent work)
+- **2 standards updated:** `global/testing-strategy` (added SSR smoke tier for metadata drift detection), `supabase/rate-limiting-tiers` (added auth endpoint rate limit requirements)
+- **2 new project rules:** `.claude/rules/mandatory-page-metadata` (enforces metadata on new routes), `.claude/rules/log-sanitization` (blocks PII field names at call sites)
+- **9 handoff prompts** (`docs/research/2026-05-23-handoffs/`): security CI scanning (now SHIPPED, marked at top of file), worktree DB isolation, SSR smoke test, log sanitizer, semantic HTML, admin design system route, Playwright system tests, README redesign, fork light profile
+- **Research doc:** `docs/research/2026-05-23-build-new-reverse-engineering.md` (full gap analysis)
+
+### Mobile hardening (slice 7 review 2026-05-22)
+
+Findings from async 3-reviewer slice 7 (mobile · security · edge-cases). 0 critical + 3 should-fix applied. Slice 7 already at staff-grade; remaining ~11 should-fix items deferred to slice 8 (FlatList perf, badge contrast token, retry semantics polish).
+
+- **S7-EC01:** `usePushRegistration` now gates on `session?.access_token` not just `userId`. iOS cold-start with FaceID-locked keychain rehydrates userId from RQ persist BEFORE the JWT is restored from SecureStore; the RPC would hit RLS unauth and burn retry budget silently. Effect dep array includes `accessToken` to re-run after keychain unlock.
+- **S7-EC08:** new `clearPersistedCache()` helper in `lib/query-client.ts`; `auth-context` calls it on `SIGNED_OUT`. Clears React Query in-memory cache + AsyncStorage persisted cache. Prevents User A's profile/admin data flashing while User B's network response is in flight on a shared device. The `auth`-prefix exclusion in persistQueryClient only covered auth queries.
+- **S7-SEC01:** migration `20260523021455_slice7_push_token_revoke_anon.sql` REVOKEs EXECUTE on `register_push_token` from anon (function is auth-gated internally but squashed baseline granted to anon). Least privilege: authenticated + service_role only.
+
+### Web UI hardening (slice 5 review 2026-05-22)
+
+Findings from async 3-reviewer slice 5 (frontend · code · design). 0 critical + 4 should-fix applied.
+
+- **S5-S01:** `AUDIT_ACTION_OPTIONS` filter dropdown now includes all 25 `AUDIT_ACTIONS` keys (auth events, admin-on-admin, user lifecycle, setting). Previously omitted the entire auth subset and admin-on-admin actions, leaving admins unable to filter to the highest-value forensic categories.
+- **S5-S03:** `apps/web/app/(app)/admin/users/columns.tsx` now imports `formatRelativeTime` from `@pareto/utils` instead of duplicating the 13-line function locally. Sister callsite (notification-list) already used the canonical version.
+- **S5-S04:** `reset-password-dialog` now calls `reportError()` on unexpected `res.error` branches (not just inside the catch block). Sister catch path already had it; if-branch was silently swallowing observability signal.
+- **S5-SF01:** 2 callsites (`change-password-dialog`, `appearance-settings`) now import toast from `@/components/ui/sonner` wrapper (300ms dedup) instead of direct `"sonner"`.
+
+### Marketing + SEO hardening (slice 6 review 2026-05-22)
+
+Findings from async 3-reviewer slice 6 (design · frontend+SEO · performance). 3 critical + 3 should-fix applied.
+
+- **S6-D01 / S6-F02 / PERF-S6-001 (critical):** 4 hero logo `<Image>` in `hero10.tsx` now have `priority` + `sizes` props. LCP improvement on marketing landing (without priority, Next.js defers preload). `sizes` hint prevents 100vw default for fixed-width SVG logos.
+- **S6-F01 (critical):** `robots.ts` now disallows `/admin/`, `/portal/`, `/api/`. Closes SEO + cost-burn surface where bot traffic was hitting auth-gated 401 routes.
+- **S6-D02 (should-fix):** `CtaSection` on landing now has 2 conversion buttons (View on GitHub, Read the docs). Previously the closing card had heading + description but no action.
+- **S6-F03 (should-fix):** `sitemap.ts` now includes `/legal/terms` + `/legal/privacy` and demotes auth utilities to priority 0.2.
+- **S6-F05 (should-fix):** new `/legal/page.tsx` redirects to `/legal/terms`. Previously `/legal` rendered empty `<main>`.
+- **S6-D05 / S6-F04 (should-fix):** removed dead "Explore all features" Button in `feature190.tsx` (no href = WCAG 2.1.1 violation). Fork guidance comment replaces it.
+
+### Packages hardening (slice 4 review 2026-05-22)
+
+Findings from async 4-reviewer slice 4 (architecture · code · security · edge-cases). 2 critical + 3 should-fix applied; 1 critical deferred (option b documented).
+
+- **S4-C01 + S4-EC01:** 3 realtime hooks (`useRealtimeChannel`, `useRealtimeProfile`, `useNotifications`) now handle `SIGNED_IN` in addition to `TOKEN_REFRESHED` + `SIGNED_OUT`. supabase-js fires `SIGNED_IN` (not `TOKEN_REFRESHED`) on initial sign-in; cross-tab SIGNED_OUT -> SIGNED_IN would leave channels torn down until page reload. `useNotifications` also gains the `signedOut` flag pattern (slice-3 S3-C04) closing the SIGNED_OUT-during-setup race.
+- **S4-S01:** `useAdminUsers` and `useAdminAuditLogs` lowered `staleTime` from `CACHE_TIERS.REALTIME` (0ms) to `CACHE_TIERS.FRESH` (30s). Realtime broadcast remains the freshness driver; staleTime is the failsafe window for channel reconnects. Closes double-invalidation surface.
+- **S4-S03:** `confirmPassword` and `currentPassword` Zod schemas now have `.max(72)` (matching `passwordSchema` slice-1 S1-S13 bcrypt cap). Closes asymmetric DoS surface: Zod parses full string before reaching cross-field `.refine()`.
+- **ARCH-S4-C01 (option b documented):** `packages/storage/src/file.ts` marked web-only in module header. Web File API dependency (`file.slice + arrayBuffer` for magic-byte validation) has no `.native.ts` sibling yet. Today no mobile caller; future mobile feature must create `file.native.ts` mirroring `avatar.native.ts`. Option (a) creating native adapter now: deferred to slice 8 (no current mobile caller).
+
+### Security (Edge + Realtime hardening 2026-05-22, slice 3 review)
+
+Findings from async 5-reviewer slice 3 (security · code · performance · edge-cases · architecture). Four critical fixes + 1 DEBT entry.
+
+- **S3-EC03 / S3-C02 / S3-P01:** `apps/web/app/api/ai/chat/route.ts` now passes `abortSignal: req.signal` to `streamText`. When the client closes the tab or navigates away, the OpenRouter generation stops, billed tokens stop accruing, and the server generator releases its CPU budget. Flagged concurrently by edge-cases, code-reviewer, and performance-reviewer.
+- **S3-C03:** AI chat route now writes per-request token usage to `integration_logs` via `logIntegration({ service: "openrouter", ... })` on `onFinish`. Forks inherit per-user AI spend visibility (input_tokens, output_tokens, total_tokens, finish_reason, duration_ms) without needing additional plumbing.
+- **S3-EC01:** Storage Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`) now enforce a 32 KB UTF-8 byte cap on the request body BEFORE `req.json()`. Closes a defense-in-depth gap where an authenticated caller with 20 req/min/op budget could OOM the Deno isolate with a 100 MB JSON payload. New helper `supabase/functions/_shared/body-cap.ts` exports `readWithBodyCap()` (DRY at 3+ callsites per dev-principles).
+- **S3-C04:** `packages/hooks/src/use-realtime-profile.ts` post-subscribe guard now checks `signedOut` in addition to `cancelled`. If `SIGNED_OUT` fires between the pre-subscribe check and `.subscribe()` resolution, the channel for the just-ended session is removed instead of leaking until unmount.
+
+### Tech debt logged
+
+- **DEBT-015:** Storage janitor cron missing. 5 comments in storage EFs reference a janitor that does not exist. Supporting partial index `idx_user_files_unconfirmed` exists; no `pg_cron` job is wired. Forks targeting compliance must implement the cron (~1-2h work); template-default option is to drop the cleanup comments. Tracked in App Health.
+
+### Security (DB hardening 2026-05-22, slice 2 review)
+
+Findings from async 5-reviewer slice 2 (security · db · code · architecture · edge-cases). Six critical findings consolidated in `supabase/migrations/20260522230314_slice2_db_hardening.sql`.
+
+- **SEC-S2-001:** `profiles` table now has length CHECK constraints on `first_name` (<=100), `last_name` (<=100), `avatar_url` (<=2048), `timezone` (<=100). Closes "never trust frontend" gap: `update_my_profile` RPC validated 2-100 chars but was bypassable via direct `supabase.from('profiles').update({...})` from the browser (own-row RLS passes, `protect_profile_fields` trigger does not touch these columns). Table-level CHECK is the contract; the RPC is a soft guard above it.
+- **SEC-S2-002:** `create_user_file` now requires `p_storage_path` to start with the caller's UID prefix (`auth.uid()::text || '/'`). Defense-in-depth: storage policies already enforce binary-layer ownership at `{uid}/<path>`; this matches the contract at the metadata layer. Without it, a caller could register a `user_files` row pointing at another user's storage path; any downstream RPC deriving a download URL from `user_files.storage_path` without re-checking would leak.
+- **S2-DB-C01:** `get_admin_audit_logs` now wraps text predicates with `public.immutable_unaccent()` matching the 3 functional GIN indexes on `profiles.{first_name,last_name,email}` (`idx_profiles_*_trgm`). Raw `ILIKE` could not hit them, forcing Seq Scan on every audit search. Hot path. Also makes search accent-insensitive (cafe vs café), consistent with `get_admin_users`.
+- **S2-EC01:** `users_read_own_consents` policy on `user_consents` now explicit `TO authenticated`. Sibling `users_insert_own_consents` already had it; the SELECT did not. `NULL = uid()` returned NULL (deny) so no leak today, but the inconsistency was one regression away from GDPR consent log exposure.
+- **S2-EC02:** New `enforce_append_only()` trigger function attached as `BEFORE UPDATE OR DELETE` on 6 immutable tables: `audit_logs`, `email_logs`, `integration_logs`, `system_logs`, `analytics_events`, `user_consents`. Defense-in-depth alongside RLS (no INSERT/UPDATE/DELETE policies on these tables) + `REVOKE EXECUTE` on `log_*` RPCs. UPDATE/DELETE raises `42501` even if a future migration adds permissive policies "to fix admin tooling". GDPR Article 7 immutability covered for `user_consents`.
+- **S2-EC03:** `auto_create_profile()` trigger now has `IF EXISTS (SELECT 1 FROM profiles WHERE id = NEW.id) RETURN NEW` front-guard before the org+profile INSERTs. Idempotency insurance for retry/replay paths in forks. Slice-1 EXCEPTION block (C05) still handles INSERT failures.
+
+### Security (iter-9 audit 2026-05-22)
+- **P0 (post-squash regression):** `supabase/migrations/20260522181729_post_squash_security_hardening.sql` re-applies 8 `REVOKE EXECUTE` statements on internal-only `SECURITY DEFINER` functions (`log_audit_event`, `log_email`, `log_event`, `log_integration_event`, `log_analytics_event`, `bulk_insert_notifications`, `create_notification`, `get_push_tokens_for_users`). The 2026-05-19 `pg_dump`-based squash emitted its default `GRANT ALL ... TO anon, authenticated, service_role` and silently discarded the intentional REVOKEs from prior iter-7/iter-8 hardening. Inline `assert_internal_role()` / `current_setting('role')` gates inside each function body held at runtime, so this was not exploitable today, but the two-layer defense (REVOKE + inline gate) was broken to one layer.
+- **P0 (post-squash regression):** Same migration re-creates two `realtime.messages` SELECT policies: `Admin realtime topics` (gates 4 admin topics behind `is_admin()`) and `Profile topic owner only` (`user:{uid}:profile`). `pg_dump --schema=public` does not export policies in the `realtime` schema, so both policies were silently lost in the squash. All 5 admin realtime features (admin user list refresh, audit log live append, app settings sync, legal pages live update, profile across-tab sync) were silently broken on a fresh `db reset` until this fix.
+- **P3 follow-on:** 3 avatar storage policies (INSERT/UPDATE/DELETE) re-issued with explicit `TO authenticated` (the squash regressed them to default `{public}`). The SELECT policy was already correctly scoped.
+- **P1 (env validation gap):** `OPENROUTER_API_KEY` added to `apps/web/lib/env.ts` server schema and `apps/web/.env.example` (was read by `/api/ai/chat/route.ts` with no breadcrumb in the schema or example file).
+- **P1 (env validation gap):** `NEXT_PUBLIC_AUTH_PROVIDERS` added to `apps/web/lib/env.ts` client schema (was in `.env.example` but not validated; a typo silently rendered zero OAuth buttons).
+- **P1 (silently-broken realtime watcher):** Deleted `apps/web/app/legal/legal-realtime-watcher.tsx` and removed its mount from both `app/(marketing)/legal/layout.tsx` and `app/legal/layout.tsx`. The component subscribed to a `private=true` channel without passing `{ config: { private: true } }` (silently never received events) AND was mounted on public marketing routes where the admin SELECT policy could never grant access. Public visitors do not need realtime updates of legal pages (read-once content). The canonical `useLegalPages` hook in `packages/hooks/src/` still provides admin live editor preview via `useRealtimeChannel`.
+- **P2 (fork-time traps, 5 quick wins):**
+  - **CSP hardening:** `apps/web/next.config.ts` adds `form-action 'self'` (blocks credential theft via injected `<form action="evil.com">`) and `base-uri 'self'` (blocks `<base href="evil.com">` redirecting all relative URLs). Closes two CSP gaps the existing `frame-ancestors 'none'` did not cover.
+  - **Permissions-Policy completeness:** same file adds `payment=(), usb=(), interest-cohort=(), sensors=()` to the existing camera/microphone/geolocation/browsing-topics deny-list. A fork that later integrates Stripe/WebAuthn/IoT must explicitly opt in instead of inheriting browser defaults.
+  - **ALLOWED_ORIGINS documentation:** `apps/web/.env.example` now documents the server-side `ALLOWED_ORIGINS` CORS allow-list with the canonical `supabase secrets set` command. `README.md` Backend Layer Strategy section mirrors the hint. A missing or wildcard `ALLOWED_ORIGINS` in prod is a CSRF/data-exfil risk; this surfaces the variable so forks set it before going live.
+  - **SMTP placeholder genericization:** `supabase/config.toml` SMTP block changes `admin_email = "no-reply@mail.findmyhome.dev"` to `"no-reply@mail.example.com"` with an inline FORK comment explaining the verified-Resend-domain requirement. Removes a per-project domain leak from the template.
+  - **`enable_signup` invite-only hint:** `supabase/config.toml` `[remotes.production]` block now documents when to flip `enable_signup = false` (internal/closed-beta apps, post-launch lockdown after credential stuffing or spam signups). The override is commented but ready to uncomment.
+### Security (auth hardening 2026-05-22)
+
+Findings from async 7-reviewer slice (code · security · frontend · mobile · perf · edge-cases · db). 14 commits; 25 IDs addressed.
+
+**Critical fixes (C):**
+- C03: `PUBLIC_ROUTES` prefix-match now uses exact segments. `/portal/dashboard` no longer matches `/portal-admin` routes (regex anchor fix in `proxy.ts`).
+- C04: `profiles` INSERT policy now mirrors UPDATE policy — prevents privilege escalation by newly-created users setting `app_role` on themselves. Migration `20260522182446`.
+- C05: `protect_profile_fields()` trigger now raises a structured exception instead of silently ignoring mutations on locked columns. Migration `20260522182446`.
+- C06: `assert_internal_role()` gate added to `update_user_app_role` RPC — rejects direct calls from `anon`/`authenticated` roles. Migration `20260522182446`.
+- C07: `onAuthStateChange` now handles `TOKEN_REFRESHED` and `SIGNED_OUT` on web auth-context and sign-up form — prevents realtime channels dying ~1h post-login after token expiry.
+
+**Auth flow fixes (S1):**
+- S1-S01: Hidden `<h1 className="sr-only">` page headings added to `update-password-form` (3 states), `forgot-password-form` (2 states) — WCAG 2.2 heading landmark.
+- S1-S02: Removed `aria-atomic="true"` from password-requirements live region — screen readers no longer re-read the full list on each keystroke.
+- S1-S03: `OAuthButtons` error region is now persistent (`{error ?? ""}` fallback) so `role="alert"` fires once on error, not every render.
+- S1-S04: `LoginToggle` and `MagicLinkForm` buttons now meet 44×44px touch target (`min-h-11`).
+- S1-S05: Magic-link success sent state now has an `sr-only` live region announcement.
+- S1-S06: Nested `aria-live/aria-atomic` inside `role="progressbar"` removed from `PasswordStrengthMeter`.
+- S1-S07: `PUBLIC_ROUTES` and `PUBLIC_FILES` split is now enforced in proxy: exact-path files no longer need the prefix check.
+- S1-S09: `/confirm` route now redirects `type=recovery` to `/update-password` instead of `/` — recovery links land on the correct form.
+- S1-S10: External URL redirect blocked in `/confirm`: `validateRedirectUrl()` fallback now uses type-appropriate default (`/update-password` for recovery, `/portal/dashboard` otherwise).
+- S1-S11: All mobile auth screens (`login`, `forgot-password`, `update-password`, `auth-context`, `oauth`) now lazily construct the Supabase client inside handlers, not at module scope — prevents SecureStore adapter initialization race on cold start.
+- S1-S12: Redirect parameter in web auth forms migrated from legacy `returnUrl` to canonical `return-url` (ADR-0043).
+- S1-S13: `passwordSchema` max length reduced from 128 → 72 (bcrypt truncation guard). Whitespace-only passwords rejected via `.refine()`. `loginSchema.password` capped at 72 to prevent bcrypt DoS.
+- S1-S14: `SplashScreen.hideAsync()` now only fires when navigation is NOT pending — prevents splash-screen flash on cold start with stale session.
+- S1-S15: Duplicate `router.replace("/(app)")` removed from `login.tsx` `handleSubmit` — AuthGate in `_layout.tsx` owns all navigation post-SIGNED_IN.
+- S1-S16: `AppState` token refresh handler now only stops refresh on `"background"` (not `"inactive"`) — iOS transient states (notification bar, app switcher) no longer interrupt auth.
+- S1-S17: `getPublicAppSettings()` wrapped with `React.cache()` — deduplicates DB calls within an RSC request when both `login/page.tsx` and `AuthSplitLayout` call it.
+- S1-S21: Sign-up consent listener now binds to the specific `user.id` captured at `signUp()` time via `pendingUserIdRef` — concurrent SIGNED_IN from another tab cannot hijack consent recording.
+- S1-S23: Forgot-password always shows success state regardless of Supabase error — prevents email enumeration via UI timing difference.
+- S1-S24: Duplicate-email detection now checks `identities?.length === 0` (works regardless of email-confirm fork setting) with fork-time comment guiding config path.
+- S1-S25: `login.tsx` `handleSubmit` and OAuth handler now guard all state updates with `mountedRef` — prevents state updates after component unmounts during long async operations.
+
+### Fixed
+- BUG-005 follow-up (2026-05-22 audit): the `provisionOAuthFixture` helper imported by `apps/web/tests/e2e/auth/oauth-callback.spec.ts` was missing from PR #40 because `apps/web/tests/e2e/auth/fixtures/.gitignore` matched `oauth-session*` (too broad, swallowed the `.ts` helper). PR #40's "3/3 passing" claim only held on the author's machine. The .gitignore now scopes to runtime artifacts only (`*.json`, `*.cookies`, `oauth-session.local.*`); the helper is checked in with byte-exact `@supabase/ssr` cookie parity via `MAX_CHUNK_SIZE`/`createChunks` imports. Per-test `testTimeout` bumped to 60s (cold Chrome launch via agent-browser exceeds Vitest's 5s default). Verified fresh: `E2E=1 pnpm --filter @pareto/web test:e2e` -> 3/3 pass, exit 0, 8.98s; `sb-127-auth-token` cookie observed in Case 3.
+- BUG-005: OAuth callback E2E shipped. `apps/web/tests/e2e/auth/oauth-callback.spec.ts` exercises 3 cases via the agent-browser CLI: missing code (`/error?reason=invalid-params`), invalid code (`/error?reason=oauth-failed`), and authenticated session reaches `/portal/dashboard` with the `sb-127-auth-token` cookie family set. The Case 3 fixture mints a real Supabase JWT via `signInWithPassword` and serialises it into the @supabase/ssr cookie shape (`base64-` prefix, base64url, chunked at 3180 chars). Gated by `E2E=1` (default `pnpm test`, `pnpm test:critical`, and `pnpm test:pr` continue to skip). Wire-up: `apps/web/tests/e2e/auth/{fixtures,helpers}/`, new script `pnpm --filter @pareto/web test:e2e`. The handler's positive PKCE branch (`exchangeCodeForSession(code) -> success`) still requires a real OAuth provider to round-trip; unit coverage in `tests/unit/auth/callback-route.test.ts` continues to cover that path with mocks.
+
 ### Fixed (cleanup wave 2026-05-19)
 - Admin settings tab bar on mobile now shows a right-side fade indicator when tab content overflows horizontally (BUG-002). Uses `useHorizontalOverflow` hook + `bg-gradient-to-l from-background` (semantic token, dark-mode safe).
 - `template-polish-discipline.md` Phase 0 verify-premise now includes "check PM tool (Linear/ClickUp/Jira) for already-closed ticket status". Closes the iter-3 failure mode where PKO-216 was Done in Linear but the roadmap row was stale (no code-visible signal).
@@ -29,6 +234,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 - `AUDIT_ACTION_OPTIONS` and `ENTITY_TYPE_OPTIONS` exported constants in `lib/audit/types.ts`: `{label, value}` arrays built from the existing enums; used by audit log filter dropdowns.
 - `AUTH_ERROR_MESSAGES` exported from `packages/db/src/errors.ts` (was internal). Two new auth error codes added: `user_already_exists` and `over_email_send_rate_limit`.
 - 2 new unit test cases in `apps/web/tests/unit/errors/supabase-errors.test.ts` covering the two new auth error codes.
+- `docs/qa/pattern-audit/`: 9 files rescued from orphan worktree `feat/pattern-audit-2026-05-19`. Captures 2026-05-19 code-as-context audit methodology, findings (5 categories: architecture, code, db, frontend, inventory-drift), fix plan, and architectural proposals deferred from that session. Preserved for archeology; most recommendations were superseded by slices 1-8.
+- `docs/decisions/0100-pagination-and-url-state-criteria.md` (ADR-0100): criteria for choosing offset vs cursor pagination and URL state management. Renumbered from 0096 (collision with `post-squash-hardening` ADR).
+- `docs/qa/2026-05-23-worktree-rescue-inventory.md`: forensic inventory of the 2026-05-19 orphan worktrees incident (13 worktrees, 27 unmerged commits). Per-worktree dossier with triage classification (P0-P3) and recovery decisions.
+- `agent-os/standards/global/git-workflow.md`: Worktree lifecycle section propagated from user-scope SSoT. Covers native cleanup behavior, required guardrails, non-interactive runs, failure-path cleanup, and post-implementation handoff requirements.
+- `docs/research/2026-05-23-build-new-raw-outputs/` and `docs/research/2026-05-23-build-new-reverse-engineering.md`: 7 parallel research agent outputs + synthesis from a 2026-05-23 build-new tooling reverse-engineering session. Preserved to prevent loss; not tied to an open feature.
 
 ### Changed
 - `use-horizontal-overflow` hook moved from `packages/hooks/src/` to `apps/web/hooks/` — the hook uses DOM APIs (`ResizeObserver`, `scrollWidth`) and is not cross-platform. Mobile cannot use it; keeping it in the universal package was misleading. Corresponding test moved from `packages/hooks/__tests__/` to `apps/web/tests/unit/hooks/`.
@@ -66,7 +276,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 - `/api/auth/logout` uses `AUDIT_ACTIONS.LOGOUT` and `ENTITY_TYPES.AUTH` (previously hardcoded strings).
 
 ### Security
-- Hardened `protect_profile_fields()` trigger function search_path from `'pg_temp', 'pg_catalog', 'public'` to `''` + fully qualified refs (`pg_catalog.current_setting`, `pg_catalog.string_to_array`). Defense-in-depth per standard `supabase/security-definer-trigger-bypass`. Migration `20260519195650_harden_protect_profile_fields_searchpath.sql`. Resolves PKO-279.
+- Hardened `protect_profile_fields()` trigger function search_path from `'pg_temp', 'pg_catalog', 'public'` to `''` + fully qualified refs (`pg_catalog.current_setting`, `pg_catalog.string_to_array`). Defense-in-depth per standard `supabase/security-definer-trigger-bypass`. Migration `20260523190000_harden_protect_profile_fields_searchpath.sql`. Resolves PKO-279.
 - Closed 2 P0 grant holes in `create_notification` and `log_analytics_event` (anon/authenticated had GRANT ALL with no role gate; any visitor could inject phishing notifications or poison analytics). Added `assert_internal_role(p_allow_direct => true)` gate + REVOKE from PUBLIC/anon/authenticated + explicit GRANT TO service_role. Now in baseline: `20260519015130`.
 - Restored 2 missing SELECT policies on `realtime.messages` for private broadcasts: `"Admin realtime topics"` (4 admin channels, `is_admin()` gate) and `"Profile topic owner only"` (per-user profile channel, `auth.uid()` gate). Now in baseline: `20260519015130`.
 

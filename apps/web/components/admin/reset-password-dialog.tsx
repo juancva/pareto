@@ -73,6 +73,14 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
           toast.error("You cannot reset another admin's password.");
           onClose();
         } else {
+          // S5-S04: report unexpected res.error via observability seam (sister
+          // catch on line 82 already does this). Without it the admin gets a
+          // generic toast and Sentry/PostHog gets no signal.
+          void reportError(new Error("generate_recovery_link_failed"), {
+            scope: "admin.reset-password",
+            res_error: res.error,
+            user_id: user.id,
+          });
           toast.error("Could not generate link. Please try again.");
         }
         return;

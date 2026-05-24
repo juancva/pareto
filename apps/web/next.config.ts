@@ -9,7 +9,8 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+    value:
+      "camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=(), usb=(), interest-cohort=(), sensors=()",
   },
   { key: "X-XSS-Protection", value: "0" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
@@ -65,6 +66,10 @@ const securityHeaders = [
         "worker-src 'self' blob:",
         "object-src 'none'",
         "frame-ancestors 'none'",
+        // form-action: block credential theft via injected <form action="evil.com">
+        // base-uri: block <base href="evil.com"> redirecting all relative URLs
+        "form-action 'self'",
+        "base-uri 'self'",
       ].join("; ");
     })(),
   },

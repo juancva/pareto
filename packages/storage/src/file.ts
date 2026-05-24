@@ -2,7 +2,24 @@
 
 /**
  * File upload adapter (Adapter 2 of the two-adapters storage module).
- * Sibling: packages/storage/src/avatar.ts (Adapter 1).
+ * Sibling: packages/storage/src/avatar.ts (Adapter 1; has avatar.native.ts).
+ *
+ * PLATFORM (ARCH-S4-C01): this module is WEB-ONLY. It depends on the Web File
+ * API (`file.slice().arrayBuffer()` in validate-image.ts magic-byte check) and
+ * has no .native.ts sibling yet. React Native's `expo-image-picker` returns
+ * `{uri, name, type}` asset objects cast as File; calling `.slice()` on those
+ * throws a runtime error under Hermes.
+ *
+ * Today no mobile screen consumes this adapter; only `uploadAvatar` is mobile-
+ * safe (it has `avatar.native.ts`). When the first mobile feature needs
+ * generic file uploads, create `file.native.ts` with the Hermes-safe
+ * `fetch + FormData` pattern from `avatar.native.ts` and split
+ * `validate-image.ts` into `.web.ts` / `.native.ts`.
+ *
+ * Mobile callers MUST import only `uploadAvatar`. Importing `uploadFile`,
+ * `linkFile`, or `deleteFile` from `apps/mobile/` will compile but crash at
+ * runtime on Hermes. The package.json exports do not restrict at build time
+ * yet (would break web tree-shaking).
  *
  * Cross-reference: when fixing a bug or adding a lesson here, check if the
  * same fix applies to avatar.ts. Both adapters share the same _internal
@@ -30,14 +47,20 @@ import { compressImage } from "./_internal/compress-image";
 import { toUploadUserMessage } from "./_internal/error-messages";
 import { withUploadTimeout } from "./_internal/timeout";
 import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
-import { UPLOAD_MAX_RETRIES, UPLOAD_RETRY_DELAYS_MS } from "./_internal/constants";
-import type { EdgeFunctionEnvelope } from "./_internal/types";
+import {
+  UPLOAD_MAX_RETRIES,
+  UPLOAD_RETRY_DELAYS_MS,
+  UPLOAD_TIMEOUT_MIN_MS,
+  UPLOAD_TIMEOUT_MAX_MS,
+} from "./_internal/constants";
+import { unwrapEnvelopeOrThrow } from "./_internal/types";
 
-const UPLOAD_TIMEOUT_MIN_MS = 30_000;
-
-/** Dynamic timeout: 30s floor, or ~1s per KB for large files (covers mobile slow). */
+/**
+ * Dynamic timeout: 30 s floor, ~1 s per KB for large files (mobile slow-link),
+ * capped at 5 min so the browser tab never hangs indefinitely.
+ */
 function uploadTimeoutMs(fileSizeBytes: number): number {
-  return Math.max(UPLOAD_TIMEOUT_MIN_MS, fileSizeBytes / 1_000);
+  return Math.min(UPLOAD_TIMEOUT_MAX_MS, Math.max(UPLOAD_TIMEOUT_MIN_MS, fileSizeBytes / 1_000));
 }
 
 export interface FileUploadResult {
@@ -83,7 +106,10 @@ export async function uploadFile(
   if (!allowedMime.includes(file.type as (typeof FILE_UPLOAD_MIME_TYPES)[number])) {
     throw new Error("This file type is not supported.");
   }
-  if (file.size <= 0 || file.size > maxSize) {
+  if (file.size <= 0) {
+    throw new Error("File is empty.");
+  }
+  if (file.size > maxSize) {
     const maxMB = Math.round(maxSize / 1_048_576);
     throw new Error(`File must be smaller than ${maxMB} MB.`);
   }
@@ -121,17 +147,20 @@ export async function uploadFile(
   });
 
   const timeout = uploadTimeoutMs(fileToUpload.size);
-  const { data: urlData, error: urlError } = await withUploadTimeout(createUrlFn, timeout);
+  // supabase.functions.invoke does not accept AbortSignal; signal unused here.
+  const { data: urlData, error: urlError } = await withUploadTimeout(
+    (_signal) => createUrlFn,
+    timeout,
+  );
 
   if (urlError) {
     throw new Error(toUploadUserMessage(urlError));
   }
 
-  const envelope = urlData as EdgeFunctionEnvelope<{ token: string; path: string; fileId: string }>;
-
-  if (envelope?.error) {
-    throw new Error(envelope.error.message ?? "Could not prepare the upload.");
-  }
+  const envelope = unwrapEnvelopeOrThrow<{ token: string; path: string; fileId: string }>(
+    urlData,
+    "Could not prepare the upload.",
+  );
 
   if (!envelope?.data?.token || !envelope.data.path || !envelope.data.fileId) {
     throw new Error("Could not prepare the upload. Please try again.");
@@ -147,9 +176,11 @@ export async function uploadFile(
   const { error: uploadError } = await withRetry(
     () =>
       withUploadTimeout(
-        supabase.storage.from(bucket).uploadToSignedUrl(path, token, fileToUpload, {
-          contentType: fileToUpload.type,
-        }),
+        // supabase-js does not expose AbortSignal yet; timeout race only.
+        (_signal) =>
+          supabase.storage.from(bucket).uploadToSignedUrl(path, token, fileToUpload, {
+            contentType: fileToUpload.type,
+          }),
         timeout,
       ),
     {
@@ -177,10 +208,12 @@ export async function linkFile(
 ): Promise<void> {
   const supabase = createClient();
 
+  // supabase.functions.invoke does not accept AbortSignal; signal unused here.
   const { data, error } = await withUploadTimeout(
-    supabase.functions.invoke("storage-confirm-file", {
-      body: { fileId, entityType: entity.type, entityId: entity.id },
-    }),
+    (_signal) =>
+      supabase.functions.invoke("storage-confirm-file", {
+        body: { fileId, entityType: entity.type, entityId: entity.id },
+      }),
     UPLOAD_TIMEOUT_MIN_MS,
   );
 
@@ -188,10 +221,7 @@ export async function linkFile(
     throw new Error(toUploadUserMessage(error));
   }
 
-  const envelope = data as EdgeFunctionEnvelope<Record<string, never>>;
-  if (envelope?.error) {
-    throw new Error(envelope.error.message ?? "Could not confirm the file.");
-  }
+  unwrapEnvelopeOrThrow<Record<string, never>>(data, "Could not confirm the file.");
 }
 
 /**
@@ -202,10 +232,12 @@ export async function linkFile(
 export async function deleteFile(fileId: string): Promise<void> {
   const supabase = createClient();
 
+  // supabase.functions.invoke does not accept AbortSignal; signal unused here.
   const { data, error } = await withUploadTimeout(
-    supabase.functions.invoke("storage-delete-file", {
-      body: { fileId },
-    }),
+    (_signal) =>
+      supabase.functions.invoke("storage-delete-file", {
+        body: { fileId },
+      }),
     UPLOAD_TIMEOUT_MIN_MS,
   );
 
@@ -213,8 +245,5 @@ export async function deleteFile(fileId: string): Promise<void> {
     throw new Error(toUploadUserMessage(error));
   }
 
-  const envelope = data as EdgeFunctionEnvelope<Record<string, never>>;
-  if (envelope?.error) {
-    throw new Error(envelope.error.message ?? "Could not delete the file.");
-  }
+  unwrapEnvelopeOrThrow<Record<string, never>>(data, "Could not delete the file.");
 }

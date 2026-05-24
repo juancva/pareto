@@ -145,11 +145,12 @@ export function useAdminUsers(params?: AdminUsersParams) {
         totalPages: raw.total_pages,
       };
     },
-    // REALTIME tier: this query is backed by a Realtime broadcast (above) that
-    // invalidates on user_updated. STABLE (5min) would let cross-tab navigation
-    // see stale rows after a role/email change. Realtime is the freshness source.
-    staleTime: CACHE_TIERS.REALTIME,
+    // S4-S01: FRESH tier (30s), not REALTIME (0ms). Realtime broadcast above is
+    // the freshness source (invalidates on user_updated). staleTime is the
+    // failsafe window when realtime is missed (channel reconnect in flight,
+    // network blip). REALTIME (0ms) would cause double-invalidation: every
+    // remount and window-focus refetches independently of realtime.
+    staleTime: CACHE_TIERS.FRESH,
     placeholderData: (prev) => prev,
-    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }

@@ -75,3 +75,4 @@ if (data && typeof data === "object" && "error" in data) {
 - Deduplicate toasts with fixed `id` (prevents stacking from rapid events)
 - See also: `logging-observability` standard for structured logging and Web Vitals
 - See also: `security-first` for the 3-layer security model (auth + authorization + validation)
+- See also: `global/logging-parameter-sanitizer` for the `SENSITIVE_KEYS` implementation that scrubs server log payloads (input side; this file covers output to users)

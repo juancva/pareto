@@ -47,3 +47,10 @@ export const MIME_EXTENSIONS: Record<string, string> = {
 };
 
 export const FILE_UPLOAD_MAX_SIZE_BYTES = 52_428_800; // 50 MB
+
+/**
+ * Upload timeout bounds (mirrors packages/storage/src/_internal/constants.ts).
+ * ADR-0080 two-adapters rule: both adapters must keep these values in sync.
+ */
+export const UPLOAD_TIMEOUT_MIN_MS = 30_000; // 30 s
+export const UPLOAD_TIMEOUT_MAX_MS = 300_000; // 5 min

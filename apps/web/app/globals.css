@@ -105,6 +105,71 @@
   html {
     @apply font-sans;
   }
+
+  /*
+   * Semantic HTML base styles (DS-01 / ST-07, standard
+   * `frontend/semantic-html-base-styling`). Auto-style headings, naked
+   * anchors, lists, blockquotes, and labels so content-heavy pages
+   * (legal, MDX, marketing) do not require utility classes on every
+   * element.
+   *
+   * Cascade: @apply rules sit in @layer base, Tailwind utilities sit in
+   * @layer utilities. Utilities override per-property. So an existing
+   * `<h1 className="text-2xl">` keeps text-2xl (utility) while still
+   * inheriting font-bold + tracking-tight (base). shadcn primitives that
+   * pass a className through win normally.
+   *
+   * :not([class]) on a/ul/ol: scoped to BEHAVIOR-changing defaults
+   * (underline, list-style, indent) because applying those to elements
+   * with explicit classes (nav links, custom lists) would cause real
+   * regressions, not just font tweaks.
+   *
+   * `<p>` is INTENTIONALLY omitted from this base block. Naked <p>
+   * appears today inside Radix TooltipContent (dark bg, text-xs); adding
+   * leading-7 + text-foreground there inverts contrast and inflates row
+   * height. Long-form copy that needs paragraph styling should opt in
+   * via the `prose` plugin (article bodies) or an explicit className.
+   * If naked <p> becomes the dominant case for content pages later, add
+   * it here and migrate the 3 tooltip consumers (columns.tsx x2,
+   * minimal-tiptap/section/three.tsx x1) in the same change.
+   */
+  h1 {
+    @apply text-foreground text-4xl font-bold tracking-tight;
+  }
+  h2 {
+    @apply text-foreground text-3xl font-semibold tracking-tight;
+  }
+  h3 {
+    @apply text-foreground text-2xl font-semibold;
+  }
+  h4 {
+    @apply text-foreground text-xl font-semibold;
+  }
+  h5 {
+    @apply text-foreground text-lg font-medium;
+  }
+  h6 {
+    @apply text-foreground text-base font-medium;
+  }
+  label {
+    @apply text-foreground text-sm font-medium;
+  }
+  a:not([class]) {
+    @apply text-primary underline-offset-4 hover:underline;
+  }
+  ul:not([class]),
+  ol:not([class]) {
+    @apply ml-6 space-y-1;
+  }
+  ul:not([class]) {
+    @apply list-disc;
+  }
+  ol:not([class]) {
+    @apply list-decimal;
+  }
+  blockquote {
+    @apply border-border text-muted-foreground border-l-2 pl-6 italic;
+  }
 }
 
 :root {

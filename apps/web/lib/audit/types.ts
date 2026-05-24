@@ -68,14 +68,40 @@ export const AUTH_EVENT_ACTIONS = [
 
 export type AuthEventAction = (typeof AUTH_EVENT_ACTIONS)[number];
 
-/** Filter dropdown options for the admin audit log table. */
+/** Filter dropdown options for the admin audit log table.
+ *
+ * S5-S01: includes ALL AUDIT_ACTIONS keys. Previously omitted the full auth
+ * subset and admin-on-admin actions (USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN,
+ * USER_EMAIL_CHANGED_BY_ADMIN, etc.) leaving admins unable to filter to the
+ * highest-value forensic categories. Grouped for UX scannability. */
 export const AUDIT_ACTION_OPTIONS = [
-  { value: AUDIT_ACTIONS.PROFILE_UPDATED, label: "Profile Updated" },
+  // Auth events
+  { value: AUDIT_ACTIONS.LOGIN, label: "Login" },
+  { value: AUDIT_ACTIONS.SIGNUP, label: "Signup" },
+  { value: AUDIT_ACTIONS.LOGOUT, label: "Logout" },
+  { value: AUDIT_ACTIONS.PASSWORD_RESET_REQUESTED, label: "Password Reset Requested" },
+  { value: AUDIT_ACTIONS.PASSWORD_RESET_COMPLETED, label: "Password Reset Completed" },
+  { value: AUDIT_ACTIONS.PASSWORD_CHANGED, label: "Password Changed" },
+  { value: AUDIT_ACTIONS.PASSWORD_REAUTH_FAILED, label: "Password Reauth Failed" },
+  { value: AUDIT_ACTIONS.PASSWORD_SIGNOUT_OTHERS_FAILED, label: "Password Signout Others Failed" },
+  { value: AUDIT_ACTIONS.PASSWORD_UPDATE_FAILED, label: "Password Update Failed" },
+  { value: AUDIT_ACTIONS.EMAIL_CHANGE_REQUESTED, label: "Email Change Requested" },
+  { value: AUDIT_ACTIONS.EMAIL_REAUTH_FAILED, label: "Email Reauth Failed" },
+  { value: AUDIT_ACTIONS.EMAIL_UPDATE_FAILED, label: "Email Update Failed" },
+  { value: AUDIT_ACTIONS.MAGIC_LINK_REQUEST, label: "Magic Link Request" },
+  // User lifecycle
   { value: AUDIT_ACTIONS.PROFILE_CREATED, label: "Profile Created" },
+  { value: AUDIT_ACTIONS.PROFILE_UPDATED, label: "Profile Updated" },
   { value: AUDIT_ACTIONS.USER_SIGNUP, label: "User Signup" },
   { value: AUDIT_ACTIONS.USER_DEACTIVATED, label: "User Deactivated" },
   { value: AUDIT_ACTIONS.USER_REACTIVATED, label: "User Reactivated" },
+  { value: AUDIT_ACTIONS.USER_DELETED, label: "User Deleted" },
   { value: AUDIT_ACTIONS.ROLE_CHANGED, label: "Role Changed" },
+  // Admin-on-admin actions
+  { value: AUDIT_ACTIONS.USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN, label: "Admin: Password Reset Email Sent" },
+  { value: AUDIT_ACTIONS.USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN, label: "Admin: Password Reset Link Generated" },
+  { value: AUDIT_ACTIONS.USER_EMAIL_CHANGED_BY_ADMIN, label: "Admin: Email Changed" },
+  // Settings
   { value: AUDIT_ACTIONS.SETTING_UPDATED, label: "Setting Updated" },
 ] as const;
 
@@ -83,4 +109,5 @@ export const ENTITY_TYPE_OPTIONS = [
   { value: ENTITY_TYPES.USER, label: "User" },
   { value: ENTITY_TYPES.SETTING, label: "Setting" },
   { value: ENTITY_TYPES.ORGANIZATION, label: "Organization" },
+  { value: ENTITY_TYPES.AUTH, label: "Auth" },
 ] as const;

@@ -1,4 +1,20 @@
-/** Shared storage constants for client and cross-platform modules. */
+/**
+ * Shared storage constants for client and cross-platform modules.
+ *
+ * Two-adapters parity (ADR-0080): this file is the TypeScript half of a
+ * cross-runtime pair. The Deno half lives at:
+ *   supabase/functions/_shared/storage-constants.ts
+ *
+ * Keep both files in sync. Buckets, entity types, MIME allowlist, and size
+ * cap MUST match. Drift between them produces a confused trust boundary
+ * (client validates one set, Edge Function accepts another) and a security
+ * landmine for forks. When adding or removing any value here, edit the Deno
+ * file in the same commit. The SQL last-line-of-defense lives in:
+ *   supabase/migrations/.../is_valid_entity_type
+ *
+ * Until a codegen step closes the gap, forks adding a new entity type or
+ * MIME must edit all three locations.
+ */
 export const AVATARS_BUCKET = "avatars";
 export const FILES_BUCKET = "files";
 export const TEMP_BUCKET = "temp";
@@ -70,4 +86,15 @@ export const UPSERT_CACHE_CONTROL = "60";
  */
 export const UPLOAD_MAX_RETRIES = 2;
 export const UPLOAD_RETRY_DELAYS_MS = [1000, 3000] as const;
+
+/**
+ * Upload timeout bounds.
+ * MIN: floor used for short files and non-upload EF calls (link, delete).
+ * MAX: ceiling for very large files on slow connections (~5 min) — prevents
+ * an unbounded timeout from hanging the browser tab indefinitely.
+ * SSoT: mirrors UPLOAD_TIMEOUT_MIN_MS / UPLOAD_TIMEOUT_MAX_MS in
+ *   supabase/functions/_shared/storage-constants.ts (ADR-0080 two-adapters rule).
+ */
+export const UPLOAD_TIMEOUT_MIN_MS = 30_000; // 30 s
+export const UPLOAD_TIMEOUT_MAX_MS = 300_000; // 5 min
 

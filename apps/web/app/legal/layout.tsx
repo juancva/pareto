@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 
 import { LegalNav } from "./legal-nav";
-import { LegalRealtimeWatcher } from "./legal-realtime-watcher";
 
 import { AuthButton, AuthButtonCompact } from "@/components/auth/auth-button";
 import { Footer, Navbar } from "@/components/marketing";
@@ -33,7 +32,6 @@ export default async function LegalLayout({ children }: { children: React.ReactN
         }
       />
       <main id="main-content" className="mx-auto max-w-2xl flex-1 px-6 pt-8 pb-16">
-        <LegalRealtimeWatcher />
         <LegalNav />
         <article className="[&>p]:text-foreground space-y-4 [&>h1]:text-3xl [&>h1]:font-bold [&>h1]:tracking-tight [&>h2]:mt-8 [&>h2]:text-xl [&>h2]:font-semibold [&>p]:leading-relaxed">
           {children}

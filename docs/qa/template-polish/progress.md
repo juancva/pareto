@@ -857,3 +857,116 @@ Cherry-pick committed in Phase 0 (security-findings archive, `5932684`).
 3. **Squashed baseline is a clean canvas; defense-in-depth wins should go on TOP, not into the squash.** REVOKE FROM anon, composite indexes, the realtime publication membership — all of these are fork-safe additions that can land in iter-11 as a single "storage hardening" migration without contaminating the baseline.
 4. **The handoff format works.** Iter-8 left 13 documented failures; iter-10 avoided all 13. Per-handoff failure list is a high-leverage anti-pattern.
 
+
+## Iteration 11
+
+last_run: 2026-05-22
+worktree: trees/polish-template-iter-11
+branch: feat/polish-template-iter-11
+operator: /polish-template (skill, user-invoked, "perfect for fork" intent)
+duration_minutes: ~90
+status: closed, ready for merge to dev
+
+### Signal
+
+Explicit user request: polish entire app in order of fork-readiness impact, with the principle "todo debe quedar as code as context para que ai siga construyendo así". Signal gate skipped on first-ever-iter rule (user-driven, not calendar-driven).
+
+Additional signal:
+- 14 T2/T3 items deferred from iter-10 storage deepening
+- `agent-os/standards/global/change-burden-of-proof.md` referenced in 3 project files (dev-principles.md, ADR-0082, progress.md) but did not exist on disk: fork-trap dangling reference
+- `trees/deepen-storage` orphan directory (not a registered worktree, leftover from a removed worktree session)
+
+### Working mode
+
+| | |
+|---|---|
+| Branch base | `dev` (commit 5f0d339f, iter-10 milestone) |
+| Worktree | `trees/polish-template-iter-11` (rama feat/polish-template-iter-11) |
+| Paralelización | Sequential main-thread, 3 logical tracks (code / db / docs) sin sub-agent dispatch (surface chica, agent isolation overhead > benefit) |
+| Merge | Local `git merge feat/polish-template-iter-11` → `dev` (standing auth) |
+
+### Pre-flight
+
+- Removed `trees/deepen-storage` orphan directory (was not a registered git worktree; the `refactor/deepen-storage` branch only exists at `origin`, never merged)
+- Created `agent-os/standards/global/change-burden-of-proof.md` (eef4927c): codifies the "default no-op" principle that 3 project files already cited but the file did not exist. Indexed under global.
+
+### Phase A (audit, condensed)
+
+Standard Phase A audit skipped: iter-10 had reached terminal convergence on the generic audit skills (`/find-dead-weight`, `/context-optimize`, `/template-readiness`); the real surface for iter-11 was the 14 T2/T3 items from iter-10 and the user's explicit signal. Targeted file reads replaced audit-tool dispatch, saving ~30 min of sub-agent overhead.
+
+### Phase B (Tier 1 applied) — 10 commits
+
+| # | SHA | Track | Closes | Surface |
+|---|---|---|---|---|
+| 1 | eef4927c | Pre-flight | (gap) | `agent-os/standards/global/change-burden-of-proof.md` (new) + index entry |
+| 2 | 6e8d8145 | Code | T2-3 + T2-7 | `unwrapEnvelopeOrThrow` helper extracted to `_internal/types.ts`; 3 envelope-check blocks in `file.ts` collapse; empty-file message split from oversized-file message |
+| 3 | f28009d1 | Code | T2-4 | `VALIDATION_ERROR_MESSAGES` → `VALIDATION_ERROR_PREFIXES` rename across `error-messages.ts`, `index.ts`, `file-upload.tsx`; explicit `.startsWith()` contract in comment |
+| 4 | 372f2b47 | Code | T2-9 | Compression fallback: `compressImage` returns `file` (original) when `compressed.size > file.size` (small already-optimized PNG case) |
+| 5 | 3b9b9094 | Code | T2-14 | Two-adapters SSoT banner on `_internal/constants.ts` matching the existing banner on Deno `_shared/storage-constants.ts` (bidirectional cross-reference now) |
+| 6 | 7ae0b5a1 | DB | T2-5 + T2-11 + T2-12 + T2-13 | Storage hardening migration: REVOKE EXECUTE anon (4 RPCs), composite partial index `idx_user_files_user_active` (replaces bare `idx_user_files_user_id`), bucket CHECK constraint, user_files in supabase_realtime publication |
+| 7 | 2b91f81c | Docs | (cross-project leaks) | Stripped 13 `PKO-NNN` IDs and `linear.app/pko/*` URLs from 5 active doc files; ADR-0033 hygiene-edited |
+| 8 | c65c93b0 | Docs | (numeric drift) | CLAUDE.md `194 conventions` → `187`; template-capabilities.md `193 standards` → `187`, `74 test files` → `75` |
+| 9 | a5dda422 | Docs | (stale QA) | Archived `2026-05-08-account-security-modals.{md,results.md}` and `2026-03-26-datatable-demo.sh` (broken route ref) to `docs/archive/qa-2026-05/` |
+| 10 | 43900904 | Docs | (broken index) | 20 broken paths removed from `docs/index.yml` (5 deleted ADRs from iter-D1, 2 sibling `../features/` paths, 13 archived feature-stub paths) |
+
+Tier 1 closure: 9 of 14 deferred T2 items closed (T2-3, T2-4, T2-5, T2-7, T2-9, T2-11, T2-12, T2-13, T2-14). Plus the pre-flight standard creation. Plus docs hygiene (4 commits for cross-project leaks, drift, archive, broken index).
+
+### Phase C (Tier 2 + Tier 3 still surfaced — for user decision)
+
+Tier 2 remaining (require design decision before code):
+
+| ID | Description | Effort | Block? |
+|----|-------------|--------|--------|
+| T2-1 | Two-adapters drift: avatar `UPLOAD_TIMEOUT_MS` fixed vs file `uploadTimeoutMs(size)` dynamic | S | no |
+| T2-2 | Two-adapters drift: avatar magic-byte BEFORE MIME/size, file MIME/size FIRST | S | no |
+| T2-6 | Server-side magic-byte validation in `storage-create-upload-url` EF | M | no |
+| T2-8 | `linkFile` / `deleteFile` have no retry policy, `uploadFile` does | S | no |
+| T2-10 | Phase 1 EF rate-limit 429 should retry with Retry-After header | S | no |
+
+Tier 3 (architectural, blocks no fork but compounds in forks that ship file uploads):
+
+| ID | Severity | Description |
+|----|----------|-------------|
+| T3-1 | Critical | `uploadTimeoutMs(size) = max(30s, bytes/1000)` produces 14.5h timeout for 50MB. Cap to min(signedUrlTTL, computed, 300s). |
+| T3-2 | Critical | No client-side `AbortSignal` threading. Cancellable uploads unavailable. |
+| T3-3 | Critical | Orphan `user_files` row if `createSignedUploadUrl` fails after `create_user_file` RPC succeeds. Needs janitor OR re-order RPCs. |
+| T3-4 | Critical | Envelope shape mismatch from non-envelope EF errors masks the real cause. `EdgeFunctionEnvelope` as discriminated union + runtime guard. |
+| T3-5 | Security P2 | `confirm_user_file` does not validate caller owns `entity_id`. Polymorphic `is_entity_owner(type, id, uid)` dispatch needed. |
+| T3-6 | nice-to-have | `is_valid_entity_type` is magic-string allowlist; move to lookup table `entity_types(code, bucket)`. |
+| T3-7 | should-fix | `files` and `temp` buckets lack `allowed_mime_types` in config.toml (avatars already declares it). |
+| T3-8 | should-fix | `confirm_user_file` race window: add `WHERE is_confirmed = false` to UPDATE. |
+| T3-9 | nice-to-have | Shallow `client()` wrapper in avatar.ts: pursue only with explicit type annotation strategy. |
+
+All T3 items remain deferred per change-burden-of-proof.md. None block fork-readiness; each multiplies in forks that activate file uploads. Recommend tackling T3-1 + T3-3 + T3-4 + T3-5 as a single "storage-file-upload-hardening" iter before any fork ships a real file-list UI.
+
+### Phase D (close)
+
+Verification:
+- `supabase db lint --local --level warning`: clean (only pre-existing `public.index_advisor` warning, not introduced by iter-11)
+- 0 PKO ticket leaks remain in active docs (verified by grep, excluding `docs/archive/` and this progress file)
+- 0 broken paths in `docs/index.yml` (verified by walking every `- path:` entry)
+- Pre-existing TypeScript diagnostics (`@pareto/db` unbuilt in worktree, `withUploadTimeout` returns `unknown`) untouched: iter-11 did not widen the gap
+
+Score delta: template-readiness sub-skill not re-run (terminal convergence already reached in iter-3). The signal here is qualitative: fork-readiness CaC improvements measurable as "10 fewer footguns for the next fork to step on".
+
+### Tier 1 commits (this iter)
+
+- eef4927c — feat(standards): create change-burden-of-proof.md
+- 6e8d8145 — refactor(storage): unwrapEnvelopeOrThrow + empty-file split
+- f28009d1 — refactor(storage): VALIDATION_ERROR_PREFIXES rename
+- 372f2b47 — fix(storage): compression fallback for tiny PNGs
+- 3b9b9094 — docs(storage): two-adapters SSoT banner
+- 7ae0b5a1 — feat(security): storage hardening migration
+- 2b91f81c — docs(template): strip cross-project ticket leaks
+- c65c93b0 — docs(template): fix numeric drift in capability claims
+- a5dda422 — docs(template): archive stale QA session reports
+- 43900904 — docs(template): clean 20 broken paths from docs/index.yml
+
+### Learnings (for future polish iters)
+
+1. **Concern-layer parallelization beats area parallelization for polish iters.** Splitting by code / DB / docs gave 3 natural batches (5 commits + 1 commit + 4 commits) with zero cross-track file overlap. Splitting by area/module/page would have fragmented the natural batches (the storage hardening migration touches one file; splitting it would have multiplied commits without reducing risk).
+2. **Sequential main-thread beats parallel sub-agent dispatch for small surface.** The 14 T2/T3 items mostly touched 2-3 files each. Spawning 3 sub-agents would have added isolation overhead (each agent gets its own worktree, then 3 separate merges back). Main thread with `/senior-commit` per fix was faster.
+3. **A missing standard is sneakier than a missing file.** `change-burden-of-proof.md` had 3 active references (project standards, ADR, CLAUDE.md global) but no file. Three sessions read those references over months and none flagged it. Fork-trap. Periodic broken-link sweep over `agent-os/standards/**` would catch this; iter-11 added one but did not formalize a recurring sweep.
+4. **Numeric claims in fork-facing docs decay silently.** "193 standards" and "194 conventions" both drifted 6-7 entries off without any reviewer flagging it. Forks read those numbers and assume the docs are maintained. Treat numeric claims in CaC docs as code (re-verify at every iter; if expensive, add a CI check).
+5. **`trees/<name>` directory presence is not a worktree.** `trees/deepen-storage` had a `supabase/` subfolder but git did not list it as a worktree. The `git worktree list` is authoritative; never assume directory presence implies an active worktree.
+

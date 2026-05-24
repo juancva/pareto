@@ -105,6 +105,10 @@ frontend:
     description: "8px-grid spacing scale, page layout tokens, PageShell component, toolbar layout pattern, anti-patterns for double-padding, arbitrary values, py-4 on pagination nav (use pt-4), and inline pagination nav (use CursorPagination or DataTablePagination)"
   marketing-layout-rhythm:
     description: "Navbar/Footer py-* ratio in marketing layouts must stay between 1:1 and 1:3. Shadcnblocks footers ship with py-20 assuming py-20 navbar; with compact py-4 navbars this creates 1:5 dead-space asymmetry. Account for inner divider row py-8 before sizing root."
+  nextjs-image-priority:
+    description: "MANDATORY: first <Image> above the fold on any marketing/public route MUST set priority. Logo grids in hero sections: all 4-6 logos must have priority. sizes prop required when CSS classes auto-size (h-6 w-auto). Fixes LCP regression of 1-2s on mid-range mobile. Codified from slice-6 review (PERF-S6-001, 4 hero logos missing priority in hero10.tsx)."
+  marketing-image-cwv:
+    description: "3-prop minimum for marketing above-fold images (priority + explicit width/height + sizes hint) to guarantee LCP < 2.5s and CLS = 0 on mobile. Bundles slice-6 findings (S6-D01/F02/PERF-S6-001). Narrower rule: nextjs-image-priority.md. Also requires WebP/AVIF for raster, no CSS background-image for above-fold critical content."
   tailwind-v4-container:
     description: "Tailwind v4 removed default container auto-center. Must declare @utility container in globals.css with margin-inline:auto + max-width per breakpoint or every className=container glues to viewport left edge. Sticky-footer companion pattern for marketing layouts."
   svg-color-inheritance:
@@ -173,6 +177,10 @@ frontend:
     description: "App Store Optimization: iOS keyword fields (title/subtitle/100-char keyword field), Android (title+short+full desc), screenshot strategy (first 3 determine CVR), A/B testing, review prompt placement, store metadata SSoT in docs/product/aso-metadata.md"
   design-system-primitive:
     description: "Cross-project primitive selection: Radix UI (shadcn/ui) for stable projects, Base UI (base-vega) for new greenfield projects. Migration path, preset codes, timeline, and decision criteria."
+  mandatory-page-metadata:
+    description: "Every Next.js page MUST export Metadata with title, description, and OG tags. SSR contract verified by automated SSR smoke test. Rule: .claude/rules/mandatory-page-metadata.md."
+  semantic-html-base-styling:
+    description: "Base element styles (a, h1-h6, ul/ol, code, blockquote) via Tailwind @layer components so prose content renders correctly without wrapping every element in a utility class."
 
 global:
   software-fundamentals:
@@ -205,8 +213,16 @@ global:
     description: "KISS > YAGNI > DRY, guard clauses, RORO pattern, comment policy, anti-AI-slop checklist"
   dev-principles:
     description: "Sister of software-fundamentals. KISS > YAGNI > DRY priority order, measurable-cost rule for reviewers, composition over inheritance, guard clauses. Anti-spam guardrail: only flag violations that cost something measurable."
+  change-burden-of-proof:
+    description: "A change without signal (real friction, fork failure, security finding, measured slowness) is churn. Default no-op when in doubt. Doing nothing is a first-class output. Symmetry is not signal. Apply burden to your own proposals (consolation features, side flags) with the same rigor."
+  dependency-audit-discipline:
+    description: "Two-tier cadence for npm/pnpm deps. Tier 1 (auth, crypto, payments, supabase, stripe, server framework) pins exact versions and audits weekly. Tier 2 caret pinning, monthly. Every PR runs pnpm audit --prod --audit-level=high as merge gate. Major version bumps on Tier 1 require full test + smoke + CHANGELOG entry."
+  ci-security-scanning:
+    description: "Mandatory security scanning baseline for forkable templates. Three companion artifacts MUST ship together: .github/workflows/security.yml (CodeQL + dep audit), .github/dependabot.yml (weekly auto-PRs for npm + github-actions), .github/SECURITY.md (vulnerability disclosure). Triggers: pull_request, push, schedule (daily/weekly). NEVER pull_request_target (secret leak to forks). Audit gate at --audit-level=high. Sister of dependency-audit-discipline (cadence outside CI)."
   response-shaping:
     description: "Named DTO tiers (Ref, Summary, Detail) for API responses. Define types upfront, implement mappers on-demand"
+  secret-rotation-lifecycle:
+    description: "Periodic rotation schedule (90d for service-role/Resend/OpenRouter/Stripe, 180d JWT/webhook signing, 365d OAuth) plus override events (compromise, offboarding, CVE, public-commit leak). Two-key 24-72h overlap window for zero-downtime. Rotation log in docs/operations-sop/secret-rotation-log.md. Verification commands for each secret."
   visual-regression:
     description: "Catch unintended UI changes via screenshot baselines. Activation criteria, Playwright setup, CI integration, cross-stack tool selection"
   cookie-security:
@@ -239,6 +255,8 @@ global:
     description: "Observability integration at every dev phase: BUILD (reportError, trackEvent), REVIEW (4 sub-reviews), TEST (post-deploy PostHog check), MONITOR (incident detection), DEBUG (transversal — dev-time, review-time, production via MCP)"
   nextjs-app-router-conventions:
     description: "App Router file conventions, proxy.ts pattern (not middleware.ts), route groups, layouts vs templates, 'use cache' vs deprecated unstable_cache (Next.js 16.2), server-only/client-only boundary enforcement"
+  pre-fork-security-checklist:
+    description: "Mandatory items every fork MUST verify before first non-local deploy: ALLOWED_ORIGINS secret, NSAllowsLocalNetworking removed, RESEND_FROM_EMAIL verified domain, OPENROUTER_API_KEY, enable_signup business choice, vendor placeholders replaced, dev/prod env split, prod auth overrides (sessions/rate_limit/captcha), Supabase Dashboard configured, public bucket trade-offs. Each item has a grep verification command for CI gating."
   pre-launch-checklist:
     description: "Complete checklist before every production deploy: infra, DB, security, Stripe, email, frontend"
   platform-package-rules:
@@ -288,6 +306,8 @@ global:
     description: "strict + noUncheckedIndexedAccess, satisfies over as, Zod at system boundaries"
   worktree-safety:
     description: "Anti-patterns and rules for parallel development with git worktrees (native and /start-wave)"
+  logging-parameter-sanitizer:
+    description: "Structured log field allowlist for logError/logInfo call sites. Blocks PII-adjacent field names (email, token, password, phone, ip, etc.) at the call site before they reach DB logs. Rule: .claude/rules/log-sanitization.md."
 
 integrations:
   push-notifications-expo:
@@ -338,6 +358,8 @@ supabase:
     description: "Supabase connection limits — pooler modes, when to use direct vs pooled"
   cors-shared-module:
     description: "One centralized CORS module for all Edge Functions"
+  edge-function-body-cap:
+    description: "MANDATORY: every Edge Function must enforce a UTF-8 byte size cap on req.body BEFORE req.json(). Use TextEncoder.encode(raw).byteLength (not raw.length, UTF-16 trap). Default 32 KB for short payloads, 64 KB for conversation/multi-record. Use readWithBodyCap() from _shared/body-cap.ts. HTTP 413 on cap exceeded. Codified from slice 3 S3-EC01 (3 storage EFs without cap)."
   edge-function-design:
     description: "Stateless, idempotent Edge Functions with proper HTTP status codes"
   edge-function-organization:
@@ -348,10 +370,14 @@ supabase:
     description: "NEVER trust client-provided prices — server-side amount verification, webhook validation"
   rate-limiting-tiers:
     description: "Progressive rate limiting: start simple, upgrade as traffic grows"
+  realtime-auth-event-lifecycle:
+    description: "MANDATORY: every realtime hook must handle 4 auth events (TOKEN_REFRESHED, SIGNED_IN, SIGNED_OUT, USER_UPDATED) plus SIGNED_OUT-during-setup race guard. Codifies slice 1-7 findings (S1-C07, S3-C04, S4-C01, S4-EC01). Hooks using useRealtimeChannel factory get all 5 guards automatically. ADR-0098."
   realtime-by-default:
     description: "Mandatory policy: every mutable-data UI must use Supabase Realtime. Valid skip reasons, authorization format, severity tiers"
   realtime-cleanup:
     description: "Subscribe/unsubscribe pattern, cleanup on unmount, channel naming conventions"
+  rls-insert-update-parity:
+    description: "MANDATORY (inviolable): every table with UPDATE policy business logic must have matching INSERT policy enforcing same invariants. Missing parity = privilege escalation. Tables routed via SECURITY DEFINER RPC still require explicit FOR INSERT WITH CHECK (false). SQL verification query included. Codified from slice 1-2 findings (S1 profiles gap + S2 migration 20260522182446)."
   response-envelope:
     description: "Edge/handlers: { data, error }; list RPCs add flat snake_case siblings next to data (total, page, page_size, total_pages or has_more, next_cursor)"
   rls-pragmatic:
@@ -370,6 +396,8 @@ supabase:
     description: "SECURITY DEFINER does not change PostgREST role GUC. Triggers checking current_setting('role') still block. Use set_config bypass pattern."
   serverless-webhook-reliability:
     description: "Response-first pattern, cold start mitigation, webhook queue, reconciliation cron for serverless webhook reliability"
+  post-squash-hardening:
+    description: "3-class regression protocol after any migration squash: (A) revoke EXECUTE on internal SECURITY DEFINER functions (pg_dump re-applies GRANT ALL to PUBLIC), (B) recreate cross-schema policies on realtime.messages (pg_dump skips cross-schema policies), (C) re-issue role-scoped storage policies. Pre-squash inventory + hardening migration + verification probes. ADR-0096."
   session-proxy-pattern:
     description: "proxy.ts vs middleware.ts, getClaims() vs getUser(), adding public routes"
   storage-and-images:
@@ -382,3 +410,5 @@ supabase:
     description: "Generated types from database — without them, TypeScript strict mode is useless"
   webhook-handling:
     description: "Log, verify signature, deduplicate, process — every incoming webhook must be safe"
+  worktree-db-isolation:
+    description: "Per-worktree Supabase instance pattern for parallel agent work without DB collision. Each worktree runs its own `supabase start` on a sequential port slot (54321/54322/...). Standard ready; full implementation is a fork handoff (docs/research/2026-05-23-handoffs/02-worktree-db-isolation.md)."

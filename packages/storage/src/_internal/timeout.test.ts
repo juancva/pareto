@@ -8,7 +8,7 @@ import { withUploadTimeout } from "./timeout";
 
 describe("withUploadTimeout", () => {
   it("resolves with the original value when promise settles before timeout", async () => {
-    const result = await withUploadTimeout(Promise.resolve("ok"), 5000);
+    const result = await withUploadTimeout(() => Promise.resolve("ok"), 5000);
     expect(result).toBe("ok");
   });
 
@@ -16,7 +16,7 @@ describe("withUploadTimeout", () => {
     vi.useFakeTimers();
 
     const neverResolves = new Promise<string>(() => {});
-    const race = withUploadTimeout(neverResolves, 1000);
+    const race = withUploadTimeout(() => neverResolves, 1000);
 
     vi.advanceTimersByTime(1001);
 
@@ -27,6 +27,6 @@ describe("withUploadTimeout", () => {
 
   it("propagates rejection from the original promise", async () => {
     const failing = Promise.reject(new Error("network error"));
-    await expect(withUploadTimeout(failing, 5000)).rejects.toThrow("network error");
+    await expect(withUploadTimeout(() => failing, 5000)).rejects.toThrow("network error");
   });
 });

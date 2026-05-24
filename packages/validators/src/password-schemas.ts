@@ -10,7 +10,11 @@ export const emailSchema = z
 export const passwordSchema = z
   .string()
   .min(1, "Password is required")
-  .max(128, "Password must be 128 characters or fewer")
+  // S1-S13: bcrypt silently truncates at 72 bytes; cap here to prevent false-sense of
+  // entropy on long passwords and to surface the limit as a clear validation error.
+  .max(72, "Password must be 72 characters or fewer")
+  // S1-S13: reject passwords that are all whitespace (spaces pass char-count but not entropy)
+  .refine((p) => p.trim().length >= 8, "Password cannot consist only of whitespace")
   .refine(
     (p) => PASSWORD_RULES.every((r) => r.regex.test(p)),
     "Password does not meet all requirements",
@@ -18,14 +22,15 @@ export const passwordSchema = z
 
 export const loginSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1, "Password is required"),
+  // S1-S13: bcrypt DoS prevention — reject payloads above the 72-byte truncation limit
+  password: z.string().min(1, "Password is required").max(72),
 });
 
 export const signUpSchema = z
   .object({
     email: emailSchema,
     password: passwordSchema,
-    confirmPassword: z.string().min(1, "Please confirm your password"),
+    confirmPassword: z.string().min(1, "Please confirm your password").max(72),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -39,7 +44,7 @@ export const forgotPasswordSchema = z.object({
 export const updatePasswordSchema = z
   .object({
     password: passwordSchema,
-    confirmPassword: z.string().min(1, "Please confirm your password"),
+    confirmPassword: z.string().min(1, "Please confirm your password").max(72),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -48,9 +53,9 @@ export const updatePasswordSchema = z
 
 export const changePasswordWithCurrentSchema = z
   .object({
-    currentPassword: z.string().min(1, "Current password is required"),
+    currentPassword: z.string().min(1, "Current password is required").max(72),
     password: passwordSchema,
-    confirmPassword: z.string().min(1, "Please confirm your password"),
+    confirmPassword: z.string().min(1, "Please confirm your password").max(72),
   })
   .refine((d) => d.password === d.confirmPassword, {
     message: "Passwords do not match",

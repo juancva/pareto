@@ -121,3 +121,4 @@ NOT required for:
 - **Cookie consent if tracking** — essential cookies don't need consent
 - See also: `soft-deletes` for deletion patterns
 - See also: `error-sanitization` for PII in logs
+- See also: `global/logging-parameter-sanitizer` for the canonical `SENSITIVE_KEYS` list applied to every server log call

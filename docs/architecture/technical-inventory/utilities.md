@@ -280,6 +280,16 @@ Centralized logging API — all server code uses these functions to write to the
 
 All functions swallow errors silently — logging must never crash app flow. In development (`NODE_ENV === "development"`), failures also emit `console.error` for visibility. Types defined in `lib/logging/types.ts`.
 
+## Log Sanitizer (`lib/logging/sanitizer.ts`)
+
+Applied automatically inside `lib/logging/index.ts` before every RPC call. Call sites do not need to sanitize manually; the wiring is at the library boundary. Canonical sensitive-key list and behavior: `agent-os/standards/global/logging-parameter-sanitizer.md`. Edit-time guard: `.claude/rules/log-sanitization.md`.
+
+| Export | Description |
+| ------ | ----------- |
+| `sanitize(value)` | Recursively walks any JSON-compatible value. Redacts leaf values whose parent key matches the canonical sensitive-key list (case-insensitive substring). Keys matched: `passw`, `token`, `secret`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`, `authorization`, `bearer`, `cookie`, `credit_card`, `card_number`, `phone`, `address`, `dob`, `national_id`, `iban`, `passcode`, `mfa_code`. Email values are partially masked `jua***@example.com` by default; `LOG_STRICT_PII=true` forces full `[REDACTED]`. |
+| `scrubMessage(str)` | Regex-based scrubber for inline log message strings. Redacts JWT tokens (`eyJ…`), bearer tokens, and API keys with common vendor prefixes. Returns the cleaned string. |
+| `REDACTED` | Canonical replacement string (`"[REDACTED]"`). Import when a call site needs to supply the sentinel value explicitly. |
+
 ## Mobile Utilities (Expo — `apps/mobile/src/lib/`)
 
 Mobile-only utilities. Platform: `[expo]`.

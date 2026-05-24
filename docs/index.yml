@@ -310,11 +310,6 @@ files:
     priority: medium
     status: active
     tech: [frontend, nextjs]
-  - path: decisions/0039-planning-id-schema-v2.md
-    context: "Load when creating, reviewing, or migrating plan task IDs, or when running planning skills (shape-spec, audit-plan, refine-phase, execute-plan, review-to-plan). ADR 0039: Planning ID Schema V2."
-    priority: medium
-    status: active
-    tech: [domain]
   - path: decisions/0046-permission-matrix-read-only.md
     context: "Load when building admin settings roles/permissions UI or considering RBAC schema changes. ADR 0046: Permission Matrix as Read-Only Reference Table."
     priority: medium
@@ -345,11 +340,6 @@ files:
     priority: medium
     status: active
     tech: [nextjs, supabase]
-  - path: decisions/0057-wave-1-3-implementation-decisions.md
-    context: "Load when reviewing boilerplate implementation decisions from Waves 1-3 (sticky headers, action menus, search-first, DataTable column visibility, URL state sync). ADR 0057: Wave 1-3 Boilerplate Implementation Decisions."
-    priority: medium
-    status: active
-    tech: [frontend, nextjs]
   - path: decisions/0060-packages-ui-stub-vs-real.md
     context: "Load when considering adding shared UI components to packages/ui, evaluating cross-platform component libraries, or deciding whether to implement Tamagui/react-native-web. ADR 0060: packages/ui Intentional Stub -- Shared Token Strategy Over Shared Components."
     priority: medium
@@ -365,11 +355,6 @@ files:
     priority: medium
     status: active
     tech: [nextjs]
-  - path: decisions/0066-sticky-toolbar-pattern.md
-    context: "Load when implementing sticky toolbars, filter bars, or tab bars in sidebar-layout pages. ADR 0066: stick filters/tabs, let title scroll away (breadcrumb provides wayfinding)."
-    priority: medium
-    status: active
-    tech: [frontend, nextjs]
   - path: decisions/0067-role-aware-account-routing.md
     context: "Load when routing the Account link in nav menus across user roles. ADR 0067: pathname on /admin/* → /admin/account (same UI as portal, URL preserved); otherwise → /portal/account."
     priority: medium
@@ -430,18 +415,43 @@ files:
     priority: medium
     status: active
     tech: [domain, supabase]
+  - path: decisions/0092-force-rls-asymmetry-legal-pages-user-activity.md
+    context: "Load when reviewing FORCE ROW LEVEL SECURITY on legal_pages or user_activity, or when evaluating whether table-owner RLS bypass is intentional. ADR-0092: both tables intentionally omit FORCE RLS because writes are service-role only; the asymmetry is documented to prevent future 'fix' regressions."
+    priority: low
+    status: active
+    tech: [supabase, database]
+  - path: decisions/0094-remove-integration-stripe-ai-usage-logs.md
+    context: "Load when wondering where stripe_webhook_events scaffold or ai_usage_logs/logAIUsage code went, or when evaluating whether to re-add Stripe or AI logging tables to the template. ADR-0094: both removed 2026-05-18 (no active callers; stripe scaffold had no idempotency ledger, ai_usage_logs had dead logAIUsage function). Specs preserved for on-demand re-introduction."
+    priority: low
+    status: active
+    tech: [supabase, database, domain]
+  - path: decisions/0095-re-squash-baseline-absorb-forward-migrations.md
+    context: "Load when running scripts/squash-to-main.sh, evaluating whether forward migrations landed since last squash need to be re-absorbed, or debugging a post-squash schema mismatch. ADR-0095: after initial squash on 2026-05-18, two forward migrations required a second squash pass to avoid runtime drift."
+    priority: medium
+    status: active
+    tech: [supabase, database]
+  - path: decisions/0096-post-squash-hardening-protocol.md
+    context: "Load BEFORE running any migration squash or db dump. ADR-0096: three regression classes silently introduced by pg_dump-based squash: (A) GRANT ALL PUBLIC restored on internal SECURITY DEFINER functions, (B) cross-schema realtime.messages RLS policies skipped, (C) storage role policies regressed. Mandatory pre-squash inventory + post-squash hardening migration + verification probes."
+    priority: high
+    status: active
+    tech: [supabase, database]
+  - path: decisions/0097-mobile-oauth-pkce-explicit.md
+    context: "Load when implementing OAuth flows in the mobile app, creating/reviewing packages/db/src/client.native.ts, or debugging silent OAuth failures on iOS/Android. ADR-0097: mobile OAuth MUST explicitly set flowType: 'pkce' in createClient() — vanilla factory defaults to implicit flow which silently fails on React Native. Codified from slice 8 review."
+    priority: medium
+    status: active
+    tech: [supabase, expo, mobile]
+  - path: decisions/0098-realtime-hooks-4-event-lifecycle.md
+    context: "Load when writing or reviewing any hook that subscribes to Supabase Realtime (useRealtimeChannel, useRealtimeProfile, useRealtimeAdminUsers, useRealtimeAuditLogs, useRealtimeLegalPages). ADR-0098: every realtime hook MUST handle 4 auth events (TOKEN_REFRESHED, SIGNED_IN, SIGNED_OUT, USER_UPDATED) plus SIGNED_OUT-during-setup race guard. Hooks using useRealtimeChannel factory get all 5 guards automatically. Standard: supabase/realtime-auth-event-lifecycle.md."
+    priority: high
+    status: active
+    tech: [supabase, realtime, react]
+  - path: decisions/0099-storage-janitor-template-default.md
+    context: "Load when reviewing the storage module, adding file-lifecycle logic, or evaluating cleanup cron jobs. ADR-0099: Pareto template ships WITHOUT an active storage janitor cron — gap is documented as DEBT-015 in app-snapshot.md. Chosen option (b): document the gap + keep partial index idx_user_files_unconfirmed; forks implement cleanup per their own retention policy. Active janitor in template would couple forks to a specific business rule they may not want."
+    priority: medium
+    status: active
+    tech: [supabase, storage]
   - path: decisions/0091-fork-time-index-yml-filtering.md
     context: "Load when editing scripts/create-project.sh, .templateignore, docs/index.yml, or designing how Pareto-internal artifacts are excluded from forks. ADR 0091: Python post-rsync step filters docs/index.yml entries whose paths match .templateignore, preventing broken Master Map pointers in every fork."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0073-progressive-depth-loop-skills.md
-    context: "Load when building, reviewing, or modifying any loop/orchestrator skill. ADR 0073: Progressive depth as default. Cheap triage first, escalate on findings, --thorough for full depth."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0074-model-aware-dispatch-review-agents.md
-    context: "Load when dispatching reviewer agents, choosing model tiers for review loops, or optimizing token cost in orchestrators. ADR 0074: Model-Aware Dispatch."
     priority: medium
     status: active
     tech: [domain]
@@ -455,17 +465,17 @@ files:
     priority: medium
     status: active
     tech: [supabase, database]
+  - path: decisions/0100-pagination-and-url-state-criteria.md
+    context: "Load when choosing pagination strategy (offset vs cursor) or URL state management for a new list/table. ADR-0100: criteria decision tree for pagination and URL state."
+    priority: medium
+    status: active
+    tech: [nextjs, database, domain]
+  - path: decisions/0103-fork-light-profile.md
+    context: "Load when forking Pareto, choosing a fork profile, or curating which ADRs ship with a new project. ADR-0103: ship two fork profiles (full vs light); only filter ADRs (not standards/rules) to avoid breaking cross-refs."
+    priority: medium
+    status: active
+    tech: [domain]
   # ── Feature Registry ────────────────────────────────────────────────────────
-  - path: ../features/README.md
-    context: "Load when installing a feature module, deciding what belongs in the base template, or understanding the feature registry philosophy. Entry point for all installable feature modules."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: ../features/registry.json
-    context: "Load when automating feature installation, reading module file manifests, or understanding what files each feature module touches."
-    priority: medium
-    status: active
-    tech: [domain]
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
@@ -505,6 +515,16 @@ files:
   - path: qa/testing-strategy.md
     context: "Cross-cutting testing strategy. P0/P1/P2 tier definitions, command-to-tier mapping, how to add a feature to the right gate, and known P0 gaps (BUG-003/004/005, DEBT-016). Feature overviews link here instead of duplicating tier definitions."
     priority: high
+    status: active
+    tech: [domain, nextjs, supabase]
+  - path: qa/2026-05-23-worktree-rescue-inventory.md
+    context: "Load when investigating the 2026-05-19 orphan worktrees incident or understanding how the worktree radar/session-end guardrails were designed. Forensic inventory: 13 worktrees, 27 unmerged commits, triage P0-P3, recovery decisions."
+    priority: low
+    status: active
+    tech: [domain]
+  - path: qa/pattern-audit/2026-05-19-exit-report.md
+    context: "Load when reviewing the methodology and decisions from the 2026-05-19 code-as-context pattern audit. Most recommendations were superseded by slices 1-8 but the architectural proposals section contains deferred decisions."
+    priority: low
     status: active
     tech: [domain, nextjs, supabase]
   - path: architecture/technical-inventory/triggers.md
@@ -717,26 +737,6 @@ files:
     tech: [domain]
   - path: features/account/README.md
     context: "Load when building user settings, profile page, or account management."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/account/billing/README.md
-    context: "Load when implementing Billing & Payments."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/account/billing/invoice-history.md
-    context: "Load when implementing Invoice History."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/account/billing/payment-methods.md
-    context: "Load when implementing Payment Methods."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/account/billing/plan-management.md
-    context: "Load when implementing Plan Management."
     priority: medium
     status: stub
     tech: [nextjs, supabase]
@@ -1490,51 +1490,6 @@ files:
     priority: medium
     status: stub
     tech: [supabase, nextjs]
-  - path: features/onboarding/README.md
-    context: "Load when implementing wizards, user tours, or onboarding checklists. Wizard sub-feature is shipped; checklist and tours are stubs."
-    priority: medium
-    status: active
-    tech: [nextjs, supabase]
-  - path: features/onboarding/checklist/README.md
-    context: "Load when implementing Onboarding Checklist."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/checklist/progress-tracking.md
-    context: "Load when implementing Progress Tracking."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/tours/README.md
-    context: "Load when implementing Product Tours."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/tours/guided-tours.md
-    context: "Load when implementing Guided Tours."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/tours/tooltips.md
-    context: "Load when implementing Tooltips."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/wizard/README.md
-    context: "Load when implementing Onboarding Wizard."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/wizard/skip-logic.md
-    context: "Load when implementing Skip Logic."
-    priority: low
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/onboarding/wizard/step-flow.md
-    context: "Load when working with the onboarding wizard: 3-step Dialog (Welcome, Brand Setup, Done), StepWizard shell, complete_onboarding() RPC, completeOnboardingAction server action."
-    priority: medium
-    status: active
-    tech: [nextjs, supabase]
   - path: features/search/README.md
     context: "Load when implementing full-text search, filtering, or sorting."
     priority: medium

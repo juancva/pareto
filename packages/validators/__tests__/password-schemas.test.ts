@@ -63,9 +63,15 @@ describe("passwordSchema", () => {
     expect(passwordSchema.safeParse("Abcde1fg").success).toBe(true);
   });
 
-  it("accepts a password at exactly 128 characters (boundary: max)", () => {
-    const long = "Aa1" + "x".repeat(125);
+  // S1-S13: bcrypt silently truncates at 72 bytes; cap at 72 to surface the limit
+  it("accepts a password at exactly 72 characters (boundary: bcrypt max)", () => {
+    const long = "Aa1" + "x".repeat(69);
     expect(passwordSchema.safeParse(long).success).toBe(true);
+  });
+
+  it("rejects a password longer than 72 characters (S1-S13: bcrypt truncation boundary)", () => {
+    const tooLong = "Aa1" + "x".repeat(70);
+    expect(passwordSchema.safeParse(tooLong).success).toBe(false);
   });
 
   it("rejects an empty string", () => {
@@ -78,11 +84,6 @@ describe("passwordSchema", () => {
 
   it("rejects a password at 7 characters (boundary: just under min)", () => {
     expect(passwordSchema.safeParse("Secure1").success).toBe(false);
-  });
-
-  it("rejects a password longer than 128 characters (boundary: over max)", () => {
-    const tooLong = "Aa1" + "x".repeat(126);
-    expect(passwordSchema.safeParse(tooLong).success).toBe(false);
   });
 
   it("rejects a password missing an uppercase letter", () => {

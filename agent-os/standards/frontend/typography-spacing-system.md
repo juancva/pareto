@@ -57,3 +57,4 @@ Key page layout values: `px-4 py-6 lg:px-6 lg:py-8` (page padding), `gap-6` (hea
 - **Responsive headings** — `text-2xl md:text-3xl` for page titles
 - See also: `tailwind-conventions` for spacing scale and utility patterns
 - See also: `theme-dark-mode` for color tokens
+- See also: `frontend/semantic-html-base-styling` to apply these token classes automatically via `@layer base` (no per-call utility classes needed)

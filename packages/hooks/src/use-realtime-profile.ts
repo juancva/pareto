@@ -53,9 +53,11 @@ function useRealtimeProfile(): void {
         })
         .subscribe();
 
-      // Check cancelled again after subscribe() in case cleanup fired while
-      // we were awaiting getClaims() (realtime-cleanup fast-unmount pattern).
-      if (cancelled) {
+      // S3-C04: also check signedOut. SIGNED_OUT may fire between the line-37
+      // gate and subscribe() completion; without this branch the channel for
+      // the just-ended session would leak until unmount. The unconditional
+      // removeChannel covers both fast-unmount AND mid-setup sign-out.
+      if (cancelled || signedOut) {
         supabase.removeChannel(ch);
         return;
       }
@@ -71,7 +73,10 @@ function useRealtimeProfile(): void {
     const {
       data: { subscription: authSubscription },
     } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "TOKEN_REFRESHED") {
+      // S4-C01: SIGNED_IN rebuild branch. supabase-js fires SIGNED_IN (not
+      // TOKEN_REFRESHED) on initial sign-in; cross-tab SIGNED_OUT -> SIGNED_IN
+      // would leave the channel torn down without this branch.
+      if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") {
         // Fire async setup without awaiting — sync listener requirement.
         // setup() will removeChannel(channel) before re-subscribing.
         signedOut = false;

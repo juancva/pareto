@@ -18,7 +18,7 @@ import { Alert, AppState } from "react-native";
 
 import { createClient } from "@pareto/db";
 
-const supabase = createClient();
+import { clearPersistedCache } from "./query-client";
 
 type AuthContextValue = {
   session: Session | null;
@@ -29,6 +29,8 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  // S1-S11: lazy construction; SecureStore adapter is ready when component mounts
+  const supabase = useRef(createClient()).current;
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -70,6 +72,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         initialSessionFiredRef.current = true;
         setIsLoading(false);
       }
+      if (event === "TOKEN_REFRESHED" && s) {
+        // Refresh auth on all realtime channels so private=true subscriptions
+        // don't lose their JWT after ~1h. supabase.realtime.setAuth is sync.
+        // Standard: supabase/realtime-cleanup (slice 8 standard amend).
+        supabase.realtime.setAuth(s.access_token);
+      }
+      // S7-EC08: clear RQ cache + persisted AsyncStorage on sign-out to
+      // prevent User A's profile/admin data flashing while User B's network
+      // response is in flight on a shared device. The "auth" prefix
+      // exclusion in persistQueryClient only protects auth queries.
+      if (event === "SIGNED_OUT") {
+        clearPersistedCache();
+      }
+      // SIGNED_OUT: setSession(null) below triggers AuthGate navigation.
+      // USER_UPDATED: setSession(s) below propagates fresh user data.
       setSession(s);
     });
 
@@ -90,7 +107,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!sessionRef.current) return;
       if (state === "active") {
         supabase.auth.startAutoRefresh();
-      } else {
+      } else if (state === "background") {
+        // S1-S16: only stop refresh on "background"; "inactive" is iOS-only transient
+        // state (notification pull-down, app switcher) and should not interrupt refresh
         supabase.auth.stopAutoRefresh();
       }
     });

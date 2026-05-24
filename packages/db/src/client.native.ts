@@ -55,6 +55,11 @@ export function createClient() {
   client = createSupabaseClient<Database>(url, key, {
     auth: {
       storage: ExpoSecureStoreAdapter,
+      // PKCE flow is mandatory for OAuth on native (Apple/Google/GitHub).
+      // supabase-js v2 defaults to "implicit" when unset on createClient
+      // (PKCE default only applies to @supabase/ssr.createBrowserClient).
+      // apps/mobile/src/lib/auth/oauth.ts depends on supabase-js owning the verifier.
+      flowType: "pkce",
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false, // Deep linking handles OAuth callbacks

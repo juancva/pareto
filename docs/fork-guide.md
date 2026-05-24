@@ -2,16 +2,35 @@
 
 How to create a new project using this pareto as a starting point.
 
+## Choosing a Fork Profile
+
+Pareto ships two fork profiles. Pick one based on how much template history you want to inherit.
+
+| Profile | Command | ADRs in `docs/decisions/` | When to choose |
+|---------|---------|---------------------------|----------------|
+| **Full** (default) | `./scripts/create-project.sh <name>` | ~94 (all Pareto-as-product history) | Long-term product, multi-team, want full decision context to learn from |
+| **Light** | `./scripts/create-project-light.sh <name>` | ~11 (foundational only) | Proof-of-concept, side project, solo dev who wants a clean slate |
+
+Both profiles share the same code, standards, agents, rules, and migrations. The only difference is the ADR set:
+
+- **Full** preserves every architectural decision (logging primitives, RLS, monorepo, plus phase scoping, UI placement, feature roadmap, etc.).
+- **Light** keeps only architectural inviolables (~11 ADRs: logging, RLS, backend layer, monorepo contract, entity-hook SSoT, redirect security, cross-platform parity, etc.). The rest moves to `docs/archive/fork-light-adrs-archive/` with an INDEX.md you can re-promote from.
+
+The foundational set is customizable: edit `scripts/fork-profiles/foundational-adrs.txt` (one ADR ID per line, comments allowed) before running `create-project-light.sh`.
+
+> **Not sure?** Default to **Full**. The archived ADRs are easy to skim and prevent re-deriving decisions Pareto has already made. Choose **Light** only when the volume of ADRs is real friction (1-week prototype, throwaway POC). Standards, rules, and agents are NOT filtered in either profile (filtering them would break cross-references). See ADR-0103.
+
 ## Quick Start (automated)
 
 ```bash
 cd ~/code/pareto
-./scripts/create-project.sh <project-name>
+./scripts/create-project.sh <project-name>            # Full profile
+./scripts/create-project-light.sh <project-name>      # Light profile
 ```
 
-This single command handles everything: copy, cleanup, migration squash, git init, and GitHub repo creation.
+The full command handles everything: copy, cleanup, migration squash, git init, and GitHub repo creation. The light command wraps the full command and adds the ADR archive step on top (one extra commit on the initial main branch).
 
-**Flags:**
+**Flags (both scripts):**
 
 - `--no-github`: skip GitHub repo creation (local only)
 - `--no-squash`: keep all migrations as-is (don't squash to 3)
@@ -52,7 +71,7 @@ This single command handles everything: copy, cleanup, migration squash, git ini
 | Path                    | Why                                              |
 | ----------------------- | ------------------------------------------------ |
 | `components/ui/`        | shadcn/ui primitives (read-only by convention)   |
-| `docs/decisions/`       | Architecture Decision Records (50 template-relevant ADRs included) |
+| `docs/decisions/`       | Architecture Decision Records (~94 in Full, ~11 in Light; rest under `docs/archive/fork-light-adrs-archive/`) |
 
 ### Typical customization phases
 

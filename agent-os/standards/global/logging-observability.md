@@ -137,3 +137,4 @@ See `docs/infrastructure/posthog/README.md` for MCP setup.
 - See also: `database/event-logging` for the 3 DB event tables
 - See also: `devtools-debugging` for reading logs in the browser
 - See also: `observability-developer-workflow` for the full development cycle integration
+- See also: `global/logging-parameter-sanitizer` for the `sanitize()` wrapper that scrubs PII/secrets from `logError`/`logAudit`/`logIntegration` payloads

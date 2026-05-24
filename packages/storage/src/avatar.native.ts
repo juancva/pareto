@@ -98,21 +98,25 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
         type: "image/webp",
       } as unknown as Blob);
 
-      const res = await withUploadTimeout(
-        fetch(`${supabaseUrl}/storage/v1/object/${AVATARS_BUCKET}/${path}`, {
-          method: "POST",
-          headers: {
-            // Do NOT log session.access_token. withRetry/reportError must not
-            // capture this header into thrown errors.
-            Authorization: `Bearer ${session.access_token}`,
-            // x-upsert overwrites the existing object without creating a new
-            // version row. Required so the user has at most one avatar object.
-            "x-upsert": "true",
-            // Cache-Control parity with avatar.ts (web sets via supabase-js).
-            "Cache-Control": `max-age=${UPSERT_CACHE_CONTROL}`,
-          },
-          body: formData,
-        }),
+      // Pass fetch as a callback so the AbortController signal can be threaded
+      // in when the Fetch API respects it on this RN runtime.
+      const res = await withUploadTimeout<Response>(
+        (signal) =>
+          fetch(`${supabaseUrl}/storage/v1/object/${AVATARS_BUCKET}/${path}`, {
+            method: "POST",
+            headers: {
+              // Do NOT log session.access_token. withRetry/reportError must not
+              // capture this header into thrown errors.
+              Authorization: `Bearer ${session.access_token}`,
+              // x-upsert overwrites the existing object without creating a new
+              // version row. Required so the user has at most one avatar object.
+              "x-upsert": "true",
+              // Cache-Control parity with avatar.ts (web sets via supabase-js).
+              "Cache-Control": `max-age=${UPSERT_CACHE_CONTROL}`,
+            },
+            body: formData,
+            signal,
+          }),
         UPLOAD_TIMEOUT_MS,
       );
 

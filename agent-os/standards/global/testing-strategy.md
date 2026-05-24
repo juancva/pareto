@@ -314,6 +314,82 @@ it("should not double-charge when cart has duplicates (fix: #123)", () => {
 | UI crashes (removeChild, infinite loops)    | P1 — usually        |
 | UX bugs (wrong redirects, stale data)       | P2 — when impactful |
 
+## SSR Smoke Test
+
+Validates that Next.js pages render correctly server-side and that metadata actually
+reaches the HTML output. This catches SSR drift: cases where `export const metadata`
+exists in the source but the rendered HTML is missing the tags (rare but possible with
+misconfigured layouts or Suspense boundaries wrapping metadata).
+
+Source: synthesis.md CP-04 (build-new reverse engineering, 2026-05-23).
+
+### When to run
+
+Run the SSR smoke test:
+- As part of CI after the build step (before deploy)
+- As part of the post-deploy verification checklist
+- Any time page metadata is added or modified
+
+### What to test
+
+Fetch 3 public routes via HTTP and assert on the raw HTML:
+
+```ts
+// apps/web/tests/integration/ssr-metadata.test.ts
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+
+const BASE_URL = process.env.TEST_BASE_URL ?? "http://localhost:3000";
+
+const PUBLIC_ROUTES = [
+  { path: "/", titleMatch: /Pareto|App Name/ },
+  { path: "/login", titleMatch: /Sign in|Log in/ },
+  { path: "/sign-up", titleMatch: /Sign up|Create account/ },
+];
+
+describe("SSR Smoke Test", () => {
+  for (const route of PUBLIC_ROUTES) {
+    it(`${route.path} renders title and og:title in HTML`, async () => {
+      const res = await fetch(`${BASE_URL}${route.path}`);
+      expect(res.status).toBe(200);
+
+      const html = await res.text();
+
+      // title tag present
+      expect(html).toMatch(/<title>/);
+      expect(html).toMatch(route.titleMatch);
+
+      // og:title meta tag present
+      expect(html).toMatch(/property="og:title"/);
+
+      // description meta tag present
+      expect(html).toMatch(/name="description"/);
+    });
+  }
+});
+```
+
+### CI integration
+
+Run the SSR smoke test after `next build` in the CI pipeline:
+
+```yaml
+- name: SSR smoke test
+  run: |
+    pnpm build
+    pnpm start &
+    sleep 5
+    pnpm vitest run tests/integration/ssr-metadata.test.ts
+  env:
+    TEST_BASE_URL: http://localhost:3000
+```
+
+### Rules for SSR smoke tests
+
+- Test at minimum 3 public routes: home, login, one marketing page.
+- Assert `<title>`, `property="og:title"`, and `name="description"` are present in the raw HTML string.
+- Run on every CI build. A build that passes TypeScript but fails SSR metadata is a broken build.
+- See also: `frontend/mandatory-page-metadata` for the metadata export requirement.
+
 ## Post-Deploy Verification
 
 After deploying to staging, verify observability works before merging to main. Steps 1, 3, 4 apply only if PostHog is configured (see ADR-0022).
