@@ -24,9 +24,22 @@ Redact any object key that matches these tokens (case-insensitive, partial subst
 **Full-mask tier** -> value replaced by `"[REDACTED]"`:
 
 ```
-passw, token, secret, _key, crypt, salt, certificate,
-otp, ssn, cvv, cvc, authorization, bearer, cookie,
-credit_card, card_number
+# Auth / secrets
+passw, passcode, pin_code, mfa_code, token, secret,
+_key, crypt, salt, certificate, otp, authorization,
+bearer, cookie, security_answer
+
+# Identity / fintech PII
+ssn, national_id, tax_id, dob, birthdate, birth_date,
+phone, address, street, postal, zipcode,
+iban, swift, account_number, routing,
+cvv, cvc, credit_card, card_number
+```
+
+**Allowlist (exact-match, never redact)** -> correlation tokens that match `_key` substring but are NOT secrets:
+
+```
+idempotency_key, idempotency-key, request_id, trace_id
 ```
 
 **Partial-mask tier** -> `jua***@example.com` shape (keeps first 3 chars of local part + domain), or full redact when `LOG_STRICT_PII=true`:
@@ -45,8 +58,12 @@ export const REDACTED = "[REDACTED]";
 
 Behavior:
 - Recursively traverses nested objects and arrays
-- Returns primitives unchanged
-- Cycle-safe (WeakSet); cycles return `"[REDACTED]"`
+- Returns primitives unchanged (except strings, see below)
+- **Strings** are regex-scrubbed for embedded emails and JWTs (defense in depth: catches `message: "Reset for juan@x.com"` and stringified JWT payloads)
+- **JSON-shaped strings** (start with `{` or `[`) are parsed, sanitized, and re-stringified (closes the bypass where callers pass `JSON.stringify(payload)`)
+- Email keys checked BEFORE the secret list so `email_address` partial-masks instead of being caught by `"address"`
+- Allowlisted keys (`idempotency_key`, `request_id`, `trace_id`) preserved exactly so audit-trail correlation survives redaction
+- Cycle-safe via path-based ancestor tracking (siblings sharing the same legitimate object are preserved; only true ancestor cycles return `"[REDACTED]"`)
 - Depth ceiling at 16 (defensive); past the ceiling values return `"[REDACTED]"`
 - Email match falls back to `"[REDACTED]"` when the value is not a parseable `local@domain` string
 

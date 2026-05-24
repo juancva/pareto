@@ -212,7 +212,7 @@ describe("logIntegration", () => {
     vi.clearAllMocks();
   });
 
-  it("calls log_integration_event RPC with correct mapped params", async () => {
+  it("calls log_integration_event RPC with correct mapped params (scrubs email from requestSummary)", async () => {
     await logIntegration({
       service: "resend",
       direction: "outbound",
@@ -226,7 +226,8 @@ describe("logIntegration", () => {
       p_service: "resend",
       p_direction: "outbound",
       p_status_code: 200,
-      p_request_summary: "Send email to user@example.com: Welcome",
+      // sanitizer scrubs raw emails in freeform strings (defense-in-depth for stringified payloads)
+      p_request_summary: "Send email to [REDACTED]: Welcome",
       p_response_summary: "id=msg-123",
       p_duration_ms: 340,
     });
