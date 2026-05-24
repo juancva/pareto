@@ -9,6 +9,53 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Fork-readiness review loop (2026-05-24, iter-12, 5 waves A-E)
+
+29 commits landing across Security/Auth, Data Layer, Web UI, Mobile, and Packages waves, plus 1 standards harvest. All changes enforce existing ADRs; no new ADRs needed.
+
+**Security / Auth (Wave A):**
+- Security: CORS bypass when `CORS_ORIGIN` env unset in Edge Functions now requires explicit `ENV=development` for local-only bypass. Previously fell through to `*` when env was absent.
+- Security: Supabase env vars validated at module load (not first request) in all Edge Functions to fail fast on misconfiguration.
+- Security: CORS `Authorization` header added to `allowedHeaders` in Edge Function CORS setup.
+- Fix: Husky pre-commit hook executable bit set via `git update-index --chmod=+x` (was not propagated to git index; forks cloning on Linux/CI would skip hooks silently).
+- Fix: `.vscode/settings.json` + `.vscode/extensions.json` force-added despite user-global gitignore exclusion, shipping Deno LSP scope for Edge Function development.
+
+**Data Layer (Wave B):**
+- Refactor: `PaginatedOffsetEnvelope` + `PaginatedCursorEnvelope` types added to `@pareto/types` (retires 3x inline casts in admin hooks).
+- Refactor: `packages/db` gets explicit barrel `index.ts` + renames `client.ts` -> `types.ts` to match exported name.
+- Refactor: Admin query-key factories split per entity (ADR-0088 compliance).
+- Refactor: `validatePassword` error message derived from `PASSWORD_RULES` constant (single source of truth).
+- Refactor: Email validation consolidated to single source in `@pareto/validators`.
+- Fix: Realtime registry typed against `QueryClient` explicitly (was `any`).
+- Fix: Callback param types explicit on hook callbacks to silence strict TS7006.
+
+**Web UI (Wave C):**
+- Fix: 7 `page.tsx` files now export full metadata (description + openGraph) covering admin/users, portal/dashboard, portal/account, and legal slug pages — fork-readiness SEO baseline.
+- Fix: Marketing landing page `<meta description>` trimmed to 160-char limit.
+- Fix: `/legal` redirect page gets `noindex` meta to prevent duplicate indexing.
+- Fix: Sidebar nav emits `aria-current="page"` on active items for screen readers (WCAG 2.2 AA).
+- Refactor: `adminActionErrorMessage` helper extracted from inline admin error logic.
+- Refactor: `admin-audit-log-table` uses canonical `ErrorState` component.
+- Refactor: Pass-through re-export of `useUpdateUserRole` dropped (import from source directly).
+- Refactor: Namespace `React` imports converted to named imports across web app.
+
+**Mobile (Wave D):**
+- Fix: React Query `AsyncStorage` persist excludes sensitive queries (admin, profile, notifications, audit) to prevent PII landing in device storage.
+- Fix: `sign-up` screen `mountedRef` guard prevents `setState`-after-unmount in async consent flow (regression from Wave A).
+- Chore: EAS build profiles get explicit flags + `eas.json` cli config for fork-ready builds.
+- Chore: Redundant `tsconfig` overrides removed from Expo profile.
+
+**Packages / Shared (Wave E):**
+- Fix: `formatDate` returns empty string on invalid date input instead of Unix epoch (2026-01-01 00:00:00 UTC).
+- Fix: `uploadAvatar` in storage package checks session BEFORE paying image compression cost on auth failure.
+- Fix: `storage-create-upload-url` Edge Function surfaces real error message instead of generic fallback.
+- Fix: `"use client"` directive removed from shared `@pareto/storage` package source (breaks Server Component imports).
+- Refactor: `VALIDATION_ERROR_PREFIXES` moved out of `_internal/` module to close public-subpath leak.
+- Refactor: `_internal/constants` inlined into `apps/web` to close public-subpath leak (same pattern).
+
+**Documentation:**
+- NQU engineering principles harvested into `agent-os/standards/` DB and schema standards (13402f01).
+
 ### Fixed: Parallel route conflict on /legal (BUG-005, 2026-05-23)
 
 Both `apps/web/app/legal/page.tsx` AND `apps/web/app/(marketing)/legal/page.tsx` resolved to `/legal`, causing Next.js to return 500 for every route in dev (router could not build tree). Surfaced by SSR smoke test (PR #58). Decision: Option A from BUG-005 description. Kept the canonical `app/legal/[slug]/page.tsx` (has `generateStaticParams` + `LastUpdatedCaption` + `alternates.canonical` + dynamic slug allowlist); deleted the slice-6 `(marketing)/legal/` tree (privacy + terms + layout + index). Trade-off: lost per-page JSON-LD structured data from slice-6; gained better SEO baseline + working dev server. JSON-LD port deferred (requires a sanitized inline-script component to satisfy the security hook on inline HTML injection).
