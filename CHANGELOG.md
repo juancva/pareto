@@ -56,6 +56,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 **Documentation:**
 - NQU engineering principles harvested into `agent-os/standards/` DB and schema standards (13402f01).
 
+### Fixed: Client/server boundary leak in middleware (2026-05-24)
+
+- Fixed: Client Components (`sign-up-form`, `login-form`, `oauth-buttons`) could not import `PUBLIC_AUTH_ROUTES` from `lib/supabase/proxy.ts` because that module transitively imports `lib/logging/index.ts`, which carries `import "server-only"`. The chain dragged server-only into the client bundle, causing production build failures (6 errors). Route allowlists (`PUBLIC_AUTH_ROUTES`, `PUBLIC_ROUTES`, `PUBLIC_FILES`, `isPublicRoute`, `isApiRoute`) extracted to `apps/web/lib/auth/routes.ts`, a client-safe module with zero server-only imports. `proxy.ts` re-exports from `routes.ts` for back-compat. Production build passes clean. ADR-0106. (commits `4290f4ff`, `0e58a48c`)
+- Docs: fork-readiness exit report added at `docs/qa/full-review-loop/2026-05-24-fork-readiness-exit-report.md` (commit `6b99db7d`).
+
 ### Fixed: Parallel route conflict on /legal (BUG-005, 2026-05-23)
 
 Both `apps/web/app/legal/page.tsx` AND `apps/web/app/(marketing)/legal/page.tsx` resolved to `/legal`, causing Next.js to return 500 for every route in dev (router could not build tree). Surfaced by SSR smoke test (PR #58). Decision: Option A from BUG-005 description. Kept the canonical `app/legal/[slug]/page.tsx` (has `generateStaticParams` + `LastUpdatedCaption` + `alternates.canonical` + dynamic slug allowlist); deleted the slice-6 `(marketing)/legal/` tree (privacy + terms + layout + index). Trade-off: lost per-page JSON-LD structured data from slice-6; gained better SEO baseline + working dev server. JSON-LD port deferred (requires a sanitized inline-script component to satisfy the security hook on inline HTML injection).
