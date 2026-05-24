@@ -15,8 +15,14 @@ export async function resolveRedirectByRole(
   fallback: string,
 ): Promise<string> {
   try {
-    const rpcPromise = supabase.rpc("get_my_profile");
-    const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 10_000));
+    let timeoutId: ReturnType<typeof setTimeout>;
+    const rpcPromise = supabase.rpc("get_my_profile").then((r) => {
+      clearTimeout(timeoutId);
+      return r;
+    });
+    const timeoutPromise = new Promise<null>((resolve) => {
+      timeoutId = setTimeout(() => resolve(null), 3_000);
+    });
     const result = await Promise.race([rpcPromise, timeoutPromise]);
     const profile = result && "data" in result ? result.data : null;
     const role = (profile as { app_role?: string } | null)?.app_role;
