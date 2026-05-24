@@ -19,7 +19,7 @@
 | 01 | [security-scanning-ci](01-security-scanning-ci.md) | CORRECT | done | DONE | [#52](https://github.com/juancva/pareto/pull/52) | M | low |
 | 02 | [worktree-db-isolation](02-worktree-db-isolation.md) | CORRECT | Wave 1 | pending | - | M | medium (ADR required) |
 | 03 | [ssr-smoke-test](03-ssr-smoke-test.md) | CORRECT | Wave 2 | pending | - | M | low |
-| 04 | [log-sanitizer](04-log-sanitizer.md) | CORRECT | Wave 1 | PR-open | TBD | S-M | low |
+| 04 | [log-sanitizer](04-log-sanitizer.md) | CORRECT | Wave 1 | PR-open | [#54](https://github.com/juancva/pareto/pull/54) | S-M | low |
 | 05 | [semantic-html-base-styling](05-semantic-html-base-styling.md) | CORRECT | Wave 3 (single) | pending | - | M | high (afecta UI completa, requiere visual QA) |
 | 06 | ~~admin-design-system-route~~ | REVERT | - | CANCELED | - | - | Audit: solucion sin problema |
 | 07 | [playwright-system-tests-ci](07-playwright-system-tests-ci.md) | MARGINAL | Wave 2 | pending | - | M | low |
