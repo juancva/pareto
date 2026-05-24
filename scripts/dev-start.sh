@@ -165,8 +165,11 @@ detect_worktree_slot() {
     fi
   done
 
-  # All slots 1-9 taken. Fall back to candidate and let the user resolve.
-  echo "$candidate"
+  # All slots 1-9 taken. Refuse rather than silently colliding.
+  echo -e "${RED}All Supabase local slots 1-9 are occupied or pinned.${NC}" >&2
+  echo -e "${YELLOW}Stop an unused worktree with: supabase stop --project-id pareto-N${NC}" >&2
+  echo -e "${YELLOW}Or pin a free slot with: SUPABASE_WORKTREE_SLOT=N in apps/web/.env.local${NC}" >&2
+  exit 1
 }
 
 WORKTREE_SLOT=$(detect_worktree_slot)
@@ -192,9 +195,10 @@ apply_slot_offset_to_config() {
 
   if head -1 "$config" 2>/dev/null | grep -q "^# WORKTREE_SLOT="; then
     echo -e "    ${RED}supabase/config.toml carries a different slot marker.${NC}"
-    echo -e "    ${YELLOW}Restore with:${NC}"
+    echo -e "    ${YELLOW}If you changed SUPABASE_WORKTREE_SLOT, restore config.toml first:${NC}"
     echo -e "    ${YELLOW}  git update-index --no-skip-worktree supabase/config.toml${NC}"
     echo -e "    ${YELLOW}  git checkout supabase/config.toml${NC}"
+    echo -e "    ${YELLOW}then re-run pnpm dev:start to apply the new slot.${NC}"
     exit 1
   fi
 
@@ -231,7 +235,7 @@ apply_slot_offset_to_config() {
   # expected decade. If Supabase added a new port we did not rewrite, we want
   # to know NOW, not at a silent cross-slot collision later.
   local out_of_range
-  out_of_range=$(grep -nE '^(port|shadow_port|inspector_port) = [0-9]+' "$tmp" | \
+  out_of_range=$(grep -nE '^[[:space:]]*(port|shadow_port|inspector_port) = [0-9]+' "$tmp" | \
     awk -F'= ' -v offset="$offset" '
       {
         port = $2 + 0

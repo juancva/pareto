@@ -35,8 +35,8 @@ The default Next.js dev port is `3000 + SLOT`. The Edge Runtime inspector port (
 
 1. **Explicit env override:** `SUPABASE_WORKTREE_SLOT=N` in `apps/web/.env.local` or the shell. Must be a single digit 0-9; non-numeric or out-of-range values abort startup with an error.
 2. **Idempotency:** if `supabase/config.toml` already carries a `# WORKTREE_SLOT=N` marker, reuse that slot. The marker is the source of truth for "already configured worktrees".
-3. **Path-based candidate:** parent dir must be literally `trees/` (not just any ancestor segment named "trees"). Then by precedence: `phase-N-...` numeric (mod 10), trailing digits in basename (mod 10), stable hash of basename mapped to slots 1-9.
-4. **Docker-aware first-free walk:** starting at the candidate, walk slots 1-9 in order, skipping any slot whose ports are bound by a foreign process OR whose marker is pinned in a sibling worktree's `config.toml`. The sibling-marker scan is the race mitigation that lets two worktrees start near-simultaneously without an external lock.
+3. **Path-based candidate:** parent dir must be literally `trees/` (not just any ancestor segment named "trees"). Then by precedence: `phase-N-...` numeric (mod 10), trailing digits in basename (mod 10), stable hash of basename mapped to slots 1-9. When `shasum` is missing or empty, the fallback returns a deterministic safe default (slot 2) so detection never aborts.
+4. **Docker-aware first-free walk:** starting at the candidate, walk slots 1-9 in order, skipping any slot whose ports are bound by a foreign process OR whose marker is pinned in a sibling worktree's `config.toml`. The sibling-marker scan is the race mitigation that lets two worktrees start near-simultaneously without an external lock. If all 9 slots are taken, the script refuses to start with instructions to stop an unused worktree or pin a slot explicitly via `SUPABASE_WORKTREE_SLOT`.
 
 ### Mutation discipline
 
