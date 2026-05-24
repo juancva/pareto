@@ -3,6 +3,21 @@
 > **Origen:** docs/research/2026-05-23-build-new-reverse-engineering.md hallazgo CI-02
 > **Tier:** 2 (DEFER que requiere worktree + tests + verification)
 > **Estimacion:** M
+> **Status:** DEFERRED (pending testsprite review)
+
+## Status note (2026-05-23)
+
+Decidido posponer la implementacion mecanica de los 2 tests minimos (login + navegacion) descritos abajo. En lugar de escribir specs Playwright ad-hoc, primero correr `/testsprite` sobre el template para que genere los specs definitivos cubriendo TODOS los flows del template (no solo login + sidebar): auth completo (login, sign-up, forgot-password, update-password, callback, confirm), portal/dashboard, account, admin/users, admin/audit-logs, admin/settings, plus cualquier flow nuevo que ya este shipped al momento de revisar.
+
+Rationale: la version "2 tests minimos" del handoff original es lo que prescribe build-new pero no aprovecha que Pareto ya tiene mas surface E2E candidata. Es mas eficiente generar todos los specs de una vez via testsprite y curar lo que valga, que escribir manualmente 2 y ampliar despues.
+
+Workflow propuesto cuando se retome:
+1. `/testsprite` sobre `apps/web/app/` con scope = todos los flows shippeables.
+2. Curar los specs generados (eliminar duplicados, ajustar fixtures, decidir cuales son flake-prone).
+3. Implementar el job CI segun la estrategia original de este handoff (instalar chromium, build Next, server en background, upload artifacts on failure).
+4. Decidir politica de cobertura: tag `@critical` para los que blocking-gate, resto opt-in.
+
+Cuando esto se retome, refrescar primero `agent-os/standards/global/testing-strategy.md` para que mencione el tier system-test y la decision testsprite-first.
 
 ## Objetivo
 
