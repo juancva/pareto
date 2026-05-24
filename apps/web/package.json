@@ -13,6 +13,7 @@
     "test:unit:watch": "vitest tests/unit/",
     "test:unit:coverage": "vitest run tests/unit/ --coverage",
     "test:integration": "vitest run tests/integration/",
+    "test:ssr": "vitest run tests/integration/ssr-metadata.integration.test.ts",
     "test:critical": "vitest run tests/unit/auth/ tests/unit/security/",
     "test:pr": "vitest run tests/unit/",
     "test:ci": "vitest run tests/unit/auth/ tests/unit/rpcs/ tests/unit/logging/",
