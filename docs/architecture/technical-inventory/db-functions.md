@@ -14,7 +14,7 @@ STATUS: active
 
 # Database Functions (RPC) Inventory
 
-All functions use `SET search_path = pg_temp, pg_catalog, public` for injection prevention. Full reference with extension patterns: `docs/database/supabase-foundation.md`.
+All SECURITY DEFINER functions use `SET search_path = ''` for maximum injection prevention (ADR-0101); bodies must schema-qualify every reference (`public.tabla`, `auth.uid()`, `pg_catalog.now()`). Full reference: `docs/database/supabase-foundation.md`.
 
 ## Priority tiers (per function)
 
