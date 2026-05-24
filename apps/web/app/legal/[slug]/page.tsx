@@ -39,6 +39,10 @@ export async function generateMetadata({
     title: meta.title,
     description: meta.description,
     alternates: { canonical: `/legal/${slug}` },
+    openGraph: {
+      title: meta.title,
+      description: meta.description,
+    },
   };
 }
 
