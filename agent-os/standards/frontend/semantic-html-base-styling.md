@@ -44,9 +44,7 @@ Define tokens in `@theme`, then apply automatic element styles in `@layer base`:
   h6 {
     @apply text-base font-medium text-foreground;
   }
-  p {
-    @apply leading-7 text-foreground;
-  }
+  /* `p` intentionally NOT in base; see "<p> is intentionally omitted" below. */
   a:not([class]) {
     @apply text-primary underline-offset-4 hover:underline;
   }
@@ -72,18 +70,32 @@ Define tokens in `@theme`, then apply automatic element styles in `@layer base`:
 ## Scope with :not([class])
 
 The `:not([class])` selector scopes base styles to elements without explicit utility classes.
-This prevents the base styles from overriding intentional component-level styling:
+For most elements you do NOT need it: Tailwind's @layer cascade gives utilities the win
+per-property, so a `<h2 className="text-lg">` keeps `text-lg` (utility) while still
+inheriting weight / tracking / color from the base block.
 
-```tsx
-// This gets base h2 styles automatically (no class)
-<h2>Blog Post Title</h2>
+Use `:not([class])` ONLY for BEHAVIOR-changing defaults that would be a real regression
+if applied to elements with explicit classes:
 
-// This uses component-level styles (base styles do not apply)
-<h2 className="text-lg text-muted-foreground">Sidebar Widget Title</h2>
-```
+- `a:not([class])` (underline + primary color: nav links and icon buttons have explicit class)
+- `ul:not([class])`, `ol:not([class])` (list-style + indent: custom lists override layout)
 
-Use `:not([class])` on `a`, `ul`, `ol`. Skip it on `h1-h6` and `p` since most
-content headings do not have utility classes directly applied.
+For `h1-h6`, `label`, `blockquote`: skip `:not([class])`. Utility overrides are sufficient.
+
+## `<p>` is intentionally omitted
+
+This implementation does NOT add a base style for `<p>` in `globals.css`. Naked `<p>`
+appears today inside Radix `TooltipContent` (dark bg, `text-xs`); applying `leading-7`
+and `text-foreground` there would invert contrast and inflate row height. Long-form
+copy that needs paragraph styling should opt in via:
+
+- `@tailwindcss/typography` `prose` class on the wrapping article (preferred for MDX,
+  legal pages, blog posts)
+- Explicit `className="leading-7"` on the `<p>` where the content owner wants it
+
+If naked `<p>` becomes the dominant case for content pages later, add it to the base
+block AND migrate consumers that depend on the tooltip-text behavior (search the
+codebase for `<p>{` inside `<TooltipContent>` before flipping the rule).
 
 ## Where to Apply This Pattern
 
