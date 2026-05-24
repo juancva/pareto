@@ -153,6 +153,5 @@ export function useAdminAuditLogs(params: AuditLogParams) {
     // REALTIME (0ms) caused double-invalidation: every remount refetched.
     staleTime: CACHE_TIERS.FRESH,
     placeholderData: (prev: AuditLogsResponse | undefined) => prev,
-    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }

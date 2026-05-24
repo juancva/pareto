@@ -87,3 +87,14 @@ export const UPSERT_CACHE_CONTROL = "60";
 export const UPLOAD_MAX_RETRIES = 2;
 export const UPLOAD_RETRY_DELAYS_MS = [1000, 3000] as const;
 
+/**
+ * Upload timeout bounds.
+ * MIN: floor used for short files and non-upload EF calls (link, delete).
+ * MAX: ceiling for very large files on slow connections (~5 min) — prevents
+ * an unbounded timeout from hanging the browser tab indefinitely.
+ * SSoT: mirrors UPLOAD_TIMEOUT_MIN_MS / UPLOAD_TIMEOUT_MAX_MS in
+ *   supabase/functions/_shared/storage-constants.ts (ADR-0080 two-adapters rule).
+ */
+export const UPLOAD_TIMEOUT_MIN_MS = 30_000; // 30 s
+export const UPLOAD_TIMEOUT_MAX_MS = 300_000; // 5 min
+

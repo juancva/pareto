@@ -44,7 +44,7 @@ export function CookieConsentBanner() {
 
   return (
     <div
-      role="dialog"
+      role="region"
       aria-label="Cookie consent"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-50 p-4"
     >
