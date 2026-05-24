@@ -69,8 +69,9 @@ export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
               required
               disabled={isPending}
               aria-invalid={!isValid}
+              aria-describedby="app-name-hint"
             />
-            <p className="text-muted-foreground text-xs">Between 1 and 100 characters.</p>
+            <p id="app-name-hint" className="text-muted-foreground text-xs">Between 1 and 100 characters.</p>
           </div>
           <div className="flex justify-end">
             <Button type="submit" disabled={!isValid || !isDirty || isPending}>

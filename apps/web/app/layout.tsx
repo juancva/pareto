@@ -44,7 +44,7 @@ export default function RootLayout({
       >
         <a
           href="#main-content"
-          className="focus-visible:bg-background focus-visible:text-foreground sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:z-50 focus-visible:p-4"
+          className="focus-visible:bg-background focus-visible:text-foreground focus-visible:ring-ring sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:z-50 focus-visible:p-4 focus-visible:ring-2 focus-visible:outline-none"
         >
           Skip to content
         </a>
