@@ -7,6 +7,8 @@
 
 ## Status note (2026-05-23)
 
+**Re-confirmado 2026-05-23 (segunda sesion):** intento de ejecutar el plan original "2 tests minimos + workflow" pausado. Usuario reconfirma DEFER hasta tener resultados de TestSprite. NO crear worktree `feat/build-new-playwright-ci`, NO escribir specs ad-hoc, NO crear `.github/workflows/e2e.yml` todavia. Proximo paso cuando se retome: `/testsprite prd` en sesion nueva, correr TestSprite externamente, luego `/testsprite absorb` + workflow CI completo de una sola pasada.
+
 Decidido posponer la implementacion mecanica de los 2 tests minimos (login + navegacion) descritos abajo. En lugar de escribir specs Playwright ad-hoc, primero correr `/testsprite` sobre el template para que genere los specs definitivos cubriendo TODOS los flows del template (no solo login + sidebar): auth completo (login, sign-up, forgot-password, update-password, callback, confirm), portal/dashboard, account, admin/users, admin/audit-logs, admin/settings, plus cualquier flow nuevo que ya este shipped al momento de revisar.
 
 Rationale: la version "2 tests minimos" del handoff original es lo que prescribe build-new pero no aprovecha que Pareto ya tiene mas surface E2E candidata. Es mas eficiente generar todos los specs de una vez via testsprite y curar lo que valga, que escribir manualmente 2 y ampliar despues.
