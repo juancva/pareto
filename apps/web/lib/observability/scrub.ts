@@ -11,10 +11,11 @@
  * missing (alerts on missing keys are harder to author).
  */
 
-const EMAIL_RE = /[\w.+\-]+@[\w-]+\.[\w.-]+/g;
-// JWT shape: three base64url segments separated by dots; min ~50 chars.
-const JWT_RE = /\beyJ[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+\b/g;
-const UUID_RE = /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g;
+// Shared regex patterns (SSoT: lib/sanitization/regex.ts).
+// UUID_RE is imported here because observability contexts (PostHog) redact UUIDs
+// to prevent resource-path reconstruction and entity enumeration across users.
+// DB logging (sanitizer.ts) intentionally omits UUID_RE — see regex.ts policy comment.
+import { EMAIL_RE, JWT_RE, UUID_RE } from "@/lib/sanitization/regex";
 
 const REDACTED = "[redacted]";
 const MAX_DEPTH = 4;
