@@ -9,6 +9,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: Per-worktree Supabase isolation (2026-05-23, PR #57)
+
+Closed CP-01 / handoff #02 from build-new reverse engineering. Worktrees can now run Supabase Local in parallel without port collisions or schema contention.
+
+- **`scripts/dev-start.sh`:** detects a numeric slot (0-9) per worktree, rewrites every port in `supabase/config.toml` with offset `SLOT * 10`, suffixes `project_id` with `-N`, then `git update-index --skip-worktree` so the mutation never lands in a commit. Detection precedence: explicit `SUPABASE_WORKTREE_SLOT` env > existing config marker > path-based candidate (`trees/phase-N`, trailing digit, basename hash) > docker-aware first-free slot walk including sibling-worktree marker scan (TOCTOU race mitigation). Atomic temp-file rewrite + trap for SIGINT safety. Post-rewrite assertion catches any port line that lands outside the expected decade (future Supabase CLI additions).
+- **`.env.worktree.template`:** documented override file (ships in git via `!.env.worktree.template` exception in `.gitignore`).
+- **ADR-0102:** `docs/decisions/0102-per-worktree-supabase-isolation.md` records the four alternatives weighed (`--project-id` only, `--workdir`, cloud preview branches, untracked overlay), the chosen mechanism, the upstream config drift caveat, and the realistic 3-4 slot RAM ceiling on 16-32 GB dev Macs.
+- **Standard `supabase/worktree-db-isolation` rewritten** to match shipped mechanism. Previous content prescribed the rejected `--project-id`-only alternative and would have misled forks.
+- **Smoke-validated** with three coexisting Supabase instances (slot 0 + foreign project on slot 1 + this worktree on slot 2). Slot 4 dry-run hit all expected ports (54360-54369 + inspector 8123) and passed the post-rewrite assertion.
+- **Review:** `/full-review-loop --max 2` ran 4 reviewers (code, security, architecture, edge-cases); 4 critical + 10 should-fix from pass 1 resolved, 2 should-fix + 2 nice-to-have from pass 2 regression check resolved.
+
+### Added: PII/secret sanitizer for DB logs (2026-05-23, PR #54)
+
+Closes CP-03 + SE-02 from build-new reverse engineering. Every log call that passes JSON-typed payloads now runs them through a recursive sanitizer before the data reaches any of the four DB log tables (`system_logs`, `audit_logs`, `analytics_events`, `integration_logs`).
+
+- **`apps/web/lib/logging/sanitizer.ts`:** new module (~180 LOC). `sanitize(obj)` recursively walks any JSON-compatible value and redacts values whose keys match a canonical sensitive-key list (case-insensitive substring): `passw`, `token`, `secret`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`, `authorization`, `bearer`, `cookie`, `credit_card`, `card_number`, `phone`, `address`, `dob`, `national_id`, `iban`, `passcode`, `mfa_code`. `REDACTED` constant is the canonical replacement string. `scrubMessage(str)` applies regex patterns to redact PII that may appear inline in log message strings (JWTs, bearer tokens, API keys with common prefixes).
+- **`apps/web/lib/logging/index.ts` (wired):** `sanitize()` applied to all JSON-typed payload fields (`context`, `before`, `after`, `properties`, `request_summary`, `response_summary`); `scrubMessage()` applied to the `p_message` string argument in all 7 log functions.
+- **Email handling:** partial mask `jua***@example.com` by default (preserves 3 chars of local part + domain for support triage). `LOG_STRICT_PII=true` env var forces full `[REDACTED]` for compliance-heavy contexts.
+- **`apps/web/tests/unit/logging/sanitizer.test.ts`:** 33 tests covering recursive redaction, partial email mask, idempotency on safe objects, nested arrays, and `LOG_STRICT_PII` toggle.
+- **`agent-os/standards/global/logging-parameter-sanitizer.md` (updated):** canonical sensitive-key list expanded; behavior section documents partial email mask + `LOG_STRICT_PII`; idempotency allowlist documented.
+- **ADR-0022 addendum:** decision to partial-mask email (vs full redact) recorded in `docs/decisions/0022-posthog-optional-db-logging-default.md`.
+- **`.claude/rules/log-sanitization.md`:** edit-time rule flags unsanitized sensitive fields at logging call sites.
+
 ### Added: CI security scanning baseline (2026-05-23, PR #52)
 
 Closed SE-01 from build-new reverse engineering. The Pareto template now ships the full forkable security baseline. Every fork inherits these from commit zero.
