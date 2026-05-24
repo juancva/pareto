@@ -1,5 +1,3 @@
-"use client";
-
 /**
  * File upload adapter (Adapter 2 of the two-adapters storage module).
  * Sibling: packages/storage/src/avatar.ts (Adapter 1; has avatar.native.ts).
@@ -89,6 +87,9 @@ function isImageMime(mime: string): boolean {
  * Uploads a file via the two-phase signed-URL flow.
  * Phase 1: storage-create-upload-url EF (validation + signed URL + DB row)
  * Phase 2: supabase.storage.uploadToSignedUrl (direct to Storage)
+ *
+ * Caller responsibility: invoke from a Client Component. This function relies on
+ * browser APIs (File.slice, ArrayBuffer) and reads the browser auth session.
  *
  * Returns { fileId, path } on success. Throws with a user-friendly message on failure.
  */
