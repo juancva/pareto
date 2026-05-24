@@ -2,7 +2,7 @@
 ID: ADR-0103
 TITLE: Fork-light profile (archive non-foundational ADRs)
 AI_CONTEXT: Load when forking Pareto, choosing a fork profile, or curating which ADRs ship with a new project.
-DEPENDENCIES: []
+DEPENDENCIES: [docs/decisions/0091-fork-time-index-yml-filtering.md]
 TECH: [domain]
 ---
 
@@ -52,6 +52,7 @@ Ship `scripts/create-project-light.sh` as a thin wrapper. Filter only ADRs, not 
 **Neutral:**
 
 - The "Light" profile inherits the same standards, rules, agents, and migrations as Full; only the ADR set differs.
+- The archive commit lands on BOTH `main` and `dev` (the wrapper cherry-picks to `main`), so the "ultra-clean forkable" branch convention (CLAUDE.md) holds for fork-light projects too. If the cherry-pick fails, the wrapper warns and leaves `main` at the upstream baseline (degraded but consistent).
 
 ## Validation
 

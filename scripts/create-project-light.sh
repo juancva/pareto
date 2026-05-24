@@ -58,20 +58,28 @@ fi
 
 mkdir -p "$ARCHIVE_DIR"
 
-# Parse foundational IDs (strip comments and blanks, take first whitespace-separated token).
-FOUNDATIONAL_IDS=$(grep -v '^[[:space:]]*#' "$FOUNDATIONAL_LIST" \
-  | awk 'NF{print $1}' \
-  | sort -u)
-
-# Build a grep pattern that matches "<ID>-" at filename start.
+# Parse foundational IDs and build a grep pattern that matches "<ID>-" at
+# filename start. Validate each ID is exactly 4 digits to prevent regex
+# injection (a forker writing `.*` would silently match every ADR and turn
+# fork-light into fork-full). Use `while read` instead of `for in $var` to
+# avoid pathname expansion on tokens containing glob characters.
 GREP_PATTERN=""
-for id in $FOUNDATIONAL_IDS; do
+while IFS= read -r id; do
+  if [[ ! "$id" =~ ^[0-9]{4}$ ]]; then
+    echo "ERROR: invalid foundational ID '$id' in $FOUNDATIONAL_LIST (must be exactly 4 digits)."
+    exit 1
+  fi
   if [[ -z "$GREP_PATTERN" ]]; then
     GREP_PATTERN="^${id}-"
   else
     GREP_PATTERN="${GREP_PATTERN}|^${id}-"
   fi
-done
+done < <(grep -v '^[[:space:]]*#' "$FOUNDATIONAL_LIST" | awk 'NF{print $1}' | sort -u)
+
+if [[ -z "$GREP_PATTERN" ]]; then
+  echo "ERROR: no foundational IDs parsed from $FOUNDATIONAL_LIST. Aborting."
+  exit 1
+fi
 
 KEPT=0
 ARCHIVED=0
@@ -133,15 +141,52 @@ EOF
 echo "  Kept (foundational):  $KEPT ADRs in docs/decisions/"
 echo "  Archived (historical): $ARCHIVED ADRs in docs/archive/fork-light-adrs-archive/"
 
-# Commit the profile delta on top of the initial commit.
-cd "$TARGET_DIR"
-git add docs/decisions docs/archive
-git commit -m "chore: apply fork-light profile (archive $ARCHIVED historical ADRs)" >/dev/null 2>&1
+if [[ "$ARCHIVED" -eq 0 ]]; then
+  echo "WARN: no ADRs archived (foundational list covers all current ADRs). Skipping commit."
+  exit 0
+fi
 
-# Push to dev if create-project.sh published a remote.
+# Commit the profile delta on BOTH branches so main (the "forkable snapshot"
+# per CLAUDE.md branch strategy) and dev start in the same fork-light state.
+# create-project.sh leaves the working tree on 'dev'.
+cd "$TARGET_DIR"
+
+# Verify create-project.sh actually initialized a git repo before committing.
+if ! git rev-parse --git-dir >/dev/null 2>&1; then
+  echo "ERROR: $TARGET_DIR is not a git repository. create-project.sh likely failed; not committing."
+  exit 1
+fi
+
+git add docs/decisions docs/archive
+COMMIT_MSG="chore: apply fork-light profile (archive $ARCHIVED historical ADRs)"
+
+# Stage 1: commit on the current branch (dev).
+if ! git commit -m "$COMMIT_MSG"; then
+  echo "WARN: commit on $(git rev-parse --abbrev-ref HEAD) failed (likely no changes or pre-commit hook). Files moved but not committed."
+  exit 0
+fi
+DEV_COMMIT=$(git rev-parse HEAD)
+
+# Stage 2: replay the same change on main so the "ultra-clean forkable" branch
+# reflects the profile too. Use cherry-pick to keep one commit, identical SHA tree.
+if git show-ref --verify --quiet refs/heads/main; then
+  git checkout main >/dev/null 2>&1
+  if ! git cherry-pick "$DEV_COMMIT" >/dev/null 2>&1; then
+    echo "WARN: cherry-pick to main failed. main remains at upstream Pareto baseline; dev has the archive."
+    git cherry-pick --abort >/dev/null 2>&1 || true
+  fi
+  git checkout dev >/dev/null 2>&1
+fi
+
+# Push both branches if create-project.sh published a remote.
 if git rev-parse --abbrev-ref --symbolic-full-name @{u} >/dev/null 2>&1; then
-  CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-  git push origin "$CURRENT_BRANCH" >/dev/null 2>&1 || true
+  for branch in main dev; do
+    if git show-ref --verify --quiet "refs/heads/$branch"; then
+      if ! git push origin "$branch" 2>/dev/null; then
+        echo "Note: push of '$branch' failed; run 'git push origin $branch' manually."
+      fi
+    fi
+  done
 fi
 
 echo ""
