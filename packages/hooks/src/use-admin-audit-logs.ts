@@ -140,7 +140,7 @@ export function useAdminAuditLogs(params: AuditLogParams) {
       };
 
       return {
-        data: (raw.data ?? []).map((r) => toAuditLogEntry(r, supabase)),
+        data: (raw.data ?? []).map((r: AuditLogEntryRaw) => toAuditLogEntry(r, supabase)),
         hasMore: Boolean(raw.has_more),
         nextCursor: raw.next_cursor,
         totalCount: raw.total_count ?? undefined,

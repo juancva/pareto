@@ -7,6 +7,7 @@ import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
 import { notificationKeys } from "./query-keys/notifications";
 import { CACHE_TIERS } from "./query-config";
+import type { AuthChangeEvent } from "@supabase/supabase-js";
 import type { Json, PaginatedOffsetEnvelope } from "@pareto/types";
 
 // ---------------------------------------------------------------------------
@@ -165,7 +166,7 @@ function useRealtimeNotifications(): void {
     // Sibling drift caught by iter-6 Wave 3: useRealtimeChannel and
     // useRealtimeProfile already handle these; this hook missed them and
     // silently stopped delivering events ~1h after login.
-    const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
+    const { data: authSub } = supabase.auth.onAuthStateChange((event: AuthChangeEvent) => {
       // S4-C01: rebuild on TOKEN_REFRESHED OR SIGNED_IN (cross-tab sign-in
       // after sign-out fires SIGNED_IN, not TOKEN_REFRESHED).
       if ((event === "TOKEN_REFRESHED" || event === "SIGNED_IN") && reg.count > 0) {

@@ -133,7 +133,7 @@ export function useAdminUsers(params?: AdminUsersParams) {
 
       const raw = data as unknown as PaginatedOffsetEnvelope<AdminUserRaw>;
       return {
-        users: (raw.data ?? []).map((r) => toAdminUser(r, supabase)),
+        users: (raw.data ?? []).map((r: AdminUserRaw) => toAdminUser(r, supabase)),
         total: raw.total,
         page: raw.page,
         pageSize: raw.page_size,
