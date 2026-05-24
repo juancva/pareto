@@ -36,9 +36,24 @@ export const PUBLIC_ROUTES: readonly string[] = ["/", "/legal", ...MARKETING_PUB
 
 export const PUBLIC_FILES: readonly string[] = ["/robots.txt", "/sitemap.xml", "/manifest.json"];
 
+// Module-level Sets for O(1) exact-match lookups on every request.
+// PUBLIC_ROUTES uses .some() (prefix iteration) — a Set cannot express prefix
+// semantics, so it stays as an array. PUBLIC_FILES and PUBLIC_AUTH_ROUTES are
+// exact-match only and are converted here.
+const PUBLIC_FILES_SET = new Set(PUBLIC_FILES);
+const PUBLIC_AUTH_ROUTES_SET = new Set(PUBLIC_AUTH_ROUTES);
+
+/**
+ * Returns true when the pathname should bypass authentication.
+ *
+ * Exact-match paths (PUBLIC_FILES, PUBLIC_AUTH_ROUTES) use Set.has() — O(1).
+ * Prefix-match paths (PUBLIC_ROUTES) use Array.some() — O(n) but the array is
+ * small and static so this is negligible. Never mix the two: exact-match in
+ * PUBLIC_ROUTES would silently expose every descendant of that path.
+ */
 export function isPublicRoute(pathname: string): boolean {
-  if (PUBLIC_FILES.includes(pathname)) return true;
-  if (PUBLIC_AUTH_ROUTES.includes(pathname)) return true;
+  if (PUBLIC_FILES_SET.has(pathname)) return true;
+  if (PUBLIC_AUTH_ROUTES_SET.has(pathname)) return true;
   return PUBLIC_ROUTES.some((route) =>
     route === "/" ? pathname === "/" : pathname === route || pathname.startsWith(`${route}/`),
   );
