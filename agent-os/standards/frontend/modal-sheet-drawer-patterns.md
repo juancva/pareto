@@ -99,6 +99,7 @@ function ItemCard({ item }) {
 - Every destructive action needs a `DialogDescription` explaining consequence
 - Always provide a Cancel/Close option
 - Focus is auto-trapped by Radix — don't interfere
+- **Destructive trigger is quiet on the main view, loud only at confirmation.** The Delete/Revoke/Deactivate button on the record view itself is muted (`variant="ghost"` or `"outline"`, often icon-only or in an overflow menu), NOT a full `variant="destructive"` button competing with the primary action. The loud red `variant="destructive"` appears only on the confirm button INSIDE the AlertDialog. Rationale: a prominent destructive button next to Save invites the wrong click; danger should require the deliberate step of opening the dialog. (NQU `actions-have-hierarchy-too`.)
 
 ## Stacking (Avoid It)
 

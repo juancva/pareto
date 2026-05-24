@@ -75,7 +75,8 @@ toast("New message from Sarah", {
 | Scenario              | Toast? | Type             | Example                           |
 | --------------------- | ------ | ---------------- | --------------------------------- |
 | CRUD success          | Yes    | `success`        | "Product created"                 |
-| CRUD error            | Yes    | `error`          | "Failed to save. Try again."      |
+| CRUD error (generic, no specific record on screen) | Yes | `error` | "Failed to save. Try again."      |
+| Mutation error ON a specific visible record | **No** | — | Inline on the failed row (Retry + details) |
 | Delete with undo      | Yes    | default + action | "Deleted" with Undo button        |
 | Form validation error | **No** | —                | Show inline on form fields        |
 | Page load error       | **No** | —                | Show error state in page          |
@@ -85,6 +86,8 @@ toast("New message from Sarah", {
 | Auth error (401)      | Yes    | `error`          | "Session expired. Please log in." |
 
 **Rule:** Toast = brief confirmation of an ACTION the user took. Don't toast for things that have their own UI (form errors, page errors, loading states).
+
+**Recoverable, record-specific errors go inline, not toast.** When a mutation on a specific visible record fails (approval on a row, save on a card), surface the failure inline next to that record with a recovery affordance (Retry / view details), not as a detached corner toast. A toast for a row-level failure forces the user to mentally re-link "which row?" and disappears before they can act. Reserve toasts for lightweight, non-recoverable confirmations. (NQU `make-workflows-visible-enough-to-trust`.)
 
 ## With React Query Mutations
 
