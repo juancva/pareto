@@ -5,6 +5,7 @@ import { createClient } from "@pareto/db";
 import type { ParetoClient } from "@pareto/db/types";
 import { toAppError } from "@pareto/db/errors";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
+import type { PaginatedOffsetEnvelope } from "@pareto/types";
 
 import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
@@ -130,13 +131,7 @@ export function useAdminUsers(params?: AdminUsersParams) {
       });
       if (error) throw toAppError(error);
 
-      const raw = data as unknown as {
-        data: AdminUserRaw[];
-        total: number;
-        page: number;
-        page_size: number;
-        total_pages: number;
-      };
+      const raw = data as unknown as PaginatedOffsetEnvelope<AdminUserRaw>;
       return {
         users: (raw.data ?? []).map((r) => toAdminUser(r, supabase)),
         total: raw.total,

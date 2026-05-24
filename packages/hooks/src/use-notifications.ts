@@ -6,7 +6,7 @@ import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
 import { notificationKeys } from "./query-keys/notifications";
 import { CACHE_TIERS } from "./query-config";
-import type { Json } from "@pareto/types";
+import type { Json, PaginatedOffsetEnvelope } from "@pareto/types";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -217,13 +217,7 @@ function useNotifications(page = 1) {
       });
       if (error) throw toAppError(error);
 
-      const raw = (data ?? {}) as unknown as {
-        data: NotificationRow[];
-        total: number;
-        page: number;
-        page_size: number;
-        total_pages: number;
-      };
+      const raw = (data ?? {}) as unknown as PaginatedOffsetEnvelope<NotificationRow>;
 
       return {
         notifications: (raw.data ?? []).map(toNotification),

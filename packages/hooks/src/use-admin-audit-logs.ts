@@ -5,6 +5,7 @@ import { createClient } from "@pareto/db";
 import type { ParetoClient } from "@pareto/db/types";
 import { toAppError } from "@pareto/db/errors";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
+import type { PaginatedCursorEnvelope } from "@pareto/types";
 
 import { adminKeys } from "./query-keys/admin";
 import { CACHE_TIERS } from "./query-config";
@@ -134,10 +135,7 @@ export function useAdminAuditLogs(params: AuditLogParams) {
       });
       if (error) throw toAppError(error);
 
-      const raw = data as unknown as {
-        data: AuditLogEntryRaw[];
-        has_more: boolean;
-        next_cursor: string | null;
+      const raw = data as unknown as PaginatedCursorEnvelope<AuditLogEntryRaw> & {
         total_count: number | null;
       };
 
