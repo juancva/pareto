@@ -10,6 +10,11 @@
 //   - Webhooks (Stripe, Resend, RevenueCat): use supabase/functions/ instead
 //   - Business logic shared with mobile (no streaming): use an Edge Function instead
 //   - You need raw body access: Route Handlers buffer the body by default
+//
+// Template note: this route assumes NO tool use. Forks enabling tool calls MUST add an
+// explicit per-tool allowlist (name + description validation) before passing tools to
+// streamText. Without an allowlist, a compromised or malicious client could name a tool
+// to shadow a system-level capability. See agent-os/standards/global/ai-loop-safety-patterns.md.
 
 import { createClient } from "@/lib/supabase/server";
 import { logError, logIntegration } from "@/lib/logging";
@@ -54,6 +59,16 @@ const TEXT_ENCODER = new TextEncoder();
 /** Cap conversation length: blocks JWT-holders from sustained max-rate calls
  *  with progressively longer contexts (token-cost amplification). */
 const MAX_MESSAGES = 50;
+
+/**
+ * Per-message character cap: bounds the prompt-injection surface area of a
+ * single message. A 64 KB body cap alone still permits one message to carry
+ * 63 KB of adversarial content while the remaining messages are 1 byte each.
+ * 8 000 chars covers any realistic user turn (typical GPT-4 user turn is
+ * ~200-500 chars; 8 000 is 16-40x headroom). Forks with document-ingestion
+ * use cases should raise this value and add content-type validation.
+ */
+const MAX_MESSAGE_CHARS = 8_000;
 
 export async function POST(req: Request) {
   // 1. Pre-auth IP rate limit: bounds the cost of auth-flood attacks (random
@@ -149,6 +164,29 @@ export async function POST(req: Request) {
   if (messages.length > MAX_MESSAGES) {
     return new Response(
       JSON.stringify({ error: `messages cannot exceed ${MAX_MESSAGES} entries` }),
+      { status: 413, headers: { "Content-Type": "application/json" } },
+    );
+  }
+
+  // Per-message character cap: prevents a single oversized message from
+  // saturating the prompt-injection surface even when total body is within limit.
+  const oversizedIndex = messages.findIndex(
+    (m) =>
+      m !== null &&
+      typeof m === "object" &&
+      typeof (m as Record<string, unknown>).content === "string" &&
+      ((m as Record<string, unknown>).content as string).length > MAX_MESSAGE_CHARS,
+  );
+  if (oversizedIndex !== -1) {
+    await logError(SOURCE, "message exceeds per-message char limit", {
+      user_id: userId,
+      message_index: oversizedIndex,
+      char_count: ((messages[oversizedIndex] as Record<string, unknown>).content as string).length,
+    });
+    return new Response(
+      JSON.stringify({
+        error: `Message at index ${oversizedIndex} exceeds the ${MAX_MESSAGE_CHARS}-character limit`,
+      }),
       { status: 413, headers: { "Content-Type": "application/json" } },
     );
   }
