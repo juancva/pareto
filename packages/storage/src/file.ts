@@ -164,7 +164,12 @@ export async function uploadFile(
   );
 
   if (!envelope?.data?.token || !envelope.data.path || !envelope.data.fileId) {
-    throw new Error("Could not prepare the upload. Please try again.");
+    // Prefer the EF's error message when present (e.g. entity_type not allowlisted,
+    // rate limited) over the generic fallback which hides the real cause.
+    const efMessage = (urlData as { error?: { message?: string } } | null)?.error?.message;
+    throw new Error(
+      efMessage ? toUploadUserMessage(new Error(efMessage)) : "Could not prepare the upload. Please try again.",
+    );
   }
 
   const { token, path, fileId } = envelope.data;
