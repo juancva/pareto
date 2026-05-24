@@ -152,6 +152,5 @@ export function useAdminAuditLogs(params: AuditLogParams) {
     // STABLE would let cross-tab navigation miss new entries for up to 5 min.
     staleTime: CACHE_TIERS.REALTIME,
     placeholderData: (prev: AuditLogsResponse | undefined) => prev,
-    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }

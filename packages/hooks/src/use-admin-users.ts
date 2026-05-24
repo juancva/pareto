@@ -150,6 +150,5 @@ export function useAdminUsers(params?: AdminUsersParams) {
     // see stale rows after a role/email change. Realtime is the freshness source.
     staleTime: CACHE_TIERS.REALTIME,
     placeholderData: (prev) => prev,
-    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }
