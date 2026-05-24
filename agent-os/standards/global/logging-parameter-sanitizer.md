@@ -19,45 +19,61 @@ Pattern adapted from Rails `config/initializers/filter_parameter_logging.rb` in 
 
 ## Canonical Sensitive Field List
 
-Redact any object key that matches these tokens (case-insensitive, partial match):
+Redact any object key that matches these tokens (case-insensitive, partial substring match). Two tiers:
+
+**Full-mask tier** -> value replaced by `"[REDACTED]"`:
+
+```
+# Auth / secrets
+passw, passcode, pin_code, mfa_code, token, secret,
+_key, crypt, salt, certificate, otp, authorization,
+bearer, cookie, security_answer
+
+# Identity / fintech PII
+ssn, national_id, tax_id, dob, birthdate, birth_date,
+phone, address, street, postal, zipcode,
+iban, swift, account_number, routing,
+cvv, cvc, credit_card, card_number
+```
+
+**Allowlist (exact-match, never redact)** -> correlation tokens that match `_key` substring but are NOT secrets:
+
+```
+idempotency_key, idempotency-key, request_id, trace_id
+```
+
+**Partial-mask tier** -> `jua***@example.com` shape (keeps first 3 chars of local part + domain), or full redact when `LOG_STRICT_PII=true`:
+
+```
+email   // email, email_address, user_email, contact_email
+```
+
+Reference implementation: `apps/web/lib/logging/sanitizer.ts`. Tests: `apps/web/tests/unit/logging/sanitizer.test.ts`.
 
 ```ts
-// apps/web/lib/logging/sanitizer.ts
-const SENSITIVE_KEYS = [
-  "passw",       // password, passwd, password_confirmation
-  "email",       // email, email_address
-  "token",       // token, access_token, refresh_token, id_token
-  "secret",      // secret, client_secret, webhook_secret
-  "_key",        // api_key, stripe_key, supabase_key
-  "salt",        // password salt
-  "certificate", // TLS/SSL certificates
-  "otp",         // one-time password
-  "ssn",         // Social Security Number
-  "cvv",         // Credit card verification value
-  "cvc",         // Credit card code (alternate spelling)
-  "authorization", // Authorization header value
-  "cookie",      // Session cookies
-  "credit_card", // Credit card number
-  "card_number", // Credit card number (alternate)
-] as const;
-
-const REDACTED = "[REDACTED]";
-
-export function sanitize(obj: unknown): unknown {
-  if (obj === null || obj === undefined) return obj;
-  if (typeof obj !== "object") return obj;
-  if (Array.isArray(obj)) return obj.map(sanitize);
-
-  return Object.fromEntries(
-    Object.entries(obj as Record<string, unknown>).map(([key, value]) => {
-      const isSensitive = SENSITIVE_KEYS.some((pattern) =>
-        key.toLowerCase().includes(pattern)
-      );
-      return [key, isSensitive ? REDACTED : sanitize(value)];
-    })
-  );
-}
+// Canonical sanitize() signature
+export function sanitize(input: unknown): unknown;
+export const REDACTED = "[REDACTED]";
 ```
+
+Behavior:
+- Recursively traverses nested objects and arrays
+- Returns primitives unchanged (except strings, see below)
+- **Strings** are regex-scrubbed for embedded emails and JWTs (defense in depth: catches `message: "Reset for juan@x.com"` and stringified JWT payloads)
+- **JSON-shaped strings** (start with `{` or `[`) are parsed, sanitized, and re-stringified (closes the bypass where callers pass `JSON.stringify(payload)`)
+- Email keys checked BEFORE the secret list so `email_address` partial-masks instead of being caught by `"address"`
+- Allowlisted keys (`idempotency_key`, `request_id`, `trace_id`) preserved exactly so audit-trail correlation survives redaction
+- Cycle-safe via path-based ancestor tracking (siblings sharing the same legitimate object are preserved; only true ancestor cycles return `"[REDACTED]"`)
+- Depth ceiling at 16 (defensive); past the ceiling values return `"[REDACTED]"`
+- Email match falls back to `"[REDACTED]"` when the value is not a parseable `local@domain` string
+
+### Email partial mask: why and when to override
+
+Default partial mask lets support engineers correlate a customer-reported issue with `system_logs` without joining on `user_id`. Set `LOG_STRICT_PII=true` in environments where:
+
+- A compliance auditor inspects raw log dumps (HIPAA, PCI-DSS strict mode)
+- Logs are forwarded to a third-party sink without contractual PII protection
+- The product domain forbids any PII in logs by policy
 
 ## Integration with Logging Functions
 
@@ -97,8 +113,8 @@ export async function logIntegration(
 | Field | Action | Why |
 |-------|--------|-----|
 | `userId` | Keep | Non-sensitive identifier |
-| `email` | Redact | PII |
-| `password` | Redact | Secret |
+| `email` | Partial mask (`jua***@example.com`) | PII, but mask preserves debug correlation |
+| `password` | Redact `[REDACTED]` | Secret |
 | `token` | Redact | Secret |
 | `action` | Keep | Describes what happened |
 | `duration_ms` | Keep | Performance metric |
@@ -109,29 +125,21 @@ export async function logIntegration(
 
 ## Test Coverage
 
+Tests live at `apps/web/tests/unit/logging/sanitizer.test.ts` (P1 priority: logging is the security/audit trail; PII leaks are silent compliance incidents). Required coverage groups:
+
+1. Sensitive key matching: exact, substring, case-insensitive, token/secret/key/cvv/ssn/otp variants, authorization/cookie/card fields
+2. Email partial mask: standard `user@example.com`, short local part, `email_address` substring, malformed fallback to `[REDACTED]`
+3. `LOG_STRICT_PII=true` strict-mode override
+4. Non-sensitive fields untouched (`userId`, `action`, `duration_ms`)
+5. Nesting and arrays
+6. Defensive bounds: cycles, depth ceiling
+
+Example assertion:
+
 ```ts
-// apps/web/lib/logging/__tests__/sanitizer.test.ts
-import { sanitize } from "../sanitizer";
-
-describe("sanitize", () => {
-  it("redacts password fields", () => {
-    const result = sanitize({ password: "secret123", action: "login" });
-    expect(result).toEqual({ password: "[REDACTED]", action: "login" });
-  });
-
-  it("redacts nested sensitive fields", () => {
-    const result = sanitize({ user: { email: "user@example.com", id: "abc" } });
-    expect(result).toEqual({ user: { email: "[REDACTED]", id: "abc" } });
-  });
-
-  it("redacts partial key matches", () => {
-    const result = sanitize({ refresh_token: "tok_xxx" });
-    expect(result).toEqual({ refresh_token: "[REDACTED]" });
-  });
-
-  it("keeps non-sensitive fields untouched", () => {
-    const result = sanitize({ userId: "abc-123", duration_ms: 42 });
-    expect(result).toEqual({ userId: "abc-123", duration_ms: 42 });
+it("partial-masks email by default", () => {
+  expect(sanitize({ email: "juancamilo@example.com" })).toEqual({
+    email: "jua***@example.com",
   });
 });
 ```
