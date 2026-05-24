@@ -343,7 +343,7 @@ One command to start, many scripts to manage.
 
 - **`pnpm dev:start`:** one command that checks Docker, starts Supabase, frees port 3000, and launches the dev server
 - **`pnpm sync-env:mobile`:** regenerates `apps/mobile/.env.local` from `apps/web/.env.local` (`NEXT_PUBLIC_SUPABASE_*` → `EXPO_PUBLIC_*`) so rotating web keys does not leave mobile stale. Script: `scripts/sync-mobile-env.mjs`.
-- **29 root pnpm scripts:** includes `dev`, `dev:start`, `dev:mobile`, `dev:all`, `sync-env:mobile`, `build`, `start`, `lint`, `test`, `test:critical`, `test:pr`, `test:ci`, `test:all`, `typecheck:mobile`, `test:mobile`, Supabase CLI wrappers, `supabase:gen:types`, `prepare`. Full list: root `package.json`.
+- **30 root pnpm scripts:** includes `dev`, `dev:start`, `dev:fresh`, `dev:mobile`, `dev:all`, `sync-env:mobile`, `build`, `start`, `lint`, `typecheck`, `typecheck:web`, `typecheck:mobile`, `test`, `test:critical`, `test:pr`, `test:ci`, `test:all`, `test:mobile`, `clean:next`, Supabase CLI wrappers, `supabase:gen:types`, `prepare`. Full list: root `package.json`.
 - **Tiered test scripts:** `test:critical` (P0 auth — deploy gate), `test:pr` (all unit — pre-PR), `test:ci` (auth + rpcs + logging — CI gate), `test:all` (full suite). Names and gates are documented in `CLAUDE.md` and root `package.json`.
 - **`prepare` hook:** runs `husky` on `pnpm install` — pre-commit hooks activate for all developers without manual setup.
 - **Test user seeding:** `admin@test.com` (admin/owner) and `member@test.com` (standard/member) auto-seeded on `supabase:reset`. Idempotent, data-preserving
@@ -373,7 +373,7 @@ Documentation-as-Context designed for AI consumption.
 
 Cross-project conventions that enforce consistency.
 
-- **200 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
+- **199 standards** across 6 domains. Verify: `agent-os/standards/index.yml`
   - **database (20):** audit fields, naming, migrations, soft deletes, primary keys, function security, triggers, pagination, validation
   - **frontend (71):** accessibility (baseline + wcag-22 comprehensive), async UI states, forms, responsive design, SEO, state management, component patterns, dark mode, design-first workflow, route protection patterns, content-area-layout, modal-sheet-drawer-patterns, overlay consistency, UI text capitalization, horizontal overflow prevention, admin-ui-patterns, data-table interactivity, touch targets, Expo/React Native patterns (NativeWind conventions, error boundaries, offline sync), navigation patterns, marketing-layout-rhythm, tailwind-v4-container, mandatory-page-metadata (SSR `<title>` + `description` + OG contract), semantic-html-base-styling (base element styles via `@layer components`), admin-design-system-route (`/admin/design-system` for fork-time visual QA), tailwind-layer-components (layer discipline: components vs utilities)
   - **global (62):** backend layer selection (ADR-0062), code quality, testing strategy (now includes SSR smoke tier for metadata drift detection), git workflow, error handling, logging, security, deployment, documentation structure, user state verification, cross-platform development, platform package rules, monorepo/RN standards, worktree safety, ci-security-scanning (CodeQL + pnpm audit + Dependabot + SECURITY.md; SHIPPED 2026-05-23 via PR #52, see `.github/workflows/security.yml`), logging-parameter-sanitizer (structured log field allowlist to prevent PII leakage in server logs)
@@ -418,7 +418,7 @@ Established patterns used across the template.
   - **`useRealtimeChannel` (universal broadcast invalidation):** replaces the 4 near-clone realtime hooks (ADR-0078). Pass `channel`, `event`, `invalidateKey`; the hook handles `TOKEN_REFRESHED` re-subscribe, `SIGNED_OUT` teardown, and `private: true` ACL flag.
   - **`useServerSyncedField` (controlled input helper):** syncs a field value from the server without clobbering an active user input. The `document.activeElement` guard prevents the classic React bug where a parent refetch wipes what the user is typing.
   - **`useNotificationFlags` (admin toggles):** read/update `app_settings` flags like `email_welcome_enabled`. Backs the Notifications tab in `/admin/settings`.
-- **4 query key factories** (`packages/hooks/src/query-keys/`): `profileKeys`, `appSettingsKeys`, `notificationKeys`, `adminKeys`. No raw string keys anywhere in `useQuery` calls. Verify: `packages/hooks/src/query-keys/*.ts`
+- **5 query key factories** (`packages/hooks/src/query-keys/`): `profileKeys`, `appSettingsKeys`, `notificationKeys`, `adminKeys`, `legalKeys`. No raw string keys anywhere in `useQuery` calls. Verify: `packages/hooks/src/query-keys/*.ts`
 - **Path aliases:** always `@/` (never relative `../`)
 - **Named exports:** all components use named exports (no `export default`)
 - Files: `apps/web/lib/hooks/`, `apps/web/lib/auth/`, `packages/hooks/`
