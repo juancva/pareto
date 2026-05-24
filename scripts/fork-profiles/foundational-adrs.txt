@@ -1,0 +1,26 @@
+# Foundational ADRs preserved in fork-light profile.
+#
+# One ADR ID per line (4-digit zero-padded, matches docs/decisions/NNNN-*.md prefix).
+# Lines starting with # and blank lines are ignored.
+#
+# ADRs in this list survive in docs/decisions/ in a fork-light project.
+# All other ADRs are moved to docs/archive/fork-light-adrs-archive/.
+#
+# Curation principle: keep architectural decisions that constrain ANY app built
+# on this stack. Drop decisions that document Pareto-as-product history
+# (phase scoping, feature scope, UI placement, migration sequencing).
+#
+# Edit this file BEFORE running scripts/create-project-light.sh to customize
+# what your fork inherits.
+
+0001  # four-table logging system (logging primitives ship with the stack)
+0011  # RLS strategy (pragmatic RLS baseline)
+0020  # db-first logging philosophy (logging architecture, not feature scope)
+0022  # PostHog optional + db logging default (observability primitive)
+0034  # custom GUC trigger bypass (security/RLS gotcha you WILL hit)
+0041  # URL parser redirect validation (auth security inviolable)
+0059  # monorepo structure lock contract (structural backbone)
+0062  # backend layer selection (RPC > Edge > Route > Server Action)
+0072  # revoke anon grants on privileged RPCs (RLS silent-failure class)
+0088  # entity-hook SSoT (data layer convention)
+0089  # cross-platform feature parity (web/mobile parity flow)

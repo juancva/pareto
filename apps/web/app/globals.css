@@ -134,25 +134,25 @@
    * minimal-tiptap/section/three.tsx x1) in the same change.
    */
   h1 {
-    @apply text-4xl font-bold tracking-tight text-foreground;
+    @apply text-foreground text-4xl font-bold tracking-tight;
   }
   h2 {
-    @apply text-3xl font-semibold tracking-tight text-foreground;
+    @apply text-foreground text-3xl font-semibold tracking-tight;
   }
   h3 {
-    @apply text-2xl font-semibold text-foreground;
+    @apply text-foreground text-2xl font-semibold;
   }
   h4 {
-    @apply text-xl font-semibold text-foreground;
+    @apply text-foreground text-xl font-semibold;
   }
   h5 {
-    @apply text-lg font-medium text-foreground;
+    @apply text-foreground text-lg font-medium;
   }
   h6 {
-    @apply text-base font-medium text-foreground;
+    @apply text-foreground text-base font-medium;
   }
   label {
-    @apply text-sm font-medium text-foreground;
+    @apply text-foreground text-sm font-medium;
   }
   a:not([class]) {
     @apply text-primary underline-offset-4 hover:underline;
@@ -168,7 +168,7 @@
     @apply list-decimal;
   }
   blockquote {
-    @apply border-l-2 border-border pl-6 italic text-muted-foreground;
+    @apply border-border text-muted-foreground border-l-2 pl-6 italic;
   }
 }
 

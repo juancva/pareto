@@ -470,6 +470,11 @@ files:
     priority: medium
     status: active
     tech: [nextjs, database, domain]
+  - path: decisions/0103-fork-light-profile.md
+    context: "Load when forking Pareto, choosing a fork profile, or curating which ADRs ship with a new project. ADR-0103: ship two fork profiles (full vs light); only filter ADRs (not standards/rules) to avoid breaking cross-refs."
+    priority: medium
+    status: active
+    tech: [domain]
   # ── Feature Registry ────────────────────────────────────────────────────────
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
