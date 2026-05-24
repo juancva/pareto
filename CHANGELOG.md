@@ -13,6 +13,40 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 Both `apps/web/app/legal/page.tsx` AND `apps/web/app/(marketing)/legal/page.tsx` resolved to `/legal`, causing Next.js to return 500 for every route in dev (router could not build tree). Surfaced by SSR smoke test (PR #58). Decision: Option A from BUG-005 description. Kept the canonical `app/legal/[slug]/page.tsx` (has `generateStaticParams` + `LastUpdatedCaption` + `alternates.canonical` + dynamic slug allowlist); deleted the slice-6 `(marketing)/legal/` tree (privacy + terms + layout + index). Trade-off: lost per-page JSON-LD structured data from slice-6; gained better SEO baseline + working dev server. JSON-LD port deferred (requires a sanitized inline-script component to satisfy the security hook on inline HTML injection).
 
+### Security + Quality hardening pass 2 (2026-05-23, review-loop Phase 2)
+
+Review-loop pass 2 findings applied across security, storage, accessibility, React Query, and mobile. 11 fixes in pass 1 (commit `52623edf`) + 2 regressions fixed in pass 2 (commit `56c122dc`) + cron hardening (commit `3f6cb827`).
+
+**DB / Security:**
+- FORCE RLS on `legal_pages` + `user_activity` tables (migration `20260524032123`). Both tables were missing explicit FORCE ROW LEVEL SECURITY, meaning the table owner could bypass policies.
+- `cleanup_orphan_user_files()` pg_cron janitor shipped: soft-deletes `user_files` rows where `is_confirmed=false AND created_at < now() - 24h`. Scheduled daily 03:00 UTC. Direction A only (DB only; never touches `storage.objects`). Execution logged to `system_logs`. Idempotent reschedule pattern (unschedule-before-reschedule). Migrations `20260524032255` + `20260524035450`. **DEBT-015 resolved.**
+- `update_user_app_role` and `update_member_role` now call `log_audit_event()` directly with `action`, `before_data`, and `after_data` for role changes. Narrow bypass via `app.bypass_columns` (single column) instead of full `app.bypass_trigger` GUC. Migrations `20260524032436` + `20260524034939`.
+- `confirm_user_file` T3-5 KNOWN GAP documented: function does not verify that `p_entity_id` belongs to an entity owned by the caller. COMMENT added in migration `20260524033149`. Deferred until entity-ownership API exists.
+
+**Storage:**
+- `withUploadTimeout` now uses `AbortController.abort()` to actually cancel the pending upload on timeout (previously only rejected the promise wrapper but left the upload running). Storage constants centralized; `uploadTimeoutMs` capped.
+- `email.safeUrl()` now returns the normalized `href` from `URL()` instead of the raw input string. Prevents XSS via crafted values that pass the URL parse but retain unsafe characters.
+
+**React Query:**
+- Global `QueryCache.onError` replaces the dead per-query `meta.errorHandler` pattern. `onError` on QueryObserver options was removed in TanStack Query v5; existing calls were silently no-ops.
+- QueryKey factories scrubbed of PII: `email` removed from admin query keys where it appeared as a filter parameter (keys are serialized to devtools + persisted cache).
+
+**Accessibility (5 WCAG 2.2 AA fixes):**
+- Touch target size raised to `min-h-11` on 2 action buttons.
+- `role="alert"` added to form error live regions that were missing it.
+- Focus ring visibility restored on 1 interactive element where `outline-none` was incorrectly applied.
+- `aria-describedby` linked correctly on 1 input where the description ID was mismatched.
+- Icon-only button: visible `<span class="sr-only">` label added.
+
+**Mobile:**
+- `sign-up` screen: `mountedRef` guard prevents `setState`-after-unmount in the async post-signup consent recording flow.
+
+### Docs polish — PKO leaks scrubbed (2026-05-23, Phase 3)
+
+- `README.md`: screenshot `<img>` placeholder replaces a PKO-specific project URL that would be confusing to forks.
+- `README.md`: ADR count bumped to 94 (through ADR-0102).
+- Minor copy tightening for fork-readiness.
+
 ### Added: Security hardening for all DEFINER functions (2026-05-23, ADR-0101)
 
 Closes residual `pg_temp` shadowing surface on 44 SECURITY DEFINER functions in `public`. Migration `20260524011120_harden_definer_searchpath_empty.sql` upgrades from `SET search_path TO 'pg_temp', 'pg_catalog', 'public'` to `SET search_path = ''` via `ALTER FUNCTION` (one statement per function, bodies untouched). Pre-flight audit (`docs/qa/phase-1-definer-audit-2026-05-23.md`) verified all targeted bodies already schema-qualify refs. Post-migration: 50/50 public DEFINER functions report `proconfig = search_path=""`. Validated via E2E signup smoke (`auto_create_profile` trigger chain). Standards updated: `database/function-security.md`, `docs/database/supabase-foundation.md`, `docs/architecture/technical-inventory/db-functions.md`.
