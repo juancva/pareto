@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
 import { notificationKeys } from "./query-keys/notifications";
@@ -88,7 +89,7 @@ interface RealtimeRegistration {
   signedOut: boolean;
 }
 
-const realtimeRegistry = new WeakMap<ReturnType<typeof useQueryClient>, RealtimeRegistration>();
+const realtimeRegistry = new WeakMap<QueryClient, RealtimeRegistration>();
 
 function useRealtimeNotifications(): void {
   const queryClient = useQueryClient();
