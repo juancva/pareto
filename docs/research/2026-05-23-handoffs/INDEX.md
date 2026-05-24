@@ -10,14 +10,14 @@
 
 | Total | Done | Pending | Canceled |
 |---|---|---|---|
-| 9 (originales) | 4 | 4 | 1 (06 admin-design-system-route REVERT) |
+| 9 (originales) | 5 | 3 | 1 (06 admin-design-system-route REVERT) |
 
 ## Tabla de handoffs
 
 | # | Handoff | Audit verdict | Wave | Status | PR | Effort | Risk |
 |---|---|---|---|---|---|---|---|
 | 01 | [security-scanning-ci](01-security-scanning-ci.md) | CORRECT | done | DONE | [#52](https://github.com/juancva/pareto/pull/52) | M | low |
-| 02 | [worktree-db-isolation](02-worktree-db-isolation.md) | CORRECT | Wave 1 | PR-open | [#57](https://github.com/juancva/pareto/pull/57) | M | medium (ADR required) |
+| 02 | [worktree-db-isolation](02-worktree-db-isolation.md) | CORRECT | Wave 1 | DONE | [#57](https://github.com/juancva/pareto/pull/57) | M | medium (ADR required) |
 | 03 | [ssr-smoke-test](03-ssr-smoke-test.md) | CORRECT | Wave 2 | pending | - | M | low |
 | 04 | [log-sanitizer](04-log-sanitizer.md) | CORRECT | Wave 1 | DONE | [#54](https://github.com/juancva/pareto/pull/54) | S-M | low |
 | 05 | [semantic-html-base-styling](05-semantic-html-base-styling.md) | CORRECT | Wave 3 (single) | pending | - | M | high (afecta UI completa, requiere visual QA) |
