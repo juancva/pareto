@@ -16,11 +16,14 @@ export function escapeHtml(str: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/** Returns the URL only if it parses as http(s); otherwise "#". */
+/** Returns the URL only if it parses as http(s); otherwise "#".
+ * Returns parsed.href (not raw input) so the URL grammar normalises and
+ * URL-encodes dangerous characters such as `"`, `<`, `>` that could break
+ * out of an HTML attribute if the raw string were interpolated directly. */
 export function safeUrl(url: string): string {
   try {
     const parsed = new URL(url);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") return url;
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.href;
   } catch {
     // invalid URL
   }

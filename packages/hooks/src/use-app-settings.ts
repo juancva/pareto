@@ -42,7 +42,6 @@ export function useAppSettings() {
       if (error) throw toAppError(error);
       return (data ?? []) as AppSetting[];
     },
-    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }
 
@@ -64,6 +63,5 @@ export function usePublicAppSettings() {
       if (error) throw toAppError(error);
       return (data ?? []) as AppSetting[];
     },
-    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }

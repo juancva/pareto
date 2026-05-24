@@ -10,21 +10,21 @@
 
 | Total | Done | Pending | Canceled |
 |---|---|---|---|
-| 9 (originales) | 2 | 6 | 1 (06 admin-design-system-route REVERT) |
+| 9 (originales) | 7 | 1 | 1 (06 admin-design-system-route REVERT) |
 
 ## Tabla de handoffs
 
 | # | Handoff | Audit verdict | Wave | Status | PR | Effort | Risk |
 |---|---|---|---|---|---|---|---|
 | 01 | [security-scanning-ci](01-security-scanning-ci.md) | CORRECT | done | DONE | [#52](https://github.com/juancva/pareto/pull/52) | M | low |
-| 02 | [worktree-db-isolation](02-worktree-db-isolation.md) | CORRECT | Wave 1 | pending | - | M | medium (ADR required) |
-| 03 | [ssr-smoke-test](03-ssr-smoke-test.md) | CORRECT | Wave 2 | pending | - | M | low |
-| 04 | [log-sanitizer](04-log-sanitizer.md) | CORRECT | Wave 1 | pending | - | S-M | low |
-| 05 | [semantic-html-base-styling](05-semantic-html-base-styling.md) | CORRECT | Wave 3 (single) | pending | - | M | high (afecta UI completa, requiere visual QA) |
+| 02 | [worktree-db-isolation](02-worktree-db-isolation.md) | CORRECT | Wave 1 | DONE | [#57](https://github.com/juancva/pareto/pull/57) | M | medium (ADR required) |
+| 03 | [ssr-smoke-test](03-ssr-smoke-test.md) | CORRECT | Wave 2 | DONE | [#58](https://github.com/juancva/pareto/pull/58) | M | low |
+| 04 | [log-sanitizer](04-log-sanitizer.md) | CORRECT | Wave 1 | DONE | [#54](https://github.com/juancva/pareto/pull/54) | S-M | low |
+| 05 | [semantic-html-base-styling](05-semantic-html-base-styling.md) | CORRECT | Wave 3 (single) | DONE | [#60](https://github.com/juancva/pareto/pull/60) | M | high (afecta UI completa, requiere visual QA) |
 | 06 | ~~admin-design-system-route~~ | REVERT | - | CANCELED | - | - | Audit: solucion sin problema |
-| 07 | [playwright-system-tests-ci](07-playwright-system-tests-ci.md) | MARGINAL | Wave 2 | pending | - | M | low |
-| 08 | [readme-redesign](08-readme-redesign.md) | MARGINAL | Wave 1 | pending | - | S | low |
-| 09 | [fork-light-profile](09-fork-light-profile.md) | CORRECT | done | DONE (PR pending) | feat/build-new-fork-light | M | medium (ADR required) |
+| 07 | [playwright-system-tests-ci](07-playwright-system-tests-ci.md) | MARGINAL | Wave 2 | DEFERRED (testsprite first) | - | M | low |
+| 08 | [readme-redesign](08-readme-redesign.md) | MARGINAL | Wave 1 | DONE | [#53](https://github.com/juancva/pareto/pull/53) | S | low |
+| 09 | [fork-light-profile](09-fork-light-profile.md) | CORRECT | Wave 1 | DONE | [#56](https://github.com/juancva/pareto/pull/56) INDEX + [#62](https://github.com/juancva/pareto/pull/62) code re-land | M | medium (ADR required) |
 
 ## Waves de paralelizacion
 
@@ -33,11 +33,11 @@
 | # | Handoff | Files owned |
 |---|---|---|
 | 02 | worktree-db-isolation | `scripts/dev-start.sh`, ADR new |
-| 04 | log-sanitizer | `apps/web/lib/logging/sanitizer.ts` + test |
-| 08 | readme-redesign | `README.md`, `FORK-GUIDE.md` (nuevo) |
-| ~~09~~ | ~~fork-light-profile~~ | ~~`scripts/create-project-light.sh`, `docs/fork-guide.md`~~ DONE 2026-05-23 |
+| ~~04~~ | ~~log-sanitizer~~ | DONE [#54](https://github.com/juancva/pareto/pull/54) |
+| ~~08~~ | ~~readme-redesign~~ | DONE [#53](https://github.com/juancva/pareto/pull/53) |
+| ~~09~~ | ~~fork-light-profile~~ | DONE [#56](https://github.com/juancva/pareto/pull/56) |
 
-Como arrancar: 3 ventanas Claude Code en paralelo (09 ya cerrado). Cada una abre uno de los handoffs, copia el prompt copy-paste, sigue las instrucciones (worktree desde dev, implement, PR). Zero conflicts entre los 3.
+Como arrancar: solo queda 02 en Wave 1. Wave 1 esencialmente cerrada (3 de 4 mergeadas).
 
 ### Wave 2 (despues Wave 1 done, 2 paralelos)
 

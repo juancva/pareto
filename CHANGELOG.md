@@ -9,6 +9,79 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Fixed: Parallel route conflict on /legal (BUG-005, 2026-05-23)
+
+Both `apps/web/app/legal/page.tsx` AND `apps/web/app/(marketing)/legal/page.tsx` resolved to `/legal`, causing Next.js to return 500 for every route in dev (router could not build tree). Surfaced by SSR smoke test (PR #58). Decision: Option A from BUG-005 description. Kept the canonical `app/legal/[slug]/page.tsx` (has `generateStaticParams` + `LastUpdatedCaption` + `alternates.canonical` + dynamic slug allowlist); deleted the slice-6 `(marketing)/legal/` tree (privacy + terms + layout + index). Trade-off: lost per-page JSON-LD structured data from slice-6; gained better SEO baseline + working dev server. JSON-LD port deferred (requires a sanitized inline-script component to satisfy the security hook on inline HTML injection).
+
+### Security + Quality hardening pass 2 (2026-05-23, review-loop Phase 2)
+
+Review-loop pass 2 findings applied across security, storage, accessibility, React Query, and mobile. 11 fixes in pass 1 (commit `52623edf`) + 2 regressions fixed in pass 2 (commit `56c122dc`) + cron hardening (commit `3f6cb827`).
+
+**DB / Security:**
+- FORCE RLS on `legal_pages` + `user_activity` tables (migration `20260524032123`). Both tables were missing explicit FORCE ROW LEVEL SECURITY, meaning the table owner could bypass policies.
+- `cleanup_orphan_user_files()` pg_cron janitor shipped: soft-deletes `user_files` rows where `is_confirmed=false AND created_at < now() - 24h`. Scheduled daily 03:00 UTC. Direction A only (DB only; never touches `storage.objects`). Execution logged to `system_logs`. Idempotent reschedule pattern (unschedule-before-reschedule). Migrations `20260524032255` + `20260524035450`. **DEBT-015 resolved.**
+- `update_user_app_role` and `update_member_role` now call `log_audit_event()` directly with `action`, `before_data`, and `after_data` for role changes. Narrow bypass via `app.bypass_columns` (single column) instead of full `app.bypass_trigger` GUC. Migrations `20260524032436` + `20260524034939`.
+- `confirm_user_file` T3-5 KNOWN GAP documented: function does not verify that `p_entity_id` belongs to an entity owned by the caller. COMMENT added in migration `20260524033149`. Deferred until entity-ownership API exists.
+
+**Storage:**
+- `withUploadTimeout` now uses `AbortController.abort()` to actually cancel the pending upload on timeout (previously only rejected the promise wrapper but left the upload running). Storage constants centralized; `uploadTimeoutMs` capped.
+- `email.safeUrl()` now returns the normalized `href` from `URL()` instead of the raw input string. Prevents XSS via crafted values that pass the URL parse but retain unsafe characters.
+
+**React Query:**
+- Global `QueryCache.onError` replaces the dead per-query `meta.errorHandler` pattern. `onError` on QueryObserver options was removed in TanStack Query v5; existing calls were silently no-ops.
+- QueryKey factories scrubbed of PII: `email` removed from admin query keys where it appeared as a filter parameter (keys are serialized to devtools + persisted cache).
+
+**Accessibility (5 WCAG 2.2 AA fixes):**
+- Touch target size raised to `min-h-11` on 2 action buttons.
+- `role="alert"` added to form error live regions that were missing it.
+- Focus ring visibility restored on 1 interactive element where `outline-none` was incorrectly applied.
+- `aria-describedby` linked correctly on 1 input where the description ID was mismatched.
+- Icon-only button: visible `<span class="sr-only">` label added.
+
+**Mobile:**
+- `sign-up` screen: `mountedRef` guard prevents `setState`-after-unmount in the async post-signup consent recording flow.
+
+### Docs polish — PKO leaks scrubbed (2026-05-23, Phase 3)
+
+- `README.md`: screenshot `<img>` placeholder replaces a PKO-specific project URL that would be confusing to forks.
+- `README.md`: ADR count bumped to 94 (through ADR-0102).
+- Minor copy tightening for fork-readiness.
+
+### Added: Security hardening for all DEFINER functions (2026-05-23, ADR-0101)
+
+Closes residual `pg_temp` shadowing surface on 44 SECURITY DEFINER functions in `public`. Migration `20260524011120_harden_definer_searchpath_empty.sql` upgrades from `SET search_path TO 'pg_temp', 'pg_catalog', 'public'` to `SET search_path = ''` via `ALTER FUNCTION` (one statement per function, bodies untouched). Pre-flight audit (`docs/qa/phase-1-definer-audit-2026-05-23.md`) verified all targeted bodies already schema-qualify refs. Post-migration: 50/50 public DEFINER functions report `proconfig = search_path=""`. Validated via E2E signup smoke (`auto_create_profile` trigger chain). Standards updated: `database/function-security.md`, `docs/database/supabase-foundation.md`, `docs/architecture/technical-inventory/db-functions.md`.
+
+### Added: Semantic HTML base styles (2026-05-23, PR #60)
+
+Closes DS-01 / handoff #05 from build-new reverse engineering. `apps/web/app/globals.css` now ships `@layer base` rules for `h1-h6`, `label`, `blockquote`, plus `:not([class])`-scoped rules for `a`, `ul`, `ol`. Content-heavy pages (legal, MDX, marketing) no longer require utility classes on every heading or list.
+
+- `<p>` is INTENTIONALLY omitted to avoid regressing `<p>{text}</p>` inside Radix `TooltipContent` (3 sites: admin/users columns x2 + minimal-tiptap toolbar). Long-form copy should opt in via `@tailwindcss/typography` `prose` or an explicit className. Trigger to flip the rule is documented in the standard.
+- Auth form headings (sign-up, magic-link, etc.) keep their visible size via the utility cascade (`text-2xl` beats base `text-4xl` per-property); they pick up `tracking-tight` (-0.025em, imperceptible) and `text-foreground`. No visible regression.
+- Standard `frontend/semantic-html-base-styling` updated: clarified when `:not([class])` is actually needed (behavior-changing defaults only; cascade handles per-property overrides otherwise) and documented the `<p>` exception.
+
+### Added: Per-worktree Supabase isolation (2026-05-23, PR #57)
+
+Closed CP-01 / handoff #02 from build-new reverse engineering. Worktrees can now run Supabase Local in parallel without port collisions or schema contention.
+
+- **`scripts/dev-start.sh`:** detects a numeric slot (0-9) per worktree, rewrites every port in `supabase/config.toml` with offset `SLOT * 10`, suffixes `project_id` with `-N`, then `git update-index --skip-worktree` so the mutation never lands in a commit. Detection precedence: explicit `SUPABASE_WORKTREE_SLOT` env > existing config marker > path-based candidate (`trees/phase-N`, trailing digit, basename hash) > docker-aware first-free slot walk including sibling-worktree marker scan (TOCTOU race mitigation). Atomic temp-file rewrite + trap for SIGINT safety. Post-rewrite assertion catches any port line that lands outside the expected decade (future Supabase CLI additions).
+- **`.env.worktree.template`:** documented override file (ships in git via `!.env.worktree.template` exception in `.gitignore`).
+- **ADR-0102:** `docs/decisions/0102-per-worktree-supabase-isolation.md` records the four alternatives weighed (`--project-id` only, `--workdir`, cloud preview branches, untracked overlay), the chosen mechanism, the upstream config drift caveat, and the realistic 3-4 slot RAM ceiling on 16-32 GB dev Macs.
+- **Standard `supabase/worktree-db-isolation` rewritten** to match shipped mechanism. Previous content prescribed the rejected `--project-id`-only alternative and would have misled forks.
+- **Smoke-validated** with three coexisting Supabase instances (slot 0 + foreign project on slot 1 + this worktree on slot 2). Slot 4 dry-run hit all expected ports (54360-54369 + inspector 8123) and passed the post-rewrite assertion.
+- **Review:** `/full-review-loop --max 2` ran 4 reviewers (code, security, architecture, edge-cases); 4 critical + 10 should-fix from pass 1 resolved, 2 should-fix + 2 nice-to-have from pass 2 regression check resolved.
+
+### Added: PII/secret sanitizer for DB logs (2026-05-23, PR #54)
+
+Closes CP-03 + SE-02 from build-new reverse engineering. Every log call that passes JSON-typed payloads now runs them through a recursive sanitizer before the data reaches any of the four DB log tables (`system_logs`, `audit_logs`, `analytics_events`, `integration_logs`).
+
+- **`apps/web/lib/logging/sanitizer.ts`:** new module (~180 LOC). `sanitize(obj)` recursively walks any JSON-compatible value and redacts values whose keys match a canonical sensitive-key list (case-insensitive substring): `passw`, `token`, `secret`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`, `authorization`, `bearer`, `cookie`, `credit_card`, `card_number`, `phone`, `address`, `dob`, `national_id`, `iban`, `passcode`, `mfa_code`. `REDACTED` constant is the canonical replacement string. `scrubMessage(str)` applies regex patterns to redact PII that may appear inline in log message strings (JWTs, bearer tokens, API keys with common prefixes).
+- **`apps/web/lib/logging/index.ts` (wired):** `sanitize()` applied to all JSON-typed payload fields (`context`, `before`, `after`, `properties`, `request_summary`, `response_summary`); `scrubMessage()` applied to the `p_message` string argument in all 7 log functions.
+- **Email handling:** partial mask `jua***@example.com` by default (preserves 3 chars of local part + domain for support triage). `LOG_STRICT_PII=true` env var forces full `[REDACTED]` for compliance-heavy contexts.
+- **`apps/web/tests/unit/logging/sanitizer.test.ts`:** 33 tests covering recursive redaction, partial email mask, idempotency on safe objects, nested arrays, and `LOG_STRICT_PII` toggle.
+- **`agent-os/standards/global/logging-parameter-sanitizer.md` (updated):** canonical sensitive-key list expanded; behavior section documents partial email mask + `LOG_STRICT_PII`; idempotency allowlist documented.
+- **ADR-0022 addendum:** decision to partial-mask email (vs full redact) recorded in `docs/decisions/0022-posthog-optional-db-logging-default.md`.
+- **`.claude/rules/log-sanitization.md`:** edit-time rule flags unsanitized sensitive fields at logging call sites.
+
 ### Added: CI security scanning baseline (2026-05-23, PR #52)
 
 Closed SE-01 from build-new reverse engineering. The Pareto template now ships the full forkable security baseline. Every fork inherits these from commit zero.

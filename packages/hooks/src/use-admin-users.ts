@@ -152,6 +152,5 @@ export function useAdminUsers(params?: AdminUsersParams) {
     // remount and window-focus refetches independently of realtime.
     staleTime: CACHE_TIERS.FRESH,
     placeholderData: (prev) => prev,
-    meta: { errorHandler: (err: unknown) => console.error("[pareto/hooks] query error", err) },
   });
 }

@@ -47,14 +47,20 @@ import { compressImage } from "./_internal/compress-image";
 import { toUploadUserMessage } from "./_internal/error-messages";
 import { withUploadTimeout } from "./_internal/timeout";
 import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
-import { UPLOAD_MAX_RETRIES, UPLOAD_RETRY_DELAYS_MS } from "./_internal/constants";
+import {
+  UPLOAD_MAX_RETRIES,
+  UPLOAD_RETRY_DELAYS_MS,
+  UPLOAD_TIMEOUT_MIN_MS,
+  UPLOAD_TIMEOUT_MAX_MS,
+} from "./_internal/constants";
 import { unwrapEnvelopeOrThrow } from "./_internal/types";
 
-const UPLOAD_TIMEOUT_MIN_MS = 30_000;
-
-/** Dynamic timeout: 30s floor, or ~1s per KB for large files (covers mobile slow). */
+/**
+ * Dynamic timeout: 30 s floor, ~1 s per KB for large files (mobile slow-link),
+ * capped at 5 min so the browser tab never hangs indefinitely.
+ */
 function uploadTimeoutMs(fileSizeBytes: number): number {
-  return Math.max(UPLOAD_TIMEOUT_MIN_MS, fileSizeBytes / 1_000);
+  return Math.min(UPLOAD_TIMEOUT_MAX_MS, Math.max(UPLOAD_TIMEOUT_MIN_MS, fileSizeBytes / 1_000));
 }
 
 export interface FileUploadResult {
@@ -141,7 +147,11 @@ export async function uploadFile(
   });
 
   const timeout = uploadTimeoutMs(fileToUpload.size);
-  const { data: urlData, error: urlError } = await withUploadTimeout(createUrlFn, timeout);
+  // supabase.functions.invoke does not accept AbortSignal; signal unused here.
+  const { data: urlData, error: urlError } = await withUploadTimeout(
+    (_signal) => createUrlFn,
+    timeout,
+  );
 
   if (urlError) {
     throw new Error(toUploadUserMessage(urlError));
@@ -166,9 +176,11 @@ export async function uploadFile(
   const { error: uploadError } = await withRetry(
     () =>
       withUploadTimeout(
-        supabase.storage.from(bucket).uploadToSignedUrl(path, token, fileToUpload, {
-          contentType: fileToUpload.type,
-        }),
+        // supabase-js does not expose AbortSignal yet; timeout race only.
+        (_signal) =>
+          supabase.storage.from(bucket).uploadToSignedUrl(path, token, fileToUpload, {
+            contentType: fileToUpload.type,
+          }),
         timeout,
       ),
     {
@@ -196,10 +208,12 @@ export async function linkFile(
 ): Promise<void> {
   const supabase = createClient();
 
+  // supabase.functions.invoke does not accept AbortSignal; signal unused here.
   const { data, error } = await withUploadTimeout(
-    supabase.functions.invoke("storage-confirm-file", {
-      body: { fileId, entityType: entity.type, entityId: entity.id },
-    }),
+    (_signal) =>
+      supabase.functions.invoke("storage-confirm-file", {
+        body: { fileId, entityType: entity.type, entityId: entity.id },
+      }),
     UPLOAD_TIMEOUT_MIN_MS,
   );
 
@@ -218,10 +232,12 @@ export async function linkFile(
 export async function deleteFile(fileId: string): Promise<void> {
   const supabase = createClient();
 
+  // supabase.functions.invoke does not accept AbortSignal; signal unused here.
   const { data, error } = await withUploadTimeout(
-    supabase.functions.invoke("storage-delete-file", {
-      body: { fileId },
-    }),
+    (_signal) =>
+      supabase.functions.invoke("storage-delete-file", {
+        body: { fileId },
+      }),
     UPLOAD_TIMEOUT_MIN_MS,
   );
 

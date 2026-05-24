@@ -35,3 +35,17 @@ Similarly, Linear is used as the PM tool for building this boilerplate, but fork
 - Phase 1E setup wizard offers PostHog as an optional step at the end of onboarding
 - Linear remains a creator tool for this project; forks use `/connect-pm` to choose their own PM tool or stay local
 - Three PostHog packages remain in node_modules for all forks (minor disk cost, no runtime cost)
+
+## Addendum: PII / Secret Sanitization (2026-05-23)
+
+DB logging is the always-on baseline, so PII and secret leaks land in `system_logs`, `audit_logs`, `analytics_events`, and `integration_logs` permanently if the calling code passes raw user input. This is a silent compliance risk (log audit reveals it, but most log sinks cannot retroactively redact).
+
+To close that risk, `apps/web/lib/logging/sanitizer.ts` wraps every JSON-typed payload before it reaches the RPC. Canonical sensitive keys (case-insensitive substring match): `passw`, `token`, `secret`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`, `authorization`, `bearer`, `cookie`, `credit_card`, `card_number`.
+
+**Email handling (decision):** partial mask `jua***@example.com` by default (keep 3 chars of local part + domain). Reasoning: support engineers correlating a customer report with `system_logs` need a visual handle; full redaction makes that triage impossible without DB joins on `user_id`. Strict mode `LOG_STRICT_PII=true` forces full `[REDACTED]` for compliance-heavy contexts.
+
+**Match strategy:** substring (`"passw"` matches `password`, `password_confirmation`, `passwd`). Trade-off accepted: legitimate keys like `password_changed_at` also redact (false positive on a timestamp). Timestamps redacted to `[REDACTED]` are harmless to debug; PII leak is permanent.
+
+Source: build-new reverse-engineering report 2026-05-23 (CP-03, SE-02).
+Standard SSoT: `agent-os/standards/global/logging-parameter-sanitizer.md`.
+Rule (edit-time): `.claude/rules/log-sanitization.md`.

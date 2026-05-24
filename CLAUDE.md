@@ -197,7 +197,7 @@ Full pipeline and decision tree in global CLAUDE.md. Docs: `~/.claude/docs/plann
 
 ## PM Tool
 
-Linear, project Pareto Boilerplate, workspace PKO (issues `PKO-`). URL: https://linear.app/pko/project/pareto-boilerplate-c6b533dd3cc7. MCP: `linear-personal` ALWAYS, never `linear-iquilez`. Sync: `/sync-project-status`. Tracking: `agent-os/specs/pareto-master/plan-status.yml`.
+Forks: replace this line with your PM tool (Linear, ClickUp, Jira, GitHub Issues). Reference pattern: a short ticket prefix (e.g., `FOO-NNN`) + workspace URL + the MCP/CLI integration name. Sync skill: `/sync-project-status`. Local tracking SSoT: `agent-os/specs/<spec-name>/plan-status.yml`.
 
 ## Commit Convention
 
