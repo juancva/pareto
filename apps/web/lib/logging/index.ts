@@ -14,17 +14,27 @@ import type {
   IntegrationLogPayload,
   LogLevel,
 } from "@pareto/types";
+import type { Database } from "@pareto/types";
+
+// Typed RPC name: the compiler now catches typos in function names (e.g. the
+// prior log_error->log_event regression that shipped to production). Using
+// keyof ensures any removal or rename in database.types.ts surfaces here as a
+// compile error rather than a silent runtime failure.
+type LoggingRpcName = keyof Database["public"]["Functions"];
 
 function sanitizeContext(context?: Record<string, unknown>): Record<string, unknown> | undefined {
   if (!context) return context;
   return sanitize(context) as Record<string, unknown>;
 }
 
-async function callRpc(fnName: string, params: Record<string, unknown>): Promise<void> {
+async function callRpc(fnName: LoggingRpcName, params: Record<string, unknown>): Promise<void> {
   try {
     const supabase = createServiceClient();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await supabase.rpc(fnName as any, params as any);
+    // The function name is fully typed (LoggingRpcName) — this is the primary
+    // guard against typo regressions (e.g. log_error->log_event). Args are
+    // cast to never because the shared helper cannot express per-function arg
+    // shapes; validation happens at each typed call site (logError, logAudit…).
+    await supabase.rpc(fnName, params as never);
   } catch (err) {
     // PostHog fallback (separate system from DB logging, no recursion risk)
     reportError(err instanceof Error ? err : new Error(`RPC ${fnName} failed`), { fnName });
