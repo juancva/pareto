@@ -1,4 +1,3 @@
-/* eslint-disable -- vendor minimal-tiptap component; do not modify logic per protect-prebuilt-code rule */
 import * as React from "react";
 import { Separator } from "@/components/ui/separator";
 import { ToolbarButton } from "../toolbar-button";
