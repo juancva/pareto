@@ -127,7 +127,11 @@ export async function uploadFile(
   });
 
   const timeout = uploadTimeoutMs(fileToUpload.size);
-  const { data: urlData, error: urlError } = await withUploadTimeout(createUrlFn, timeout);
+  // supabase.functions.invoke does not accept AbortSignal; signal unused here.
+  const { data: urlData, error: urlError } = await withUploadTimeout(
+    (_signal) => createUrlFn,
+    timeout,
+  );
 
   if (urlError) {
     throw new Error(toUploadUserMessage(urlError));
@@ -153,9 +157,11 @@ export async function uploadFile(
   const { error: uploadError } = await withRetry(
     () =>
       withUploadTimeout(
-        supabase.storage.from(bucket).uploadToSignedUrl(path, token, fileToUpload, {
-          contentType: fileToUpload.type,
-        }),
+        // supabase-js does not expose AbortSignal yet; timeout race only.
+        (_signal) =>
+          supabase.storage.from(bucket).uploadToSignedUrl(path, token, fileToUpload, {
+            contentType: fileToUpload.type,
+          }),
         timeout,
       ),
     {
@@ -183,10 +189,12 @@ export async function linkFile(
 ): Promise<void> {
   const supabase = createClient();
 
+  // supabase.functions.invoke does not accept AbortSignal; signal unused here.
   const { data, error } = await withUploadTimeout(
-    supabase.functions.invoke("storage-confirm-file", {
-      body: { fileId, entityType: entity.type, entityId: entity.id },
-    }),
+    (_signal) =>
+      supabase.functions.invoke("storage-confirm-file", {
+        body: { fileId, entityType: entity.type, entityId: entity.id },
+      }),
     UPLOAD_TIMEOUT_MIN_MS,
   );
 
@@ -208,10 +216,12 @@ export async function linkFile(
 export async function deleteFile(fileId: string): Promise<void> {
   const supabase = createClient();
 
+  // supabase.functions.invoke does not accept AbortSignal; signal unused here.
   const { data, error } = await withUploadTimeout(
-    supabase.functions.invoke("storage-delete-file", {
-      body: { fileId },
-    }),
+    (_signal) =>
+      supabase.functions.invoke("storage-delete-file", {
+        body: { fileId },
+      }),
     UPLOAD_TIMEOUT_MIN_MS,
   );
 

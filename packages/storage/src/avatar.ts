@@ -24,6 +24,7 @@ import {
   UPSERT_CACHE_CONTROL,
   UPLOAD_MAX_RETRIES,
   UPLOAD_RETRY_DELAYS_MS,
+  UPLOAD_TIMEOUT_MIN_MS,
 } from "./_internal/constants";
 import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
@@ -32,7 +33,6 @@ import { withUploadTimeout } from "./_internal/timeout";
 import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
 
 const AVATAR_MAX_DIMENSION = 400;
-const UPLOAD_TIMEOUT_MS = 30_000;
 
 function client(): ParetoClient {
   return createClient();
@@ -61,13 +61,15 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   const { error } = await withRetry(
     () =>
       withUploadTimeout(
-        client().storage.from(AVATARS_BUCKET).upload(path, compressed, {
-          upsert: true,
-          contentType: "image/webp",
-          // L2 cache-control: see UPSERT_CACHE_CONTROL constant for rationale.
-          cacheControl: UPSERT_CACHE_CONTROL,
-        }),
-        UPLOAD_TIMEOUT_MS,
+        // supabase-js does not expose AbortSignal yet; signal unused here.
+        (_signal) =>
+          client().storage.from(AVATARS_BUCKET).upload(path, compressed, {
+            upsert: true,
+            contentType: "image/webp",
+            // L2 cache-control: see UPSERT_CACHE_CONTROL constant for rationale.
+            cacheControl: UPSERT_CACHE_CONTROL,
+          }),
+        UPLOAD_TIMEOUT_MIN_MS,
       ),
     {
       maxAttempts: UPLOAD_MAX_RETRIES + 1,
