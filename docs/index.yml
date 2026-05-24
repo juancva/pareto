@@ -735,6 +735,11 @@ files:
     priority: medium
     status: active
     tech: [supabase]
+  - path: context/architecture/client-server-boundaries.md
+    context: "Load when a module is flagged for server-only import in a Client Component, when touching proxy.ts or lib/logging/, or when pnpm build fails with 'importing a module that depends on server-only'. Documents the server-only re-export trap and prevention checklist."
+    priority: high
+    status: active
+    tech: [nextjs]
   - path: context/state-transitions/tenant-lifecycle.md
     context: "Load when implementing organization provisioning, suspension, or archival."
     priority: high
