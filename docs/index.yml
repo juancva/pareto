@@ -475,6 +475,11 @@ files:
     priority: medium
     status: active
     tech: [domain]
+  - path: decisions/0104-ecosystem-knowledge-harvest-routing.md
+    context: "Load when harvesting external knowledge (a course, article, or another project's learnings) into the ecosystem and deciding whether it belongs in user-level ~/.claude, the Pareto template, or both. ADR-0104: route by type (behavior to user-level, code-pattern to Pareto standards); propagate important behavior into Pareto for forkers; one home per principle per repo."
+    priority: medium
+    status: active
+    tech: [domain]
   # ── Feature Registry ────────────────────────────────────────────────────────
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md

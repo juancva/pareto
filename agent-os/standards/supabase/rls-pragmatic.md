@@ -84,6 +84,33 @@ CREATE POLICY "update_post" ON posts FOR UPDATE
   WITH CHECK (author_id = auth.uid() AND has_license());
 ```
 
+## NULL / three-valued logic (the silent leak)
+
+Mistake #7 expanded: in SQL a comparison is not just true/false. When either side is `NULL`, the result is `NULL`, which a policy treats as "deny". That is safe for the simple case but leaks through `OR`, negation, and `WITH CHECK`.
+
+```sql
+-- SAFE: NULL owner_id => (NULL = uid) => NULL => deny. Anon (uid NULL) also denied.
+CREATE POLICY "read_own" ON docs FOR SELECT
+  USING (owner_id = (SELECT auth.uid()));
+
+-- LEAK RISK: if is_public is NULL, (FALSE OR NULL) => NULL => deny (ok),
+-- but a row with is_public NULL that SHOULD be private-by-default behaves
+-- inconsistently across branches. Default the column NOT NULL or COALESCE it.
+CREATE POLICY "read_or_public" ON docs FOR SELECT
+  USING (owner_id = (SELECT auth.uid()) OR COALESCE(is_public, false));
+
+-- WITH CHECK is the leaky write vector: a NULL field can slip past an
+-- assumed constraint. Make the guarded column NOT NULL or check explicitly.
+```
+
+Rules:
+- Default lifecycle/permission columns `NOT NULL` so a missing value can never satisfy a comparison by accident.
+- In `OR`/negation policies, `COALESCE(nullable_flag, false)` so a NULL never flips the branch.
+- `auth.uid()` is `NULL` for `anon`. Pair with `TO authenticated` (mistake #5) so anon never reaches the comparison.
+
+**Universal principle (cross-stack):** an access rule that compares two values MUST decide explicitly what happens when either side is null. Never let the engine decide.
+- **Convex / TS:** the same footgun is `undefined === undefined => true`. An anon user (`userId` undefined) matches a doc with no owner (`ownerId` undefined). Guard first: `if (!userId) throw; if (doc.ownerId !== userId) throw;`. Never compare before asserting the identity exists.
+
 ## FORCE ROW LEVEL SECURITY
 
 By default, table owners (the `postgres` role) bypass RLS even when it's enabled. Use `FORCE ROW LEVEL SECURITY` on tables where the owner might execute queries (e.g., via SECURITY DEFINER functions, triggers, or direct psql).
