@@ -352,7 +352,8 @@ One command to start, many scripts to manage.
 - **`proxy.ts` session pattern:** Next.js 16 pattern (replaces `middleware.ts`), refreshes session via `getClaims()` (JWT-only, no network call)
 - **Type generation:** `pnpm supabase:gen:types` generates TypeScript types from local schema
 - **squash-to-main workflow:** `scripts/squash-to-main.sh` automates migration squash + merge
-- Files: `scripts/`, `scripts/sync-mobile-env.mjs`, `package.json`, `proxy.ts`, `supabase/seed.sql`
+- **Fork-light profile** (`scripts/create-project-light.sh`): second fork profile that archives ~80 historical ADRs into `docs/archive/` and retains only ~10 foundational ones (`scripts/fork-profiles/foundational-adrs.txt`). Run `./scripts/create-project-light.sh <name>` instead of `create-project.sh` when starting a side project, POC, or when the full ADR history would overwhelm a new team. The default batteries-included profile is unchanged. See `docs/fork-guide.md` "Choosing a Fork Profile" and ADR-0103.
+- Files: `scripts/`, `scripts/sync-mobile-env.mjs`, `scripts/create-project-light.sh`, `scripts/fork-profiles/foundational-adrs.txt`, `package.json`, `proxy.ts`, `supabase/seed.sql`
 
 ## 14. Documentation System (DAC) `[Shipped]`
 
@@ -360,7 +361,7 @@ Documentation-as-Context designed for AI consumption.
 
 - **`docs/index.yml`:** master manifest with priority, status, and tech classification for every doc file. AI tools check this first.
 - **Technical inventory** (DRY Guard, 8 files): components, hooks, routes, utilities, db-functions, edge-functions, triggers, test-coverage-matrix. Check before creating new artifacts.
-- **94 Architecture Decision Records** (through ADR-0102; some numbers intentionally skipped): immutable records of every architectural choice with context, alternatives, and consequences. ADR-0101: SECURITY DEFINER `SET search_path = ''` hardening. ADR-0102: per-worktree Supabase isolation. Verify: `docs/decisions/0*.md`
+- **95 Architecture Decision Records** (through ADR-0103; some numbers intentionally skipped): immutable records of every architectural choice with context, alternatives, and consequences. ADR-0101: SECURITY DEFINER `SET search_path = ''` hardening. ADR-0102: per-worktree Supabase isolation. ADR-0103: fork-light profile (archive non-foundational ADRs). Verify: `docs/decisions/0*.md`
 - **Past/Present/Future system:** app-snapshot (present), ADRs (past), roadmap-ideas (future), CHANGELOG (timeline)
 - **Feature docs** (`docs/features/`): per-feature documentation with auth flow, state transitions, domain rules
 - **Domain rules and state transitions** (`docs/context/`): data dictionary stubs, domain rules, auth flow documentation
