@@ -45,7 +45,11 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
-      if (event === "PASSWORD_RECOVERY") {
+      // A recovery link's ?code= is exchanged by @supabase/ssr (PKCE flow) which
+      // fires SIGNED_IN with a session, not PASSWORD_RECOVERY. Accept either: any
+      // active session here means the user arrived via a valid reset link (or is
+      // already signed in) and may set a new password.
+      if (event === "PASSWORD_RECOVERY" || session) {
         setHasSession(true);
       } else if (event === "SIGNED_OUT" || (!session && event === "INITIAL_SESSION")) {
         setHasSession(false);
@@ -84,8 +88,10 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
       // Fallback: if PASSWORD_RECOVERY did not fire and there was no hash to
       // adopt by the time getSession resolves, the link is expired or the user
       // navigated here directly.
-      supabase.auth.getSession().then(() => {
-        setHasSession((current) => current ?? false);
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        // If the PKCE ?code= exchange already established a session by the time
+        // this resolves, honor it instead of defaulting to "Link expired".
+        setHasSession((current) => current ?? !!session);
       });
     });
 
