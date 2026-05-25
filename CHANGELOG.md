@@ -24,6 +24,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 - `get_email_delivery_status()` derives current status from `email_events` by precedence (`complained > bounced > opened > delivered > delivery_delayed > sent`). Never mutates `email_logs.status`.
 - Resend CLI-first tooling policy codified: `tool-cli-first-policy.md` rule added; Resend CLI as default driver for operations where CLI coverage exists (ADR-0111 Decision 8).
 - ADR-0111 (`docs/decisions/0111-email-activation-and-dry-strategy.md`): locks eight decisions covering Track A/B/C split, brand-at-runtime, append-only idempotency, web/mobile DRY trigger, two-adapters scope, transport strategy, optional webhook, and in-memory rate limiting upgrade path.
+- Test coverage: P0 Deno gate `supabase/functions/resend-webhook/test.ts` (Svix verify + guard ordering, 8 cases) runnable via `pnpm test:functions`; P1 units `get-brand` + `trigger-welcome-email`; P1 integration `welcome-idempotency.integration.test.ts` (gated by `SUPABASE_INTEGRATION=1`).
+- Install UX: `/setup-providers` SKILL gained brand prompts (Step 3b), auth-template bake + native transport wiring + optional Track C webhook (Step 4b), `smoke_email` (Mailpit local + Resend CLI staging), and a `docs/fork-guide.md` email section.
 
 ### Fixed: Email confirmation + recovery auth flows (2026-05-25)
 
