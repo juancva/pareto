@@ -72,6 +72,12 @@ SECURITY: scripts/state.sh refuses any value matching `eyJ[A-Za-z0-9]{10,}`, `(s
 
 Run `scripts/prereqs.sh`. It checks `supabase`, `vercel`, `jq`, `curl`. If any is missing, it prints OS-specific install commands and exits 1. Do NOT proceed to any mutation until this passes.
 
+Fresh clones on some OS configurations lose the executable bit. Run once defensively:
+
+```bash
+chmod +x .claude/skills/setup-providers/scripts/*.sh
+```
+
 ### Step 2: Idempotency scan
 
 Run `scripts/smoke.sh check_existing_config`. It returns one of:
