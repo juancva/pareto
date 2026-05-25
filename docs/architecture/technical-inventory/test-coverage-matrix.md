@@ -95,9 +95,9 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 |---|------|----------|----------|--------|----------|
 | 1 | login | Auth | P0 | tested | 2026-05-25 |
 | 2 | sign-up | Auth | P0 | tested | 2026-05-25 |
-| 3 | sign-up-success | Auth | P0 | partial | 2026-05-25 |
+| 3 | sign-up-success | Auth | P0 | tested | 2026-05-25 |
 | 4 | forgot-password | Auth | P0 | tested | 2026-05-25 |
-| 5 | update-password | Auth | P0 | partial | 2026-05-25 |
+| 5 | update-password | Auth | P0 | tested | 2026-05-25 |
 | 6 | oauth-callback | Auth | P0 | not-tested | - |
 | 7 | otp-confirm | Auth | P0 | not-tested | - |
 | 8 | auth-error | Auth | P1 | not-tested | - |
@@ -148,10 +148,10 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Source: `apps/web/app/(auth)/sign-up-success/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: partial
+- Status: tested
 - Last Run: 2026-05-25
-- Runners: TestSprite TC007 (failed in local env, see note)
-- Notes: ENVIRONMENT-DEPENDENT. In local Supabase, email confirmation is auto-confirmed (`enable_confirmations` off), so sign-up logs the user straight into /portal/dashboard and the "check your email" screen is bypassed. The test expected the confirmation screen, so it failed. NOT a code bug: behavior differs local vs production (where confirmation is enabled). Proper validation needs confirmations ENABLED (not auto-confirm) plus reading the real email. Per ADR-0109: test the real email via Mailpit (bundled in `supabase start`), extract the real confirmation link, navigate to it.
+- Runners: agent-browser E2E `apps/web/tests/e2e/auth/signup-confirmation.spec.ts` (pass); originally TestSprite TC007 (failed in local env)
+- Notes: Full real-email happy path covered per ADR-0109. The E2E test signs up, reads the REAL confirmation email from Mailpit (`:54324`), clicks the REAL link, and asserts the user lands authenticated on /portal/dashboard. Requires `enable_confirmations = true` (set in config.toml) and confirmations applied (restart Supabase). FOUND + FIXED a real bug while wiring this: the confirmation link pointed `emailRedirectTo` straight at the dashboard, leaving the PKCE `?code=` unexchanged so the proxy bounced the user to /login (every fork shipping with default config had broken signup-by-email). Fix: route `emailRedirectTo` through `/callback?next=` and send unconfirmed users to `/sign-up-success` post-submit (`components/auth/sign-up-form.tsx`).
 
 ### Flow: forgot-password
 - Source: `apps/web/app/(auth)/forgot-password/page.tsx`
@@ -160,16 +160,16 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Status: tested
 - Last Run: 2026-05-25
 - Runners: TestSprite TC006 (pass)
-- Notes: The "request a password reset email" form submits successfully. Email delivery itself is not verified (no inbox in the test env). Pairs with update-password for the full reset journey.
+- Notes: The "request a password reset email" form submits successfully. Real email delivery is now verified end to end by `apps/web/tests/e2e/auth/password-recovery.spec.ts` (reads the recovery email from Mailpit). Pairs with update-password for the full reset journey.
 
 ### Flow: update-password
 - Source: `apps/web/app/(auth)/update-password/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: partial
+- Status: tested
 - Last Run: 2026-05-25
-- Runners: TestSprite TC004 (blocked, see note)
-- Notes: BLOCKED on the happy path. The test navigated to /update-password without a valid recovery session, so the page correctly showed "Link expired" (the invalid-link guard works, which is itself good coverage). The happy path (valid recovery session -> set new password -> dashboard) cannot run until the test can OBTAIN a real recovery link. Same blocker as sign-up-success email confirmation. See ADR-0109 for the chosen mechanism: send the real recovery email, read it via Mailpit (`http://localhost:54324/api/v1`), extract the real recovery link, navigate to it (no simulation).
+- Runners: agent-browser E2E `apps/web/tests/e2e/auth/password-recovery.spec.ts` (pass); originally TestSprite TC004 (blocked)
+- Notes: Full real-email recovery happy path covered per ADR-0109. The E2E test triggers forgot-password, reads the REAL recovery email from Mailpit (`:54324`), follows the REAL link to /update-password, sets a new password, and asserts the success state. FOUND + FIXED a real bug: the recovery link's PKCE `?code=` was exchanged client-side but fired SIGNED_IN (not PASSWORD_RECOVERY), and the form only recognized PASSWORD_RECOVERY / hash links, so it showed "Link expired" and real users could never reset. Fix: `update-password-form.tsx` now treats any active session arriving via the reset link as a valid recovery context. Invalid-link guard ("Link expired") still covered.
 
 ### Flow: oauth-callback
 - Source: `apps/web/app/(auth)/callback/route.ts`
