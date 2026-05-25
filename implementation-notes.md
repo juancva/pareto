@@ -218,3 +218,32 @@ Support email addresses contain '@' but not '#'. App names rarely contain '#'. U
 
 ### 14:15 - Static English subjects only
 GoTrue subjects are also Go templates. To bake brand strings into subjects would require extending the bake script to also handle config.toml (sed over a TOML file = brittle). Decision: subjects stay static English strings. Forks that need localized subjects can edit config.toml directly (1-line change, not a structural decision).
+
+---
+
+# Track C - Worktree email-activation (C0: email_events schema)
+
+Started: 2026-05-25 19:45 UTC
+
+## Design decisions
+
+### 19:48 - Status derived on read, never stored on email_logs
+email_logs is append-only (enforce_append_only trigger blocks UPDATE). So delivery status cannot be a mutable column updated by the webhook. Chosen: a separate append-only email_events log + get_email_delivery_status() that derives current status by event-type PRECEDENCE on read. Rejected: adding a status-update path on email_logs (would require disabling the append-only trigger, defeating its forensic purpose).
+
+### 19:50 - Precedence ordering, not arrival-time ordering, for derived status
+Webhooks arrive out of order (a bounce payload can have an earlier occurred_at than a delivered). Chosen: ORDER BY a CASE-based precedence (complained > bounced > opened > clicked > delivered > delivery_delayed > sent), not ORDER BY occurred_at. This makes a late-arriving terminal-negative event still win. Verified: bounced (ts -1h) beats delivered (ts now) -> returns 'bounced'.
+
+### 19:52 - opened > clicked in precedence (minor, non-load-bearing)
+Both are positive engagement. Placed opened above clicked since the task text suggested that order. Negative-terminal (complained/bounced) always outranks engagement, which outranks plain delivery. Not exercised by the verification (only bounced > delivered is proven), so the relative opened/clicked rank is a soft choice documented in the function COMMENT.
+
+## Deviations
+
+None. Schema, RPC signature, security pattern, and grants match the task spec and mirror log_email + the email_logs RLS policy verbatim.
+
+## Tradeoffs
+
+- No write RLS policy on email_events (only admin-read). Writes go through record_email_event (SECURITY DEFINER, service_role, bypasses RLS). INSERT/UPDATE parity is N/A because there is no write policy to keep in parity; this is the least-privilege posture for an append-only event log written only by an internal RPC.
+
+## Open questions
+
+- get_email_delivery_status returns NULL when no events exist for an email_id. Callers must treat NULL as "no delivery signal yet" (distinct from 'sent'). Should the welcome-email read path coalesce NULL to the email_logs.status value? Defer to the webhook/read consumer task.
