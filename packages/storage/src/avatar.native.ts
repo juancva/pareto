@@ -59,6 +59,16 @@ function getSupabaseUrl(client: ReturnType<typeof createClient>): string {
  * (e.g., "userId/avatar.webp"). Throws with a user-friendly message on failure.
  */
 export async function uploadAvatar(file: File, userId: string): Promise<string> {
+  // Session guard first: avoids paying compression cost for an unauthenticated caller.
+  const client = createClient();
+  const {
+    data: { session },
+  } = await client.auth.getSession();
+
+  if (!session?.access_token) {
+    throw new Error("Session expired. Please sign in again.");
+  }
+
   // Compression: maxSizeMB + maxWidthOrHeight enforced end-to-end via
   // expo-image-manipulator (compress-image.native.ts, DEBT-013).
   const compressed = await compressImage(file, {
@@ -70,15 +80,6 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   // Stable path: one object per user. upsert:true (x-upsert header) overwrites
   // in-place. Mirrors web adapter behavior — no orphan growth.
   const path = `${userId}/avatar.webp`;
-
-  const client = createClient();
-  const {
-    data: { session },
-  } = await client.auth.getSession();
-
-  if (!session?.access_token) {
-    throw new Error("Session expired. Please sign in again.");
-  }
 
   const supabaseUrl = getSupabaseUrl(client);
 

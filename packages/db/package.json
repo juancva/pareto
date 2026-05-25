@@ -10,7 +10,8 @@
     },
     "./errors": "./src/errors.ts",
     "./storage": "./src/storage.ts",
-    "./types": "./src/client.ts"
+    "./types": "./src/types.ts",
+    "./index": "./src/index.ts"
   },
   "dependencies": {
     "@pareto/types": "workspace:*"

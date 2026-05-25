@@ -39,6 +39,10 @@ yarn-error.log*
 .env.development
 .env.staging
 .env.production
+
+# Setup state (metadata only, no secrets): written by /setup-providers
+.pareto/
+
 # Documentation template for ADR-0102 (per-worktree Supabase isolation).
 # Override the global .env.* ignore so the template ships in forks.
 !.env.worktree.template

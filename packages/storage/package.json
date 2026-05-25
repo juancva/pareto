@@ -8,10 +8,6 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
-    },
-    "./internal/constants": {
-      "types": "./src/_internal/constants.ts",
-      "default": "./src/_internal/constants.ts"
     }
   },
   "scripts": {

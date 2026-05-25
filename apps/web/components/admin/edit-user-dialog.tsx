@@ -32,11 +32,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
-import {
-  useAdminUpdateProfile,
-  useAdminUpdateEmail,
-  useUpdateUserRole,
-} from "@/lib/hooks/use-admin-update-user";
+import { useAdminUpdateProfile, useAdminUpdateEmail } from "@/lib/hooks/use-admin-update-user";
+import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
 import { adminEditUserSchema } from "@pareto/validators";
 import type { AdminUser } from "@pareto/hooks";
 

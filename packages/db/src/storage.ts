@@ -1,4 +1,4 @@
-import type { ParetoClient } from "./client";
+import type { ParetoClient } from "./types";
 
 /**
  * Canonical bucket name constants. Single source of truth for bucket IDs

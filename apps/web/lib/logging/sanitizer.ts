@@ -77,12 +77,11 @@ export const REDACTED = "[REDACTED]";
 
 const STRICT_TRUE_VALUES = new Set(["true", "1", "yes"]);
 
-/**
- * Value-level regex scrubbers (defense-in-depth for string fields that contain freeform text).
- * Duplicated from apps/web/lib/observability/scrub.ts pending shared lib/sanitization/ extraction.
- */
-const EMAIL_RE = /[\w.+\-]+@[\w-]+\.[\w.-]+/g;
-const JWT_RE = /\beyJ[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+\b/g;
+// Shared regex patterns (SSoT: lib/sanitization/regex.ts).
+// UUID_RE is intentionally NOT imported: in DB log contexts, UUIDs are legitimate
+// audit correlation keys (user_id, entity_id, file_id). Redacting them would
+// destroy incident investigation. See lib/sanitization/regex.ts policy comment.
+import { EMAIL_RE, JWT_RE } from "@/lib/sanitization/regex";
 
 const readStrictMode = (): boolean => {
   const raw = process.env.LOG_STRICT_PII?.toLowerCase() ?? "";

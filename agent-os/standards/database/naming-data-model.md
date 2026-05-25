@@ -3,6 +3,29 @@
 Tables plural `snake_case`. Fields `snake_case`. IDs `{entity}_id`.
 Applies to any database: SQL, NoSQL, Notion, or flat files.
 
+Naming comes after shape. First model the right objects (below), then name them.
+
+## Model business objects, not screens
+
+Shape tables around the business concepts that change independently, NOT around the first screen you build. Schema outlives UI: a wrong column costs a migration + data copy + brittle workflows; wrong UI costs a re-render.
+
+```
+# BAD: screen-shaped (Job Details page → one table mirroring the form)
+jobs(customer_name, customer_email, engineer_name, invoice_amount, invoice_paid)
+# Breaks the moment the client asks for: a 2nd engineer, a 2nd invoice,
+# a client login, an invoice lifecycle. Each needs a migration.
+
+# GOOD: business-shaped (each concept that changes independently = its own table)
+clients(client_id, name, billing_email)
+users(user_id, name)
+jobs(job_id, client_id, assigned_engineer_id, status)
+invoices(invoice_id, job_id, amount_cents, status, sent_at, paid_at)
+```
+
+- One table per concept that has its own lifecycle, permissions, owner, or list of workflows. Not every noun: only independently-changing ones.
+- **One-feature-forward test** (before finalizing columns): push the next realistic request through the schema. If it would need renamed fields, copied data, or compensating workflows, restructure now (cheap) instead of after build (expensive). Test ONE realistic next request, not ten imaginary ones (that is over-engineering, see `global/change-burden-of-proof`).
+- Cross-stack: same principle in Supabase/Convex/Prisma. The screen is a view over the model, never its definition.
+
 ## Tables / Collections
 
 ```

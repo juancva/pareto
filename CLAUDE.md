@@ -42,6 +42,8 @@ pnpm test:ci        # P0 + key P1 (auth, rpcs, logging) - CI
 pnpm test:all       # Full suite including integration/E2E
 ```
 
+**Post-fork:** `/setup-providers` (orchestrates Supabase remote + Vercel + Resend). See `docs/integrations/setup-providers.md`.
+
 **First time developing locally?** Run `pnpm dev:start`. See `scripts/dev-start.sh`.
 
 Package manager is **pnpm** (lockfile enforced).

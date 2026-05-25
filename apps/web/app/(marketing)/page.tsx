@@ -4,7 +4,7 @@ import { CtaSection, FeatureShowcase, HeroMain } from "@/components/marketing";
 
 const TITLE = "Pareto: start secure, ship quality, move fast";
 const DESCRIPTION =
-  "Next.js + Supabase boilerplate with best practices baked in, not bolted on. Auth, admin, observability, and the 20% of scaffolding that covers most of what serious apps need.";
+  "Next.js + Supabase boilerplate with auth, admin, observability, and the best practices serious apps need. Fork and start building today.";
 
 export const metadata: Metadata = {
   title: TITLE,

@@ -19,7 +19,7 @@
 import { corsHeaders } from "../_shared/cors.ts";
 import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
-import { logger } from "../_shared/logger.ts";
+import { makeTrackError } from "../_shared/track-error.ts";
 import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
 import {
@@ -38,20 +38,7 @@ const RATE_LIMIT_CONFIG = { maxRequests: 20, windowSeconds: 60 };
 // requests in the same Deno isolate; only used for log_event RPC writes
 // to system_logs (no auth state attached).
 const adminSupabase = createServiceClient();
-
-async function trackError(message: string, context: Record<string, unknown>) {
-  logger.error(SOURCE, message, context);
-  try {
-    await adminSupabase.rpc("log_event", {
-      p_level: "error",
-      p_source: SOURCE,
-      p_message: message,
-      p_context: context,
-    });
-  } catch (err) {
-    logger.error(SOURCE, "log_event RPC failed", { err: String(err) });
-  }
-}
+const trackError = makeTrackError(SOURCE, adminSupabase);
 
 function sanitizeFileName(raw: string): string {
   const dotIndex = raw.lastIndexOf(".");

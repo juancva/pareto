@@ -15,21 +15,34 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import type { Database } from "./database.types.ts";
 
+// Validate required env vars at module load time so the function fails fast on
+// cold start instead of blowing up mid-request with a cryptic null-deref.
+// Using non-null assertions (!!) on Deno.env.get() hides missing-config bugs
+// until the first request and produces errors that point to the supabase-js
+// internals rather than the misconfigured env. See db-review Wave A commit 2.
+function requireEnv(name: string): string {
+  const value = Deno.env.get(name);
+  if (!value) {
+    throw new Error(
+      `Missing required environment variable: ${name}. ` +
+        "Ensure it is set in supabase/functions/.env (local) or via `supabase secrets set` (remote).",
+    );
+  }
+  return value;
+}
+
+const SUPABASE_URL = requireEnv("SUPABASE_URL");
+const SUPABASE_SERVICE_ROLE_KEY = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
+const SUPABASE_ANON_KEY = requireEnv("SUPABASE_ANON_KEY");
+
 /** Service-role client for admin operations (logging, bypassing RLS). */
 export function createServiceClient(): SupabaseClient<Database> {
-  return createClient<Database>(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
+  return createClient<Database>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 }
 
 /** Auth client that inherits the caller's JWT for RLS-aware queries. */
 export function createAuthClient(authHeader: string): SupabaseClient<Database> {
-  return createClient<Database>(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_ANON_KEY")!,
-    {
-      global: { headers: { Authorization: authHeader } },
-    },
-  );
+  return createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: authHeader } },
+  });
 }

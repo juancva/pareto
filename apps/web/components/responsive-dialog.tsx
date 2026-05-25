@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import {
   Dialog,
@@ -26,12 +26,12 @@ import { cn } from "@pareto/utils";
 // Uses useIsMobile() (768px breakpoint, matches Tailwind sm:).
 // On SSR and first render, defaults to Dialog (useIsMobile returns false).
 
-const ResponsiveDialogContext = React.createContext(false);
+const ResponsiveDialogContext = createContext(false);
 
 interface ResponsiveDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 function ResponsiveDialog({ open, onOpenChange, children }: ResponsiveDialogProps) {
@@ -61,8 +61,8 @@ function ResponsiveDialogContent({
   children,
   showCloseButton = true,
   ...props
-}: React.ComponentProps<typeof DialogContent>) {
-  const isMobile = React.useContext(ResponsiveDialogContext);
+}: ComponentProps<typeof DialogContent>) {
+  const isMobile = useContext(ResponsiveDialogContext);
 
   if (isMobile) {
     return (
@@ -79,8 +79,8 @@ function ResponsiveDialogContent({
   );
 }
 
-function ResponsiveDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  const isMobile = React.useContext(ResponsiveDialogContext);
+function ResponsiveDialogHeader({ className, ...props }: ComponentProps<"div">) {
+  const isMobile = useContext(ResponsiveDialogContext);
 
   if (isMobile) {
     return <DrawerHeader className={cn("text-left", className)} {...props} />;
@@ -89,8 +89,8 @@ function ResponsiveDialogHeader({ className, ...props }: React.ComponentProps<"d
   return <DialogHeader className={className} {...props} />;
 }
 
-function ResponsiveDialogTitle({ className, ...props }: React.ComponentProps<typeof DialogTitle>) {
-  const isMobile = React.useContext(ResponsiveDialogContext);
+function ResponsiveDialogTitle({ className, ...props }: ComponentProps<typeof DialogTitle>) {
+  const isMobile = useContext(ResponsiveDialogContext);
 
   if (isMobile) {
     return <DrawerTitle className={className} {...props} />;
@@ -102,8 +102,8 @@ function ResponsiveDialogTitle({ className, ...props }: React.ComponentProps<typ
 function ResponsiveDialogDescription({
   className,
   ...props
-}: React.ComponentProps<typeof DialogDescription>) {
-  const isMobile = React.useContext(ResponsiveDialogContext);
+}: ComponentProps<typeof DialogDescription>) {
+  const isMobile = useContext(ResponsiveDialogContext);
 
   if (isMobile) {
     return <DrawerDescription className={className} {...props} />;
@@ -112,8 +112,8 @@ function ResponsiveDialogDescription({
   return <DialogDescription className={className} {...props} />;
 }
 
-function ResponsiveDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  const isMobile = React.useContext(ResponsiveDialogContext);
+function ResponsiveDialogFooter({ className, ...props }: ComponentProps<"div">) {
+  const isMobile = useContext(ResponsiveDialogContext);
 
   if (isMobile) {
     return <DrawerFooter className={cn("pt-2", className)} {...props} />;
@@ -122,8 +122,8 @@ function ResponsiveDialogFooter({ className, ...props }: React.ComponentProps<"d
   return <DialogFooter className={className} {...props} />;
 }
 
-function ResponsiveDialogClose({ ...props }: React.ComponentProps<typeof DialogClose>) {
-  const isMobile = React.useContext(ResponsiveDialogContext);
+function ResponsiveDialogClose({ ...props }: ComponentProps<typeof DialogClose>) {
+  const isMobile = useContext(ResponsiveDialogContext);
 
   if (isMobile) {
     return <DrawerClose {...props} />;

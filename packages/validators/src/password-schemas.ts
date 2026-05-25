@@ -5,6 +5,7 @@ import { PASSWORD_RULES } from "./validate-password";
 export const emailSchema = z
   .string()
   .min(1, "Email is required")
+  .max(254, "Email must be 254 characters or fewer")
   .email("Please enter a valid email");
 
 export const passwordSchema = z

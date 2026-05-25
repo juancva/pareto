@@ -2,6 +2,8 @@
 
 Don't optimize what you haven't measured. Most performance issues come from 3 things: too much JavaScript, too many re-renders, too large images.
 
+**First split the symptom into two buckets, they have different fixes and different tools:** browser-render cost (DevTools Performance tab: JS, re-renders, layout) vs data-fetch cost (DevTools Network tab + DB query plan). "The page is slow" is not one problem. Name the bucket before proposing a fix. (Same layer-first discipline as the `/debug` skill.)
+
 > **Analogía:** Como afinar un carro — no le pones turbo hasta confirmar que el problema no son llantas desinfladas. Primero diagnostica, después arregla.
 
 ## Code Splitting (rutas)

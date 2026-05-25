@@ -21,6 +21,7 @@
 import { corsHeaders } from "../_shared/cors.ts";
 import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
+import { makeTrackError } from "../_shared/track-error.ts";
 import { logger } from "../_shared/logger.ts";
 import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
@@ -35,20 +36,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // requests in the same Deno isolate; only used for log_event RPC writes
 // to system_logs (no auth state attached).
 const adminSupabase = createServiceClient();
-
-async function trackError(message: string, context: Record<string, unknown>) {
-  logger.error(SOURCE, message, context);
-  try {
-    await adminSupabase.rpc("log_event", {
-      p_level: "error",
-      p_source: SOURCE,
-      p_message: message,
-      p_context: context,
-    });
-  } catch (err) {
-    logger.error(SOURCE, "log_event RPC failed", { err: String(err) });
-  }
-}
+const trackError = makeTrackError(SOURCE, adminSupabase);
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");

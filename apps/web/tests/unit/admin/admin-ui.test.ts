@@ -16,34 +16,46 @@ import { describe, it, expect } from "vitest";
 // P0: adminKeys query key factory
 // ---------------------------------------------------------------------------
 
-import { adminKeys } from "@pareto/hooks";
+import { adminUsersKeys, adminAuditLogsKeys } from "@pareto/hooks";
 
-describe("adminKeys", () => {
-  it("all returns the base admin key", () => {
-    expect(adminKeys.all).toEqual(["admin"]);
+describe("adminUsersKeys", () => {
+  it("all returns the base admin users key", () => {
+    expect(adminUsersKeys.all).toEqual(["admin", "users"]);
   });
 
-  it("users() with no filters includes base key + 'users' + undefined", () => {
-    const key = adminKeys.users();
+  it("list() with no filters returns the base key", () => {
+    const key = adminUsersKeys.list();
     expect(key[0]).toBe("admin");
     expect(key[1]).toBe("users");
     expect(key[2]).toBeUndefined();
   });
 
-  it("users() with a filter object includes the filter as the third element", () => {
+  it("list() with a filter object includes the filter as the third element", () => {
     const filters = { search: "alice", role: "admin" };
-    const key = adminKeys.users(filters);
+    const key = adminUsersKeys.list(filters);
     expect(key).toEqual(["admin", "users", filters]);
   });
 
-  it("auditLogs() with no filters includes base key + 'audit-logs' + undefined", () => {
-    const key = adminKeys.auditLogs();
+  it("same filter object produces referentially equal key (same reference)", () => {
+    const filters = { search: "bob" };
+    const key = adminUsersKeys.list(filters);
+    expect(key[key.length - 1]).toBe(filters);
+  });
+});
+
+describe("adminAuditLogsKeys", () => {
+  it("all returns the base admin audit-logs key", () => {
+    expect(adminAuditLogsKeys.all).toEqual(["admin", "audit-logs"]);
+  });
+
+  it("list() with no filters returns the base key", () => {
+    const key = adminAuditLogsKeys.list();
     expect(key[0]).toBe("admin");
     expect(key[1]).toBe("audit-logs");
     expect(key[2]).toBeUndefined();
   });
 
-  it("auditLogs() with a filter object includes the filter as the third element", () => {
+  it("list() with a filter object includes the filter as the third element", () => {
     const filters = {
       cursor: null,
       pageSize: 10,
@@ -53,22 +65,14 @@ describe("adminKeys", () => {
       dateFrom: "2025-01-01T00:00:00Z",
       dateTo: "2025-01-31T23:59:59Z",
     };
-    const key = adminKeys.auditLogs(filters);
+    const key = adminAuditLogsKeys.list(filters);
     expect(key).toEqual(["admin", "audit-logs", filters]);
   });
 
-  it("users() and auditLogs() produce distinct keys", () => {
-    const usersKey = adminKeys.users({ role: "admin" });
-    const logsKey = adminKeys.auditLogs({ action: "profile.updated" });
+  it("adminUsersKeys and adminAuditLogsKeys produce distinct keys", () => {
+    const usersKey = adminUsersKeys.list({ role: "admin" });
+    const logsKey = adminAuditLogsKeys.list({ action: "profile.updated" });
     expect(usersKey[1]).not.toBe(logsKey[1]);
-  });
-
-  it("same filter object produces referentially equal key (same reference)", () => {
-    const filters = { search: "bob" };
-    const key = adminKeys.users(filters);
-    // The factory spreads adminKeys.all and appends the filter directly.
-    // The last element should be the same object reference.
-    expect(key[key.length - 1]).toBe(filters);
   });
 });
 

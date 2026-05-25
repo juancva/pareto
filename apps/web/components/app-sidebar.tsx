@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import { useCallback, type ComponentProps } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
@@ -30,7 +30,7 @@ const adminItems = [
   { title: "App settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
 ];
 
-interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
+interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   user: NavUserProps["user"];
   appRole: AppRole;
   appName: string;
@@ -43,7 +43,7 @@ export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps
   const dashboardUrl = onAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
   const { setOpenMobile } = useSidebar();
 
-  const closeMobileSidebar = React.useCallback(() => {
+  const closeMobileSidebar = useCallback(() => {
     setOpenMobile(false);
   }, [setOpenMobile]);
 
@@ -67,7 +67,12 @@ export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={pathname === dashboardUrl} tooltip="Dashboard">
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname === dashboardUrl}
+                  aria-current={pathname === dashboardUrl ? "page" : undefined}
+                  tooltip="Dashboard"
+                >
                   <Link href={dashboardUrl} onClick={closeMobileSidebar}>
                     <HomeIcon />
                     <span>Dashboard</span>
@@ -87,6 +92,7 @@ export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps
                     <SidebarMenuButton
                       asChild
                       isActive={pathname.startsWith(item.url)}
+                      aria-current={pathname.startsWith(item.url) ? "page" : undefined}
                       tooltip={item.title}
                     >
                       <Link href={item.url} onClick={closeMobileSidebar}>

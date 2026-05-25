@@ -970,3 +970,56 @@ Score delta: template-readiness sub-skill not re-run (terminal convergence alrea
 4. **Numeric claims in fork-facing docs decay silently.** "193 standards" and "194 conventions" both drifted 6-7 entries off without any reviewer flagging it. Forks read those numbers and assume the docs are maintained. Treat numeric claims in CaC docs as code (re-verify at every iter; if expensive, add a CI check).
 5. **`trees/<name>` directory presence is not a worktree.** `trees/deepen-storage` had a `supabase/` subfolder but git did not list it as a worktree. The `git worktree list` is authoritative; never assume directory presence implies an active worktree.
 
+---
+
+## Iteration 12
+
+last_run: 2026-05-24
+trigger: user-initiated `/full-review-loop` for fork-readiness
+branch: dev (main repo, no worktree; 29 commits + 1 user commit)
+status: closed (material impact; severity floor NOT reached)
+
+### Scope
+
+5 domain waves run in sequence by `/full-review-loop`:
+
+- **Wave A (Security/Auth):** Edge Function CORS hardening, env var validation at module load, `Authorization` header in CORS allowedHeaders, husky exec bit via git index, `.vscode/settings.json` + extensions force-added for Deno LSP.
+- **Wave B (Data Layer):** `PaginatedOffsetEnvelope` + `PaginatedCursorEnvelope` types in `@pareto/types`, `packages/db` barrel + rename, admin query-key split (ADR-0088), `validatePassword` from PASSWORD_RULES, email validation single source, realtime registry typed, TS7006 callback params.
+- **Wave C (Web UI):** 7 `page.tsx` files get full metadata (description + openGraph), marketing description trimmed to 160 chars, `/legal` redirect `noindex`, `aria-current="page"` on sidebar nav, `adminActionErrorMessage` extracted, canonical `ErrorState` in admin table, `useUpdateUserRole` re-export dropped, namespace `React` imports converted.
+- **Wave D (Mobile):** React Query AsyncStorage persist excludes PII queries (admin/profile/notifications/audit), `mountedRef` guard on sign-up screen, EAS explicit profile flags + `eas.json` cli config, redundant tsconfig overrides removed.
+- **Wave E (Packages/Shared):** `formatDate` empty-string on invalid input (was Unix epoch), `uploadAvatar` session check before compression, `storage-create-upload-url` surfaces real EF error, `"use client"` removed from `@pareto/storage` package source, `VALIDATION_ERROR_PREFIXES` moved out of `_internal/`.
+
+Plus Wave F (separate user commit 13402f01): NQU engineering principles harvested into `agent-os/standards/` DB and schema standards.
+
+### Findings summary
+
+| Wave | Critical | Should-fix | Applied |
+|------|----------|------------|---------|
+| A (Security/Auth) | ~2 | ~6 | All |
+| B (Data Layer) | ~1 | ~6 | All |
+| C (Web UI) | ~1 | ~8 | All |
+| D (Mobile) | 0 | ~6 | All |
+| E (Packages) | ~1 | ~9 | All |
+| **Total** | **~5** | **~35** | **All 40** |
+
+### Tier 1 commits (highest-impact)
+
+- CORS env-bypass fix: Edge Functions no longer fall through to `*` when `CORS_ORIGIN` is unset.
+- Typed logging RPC: Supabase env vars validated at module load (fail-fast on misconfiguration).
+- `PaginatedOffsetEnvelope` + `PaginatedCursorEnvelope` types in `@pareto/types` (retires 3 inline casts).
+- Husky pre-commit exec bit via `git update-index --chmod=+x` (forks cloning on Linux/CI now run pre-commit hooks).
+- React Query AsyncStorage PII filter: admin/profile/notification/audit queries excluded from `AsyncStorage` persistence.
+- `uploadAvatar` session-before-compression guard (saves CPU on auth failure path).
+- `formatDate` returns `""` on invalid input (was leaking Unix epoch 2026-01-01 to UI).
+- `.vscode/settings.json` + extensions.json force-added (Deno LSP scope for Edge Functions shipped in template).
+
+### Learnings
+
+1. **Builder agent twice ignored "NO worktree" instruction.** Waves A and B both created commits inside worktrees despite the briefing explicitly saying "main repo, no worktree." The pattern needs codification in the builder agent definition (`~/.claude/agents/builder.md`) as a hard rule at the top, not inside the briefing prose. Medium-term: a pre-edit hook that blocks `git worktree add` when `PARETO_MAIN_REPO_ONLY=1` env is set.
+2. **`chmod +x` on disk does NOT propagate to the git index.** Running `chmod +x .husky/pre-commit` locally shows the file as executable but `git ls-files -s` still reports mode `100644`. The correct fix is `git update-index --chmod=+x .husky/pre-commit`. Fork-quality gotcha: any file that must be executable in CI (hooks, scripts) must have its mode set in the git index, not just on disk. Added to fork-readiness checklist.
+3. **`.vscode/` is excluded by user-global gitignore; `git add` silently skips it.** The wave discovered this only when the commit didn't include the files. Fix: `git add --force .vscode/`. Template-level IDE config must always use force-add; document this in fork-guide and the `create-project.sh` script (which copies `.vscode/` but may not force-add during git init).
+
+### Severity floor
+
+NOT reached. All 5 waves produced real P0-level and should-fix findings. Iter-13 is warranted only if new signal arrives (another `/full-review-loop`, new feature wave, or fork user report). Not scheduled proactively.
+

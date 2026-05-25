@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import { useState, useEffect } from "react";
 import { useTheme } from "next-themes";
 import { LaptopIcon, MoonIcon, SunIcon } from "lucide-react";
 // S5-SF01: use wrapper with dedup guards.
@@ -14,10 +14,10 @@ import { reportError } from "@/lib/observability";
 
 export function AppearanceSettings() {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
+  const [mounted, setMounted] = useState(false);
   const updateProfile = useUpdateProfile();
 
-  React.useEffect(() => {
+  useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- mounted flag for next-themes SSR hydration
     setMounted(true);
   }, []);

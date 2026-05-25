@@ -1,5 +1,3 @@
-"use client";
-
 /**
  * File upload adapter (Adapter 2 of the two-adapters storage module).
  * Sibling: packages/storage/src/avatar.ts (Adapter 1; has avatar.native.ts).
@@ -90,6 +88,9 @@ function isImageMime(mime: string): boolean {
  * Phase 1: storage-create-upload-url EF (validation + signed URL + DB row)
  * Phase 2: supabase.storage.uploadToSignedUrl (direct to Storage)
  *
+ * Caller responsibility: invoke from a Client Component. This function relies on
+ * browser APIs (File.slice, ArrayBuffer) and reads the browser auth session.
+ *
  * Returns { fileId, path } on success. Throws with a user-friendly message on failure.
  */
 export async function uploadFile(
@@ -163,7 +164,12 @@ export async function uploadFile(
   );
 
   if (!envelope?.data?.token || !envelope.data.path || !envelope.data.fileId) {
-    throw new Error("Could not prepare the upload. Please try again.");
+    // Prefer the EF's error message when present (e.g. entity_type not allowlisted,
+    // rate limited) over the generic fallback which hides the real cause.
+    const efMessage = (urlData as { error?: { message?: string } } | null)?.error?.message;
+    throw new Error(
+      efMessage ? toUploadUserMessage(new Error(efMessage)) : "Could not prepare the upload. Please try again.",
+    );
   }
 
   const { token, path, fileId } = envelope.data;

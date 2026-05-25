@@ -10,8 +10,17 @@ const ALLOWED_ORIGINS =
     .map((o) => o.trim())
     .filter(Boolean) ?? [];
 
-if (!ALLOWED_ORIGINS.length && Deno.env.get("ENV") === "production") {
-  throw new Error("ALLOWED_ORIGINS must be set in production");
+// Strict CORS enforcement applies whenever ENV is NOT explicitly "development".
+// This prevents forks deployed to staging/preview without setting ENV=production
+// from silently bypassing origin checks. Only local development (ENV=development)
+// is exempt; every other environment (production, staging, preview, unset) must
+// declare ALLOWED_ORIGINS or the function will refuse to start.
+if (!ALLOWED_ORIGINS.length && Deno.env.get("ENV") !== "development") {
+  throw new Error(
+    "ALLOWED_ORIGINS must be set when ENV is not 'development'. " +
+      "Set ALLOWED_ORIGINS to a comma-separated list of allowed origins, " +
+      "or set ENV=development for local development.",
+  );
 }
 
 export function corsHeaders(origin: string | null): Record<string, string> {

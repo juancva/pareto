@@ -5,7 +5,10 @@ import { AdminUsersTable } from "@/components/admin/admin-users-table";
 import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 
-export const metadata: Metadata = { title: "Users" };
+export const metadata: Metadata = {
+  title: "Users",
+  description: "Manage user accounts, app roles, and access permissions.",
+};
 
 export default async function AdminUsersPage() {
   // requireRole is cached; the layout already called it, so this is a free

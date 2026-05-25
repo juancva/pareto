@@ -2,59 +2,19 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
 import { logError } from "@/lib/logging";
-import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
 
-/**
- * Single-page auth and utility routes — exact-match only.
- * Each entry is a standalone page with NO public descendants.
- * If you need a route with public child routes, add it to PUBLIC_ROUTES instead.
- *
- * NEVER add a route here that currently has (or may later have) authenticated
- * child routes — exact-match is intentional: `/logout/confirm` is NOT public.
- * See rule: `.claude/rules/proxy-public-routes-no-descendants.md` (slice 8 ADR).
- */
-export const PUBLIC_AUTH_ROUTES: readonly string[] = [
-  "/login",
-  "/sign-up",
-  "/forgot-password",
-  "/update-password",
-  "/sign-up-success",
-  "/error",
-  "/confirm",
-  "/callback",
-  "/logout",
-];
-
-/**
- * Public route prefixes — prefix-match. Adding a route here makes EVERY
- * descendant unauthenticated (e.g. `/docs` exposes `/docs/admin/secret`).
- * Only add prefixes whose child routes are intentionally public (marketing,
- * legal). Auth pages belong in PUBLIC_AUTH_ROUTES above.
- * Marketing prefixes are derived from `lib/marketing/site-config.ts`.
- */
-export const PUBLIC_ROUTES: readonly string[] = ["/", "/legal", ...MARKETING_PUBLIC_PREFIXES];
-
-export const PUBLIC_FILES: readonly string[] = ["/robots.txt", "/sitemap.xml", "/manifest.json"];
-
-export function isPublicRoute(pathname: string): boolean {
-  if (PUBLIC_FILES.includes(pathname)) return true;
-  if (PUBLIC_AUTH_ROUTES.includes(pathname)) return true;
-  return PUBLIC_ROUTES.some((route) =>
-    route === "/" ? pathname === "/" : pathname === route || pathname.startsWith(`${route}/`),
-  );
-}
-
-/**
- * Route Handlers under `/api/*` self-authenticate (cookie or `Authorization: Bearer`).
- * The proxy must NOT redirect them to `/login` because:
- *   - JSON clients receive HTML instead of a 401 envelope they can act on.
- *   - Mobile/external clients sending Bearer tokens have no session cookie, so the
- *     cookie-based getClaims() always returns null even when the JWT is valid.
- * Each handler returns its own 401/403 (`/api/ai/chat` rejects via supabase.auth.getUser()).
- */
-export function isApiRoute(pathname: string): boolean {
-  return pathname === "/api" || pathname.startsWith("/api/");
-}
+// Route allowlists + predicates live in lib/auth/routes.ts (client-safe).
+// They are re-exported here for back-compat with existing import paths.
+// Importing them from THIS file (which pulls in server-only via @/lib/logging)
+// would re-introduce the client/server boundary bug fixed by the extraction.
+export {
+  PUBLIC_AUTH_ROUTES,
+  PUBLIC_ROUTES,
+  PUBLIC_FILES,
+  isPublicRoute,
+  isApiRoute,
+} from "@/lib/auth/routes";
+import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({

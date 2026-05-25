@@ -3,12 +3,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
-import { adminKeys } from "@pareto/hooks";
+import { adminUsersKeys } from "@pareto/hooks";
 import { reportError } from "@/lib/observability";
 import { changeUserEmailAction } from "@/lib/admin/server-actions";
-
-// Re-export for dialog convenience — consumers only need one import path.
-export { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
+import { adminActionErrorMessage } from "@/lib/admin/errors";
 
 /* ------------------------------------------------------------------ */
 /*  useAdminUpdateProfile                                               */
@@ -46,7 +44,7 @@ export function useAdminUpdateProfile() {
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.users() });
+      queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
     onError: (err) => reportError(err),
   });
@@ -75,20 +73,12 @@ export function useAdminUpdateEmail() {
         newEmail: input.newEmail,
       });
       if (result.error) {
-        const messages: Record<string, string> = {
-          forbidden: "You don't have permission to change this user's email.",
-          invalid_input: "Invalid email address.",
-          cannot_modify_admin: "Cannot change another admin's email.",
-          email_exists: "This email is already in use.",
-          invalid_email: "Please enter a valid email address.",
-          internal_error: "Something went wrong. Please try again.",
-        };
-        throw new Error(messages[result.error] ?? "Something went wrong.");
+        throw new Error(adminActionErrorMessage(result.error));
       }
       return result.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.users() });
+      queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
     onError: (err) => reportError(err),
   });

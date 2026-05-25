@@ -1,5 +1,3 @@
-"use client";
-
 /**
  * Avatar upload adapter.
  * Adapter 1 of the two-adapters storage module (ADR-0080 two-adapters rule).
@@ -42,9 +40,20 @@ function client(): ParetoClient {
  * Compresses and uploads the user's avatar.
  * Returns the storage path (e.g., "userId/avatar.webp").
  *
+ * Caller responsibility: invoke from a Client Component. This function reads
+ * the auth session and calls browser APIs (File, fetch via supabase-js).
+ *
  * Throws with a user-friendly message on any failure.
  */
 export async function uploadAvatar(file: File, userId: string): Promise<string> {
+  // Session guard first: avoids paying compression cost for an unauthenticated caller.
+  const {
+    data: { session },
+  } = await client().auth.getSession();
+  if (!session?.access_token) {
+    throw new Error("Session expired. Please sign in again.");
+  }
+
   await validateImageMagicBytes(file);
 
   const compressed = await compressImage(file, {
