@@ -247,3 +247,32 @@ None. Schema, RPC signature, security pattern, and grants match the task spec an
 ## Open questions
 
 - get_email_delivery_status returns NULL when no events exist for an email_id. Callers must treat NULL as "no delivery signal yet" (distinct from 'sent'). Should the welcome-email read path coalesce NULL to the email_logs.status value? Defer to the webhook/read consumer task.
+
+---
+
+# P5 (setup-providers install UX) - Worktree email-followup
+
+Started: 2026-05-25
+
+## Design decisions
+
+### Brand seed: direct SQL locally, upsert_app_setting() only on linked
+Plan Phase 5 said persist brand "via upsert_app_setting() on linked + local". On inspection upsert_app_setting() gates on `is_admin()` (auth.uid()-based), so a fresh local DB (no admin session, psql runs as postgres) gets "Admin access required". Chose: local path = direct `UPDATE app_settings` (rows already seeded), linked path = upsert_app_setting() inside an authenticated admin session or Studio SQL. Documented both in SKILL.md Step 3b with the `||` fallback so the install never silently fails the local write.
+
+### smoke_email asserts on the AUTH confirmation email, not the welcome email
+Locally the welcome (APP) email uses the dev fallback, not Mailpit (ADR-0109). The AUTH confirmation email is what GoTrue routes to Mailpit and what carries the baked brand template. So `smoke_email local` triggers a real GoTrue signup and asserts the brand in the Mailpit-captured confirmation, which is the meaningful local proof of "templates baked + transport works".
+
+### SUPABASE_ACCESS_TOKEN check is a NOTE, not a hard prereq
+prereqs.sh hard-fails only on supabase/vercel/jq/curl. The token is needed ONLY for the scriptable Management-API SMTP route; the forker default (native integration) does not need it. Making it a hard requirement would block the default path. Same for the resend CLI (Track C + staging smoke only). Both print [NOTE] and keep exit 0.
+
+## Deviations
+
+- Plan said "upsert_app_setting() on linked + local"; local cannot use that RPC (admin gate). Local uses direct SQL. See decision above.
+
+## Tradeoffs
+
+- `smoke_email staging` sends real mail (to Resend's `delivered@resend.dev` sink), so it is opt-in via the `staging` arg, never run in the default `local` smoke. Gained: a real remote-transport proof; cost: the user must export RESEND_API_KEY + RESEND_FROM_EMAIL deliberately.
+
+## Open questions
+
+- `--only=templates` and `--only=brand` are documented in the flags table but the orchestrator (an AI reading SKILL.md) implements them by running the matching step; there is no separate code path. Acceptable for an interactive skill. If a non-AI script ever needs them, they would become real flags.

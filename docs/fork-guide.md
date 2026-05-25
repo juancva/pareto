@@ -95,6 +95,22 @@ If you prefer a different email provider (Postmark, SendGrid, etc.), skip Resend
 
 Full reference: `docs/integrations/setup-providers.md`. v1 scope decision: `docs/decisions/0107-setup-providers-v1-scope.md`.
 
+#### Email setup (brand, transport, optional webhook)
+
+`/setup-providers` activates email end-to-end during the Resend step. What it does (ADR-0111):
+
+1. **Brand prompts.** It asks for your app name, support email, and sending domain, then writes them into `app_settings` (the seeded defaults are `"Pareto"` / `"support@example.com"`). Both the welcome email and the auth email templates read brand from there, so no brand string is hardcoded. To change brand later: `/setup-providers --only=brand`.
+
+2. **Local vs remote split (ADR-0109).** Local development never sends real mail: Mailpit (`http://127.0.0.1:54324`) captures every email so signup/recovery flows work offline. Real sending happens only on staging/prod via Resend. You do not configure SMTP in `supabase/config.toml`; the committed file stays Mailpit-only.
+
+3. **Auth email templates are baked.** GoTrue cannot inject brand at render time, so the skill bakes your brand into `supabase/templates/*.html` (gitignored outputs; the `.html.tmpl` sources are tracked). After any brand change, re-bake with `/setup-providers --only=templates` (or `bash .claude/skills/setup-providers/scripts/build-auth-templates.sh`).
+
+4. **Transport wiring uses native integrations (default).** The skill guides you to connect Resend to Supabase (Auth SMTP) and Resend to Vercel (the `RESEND_API_KEY` for the welcome seam, marked **Production-only** so Preview deploys never send real mail). A scriptable Management-API alternative exists if you prefer it; only that path needs `SUPABASE_ACCESS_TOKEN`.
+
+5. **Delivery webhook (optional, Track C).** The skill offers to register a Resend webhook (`resend webhooks create`) that records delivery/bounce/open events. Email works fully without it; enable it only if you want delivery observability. It doubles as the template's reference secure-webhook pattern (Svix verify + dedup + response-first) for you to copy for Stripe/RevenueCat/Twilio.
+
+**Verify it:** local, `bash .claude/skills/setup-providers/scripts/smoke.sh smoke_email local` signs up a throwaway address and asserts your brand lands in Mailpit. Staging (sends real mail, opt-in): `RESEND_API_KEY=... RESEND_FROM_EMAIL=... bash .claude/skills/setup-providers/scripts/smoke.sh smoke_email staging`.
+
 #### Phase D+: Webhook Dev Tools
 
 If your project will receive webhooks (payments, notifications, email events, RevenueCat), install dev tools for local testing:
