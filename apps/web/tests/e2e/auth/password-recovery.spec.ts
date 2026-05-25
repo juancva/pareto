@@ -32,7 +32,6 @@
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import {
   open,
   waitNetworkIdle,
@@ -43,13 +42,10 @@ import {
   close,
 } from "./helpers/agent-browser";
 import { clearMailpit, getEmailLink } from "./helpers/mailpit";
+import { createAdminClient } from "./helpers/supabase-admin";
 
 const RUN = process.env.E2E === "1";
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
-const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
-const SERVICE_ROLE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ??
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
 
 // Give generous headroom: forgot-password form + GoTrue SMTP + Mailpit poll +
 // /confirm redirect + update-password form fill.
@@ -80,9 +76,7 @@ async function assertAppReachable(): Promise<void> {
 describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
   let createdUserId: string | null = null;
 
-  const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const adminClient = createAdminClient();
 
   beforeAll(async () => {
     await assertAppReachable();

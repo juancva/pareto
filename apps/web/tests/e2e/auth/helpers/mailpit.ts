@@ -118,7 +118,7 @@ const DEFAULT_LINK_PATTERN =
 
 /**
  * Extract the first action URL from a Mailpit message.
- * Prefers HTML body; falls back to plain text.
+ * Prefers the plain-text body (raw URLs); falls back to HTML with &amp; decoded.
  */
 export function extractLink(
   message: MailpitMessage,

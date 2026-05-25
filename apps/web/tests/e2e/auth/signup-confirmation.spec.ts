@@ -28,7 +28,7 @@
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
+import type { User } from "@supabase/supabase-js";
 import {
   open,
   waitNetworkIdle,
@@ -41,13 +41,10 @@ import {
   close,
 } from "./helpers/agent-browser";
 import { clearMailpit, getEmailLink } from "./helpers/mailpit";
+import { createAdminClient } from "./helpers/supabase-admin";
 
 const RUN = process.env.E2E === "1";
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
-const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
-const SERVICE_ROLE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ??
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
 
 // Give generous headroom: sign-up form + GoTrue SMTP + Mailpit poll can take
 // several seconds each. 90s is well above the expected 20-30s ceiling.
@@ -76,9 +73,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
   // the test body can clean up.
   let createdUserId: string | null = null;
 
-  const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const adminClient = createAdminClient();
 
   beforeAll(async () => {
     await assertAppReachable();
@@ -141,7 +136,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       // Capture the userId from Mailpit's email so we can clean up even if
       // navigation fails. Admin lookup by email is the only reliable way.
       const { data: userLookup } = await adminClient.auth.admin.listUsers();
-      const createdUser = userLookup?.users?.find((u) => u.email === email);
+      const createdUser = userLookup?.users?.find((u: User) => u.email === email);
       if (createdUser) createdUserId = createdUser.id;
 
       // Step 3: follow the confirmation link. This exercises the full chain:
