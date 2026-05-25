@@ -1,0 +1,155 @@
+/**
+ * Signup confirmation E2E suite (TC004).
+ *
+ * @priority P0 - broken confirmation email = users can never activate accounts
+ * @type E2E (real local Supabase + real dev server + Mailpit + agent-browser)
+ * @gate process.env.E2E === "1"
+ * @runtime ~20-30s (sign-up form fill + Mailpit poll + link navigation)
+ * @pre-req
+ *   1. `pnpm supabase:start` (GoTrue on http://127.0.0.1:54321, Mailpit on http://127.0.0.1:54324)
+ *   2. `pnpm dev` (Next.js on http://localhost:3000)
+ *   3. `agent-browser` CLI on PATH (v0.22+)
+ *   4. `enable_confirmations = true` in supabase/config.toml (line 248 -- already set)
+ *
+ * Run:
+ *   E2E=1 pnpm --filter @pareto/web test:e2e
+ *
+ * What this covers:
+ *   - The sign-up form submits and GoTrue sends a real confirmation email.
+ *   - Mailpit captures that email (no simulation, no generateLink shortcut --
+ *     per ADR-0109, this E2E path MUST use real email).
+ *   - Clicking the confirmation link lands the user on the authenticated
+ *     dashboard (/portal/dashboard).
+ *
+ * Observable success signal: after following the confirmation link the browser
+ * URL starts with /portal/dashboard (the DEFAULT_AUTHENTICATED_ROUTE). The
+ * proxy serves this route only to authenticated sessions, so reaching it proves
+ * the full chain: sign-up -> email -> confirm -> session -> dashboard.
+ */
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { User } from "@supabase/supabase-js";
+import {
+  open,
+  waitNetworkIdle,
+  waitForSelector,
+  waitForUrlContains,
+  fill,
+  click,
+  check,
+  getCount,
+  close,
+} from "./helpers/agent-browser";
+import { clearMailpit, getEmailLink } from "./helpers/mailpit";
+import { createAdminClient } from "./helpers/supabase-admin";
+
+const RUN = process.env.E2E === "1";
+const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
+
+// Give generous headroom: sign-up form + GoTrue SMTP + Mailpit poll can take
+// several seconds each. 90s is well above the expected 20-30s ceiling.
+const E2E_TEST_TIMEOUT_MS = 90_000;
+
+// Per-run unique suffix so concurrent or repeated runs never collide on the
+// unique email constraint in auth.users.
+const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+async function assertAppReachable(): Promise<void> {
+  try {
+    const res = await fetch(APP_URL, { method: "HEAD" });
+    if (!res.ok && res.status !== 405) {
+      throw new Error(`HEAD ${APP_URL} returned ${res.status}`);
+    }
+  } catch (err) {
+    throw new Error(
+      `Dev server not reachable at ${APP_URL}. Run \`pnpm dev\` and retry.\n` +
+        `Underlying error: ${(err as Error).message}`,
+    );
+  }
+}
+
+describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
+  // Track the provisioned user ID for cleanup even if the test fails before
+  // the test body can clean up.
+  let createdUserId: string | null = null;
+
+  const adminClient = createAdminClient();
+
+  beforeAll(async () => {
+    await assertAppReachable();
+  });
+
+  beforeEach(async () => {
+    // Clear inbox so messages from previous runs cannot satisfy the poll.
+    await clearMailpit();
+    createdUserId = null;
+  });
+
+  afterEach(async () => {
+    // Close the browser session regardless of test outcome.
+    await close().catch(() => undefined);
+    // Delete the provisioned user so repeated runs start clean.
+    if (createdUserId) {
+      await adminClient.auth.admin.deleteUser(createdUserId).catch(() => undefined);
+      createdUserId = null;
+    }
+  });
+
+  it(
+    "confirms account via real email link and lands on dashboard",
+    async () => {
+      const email = `confirm-e2e-${RUN_ID}@example.com`;
+      const password = "ConfirmE2E!2026";
+      const startedAt = new Date();
+
+      // Step 1: fill the sign-up form via agent-browser native commands.
+      // waitForSelector absorbs the Next.js dev-mode lazy-compile delay on first
+      // hit: the page may take several seconds to be ready after `open`.
+      await open(`${APP_URL}/sign-up`);
+      await waitForSelector("input[name=password]", 20_000);
+
+      // Use native fill so React Hook Form registers the changes correctly.
+      // evalJs value-injection bypasses React's synthetic event system and
+      // leaves the form in an invalid state where submit is a no-op.
+      await fill("input[name=email]", email);
+      await fill("input[name=password]", password);
+      await fill("input[name=confirmPassword]", password);
+
+      // The consent gate (NEXT_PUBLIC_TERMS_VERSION=1.0) renders a #terms
+      // checkbox and keeps the submit button disabled until it is checked.
+      // This guard makes the spec portable to forks where consent is off.
+      if ((await getCount("#terms")) > 0) {
+        await check("#terms");
+      }
+
+      await click("button[type=submit]");
+      await waitNetworkIdle();
+
+      // Step 2: GoTrue has queued the confirmation email; Mailpit captured it.
+      // `getEmailLink` polls until the email arrives or times out.
+      const confirmLink = await getEmailLink(email, {
+        since: startedAt,
+        subjectIncludes: "Confirm",
+        timeoutMs: 20_000,
+      });
+
+      // Capture the userId from Mailpit's email so we can clean up even if
+      // navigation fails. Admin lookup by email is the only reliable way.
+      const { data: userLookup } = await adminClient.auth.admin.listUsers();
+      const createdUser = userLookup?.users?.find((u: User) => u.email === email);
+      if (createdUser) createdUserId = createdUser.id;
+
+      // Step 3: follow the confirmation link. This exercises the full chain:
+      // GoTrue verify -> /callback -> exchangeCodeForSession -> dashboard. That
+      // is a multi-redirect chain, so poll for the final URL instead of reading
+      // location after a fixed settle (which lands mid-chain on /callback).
+      await open(confirmLink);
+      const location = await waitForUrlContains("/portal/dashboard");
+
+      // Observable success: the proxy serves /portal/dashboard only to
+      // authenticated sessions. Landing here proves confirmation succeeded.
+      expect(location.startsWith("/portal/dashboard")).toBe(true);
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+});

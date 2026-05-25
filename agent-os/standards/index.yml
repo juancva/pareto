@@ -266,6 +266,8 @@ global:
   auth-ux-copy:
     description: "Anti-enumeration copy for auth success states: conditional 'if email is associated' language, show email for UX clarity, applies to magic link + forgot password + email change flows"
     tech: [supabase, nextjs, general]
+  rate-limits:
+    description: "Sane rate-limit defaults per service type (auth email/SMS/sign-in/refresh, webhooks, AI endpoints, public APIs): pick from the table, never by gut; too low locks out real users, too high is a brute-force/cost vector. Motivated by the email_sent=2 incident (ADR-0109)."
   redirect-security:
     description: "Open redirect prevention: relative URLs only, URL parser validation, never blocklist, OWASP-aligned fallback defaults"
   safe-refactoring:

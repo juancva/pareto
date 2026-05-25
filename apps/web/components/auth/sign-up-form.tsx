@@ -115,7 +115,15 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         email: values.email,
         password: values.password,
         options: {
-          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}${returnUrl}`,
+          // Route the confirmation link through /callback so it exchanges the
+          // PKCE code for a session before landing on the app. Pointing straight
+          // at returnUrl leaves the ?code= unexchanged, so the proxy bounces the
+          // user to /login and they never get signed in. consent=1 tells /callback
+          // to record the accepted terms after confirmation, because with
+          // confirmation ON there is no session here to record it client-side.
+          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/callback?next=${encodeURIComponent(returnUrl)}${
+            CONSENT_CONFIG.enabled && termsAccepted ? "&consent=1" : ""
+          }`,
         },
       });
       if (error) {
@@ -132,9 +140,8 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       //   - confirm OFF (default): existing user → identities=[], session returned
       //   - confirm ON (fork): existing user → identities=[], session=null
       //   - confirm ON (fork): new user → identities=[{...}], session=null
-      // Fork-time: if you enable email confirmation in Supabase, also change
-      // router.push(returnUrl) below to router.push('/sign-up-success') so that
-      // unconfirmed new users see the "check your email" page instead of the app.
+      // The post-signup redirect below branches on data.session so this works
+      // for both settings without a fork-time edit.
       if (data.user && data.user.identities?.length === 0) {
         pendingConsentRef.current = false;
         pendingUserIdRef.current = null;
@@ -148,9 +155,19 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       // the component, the listener handles it and pendingConsentRef prevents
       // double execution. If the component unmounts first, this call ensures
       // consent is still recorded.
-      handlePostSignUp();
-      pendingConsentRef.current = false;
-      router.push(returnUrl);
+      // Record consent + audit only when a session exists (confirmation OFF).
+      // recordConsent / logAuthEvent are Server Actions that need a session
+      // cookie; with confirmation ON signUp returns no session, so firing them
+      // here would fail silently. Consent for confirmed-email signups must be
+      // recorded post-confirmation (known gap, see docs).
+      if (data.session) {
+        handlePostSignUp();
+        pendingConsentRef.current = false;
+        router.push(returnUrl);
+      } else {
+        // Confirmation ON: no session yet, show the "check your email" page.
+        router.push("/sign-up-success");
+      }
     },
   });
 
