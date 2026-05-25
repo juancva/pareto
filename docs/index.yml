@@ -1640,6 +1640,11 @@ files:
     priority: low
     status: stub
     tech: [domain]
+  - path: integrations/setup-providers.md
+    context: "Load when wiring a fresh fork to real provider accounts (Supabase remote, Vercel, Resend) via /setup-providers, or when debugging .pareto/setup-state.json."
+    priority: high
+    status: active
+    tech: [supabase, vercel, resend]
   - path: operations-sop/deployment.md
     context: "Load when deploying to production or configuring new environments."
     priority: high
