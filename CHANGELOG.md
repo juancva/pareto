@@ -9,6 +9,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: Post-fork provider setup automation (2026-05-24)
+
+- `/setup-providers` orchestrator skill plus `/setup-supabase`, `/setup-vercel`, `/setup-resend` sub-skills. CLI-first, sequential dispatch, idempotency scan, resumable via `.pareto/setup-state.json` (gitignored, secret-refusing).
+- Flags: `--dry-run`, `--resume`, `--only=<provider>`, `--force`.
+- Replaces manual env-plumbing across Phase C (email) and Phase E (hosting) in `docs/fork-guide.md`.
+- ADR-0107 locks v1 scope (Supabase remote + Vercel + Resend; Stripe / PostHog / Expo / GitHub deferred to v2).
+- ADR-0105 codifies browser-engine policy (`agent-browser` default; `claude --chrome` fallback on 4 signals) consumed by setup skills.
+- DAC entry: `docs/integrations/setup-providers.md`.
+
 ### Fork-readiness review loop (2026-05-24, iter-12, 5 waves A-E)
 
 29 commits landing across Security/Auth, Data Layer, Web UI, Mobile, and Packages waves, plus 1 standards harvest. All changes enforce existing ADRs; no new ADRs needed.
