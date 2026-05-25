@@ -18,7 +18,11 @@ import { PasswordFieldGroup } from "@/components/auth/password-field-group";
 import { useState, useEffect, useRef } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
-export function UpdatePasswordForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
+export function UpdatePasswordForm({
+  cameViaRecovery = false,
+  className,
+  ...props
+}: React.ComponentPropsWithoutRef<"div"> & { cameViaRecovery?: boolean }) {
   const [hasSession, setHasSession] = useState<boolean | null>(null);
   const [success, setSuccess] = useState(false);
   const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -40,16 +44,23 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
   useEffect(() => {
     const supabase = createClient();
 
-    // Listen for PASSWORD_RECOVERY event, more reliable than getSession()
-    // which can resolve before the auth state change processes.
+    // Unlock the reset form only when the user ARRIVED via a recovery link, never
+    // for a pre-existing login (/update-password is a public route; gating on a
+    // bare session would let any logged-in session change the password here
+    // without re-auth, worse with secure_password_change=false). The discriminant
+    // is the event: PASSWORD_RECOVERY (hash/OTP flow) or SIGNED_IN (the session
+    // @supabase/ssr establishes AFTER exchanging the recovery ?code= on this
+    // page). An already-logged-in user fires INITIAL_SESSION-with-session, which
+    // is NOT matched here and falls through to "Link expired".
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
-      // A recovery link's ?code= is exchanged by @supabase/ssr (PKCE flow) which
-      // fires SIGNED_IN with a session, not PASSWORD_RECOVERY. Accept either: any
-      // active session here means the user arrived via a valid reset link (or is
-      // already signed in) and may set a new password.
-      if (event === "PASSWORD_RECOVERY" || session) {
+      // PASSWORD_RECOVERY (hash flow) OR a session that arrived through a recovery
+      // link. @supabase/ssr exchanges the recovery ?code= and emits
+      // INITIAL_SESSION-with-session (NOT SIGNED_IN); an already-logged-in user
+      // emits the identical event, so the server-provided cameViaRecovery flag
+      // (read from ?code= before the client stripped it) is what tells them apart.
+      if (event === "PASSWORD_RECOVERY" || (cameViaRecovery && session)) {
         setHasSession(true);
       } else if (event === "SIGNED_OUT" || (!session && event === "INITIAL_SESSION")) {
         setHasSession(false);
@@ -85,18 +96,17 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
 
     adoptHashSession().then((adopted) => {
       if (adopted) return;
-      // Fallback: if PASSWORD_RECOVERY did not fire and there was no hash to
-      // adopt by the time getSession resolves, the link is expired or the user
-      // navigated here directly.
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        // If the PKCE ?code= exchange already established a session by the time
-        // this resolves, honor it instead of defaulting to "Link expired".
-        setHasSession((current) => current ?? !!session);
+      // No hash to adopt. Resolve the remaining ambiguity once getSession settles:
+      // if no recovery event (PASSWORD_RECOVERY / SIGNED_IN) has flipped us true by
+      // now, this was a direct/invalid visit (or an already-logged-in user), so
+      // show "Link expired". The recovery SIGNED_IN path sets true via the listener.
+      supabase.auth.getSession().then(() => {
+        setHasSession((current) => current ?? false);
       });
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [cameViaRecovery]);
 
   useEffect(() => {
     return () => {

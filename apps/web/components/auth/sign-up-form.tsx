@@ -151,12 +151,19 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       // the component, the listener handles it and pendingConsentRef prevents
       // double execution. If the component unmounts first, this call ensures
       // consent is still recorded.
-      handlePostSignUp();
-      pendingConsentRef.current = false;
-      // With email confirmation ON, signUp returns no session: send the user to
-      // the "check your email" page. With confirmation OFF, a session is present
-      // and they are already signed in, so go straight to the app.
-      router.push(data.session ? returnUrl : "/sign-up-success");
+      // Record consent + audit only when a session exists (confirmation OFF).
+      // recordConsent / logAuthEvent are Server Actions that need a session
+      // cookie; with confirmation ON signUp returns no session, so firing them
+      // here would fail silently. Consent for confirmed-email signups must be
+      // recorded post-confirmation (known gap, see docs).
+      if (data.session) {
+        handlePostSignUp();
+        pendingConsentRef.current = false;
+        router.push(returnUrl);
+      } else {
+        // Confirmation ON: no session yet, show the "check your email" page.
+        router.push("/sign-up-success");
+      }
     },
   });
 
