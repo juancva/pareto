@@ -194,3 +194,27 @@ pnpm lint
 Worktree TS diagnostics: false positives (NativeWind className, @pareto/db
 resolution) por falta de pnpm install local en el worktree.
 ```
+
+---
+
+## Phase B2 - Worktree email-activation
+
+### 10:30 - apps/web/lib/rate-limit.ts not created: pre-existing at security/rate-limit.ts
+Task spec said to create apps/web/lib/rate-limit.ts as Node port of Deno rate-limit. On inspection, apps/web/lib/security/rate-limit.ts already existed with identical API. Creating a duplicate would violate DRY. Chose to import from existing path.
+
+### 10:35 - has_welcome_email and log_email p_user_id type casts
+Migration B0 added has_welcome_email (new RPC) and extended log_email to 8 args with p_user_id, but typegen has not run in this worktree. Used eslint-disable no-explicit-any casts with comment. Will resolve once supabase:gen:types runs after migration B0 merge.
+
+### 10:40 - send-email EF now has empty TEMPLATES map
+Removing the three built-in templates leaves TEMPLATES = {}. Any call to this EF returns 400 "Unknown template". Intentional: welcome is now the Route Handler; password-reset and email-change will be Supabase Auth native (B3). Forks fill the map with custom templates.
+
+## Phase B3 - Worktree email-activation
+
+### 14:05 - Bake-at-install pattern over runtime env injection
+GoTrue has NO .Data.* support — only fixed vars (ConfirmationURL, Token, TokenHash, SiteURL, Email, RedirectTo). Brand strings cannot be injected at render time. Two real alternatives: (1) bake-at-install via sed before GoTrue parses the file, (2) use SiteURL to encode brand info (too fragile). Chose option 1: tracked .html.tmpl sources + gitignored baked .html outputs produced by build-auth-templates.sh.
+
+### 14:10 - '#' as sed delimiter, not '|' or '/'
+Support email addresses contain '@' but not '#'. App names rarely contain '#'. Using '|' risks conflict with psql column separator in the DB fallback path. Using '/' conflicts with URL content in ConfirmationURL (though GoTrue vars are substituted after bake, the concern still applies to future uses). '#' is the safe choice. Guard also escapes '\', '&', and '#' in the values themselves.
+
+### 14:15 - Static English subjects only
+GoTrue subjects are also Go templates. To bake brand strings into subjects would require extending the bake script to also handle config.toml (sed over a TOML file = brittle). Decision: subjects stay static English strings. Forks that need localized subjects can edit config.toml directly (1-line change, not a structural decision).
