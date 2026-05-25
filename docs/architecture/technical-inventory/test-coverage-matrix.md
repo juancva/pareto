@@ -75,11 +75,296 @@ Shared fixtures and utilities imported by test files. Not counted as test files 
 
 ## E2E Tests
 
+### Execution Layer Tests (agent-browser)
+
 Framework: **agent-browser CLI** (not Playwright). Run: `pnpm --filter @pareto/web test:e2e`. Gate: `process.env.E2E === "1"`. Requires live local dev server + Supabase running.
 
 | Test File | What It Tests | Priority | Status | File |
 |---|---|---|---|---|
 | `oauth-callback.spec.ts` | OAuth callback route — missing code → `/error?reason=invalid-params`, invalid code → `/error?reason=oauth-failed`, authenticated session fixture → `/portal/dashboard` with `sb-127-auth-token` cookie set. Uses `provisionOAuthFixture` helper (mints real Supabase JWT via `signInWithPassword`, serializes into `@supabase/ssr` cookie shape). 3 test cases. | P0 | pass | `tests/e2e/auth/oauth-callback.spec.ts` |
+
+### User Flows (E2E)
+
+This section is the SSoT for user-facing flows discovered and validated via TestSprite (discovery layer) and executed by agent-browser. See ADR-0108 (pending).
+
+Status enum: `tested` | `partial` | `not-tested` | `broken`.
+
+#### Summary
+
+| # | Flow | Category | Priority | Status | Last Run |
+|---|------|----------|----------|--------|----------|
+| 1 | login | Auth | P0 | not-tested | - |
+| 2 | sign-up | Auth | P0 | not-tested | - |
+| 3 | sign-up-success | Auth | P0 | not-tested | - |
+| 4 | forgot-password | Auth | P0 | not-tested | - |
+| 5 | update-password | Auth | P0 | not-tested | - |
+| 6 | oauth-callback | Auth | P0 | not-tested | - |
+| 7 | otp-confirm | Auth | P0 | not-tested | - |
+| 8 | auth-error | Auth | P1 | not-tested | - |
+| 9 | logout | Auth | P0 | not-tested | - |
+| 10 | landing | Public/Marketing | P1 | not-tested | - |
+| 11 | legal-index | Public/Marketing | P2 | not-tested | - |
+| 12 | legal-detail | Public/Marketing | P2 | not-tested | - |
+| 13 | legal-privacy-terms-variants | Public/Marketing | P2 | not-tested | - |
+| 14 | account-settings | Account | P1 | not-tested | - |
+| 15 | portal-root-redirect | Portal | P1 | not-tested | - |
+| 16 | portal-dashboard | Portal | P1 | not-tested | - |
+| 17 | admin-root-redirect | Admin | P1 | not-tested | - |
+| 18 | admin-dashboard | Admin | P1 | not-tested | - |
+| 19 | admin-users | Admin | P1 | not-tested | - |
+| 20 | admin-audit-logs | Admin | P1 | not-tested | - |
+| 21 | admin-settings | Admin | P1 | not-tested | - |
+| 22 | api-ai-chat | API | P1 | not-tested | - |
+| 23 | api-auth-logout | API | P0 | not-tested | - |
+| 24 | api-oauth-otp-callbacks | API | P0 | not-tested | - |
+| 25 | rls-app-role-enforcement | Cross-cutting | P0 | not-tested | - |
+| 26 | session-proxy-refresh | Cross-cutting | P0 | not-tested | - |
+| 27 | realtime-subscribers | Cross-cutting | P1 | not-tested | - |
+| 28 | storage-upload | Cross-cutting | P1 | not-tested | - |
+| 29 | email-send-tracking | Cross-cutting | P1 | not-tested | - |
+| 30 | logging-observability-gates | Cross-cutting | P1 | not-tested | - |
+
+#### Per-flow detail
+
+### Flow: login
+- Source: `apps/web/app/(auth)/login/page.tsx`
+- Category: Auth
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: sign-up
+- Source: `apps/web/app/(auth)/sign-up/page.tsx`
+- Category: Auth
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: sign-up-success
+- Source: `apps/web/app/(auth)/sign-up-success/page.tsx`
+- Category: Auth
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: forgot-password
+- Source: `apps/web/app/(auth)/forgot-password/page.tsx`
+- Category: Auth
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: update-password
+- Source: `apps/web/app/(auth)/update-password/page.tsx`
+- Category: Auth
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: oauth-callback
+- Source: `apps/web/app/(auth)/callback/route.ts`
+- Category: Auth
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Partial execution coverage exists via `oauth-callback.spec.ts` in the Execution Layer Tests subsection above. This flow entry tracks the full user-facing scenario (provider redirect + cookie set + dashboard redirect).
+
+### Flow: otp-confirm
+- Source: `apps/web/app/(auth)/confirm/route.ts`
+- Category: Auth
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: auth-error
+- Source: `apps/web/app/(auth)/error/page.tsx`
+- Category: Auth
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: logout
+- Source: `apps/web/app/(auth)/logout/page.tsx`
+- Category: Auth
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: landing
+- Source: `apps/web/app/(marketing)/page.tsx`
+- Category: Public/Marketing
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: legal-index
+- Source: `apps/web/app/legal/[slug]/page.tsx`
+- Category: Public/Marketing
+- Priority: P2
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: legal-detail
+- Source: `apps/web/app/legal/[slug]/page.tsx`
+- Category: Public/Marketing
+- Priority: P2
+- Status: not-tested
+- Last Run: -
+- Notes: Covers individual legal page rendering (terms, privacy). Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: legal-privacy-terms-variants
+- Source: `apps/web/app/legal/[slug]/page.tsx`
+- Category: Public/Marketing
+- Priority: P2
+- Status: not-tested
+- Last Run: -
+- Notes: Covers `/legal/privacy` and `/legal/terms` slug variants. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: account-settings
+- Source: `apps/web/app/(app)/portal/account/page.tsx`
+- Category: Account
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Covers profile tab, email change tab, and password change tab. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: portal-root-redirect
+- Source: `apps/web/app/(app)/portal/page.tsx`
+- Category: Portal
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Verifies `/portal` redirects to `/portal/dashboard`. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: portal-dashboard
+- Source: `apps/web/app/(app)/portal/dashboard/page.tsx`
+- Category: Portal
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: admin-root-redirect
+- Source: `next.config.ts`
+- Category: Admin
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Verifies `/admin` 308 redirect to `/admin/users`. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: admin-dashboard
+- Source: `apps/web/app/(app)/admin/users/page.tsx`
+- Category: Admin
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: admin-users
+- Source: `apps/web/app/(app)/admin/users/page.tsx`
+- Category: Admin
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Covers paginated user list, search, role filter, activate/deactivate. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: admin-audit-logs
+- Source: `apps/web/app/(app)/admin/audit-logs/page.tsx`
+- Category: Admin
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: admin-settings
+- Source: `apps/web/app/(app)/admin/settings/page.tsx`
+- Category: Admin
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Covers General, Notifications, and Legal tabs. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: api-ai-chat
+- Source: `apps/web/app/api/ai/chat/route.ts`
+- Category: API
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: api-auth-logout
+- Source: `apps/web/app/api/auth/logout/route.ts`
+- Category: API
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: api-oauth-otp-callbacks
+- Source: `apps/web/app/(auth)/callback/route.ts`
+- Category: API
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Groups OAuth `/callback` and OTP `/confirm` route handlers as API-layer flows distinct from the browser-facing auth flows. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: rls-app-role-enforcement
+- Source: `supabase/migrations/`
+- Category: Cross-cutting
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Verifies that `app_role` (admin vs standard) gates are enforced at the RLS layer. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: session-proxy-refresh
+- Source: `apps/web/lib/supabase/proxy.ts`
+- Category: Cross-cutting
+- Priority: P0
+- Status: not-tested
+- Last Run: -
+- Notes: Verifies that the proxy refreshes the JWT on every request via `getClaims()` and that protected routes redirect unauthenticated requests. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: realtime-subscribers
+- Source: `packages/hooks/src/use-realtime-channel.ts`
+- Category: Cross-cutting
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Covers notification bell, legal pages, and profile Realtime subscriptions. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: storage-upload
+- Source: `packages/storage/src/avatar.ts`
+- Category: Cross-cutting
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Covers avatar upload and general file upload via the three storage Edge Functions. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: email-send-tracking
+- Source: `supabase/functions/send-email/index.ts`
+- Category: Cross-cutting
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Verifies email dispatch via `send-email` Edge Function and that `email_logs` records the attempt. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### Flow: logging-observability-gates
+- Source: `apps/web/lib/logging/index.ts`
+- Category: Cross-cutting
+- Priority: P1
+- Status: not-tested
+- Last Run: -
+- Notes: Verifies that `logError`, `logAudit`, `logAnalytics`, and `logIntegration` write to the correct tables and that PostHog is gated by `NEXT_PUBLIC_OBSERVABILITY_ENABLED`. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
 
 ## Priority Levels
 

@@ -54,13 +54,24 @@ export async function sendEmail({
 
   // Dev fallback: log to console when no API key
   if (!apiKey) {
+    const devId = `dev_${Date.now()}`;
     console.info("[email] Dev fallback (no RESEND_API_KEY):", {
       from,
       to: recipients,
       subject,
       component: typeof react.type === "function" ? react.type.name : "Unknown",
     });
-    return { data: { id: `dev_${Date.now()}` }, error: null };
+    // Mirror to integration_logs so E2E suites can assert "email triggered"
+    // without needing a live Resend account. Same shape as the real path below.
+    void logIntegration({
+      service: "resend-dev",
+      direction: "outbound",
+      statusCode: 200,
+      requestSummary: `Send email to ${recipients.join(", ")}: ${subject}`,
+      responseSummary: `id=${devId}`,
+      durationMs: 0,
+    });
+    return { data: { id: devId }, error: null };
   }
 
   const startTime = Date.now();

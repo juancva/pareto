@@ -117,3 +117,6 @@ plan-status.yml
 # Visual QA baselines (local machine state)
 docs/qa/screenshots/mobile-baseline/
 docs/qa/full-review-loop/
+
+# TestSprite generated test artifacts (ADR-0108)
+testsprite_tests/

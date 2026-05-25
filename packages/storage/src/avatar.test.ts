@@ -6,13 +6,17 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockUpload, mockGetPublicUrl } = vi.hoisted(() => ({
+const { mockUpload, mockGetPublicUrl, mockGetSession } = vi.hoisted(() => ({
   mockUpload: vi.fn().mockResolvedValue({ error: null }),
   mockGetPublicUrl: vi.fn(() => ({ data: { publicUrl: "" } })),
+  mockGetSession: vi.fn().mockResolvedValue({
+    data: { session: { access_token: "test-token" } },
+  }),
 }));
 
 vi.mock("@pareto/db", () => ({
   createClient: vi.fn(() => ({
+    auth: { getSession: mockGetSession },
     storage: {
       from: vi.fn(() => ({
         upload: mockUpload,
@@ -33,6 +37,9 @@ describe("uploadAvatar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUpload.mockResolvedValue({ error: null });
+    mockGetSession.mockResolvedValue({
+      data: { session: { access_token: "test-token" } },
+    });
   });
 
   it("calls storage.upload with the correct path and upsert option", async () => {
