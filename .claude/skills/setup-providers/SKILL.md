@@ -91,6 +91,32 @@ For each detected, ASK via `AskUserQuestion`: re-configure (start fresh) / skip 
 
 Call `scripts/state.sh init`. Creates `.pareto/setup-state.json` if missing. If `--resume`, reads existing state and skips providers with `status: ready`.
 
+### Step 3b: Brand configuration (email-activation)
+
+Email content (auth templates + welcome) is brand-driven, never hardcoded. Collect brand BEFORE the Resend dispatch: the sending domain derives `RESEND_FROM_EMAIL`, which Resend needs.
+
+`AskUserQuestion` x3, each seeded with the current value so the user can accept the default:
+
+| Prompt | `app_settings` key | Used by |
+|---|---|---|
+| App name (e.g. "Acme") | `app_name` | welcome email + baked auth templates |
+| Support email (e.g. "support@acme.com") | `support_email` | baked auth templates footer |
+| Sending domain (e.g. "mail.acme.com") | (none; -> env) | derives `RESEND_FROM_EMAIL=noreply@<domain>` |
+
+The rows already exist (seeded in `supabase/seed.sql` with defaults `"Pareto"` / `"support@example.com"`, `is_public=true`). You are UPDATING them. Skip any prompt whose value is already non-default unless `--force`.
+
+Persist them:
+- **Local:** direct SQL, because `upsert_app_setting()` gates on `is_admin()` and a fresh local DB has no admin session:
+  ```bash
+  psql "$SMOKE_DB_URL" -c "SELECT upsert_app_setting('app_name', to_jsonb('Acme'::text), NULL, 'string', true);" \
+    2>/dev/null \
+  || psql "$SMOKE_DB_URL" -c "UPDATE app_settings SET value = to_jsonb('Acme'::text) WHERE key='app_name';"
+  ```
+  (the `||` UPDATE fallback is the local path; the RPC succeeds only if you run it inside an authenticated admin session).
+- **Linked:** call `upsert_app_setting()` while authenticated as the first admin user, or run the equivalent `UPDATE` in the Studio SQL editor.
+
+SECURITY: these are public brand values (`is_public=true`), not secrets. The sending domain may be recorded in the state file as metadata; the derived `RESEND_FROM_EMAIL` goes to `.env.local`, never the state file.
+
 ### Step 4: Dispatch sub-skills (sequential)
 
 For each provider in order `supabase → vercel → resend`:
@@ -103,6 +129,39 @@ For each provider in order `supabase → vercel → resend`:
 
 Sequential is mandatory: Vercel needs Supabase env vars before it can deploy; Resend needs Vercel for DNS (if Vercel manages domain).
 
+### Step 4b: Email activation (templates + transport + optional webhook)
+
+Runs after Resend is `ready`. Local stays Mailpit throughout (ADR-0109): nothing here points local at Resend.
+
+**1. Bake auth templates.** GoTrue cannot inject brand at render time, so brand is baked into the `.html` outputs (gitignored; sources `.html.tmpl` are tracked):
+
+```bash
+bash .claude/skills/setup-providers/scripts/build-auth-templates.sh
+# reads app_name + support_email from get_public_app_settings() (Step 3b)
+```
+
+Local GoTrue reload gotcha: `supabase db reset` does NOT reload GoTrue's `config.toml` (the `[auth.email.template.*]` content_path). After a (re-)bake, run `supabase stop && supabase start` so GoTrue serves the new templates locally. A fresh `pnpm dev:start` already starts GoTrue clean.
+
+**2. Transport wiring (forker default = native integrations).** Neither integration touches `config.toml`, so local Mailpit is preserved.
+
+- **Auth SMTP** (signup confirm, recovery, email change, magic link): connect the **native Resend -> Supabase integration** (1-click OAuth on the linked project). Scriptable alternative (only if the forker prefers it, and only then is `SUPABASE_ACCESS_TOKEN` required): Management API `PATCH /v1/projects/{ref}/config/auth` with the Resend SMTP block.
+- **App email key** (`RESEND_API_KEY` for the welcome seam): connect the **native Resend -> Vercel integration** and mark the key **Production-only** (Preview deploys must never send real mail).
+
+**3. Track C webhook (OPTIONAL).** Prompt: "Enable email delivery webhooks? (delivery/bounce/open observability; also the reusable secure-webhook reference)."
+
+- **Yes:**
+  ```bash
+  resend webhooks create \
+    --endpoint "https://<ref>.supabase.co/functions/v1/resend-webhook" \
+    --events email.delivered,email.bounced,email.complained,email.opened
+  # capture the signing secret it returns (whsec_...), then:
+  supabase secrets set RESEND_WEBHOOK_SECRET=<secret> --project-ref <ref>
+  supabase functions deploy resend-webhook --project-ref <ref>
+  ```
+- **No:** skip cleanly. Email still works (welcome + auth send without it). Do not deploy `resend-webhook`.
+
+**4. Deploy.** `supabase functions deploy send-email --project-ref <ref>` always; `resend-webhook` only if Track C was enabled above.
+
 ### Step 5: Final summary
 
 Print a 3-row table: provider, status, next action (if any). Surface unresolved items (e.g., `resend: pending_dns: re-run with --only=resend after DNS propagation`). Cite the state file path so the user can inspect.
@@ -114,6 +173,8 @@ Print a 3-row table: provider, status, next action (if any). Surface unresolved 
 | `--dry-run` | List 3 providers with status `pending`, show steps that WOULD run, write nothing |
 | `--resume` | Skip providers already at `status: ready` in the state file |
 | `--only=supabase\|vercel\|resend` | Run a single provider; skip the others |
+| `--only=templates` | Re-bake auth email templates only (Step 4b.1) after a brand change; skips all providers |
+| `--only=brand` | Re-run brand prompts (Step 3b) only; skips all providers |
 | `--force` | Overwrite existing config without prompting (DANGEROUS; use only when re-provisioning) |
 
 ## Smoke
@@ -124,11 +185,17 @@ After full run:
 - `pnpm dev:start` boots without "Missing env var" warnings
 - Sign-up form on `http://localhost:3000/sign-up` creates a row in remote Supabase auth.users AND triggers a Resend email to the test address
 
+Email smoke (after Step 4b):
+- Local: `bash scripts/smoke.sh smoke_email local` -> signs up a throwaway address, asserts the baked brand string lands in Mailpit (`:54324`). Proves templates + local transport.
+- Staging (opt-in, sends real mail): `RESEND_API_KEY=... RESEND_FROM_EMAIL=... bash scripts/smoke.sh smoke_email staging` -> sends a branded test to `delivered@resend.dev` via the Resend CLI and reads it back. Proves the remote transport.
+
 Dry-run smoke: `/setup-providers --dry-run` prints 3 providers with status `pending`, lists planned steps, does NOT touch `.env.local`, `.vercel/`, or `.pareto/`.
 
 ## Cross-references
 
 - Plan: `~/.claude/plans/ya-enchanted-bird.md`
+- Email activation (Step 3b + 4b): ADR-0111 `docs/decisions/0111-email-activation-and-dry-strategy.md`; transport split + Mailpit-local: ADR-0109. Bake script: `scripts/build-auth-templates.sh`.
+- Tooling CLI-first (resend CLI for webhooks + smoke): `.claude/rules/tool-cli-first-policy.md`
 - Browser policy: `.claude/rules/browser-engine-policy.md` + `docs/decisions/0105-browser-engine-policy.md`
 - v1 scope decision: `docs/decisions/0107-setup-providers-v1-scope.md` (Phase 4.5 of plan)
 - Sub-skills (to be built in Phases 2-4): `.claude/skills/setup-supabase/`, `.claude/skills/setup-vercel/`, `.claude/skills/setup-resend/`

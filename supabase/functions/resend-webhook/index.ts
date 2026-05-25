@@ -175,7 +175,10 @@ async function verifySvixSignature(params: {
   return false;
 }
 
-Deno.serve(async (req) => {
+// Exported so the Deno test (`test.ts`) can drive it with constructed Request
+// objects without binding a socket. The Edge Runtime imports this module and
+// runs the `Deno.serve(handler)` call below at load time (unchanged behavior).
+export async function handler(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
 
   // ── 1. CORS / method ──────────────────────────────────────────────────────
@@ -349,4 +352,12 @@ Deno.serve(async (req) => {
   // time out and retry. We have none today; the dedup gate keeps adding some
   // later safe. A duplicate still returns 200 (idempotent ack).
   return envelopeOk({ recorded }, { origin });
-});
+}
+
+// The Edge Runtime expects a top-level Deno.serve at module load. The guard lets
+// the test import `handler` without binding a socket (which would keep the test
+// process alive). RESEND_WEBHOOK_TEST is set only by test.ts; it is never set in
+// local `supabase functions serve` or production, so serving is unchanged.
+if (!Deno.env.get("RESEND_WEBHOOK_TEST")) {
+  Deno.serve(handler);
+}
