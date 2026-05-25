@@ -120,3 +120,7 @@ docs/qa/full-review-loop/
 
 # TestSprite generated test artifacts (ADR-0108)
 testsprite_tests/
+
+.testsprite/
+
+testsprite_tests/tmp/config.json
