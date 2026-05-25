@@ -9,6 +9,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: Email activation — transactional welcome email + branded AUTH emails + delivery tracking (2026-05-25)
+
+- Transactional welcome email sent immediately after sign-up via `POST /api/auth/post-signup-email` Route Handler (Node runtime, Bearer JWT). Fire-and-forget from sign-up; does not block session or redirect.
+- DRY trigger `triggerWelcomeEmail(accessToken, baseUrl)` in `packages/utils/src/trigger-welcome-email.ts` called identically from `sign-up-form.tsx` (web) and `sign-up.tsx` (mobile) for full cross-platform parity. CORS `ALLOWED_ORIGINS` env var allowlists mobile origin.
+- Idempotency: `has_welcome_email(user_id)` pre-check RPC + `email_logs_welcome_per_user` partial unique index + `23505` catch in Route Handler. Welcome email sent exactly once per user regardless of concurrent calls or retries.
+- `log_email()` RPC updated to 8-arg signature: adds `p_user_id uuid DEFAULT NULL` to support idempotency pre-check and unique index. Migration: `20260525185828_welcome_email_idempotency.sql`.
+- Branded AUTH emails (confirmation, password reset, email-change): custom HTML templates in `supabase/templates/*.html.tmpl` with `{{APP_NAME}}` / `{{SUPPORT_EMAIL}}` tokens; `scripts/build-auth-templates.sh` substitutes values from `get_public_app_settings()` and `dev-start.sh` bakes them before `supabase start`.
+- AUTH email SMTP: local stays Mailpit; staging/prod use Resend SMTP via the native Resend↔Supabase integration (not local `config.toml`). ADR-0109/ADR-0111.
+- `getBrand()` reads `app_name` + `support_email` from `get_public_app_settings()` at runtime; brand is configurable from Admin Settings without code changes. Node adapter: `apps/web/lib/email/get-brand.ts`; Deno mirror `supabase/functions/_shared/get-brand.ts` (ADR-0080 two-adapters scope).
+- In-memory rate limiter (`apps/web/lib/security/rate-limit.ts`) guards `POST /api/auth/post-signup-email`. See DEBT-016 for the documented upgrade path to RPC-based limiting on multi-region deploy.
+- Resend delivery webhook (`resend-webhook` Edge Function): Svix HMAC-SHA256 verification, 300s replay window, response-first 200, appends to `email_events` table. Optional Track C — app functions without it.
+- `email_events` table: append-only Resend delivery event log with `svix_id` UNIQUE for dedup. `record_email_event()` and `get_email_delivery_status()` RPCs. `append_only_email_events` trigger prevents mutation. Migration: `20260525194545_email_events.sql`.
+- `get_email_delivery_status()` derives current status from `email_events` by precedence (`complained > bounced > opened > delivered > delivery_delayed > sent`). Never mutates `email_logs.status`.
+- Resend CLI-first tooling policy codified: `tool-cli-first-policy.md` rule added; Resend CLI as default driver for operations where CLI coverage exists (ADR-0111 Decision 8).
+- ADR-0111 (`docs/decisions/0111-email-activation-and-dry-strategy.md`): locks eight decisions covering Track A/B/C split, brand-at-runtime, append-only idempotency, web/mobile DRY trigger, two-adapters scope, transport strategy, optional webhook, and in-memory rate limiting upgrade path.
+
 ### Fixed: Email confirmation + recovery auth flows (2026-05-25)
 
 Three auth bugs that affected every fork with email confirmation enabled (`enable_confirmations = true`). Surfaced by the ADR-0109 Mailpit E2E tests. Reference: ADR-0110.

@@ -119,7 +119,7 @@ export function PasswordResetEmail({
 }
 
 PasswordResetEmail.PreviewProps = {
-  appName: "Pareto",
+  appName: "Acme",
   resetUrl: "https://example.com/update-password?token=abc123",
   expiresInMinutes: 60,
   supportEmail: "support@example.com",

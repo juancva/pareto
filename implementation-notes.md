@@ -194,3 +194,56 @@ pnpm lint
 Worktree TS diagnostics: false positives (NativeWind className, @pareto/db
 resolution) por falta de pnpm install local en el worktree.
 ```
+
+---
+
+## Phase B2 - Worktree email-activation
+
+### 10:30 - apps/web/lib/rate-limit.ts not created: pre-existing at security/rate-limit.ts
+Task spec said to create apps/web/lib/rate-limit.ts as Node port of Deno rate-limit. On inspection, apps/web/lib/security/rate-limit.ts already existed with identical API. Creating a duplicate would violate DRY. Chose to import from existing path.
+
+### 10:35 - has_welcome_email and log_email p_user_id type casts
+Migration B0 added has_welcome_email (new RPC) and extended log_email to 8 args with p_user_id, but typegen has not run in this worktree. Used eslint-disable no-explicit-any casts with comment. Will resolve once supabase:gen:types runs after migration B0 merge.
+
+### 10:40 - send-email EF now has empty TEMPLATES map
+Removing the three built-in templates leaves TEMPLATES = {}. Any call to this EF returns 400 "Unknown template". Intentional: welcome is now the Route Handler; password-reset and email-change will be Supabase Auth native (B3). Forks fill the map with custom templates.
+
+## Phase B3 - Worktree email-activation
+
+### 14:05 - Bake-at-install pattern over runtime env injection
+GoTrue has NO .Data.* support — only fixed vars (ConfirmationURL, Token, TokenHash, SiteURL, Email, RedirectTo). Brand strings cannot be injected at render time. Two real alternatives: (1) bake-at-install via sed before GoTrue parses the file, (2) use SiteURL to encode brand info (too fragile). Chose option 1: tracked .html.tmpl sources + gitignored baked .html outputs produced by build-auth-templates.sh.
+
+### 14:10 - '#' as sed delimiter, not '|' or '/'
+Support email addresses contain '@' but not '#'. App names rarely contain '#'. Using '|' risks conflict with psql column separator in the DB fallback path. Using '/' conflicts with URL content in ConfirmationURL (though GoTrue vars are substituted after bake, the concern still applies to future uses). '#' is the safe choice. Guard also escapes '\', '&', and '#' in the values themselves.
+
+### 14:15 - Static English subjects only
+GoTrue subjects are also Go templates. To bake brand strings into subjects would require extending the bake script to also handle config.toml (sed over a TOML file = brittle). Decision: subjects stay static English strings. Forks that need localized subjects can edit config.toml directly (1-line change, not a structural decision).
+
+---
+
+# Track C - Worktree email-activation (C0: email_events schema)
+
+Started: 2026-05-25 19:45 UTC
+
+## Design decisions
+
+### 19:48 - Status derived on read, never stored on email_logs
+email_logs is append-only (enforce_append_only trigger blocks UPDATE). So delivery status cannot be a mutable column updated by the webhook. Chosen: a separate append-only email_events log + get_email_delivery_status() that derives current status by event-type PRECEDENCE on read. Rejected: adding a status-update path on email_logs (would require disabling the append-only trigger, defeating its forensic purpose).
+
+### 19:50 - Precedence ordering, not arrival-time ordering, for derived status
+Webhooks arrive out of order (a bounce payload can have an earlier occurred_at than a delivered). Chosen: ORDER BY a CASE-based precedence (complained > bounced > opened > clicked > delivered > delivery_delayed > sent), not ORDER BY occurred_at. This makes a late-arriving terminal-negative event still win. Verified: bounced (ts -1h) beats delivered (ts now) -> returns 'bounced'.
+
+### 19:52 - opened > clicked in precedence (minor, non-load-bearing)
+Both are positive engagement. Placed opened above clicked since the task text suggested that order. Negative-terminal (complained/bounced) always outranks engagement, which outranks plain delivery. Not exercised by the verification (only bounced > delivered is proven), so the relative opened/clicked rank is a soft choice documented in the function COMMENT.
+
+## Deviations
+
+None. Schema, RPC signature, security pattern, and grants match the task spec and mirror log_email + the email_logs RLS policy verbatim.
+
+## Tradeoffs
+
+- No write RLS policy on email_events (only admin-read). Writes go through record_email_event (SECURITY DEFINER, service_role, bypasses RLS). INSERT/UPDATE parity is N/A because there is no write policy to keep in parity; this is the least-privilege posture for an append-only event log written only by an internal RPC.
+
+## Open questions
+
+- get_email_delivery_status returns NULL when no events exist for an email_id. Callers must treat NULL as "no delivery signal yet" (distinct from 'sent'). Should the welcome-email read path coalesce NULL to the email_logs.status value? Defer to the webhook/read consumer task.

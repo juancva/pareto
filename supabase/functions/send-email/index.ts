@@ -18,7 +18,9 @@ import {
   rateLimitKeyFromRequest,
   rateLimitHeaders,
 } from "../_shared/rate-limit.ts";
-import { baseLayout, buttonHtml, escapeHtml, safeUrl } from "../_shared/email-html.ts";
+// email-html.ts import removed: built-in HTML generators (welcome, password-reset,
+// email-change) have been replaced by dedicated handlers. Forks using custom
+// templates must import email-html.ts directly.
 
 // ── Zod validation schemas ────────────────────────────────────────────────────
 
@@ -26,41 +28,10 @@ import { baseLayout, buttonHtml, escapeHtml, safeUrl } from "../_shared/email-ht
 const PropValue = z.union([z.string().max(500), z.number(), z.boolean(), z.null()]);
 const Props = z.record(z.string().max(100), PropValue);
 
-const WelcomeProps = z.object({
-  appName: z.string().max(200).optional(),
-  userName: z.string().max(200).optional(),
-  dashboardUrl: z.string().max(500).optional(),
-}).optional();
-
-const PasswordResetProps = z.object({
-  appName: z.string().max(200).optional(),
-  resetUrl: z.string().max(500).optional(),
-  expiresInMinutes: z.number().min(1).max(1440).optional(),
-}).optional();
-
-const EmailChangeProps = z.object({
-  appName: z.string().max(200).optional(),
-  confirmUrl: z.string().max(500).optional(),
-  newEmail: z.string().email().max(254).optional(),
-}).optional();
-
-const SendEmailBody = z.discriminatedUnion("template", [
-  z.object({
-    template: z.literal("welcome"),
-    to: z.string().email().max(254),
-    props: WelcomeProps,
-  }),
-  z.object({
-    template: z.literal("password-reset"),
-    to: z.string().email().max(254),
-    props: PasswordResetProps,
-  }),
-  z.object({
-    template: z.literal("email-change"),
-    to: z.string().email().max(254),
-    props: EmailChangeProps,
-  }),
-]);
+// welcome, password-reset, and email-change schemas removed:
+// - welcome is now handled by the Route Handler POST /api/auth/post-signup-email (React Email, Node runtime)
+// - password-reset and email-change will be handled by Supabase Auth native templates (B3)
+// Fork-added templates use the FallbackBody schema below.
 
 // Extra props schema for unknown templates added by forks (relaxed but bounded)
 const FallbackBody = z.object({
@@ -79,33 +50,25 @@ const MAX_BODY_BYTES = 64_000;
 const TEXT_ENCODER = new TextEncoder();
 
 // ── Template HTML generators ──────────────────────────────────────────────────
+// welcome, password-reset, and email-change have been removed from this Edge Function:
+//   - welcome     → Route Handler POST /api/auth/post-signup-email (React Email, Node runtime, B2)
+//   - password-reset, email-change → Supabase Auth native templates (B3)
+//
 // Each fork can extend this map with custom templates.
 const TEMPLATES: Record<
   string,
   (props: Record<string, unknown>) => { subject: string; html: string }
-> = {
-  welcome: (props) => ({
-    subject: `Welcome to ${props.appName ?? "Our App"}`,
-    html: welcomeHtml(props),
-  }),
-  "password-reset": (props) => ({
-    subject: `Reset your ${props.appName ?? "Our App"} password`,
-    html: passwordResetHtml(props),
-  }),
-  "email-change": (props) => ({
-    subject: `Confirm your new email for ${props.appName ?? "Our App"}`,
-    html: emailChangeHtml(props),
-  }),
-};
+> = {};
 
 /**
  * Maps each email template to its admin-configurable flag in app_settings.
  * Templates not listed here are sent unconditionally (no admin override).
  *
- * Why password-reset and email-change are NOT here: both are mandatory
- * account-recovery / security-alert flows. Allowing an admin to disable them
- * would lock users out (forgotten password) or hide credential changes from
- * the legitimate account owner.
+ * The welcome flag (email_welcome_enabled) was moved to the Route Handler
+ * POST /api/auth/post-signup-email where it is enforced via the notification
+ * flag gate there (B2). Password-reset and email-change are handled natively
+ * by Supabase Auth (B3) and are intentionally excluded: disabling them would
+ * lock users out or hide credential changes from legitimate account owners.
  *
  * Forks adding a new gateable template:
  *   1. INSERT a new row in app_settings via upsert_app_setting()
@@ -114,9 +77,7 @@ const TEMPLATES: Record<
  *   4. Add a {template: flag_key} entry here
  *   The notification-flag-consistency test enforces 1-4 stay in sync.
  */
-const TEMPLATE_FLAG_MAP: Record<string, string> = {
-  "welcome": "email_welcome_enabled",
-};
+const TEMPLATE_FLAG_MAP: Record<string, string> = {};
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
@@ -185,31 +146,25 @@ Deno.serve(async (req) => {
   }
 
   // ── Zod validation ────────────────────────────────────────────────────────
-  // Try strict per-template schema first; fall back to generic bounded schema.
+  // Built-in templates (welcome, password-reset, email-change) have been removed;
+  // they are now handled by dedicated handlers (Route Handler / Supabase Auth).
+  // All requests are validated against the generic bounded FallbackBody schema,
+  // which forks use to add custom templates.
   let body: { template: string; to: string; props?: Record<string, unknown> };
-  const strictResult = SendEmailBody.safeParse(rawBody);
-  if (strictResult.success) {
-    body = {
-      ...strictResult.data,
-      props: (strictResult.data.props ?? {}) as Record<string, unknown>,
-    };
-  } else {
-    // Attempt fallback for fork-added templates
-    const fallback = FallbackBody.safeParse(rawBody);
-    if (!fallback.success) {
-      return envelopeError(
-        "VAL_002",
-        "Invalid request: " + (fallback.error.issues[0]?.message ?? "validation failed"),
-        400,
-        { origin },
-      );
-    }
-    body = {
-      template: fallback.data.template,
-      to: fallback.data.to,
-      props: (fallback.data.props ?? {}) as Record<string, unknown>,
-    };
+  const parsed = FallbackBody.safeParse(rawBody);
+  if (!parsed.success) {
+    return envelopeError(
+      "VAL_002",
+      "Invalid request: " + (parsed.error.issues[0]?.message ?? "validation failed"),
+      400,
+      { origin },
+    );
   }
+  body = {
+    template: parsed.data.template,
+    to: parsed.data.to,
+    props: (parsed.data.props ?? {}) as Record<string, unknown>,
+  };
 
   // ── Authorization: own email only. Case-insensitive (Supabase normalizes
   //    auth.users.email to lowercase, but forks with custom signup may not) and
@@ -287,60 +242,3 @@ Deno.serve(async (req) => {
   }
   return envelopeOk(result.data, { origin });
 });
-
-
-// --- Template HTML generators ---
-// Inline HTML strings for Deno (no React rendering in Edge Functions).
-// These mirror the React Email templates in lib/email/templates/ for the Next.js side.
-// Each fork can replace these with more sophisticated templates.
-// Sanitization primitives (escapeHtml, safeUrl, baseLayout, buttonHtml) live in
-// supabase/functions/_shared/email-html.ts so every template stays XSS-safe.
-
-function welcomeHtml(props: Record<string, unknown>): string {
-  const appName = escapeHtml(String(props.appName ?? "Our App"));
-  const userName = props.userName ? escapeHtml(String(props.userName)) : null;
-  const dashboardUrl = safeUrl(String(props.dashboardUrl ?? "#"));
-  const greeting = userName ? `Hi ${userName},` : "Hi there,";
-  return baseLayout(`
-<h1 style="font-size:24px;font-weight:bold;color:#1a1a1a;margin:0 0 16px;">Welcome to ${appName}</h1>
-<p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">${greeting}</p>
-<p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">Thanks for signing up! Your account is ready to go.</p>
-${buttonHtml(dashboardUrl, "Go to Dashboard")}
-<hr style="border-color:#e6e6e6;margin:24px 0;">
-<p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If you did not create this account, you can safely ignore this email.</p>
-`);
-}
-
-function passwordResetHtml(props: Record<string, unknown>): string {
-  const appName = escapeHtml(String(props.appName ?? "Our App"));
-  const resetUrl = safeUrl(String(props.resetUrl ?? "#"));
-  // resetUrlText: same URL but escaped for HTML body interpolation (visible
-  // text), defends against future URL parser leniency that lets through chars
-  // that are valid http(s) but break HTML literal context.
-  const resetUrlText = escapeHtml(resetUrl);
-  const rawMinutes = Number(props.expiresInMinutes ?? 60);
-  const minutes = Number.isFinite(rawMinutes) ? rawMinutes : 60;
-  return baseLayout(`
-<h1 style="font-size:24px;font-weight:bold;color:#1a1a1a;margin:0 0 16px;">Reset Your Password</h1>
-<p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">We received a request to reset your ${appName} password. Click the button below to choose a new one.</p>
-${buttonHtml(resetUrl, "Reset password")}
-<p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">This link expires in ${minutes} minutes. If you did not request a password reset, you can safely ignore this email.</p>
-<hr style="border-color:#e6e6e6;margin:24px 0;">
-<p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If the button does not work, copy and paste this URL into your browser: ${resetUrlText}</p>
-`);
-}
-
-function emailChangeHtml(props: Record<string, unknown>): string {
-  const appName = escapeHtml(String(props.appName ?? "Our App"));
-  const confirmUrl = safeUrl(String(props.confirmUrl ?? "#"));
-  const confirmUrlText = escapeHtml(confirmUrl);
-  const newEmail = escapeHtml(String(props.newEmail ?? ""));
-  return baseLayout(`
-<h1 style="font-size:24px;font-weight:bold;color:#1a1a1a;margin:0 0 16px;">Confirm Email Change</h1>
-<p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">You requested to change your ${appName} email address to <code style="background-color:#f4f4f4;border-radius:4px;padding:2px 6px;font-family:monospace;font-size:14px;">${newEmail}</code>. Click the button below to confirm.</p>
-${buttonHtml(confirmUrl, "Confirm New Email")}
-<p style="font-size:16px;line-height:26px;color:#4a4a4a;margin:0 0 16px;">If you did not request this change, you can safely ignore this email and your email address will remain unchanged.</p>
-<hr style="border-color:#e6e6e6;margin:24px 0;">
-<p style="font-size:12px;line-height:20px;color:#8c8c8c;margin:0;">If the button does not work, copy and paste this URL into your browser: ${confirmUrlText}</p>
-`);
-}

@@ -39,7 +39,29 @@ export async function sendEmail({
   tags,
 }: SendEmailOptions): Promise<SendEmailResult> {
   const apiKey = env.RESEND_API_KEY;
-  const from = env.RESEND_FROM_EMAIL ?? "Pareto <noreply@example.com>";
+
+  // RESEND_FROM_EMAIL must be set in production. Without it, every email would
+  // originate from a placeholder address that Resend will reject.
+  // In development (no API key path), we warn and use a localhost placeholder
+  // so the dev console log is still useful without requiring configuration.
+  const fromEnv = env.RESEND_FROM_EMAIL;
+  let from: string;
+  if (!fromEnv) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "RESEND_FROM_EMAIL is required in production. " +
+          "Set it to your verified Resend sender address (e.g. 'App <noreply@yourdomain.com>').",
+      );
+    }
+    // Dev-only warning: fires once per process (console deduplication is sufficient here).
+    console.warn(
+      "[email] RESEND_FROM_EMAIL not set. Using dev placeholder <noreply@localhost>. " +
+        "Set RESEND_FROM_EMAIL in .env.local for accurate dev logs.",
+    );
+    from = "App <noreply@localhost>";
+  } else {
+    from = fromEnv;
+  }
   const recipients = (Array.isArray(to) ? to : [to]).filter(
     (r) => typeof r === "string" && r.trim().length > 0,
   );

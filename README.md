@@ -31,6 +31,7 @@ Fork Pareto and your AI assistant arrives knowing your conventions on day one.
 - **Observability + logging**: provider-agnostic API (`reportError`, `trackEvent`, `identifyUser`), four-table logging (system, audit, analytics, integration) with append-only audit trail, PostHog ready, dev-gated by default
 - **Design system**: 43 shadcn/ui components (radix-vega preset, OKLCH), semantic tokens only, dark mode that just works, DB-persisted theme preference, brand customization in the admin portal
 - **Cross-platform**: Next.js 16 web + Expo SDK 55 mobile, auth parity (email/password + OAuth PKCE on both), shared packages (db, hooks, types, validators, utils, config)
+- **Transactional email**: welcome email on sign-up (web + mobile DRY trigger), branded AUTH emails (confirmation, password reset) via Resend SMTP, optional delivery event tracking via Resend webhook. Brand name + sender configurable from admin settings at runtime, no code changes needed.
 - **42+ RPCs** as your API layer, **555+ tests passing** (Vitest + RTL), backend layer hierarchy enforced by standards
 - **Marketing landing page** (Navbar2 + Hero10 + Footer7 + feature showcase), **admin portal** (users, audit logs, app settings, brand)
 

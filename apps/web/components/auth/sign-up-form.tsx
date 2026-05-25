@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { cn } from "@pareto/utils";
+import { cn, triggerWelcomeEmail } from "@pareto/utils";
 import { env } from "@/lib/env";
 import { createClient } from "@pareto/db";
 import { reportError } from "@/lib/observability";
@@ -155,14 +155,25 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       // the component, the listener handles it and pendingConsentRef prevents
       // double execution. If the component unmounts first, this call ensures
       // consent is still recorded.
-      // Record consent + audit only when a session exists (confirmation OFF).
-      // recordConsent / logAuthEvent are Server Actions that need a session
-      // cookie; with confirmation ON signUp returns no session, so firing them
-      // here would fail silently. Consent for confirmed-email signups must be
-      // recorded post-confirmation (known gap, see docs).
+      // Record consent + audit + welcome email only when a session exists
+      // (confirmation OFF). recordConsent / logAuthEvent are Server Actions that
+      // need a session cookie; with confirmation ON signUp returns no session, so
+      // firing them here would fail silently. Consent for confirmed-email signups
+      // is recorded post-confirmation (known gap, see docs).
       if (data.session) {
         handlePostSignUp();
         pendingConsentRef.current = false;
+
+        // Fire-and-forget: trigger the welcome email via the Route Handler.
+        // A session here means confirmation is OFF, so we have a token to
+        // authenticate the call. Confirmation-ON welcome is handled post-confirm.
+        void triggerWelcomeEmail(data.session.access_token, window.location.origin).catch(
+          (e: unknown) =>
+            reportError(e instanceof Error ? e : new Error(String(e)), {
+              context: "welcome-email-trigger",
+            }),
+        );
+
         router.push(returnUrl);
       } else {
         // Confirmation ON: no session yet, show the "check your email" page.

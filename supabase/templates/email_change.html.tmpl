@@ -1,0 +1,89 @@
+<!--
+  SOURCE TEMPLATE — tracked in git.
+  Baked output (email_change.html) is gitignored.
+
+  Brand placeholders (NOT Go syntax — substituted by build-auth-templates.sh via sed):
+    {{APP_NAME}}       — replaced with app name at install / fork time
+    {{SUPPORT_EMAIL}}  — replaced with support email address
+
+  GoTrue Go template variables (resolved by Supabase Auth at send time):
+    {{ .ConfirmationURL }} — one-time email change confirmation link
+    {{ .Email }}           — the new email address being confirmed
+
+  Run to bake:
+    bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "App Name" "support@example.com"
+-->
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>Confirm your new email — {{APP_NAME}}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f6f9fc;font-family:-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,Roboto,&quot;Helvetica Neue&quot;,Ubuntu,sans-serif;">
+  <!-- Outer wrapper -->
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f6f9fc;">
+    <tr>
+      <td align="center" style="padding:40px 16px;">
+        <!-- Card container -->
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:8px;">
+          <tr>
+            <td style="padding:40px 24px;">
+
+              <!-- Heading -->
+              <h1 style="margin:0 0 16px;font-size:24px;font-weight:bold;color:#1a1a1a;line-height:1.3;">
+                Confirm your new email
+              </h1>
+
+              <!-- Body -->
+              <p style="margin:0 0 16px;font-size:16px;line-height:26px;color:#4a4a4a;">
+                You requested an email change for your {{APP_NAME}} account. Please confirm your new email address:
+              </p>
+
+              <p style="margin:0 0 24px;font-size:16px;line-height:26px;color:#4a4a4a;font-weight:bold;">
+                {{ .Email }}
+              </p>
+
+              <p style="margin:0 0 24px;font-size:16px;line-height:26px;color:#4a4a4a;">
+                This link expires in 24 hours. If you did not request this change, please contact us immediately.
+              </p>
+
+              <!-- CTA Button -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="border-radius:6px;background-color:#171717;">
+                    <a href="{{ .ConfirmationURL }}"
+                       target="_blank"
+                       style="display:inline-block;padding:12px 24px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:6px;background-color:#171717;">
+                      Confirm new email
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Divider -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:24px 0;">
+                <tr>
+                  <td style="border-top:1px solid #e6e6e6;"></td>
+                </tr>
+              </table>
+
+              <!-- Footer -->
+              <p style="margin:0;font-size:12px;line-height:20px;color:#8c8c8c;">
+                If the button above does not work, copy and paste this URL into your browser:<br />
+                <a href="{{ .ConfirmationURL }}" style="color:#8c8c8c;word-break:break-all;">{{ .ConfirmationURL }}</a>
+              </p>
+              <p style="margin:8px 0 0;font-size:12px;line-height:20px;color:#8c8c8c;">
+                Need help? Contact us at
+                <a href="mailto:{{SUPPORT_EMAIL}}" style="color:#8c8c8c;">{{SUPPORT_EMAIL}}</a>
+              </p>
+
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

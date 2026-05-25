@@ -505,6 +505,11 @@ files:
     priority: high
     status: active
     tech: [supabase, nextjs, testsprite, playwright]
+  - path: decisions/0111-email-activation-and-dry-strategy.md
+    context: "Load when working on transactional email, AUTH email delivery, welcome email idempotency, branded email templates, Resend webhook, or email_events tracking. ADR-0111: locks 8 decisions covering three-track architecture (Route Handler + Auth SMTP + optional webhook), DRY trigger via packages/utils, append-only email_logs + email_events design, and getBrand() two-adapters pattern."
+    priority: high
+    status: active
+    tech: [resend, supabase, nextjs, expo]
   - path: decisions/0110-email-link-auth-flow.md
     context: "Load when working on signup confirmation, password recovery, or consent recording for email-confirmed users. ADR-0110: emailRedirectTo routes through /callback for PKCE exchange; update-password form reads searchParams.code server-side (cameViaRecovery prop) to gate recovery correctly; /callback records consent after confirmation via consent=1 tag on the link."
     priority: high
@@ -1041,10 +1046,10 @@ files:
     status: stub
     tech: [supabase, nextjs]
   - path: features/email/README.md
-    context: "Load when building email templates or transactional email flows."
+    context: "Load when building email templates or transactional email flows. Three-track architecture: Track A (Route Handler + Resend SDK for transactional), Track B (Supabase Auth SMTP for auth emails), Track C (Resend webhook for delivery tracking, optional). ADR-0110 locks the DRY strategy."
     priority: medium
-    status: stub
-    tech: [resend, nextjs]
+    status: active
+    tech: [resend, nextjs, supabase]
   - path: features/email/marketing/README.md
     context: "Load when implementing Marketing Email."
     priority: medium
@@ -1086,20 +1091,25 @@ files:
     status: stub
     tech: [resend, nextjs]
   - path: features/email/transactional/confirmation.md
-    context: "Load when implementing Confirmation Email."
+    context: "Load when working on email confirmation flow. AUTH-delegated: Supabase Auth generates the link and delivers via Resend SMTP (Track B). No custom Route Handler needed. Branded HTML template in supabase/templates/confirmation.html."
     priority: medium
-    status: stub
-    tech: [resend, nextjs]
+    status: active
+    tech: [supabase, resend, nextjs]
   - path: features/email/transactional/password-reset.md
     context: "Load when implementing Password Reset Email."
     priority: medium
     status: stub
     tech: [resend, nextjs]
   - path: features/email/transactional/welcome.md
-    context: "Load when implementing Welcome Email."
+    context: "Load when working on the welcome email flow (Track A). Triggered by triggerWelcomeEmail() in packages/utils (DRY: shared by web + mobile). Three-layer idempotency: has_welcome_email() pre-check + partial unique index + 23505 catch. Fire-and-forget; does not block signup. Tests: pending P6."
     priority: medium
-    status: stub
-    tech: [resend, nextjs]
+    status: active
+    tech: [resend, nextjs, supabase]
+  - path: features/email/auth/README.md
+    context: "Load when working on AUTH email flows (Track B): confirmation, password reset, email change. Delivered by Supabase Auth via Resend SMTP. Branded HTML templates in supabase/templates/ built via scripts/build-auth-templates.sh. Mailpit intercepts locally at port 54324. AUTH emails NOT tracked in email_logs or email_events."
+    priority: medium
+    status: active
+    tech: [supabase, resend, nextjs]
   - path: features/error-logging/README.md
     context: "Load when implementing error tracking, system_logs, or observability."
     priority: high
@@ -1601,10 +1611,25 @@ files:
     status: stub
     tech: [resend, nextjs]
   - path: infrastructure/email-provider/resend/README.md
-    context: "Load when implementing Resend."
+    context: "Load when setting up or reviewing the Resend integration. Two surfaces: Track A (Resend SDK for transactional emails via send-email Edge Function) and Track B (Resend SMTP for Supabase Auth emails via supabase/config.toml). Links to smtp-config.md, events-model.md, webhook.md."
     priority: medium
-    status: stub
-    tech: [resend, nextjs]
+    status: active
+    tech: [resend, nextjs, supabase]
+  - path: infrastructure/email-provider/resend/smtp-config.md
+    context: "Load when configuring Resend SMTP for Supabase Auth emails or reviewing environment matrix (local/CI/staging/prod). Covers supabase/config.toml SMTP block, RESEND_SMTP_PASSWORD, and all 6 email env vars."
+    priority: medium
+    status: active
+    tech: [resend, supabase]
+  - path: infrastructure/email-provider/resend/events-model.md
+    context: "Load when working on email delivery tracking (Track C). email_events table design: append-only, status derived via get_email_delivery_status() with precedence order, record_email_event() deduplication via svix_id UNIQUE. email_logs.status is immutable after insert -- never mutated."
+    priority: medium
+    status: active
+    tech: [resend, supabase]
+  - path: infrastructure/email-provider/resend/webhook.md
+    context: "Load when setting up or debugging the Resend delivery webhook (Track C, optional). resend-webhook Edge Function: Svix HMAC-SHA256 verification, 300s replay window, verify_jwt=false, response-first 200 before DB writes, dedup via svix_id."
+    priority: medium
+    status: active
+    tech: [resend, supabase]
   - path: infrastructure/email-provider/sendgrid/README.md
     context: "Load when implementing SendGrid."
     priority: medium
