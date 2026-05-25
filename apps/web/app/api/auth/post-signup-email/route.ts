@@ -158,6 +158,33 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
   }
 
+  // 3b. Notification flag gate. Admins can disable welcome emails from Settings
+  //     via app_settings (email_welcome_enabled). The send-email Edge Function
+  //     previously enforced this; the welcome flow moved here, so the gate moves
+  //     with it (otherwise the admin toggle is a silent no-op). get_notification_flag
+  //     is fail-open (returns true on missing/non-boolean), so only an explicit
+  //     `false` skips. Skip returns 200 so callers cannot infer the setting.
+  try {
+    const { data: welcomeEnabled, error: flagError } = await serviceClient.rpc(
+      "get_notification_flag",
+      { p_key: "email_welcome_enabled" },
+    );
+    if (flagError) {
+      // Fail-open: log and proceed. Never silently drop on an infra error.
+      void logError(SOURCE, "get_notification_flag RPC error", {
+        user_id: user.id,
+        error: flagError.message,
+      });
+    } else if (welcomeEnabled === false) {
+      return json({ ok: true, skipped: true }, 200, cors);
+    }
+  } catch (err) {
+    void logError(SOURCE, "get_notification_flag threw", {
+      user_id: user.id,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+
   // 4. Build email.
   let brand: Awaited<ReturnType<typeof getBrand>>;
   try {
