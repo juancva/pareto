@@ -276,3 +276,35 @@ prereqs.sh hard-fails only on supabase/vercel/jq/curl. The token is needed ONLY 
 ## Open questions
 
 - `--only=templates` and `--only=brand` are documented in the flags table but the orchestrator (an AI reading SKILL.md) implements them by running the matching step; there is no separate code path. Acceptable for an interactive skill. If a non-AI script ever needs them, they would become real flags.
+
+---
+
+# P6 (tests: webhook signature + welcome flow) - Worktree email-followup
+
+Started: 2026-05-25
+
+## Design decisions
+
+### Test the REAL idempotency mechanism (has_welcome_email + 23505), not the plan's claim RPC
+The plan/B0 described a `try_claim_welcome_email()` claim-before-send RPC. It was never built: grep finds no such function. The shipped design (confirmed by the log_email COMMENT + learnings) is `has_welcome_email()` pre-check + a partial unique index `email_logs_welcome_per_user` that raises 23505 on a duplicate welcome insert. The integration test asserts THAT mechanism (pre-check false->true, duplicate insert -> 23505, exactly one row). Verified 4/4 against live local DB.
+
+### resend-webhook handler exported + Deno.serve guarded behind RESEND_WEBHOOK_TEST
+The handler was inline in `Deno.serve(...)`, untestable without binding a socket (which keeps the test process alive). Extracted to `export async function handler` and guarded the top-level serve with `if (!Deno.env.get("RESEND_WEBHOOK_TEST"))`. Edge Runtime + `supabase functions serve` never set that flag, so serving is unchanged; only test.ts sets it. Alternative rejected: testing via `supabase functions serve` + real HTTP (needs running serve + DB + secret; flaky, not a unit gate).
+
+### P0 webhook test stays DB-free via the unknown-event-type path
+A valid known event would reach record_email_event (needs live DB). To prove the positive signature path without a DB, the valid-signature case uses an UNKNOWN event type, which the handler acknowledges (200, ignored) BEFORE the RPC. All rejection paths (405/400/500/401) return before the RPC too. So the 8-case P0 gate runs with dummy SUPABASE_* env, no DB.
+
+### Deno test home + test:functions script (CI gap noted)
+CI runs only vitest; no Deno runner. Added root `test:functions` ("deno test ... supabase/functions/") so the P0 gate is discoverable/runnable. Wiring it into CI (a deno setup step) is deferred follow-up: today it is a local/pre-deploy gate, not CI-enforced.
+
+## Deviations
+
+- Plan named `try_claim_welcome_email`; tested the actually-shipped `has_welcome_email` + 23505 index instead (the RPC does not exist).
+
+## Tradeoffs
+
+- smoke_email read_app_name switched from a `psql` query to a PostgREST RPC call (get_public_app_settings is granted to anon). Reason: psql is not on the host PATH (the local DB runs in Docker); the original psql path silently fell back to "App" and asserted the wrong brand. PostgREST needs only curl+jq (already prereqs) and the publishable key the smoke already reads.
+
+## Open questions
+
+- GoTrue config-reload gotcha: `supabase db reset` does NOT reload GoTrue's config.toml (auth email templates). Only `supabase stop && supabase start` recreates GoTrue with the current `[auth.email.template.*]` content_path. A fresh `pnpm dev:start` (forker's first run) loads the baked templates correctly; the failure only appears when reattaching to stale containers from a pre-B3 session. Worth a one-line note in the smoke/fork-guide if it recurs; not a defect in the install flow. The smoke_email check correctly DETECTED the stale-template case (PASS only when the branded template is actually served).

@@ -103,7 +103,7 @@ Full reference: `docs/integrations/setup-providers.md`. v1 scope decision: `docs
 
 2. **Local vs remote split (ADR-0109).** Local development never sends real mail: Mailpit (`http://127.0.0.1:54324`) captures every email so signup/recovery flows work offline. Real sending happens only on staging/prod via Resend. You do not configure SMTP in `supabase/config.toml`; the committed file stays Mailpit-only.
 
-3. **Auth email templates are baked.** GoTrue cannot inject brand at render time, so the skill bakes your brand into `supabase/templates/*.html` (gitignored outputs; the `.html.tmpl` sources are tracked). After any brand change, re-bake with `/setup-providers --only=templates` (or `bash .claude/skills/setup-providers/scripts/build-auth-templates.sh`).
+3. **Auth email templates are baked.** GoTrue cannot inject brand at render time, so the skill bakes your brand into `supabase/templates/*.html` (gitignored outputs; the `.html.tmpl` sources are tracked). After any brand change, re-bake with `/setup-providers --only=templates` (or `bash .claude/skills/setup-providers/scripts/build-auth-templates.sh`), then locally run `supabase stop && supabase start` so GoTrue picks up the new templates (`supabase db reset` alone does not reload GoTrue config).
 
 4. **Transport wiring uses native integrations (default).** The skill guides you to connect Resend to Supabase (Auth SMTP) and Resend to Vercel (the `RESEND_API_KEY` for the welcome seam, marked **Production-only** so Preview deploys never send real mail). A scriptable Management-API alternative exists if you prefer it; only that path needs `SUPABASE_ACCESS_TOKEN`.
 

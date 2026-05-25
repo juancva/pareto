@@ -140,6 +140,8 @@ bash .claude/skills/setup-providers/scripts/build-auth-templates.sh
 # reads app_name + support_email from get_public_app_settings() (Step 3b)
 ```
 
+Local GoTrue reload gotcha: `supabase db reset` does NOT reload GoTrue's `config.toml` (the `[auth.email.template.*]` content_path). After a (re-)bake, run `supabase stop && supabase start` so GoTrue serves the new templates locally. A fresh `pnpm dev:start` already starts GoTrue clean.
+
 **2. Transport wiring (forker default = native integrations).** Neither integration touches `config.toml`, so local Mailpit is preserved.
 
 - **Auth SMTP** (signup confirm, recovery, email change, magic link): connect the **native Resend -> Supabase integration** (1-click OAuth on the linked project). Scriptable alternative (only if the forker prefers it, and only then is `SUPABASE_ACCESS_TOKEN` required): Management API `PATCH /v1/projects/{ref}/config/auth` with the Resend SMTP block.

@@ -127,12 +127,18 @@ log_redacted() {
 #          tool-cli-first-policy.md). Sends real mail, so it is OPT-IN (arg=staging).
 SUPABASE_API_URL="${SUPABASE_API_URL:-http://127.0.0.1:54321}"
 MAILPIT_URL="${MAILPIT_URL:-http://127.0.0.1:54324}"
-SMOKE_DB_URL="${SMOKE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
 
 # read_app_name -> configured app_name (brand assertion target), or "App" fallback.
+# Reads via PostgREST (get_public_app_settings is granted to anon) rather than a
+# psql client: the local DB runs in Docker and psql is often not on the host PATH.
 read_app_name() {
-  local name
-  name="$(psql "$SMOKE_DB_URL" -t -A -c "SELECT app_name FROM get_public_app_settings();" 2>/dev/null | head -n1 | xargs || true)"
+  local key name
+  key="$(local_publishable_key)"
+  [ -z "$key" ] && { echo "App"; return; }
+  name="$(curl -s --max-time 5 -X POST \
+    -H "apikey: ${key}" -H "Authorization: Bearer ${key}" -H "Content-Type: application/json" \
+    "${SUPABASE_API_URL}/rest/v1/rpc/get_public_app_settings" -d '{}' \
+    | jq -r '[.[] | select(.key=="app_name") | .value][0] // empty' 2>/dev/null | head -n1)"
   [ -n "$name" ] && echo "$name" || echo "App"
 }
 
