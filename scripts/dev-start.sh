@@ -345,6 +345,16 @@ else
     fi
   fi
   echo -e "${YELLOW}starting...${NC}"
+  # Bake auth email templates BEFORE `supabase start` parses config.toml.
+  # config.toml [auth.email.template.*] points at supabase/templates/*.html,
+  # which are gitignored (baked from *.html.tmpl). On a fresh checkout those
+  # .html do not exist and `supabase start` fails with "confirmation.html: no
+  # such file". Bake with local-default brand here; /setup-providers re-bakes
+  # from real app_settings at install (ADR-0110, email-activation).
+  if [ -f .claude/skills/setup-providers/scripts/build-auth-templates.sh ]; then
+    bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com" > /dev/null 2>&1 \
+      || echo -e "    ${YELLOW}WARN - auth template bake skipped; 'supabase start' may fail on config parse${NC}"
+  fi
   # Clean up zombie state from previous failed starts (this project only)
   supabase stop --project-id "$PROJECT_NAME" > /dev/null 2>&1 || true
   sleep 2
