@@ -5,7 +5,7 @@ DEPENDENCIES:
   - ./README.md
   - ./events-model.md
   - ../../../../architecture/technical-inventory/edge-functions.md
-  - ../../../../decisions/0110-email-activation-and-dry-strategy.md
+  - ../../../../decisions/0111-email-activation-and-dry-strategy.md
 TECH:
   - resend
   - supabase

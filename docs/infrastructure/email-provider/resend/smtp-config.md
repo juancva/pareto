@@ -3,7 +3,7 @@ TITLE: Resend SMTP Configuration
 AI_CONTEXT: Load when setting up Resend for a new environment, debugging AUTH email delivery, or understanding the Mailpit local dev setup.
 DEPENDENCIES:
   - ./README.md
-  - ../../../../decisions/0110-email-activation-and-dry-strategy.md
+  - ../../../../decisions/0111-email-activation-and-dry-strategy.md
 TECH:
   - resend
   - supabase

@@ -3,7 +3,7 @@ TITLE: Resend — Email Provider
 AI_CONTEXT: Load when configuring Resend, debugging email delivery, or understanding the provider integration. Index of sub-docs.
 DEPENDENCIES:
   - ../README.md
-  - ../../../../decisions/0110-email-activation-and-dry-strategy.md
+  - ../../../../decisions/0111-email-activation-and-dry-strategy.md
 TECH:
   - resend
   - supabase
@@ -30,4 +30,4 @@ Both surfaces use the same Resend account and domain. They are configured separa
 
 ## Decision reference
 
-ADR-0110: `docs/decisions/0110-email-activation-and-dry-strategy.md` — transport decisions, why native integrations over Management API, why local dev always uses Mailpit.
+ADR-0111: `docs/decisions/0111-email-activation-and-dry-strategy.md` — transport decisions, why native integrations over Management API, why local dev always uses Mailpit.

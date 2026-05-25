@@ -505,11 +505,16 @@ files:
     priority: high
     status: active
     tech: [supabase, nextjs, testsprite, playwright]
-  - path: decisions/0110-email-activation-and-dry-strategy.md
-    context: "Load when working on transactional email, AUTH email delivery, welcome email idempotency, branded email templates, Resend webhook, or email_events tracking. ADR-0110: locks 8 decisions covering three-track architecture (Route Handler + Auth SMTP + optional webhook), DRY trigger via packages/utils, append-only email_logs + email_events design, and getBrand() two-adapters pattern."
+  - path: decisions/0111-email-activation-and-dry-strategy.md
+    context: "Load when working on transactional email, AUTH email delivery, welcome email idempotency, branded email templates, Resend webhook, or email_events tracking. ADR-0111: locks 8 decisions covering three-track architecture (Route Handler + Auth SMTP + optional webhook), DRY trigger via packages/utils, append-only email_logs + email_events design, and getBrand() two-adapters pattern."
     priority: high
     status: active
     tech: [resend, supabase, nextjs, expo]
+  - path: decisions/0110-email-link-auth-flow.md
+    context: "Load when working on signup confirmation, password recovery, or consent recording for email-confirmed users. ADR-0110: emailRedirectTo routes through /callback for PKCE exchange; update-password form reads searchParams.code server-side (cameViaRecovery prop) to gate recovery correctly; /callback records consent after confirmation via consent=1 tag on the link."
+    priority: high
+    status: active
+    tech: [supabase, nextjs]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium

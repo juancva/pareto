@@ -1,5 +1,5 @@
 ---
-ID: ADR-0110
+ID: ADR-0111
 TITLE: Email activation, append-only logging, web/mobile DRY, and Resend transport
 AI_CONTEXT: Load when working on transactional/AUTH email, the welcome flow, email idempotency, the Resend webhook, email delivery status, or the email seam. Defines how email is triggered, branded, deduplicated, transported, and observed, and why email_logs idempotency uses pre-check + post-send insert (NOT claim-then-update) because email_logs is append-only.
 DEPENDENCIES:
@@ -11,7 +11,7 @@ DEPENDENCIES:
 TECH: [supabase, nextjs, expo, resend, deno]
 ---
 
-# 0110. Email activation, append-only logging, web/mobile DRY, and Resend transport
+# 0111. Email activation, append-only logging, web/mobile DRY, and Resend transport
 
 **Date:** 2026-05-25
 **Status:** accepted

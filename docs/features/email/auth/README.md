@@ -5,7 +5,7 @@ DEPENDENCIES:
   - ../README.md
   - ../transactional/confirmation.md
   - ../../../../infrastructure/email-provider/resend/smtp-config.md
-  - ../../../../decisions/0110-email-activation-and-dry-strategy.md
+  - ../../../../decisions/0111-email-activation-and-dry-strategy.md
 TECH:
   - supabase
   - resend
@@ -14,7 +14,7 @@ STATUS: active
 
 # AUTH Emails
 
-AUTH emails (email confirmation, password reset, email-change notification) are delivered by Supabase Auth via Resend SMTP. This is email Track B (ADR-0110 Decision 1).
+AUTH emails (email confirmation, password reset, email-change notification) are delivered by Supabase Auth via Resend SMTP. This is email Track B (ADR-0111 Decision 1).
 
 ## What is covered here
 
@@ -61,4 +61,4 @@ AUTH emails are sent by Supabase, so they do not go through `log_email()` or the
 - Resend SMTP config: [`../../../../infrastructure/email-provider/resend/smtp-config.md`](../../../../infrastructure/email-provider/resend/smtp-config.md)
 - Confirmation flow detail: [`../transactional/confirmation.md`](../transactional/confirmation.md)
 - `/confirm` route handler: `docs/architecture/technical-inventory/routes.md`
-- ADR-0110: `docs/decisions/0110-email-activation-and-dry-strategy.md`
+- ADR-0111: `docs/decisions/0111-email-activation-and-dry-strategy.md`

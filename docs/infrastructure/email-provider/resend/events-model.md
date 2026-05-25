@@ -5,7 +5,7 @@ DEPENDENCIES:
   - ./README.md
   - ../../../../architecture/technical-inventory/db-functions.md
   - ../../../../architecture/technical-inventory/triggers.md
-  - ../../../../decisions/0110-email-activation-and-dry-strategy.md
+  - ../../../../decisions/0111-email-activation-and-dry-strategy.md
 TECH:
   - supabase
   - resend
@@ -16,7 +16,7 @@ STATUS: active
 
 ## Design principle
 
-`email_logs` is append-only (ADR-0110 Decision 3). The `status` column is set at insert time and NEVER updated. `enforce_append_only()` trigger on `email_logs` raises `42501` on any UPDATE or DELETE.
+`email_logs` is append-only (ADR-0111 Decision 3). The `status` column is set at insert time and NEVER updated. `enforce_append_only()` trigger on `email_logs` raises `42501` on any UPDATE or DELETE.
 
 Delivery status is derived from `email_events`, a separate append-only table that receives one row per Resend webhook event. Status is computed by `get_email_delivery_status()` using precedence ordering.
 

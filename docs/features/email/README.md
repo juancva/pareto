@@ -3,7 +3,7 @@ TITLE: Email (hub)
 AI_CONTEXT: Load FIRST when orienting to any email work in this template. Index of transactional, auth-delegated, and delivery-event flows with implementation status and links to deep docs.
 DEPENDENCIES:
   - ../../infrastructure/email-provider/README.md
-  - ../../decisions/0110-email-activation-and-dry-strategy.md
+  - ../../decisions/0111-email-activation-and-dry-strategy.md
 TECH:
   - resend
   - nextjs
@@ -25,7 +25,7 @@ Three tracks, each with a distinct owner:
 | B: AUTH emails | Supabase Auth SMTP (Resend) | Email confirmation, password reset, email-change. Owned by Supabase; custom HTML templates via `supabase/templates/`. No custom Route Handler needed. |
 | C: Delivery events (optional) | Resend webhook + `resend-webhook` Edge Function | Svix-verified webhook appends to `email_events`; `get_email_delivery_status()` derives status from that table. Fully optional. |
 
-Decision rationale: `docs/decisions/0110-email-activation-and-dry-strategy.md`.
+Decision rationale: `docs/decisions/0111-email-activation-and-dry-strategy.md`.
 
 ## User stories
 

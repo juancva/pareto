@@ -200,11 +200,12 @@ password_requirements = "lower_upper_letters_digits"
 # `supabase db push` (or the dashboard Auth -> Rate limits panel).
 #
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-# WARNING: 2/h is the Supabase-bundled SMTP cap; legit users will be locked out on
-# the 3rd email (signup confirm + magic-link retry + password reset = >2). Forks
-# MUST configure custom SMTP (Resend/Postmark) BEFORE going live and raise this
-# to a production limit (e.g., 30-60/h).
-email_sent = 2
+# Set to 30/h: the previous value of 2/h locked legit users out on their 3rd email
+# (signup confirm + magic-link retry + password reset = >2) and made E2E email tests
+# impossible to run more than twice per hour. 30/h is a prod-reasonable baseline.
+# Forks on the Supabase-bundled SMTP (2/h hard cap) MUST configure custom SMTP
+# (Resend/Postmark) for this to take effect. See agent-os/standards rate-limits.
+email_sent = 30
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
 # Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.

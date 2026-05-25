@@ -4,7 +4,7 @@ AI_CONTEXT: Load when understanding how email confirmation works in this templat
 DEPENDENCIES:
   - ../README.md
   - ../auth/README.md
-  - ../../../decisions/0110-email-activation-and-dry-strategy.md
+  - ../../../decisions/0111-email-activation-and-dry-strategy.md
 TECH:
   - supabase
   - resend
@@ -13,7 +13,7 @@ STATUS: active
 
 # Email Confirmation
 
-Email confirmation is delegated entirely to Supabase Auth (email Track B, ADR-0110 Decision 1). There is no custom Route Handler for this flow.
+Email confirmation is delegated entirely to Supabase Auth (email Track B, ADR-0111 Decision 1). There is no custom Route Handler for this flow.
 
 ## Why no custom Route Handler
 

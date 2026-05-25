@@ -5,7 +5,7 @@ DEPENDENCIES:
   - ../README.md
   - ../../../architecture/technical-inventory/routes.md
   - ../../../architecture/technical-inventory/db-functions.md
-  - ../../../decisions/0110-email-activation-and-dry-strategy.md
+  - ../../../decisions/0111-email-activation-and-dry-strategy.md
 TECH:
   - nextjs
   - resend
@@ -15,7 +15,7 @@ STATUS: active
 
 # Welcome Email
 
-Transactional welcome email sent immediately after sign-up. Part of email Track A (ADR-0110).
+Transactional welcome email sent immediately after sign-up. Part of email Track A (ADR-0111).
 
 ## Flow
 
@@ -50,7 +50,7 @@ sign-up.tsx (mobile) ────┘       [packages/utils/src/email.ts]
 
 ## Idempotency design
 
-`email_logs` is append-only (ADR-0110 Decision 3). Status cannot be mutated after insert. Duplicate-send prevention uses three layers:
+`email_logs` is append-only (ADR-0111 Decision 3). Status cannot be mutated after insert. Duplicate-send prevention uses three layers:
 
 1. **Pre-check RPC:** `has_welcome_email(user_id)` returns true if any row exists in `email_logs` with `user_id = $1 AND template = 'welcome'`. Called first; skips the Resend call if true.
 2. **Post-send unique index:** `email_logs_welcome_per_user` is a partial unique index on `(user_id) WHERE template = 'welcome'`. Catches races where two concurrent calls both pass the pre-check.
