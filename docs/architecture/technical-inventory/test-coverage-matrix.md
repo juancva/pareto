@@ -85,7 +85,7 @@ Framework: **agent-browser CLI** (not Playwright). Run: `pnpm --filter @pareto/w
 
 ### User Flows (E2E)
 
-This section is the SSoT for user-facing flows discovered and validated via TestSprite (discovery layer) and executed by agent-browser. See ADR-0108 (pending).
+This section is the SSoT for user-facing flows discovered and validated via TestSprite (discovery layer) and executed by agent-browser. See ADR-0108 (TestSprite as discovery layer) and ADR-0109 (email-link E2E testing strategy).
 
 Status enum: `tested` | `partial` | `not-tested` | `broken`.
 
@@ -93,15 +93,15 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 
 | # | Flow | Category | Priority | Status | Last Run |
 |---|------|----------|----------|--------|----------|
-| 1 | login | Auth | P0 | not-tested | - |
-| 2 | sign-up | Auth | P0 | not-tested | - |
-| 3 | sign-up-success | Auth | P0 | not-tested | - |
-| 4 | forgot-password | Auth | P0 | not-tested | - |
-| 5 | update-password | Auth | P0 | not-tested | - |
+| 1 | login | Auth | P0 | tested | 2026-05-25 |
+| 2 | sign-up | Auth | P0 | tested | 2026-05-25 |
+| 3 | sign-up-success | Auth | P0 | partial | 2026-05-25 |
+| 4 | forgot-password | Auth | P0 | tested | 2026-05-25 |
+| 5 | update-password | Auth | P0 | partial | 2026-05-25 |
 | 6 | oauth-callback | Auth | P0 | not-tested | - |
 | 7 | otp-confirm | Auth | P0 | not-tested | - |
 | 8 | auth-error | Auth | P1 | not-tested | - |
-| 9 | logout | Auth | P0 | not-tested | - |
+| 9 | logout | Auth | P0 | tested | 2026-05-25 |
 | 10 | landing | Public/Marketing | P1 | not-tested | - |
 | 11 | legal-index | Public/Marketing | P2 | not-tested | - |
 | 12 | legal-detail | Public/Marketing | P2 | not-tested | - |
@@ -118,7 +118,7 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 | 23 | api-auth-logout | API | P0 | not-tested | - |
 | 24 | api-oauth-otp-callbacks | API | P0 | not-tested | - |
 | 25 | rls-app-role-enforcement | Cross-cutting | P0 | not-tested | - |
-| 26 | session-proxy-refresh | Cross-cutting | P0 | not-tested | - |
+| 26 | session-proxy-refresh | Cross-cutting | P0 | partial | 2026-05-25 |
 | 27 | realtime-subscribers | Cross-cutting | P1 | not-tested | - |
 | 28 | storage-upload | Cross-cutting | P1 | not-tested | - |
 | 29 | email-send-tracking | Cross-cutting | P1 | not-tested | - |
@@ -130,41 +130,46 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Source: `apps/web/app/(auth)/login/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC001 (pass, reaches /portal/dashboard), TC005 (pass, invalid-credential error path)
+- Notes: Happy path and invalid-credential error path both validated. Login uses seeded `admin@test.com`.
 
 ### Flow: sign-up
 - Source: `apps/web/app/(auth)/sign-up/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC003 (pass)
+- Notes: Registration form submits and creates an account.
 
 ### Flow: sign-up-success
 - Source: `apps/web/app/(auth)/sign-up-success/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: partial
+- Last Run: 2026-05-25
+- Runners: TestSprite TC007 (failed in local env, see note)
+- Notes: ENVIRONMENT-DEPENDENT. In local Supabase, email confirmation is auto-confirmed (`enable_confirmations` off), so sign-up logs the user straight into /portal/dashboard and the "check your email" screen is bypassed. The test expected the confirmation screen, so it failed. NOT a code bug: behavior differs local vs production (where confirmation is enabled). Proper validation needs confirmations ENABLED (not auto-confirm) plus reading the real email. Per ADR-0109: test the real email via Mailpit (bundled in `supabase start`), extract the real confirmation link, navigate to it.
 
 ### Flow: forgot-password
 - Source: `apps/web/app/(auth)/forgot-password/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC006 (pass)
+- Notes: The "request a password reset email" form submits successfully. Email delivery itself is not verified (no inbox in the test env). Pairs with update-password for the full reset journey.
 
 ### Flow: update-password
 - Source: `apps/web/app/(auth)/update-password/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: partial
+- Last Run: 2026-05-25
+- Runners: TestSprite TC004 (blocked, see note)
+- Notes: BLOCKED on the happy path. The test navigated to /update-password without a valid recovery session, so the page correctly showed "Link expired" (the invalid-link guard works, which is itself good coverage). The happy path (valid recovery session -> set new password -> dashboard) cannot run until the test can OBTAIN a real recovery link. Same blocker as sign-up-success email confirmation. See ADR-0109 for the chosen mechanism: send the real recovery email, read it via Mailpit (`http://localhost:54324/api/v1`), extract the real recovery link, navigate to it (no simulation).
 
 ### Flow: oauth-callback
 - Source: `apps/web/app/(auth)/callback/route.ts`
@@ -194,9 +199,10 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Source: `apps/web/app/(auth)/logout/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC008 (pass)
+- Notes: Sign out clears the session and returns to the login page.
 
 ### Flow: landing
 - Source: `apps/web/app/(marketing)/page.tsx`
@@ -330,9 +336,10 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Source: `apps/web/lib/supabase/proxy.ts`
 - Category: Cross-cutting
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Verifies that the proxy refreshes the JWT on every request via `getClaims()` and that protected routes redirect unauthenticated requests. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: partial
+- Last Run: 2026-05-25
+- Runners: TestSprite TC002 (pass, signed-out redirect guard)
+- Notes: TC002 validated that a signed-out user is redirected away from protected areas (the proxy auth guard half). The token-refresh half (expiring JWT refreshed server-side via `getClaims()`) is NOT yet covered by TestSprite; see Execution Layer Tests for proxy unit coverage.
 
 ### Flow: realtime-subscribers
 - Source: `packages/hooks/src/use-realtime-channel.ts`
