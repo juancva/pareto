@@ -505,6 +505,11 @@ files:
     priority: high
     status: active
     tech: [supabase, nextjs, testsprite, playwright]
+  - path: operations-sop/testing-testsprite-setup.md
+    context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
+    priority: medium
+    status: active
+    tech: [testsprite, nextjs, supabase]
   # ── Feature Registry ────────────────────────────────────────────────────────
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md

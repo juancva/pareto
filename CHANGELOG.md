@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: TestSprite E2E test discovery integration (2026-05-25)
+
+- TestSprite wired as the autonomous E2E test discovery layer (ADR-0108): generates + first-runs tests against the local dev server; Playwright/agent-browser handle long-term execution.
+- Email-link E2E strategy locked: Mailpit (bundled at port 54324) is primary for local + CI; Resend API optional for staging smoke; `generateLink` demoted to unit-tests-only (ADR-0109).
+- Fork setup SOP: `docs/operations-sop/testing-testsprite-setup.md` (prerequisites, API key placement, `/testsprite prd/run/absorb` workflow, bootstrap wizard gotcha, migration note on skill scope).
+- Coverage SSoT: `docs/architecture/technical-inventory/test-coverage-matrix.md` (section `### User Flows (E2E)`).
+- Migration note: `/testsprite` skill and `unblock-bootstrap.sh` currently user-scope (`~/.claude/`); repo-side pieces (SOP, ADRs, coverage matrix, `.mcp.json` entry) travel with forks. Future decision: migrate skill to repo `.claude/` for full fork portability vs. keeping user-scope for cross-project reuse.
+
 ### Added: Post-fork provider setup automation (2026-05-24)
 
 - `/setup-providers` orchestrator skill plus `/setup-supabase`, `/setup-vercel`, `/setup-resend` sub-skills. CLI-first, sequential dispatch, idempotency scan, resumable via `.pareto/setup-state.json` (gitignored, secret-refusing).

@@ -88,6 +88,8 @@ Use these when scoping a **fork** or **MVP**. They name **capability areas**, no
 
 See [`test-coverage-matrix.md`](../architecture/technical-inventory/test-coverage-matrix.md) for the SSoT of unit tests + E2E user flows (28 flows seeded; TestSprite discovery layer + agent-browser execution).
 
+E2E architecture decisions: [ADR-0108](../decisions/0108-testsprite-e2e-discovery-layer.md) (TestSprite as discovery layer, own runners as execution) and [ADR-0109](../decisions/0109-mailpit-primary-email-link-testing.md) (Mailpit-primary email-link testing). The coverage matrix is produced by `/testsprite absorb` and consumed by `/generate-qa-tests` and `/template-readiness` (Dimension 11).
+
 ---
 
 ## 1. Authentication & Account Management `[Shipped]`
