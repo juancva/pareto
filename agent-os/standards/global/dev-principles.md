@@ -17,7 +17,7 @@ Reviewers and loops enforce BOTH standards. Both must be cited in any review bri
 When two principles conflict, the leftmost wins.
 
 - **KISS:** simple beats clever. If a "clever" abstraction needs a comment to explain itself, the abstraction is wrong.
-- **YAGNI:** do not build for hypothetical futures. Build for the case in front of you plus one obvious extension. Two obvious extensions = ADR.
+- **YAGNI:** do not build for hypothetical futures. Build for the case in front of you plus one obvious extension. Two obvious extensions = ADR. When two REAL options are genuinely in play and the choice is hard to reverse, the YAGNI-compatible move is a seam (a single swap point), optionally with a stub behind it, NOT building both implementations. The seam defers the decision to a flag; building both is the over-engineering YAGNI forbids. Seam detail: `software-fundamentals.md` (deep modules) + `architecture-vocabulary.md`.
 - **DRY:** extract at 3 occurrences. Flag at 2 only if growth is reasonably expected within the current quarter.
 
 Reordered priority (DRY first) creates premature abstractions that lock the codebase into shapes that did not need to exist. Reordered priority (YAGNI ignored) creates configurability nobody asked for.
