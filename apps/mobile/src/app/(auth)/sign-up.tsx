@@ -7,6 +7,7 @@
  */
 import { createClient } from "@pareto/db";
 import { signUpSchema, type SignUpInput } from "@pareto/validators";
+import { triggerWelcomeEmail } from "@pareto/utils";
 import { Link, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
@@ -81,6 +82,21 @@ export default function SignUpScreen() {
         return;
       }
       trackEvent("auth_signup_success");
+      // Fire-and-forget: trigger welcome email via the web Route Handler.
+      // Gated on session presence: email confirmation disabled (Pareto default) returns
+      // a session immediately so the access_token is available. Forks that re-enable
+      // email confirmation in Supabase will have session=null here; the email is sent
+      // after the user confirms and the session is established (handled server-side).
+      if (data.session?.access_token) {
+        void triggerWelcomeEmail(
+          data.session.access_token,
+          process.env.EXPO_PUBLIC_SITE_URL!,
+        ).catch((e: unknown) =>
+          reportError(e instanceof Error ? e : new Error(String(e)), {
+            context: "welcome-email-trigger",
+          }),
+        );
+      }
       // Email confirmation disabled in Pareto template: session is present immediately.
       // Forks that re-enable confirmation in Supabase will land on /sign-up-success.
       if (data.session) {
