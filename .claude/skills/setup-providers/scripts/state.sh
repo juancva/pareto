@@ -12,6 +12,7 @@ STATE_FILE="${STATE_DIR}/setup-state.json"
 
 state_init() {
   mkdir -p "$STATE_DIR"
+  chmod 700 "$STATE_DIR" 2>/dev/null || true
   if [ -f "$STATE_FILE" ]; then
     return 0
   fi
@@ -28,6 +29,7 @@ state_init() {
   }
 }
 EOF
+  chmod 600 "$STATE_FILE" 2>/dev/null || true
   echo "[OK] Initialized ${STATE_FILE}"
 }
 
@@ -47,8 +49,17 @@ state_write() {
   local key_path="$1"
   local value="$2"
 
-  # SECURITY: refuse secrets. Patterns: JWT, sk-/pk-/rk- API keys, key/token/secret/passw substrings.
-  if echo "$value" | grep -qiE '(eyJ[A-Za-z0-9_-]{10,}|"(sk|pk|rk)-[A-Za-z0-9]{10,}|_key|passw|\.token|\.secret)'; then
+  # SECURITY: refuse secrets. Coverage:
+  #  - JWTs (eyJ...)
+  #  - Anthropic/OpenAI/generic: sk-..., pk-..., rk-...
+  #  - Stripe: sk_live_, sk_test_, pk_live_, pk_test_, rk_live_, rk_test_, whsec_
+  #  - Resend: re_
+  #  - GitHub: ghp_, gho_, ghs_, github_pat_
+  #  - AWS: AKIA, ASIA
+  #  - Google: AIza
+  #  - URL-embedded passwords: scheme://user:pass@host
+  #  - Substring fallbacks: _key, passw, .token, .secret
+  if echo "$value" | grep -qiE '(eyJ[A-Za-z0-9_-]{10,}|(^|[^A-Za-z0-9_])(sk|pk|rk)-[A-Za-z0-9]{10,}|(sk|pk|rk|whsec|re|ghp|gho|ghs|github_pat)_[A-Za-z0-9_-]{8,}|(AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|_key|passw|\.token|\.secret|://[^:/@[:space:]]+:[^@[:space:]]{4,}@)'; then
     echo "[REFUSED] state.sh refuses to write secrets. Use apps/web/.env.local instead." >&2
     echo "  key_path: $key_path" >&2
     echo "  hint:     state file is metadata-only. Store keys/tokens/passwords in .env.local." >&2

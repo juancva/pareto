@@ -97,7 +97,7 @@ vercel deploy  # re-deploy so SSR has the right SITE_URL
 Via the orchestrator's `scripts/state.sh`:
 
 ```bash
-bash ../setup-providers/scripts/state.sh write '.providers.vercel' \
+bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/state.sh" write '.providers.vercel' \
   '{"status":"ready","project_id":"<id>","preview_url":"<url>","last_smoke_at":"<iso8601>"}'
 ```
 

@@ -17,11 +17,11 @@ check_env_var() {
     echo "${var_name}: MISSING (no .env.local at ${ENV_LOCAL_PATH})"
     return 1
   fi
-  # Match lines like VAR=value or VAR="value"; ignore commented/empty.
-  if grep -qE "^[[:space:]]*${var_name}=.+$" "$ENV_LOCAL_PATH" 2>/dev/null; then
+  # Match lines like VAR=value, VAR="value", or `export VAR=value`; ignore commented/empty.
+  if grep -qE "^[[:space:]]*(export[[:space:]]+)?${var_name}=.+$" "$ENV_LOCAL_PATH" 2>/dev/null; then
     # Confirm value is non-empty after the =.
     local raw
-    raw="$(grep -E "^[[:space:]]*${var_name}=" "$ENV_LOCAL_PATH" | head -n1 | cut -d= -f2-)"
+    raw="$(grep -E "^[[:space:]]*(export[[:space:]]+)?${var_name}=" "$ENV_LOCAL_PATH" | head -n1 | cut -d= -f2-)"
     raw="${raw%\"}"; raw="${raw#\"}"; raw="${raw%\'}"; raw="${raw#\'}"
     if [ -z "$raw" ]; then
       echo "${var_name}: MISSING (empty value)"

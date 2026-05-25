@@ -83,7 +83,7 @@ For each detected, ASK via `AskUserQuestion`: re-configure (start fresh) / skip 
 
 ### Step 3: Initialize state
 
-Call `scripts/state.sh state_init`. Creates `.pareto/setup-state.json` if missing. If `--resume`, reads existing state and skips providers with `status: ready`.
+Call `scripts/state.sh init`. Creates `.pareto/setup-state.json` if missing. If `--resume`, reads existing state and skips providers with `status: ready`.
 
 ### Step 4: Dispatch sub-skills (sequential)
 

@@ -49,7 +49,7 @@ API key creation:
 1. Try `agent-browser` automation: navigate to `https://resend.com/api-keys`, click "Create API Key", set name "Pareto Fork <date>", scope "Sending access", capture the key.
 2. If automation fails (UI changed): prompt user "Paste your API key (Sending access)". Validate: starts with `re_` and length > 20.
 
-Write `RESEND_API_KEY=<key>` to `apps/web/.env.local` (using read-replace-atomic-write pattern). Also write `RESEND_FROM_EMAIL=noreply@mail.<domain>` (placeholder until Step 2 confirms domain).
+Write `RESEND_API_KEY=<key>` to `apps/web/.env.local` (using read-replace-atomic-write pattern). Also write `RESEND_FROM_EMAIL=noreply@mail.<domain>` (placeholder until Step 2 confirms domain). After write: `chmod 600 apps/web/.env.local`.
 
 ### Step 2: Domain + DNS
 
@@ -103,7 +103,7 @@ Surface to user: "Run `pnpm supabase:stop && pnpm supabase:start` to apply SMTP 
 Via `scripts/state.sh` from orchestrator:
 
 ```bash
-bash ../setup-providers/scripts/state.sh write '.providers.resend' \
+bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/state.sh" write '.providers.resend' \
   '{"status":"ready","domain":"<domain>","domain_verified_at":"<iso8601>","last_smoke_at":"<iso8601>"}'
 ```
 
@@ -119,7 +119,7 @@ agent-browser cookies clear --session pareto-setup-resend
 
 ## Smoke
 
-- `bash ../setup-providers/scripts/smoke.sh check_env_var RESEND_API_KEY` returns SET
+- `bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/smoke.sh" check_env_var RESEND_API_KEY` returns SET
 - Resend API `GET /domains/{id}` returns `status: verified`
 - After `pnpm supabase:start` restart: sign-up on `http://localhost:3000/sign-up` with a real email triggers a confirmation email (manual ack via `AskUserQuestion`: "Did you receive the confirmation email? (yes/no)")
 - If Resend dashboard has a "last sent" endpoint: query to verify without user in loop

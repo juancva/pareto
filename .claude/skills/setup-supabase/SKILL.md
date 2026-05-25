@@ -73,6 +73,12 @@ Inject 3 vars into `apps/web/.env.local` using the read-replace-atomic-write pat
 
 If any of these already exist with a different value, ASK before overwriting.
 
+After the write, restrict perms so the service-role key is not world-readable on shared dev machines:
+
+```bash
+chmod 600 apps/web/.env.local
+```
+
 ### Step 5: Push migrations (guarded)
 
 Pre-check:
@@ -98,7 +104,7 @@ If the section already has real values (not FILL_IN), ASK before overwriting. Pr
 Via `scripts/state.sh` from the orchestrator (sibling skill `setup-providers`):
 
 ```bash
-bash ../setup-providers/scripts/state.sh write '.providers.supabase' '{"status":"ready","project_ref":"<ref>","url":"https://<ref>.supabase.co","last_smoke_at":"<iso8601>"}'
+bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/state.sh" write '.providers.supabase' '{"status":"ready","project_ref":"<ref>","url":"https://<ref>.supabase.co","last_smoke_at":"<iso8601>"}'
 ```
 
 NEVER write the keys here. state.sh refuses; if it refuses, the call site has a bug.
@@ -106,7 +112,7 @@ NEVER write the keys here. state.sh refuses; if it refuses, the call site has a 
 ## Smoke
 
 After flow:
-- `bash ../setup-providers/scripts/smoke.sh check_env_var NEXT_PUBLIC_SUPABASE_URL` returns SET
+- `bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/smoke.sh" check_env_var NEXT_PUBLIC_SUPABASE_URL` returns SET
 - Sign-up form on `http://localhost:3000/sign-up` (run `pnpm dev`) creates a row in remote `auth.users` (visible at `https://<ref>.supabase.co/project/<ref>/auth/users`)
 - `supabase projects list` shows the project ref linked
 
