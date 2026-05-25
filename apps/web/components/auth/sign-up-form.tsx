@@ -118,8 +118,12 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
           // Route the confirmation link through /callback so it exchanges the
           // PKCE code for a session before landing on the app. Pointing straight
           // at returnUrl leaves the ?code= unexchanged, so the proxy bounces the
-          // user to /login and they never get signed in.
-          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/callback?next=${encodeURIComponent(returnUrl)}`,
+          // user to /login and they never get signed in. consent=1 tells /callback
+          // to record the accepted terms after confirmation, because with
+          // confirmation ON there is no session here to record it client-side.
+          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/callback?next=${encodeURIComponent(returnUrl)}${
+            CONSENT_CONFIG.enabled && termsAccepted ? "&consent=1" : ""
+          }`,
         },
       });
       if (error) {
