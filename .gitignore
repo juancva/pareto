@@ -98,6 +98,10 @@ docker-compose.override.yml
 # Supabase local dev
 supabase/.branches
 supabase/.temp
+
+# Baked GoTrue auth email templates (produced by build-auth-templates.sh).
+# Source .html.tmpl files ARE tracked. Baked .html files are NOT.
+supabase/templates/*.html
 .plan-lock
 
 trees/

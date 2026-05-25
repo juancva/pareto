@@ -271,6 +271,29 @@ otp_expiry = 3600
 # admin_email = "no-reply@mail.example.com"  # FORK: replace with your verified Resend domain (e.g. no-reply@mail.yourdomain.com). Must match a domain you have verified DNS for in Resend, or sends will silently fail.
 # sender_name = "Pareto"
 
+# protect-prebuilt-code: authorized — branded auth email templates, email-activation v5
+# Baked .html outputs are produced by build-auth-templates.sh (gitignored).
+# Source .html.tmpl files are tracked in git under supabase/templates/.
+# Local dev: Mailpit (http://127.0.0.1:54324) captures all emails — no SMTP config needed.
+# Staging/prod SMTP: configured against the linked project via the Resend<->Supabase
+# native integration or Management API at install. NOT configured here (ADR-0109).
+
+[auth.email.template.confirmation]
+subject = "Confirm your email"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Reset your password"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your new email"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.magic_link]
+subject = "Your sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"
