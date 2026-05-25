@@ -127,7 +127,7 @@ export function EmailChangeEmail({
 }
 
 EmailChangeEmail.PreviewProps = {
-  appName: "Pareto",
+  appName: "Acme",
   confirmUrl: "https://example.com/confirm?token=abc123",
   newEmail: "newemail@example.com",
   supportEmail: "support@example.com",
