@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { cn } from "@pareto/utils";
+import { cn, triggerWelcomeEmail } from "@pareto/utils";
 import { env } from "@/lib/env";
 import { createClient } from "@pareto/db";
 import { reportError } from "@/lib/observability";
@@ -150,6 +150,21 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       // consent is still recorded.
       handlePostSignUp();
       pendingConsentRef.current = false;
+
+      // Fire-and-forget: trigger welcome email via the Route Handler.
+      // Gated on session existence: confirm OFF (default) returns a session
+      // immediately; confirm ON (fork) returns session=null until the user
+      // clicks the confirmation link, so there is no token to authenticate with.
+      // The mobile dispatch will handle the confirm-ON flow separately.
+      if (data.session?.access_token) {
+        void triggerWelcomeEmail(data.session.access_token, window.location.origin).catch(
+          (e: unknown) =>
+            reportError(e instanceof Error ? e : new Error(String(e)), {
+              context: "welcome-email-trigger",
+            }),
+        );
+      }
+
       router.push(returnUrl);
     },
   });
