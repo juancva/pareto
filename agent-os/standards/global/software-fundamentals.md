@@ -55,6 +55,7 @@ Domain terminology drift is the silent killer of AI-navigable codebases. The age
 - Active deepening: `/improve-codebase-architecture` (deletion test + grilling + Design It Twice).
 - Deletion test before any refactor: imagine deleting the module. If complexity DISAPPEARS, the module is pass-through (delete or merge). If complexity REAPPEARS in N callers, the module has leverage (deepen).
 - "One adapter = hypothetical seam. Two adapters = real seam." Never introduce a port for a single adapter.
+- **Seam = decision reversibility.** A seam at a contested decision point (2 REAL options, e.g. two email-test transports) makes the choice reversible: swapping is changing one flag/adapter in one place, not a commitment spread across the code. This is the positive reason to place a seam, complementing the rule above. Sometimes it pairs with a stub behind the seam while the real adapter arrives, but only when the second adapter is real/near, never speculative. Detail: `architecture-vocabulary.md`.
 - Reviewers (architecture-reviewer especially) flag shallow modules as `should-fix` and recommend `/improve-codebase-architecture`.
 
 **Anti-pattern:** wrapper functions that add nothing. A function that just calls another function with no transformation, validation, or error handling is not a module; it is indirection without benefit.

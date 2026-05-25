@@ -55,6 +55,16 @@ y verificacion se concentran en un lugar en vez de esparcirse por todos los call
   de la interface = tests fragiles que se rompen en refactors.
 - **One adapter = seam hipotetico. Two adapters = seam real.** NO introducir un
   port/interface con un solo adapter: es over-engineering.
+- **Seam as a reversibility lever.** When two viable, real options exist and you cannot
+  choose cheaply now, place a seam at that point: the decision becomes a flag/config in ONE
+  place, not a commitment spread across the code. The seam turns a hard-to-change decision
+  into an easy-to-change one. This is the POSITIVE reason to introduce a seam (not only "to
+  scale"). It respects the rule above: two real adapters justify it; one hypothetical does not.
+- **Seam + stub (only when warranted).** Sometimes the seam pairs with a stub (placeholder)
+  behind it while the real adapter arrives. Valid ONLY if the second adapter is real/near; a
+  stub for an imagined future violates YAGNI. Example: a `getEmailLink()` that today reads from
+  Mailpit (a real adapter) and tomorrow can read from Resend (a real adapter) = a real seam;
+  tests plug into the interface and never know which adapter sits behind it.
 
 ## Relationships
 
