@@ -1,7 +1,7 @@
 ---
 ID: ADR-0109
-TITLE: Email-link E2E testing strategy (generateLink primary, Mailpit secondary)
-AI_CONTEXT: Load when testing email-dependent auth flows (signup confirmation, password recovery, magic links, OTP) in E2E tests, or when a test is blocked because it cannot obtain an email link/token. Defines how the template obtains email links in tests without a real inbox.
+TITLE: Email-link E2E testing strategy (Mailpit real-email primary, Resend staging smoke)
+AI_CONTEXT: Load when testing email-dependent auth flows (signup confirmation, password recovery, magic links, OTP) in E2E tests, or when a test is blocked because it cannot obtain an email link/token. Defines how the template tests the REAL email and the link inside it without forcing forkers into a paid dependency.
 DEPENDENCIES:
   - docs/decisions/0108-testsprite-discovery-layer.md
   - docs/architecture/technical-inventory/test-coverage-matrix.md
@@ -18,51 +18,61 @@ TECH: [supabase, nextjs, testsprite, playwright]
 The first TestSprite run (ADR-0108) blocked or failed on two flows for the same root reason: a test cannot complete an email-dependent flow without obtaining the link/token that normally arrives by email.
 
 - **update-password (TC004, blocked):** navigating to `/update-password` without a valid recovery session correctly shows "Link expired". The happy path needs a real recovery link.
-- **sign-up-success (TC007, failed):** in local Supabase, email confirmation is auto-confirmed, so signup logs straight into the dashboard and the "check your email" screen is bypassed. Testing the real confirmation screen needs confirmation enabled AND a way to obtain the confirmation link.
+- **sign-up-success (TC007, failed):** in local Supabase, email confirmation is auto-confirmed, so signup logs straight into the dashboard. The "check your email" screen is bypassed.
 
-Both reduce to: how does an automated test (local CI, or a cloud runner like TestSprite that cannot reach `localhost`) get the email link without a human reading an inbox? Seven approaches were researched (web research, 2026 best practices, Supabase community + Makerkit + Clerk patterns).
+Both reduce to: how does an automated test (local CI, or a cloud runner) get the email link without a human reading an inbox?
+
+**Hard constraint (set by the user):** test the REAL email flow. NO simulation, NO local auto-confirm bypass, NO link-generation shortcut that skips actually sending the email. The email MUST actually be sent and the test MUST read the real sent email and extract the real link from it. The test must prove the email was sent with a correct, working link.
+
+**Template constraint:** this is a forkable boilerplate. The chosen approach must NOT force forkers into a paid third-party dependency or extra signup just to run the test suite.
+
+Two rounds of web research (2026 best practices, Supabase community + Makerkit + Playwright guides) were done. The second round, under the no-simulation constraint, superseded the first.
 
 ## Decision
 
-**Primary mechanism: `auth.admin.generateLink` (Supabase Admin API).** A server-side test helper calls `generateLink({ type, email, ... })` with the `service_role` key and reads `data.properties.action_link` (a full URL ready to navigate). This generates the confirmation/recovery link WITHOUT sending an email. It is deterministic, needs no polling, no inbox, works offline, and works identically local and against a staging project.
+**Primary (local + CI): Mailpit (the SMTP catcher bundled in `supabase start`).** When the app calls `signUp()` / `resetPasswordForEmail()`, Supabase Auth (GoTrue) actually sends the email via SMTP to the bundled Mailpit container (ports: 54324 HTTP/API, 54325 SMTP). The test reads the REAL email via Mailpit's HTTP API (`GET /api/v1/messages?query=to:<email>&limit=1` then `GET /api/v1/message/{id}` for the HTML body) and extracts the REAL link GoTrue generated, then navigates to it. This tests the real email, the real template, the real SMTP path, and the real link format. Zero cost. Zero forker dependency (already in the stack). This is what Makerkit (a leading commercial Next.js+Supabase template) uses.
 
-**Secondary mechanism: Mailpit HTTP API** (`http://127.0.0.1:54324/api/v1/...`, shipped by the Supabase CLI; the `[inbucket]` config key is legacy naming). Use it to validate the EMAIL ITSELF (subject, template rendering, link present in body), not to complete the auth flow.
+**Optional staging smoke test: Resend API.** A forker who configured Resend SMTP on a staging Supabase project can run a separate, manual test that sends a real signup email through Resend, then reads it via `GET https://api.resend.com/emails/:id` (the `html` field, available since Oct 2025) to extract the link. This proves the real production provider path. It is NOT part of the default CI suite because it requires the forker's `RESEND_API_KEY`.
 
-**Cloud runner (TestSprite) path:** a guarded `POST /api/test/generate-link` Route Handler that returns only `{ action_link }`, gated behind `NODE_ENV !== 'production'` (404 in production builds). It uses the service_role key server-side so the cloud runner can obtain links without reaching `localhost:54324`.
+**Demoted: `auth.admin.generateLink`.** It generates the link WITHOUT sending an email, so it tests nothing about the email template, SMTP config, or provider integration. Under the no-simulation constraint it is ruled out as a primary path. Legitimate residual use: unit tests of post-confirmation redirect behavior where you need a valid link but do not care how it was delivered. NOT a substitute for the real-email test.
 
-**OTP/numeric-code flows:** a test-only DB trigger that pins a known code for `@test.*` emails (Clerk-style universal test code, Supabase equivalent). Gated to non-production migrations.
+**Rejected: disposable inbox services (Mailosaur, testmail.app, MailSlurp).** They test real delivery, but every one is paid and forces every forker to sign up + add an API key + manage billing just to run the template's tests. This violates the template constraint. Free tiers (~100/month) are too low for a CI loop.
 
-**Never:** drive a real webmail inbox (Gmail) with agent-browser. Fragile (CAPTCHA, 2FA, session expiry) and puts real credentials in CI. Explicitly rejected.
+**Rejected: other self-hosted catchers (MailHog, Inbucket, smtp4dev).** Mailpit already ships with the Supabase CLI; adding another SMTP catcher is complexity with no benefit. MailHog is abandoned (2022).
+
+**Rejected: real webmail via agent-browser (Gmail).** Flaky (CAPTCHA, 2FA), real credentials in CI.
 
 ## Alternatives Considered
 
-| # | Approach | Why not primary |
-|---|---|---|
-| 1 | Mailpit/Inbucket HTTP API | Great for email-content validation, but local-only and needs polling; secondary role. |
-| 2 | Disposable inbox (Mailosaur, testmail.app) | External dependency + API key + cost; reserve for staging when the runner cannot reach localhost. |
-| 3 | `auth.admin.generateLink` | CHOSEN primary: deterministic, no polling, local + staging. |
-| 4 | DB token extraction | Fragile against Supabase internal schema; reserved for OTP flows only. |
-| 5 | `enable_confirmations = false` | HIGH risk: hides real confirmation bugs. Local fast-iteration only, never the PR-gating suite. |
-| 6 | Resend API (read sent email) | Couples test reliability to a paid provider + delivery timing; reserve for content QA on staging. |
-| 7 | Real webmail via agent-browser | Rejected outright: flaky, real credentials in CI. |
+| Approach | Tests real email? | Forker cost | Forker dependency | CI reliability | Verdict |
+|---|---|---|---|---|---|
+| Mailpit (bundled) | YES | Zero | Zero | High | CHOSEN (local + CI) |
+| Resend API (staging) | YES | Free tier 100/day | Resend account + key | Medium (latency) | Optional staging smoke |
+| Disposable inbox | YES | Paid | Signup + key + billing | High | Rejected (forker burden) |
+| MailHog/Inbucket/smtp4dev | YES | Zero | Manual Docker service | Medium | Rejected (Mailpit already there) |
+| generateLink / admin bypass | NO | Zero | Zero | High | Demoted (unit tests only) |
+| Local auto-confirm off | n/a | Zero | Zero | High | Rejected (no real test) |
+| Real webmail (agent-browser) | YES | Zero | Real creds in CI | Low | Rejected (flaky, unsafe) |
 
 ## Consequences
 
 **Positive:**
 
-- Resolves TC004 and TC007 with one primary mechanism (`generateLink`).
-- Canonical 2026 pattern (Supabase community repos, Makerkit, Clerk-equivalent for OTP).
-- Fork-friendly: the helper is self-contained, needs only `SUPABASE_SERVICE_ROLE_KEY` (already printed by `supabase start`).
+- Tests the real email end to end (send -> catch -> read -> extract link -> click) with zero cost and zero extra dependency for forkers. A fork clones and the email tests work out of the box on `supabase start`.
+- Canonical 2026 pattern (Supabase community, Makerkit). Resolves TC004 and TC007 with the real flow, not a bypass.
 
 **Negative / guards:**
 
-- `service_role` key MUST stay server-side. The `/api/test/generate-link` route MUST 404 in production. This is a security-critical guard: a leaked generate-link endpoint in prod is an account-takeover vector.
-- The test-only OTP trigger MUST be excluded from production migrations.
+- Mailpit had a reverse-DNS delay (~8s/email) on Docker Desktop macOS; fixed via `MP_SMTP_DISABLE_RDNS=true` (Supabase CLI issue #4451, fixed in recent CLI). Tests MUST poll for the message (with timeout), NOT use a fixed `sleep`.
+- Parallel-test safety: use a unique email per test (`test+${uuid}@example.com`) and filter messages by a pre-signup timestamp. Do NOT global-`DELETE /messages` (race condition).
+- CI: `supabase/setup-cli` + `supabase start` brings Mailpit along (adds ~4-5 min startup). No extra Docker service needed.
+- The Resend staging path requires the forker's `RESEND_API_KEY` as a CI secret and a staging project with Resend SMTP configured; document it as an SOP, not a default gate.
 
 **Implementation (follow-up, NOT yet done):**
 
-- `packages/tests/helpers/auth.ts` (`getPasswordResetLink`, `getSignupConfirmLink`, admin client).
-- `packages/tests/helpers/mailpit.ts` (`waitForEmailTo`, `extractLink`) for email-content validation.
-- `apps/web/app/api/test/generate-link/route.ts` (guarded, non-production only).
-- Re-run TestSprite TC004 + TC007 (or agent-browser equivalents) once the helper exists, then update the coverage-matrix status from `partial` to `tested`.
-- Full research report with code samples + sources: `docs/research/2026-05-25-email-link-e2e-testing.md`.
+- `packages/tests/helpers/mailpit.ts`: `waitForEmailTo(email, timeout)` (polls `http://localhost:54324/api/v1`), `extractLink(html)`. This is the PRIMARY helper.
+- E2E tests (Playwright or agent-browser) for signup-confirmation and password-recovery that: trigger the flow, poll Mailpit for the real email, extract the real link, navigate to it, assert the result.
+- Optional `packages/tests/helpers/resend.ts` for the staging smoke test (gated on `RESEND_API_KEY`).
+- To exercise the confirmation screen locally, sign-up confirmation must be ENABLED in the test config (not auto-confirmed). Per the user constraint, the test suite tests the real confirmation flow, not the auto-confirm shortcut.
+- After implementing, re-run TC004 + TC007 (or agent-browser equivalents) and update the coverage-matrix status from `partial` to `tested`.
+- Full research (both rounds, code samples, sources): `docs/research/2026-05-25-email-link-e2e-testing.md`.

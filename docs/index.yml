@@ -501,7 +501,7 @@ files:
     status: active
     tech: [testsprite, nextjs, supabase]
   - path: decisions/0109-email-link-e2e-testing-strategy.md
-    context: "Load when testing email-dependent auth flows (signup confirmation, password recovery, magic link, OTP) or when a test is blocked because it cannot obtain an email link. ADR-0109: auth.admin.generateLink primary, Mailpit HTTP API secondary, guarded /api/test/generate-link route for cloud runners, never real webmail."
+    context: "Load when testing email-dependent auth flows (signup confirmation, password recovery, magic link, OTP) or when a test is blocked because it cannot obtain an email link. ADR-0109: Mailpit (bundled in supabase start) primary for the REAL email in local+CI, Resend API optional staging smoke, generateLink demoted to unit-tests-only, disposable inboxes rejected (forker cost), never real webmail. No-simulation constraint."
     priority: high
     status: active
     tech: [supabase, nextjs, testsprite, playwright]

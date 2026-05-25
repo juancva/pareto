@@ -151,7 +151,7 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Status: partial
 - Last Run: 2026-05-25
 - Runners: TestSprite TC007 (failed in local env, see note)
-- Notes: ENVIRONMENT-DEPENDENT. In local Supabase, email confirmation is auto-confirmed (`enable_confirmations` off), so sign-up logs the user straight into /portal/dashboard and the "check your email" screen is bypassed. The test expected the confirmation screen, so it failed. NOT a code bug: behavior differs local vs production (where confirmation is enabled). Proper validation needs a prod-like config with confirmations on, plus a way to obtain the email link (see ADR-0109: use `auth.admin.generateLink`).
+- Notes: ENVIRONMENT-DEPENDENT. In local Supabase, email confirmation is auto-confirmed (`enable_confirmations` off), so sign-up logs the user straight into /portal/dashboard and the "check your email" screen is bypassed. The test expected the confirmation screen, so it failed. NOT a code bug: behavior differs local vs production (where confirmation is enabled). Proper validation needs confirmations ENABLED (not auto-confirm) plus reading the real email. Per ADR-0109: test the real email via Mailpit (bundled in `supabase start`), extract the real confirmation link, navigate to it.
 
 ### Flow: forgot-password
 - Source: `apps/web/app/(auth)/forgot-password/page.tsx`
@@ -169,7 +169,7 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Status: partial
 - Last Run: 2026-05-25
 - Runners: TestSprite TC004 (blocked, see note)
-- Notes: BLOCKED on the happy path. The test navigated to /update-password without a valid recovery session, so the page correctly showed "Link expired" (the invalid-link guard works, which is itself good coverage). The happy path (valid recovery session -> set new password -> dashboard) cannot run until the test can OBTAIN a real recovery link. Same blocker as sign-up-success email confirmation. See ADR-0109 for the chosen mechanism (`auth.admin.generateLink` primary, Mailpit HTTP API secondary).
+- Notes: BLOCKED on the happy path. The test navigated to /update-password without a valid recovery session, so the page correctly showed "Link expired" (the invalid-link guard works, which is itself good coverage). The happy path (valid recovery session -> set new password -> dashboard) cannot run until the test can OBTAIN a real recovery link. Same blocker as sign-up-success email confirmation. See ADR-0109 for the chosen mechanism: send the real recovery email, read it via Mailpit (`http://localhost:54324/api/v1`), extract the real recovery link, navigate to it (no simulation).
 
 ### Flow: oauth-callback
 - Source: `apps/web/app/(auth)/callback/route.ts`

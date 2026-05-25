@@ -24,11 +24,18 @@ Date: 2026-05-25. Source: research agent run, web research (2026 best practices)
 
 ## Recommendation (see ADR-0109)
 
-- **Primary:** `auth.admin.generateLink` (Admin API) for confirmation + recovery links. Deterministic, no polling, no inbox, local + staging.
-- **Secondary:** Mailpit HTTP API for validating the email itself (subject, template, link present).
-- **Cloud runner (TestSprite):** guarded `/api/test/generate-link` Route Handler (404 in production).
-- **OTP flows:** test-only DB trigger pinning a known code for `@test.*` emails.
-- **Never:** real webmail.
+NOTE: this recommendation was REFINED under a no-simulation constraint set by the user
+(test the REAL email that is actually sent, do not bypass the send). The refinement
+SUPERSEDES the original "generateLink primary" framing. Final decision:
+
+- **Primary (local + CI): Mailpit** (bundled in `supabase start`, ports 54324 HTTP / 54325 SMTP). GoTrue actually sends the email; the test reads the REAL email via the HTTP API and extracts the REAL link. Zero cost, zero forker dependency. This is the real-email test.
+- **Optional (staging): Resend API** (`GET /emails/:id`, `html` field) to prove the real production provider path. Needs the forker's `RESEND_API_KEY`; not in default CI.
+- **Demoted: `auth.admin.generateLink`** — generates the link without sending the email, so it does NOT test the email/template/SMTP. Keep only for unit tests of post-confirmation redirect, never as the real-email test.
+- **Rejected: disposable inbox services** (Mailosaur, testmail.app, MailSlurp) — paid + forces every forker into a signup/API-key dependency.
+- **Rejected: MailHog/Inbucket/smtp4dev** — Mailpit already ships with the CLI.
+- **Never:** real webmail (Gmail) via agent-browser.
+
+Mailpit gotcha: reverse-DNS delay (~8s) on Docker Desktop macOS (Supabase CLI #4451, fixed via `MP_SMTP_DISABLE_RDNS=true` in recent CLI). Always poll for the message with a timeout, never a fixed `sleep`. Parallel safety: unique email per test + pre-signup timestamp filter; do not global-DELETE.
 
 ## Concrete mechanisms
 
