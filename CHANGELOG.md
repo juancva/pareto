@@ -9,6 +9,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Fixed: Email confirmation + recovery auth flows (2026-05-25)
+
+Three auth bugs that affected every fork with email confirmation enabled (`enable_confirmations = true`). Surfaced by the ADR-0109 Mailpit E2E tests. Reference: ADR-0110.
+
+- **Signup confirmation link now logs the user in.** The confirmation email previously pointed straight at the dashboard; Supabase's PKCE code was never exchanged, so users confirmed and landed back on the login page. Fix: `emailRedirectTo` now routes through `/callback?next=`, which exchanges the code and redirects to the destination. Post-submit goes to `/sign-up-success` while confirmation is pending.
+- **Password recovery no longer shows "Link expired".** The recovery form was locked for all PKCE-based recovery links because the `?code=` is stripped before client-side JS runs. Fix: the update-password page reads `searchParams.code` server-side and passes a `cameViaRecovery` prop to the form; the form unlocks on that signal, on `PASSWORD_RECOVERY` events, or on the legacy hash-link flow. This also closes a hole where any logged-in session could previously reach the password-change form.
+- **Consent now recorded for confirmed-email signups.** With confirmation ON, the sign-up form has no session to record consent (the user hasn't clicked yet). Fix: the sign-up form tags its confirmation link with `consent=1`; the `/callback` handler records terms + privacy consent via `record_consent` RPC on the newly created session.
+- **Sign-up-success page now tells the user to check their email.** With confirmation ON this is the only page reached after signup, but it read "You're in, you can access your account" (misleading: the user must confirm first). Surfaced by a TestSprite re-run (TC007 went from failing to passing). Fix: copy now reads "Check your email" and explains the confirmation link.
+
+### Added: Email-link auth E2E tests + rate-limit raise (2026-05-25)
+
+- agent-browser E2E tests for signup-confirmation and password-recovery using Mailpit (per ADR-0109): `apps/web/tests/e2e/auth/signup-confirmation.spec.ts` and `password-recovery.spec.ts`. Full suite green.
+- `email_sent` rate limit raised from 2/h to 30/h in `supabase/config.toml`. The 2/h default locked out legitimate users on the third email and blocked E2E test runs. See `agent-os/standards/global/rate-limits.md` + ADR-0109.
+
 ### Added: TestSprite E2E test discovery integration (2026-05-25)
 
 - TestSprite wired as the autonomous E2E test discovery layer (ADR-0108): generates + first-runs tests against the local dev server; Playwright/agent-browser handle long-term execution.
