@@ -84,6 +84,10 @@ Use these when scoping a **fork** or **MVP**. They name **capability areas**, no
 | **DX / tooling**     | P1   | 11 (tests), 12 (scripts, types)                                            | `package.json`, `vitest.config.ts`                                                                                                                                                                         |
 | **DX / tooling**     | P2   | 15 (AI ecosystem), 25 (monitoring standards without shipped `/api/health`) | Local machine setup                                                                                                                                                                                        |
 
+### Testing & Quality Assurance
+
+See [`test-coverage-matrix.md`](../architecture/technical-inventory/test-coverage-matrix.md) for the SSoT of unit tests + E2E user flows (28 flows seeded; TestSprite discovery layer + agent-browser execution).
+
 ---
 
 ## 1. Authentication & Account Management `[Shipped]`
