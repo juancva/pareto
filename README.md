@@ -60,6 +60,14 @@ Full setup, env vars, monorepo layout, deploy steps, and tech stack details: [**
 | Cross-platform             | Separate repos      | Not included     | Monorepo + auth parity (web + mobile)               |
 | Time to first feature      | Weeks               | Days             | Hours                                               |
 
+## Testing
+
+Pareto ships with **555+ unit tests** (Vitest + React Testing Library) covering auth, RPCs, logging, storage, and utilities across P0/P1/P2 tiers. Test coverage details live in the coverage matrix SSoT: [`docs/architecture/technical-inventory/test-coverage-matrix.md`](docs/architecture/technical-inventory/test-coverage-matrix.md).
+
+For autonomous E2E test generation, Pareto integrates with **TestSprite** (an autonomous testing service that explores your running app and generates tests). TestSprite acts as a discovery layer: it generates tests and runs them once to validate they work; Playwright or agent-browser handles long-term execution. See [ADR-0108](docs/decisions/0108-testsprite-discovery-layer.md) for the rationale and [`docs/operations-sop/testing-testsprite-setup.md`](docs/operations-sop/testing-testsprite-setup.md) for the fork setup guide (under 10 minutes to operational).
+
+Email-link flows (signup confirmation, password reset) use Mailpit, bundled with `supabase start` at port 54324. No external mail service required locally. See [ADR-0109](docs/decisions/0109-email-link-e2e-testing-strategy.md).
+
 ## License
 
 MIT. See [FORK-GUIDE.md](FORK-GUIDE.md) for the full setup checklist, monorepo structure, deploy guide, and the AI ecosystem in detail.
