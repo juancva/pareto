@@ -40,7 +40,7 @@ curl_endpoint() {
   local url="$1"
   local expected="$2"
   local actual
-  actual="$(curl --max-time 30 -s -o /dev/null -w "%{http_code}" "$url" || echo "000")"
+  actual="$(curl --max-time 30 --retry 2 --retry-delay 1 --retry-connrefused -s -o /dev/null -w "%{http_code}" "$url" || echo "000")"
   if [ "$actual" = "$expected" ]; then
     echo "PASS (HTTP ${actual})"
     return 0
