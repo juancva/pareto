@@ -78,32 +78,22 @@ The full command handles everything: copy, cleanup, migration squash, git init, 
 | Phase | What                                               | Session |
 | ----- | -------------------------------------------------- | ------- |
 | B     | Project identity (CLAUDE.md placeholders)           | 1       |
-| C     | Email provider (Resend SMTP for auth emails)       | 1       |
+| C+E   | Provider wiring (Supabase remote + Vercel + Resend) via `/setup-providers` | 1 |
 | D     | Domain schema (your project's tables + RLS + seed) | 1-2     |
-| E     | Hosting (Supabase remote + Vercel + domain + DNS)  | 1       |
 
-#### Phase C: Email provider setup
+#### Phase C+E: Provider wiring
 
-Pareto ships with Resend SMTP pre-configured in `supabase/config.toml`. Auth emails (signup confirmation, password reset, magic link) go through this SMTP by default.
+Run `/setup-providers` from Claude Code. The skill orchestrates Supabase remote, Vercel, and Resend in one pass: idempotency scan, sequential dispatch, resumable state at `.pareto/setup-state.json`. Auth emails (signup confirmation, password reset, magic link) ride on the Resend SMTP block in `supabase/config.toml` once Resend is wired.
 
-**If keeping Resend (recommended):**
+Flags worth knowing:
 
-1. Run `/resend-setup` — asks for your domain and Resend API key, adds `mail.<domain>` via the Resend API, configures DNS records automatically (Vercel CLI) or shows a table for manual entry, and verifies the domain.
-2. Add to `.env.local`:
-   ```
-   RESEND_API_KEY=re_xxxxxxxxxxxx
-   ```
-3. Update `supabase/config.toml` `[auth.email.smtp]`: set `admin_email` and `sender_name` for your project.
-4. Update `CLAUDE.md` and `agent-os/product/tech-stack.md` to reflect your domain.
+- `--dry-run` lists what would change without writing.
+- `--resume` skips providers already at `status: ready`.
+- `--only=supabase|vercel|resend` re-runs a single provider after key rotation.
 
-**If switching providers (Postmark, SendGrid, etc.):**
+If you prefer a different email provider (Postmark, SendGrid, etc.), skip Resend in the orchestrator and edit `[auth.email.smtp]` in `supabase/config.toml` manually with the new SMTP credentials.
 
-1. Replace `[auth.email.smtp]` in `supabase/config.toml` with your provider's SMTP credentials.
-2. Add the provider's API key or SMTP password to `.env.local`.
-3. Update `CLAUDE.md` `## PM Tool` and `tech-stack.md` to name your provider.
-4. In Supabase Dashboard (prod): Settings > Authentication > SMTP Settings — configure same values.
-
-Full SOP: `docs/operations-sop/email-resend-setup.md`.
+Full reference: `docs/integrations/setup-providers.md`. v1 scope decision: `docs/decisions/0107-setup-providers-v1-scope.md`.
 
 #### Phase D+: Webhook Dev Tools
 
