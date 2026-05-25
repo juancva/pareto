@@ -1046,7 +1046,7 @@ files:
     status: stub
     tech: [supabase, nextjs]
   - path: features/email/README.md
-    context: "Load when building email templates or transactional email flows. Three-track architecture: Track A (Route Handler + Resend SDK for transactional), Track B (Supabase Auth SMTP for auth emails), Track C (Resend webhook for delivery tracking, optional). ADR-0110 locks the DRY strategy."
+    context: "Load when building email templates or transactional email flows. Three-track architecture: Track A (Route Handler + Resend SDK for transactional), Track B (Supabase Auth SMTP for auth emails), Track C (Resend webhook for delivery tracking, optional). ADR-0111 locks the DRY strategy."
     priority: medium
     status: active
     tech: [resend, nextjs, supabase]
