@@ -2,6 +2,16 @@
 
 Working code > perfect code. Improve incrementally, never rewrite everything at once.
 
+## Entering unfamiliar code (step zero, before you refactor)
+
+When taking over or extending code you do not yet understand (inherited project, unfamiliar module, fork you just cloned), the default failure is cleanup-first: renaming and reformatting before knowing what is load-bearing. Instead:
+
+1. **Map before touch.** Trace ONE feature end to end (UI → RPC/Edge Function → DB → background jobs) before changing anything. Do not rename or reformat while mapping.
+2. **High-risk scan by consequence** (not by ugliness): tables without RLS or with policies missing `WITH CHECK` or NULL leaks (`supabase/rls-pragmatic`), money/status writes with multiple writers, webhook handlers without signature verification, RPCs callable by `anon`, jobs without idempotency (`database/idempotency-and-dedup`). Order: exposure > money > irreversible > duplicates > silent failures > cost.
+3. **Smallest safe intervention.** Stabilise the confirmed risk; propose larger refactors separately with their own justification (the priority matrix below). Comment WHY a guard exists, not WHAT the code does.
+
+Then proceed with the priority matrix.
+
 ## Priority matrix
 
 | Priority | Fix first | Why |
