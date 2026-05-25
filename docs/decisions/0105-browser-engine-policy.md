@@ -3,6 +3,7 @@ ID: ADR-0105
 TITLE: Browser Engine Policy (agent-browser default, claude --chrome fallback)
 AI_CONTEXT: Load when a skill, agent, or task needs to drive a real browser (form fill, OAuth, signup, DNS dashboard, scrape post-auth UI). Prescribes the default engine and the 4 fallback signals.
 DEPENDENCIES: []
+TECH: [domain]
 ---
 
 # 0105. Browser Engine Policy (agent-browser default, claude --chrome fallback)
@@ -21,9 +22,9 @@ The choice must be auditable at review time. ADR-0021 already documented the too
 
 ## Considered Options
 
-- **Option A (chosen) -- `agent-browser` default, `claude --chrome` fallback on 4 signals.** Headless is the assumed engine. Fallback ONLY when (a) captcha present, (b) 2FA visible code required, (c) extracting from UI that already depends on a logged-in human session, (d) provider explicitly blocks headless. Reviewers enforce: a skill that uses `claude --chrome` without one of the 4 signals is a rule violation.
-- **Option B -- `claude --chrome` default.** Rejected: turns the template's setup flow into a 4-stop click-fest. Loses the "autonomous after fork" property that justifies the skill.
-- **Option C -- Per-skill discretion (no policy).** Rejected: silent drift. Different skills make different choices for the same provider; reviewers cannot tell intent from a code diff.
+- **Option A (chosen):** `agent-browser` default, `claude --chrome` fallback on 4 signals. Headless is the assumed engine. Fallback ONLY when (a) captcha present, (b) 2FA visible code required, (c) extracting from UI that already depends on a logged-in human session, (d) provider explicitly blocks headless. Reviewers enforce: a skill that uses `claude --chrome` without one of the 4 signals is a rule violation.
+- **Option B:** `claude --chrome` default. Rejected: turns the template's setup flow into a 4-stop click-fest. Loses the "autonomous after fork" property that justifies the skill.
+- **Option C:** Per-skill discretion (no policy). Rejected: silent drift. Different skills make different choices for the same provider; reviewers cannot tell intent from a code diff.
 
 ## Decision Outcome
 

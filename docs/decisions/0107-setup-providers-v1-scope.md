@@ -2,7 +2,9 @@
 ID: ADR-0107
 TITLE: /setup-providers v1 scope (Supabase remote + Vercel + Resend)
 AI_CONTEXT: Load when extending /setup-providers, adding a new provider, or asked why Stripe / PostHog / Expo / GitHub are not part of post-fork setup automation.
-DEPENDENCIES: [docs/decisions/0105-browser-engine-policy.md]
+DEPENDENCIES:
+  - docs/decisions/0105-browser-engine-policy.md
+TECH: [supabase, vercel, resend]
 ---
 
 # 0107. /setup-providers v1 scope (Supabase remote + Vercel + Resend)

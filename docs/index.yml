@@ -480,11 +480,21 @@ files:
     priority: medium
     status: active
     tech: [domain]
+  - path: decisions/0105-browser-engine-policy.md
+    context: "Load when a skill or agent drives a real browser (form fill, OAuth, signup, DNS dashboard, scrape post-auth UI). ADR-0105: agent-browser headless is default; claude --chrome fallback only on 4 signals (captcha, OTP, post-auth UI, provider blocks headless)."
+    priority: high
+    status: active
+    tech: [domain]
   - path: decisions/0106-client-safe-route-allowlists.md
     context: "Load when adding route constants (PUBLIC_AUTH_ROUTES, PUBLIC_ROUTES, PUBLIC_FILES), importing route helpers in Client Components, or touching lib/supabase/proxy.ts. ADR-0106: route allowlists live in lib/auth/routes.ts (client-safe); proxy.ts re-exports for back-compat. Prevents server-only transitive import errors in production builds."
     priority: high
     status: active
     tech: [nextjs]
+  - path: decisions/0107-setup-providers-v1-scope.md
+    context: "Load when extending /setup-providers, adding a new provider, or asked why Stripe / PostHog / Expo / GitHub are not part of post-fork setup automation. ADR-0107: v1 = Supabase remote + Vercel + Resend only."
+    priority: high
+    status: active
+    tech: [supabase, vercel, resend]
   # ── Feature Registry ────────────────────────────────────────────────────────
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
