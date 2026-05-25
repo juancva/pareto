@@ -1,6 +1,6 @@
 # Pareto
 
-> **The AI-native full-stack template.** Next.js + Supabase + Expo, a curated coding ecosystem (199 standards, 95+ ADRs, Claude Code rules + skills), and production-grade defaults. Batteries included, AI-fluent from day one.
+> **The AI-native full-stack template.** Next.js + Supabase + Expo, a curated coding ecosystem (199 standards, 99+ ADRs, Claude Code rules + skills), and production-grade defaults. Batteries included, AI-fluent from day one.
 
 <!-- TODO(fork): replace this placeholder with a screenshot of your app's landing page or admin portal. -->
 <!-- Suggested: 1280x720 PNG captured via `/visual-qa` or `/web-qa`. Renders inline in GitHub repo header. -->
