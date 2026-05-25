@@ -5,18 +5,10 @@
 //   - Serves both web (cookie session) and mobile (Bearer token) via the same
 //     HTTP endpoint. Mobile calls supabase.functions.invoke() only for Deno EFs;
 //     for JSX email rendering the Node Route Handler is the right layer.
-//   - Not a webhook: not using Edge Function.
-//   Standard: agent-os/standards/global/backend-layer-selection.md (AI streaming
-//   + JSX rendering columns → Route Handler).
+//   Standard: agent-os/standards/global/backend-layer-selection.md (JSX rendering → Route Handler).
 //
-// Idempotency design (append-only email_logs constraint):
-//   email_logs is APPEND-ONLY (trigger blocks UPDATE/DELETE).
-//   1. Pre-check: has_welcome_email(user_id) via service-role RPC.
-//   2. Send email via sendEmail seam.
-//   3. Post-send insert: log_email(..., 'sent', ..., user_id) via service-role RPC.
-//      If the insert raises 23505 (partial unique index email_logs_welcome_per_user),
-//      treat as already-sent and return { ok: true, skipped: true }.
-//   4. On send failure: logError only. Do NOT insert a 'failed' row (would block retries).
+// Idempotency: email_logs is APPEND-ONLY (trigger blocks UPDATE/DELETE).
+//   On send failure: do NOT insert a 'failed' row — it would block retries.
 
 export const runtime = "nodejs";
 
@@ -146,8 +138,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   //    role gate (assert_internal_role). This is the common-path guard; the
   //    partial unique index handles the rare concurrent race post-send.
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: alreadySent, error: preCheckError } = await (serviceClient.rpc as any)(
+    const { data: alreadySent, error: preCheckError } = await serviceClient.rpc(
       "has_welcome_email",
       { p_user_id: user.id },
     );
@@ -214,20 +205,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const providerId = result.data?.id ?? "unknown";
 
   // 6. Post-send insert (best-effort; email already sent).
-  // Note: p_user_id was added by migration B0 but typegen has not run yet in this worktree.
-  // Cast to any until `pnpm supabase:gen:types` is re-run post-migration merge.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const logEmailArgs: any = {
-    p_to_email: user.email!,
-    p_subject: subject,
-    p_template: "welcome",
-    p_provider_id: providerId,
-    p_status: "sent",
-    p_metadata: {},
-    p_user_id: user.id,
-  };
   try {
-    const { error: logError_ } = await serviceClient.rpc("log_email", logEmailArgs);
+    const { error: logError_ } = await serviceClient.rpc("log_email", {
+      p_to_email: user.email!,
+      p_subject: subject,
+      p_template: "welcome",
+      p_provider_id: providerId,
+      p_status: "sent",
+      p_metadata: {},
+      p_user_id: user.id,
+    });
 
     if (logError_) {
       // 23505 = unique_violation: welcome email already logged (concurrent race).

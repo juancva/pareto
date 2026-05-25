@@ -36,7 +36,11 @@ export async function sendEmail({
   tags,
 }: SendEmailParams): Promise<SendEmailResult> {
   const apiKey = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("RESEND_FROM_EMAIL") ?? "App <noreply@example.com>";
+  const fromEnv = Deno.env.get("RESEND_FROM_EMAIL");
+  if (!fromEnv) {
+    throw new Error("RESEND_FROM_EMAIL is required. Set it via `supabase secrets set`.");
+  }
+  const from = fromEnv;
   const recipients = (Array.isArray(to) ? to : [to]).filter((r) => r && r.trim().length > 0);
 
   if (recipients.length === 0) {

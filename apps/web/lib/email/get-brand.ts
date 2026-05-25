@@ -19,7 +19,6 @@ export type Brand = {
   appName: string;
   supportEmail: string;
   dashboardUrl: string;
-  fromEmail: string;
 };
 
 /**
@@ -72,7 +71,5 @@ export const getBrand = cache(async (): Promise<Brand> => {
 
   const dashboardUrl = env.NEXT_PUBLIC_SITE_URL;
 
-  const fromEmail = env.RESEND_FROM_EMAIL ?? "";
-
-  return { appName, supportEmail, dashboardUrl, fromEmail };
+  return { appName, supportEmail, dashboardUrl };
 });

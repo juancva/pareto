@@ -11,7 +11,6 @@ export type Brand = {
   appName: string;
   supportEmail: string;
   dashboardUrl: string;
-  fromEmail: string;
 };
 
 /**
@@ -65,7 +64,5 @@ export async function getBrand(): Promise<Brand> {
 
   const dashboardUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
 
-  const fromEmail = Deno.env.get("RESEND_FROM_EMAIL") ?? "";
-
-  return { appName, supportEmail, dashboardUrl, fromEmail };
+  return { appName, supportEmail, dashboardUrl };
 }
