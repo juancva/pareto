@@ -32,7 +32,11 @@ Two rounds of web research (2026 best practices, Supabase community + Makerkit +
 
 **Primary (local + CI): Mailpit (the SMTP catcher bundled in `supabase start`).** When the app calls `signUp()` / `resetPasswordForEmail()`, Supabase Auth (GoTrue) actually sends the email via SMTP to the bundled Mailpit container (ports: 54324 HTTP/API, 54325 SMTP). The test reads the REAL email via Mailpit's HTTP API (`GET /api/v1/messages?query=to:<email>&limit=1` then `GET /api/v1/message/{id}` for the HTML body) and extracts the REAL link GoTrue generated, then navigates to it. This tests the real email, the real template, the real SMTP path, and the real link format. Zero cost. Zero forker dependency (already in the stack). This is what Makerkit (a leading commercial Next.js+Supabase template) uses.
 
-**Optional staging smoke test: Resend API.** A forker who configured Resend SMTP on a staging Supabase project can run a separate, manual test that sends a real signup email through Resend, then reads it via `GET https://api.resend.com/emails/:id` (the `html` field, available since Oct 2025) to extract the link. This proves the real production provider path. It is NOT part of the default CI suite because it requires the forker's `RESEND_API_KEY`.
+**Resend (two complementary uses, NOT the default CI path):**
+- **Manual visual QA:** the Resend dashboard shows every sent email with an HTML preview. This is the human "does the email look right?" check. No code needed.
+- **Optional staging smoke test:** a forker who configured Resend SMTP on a staging Supabase project can run a separate test that sends a real signup email through Resend, then reads it via `GET https://api.resend.com/emails/:id` (the `html` field, available since Oct 2025) to extract the link. Proves the real production provider path (delivery, DNS, SPF/DKIM) that Mailpit cannot. NOT in the default CI suite because it requires the forker's `RESEND_API_KEY`, burns Resend quota, and sending to fake test addresses harms sender reputation.
+
+Note: Resend CAN be used from local too (app emails via the SDK, or auth emails by pointing local Supabase SMTP at Resend via `config.toml`). Nothing technical blocks it. It is not the default test path for the cost/reputation/dependency reasons above, not because it is impossible.
 
 **Demoted: `auth.admin.generateLink`.** It generates the link WITHOUT sending an email, so it tests nothing about the email template, SMTP config, or provider integration. Under the no-simulation constraint it is ruled out as a primary path. Legitimate residual use: unit tests of post-confirmation redirect behavior where you need a valid link but do not care how it was delivered. NOT a substitute for the real-email test.
 
@@ -53,6 +57,10 @@ Two rounds of web research (2026 best practices, Supabase community + Makerkit +
 | generateLink / admin bypass | NO | Zero | Zero | High | Demoted (unit tests only) |
 | Local auto-confirm off | n/a | Zero | Zero | High | Rejected (no real test) |
 | Real webmail (agent-browser) | YES | Zero | Real creds in CI | Low | Rejected (flaky, unsafe) |
+
+## Scope and assumption (deferred decision)
+
+This decision assumes the CURRENT default: local Supabase (`supabase start`) is the dev/CI target, so Mailpit is present at zero cost. A SEPARATE, deferred decision (future iteration) will evaluate whether the template should drop local Supabase + Docker in favor of online dev + prod projects only (easier onboarding for no-coder forkers, but 2-project free-tier limit + CI complications). If that decision lands as "online-only, no local", this ADR's primary path is revisited: with no local stack there is no Mailpit, so email tests would shift to the Resend API path (accepting its quota/reputation/dependency costs). Until then, Mailpit-primary stands.
 
 ## Consequences
 
