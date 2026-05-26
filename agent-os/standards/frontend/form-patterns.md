@@ -344,6 +344,33 @@ Key patterns:
 
 Available form controls: Input, Textarea, Select, Combobox, NativeSelect, Checkbox, RadioGroup, Switch, InputOTP, Slider.
 
+## Required field indicators (MANDATORY)
+
+Every required field MUST show a visible required indicator so the user knows it is mandatory BEFORE submitting (not only after a validation error). Convention: mark REQUIRED fields with an asterisk; leave optional fields unmarked.
+
+Why: a hidden required rule (the field is required in the Zod schema but nothing in the UI says so) surfaces only as a post-submit error like "Last name must be at least 2 characters". The user cannot see it is required until they fail. This is a WCAG expectation (indicate required fields) and a basic usability rule.
+
+Pattern:
+
+```tsx
+// Label renders a visible "*" AND sets aria-required on the control.
+// The "*" is decorative for screen readers (aria-hidden); aria-required is what
+// assistive tech announces, so screen-reader users are not told "asterisk".
+<FieldLabel htmlFor={field.name}>
+  Last name
+  <span aria-hidden="true" className="text-muted-foreground"> *</span>
+</FieldLabel>
+<Input {...field} id={field.name} aria-required="true" aria-invalid={fieldState.invalid} />
+```
+
+Rules:
+
+- Derive "required" from the schema, not by hand: a field is required iff its Zod schema is NOT `.optional()`. Keep the indicator and the schema in sync (schema is SSoT, per the section above). A field marked `*` in the UI but `.optional()` in the schema (or vice versa) is a bug.
+- The asterisk is `aria-hidden`; the control carries `aria-required="true"`. Never rely on the visual `*` alone for accessibility.
+- Color: use a semantic token (`text-muted-foreground` or `text-destructive`), never a hardcoded color.
+- Optional fields get NO marker. Do not also append "(optional)" (this project marks required, not optional).
+- Prefer extending the shared `FieldLabel` / `Label` with a `required?: boolean` prop that renders the asterisk + can be wired to set `aria-required`, so every form gets it consistently instead of per-field markup.
+
 ## Dynamic array fields
 
 ```tsx
