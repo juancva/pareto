@@ -176,7 +176,7 @@ export function UpdatePasswordForm({
           <Form {...form}>
             <form onSubmit={submit}>
               <div className="flex flex-col gap-6">
-                <PasswordFieldGroup control={form.control} name="password" autoFocus />
+                <PasswordFieldGroup control={form.control} name="password" required autoFocus />
                 <FormField
                   control={form.control}
                   name="confirmPassword"
@@ -184,7 +184,11 @@ export function UpdatePasswordForm({
                     <FormItem>
                       <FormLabel>Confirm new password</FormLabel>
                       <FormControl>
-                        <PasswordInput autoComplete="new-password" {...field} />
+                        <PasswordInput
+                          autoComplete="new-password"
+                          aria-required="true"
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

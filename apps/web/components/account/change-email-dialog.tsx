@@ -169,7 +169,12 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
                   <FormItem>
                     <FormLabel>Current password</FormLabel>
                     <FormControl>
-                      <PasswordInput autoComplete="current-password" autoFocus {...field} />
+                      <PasswordInput
+                        autoComplete="current-password"
+                        autoFocus
+                        aria-required="true"
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -183,7 +188,7 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
                   <FormItem>
                     <FormLabel>New email address</FormLabel>
                     <FormControl>
-                      <Input type="email" autoComplete="email" {...field} />
+                      <Input type="email" autoComplete="email" aria-required="true" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

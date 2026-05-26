@@ -138,14 +138,24 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
                 <FormItem>
                   <FormLabel>Current password</FormLabel>
                   <FormControl>
-                    <PasswordInput autoComplete="current-password" autoFocus {...field} />
+                    <PasswordInput
+                      autoComplete="current-password"
+                      autoFocus
+                      aria-required="true"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            <PasswordFieldGroup control={form.control} name="password" label="New password" />
+            <PasswordFieldGroup
+              control={form.control}
+              name="password"
+              label="New password"
+              required
+            />
 
             <FormField
               control={form.control}
@@ -154,7 +164,7 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
                 <FormItem>
                   <FormLabel>Confirm new password</FormLabel>
                   <FormControl>
-                    <PasswordInput autoComplete="new-password" {...field} />
+                    <PasswordInput autoComplete="new-password" aria-required="true" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

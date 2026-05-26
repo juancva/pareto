@@ -165,6 +165,7 @@ export function ProfileForm() {
           value={firstNameField.value}
           onChange={(e) => firstNameField.setValue(e.target.value)}
           autoComplete="given-name"
+          aria-required="true"
           aria-invalid={Boolean(fieldErrors.firstName)}
           aria-describedby="first-name-error"
         />
@@ -185,6 +186,7 @@ export function ProfileForm() {
           value={lastNameField.value}
           onChange={(e) => lastNameField.setValue(e.target.value)}
           autoComplete="family-name"
+          aria-required="true"
           aria-invalid={Boolean(fieldErrors.lastName)}
           aria-describedby="last-name-error"
         />

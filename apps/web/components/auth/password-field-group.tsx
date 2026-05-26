@@ -15,6 +15,7 @@ export function PasswordFieldGroup<T extends FieldValues>({
   label = "New password",
   autoComplete = "new-password",
   autoFocus,
+  required,
   onChange,
 }: {
   control: Control<T>;
@@ -22,6 +23,7 @@ export function PasswordFieldGroup<T extends FieldValues>({
   label?: string;
   autoComplete?: string;
   autoFocus?: boolean;
+  required?: boolean;
   onChange?: (
     e: React.ChangeEvent<HTMLInputElement>,
     field: ControllerRenderProps<T, Path<T>>,
@@ -44,6 +46,7 @@ export function PasswordFieldGroup<T extends FieldValues>({
               autoComplete={autoComplete}
               {...field}
               autoFocus={autoFocus}
+              aria-required={required ? "true" : undefined}
               onChange={onChange ? (e) => onChange(e, field) : field.onChange}
               onFocus={() => setIsPasswordFocused(true)}
               onBlur={() => {

@@ -132,7 +132,7 @@ export default function SignUpScreen() {
             </View>
 
             <View className="flex flex-col gap-4">
-              <FormField label="Email">
+              <FormField label="Email" required>
                 <FormInput
                   value={email}
                   onChangeText={setEmail}
@@ -148,7 +148,7 @@ export default function SignUpScreen() {
                 <FormError message={fieldErrors.email} />
               </FormField>
 
-              <FormField label="Password">
+              <FormField label="Password" required>
                 <FormInput
                   value={password}
                   onChangeText={setPassword}
@@ -163,7 +163,7 @@ export default function SignUpScreen() {
                 <FormError message={fieldErrors.password} />
               </FormField>
 
-              <FormField label="Confirm password">
+              <FormField label="Confirm password" required>
                 <FormInput
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
