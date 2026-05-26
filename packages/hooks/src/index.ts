@@ -14,6 +14,9 @@ export * from "./query-keys/legal";
 export * from "./query-keys/notifications";
 export * from "./query-keys/profile";
 
+// DTO types + mappers (server-safe, no "use client")
+export * from "./legal-types";
+
 // Hooks
 export * from "./use-admin-audit-logs";
 export * from "./use-admin-users";

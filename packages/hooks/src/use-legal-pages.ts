@@ -7,29 +7,7 @@ import { toAppError } from "@pareto/db/errors";
 import { legalKeys } from "./query-keys/legal";
 import { CACHE_TIERS } from "./query-config";
 import { useRealtimeChannel } from "./use-realtime-channel";
-
-/** Raw shape from get_all_legal_pages RPC (snake_case). */
-interface LegalPageRaw {
-  slug: string;
-  title: string;
-  content_html: string;
-  is_published: boolean;
-  published_at: string | null;
-  updated_at: string;
-  updated_by: string | null;
-  updated_by_name?: string | null;
-}
-
-interface LegalPage {
-  slug: string;
-  title: string;
-  contentHtml: string;
-  isPublished: boolean;
-  publishedAt: string | null;
-  updatedAt: string;
-  updatedBy: string | null;
-  updatedByName?: string | null;
-}
+import { toLegalPage, type LegalPage, type LegalPageRaw } from "./legal-types";
 
 /**
  * Error thrown when the upsert_legal_page RPC raises ERRCODE 40001 with the
@@ -57,19 +35,6 @@ class LegalPageConflictError extends Error {
     this.name = "LegalPageConflictError";
     this.currentUpdatedAt = currentUpdatedAt;
   }
-}
-
-function toLegalPage(raw: LegalPageRaw): LegalPage {
-  return {
-    slug: raw.slug,
-    title: raw.title,
-    contentHtml: raw.content_html,
-    isPublished: raw.is_published,
-    publishedAt: raw.published_at,
-    updatedAt: raw.updated_at,
-    updatedBy: raw.updated_by,
-    updatedByName: raw.updated_by_name,
-  };
 }
 
 // The generated database.types.ts does not yet include the 5-arg
@@ -112,4 +77,3 @@ function useLegalPages(initialData?: LegalPage[]) {
 }
 
 export { useLegalPages, LegalPageConflictError };
-export type { LegalPage };
