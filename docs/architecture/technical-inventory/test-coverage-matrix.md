@@ -94,7 +94,7 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 | # | Flow | Category | Priority | Status | Last Run |
 |---|------|----------|----------|--------|----------|
 | 1 | login | Auth | P0 | tested | 2026-05-25 |
-| 2 | sign-up | Auth | P0 | tested | 2026-05-25 |
+| 2 | sign-up | Auth | P0 | tested | 2026-05-26 |
 | 3 | sign-up-success | Auth | P0 | tested | 2026-05-25 |
 | 4 | forgot-password | Auth | P0 | tested | 2026-05-25 |
 | 5 | update-password | Auth | P0 | tested | 2026-05-25 |
@@ -123,6 +123,7 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 | 28 | storage-upload | Cross-cutting | P1 | not-tested | - |
 | 29 | email-send-tracking | Cross-cutting | P1 | not-tested | - |
 | 30 | logging-observability-gates | Cross-cutting | P1 | not-tested | - |
+| 31 | email-change | Account | P0 | tested | 2026-05-26 |
 
 #### Per-flow detail
 
@@ -140,9 +141,9 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Category: Auth
 - Priority: P0
 - Status: tested
-- Last Run: 2026-05-25
-- Runners: TestSprite TC003 (pass)
-- Notes: Registration form submits and creates an account.
+- Last Run: 2026-05-26
+- Runners: agent-browser E2E `apps/web/tests/e2e/auth/signup-direct-entry.spec.ts` (pass); TestSprite TC003 (pass)
+- Notes: Covers the CURRENT zero-friction default (`enable_confirmations = false`): sign-up form submits, GoTrue returns a session immediately, the user lands on `/portal/dashboard`, and the welcome email fires (asserted via the `has_welcome_email` RPC, the robust signal; the welcome is NOT in Mailpit locally because `lib/email` uses the dev-fallback console when `RESEND_API_KEY` is unset). Gate `E2E=1`. The confirmation-ON path lives in `signup-confirmation.spec.ts` (gated `E2E_CONFIRMATIONS=1`).
 
 ### Flow: sign-up-success
 - Source: `apps/web/app/(auth)/sign-up-success/page.tsx`
@@ -170,6 +171,15 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Last Run: 2026-05-25
 - Runners: agent-browser E2E `apps/web/tests/e2e/auth/password-recovery.spec.ts` (pass); originally TestSprite TC004 (blocked)
 - Notes: Full real-email recovery happy path covered per ADR-0109. The E2E test triggers forgot-password, reads the REAL recovery email from Mailpit (`:54324`), follows the REAL link to /update-password, sets a new password, and asserts the success state. FOUND + FIXED a real bug: the recovery link's PKCE `?code=` was exchanged client-side but fired SIGNED_IN (not PASSWORD_RECOVERY), and the form only recognized PASSWORD_RECOVERY / hash links, so it showed "Link expired" and real users could never reset. Fix: `update-password-form.tsx` now treats any active session arriving via the reset link as a valid recovery context. Invalid-link guard ("Link expired") still covered.
+
+### Flow: email-change
+- Source: `apps/web/components/account/change-email-dialog.tsx` (account security tab)
+- Category: Account
+- Priority: P0
+- Status: tested
+- Last Run: 2026-05-26
+- Runners: agent-browser E2E `apps/web/tests/e2e/auth/email-change.spec.ts` (pass)
+- Notes: Covers the TC011 gap per ADR-0109 (the email-link happy path is the execution layer's job). Logs in, opens the account security tab (`?tab=security`), opens the ChangeEmailDialog via the `change-email-trigger` test id, requests an email change, reads the REAL "Confirm your new email" message from Mailpit (`:54324`), follows the link, and asserts the new address took effect (admin lookup). `double_confirm_changes = false` so a single confirmation link suffices. Gate `E2E=1`.
 
 ### Flow: oauth-callback
 - Source: `apps/web/app/(auth)/callback/route.ts`

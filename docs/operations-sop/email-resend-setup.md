@@ -174,6 +174,27 @@ After this, auth emails will route through Resend instead of Supabase's default 
 
 ---
 
+## Welcome email: production delivery gap (deferred follow-up)
+
+The welcome-email flow is COMPLETE and robust as of 2026-05-26. It is NOT new code work; the only remaining step is production env configuration.
+
+**What is already done (do NOT rebuild):**
+
+- `POST /api/auth/post-signup-email` (the welcome trigger) does: auth via `getUser`, idempotency (`has_welcome_email` pre-check + a unique index + the `log_email` 23505 guard), rate limiting, CORS, and honors the dynamic admin toggle `get_notification_flag('email_welcome_enabled')` (fail-open).
+- `lib/email/index.ts` routes through Resend when `RESEND_API_KEY` is set, otherwise the dev-fallback logs to the console.
+- Fired client-side from `sign-up-form.tsx` (the `if (data.session)` branch) under the zero-friction default.
+- E2E coverage asserts the welcome row via the `has_welcome_email` RPC (`signup-direct-entry.spec.ts`). Note: locally the welcome does NOT reach Mailpit because the dev-fallback (console) is used while `RESEND_API_KEY` is unset.
+
+**The ONLY gap (production):**
+
+1. Set `RESEND_API_KEY` + `RESEND_FROM_EMAIL` in the production environment (Vercel project env vars).
+2. Enable the `[auth.email.smtp]` section / Supabase Dashboard Custom SMTP per the section above (so GoTrue auth emails also use Resend in prod).
+3. Smoke-test real delivery: sign up a throwaway address and confirm the welcome email arrives via Resend.
+
+This is config + a delivery smoke test, not code. Deferred to the project owner (needs the production Resend secrets).
+
+---
+
 ## References
 
 - Resend docs: https://resend.com/docs

@@ -157,9 +157,14 @@ Rule: `~/.claude/rules/fieldset-legend-flex-gap.md`.
 `<Button>` labeled "Limpiar|Clear|Reset" as sibling of a combobox, select, or popover trigger (not inside it). Overflows containers on narrow viewports. Move clear inside trigger as X icon.
 Standard: `frontend/inline-clear-pattern`.
 
+### 32. Required field without programmatic/visual indicator (should-fix)
+
+Form control whose Zod schema field is NOT `.optional()` (i.e. required) but the rendered input lacks `aria-required="true"` (or the HTML `required` attribute). The programmatic signal is MANDATORY on every required control, regardless of visual treatment, so screen readers announce "required" before submit (not only as a post-submit error). Separately, apply the visual MARK-THE-MINORITY rule: all-required/short forms (login, signup) get NO per-field asterisk; mixed forms mark the minority (asterisk the required ones via the `required` prop on `FormLabel`/`Label`, or label the optional ones "(optional)"). Derive required from the schema, never by hand. Skip: non-form inputs, search boxes, filters, read-only fields.
+Standard: `frontend/form-patterns` (Required field indicators).
+
 ## Standards referenced
 
-All under `agent-os/standards/frontend/`: `tailwind-design-tokens`, `platform-first-ui`, `typography-spacing-system`, `spacing-scale`, `content-area-layout`, `modal-sheet-drawer-patterns`, `ai-design-system-gotchas`, `accessibility-baseline`, `async-ui-states`, `table-filter-patterns`, `modular-layout`, `toast-notification-system`, `inline-clear-pattern`, `marketing-layout-rhythm`, `data-table-interactivity`, `useEffect-discipline`, `component-patterns`.
+All under `agent-os/standards/frontend/`: `tailwind-design-tokens`, `platform-first-ui`, `typography-spacing-system`, `spacing-scale`, `content-area-layout`, `modal-sheet-drawer-patterns`, `ai-design-system-gotchas`, `accessibility-baseline`, `async-ui-states`, `table-filter-patterns`, `modular-layout`, `toast-notification-system`, `inline-clear-pattern`, `marketing-layout-rhythm`, `data-table-interactivity`, `useEffect-discipline`, `component-patterns`, `form-patterns`.
 
 ## Related rules
 
