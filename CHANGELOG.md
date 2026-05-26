@@ -9,6 +9,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: Zero-friction signup E2E + email-change E2E + required-field a11y (2026-05-26)
+
+- **`signup-direct-entry.spec.ts` (P0 E2E):** agent-browser test covering the zero-friction signup default (`enable_confirmations = false`): form submit returns a session immediately, user lands on `/portal/dashboard`, welcome email confirmed via `has_welcome_email` RPC. Gate `E2E=1`. Coverage matrix flow #28 (signup-direct-entry).
+- **`email-change.spec.ts` (P0 E2E, TC011 gap):** agent-browser test covering the email-change happy path: login, open `ChangeEmailDialog` via `change-email-trigger` test id, request change, read real "Confirm your new email" from Mailpit (`:54324`), follow link, assert new address via admin lookup. Gate `E2E=1`. Closes the TC011 BLOCKED status in coverage matrix (flow #31).
+- **Required-field a11y indicators (web, 12 forms):** `aria-required="true"` added to all required fields across auth and account forms. Extended shadcn `Label` and `FormLabel` primitives with an additive `required?` prop. Per `form-patterns.md` "mark the minority" principle: all current forms are all-required so no visual asterisk renders, but screen readers and assistive tech now announce required status correctly.
+- **Required-field a11y indicators (mobile):** `aria-required` on `TextInput` across auth forms; `FormField` extended with `required?` and `showRequiredMarker?` props (visual asterisk opt-in for future forms with mixed required/optional fields).
+
+### Fixed: 2 drifted mobile auth tests (2026-05-26)
+
+- **Welcome-email guard contract:** mobile `sign-up.tsx` test updated to reflect the `EXPO_PUBLIC_SITE_URL` guard (welcome call skipped when unset in the template default). Test was asserting the fetch was called; now asserts it is correctly skipped.
+- **`AsyncStorage` jest mock:** centralized mock in `apps/mobile/__mocks__/` was shadowing a test-specific mock override, causing intermittent failures. Resolved by aligning mock scope.
+
 ### Fixed: Email/auth review follow-ups + non-auth E2E coverage (2026-05-25)
 
 Post-merge review fixes for the email-link auth + email-activation features, plus TestSprite coverage of the non-auth flows.
