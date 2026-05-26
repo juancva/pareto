@@ -114,80 +114,58 @@ export function UpdatePasswordForm({
     };
   }, []);
 
-  // Persistent live region for screen reader announcements across all states
+  // Persistent live region for screen reader announcements across all states.
+  // Hoisted to a SINGLE region outside the conditional content below: rendering
+  // it inside each branch unmounts/remounts it on state change, so the success
+  // announcement never fires. One stable region (mirrors forgot-password-form).
   const srAnnouncement = success ? "Password updated. Redirecting to login in a few seconds." : "";
 
+  let content: React.ReactNode;
   if (hasSession === null) {
-    return (
-      <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <div aria-live="polite" aria-atomic="true" className="sr-only">
-          {srAnnouncement}
-        </div>
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-7 w-48" />
-            <Skeleton className="mt-1 h-4 w-64" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-10 w-full" />
-          </CardContent>
-        </Card>
-      </div>
+    content = (
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-7 w-48" />
+          <Skeleton className="mt-1 h-4 w-64" />
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="h-10 w-full" />
+        </CardContent>
+      </Card>
     );
-  }
-
-  if (hasSession === false) {
-    return (
-      <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <div aria-live="polite" aria-atomic="true" className="sr-only">
-          {srAnnouncement}
-        </div>
-        <Card>
-          <CardHeader>
-            <h1 className="sr-only">Link expired</h1>
-            <CardTitle className="text-2xl">Link expired</CardTitle>
-            <CardDescription>Your password reset link has expired or is invalid.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className="w-full">
-              <Link href="/forgot-password">Request a new reset link</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+  } else if (hasSession === false) {
+    content = (
+      <Card>
+        <CardHeader>
+          <h1 className="sr-only">Link expired</h1>
+          <CardTitle className="text-2xl">Link expired</CardTitle>
+          <CardDescription>Your password reset link has expired or is invalid.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button asChild className="w-full">
+            <Link href="/forgot-password">Request a new reset link</Link>
+          </Button>
+        </CardContent>
+      </Card>
     );
-  }
-
-  if (success) {
-    return (
-      <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <div aria-live="polite" aria-atomic="true" className="sr-only">
-          {srAnnouncement}
-        </div>
-        <Card>
-          <CardHeader>
-            <h1 className="sr-only">Password updated</h1>
-            <CardTitle className="text-2xl">Password updated</CardTitle>
-            <CardDescription>Your password has been changed successfully.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground text-sm">
-              Redirecting to login in a few seconds...
-            </p>
-            <Button asChild className="mt-4 w-full">
-              <Link href="/login">Go to login now</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+  } else if (success) {
+    content = (
+      <Card>
+        <CardHeader>
+          <h1 className="sr-only">Password updated</h1>
+          <CardTitle className="text-2xl">Password updated</CardTitle>
+          <CardDescription>Your password has been changed successfully.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-muted-foreground text-sm">Redirecting to login in a few seconds...</p>
+          <Button asChild className="mt-4 w-full">
+            <Link href="/login">Go to login now</Link>
+          </Button>
+        </CardContent>
+      </Card>
     );
-  }
-
-  return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <div aria-live="polite" aria-atomic="true" className="sr-only">
-        {srAnnouncement}
-      </div>
+  } else {
+    content = (
       <Card>
         <CardHeader>
           <h1 className="sr-only">Reset your password</h1>
@@ -221,6 +199,15 @@ export function UpdatePasswordForm({
           </Form>
         </CardContent>
       </Card>
+    );
+  }
+
+  return (
+    <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {srAnnouncement}
+      </div>
+      {content}
     </div>
   );
 }

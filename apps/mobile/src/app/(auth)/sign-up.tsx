@@ -87,11 +87,13 @@ export default function SignUpScreen() {
       // a session immediately so the access_token is available. Forks that re-enable
       // email confirmation in Supabase will have session=null here; the email is sent
       // after the user confirms and the session is established (handled server-side).
-      if (data.session?.access_token) {
-        void triggerWelcomeEmail(
-          data.session.access_token,
-          process.env.EXPO_PUBLIC_SITE_URL!,
-        ).catch((e: unknown) =>
+      // Guard EXPO_PUBLIC_SITE_URL: the template ships it undefined, and a
+      // non-null assertion would point the welcome call at "undefined/api/...",
+      // breaking the email and logging an error on every fork signup. Skip when
+      // unset (forks set it once configured).
+      const siteUrl = process.env.EXPO_PUBLIC_SITE_URL;
+      if (data.session?.access_token && siteUrl) {
+        void triggerWelcomeEmail(data.session.access_token, siteUrl).catch((e: unknown) =>
           reportError(e instanceof Error ? e : new Error(String(e)), {
             context: "welcome-email-trigger",
           }),

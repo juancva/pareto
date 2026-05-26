@@ -121,7 +121,9 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
           // user to /login and they never get signed in. consent=1 tells /callback
           // to record the accepted terms after confirmation, because with
           // confirmation ON there is no session here to record it client-side.
-          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/callback?next=${encodeURIComponent(returnUrl)}${
+          // welcome=1 marks this as a signup confirmation so /callback fires the
+          // welcome email (an OAuth login also lands on /callback but without it).
+          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/callback?next=${encodeURIComponent(returnUrl)}&welcome=1${
             CONSENT_CONFIG.enabled && termsAccepted ? "&consent=1" : ""
           }`,
         },
@@ -159,7 +161,8 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       // (confirmation OFF). recordConsent / logAuthEvent are Server Actions that
       // need a session cookie; with confirmation ON signUp returns no session, so
       // firing them here would fail silently. Consent for confirmed-email signups
-      // is recorded post-confirmation (known gap, see docs).
+      // is recorded at /callback via the consent=1 tag on emailRedirectTo (and the
+      // welcome email via the welcome=1 tag), after confirmation establishes a session.
       if (data.session) {
         handlePostSignUp();
         pendingConsentRef.current = false;
@@ -284,9 +287,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
               type="submit"
               className="w-full"
               disabled={isSubmitting || (CONSENT_CONFIG.enabled && !termsAccepted)}
-              aria-describedby={
-                CONSENT_CONFIG.enabled && !termsAccepted ? "terms-error" : undefined
-              }
+              aria-describedby={termsError ? "terms-error" : undefined}
             >
               {isSubmitting ? "Creating an account..." : "Sign up"}
             </Button>

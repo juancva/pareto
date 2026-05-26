@@ -1,7 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
+import { reportError } from "@/lib/observability";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
+import { triggerWelcomeEmail } from "@pareto/utils";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 
@@ -12,6 +14,10 @@ export async function GET(request: NextRequest) {
   // accepted terms here, after email confirmation establishes a session. With
   // confirmation ON the form has no session of its own to record it.
   const shouldRecordConsent = searchParams.get("consent") === "1";
+  // welcome=1 is set by the sign-up form's emailRedirectTo to mark a signup
+  // confirmation (vs an OAuth login that also lands here). Gating on it keeps the
+  // welcome-email round-trip off every returning-user login.
+  const shouldSendWelcome = searchParams.get("welcome") === "1";
   // S1-S10: use DEFAULT_AUTHENTICATED_ROUTE constant (was hardcoded "/portal/dashboard",
   // inconsistent with /confirm which used "/"). Both now defer to app config.
   const next = validateRedirectUrl(searchParams.get("next"), DEFAULT_AUTHENTICATED_ROUTE);
@@ -22,11 +28,18 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (!error) {
     if (shouldRecordConsent && CONSENT_CONFIG.enabled) {
       await recordSignupConsent(request, supabase);
+    }
+    // Fire the welcome email for confirmation-ON signups. Must be AWAITED: an
+    // un-awaited fetch is killed when redirect() sends the response. The Route
+    // Handler is idempotent (has_welcome_email guard), so this never double-sends
+    // even if the confirmation-OFF path also ran. triggerWelcomeEmail never throws.
+    if (shouldSendWelcome && data.session?.access_token) {
+      await triggerWelcomeEmail(data.session.access_token, new URL(request.url).origin);
     }
     redirect(next);
   }
@@ -66,6 +79,14 @@ async function recordSignupConsent(
     });
     if (error) {
       void logError("auth/callback", "Failed to record consent post-confirmation", {
+        documentType,
+        errorCode: error.code ?? "unknown",
+      });
+      // SEC-1: escalate to observability so a missing GDPR consent record is
+      // alertable, not just buried in the DB log. Best-effort: still never blocks
+      // the user from reaching the app.
+      reportError(new Error("Failed to record consent post-confirmation"), {
+        context: "auth/callback",
         documentType,
         errorCode: error.code ?? "unknown",
       });
