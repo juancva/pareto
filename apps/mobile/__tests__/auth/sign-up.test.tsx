@@ -112,19 +112,48 @@ describe("SignUpScreen", () => {
   });
 
   it("triggers welcome email with access token after successful signup", async () => {
-    render(<SignUpScreen />);
-    fireEvent.changeText(screen.getByPlaceholderText("you@example.com"), "new@test.com");
-    fireEvent.changeText(screen.getByPlaceholderText("Create a strong password"), "ValidPass1!");
-    fireEvent.changeText(screen.getByPlaceholderText("Re-enter your password"), "ValidPass1!");
-    fireEvent.press(screen.getByRole("button", { name: /create account/i }));
+    // The production guard (`if (data.session?.access_token && siteUrl)`) requires
+    // EXPO_PUBLIC_SITE_URL to be set; it is intentionally undefined in unforked
+    // templates to avoid pointing the call at "undefined/api/...".
+    // Set it here to encode the contract when the variable IS configured.
+    const originalSiteUrl = process.env.EXPO_PUBLIC_SITE_URL;
+    process.env.EXPO_PUBLIC_SITE_URL = "https://app.test";
+    try {
+      render(<SignUpScreen />);
+      fireEvent.changeText(screen.getByPlaceholderText("you@example.com"), "new@test.com");
+      fireEvent.changeText(screen.getByPlaceholderText("Create a strong password"), "ValidPass1!");
+      fireEvent.changeText(screen.getByPlaceholderText("Re-enter your password"), "ValidPass1!");
+      fireEvent.press(screen.getByRole("button", { name: /create account/i }));
 
-    await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith("/(app)");
-    });
-    expect(mockTriggerWelcomeEmail).toHaveBeenCalledWith(
-      ACCESS_TOKEN,
-      process.env.EXPO_PUBLIC_SITE_URL,
-    );
+      await waitFor(() => {
+        expect(mockReplace).toHaveBeenCalledWith("/(app)");
+      });
+      expect(mockTriggerWelcomeEmail).toHaveBeenCalledWith(ACCESS_TOKEN, "https://app.test");
+    } finally {
+      process.env.EXPO_PUBLIC_SITE_URL = originalSiteUrl;
+    }
+  });
+
+  it("does NOT trigger welcome email when EXPO_PUBLIC_SITE_URL is unset", async () => {
+    // Encodes the guard in sign-up.tsx lines ~90-95: forks that have not yet
+    // configured EXPO_PUBLIC_SITE_URL must not fire a welcome call at
+    // "undefined/api/..." and produce a broken request.
+    const originalSiteUrl = process.env.EXPO_PUBLIC_SITE_URL;
+    delete process.env.EXPO_PUBLIC_SITE_URL;
+    try {
+      render(<SignUpScreen />);
+      fireEvent.changeText(screen.getByPlaceholderText("you@example.com"), "new@test.com");
+      fireEvent.changeText(screen.getByPlaceholderText("Create a strong password"), "ValidPass1!");
+      fireEvent.changeText(screen.getByPlaceholderText("Re-enter your password"), "ValidPass1!");
+      fireEvent.press(screen.getByRole("button", { name: /create account/i }));
+
+      await waitFor(() => {
+        expect(mockReplace).toHaveBeenCalledWith("/(app)");
+      });
+      expect(mockTriggerWelcomeEmail).not.toHaveBeenCalled();
+    } finally {
+      process.env.EXPO_PUBLIC_SITE_URL = originalSiteUrl;
+    }
   });
 
   it("does NOT trigger welcome email when signup fails", async () => {
