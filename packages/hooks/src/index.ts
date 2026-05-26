@@ -16,6 +16,7 @@ export * from "./query-keys/profile";
 
 // Query factories + DTO types + mappers (server-safe, no "use client")
 export * from "./queries/legal";
+export * from "./queries/profile";
 
 // Hooks
 export * from "./use-admin-audit-logs";
