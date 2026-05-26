@@ -122,7 +122,13 @@ export function LoginForm({
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input type="email" autoFocus autoComplete="email" {...field} />
+                    <Input
+                      type="email"
+                      autoFocus
+                      autoComplete="email"
+                      aria-required="true"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -143,7 +149,11 @@ export function LoginForm({
                     </Link>
                   </div>
                   <FormControl>
-                    <PasswordInput autoComplete="current-password" {...field} />
+                    <PasswordInput
+                      autoComplete="current-password"
+                      aria-required="true"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

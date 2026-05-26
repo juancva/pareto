@@ -178,7 +178,13 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input type="email" autoFocus autoComplete="email" {...field} />
+                    <Input
+                      type="email"
+                      autoFocus
+                      autoComplete="email"
+                      aria-required="true"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

@@ -235,6 +235,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 autoComplete="off"
+                aria-required="true"
                 aria-invalid={!!fieldErrors.firstName}
                 aria-describedby="edit-first-name-error"
               />
@@ -256,6 +257,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 autoComplete="off"
+                aria-required="true"
                 aria-invalid={!!fieldErrors.lastName}
                 aria-describedby="edit-last-name-error"
               />
@@ -277,6 +279,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="off"
+                aria-required="true"
                 aria-invalid={!!fieldErrors.email}
                 aria-describedby="edit-email-hint edit-email-error"
               />
@@ -298,6 +301,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
               <Select value={appRole} onValueChange={(v) => setAppRole(v as "admin" | "standard")}>
                 <SelectTrigger
                   id="edit-role"
+                  aria-required="true"
                   aria-invalid={!!fieldErrors.appRole}
                   aria-describedby="edit-role-error"
                   className="w-40"

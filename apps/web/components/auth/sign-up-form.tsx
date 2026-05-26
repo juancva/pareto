@@ -211,7 +211,13 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input type="email" autoFocus autoComplete="email" {...field} />
+                    <Input
+                      type="email"
+                      autoFocus
+                      autoComplete="email"
+                      aria-required="true"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -221,6 +227,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
               control={form.control}
               name="password"
               label="Password"
+              required
               onChange={(e, field) => {
                 field.onChange(e);
                 const confirm = form.getValues("confirmPassword");
@@ -234,7 +241,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                 <FormItem>
                   <FormLabel>Confirm password</FormLabel>
                   <FormControl>
-                    <PasswordInput autoComplete="new-password" {...field} />
+                    <PasswordInput autoComplete="new-password" aria-required="true" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

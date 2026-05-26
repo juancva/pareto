@@ -99,7 +99,13 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
                       <FormItem>
                         <FormLabel>Email</FormLabel>
                         <FormControl>
-                          <Input type="email" autoFocus autoComplete="email" {...field} />
+                          <Input
+                            type="email"
+                            autoFocus
+                            autoComplete="email"
+                            aria-required="true"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
