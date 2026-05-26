@@ -20,6 +20,8 @@
  *     per ADR-0109, this E2E path MUST use real email).
  *   - Clicking the confirmation link lands the user on the authenticated
  *     dashboard (/portal/dashboard).
+ *   - The confirmation-ON path fires the welcome email at /callback (welcome=1
+ *     marker), verified via the has_welcome_email RPC (A1a regression guard).
  *
  * Observable success signal: after following the confirmation link the browser
  * URL starts with /portal/dashboard (the DEFAULT_AUTHENTICATED_ROUTE). The
@@ -149,6 +151,28 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       // Observable success: the proxy serves /portal/dashboard only to
       // authenticated sessions. Landing here proves confirmation succeeded.
       expect(location.startsWith("/portal/dashboard")).toBe(true);
+
+      // A1a regression guard: the confirmation-ON path must fire the welcome
+      // email at /callback (via the welcome=1 marker on emailRedirectTo). The
+      // trigger is awaited before redirect, so the welcome row exists by the time
+      // we reach the dashboard. has_welcome_email is the same SECURITY DEFINER RPC
+      // the Route Handler uses for idempotency. Poll briefly for residual async.
+      if (createdUserId) {
+        let welcomeSent = false;
+        for (let i = 0; i < 10; i++) {
+          const { data } = await adminClient.rpc("has_welcome_email", {
+            p_user_id: createdUserId,
+          });
+          if (data === true) {
+            welcomeSent = true;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+        expect(welcomeSent, "welcome email should be logged after confirmation-ON signup").toBe(
+          true,
+        );
+      }
     },
     E2E_TEST_TIMEOUT_MS,
   );
