@@ -91,6 +91,7 @@ export function AccountTabs({ email }: AccountTabsProps) {
                 size="sm"
                 onClick={() => setOpenDialog("password")}
                 aria-haspopup="dialog"
+                data-testid="change-password-trigger"
               >
                 Change
               </Button>
@@ -115,6 +116,7 @@ export function AccountTabs({ email }: AccountTabsProps) {
                 size="sm"
                 onClick={() => setOpenDialog("email")}
                 aria-haspopup="dialog"
+                data-testid="change-email-trigger"
               >
                 Change
               </Button>
