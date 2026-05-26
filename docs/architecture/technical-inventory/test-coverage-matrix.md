@@ -111,9 +111,9 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 | 16 | portal-dashboard | Portal | P1 | not-tested | - |
 | 17 | admin-root-redirect | Admin | P1 | not-tested | - |
 | 18 | admin-dashboard | Admin | P1 | not-tested | - |
-| 19 | admin-users | Admin | P1 | partial | 2026-05-25 |
-| 20 | admin-audit-logs | Admin | P1 | not-tested | 2026-05-25 |
-| 21 | admin-settings | Admin | P1 | partial | 2026-05-25 |
+| 19 | admin-users | Admin | P1 | tested | 2026-05-25 |
+| 20 | admin-audit-logs | Admin | P1 | tested | 2026-05-25 |
+| 21 | admin-settings | Admin | P1 | tested | 2026-05-25 |
 | 22 | api-ai-chat | API | P1 | not-tested | - |
 | 23 | api-auth-logout | API | P0 | not-tested | - |
 | 24 | api-oauth-otp-callbacks | API | P0 | not-tested | - |
@@ -246,8 +246,8 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Priority: P1
 - Status: partial
 - Last Run: 2026-05-25
-- Runners: TestSprite TC009 (profile update, pass), TC018 (theme preference, pass), TC010 (password change, FAILED — inconclusive), TC011 (email change, BLOCKED — env)
-- Notes: Profile + theme tabs validated. Password-change (TC010) reported "current password incorrect" and email-change (TC011) was BLOCKED by GoTrue login rate-limit; both ran on a contaminated sequential suite (shared admin account, no per-test reset). Neither is a confirmed app defect. See "TestSprite run 2026-05-25" note below.
+- Runners: TestSprite TC009 (profile update, pass), TC018 (theme preference, pass), TC010 (password change, app VERIFIED working — see below), TC011 (email change, BLOCKED by design — needs inbox)
+- Notes: Profile + theme tabs validated. Password-change (TC010): on an isolated clean stack, the app WORKS — the password was confirmed changed at the DB level (hash matched the new password after submit). TestSprite reported a false FAIL because its browser agent double-submitted: after the first successful change, the now-stale current password correctly returned "Current password is incorrect", and the agent missed the success toast (modal closes on success). Minor robustness nit (not blocking): the change-password dialog maps ANY re-auth error (rate-limit 429, network) to "Current password is incorrect" (`components/account/change-password-dialog.tsx`). Email-change (TC011) is BLOCKED by design (email-link, no inbox in TestSprite per ADR-0109); no automated coverage yet — a Mailpit E2E should own it. Flow stays `partial` only because email-change lacks coverage.
 
 ### Flow: portal-root-redirect
 - Source: `apps/web/app/(app)/portal/page.tsx`
@@ -285,28 +285,28 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Source: `apps/web/app/(app)/admin/users/page.tsx`
 - Category: Admin
 - Priority: P1
-- Status: partial
+- Status: tested
 - Last Run: 2026-05-25
-- Runners: TestSprite TC016 (search/page, pass), TC020 (reactivate, pass), TC013 (edit user, FAILED — inconclusive), TC017 (deactivate, BLOCKED — env), TC019 (request password reset, BLOCKED — env)
-- Notes: Search/pagination + reactivate validated (admin auth confirmed working). TC013 (edit-and-save) returned "You don't have permission"; the `admin_update_user_profile` RPC was code-reviewed and is correct (is_admin() guard, no self-block), so the forbidden response means is_admin() was false at that point, consistent with shared-admin-state contamination across the sequential suite, not an RLS defect. TC017/TC019 BLOCKED by login rate-limit. See "TestSprite run 2026-05-25" note below.
+- Runners: TestSprite TC016 (search/page, pass), TC020 (reactivate, pass), TC013 (edit user, pass after fix), TC017 (deactivate, pass), TC019 (request password reset, pass)
+- Notes: All five admin-user flows validated on isolated clean stacks. TC017/TC019 were false BLOCKED in the batch (login rate-limit contamination); both pass when run isolated. TC013 (edit-and-save) was a REAL BUG, now fixed: `admin_update_user_profile` wrote its audit row via `log_audit_event()`, whose role gate (`assert_internal_role`) only accepts service_role/supabase_admin/postgres. A real admin calls the RPC through PostgREST with session role=`authenticated`; SECURITY DEFINER changes `current_user` but NOT the `role` GUC, so the audit write raised 'service_role required' (42501) and the whole edit transaction aborted (no admin could edit any user). The prior "contamination" hypothesis was wrong: reproduced on a clean isolated stack via direct curl. Fix: migration `20260525221021_fix_admin_update_user_profile_audit_role.sql` writes the audit row with a DIRECT INSERT into audit_logs, mirroring the already-reviewed `update_user_app_role`/`update_member_role` (2026-05-23 fix for this exact class). Verified at API level (edit succeeds + audit row written) and end-to-end (TC013 re-run pass). db-review: APPROVE, no Critical/High/Medium. See "TestSprite run 2026-05-25" note below.
 
 ### Flow: admin-audit-logs
 - Source: `apps/web/app/(app)/admin/audit-logs/page.tsx`
 - Category: Admin
 - Priority: P1
-- Status: not-tested
+- Status: tested
 - Last Run: 2026-05-25
-- Runners: TestSprite TC022 (browse/filter, BLOCKED — env), TC023 (review diff, BLOCKED — env)
-- Notes: Both attempts BLOCKED by GoTrue login rate-limit (could not authenticate as admin during the run). Not an app defect; needs an isolated run or rate-limit reset to validate. See "TestSprite run 2026-05-25" note below.
+- Runners: TestSprite TC022 (browse/filter, pass), TC023 (review diff, pass)
+- Notes: Both validated on an isolated clean stack (read-only group run). The prior BLOCKED was login rate-limit contamination, not an app defect. See "TestSprite run 2026-05-25" note below.
 
 ### Flow: admin-settings
 - Source: `apps/web/app/(app)/admin/settings/page.tsx`
 - Category: Admin
 - Priority: P1
-- Status: partial
+- Status: tested
 - Last Run: 2026-05-25
-- Runners: TestSprite TC015 (update app name, pass), TC025 (conflict on stale save, BLOCKED — env)
-- Notes: App-name update validated. TC025 (optimistic-concurrency conflict) BLOCKED by login rate-limit. See "TestSprite run 2026-05-25" note below.
+- Runners: TestSprite TC015 (update app name, pass), TC025 (conflict on stale save, pass)
+- Notes: App-name update + optimistic-concurrency conflict both validated. TC025 passed on an isolated clean stack; its prior BLOCKED was login rate-limit contamination. See "TestSprite run 2026-05-25" note below.
 
 ### Flow: api-ai-chat
 - Source: `apps/web/app/api/ai/chat/route.ts`
@@ -390,6 +390,19 @@ Ran TestSprite on the 19 non-auth flows in two dev-mode batches (15-test cap). O
 - **BLOCKED, environmental (7):** TC011 email-change, TC012 admin-publish-legal, TC017 admin-deactivate, TC019 admin-reset-pw, TC022 audit-logs, TC023 audit-diff, TC025 settings-conflict. Cause: GoTrue login rate-limit tripped by the suite repeatedly logging in as the single seeded admin; later admin tests could not authenticate. TC011 also needs inbox access (email-dependent, BLOCKED by design per ADR-0109).
 
 **Methodology limitation (why admin results are noisy):** TestSprite runs flows sequentially against ONE shared seeded admin account with no per-test DB reset. Stateful admin operations (deactivate, role change, password change) mutate that shared account, and repeated logins trip GoTrue's rate limit. This corrupts later admin-flow results (cascading BLOCKED + spurious permission/credential failures). The clean signal is the read-only/public/idempotent flows (all 10 passes). To validate the admin stateful flows reliably, run them isolated (one test per run with a fresh DB reset, or reset the auth rate-limit between tests). This matches ADR-0108 (TestSprite = discovery layer) / ADR-0109 (own Mailpit E2E = execution layer for email-dependent paths).
+
+#### Isolated re-run 2026-05-25 (the 9 admin/stateful flows, one clean stack each)
+
+Re-ran the 9 BLOCKED/inconclusive flows isolated (`supabase stop && start` to clear the GoTrue rate-limit + `db reset` to restore the pristine seeded admin before each run). Definitive outcome:
+
+- **Confirmed green (8):** TC012 publish-legal, TC022 audit-logs, TC023 audit-diff, TC025 settings-conflict (read-only group); TC010 password-change (app verified, see below); TC013 edit-user (after fix); TC017 deactivate; TC019 reset-pw-for-user. Seven of these were false BLOCKED/FAIL caused purely by contamination — they pass cleanly in isolation.
+- **TC010 password-change — app verified working, TestSprite false-negative.** On a clean stack the password DID change (confirmed at DB: hash matched the new password). TestSprite reported FAIL because its agent double-submitted; after the first successful change, the stale current password correctly returned "Current password is incorrect" and the agent missed the success toast.
+- **TC013 edit-user — REAL BUG, fixed.** The prior "contamination" hypothesis was wrong. Reproduced on a clean isolated stack via direct curl: `admin_update_user_profile` aborted with 42501 'service_role required' because it wrote audit via `log_audit_event` (role gate rejects `authenticated` callers; SECURITY DEFINER does not change the `role` GUC). No admin could edit any user. Fix: migration `20260525221021_fix_admin_update_user_profile_audit_role.sql` (direct audit INSERT, mirrors the 2026-05-23 `update_user_app_role`/`update_member_role` fix). Verified at API + end-to-end. db-review APPROVE.
+- **TC011 email-change — BLOCKED by design (unchanged).** Email-link flow; TestSprite cannot read an inbox (ADR-0109). Not re-run. Execution-layer coverage should be a Mailpit E2E, not TestSprite.
+
+**Lesson (audit-role bug class):** any admin-facing SECURITY DEFINER RPC that writes its audit row via `log_audit_event` will fail for real authenticated admins (the helper's `assert_internal_role` gate rejects role=`authenticated`). The correct pattern for admin RPCs is a direct INSERT into `audit_logs` (the RPC's `is_admin()` guard + postgres ownership is the real authorization). The long-term fix is at the helper layer (an admin-context audit helper), tracked as DRY debt — this is now the 3rd RPC repeating the direct-INSERT workaround.
+
+**Lesson (TestSprite stateful false-negatives):** never trust a single TestSprite FAIL/BLOCKED on a stateful flow without verifying against DB ground truth. Its browser agent retries/double-submits, which produces spurious failures after the first successful mutation. Run stateful admin flows isolated and confirm the DB state.
 
 ## Priority Levels
 
