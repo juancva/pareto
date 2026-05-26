@@ -2,12 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
-import { toAppError } from "@pareto/db/errors";
 
 import { legalKeys } from "./query-keys/legal";
-import { CACHE_TIERS } from "./query-config";
 import { useRealtimeChannel } from "./use-realtime-channel";
-import { toLegalPage, type LegalPage, type LegalPageRaw } from "./legal-types";
+import { legalPagesQueryOptions } from "./queries/legal";
 
 /**
  * Error thrown when the upsert_legal_page RPC raises ERRCODE 40001 with the
@@ -37,43 +35,14 @@ class LegalPageConflictError extends Error {
   }
 }
 
-// The generated database.types.ts does not yet include the 5-arg
-// upsert_legal_page or get_all_legal_pages signatures, so we narrow the call
-// surface here rather than scattering `any` through the codebase. PostgrestError
-// shape is preserved on the error branch for compatibility with toAppError.
-import type { PostgrestError } from "@supabase/supabase-js";
-type RpcCaller = {
-  rpc: (
-    fn: string,
-    args?: Record<string, unknown>,
-  ) => Promise<{ data: unknown; error: PostgrestError | null }>;
-};
-
-function useLegalPages(initialData?: LegalPage[]) {
+function useLegalPages() {
   useRealtimeChannel({
     channel: "legal-pages-updates",
     event: "legal_page_changed",
     invalidateKey: legalKeys.all,
   });
 
-  return useQuery({
-    queryKey: legalKeys.all,
-    // STANDARD (60s) keeps a Realtime failsafe: if the broadcast is missed,
-    // a focus/remount within 60s still triggers a fresh fetch. STABLE (5min)
-    // would let drift persist for 5 minutes when Realtime breaks.
-    staleTime: CACHE_TIERS.STANDARD,
-    initialData,
-    // Without this, React Query treats initialData as age=0 (immediately stale)
-    // and refetches on every mount, defeating the staleTime above. Setting it to
-    // now() means a server-prefetched payload counts as fresh for staleTime.
-    initialDataUpdatedAt: initialData ? Date.now() : undefined,
-    queryFn: async () => {
-      const supabase = createClient() as unknown as RpcCaller;
-      const { data, error } = await supabase.rpc("get_all_legal_pages");
-      if (error) throw toAppError(error);
-      return ((data ?? []) as LegalPageRaw[]).map(toLegalPage);
-    },
-  });
+  return useQuery(legalPagesQueryOptions(createClient()));
 }
 
 export { useLegalPages, LegalPageConflictError };

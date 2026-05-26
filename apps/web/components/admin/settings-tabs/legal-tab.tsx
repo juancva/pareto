@@ -5,15 +5,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
 import { useLegalPages, LegalPageConflictError, legalKeys } from "@pareto/hooks";
-import type { LegalPage } from "@pareto/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
 
 const LEGAL_SUBTABS = ["terms", "privacy"] as const;
-
-interface LegalTabContentProps {
-  initialLegalPages: LegalPage[];
-}
 
 function LegalPageMissingState({ slug }: { slug: "terms" | "privacy" }) {
   const labels = {
@@ -32,8 +27,8 @@ function LegalPageMissingState({ slug }: { slug: "terms" | "privacy" }) {
   );
 }
 
-export function LegalTabContent({ initialLegalPages }: LegalTabContentProps) {
-  const { data: legalPages } = useLegalPages(initialLegalPages);
+export function LegalTabContent() {
+  const { data: legalPages } = useLegalPages();
   const queryClient = useQueryClient();
   /**
    * Save handler routed through a server action so HTML is sanitized

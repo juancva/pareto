@@ -1,28 +1,33 @@
 import type { Metadata } from "next";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { AdminSettingsTabs } from "@/components/admin/admin-settings-tabs";
 import { PageShell } from "@/components/page-shell";
 import { createClient } from "@/lib/supabase/server";
 import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
-import { mapLegalPages, type LegalPageRaw } from "@pareto/hooks";
+import { getQueryClient } from "@/lib/get-query-client";
+import { legalPagesQueryOptions } from "@pareto/hooks";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function AdminSettingsPage() {
+  const queryClient = getQueryClient();
   const supabase = await createClient();
-  const [{ data: legalData }, { appName }] = await Promise.all([
-    supabase.rpc("get_all_legal_pages"),
+
+  // Prefetch legal pages on the server and hand them to the client via
+  // HydrationBoundary. The SAME queryOptions factory feeds both the server
+  // prefetch and the client useQuery, so the cached shape cannot drift (this
+  // is the structural guarantee against the snake_case/camelCase bug that
+  // motivated ADR canonical data-fetching).
+  const [, { appName }] = await Promise.all([
+    queryClient.prefetchQuery(legalPagesQueryOptions(supabase)),
     getPublicAppSettings(),
   ]);
 
-  // get_all_legal_pages returns snake_case rows. Map to the camel-cased DTO
-  // BEFORE seeding React Query, otherwise the cached initialData mismatches the
-  // shape the queryFn produces on refetch and the editor reads undefined fields
-  // (blank content, "Not yet saved") even though the rows exist.
-  const initialLegalPages = mapLegalPages(legalData as LegalPageRaw[] | null);
-
   return (
     <PageShell title="Settings" description="Manage notifications and legal pages.">
-      <AdminSettingsTabs initialLegalPages={initialLegalPages} initialAppName={appName} />
+      <HydrationBoundary state={dehydrate(queryClient)}>
+        <AdminSettingsTabs initialAppName={appName} />
+      </HydrationBoundary>
     </PageShell>
   );
 }
