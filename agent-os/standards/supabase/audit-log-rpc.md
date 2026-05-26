@@ -37,8 +37,30 @@ CREATE POLICY X_select_admin ON public.X
 - Always `REVOKE ALL FROM PUBLIC, anon, authenticated` (not just `REVOKE FROM authenticated`). Named roles inherit PUBLIC grants; the shorter form silently leaves the vector open.
 - After ANY migration squash, the REVOKE above MUST be re-asserted in a post-squash hardening migration. `supabase db dump` (pg_dump) re-emits its default `GRANT ALL ... TO anon, authenticated, service_role` on every public function, silently undoing the REVOKE. See `supabase/post-squash-hardening` for the protocol (pre-squash inventory + hardening migration + verification probes). This regression class is the 2026-05-22 ADR-0096 root cause.
 
+## Writing audit FROM an admin/authenticated-facing RPC (do NOT call log_audit_event)
+
+When a SECURITY DEFINER RPC that real users invoke (admin edits a user, changes a role, etc.) needs to write an audit row, it MUST write the row with a direct `INSERT INTO audit_logs`, NOT by calling `log_audit_event()`.
+
+Reason: `log_audit_event` (and the other `log_*` helpers) gate on `assert_internal_role`, whose allowlist is `service_role`/`supabase_admin`/`postgres` (plus `none` for direct psql). A real admin calls the RPC through PostgREST with the session `role` GUC = `authenticated`. SECURITY DEFINER changes `current_user` (to postgres) but NOT the `role` GUC (see `supabase/security-definer-trigger-bypass`). So the helper raises `service_role required` (42501) and the ENTIRE RPC transaction aborts — the user-facing action silently fails with a misleading "permission" error.
+
+```sql
+-- BAD: admin RPC calls the gated helper; aborts for authenticated callers
+PERFORM public.log_audit_event(p_user_id => v_actor, p_action => 'user.updated', ...);
+
+-- GOOD: direct INSERT inside the DEFINER RPC (it owns INSERT privilege as postgres)
+INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+VALUES (v_actor, 'user.updated', 'user', p_target::text, v_before, v_after);
+```
+
+The RPC's own `is_admin()` (or equivalent) guard at the top is the real authorization boundary; the helper's role gate is the wrong gate for a user-facing DEFINER path. `log_audit_event` stays the right tool ONLY for service_role/Edge-Function/seed contexts.
+
+Precedent: `update_user_app_role`, `update_member_role` (2026-05-23), and `admin_update_user_profile` (2026-05-25, found via TestSprite TC013 — the audit write blocked ALL admin user edits). This is recurring; if a 4th case appears, consider an admin-context audit helper at the helper layer instead of repeating the direct INSERT.
+
+Reviewer check: any RPC granted to `authenticated` that calls `log_audit_event`/`log_*` is a bug. Flag it.
+
 ## Cross-references
 
+- `supabase/security-definer-trigger-bypass` — why the `role` GUC stays `authenticated` inside DEFINER functions (the root mechanism behind this rule)
 - `supabase/service-role-client` — how to instantiate the service-role client safely
 - `supabase/rls-pragmatic` — RLS policy design and FORCE ROW LEVEL SECURITY usage
 - `supabase/post-squash-hardening` — mandatory hardening migration after pg_dump-based squash (re-applies REVOKEs + cross-schema policies)
