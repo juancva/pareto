@@ -19,6 +19,7 @@ export * from "./queries/legal";
 export * from "./queries/profile";
 export * from "./queries/app-settings";
 export * from "./queries/notification-flags";
+export * from "./queries/notifications";
 
 // Hooks
 export * from "./use-admin-audit-logs";
