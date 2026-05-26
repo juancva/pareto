@@ -5,68 +5,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import { createClient } from "@pareto/db";
 import { toAppError } from "@pareto/db/errors";
-import { notificationKeys } from "./query-keys/notifications";
-import { CACHE_TIERS } from "./query-config";
 import type { AuthChangeEvent } from "@supabase/supabase-js";
-import type { Json, PaginatedOffsetEnvelope } from "@pareto/types";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-type NotificationType = "info" | "success" | "warning" | "error" | "system";
-
-interface Notification {
-  id: number;
-  title: string;
-  body: string | null;
-  type: NotificationType;
-  isRead: boolean;
-  readAt: string | null;
-  metadata: Json;
-  createdAt: string;
-}
-
-interface NotificationsResult {
-  notifications: Notification[];
-  totalCount: number;
-  totalPages: number;
-}
-
-/** Raw shape of a single notification row inside the RPC envelope. */
-interface NotificationRow {
-  id: number;
-  title: string;
-  body: string | null;
-  type: string;
-  is_read: boolean;
-  read_at: string | null;
-  metadata: Json;
-  created_at: string;
-}
-
-// ---------------------------------------------------------------------------
-// Mapper
-// ---------------------------------------------------------------------------
-
-const VALID_NOTIFICATION_TYPES = new Set<string>(["info", "success", "warning", "error", "system"]);
-
-function isValidNotificationType(type: string): type is NotificationType {
-  return VALID_NOTIFICATION_TYPES.has(type);
-}
-
-function toNotification(row: NotificationRow): Notification {
-  return {
-    id: row.id,
-    title: row.title,
-    body: row.body,
-    type: isValidNotificationType(row.type) ? row.type : "info",
-    isRead: row.is_read,
-    readAt: row.read_at,
-    metadata: row.metadata,
-    createdAt: row.created_at,
-  };
-}
+import { notificationKeys } from "./query-keys/notifications";
+import {
+  notificationsQueryOptions,
+  unreadCountQueryOptions,
+  type NotificationsResult,
+} from "./queries/notifications";
 
 // ---------------------------------------------------------------------------
 // Realtime — module-scoped ref-counted subscription
@@ -202,32 +148,10 @@ function useRealtimeNotifications(): void {
 // Query hooks
 // ---------------------------------------------------------------------------
 
-const PAGE_SIZE = 20;
-
 function useNotifications(page = 1) {
   useRealtimeNotifications();
 
-  return useQuery<NotificationsResult>({
-    queryKey: notificationKeys.list(page),
-    staleTime: CACHE_TIERS.FRESH,
-    placeholderData: (prev) => prev,
-    queryFn: async () => {
-      const supabase = createClient();
-      const { data, error } = await supabase.rpc("get_my_notifications", {
-        p_page: page,
-        p_page_size: PAGE_SIZE,
-      });
-      if (error) throw toAppError(error);
-
-      const raw = (data ?? {}) as unknown as PaginatedOffsetEnvelope<NotificationRow>;
-
-      return {
-        notifications: (raw.data ?? []).map(toNotification),
-        totalCount: raw.total ?? 0,
-        totalPages: raw.total_pages ?? 0,
-      };
-    },
-  });
+  return useQuery(notificationsQueryOptions(createClient(), page));
 }
 
 function useUnreadCount() {
@@ -235,19 +159,7 @@ function useUnreadCount() {
   // (e.g., notification-bell in collapsed state only mounts useUnreadCount)
   useRealtimeNotifications();
 
-  return useQuery<number>({
-    queryKey: notificationKeys.unreadCount,
-    staleTime: CACHE_TIERS.FRESH,
-    // Keep the prior count visible during refetches so the badge never flickers
-    // to "hidden" (which would briefly misinform the user that they have no unread).
-    placeholderData: (prev) => prev,
-    queryFn: async () => {
-      const supabase = createClient();
-      const { data, error } = await supabase.rpc("get_unread_notification_count");
-      if (error) throw toAppError(error);
-      return Number(data ?? 0);
-    },
-  });
+  return useQuery(unreadCountQueryOptions(createClient()));
 }
 
 // ---------------------------------------------------------------------------
@@ -365,4 +277,3 @@ function useMarkAllRead() {
 }
 
 export { useNotifications, useUnreadCount, useMarkRead, useMarkAllRead };
-export type { Notification, NotificationType, NotificationsResult };

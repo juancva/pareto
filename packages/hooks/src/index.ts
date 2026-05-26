@@ -14,6 +14,13 @@ export * from "./query-keys/legal";
 export * from "./query-keys/notifications";
 export * from "./query-keys/profile";
 
+// Query factories + DTO types + mappers (server-safe, no "use client")
+export * from "./queries/legal";
+export * from "./queries/profile";
+export * from "./queries/app-settings";
+export * from "./queries/notification-flags";
+export * from "./queries/notifications";
+
 // Hooks
 export * from "./use-admin-audit-logs";
 export * from "./use-admin-users";
