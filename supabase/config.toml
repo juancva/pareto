@@ -241,12 +241,16 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = false
 # If enabled, users need to confirm their email address before signing in.
-# Default ships TRUE (prod-safe): a fork running `supabase db push` without
-# editing this file gets verified-signup mode. For local dev, Mailpit at
-# http://127.0.0.1:54324 captures all confirmation emails so the flow works
-# offline. To run un-confirmed local sign-ups, flip to false in your own
-# .gitignored config override (not in this committed file).
-enable_confirmations = true
+# Ships FALSE (zero-friction signup, 2026-05-26 decision): signUp returns an
+# active session immediately and the user lands in the app. A welcome email is
+# still sent and is validatable (Mailpit at http://127.0.0.1:54324 locally,
+# Resend in prod once RESEND_API_KEY + the [auth.email.smtp] section are set).
+# The welcome email fires from the sign-up form's `if (data.session)` branch
+# (components/auth/sign-up-form.tsx); the /callback welcome=1 path only runs
+# under confirmation-ON. Supersedes the prior prod-safe verified-signup default.
+# Forks that REQUIRE verified email before first login: flip back to true (then
+# the signup-confirmation E2E and the /sign-up-success route become active again).
+enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
