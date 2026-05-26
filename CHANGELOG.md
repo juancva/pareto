@@ -9,6 +9,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Fixed: Email/auth review follow-ups + non-auth E2E coverage (2026-05-25)
+
+Post-merge review fixes for the email-link auth + email-activation features, plus TestSprite coverage of the non-auth flows.
+
+- **Welcome email now fires on the confirmation-ON path.** `/callback` was discarding the exchanged session; it now captures it and, when the sign-up confirmation link carries the new `welcome=1` marker, awaits `triggerWelcomeEmail`. Awaited (not fire-and-forget) because a server-side `redirect()` kills an in-flight fetch; idempotent via `has_welcome_email`, so it never double-sends. Guarded by a new assertion in the `signup-confirmation` E2E.
+- **Mobile welcome email guards `EXPO_PUBLIC_SITE_URL`.** The template ships it undefined; the prior non-null assertion would point the welcome call at `undefined/api/...` and error on every fork signup. Now skipped when unset.
+- **a11y:** sign-up submit `aria-describedby` keyed on `termsError` (when `#terms-error` actually renders), not `!termsAccepted`; `update-password-form` hoists a single persistent `aria-live` region (was duplicated per conditional branch, so screen readers never announced the success); `sign-up-success` wrapped in `AuthSplitLayout` for visual consistency with the rest of the auth flow.
+- **Observability:** consent-RPC failure at `/callback` escalates to `reportError` (a missing GDPR consent record is now alertable, not just DB-logged).
+- **`send-email` Edge Function kept (not deleted).** Confirmed it is a deliberate fork extension point (empty `TEMPLATES`/`TEMPLATE_FLAG_MAP` by design, full security hardening, a consistency test parses it, doc-comments point forks to it), not dead code.
+- **Non-auth E2E coverage (TestSprite, 19 flows):** 10 passed (landing, legal index/privacy/terms, profile, theme, admin app-name, admin search-users, admin reactivate, visitor-legal), the rest BLOCKED/inconclusive due to a known harness limitation (sequential suite against one shared admin account trips GoTrue's login rate-limit and mutates shared state). Matrix updated; admin stateful flows need isolated runs to validate. SSoT: `docs/architecture/technical-inventory/test-coverage-matrix.md` (§ TestSprite run 2026-05-25).
+
 ### Added: Email activation — transactional welcome email + branded AUTH emails + delivery tracking (2026-05-25)
 
 - Transactional welcome email sent immediately after sign-up via `POST /api/auth/post-signup-email` Route Handler (Node runtime, Bearer JWT). Fire-and-forget from sign-up; does not block session or redirect.

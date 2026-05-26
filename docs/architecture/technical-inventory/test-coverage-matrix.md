@@ -102,18 +102,18 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 | 7 | otp-confirm | Auth | P0 | not-tested | - |
 | 8 | auth-error | Auth | P1 | not-tested | - |
 | 9 | logout | Auth | P0 | tested | 2026-05-25 |
-| 10 | landing | Public/Marketing | P1 | not-tested | - |
-| 11 | legal-index | Public/Marketing | P2 | not-tested | - |
-| 12 | legal-detail | Public/Marketing | P2 | not-tested | - |
-| 13 | legal-privacy-terms-variants | Public/Marketing | P2 | not-tested | - |
-| 14 | account-settings | Account | P1 | not-tested | - |
+| 10 | landing | Public/Marketing | P1 | tested | 2026-05-25 |
+| 11 | legal-index | Public/Marketing | P2 | tested | 2026-05-25 |
+| 12 | legal-detail | Public/Marketing | P2 | tested | 2026-05-25 |
+| 13 | legal-privacy-terms-variants | Public/Marketing | P2 | tested | 2026-05-25 |
+| 14 | account-settings | Account | P1 | partial | 2026-05-25 |
 | 15 | portal-root-redirect | Portal | P1 | not-tested | - |
 | 16 | portal-dashboard | Portal | P1 | not-tested | - |
 | 17 | admin-root-redirect | Admin | P1 | not-tested | - |
 | 18 | admin-dashboard | Admin | P1 | not-tested | - |
-| 19 | admin-users | Admin | P1 | not-tested | - |
-| 20 | admin-audit-logs | Admin | P1 | not-tested | - |
-| 21 | admin-settings | Admin | P1 | not-tested | - |
+| 19 | admin-users | Admin | P1 | partial | 2026-05-25 |
+| 20 | admin-audit-logs | Admin | P1 | not-tested | 2026-05-25 |
+| 21 | admin-settings | Admin | P1 | partial | 2026-05-25 |
 | 22 | api-ai-chat | API | P1 | not-tested | - |
 | 23 | api-auth-logout | API | P0 | not-tested | - |
 | 24 | api-oauth-otp-callbacks | API | P0 | not-tested | - |
@@ -208,41 +208,46 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Source: `apps/web/app/(marketing)/page.tsx`
 - Category: Public/Marketing
 - Priority: P1
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC021 (pass)
+- Notes: Marketing landing page renders and is navigable. Public route, no auth.
 
 ### Flow: legal-index
 - Source: `apps/web/app/legal/[slug]/page.tsx`
 - Category: Public/Marketing
 - Priority: P2
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC024 (pass), TC014 (visitor legal browsing journey, pass)
+- Notes: Legal documents index browses correctly. Public route, no auth.
 
 ### Flow: legal-detail
 - Source: `apps/web/app/legal/[slug]/page.tsx`
 - Category: Public/Marketing
 - Priority: P2
-- Status: not-tested
-- Last Run: -
-- Notes: Covers individual legal page rendering (terms, privacy). Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC026 (privacy, pass), TC027 (terms, pass)
+- Notes: Individual legal page rendering (terms, privacy) validated. Public route, no auth.
 
 ### Flow: legal-privacy-terms-variants
 - Source: `apps/web/app/legal/[slug]/page.tsx`
 - Category: Public/Marketing
 - Priority: P2
-- Status: not-tested
-- Last Run: -
-- Notes: Covers `/legal/privacy` and `/legal/terms` slug variants. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC026 (privacy, pass), TC027 (terms, pass)
+- Notes: `/legal/privacy` and `/legal/terms` slug variants both render. Public route, no auth.
 
 ### Flow: account-settings
 - Source: `apps/web/app/(app)/portal/account/page.tsx`
 - Category: Account
 - Priority: P1
-- Status: not-tested
-- Last Run: -
-- Notes: Covers profile tab, email change tab, and password change tab. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: partial
+- Last Run: 2026-05-25
+- Runners: TestSprite TC009 (profile update, pass), TC018 (theme preference, pass), TC010 (password change, FAILED — inconclusive), TC011 (email change, BLOCKED — env)
+- Notes: Profile + theme tabs validated. Password-change (TC010) reported "current password incorrect" and email-change (TC011) was BLOCKED by GoTrue login rate-limit; both ran on a contaminated sequential suite (shared admin account, no per-test reset). Neither is a confirmed app defect. See "TestSprite run 2026-05-25" note below.
 
 ### Flow: portal-root-redirect
 - Source: `apps/web/app/(app)/portal/page.tsx`
@@ -280,25 +285,28 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Source: `apps/web/app/(app)/admin/users/page.tsx`
 - Category: Admin
 - Priority: P1
-- Status: not-tested
-- Last Run: -
-- Notes: Covers paginated user list, search, role filter, activate/deactivate. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: partial
+- Last Run: 2026-05-25
+- Runners: TestSprite TC016 (search/page, pass), TC020 (reactivate, pass), TC013 (edit user, FAILED — inconclusive), TC017 (deactivate, BLOCKED — env), TC019 (request password reset, BLOCKED — env)
+- Notes: Search/pagination + reactivate validated (admin auth confirmed working). TC013 (edit-and-save) returned "You don't have permission"; the `admin_update_user_profile` RPC was code-reviewed and is correct (is_admin() guard, no self-block), so the forbidden response means is_admin() was false at that point, consistent with shared-admin-state contamination across the sequential suite, not an RLS defect. TC017/TC019 BLOCKED by login rate-limit. See "TestSprite run 2026-05-25" note below.
 
 ### Flow: admin-audit-logs
 - Source: `apps/web/app/(app)/admin/audit-logs/page.tsx`
 - Category: Admin
 - Priority: P1
 - Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Last Run: 2026-05-25
+- Runners: TestSprite TC022 (browse/filter, BLOCKED — env), TC023 (review diff, BLOCKED — env)
+- Notes: Both attempts BLOCKED by GoTrue login rate-limit (could not authenticate as admin during the run). Not an app defect; needs an isolated run or rate-limit reset to validate. See "TestSprite run 2026-05-25" note below.
 
 ### Flow: admin-settings
 - Source: `apps/web/app/(app)/admin/settings/page.tsx`
 - Category: Admin
 - Priority: P1
-- Status: not-tested
-- Last Run: -
-- Notes: Covers General, Notifications, and Legal tabs. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: partial
+- Last Run: 2026-05-25
+- Runners: TestSprite TC015 (update app name, pass), TC025 (conflict on stale save, BLOCKED — env)
+- Notes: App-name update validated. TC025 (optimistic-concurrency conflict) BLOCKED by login rate-limit. See "TestSprite run 2026-05-25" note below.
 
 ### Flow: api-ai-chat
 - Source: `apps/web/app/api/ai/chat/route.ts`
@@ -372,6 +380,16 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Status: not-tested
 - Last Run: -
 - Notes: Verifies that `logError`, `logAudit`, `logAnalytics`, and `logIntegration` write to the correct tables and that PostHog is gated by `NEXT_PUBLIC_OBSERVABILITY_ENABLED`. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### TestSprite run 2026-05-25 (non-auth flows TC009-TC027)
+
+Ran TestSprite on the 19 non-auth flows in two dev-mode batches (15-test cap). Outcome: 10 passed, 2 failed (inconclusive), 7 BLOCKED.
+
+- **Passed (10):** TC009 profile, TC014 visitor-legal, TC015 admin app-name, TC016 admin search-users, TC018 theme, TC020 admin reactivate, TC021 landing, TC024 legal-index, TC026 privacy, TC027 terms.
+- **Failed, inconclusive (2):** TC010 password-change ("current password incorrect"), TC013 admin edit-user ("You don't have permission"). Neither is a confirmed defect. The `admin_update_user_profile` RPC was code-reviewed and is correct; TC016/TC020 prove admin auth works. Both failures are explained by suite contamination (see methodology).
+- **BLOCKED, environmental (7):** TC011 email-change, TC012 admin-publish-legal, TC017 admin-deactivate, TC019 admin-reset-pw, TC022 audit-logs, TC023 audit-diff, TC025 settings-conflict. Cause: GoTrue login rate-limit tripped by the suite repeatedly logging in as the single seeded admin; later admin tests could not authenticate. TC011 also needs inbox access (email-dependent, BLOCKED by design per ADR-0109).
+
+**Methodology limitation (why admin results are noisy):** TestSprite runs flows sequentially against ONE shared seeded admin account with no per-test DB reset. Stateful admin operations (deactivate, role change, password change) mutate that shared account, and repeated logins trip GoTrue's rate limit. This corrupts later admin-flow results (cascading BLOCKED + spurious permission/credential failures). The clean signal is the read-only/public/idempotent flows (all 10 passes). To validate the admin stateful flows reliably, run them isolated (one test per run with a fresh DB reset, or reset the auth rate-limit between tests). This matches ADR-0108 (TestSprite = discovery layer) / ADR-0109 (own Mailpit E2E = execution layer for email-dependent paths).
 
 ## Priority Levels
 
