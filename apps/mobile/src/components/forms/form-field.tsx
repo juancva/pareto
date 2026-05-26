@@ -80,7 +80,7 @@ export function FormField({
           {showRequiredMarker && required && (
             // Decorative marker — hidden from screen readers (they rely on aria-required)
             <Text
-              className="text-sm font-medium text-destructive"
+              className="text-sm font-medium text-muted-foreground"
               importantForAccessibility="no-hide-descendants"
               aria-hidden
             >
