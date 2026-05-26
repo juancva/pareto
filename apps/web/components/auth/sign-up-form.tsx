@@ -287,7 +287,6 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
               type="submit"
               className="w-full"
               disabled={isSubmitting || (CONSENT_CONFIG.enabled && !termsAccepted)}
-              aria-describedby={termsError ? "terms-error" : undefined}
             >
               {isSubmitting ? "Creating an account..." : "Sign up"}
             </Button>

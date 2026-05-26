@@ -39,7 +39,16 @@ export async function GET(request: NextRequest) {
     // Handler is idempotent (has_welcome_email guard), so this never double-sends
     // even if the confirmation-OFF path also ran. triggerWelcomeEmail never throws.
     if (shouldSendWelcome && data.session?.access_token) {
-      await triggerWelcomeEmail(data.session.access_token, new URL(request.url).origin);
+      const result = await triggerWelcomeEmail(
+        data.session.access_token,
+        new URL(request.url).origin,
+      );
+      // Observability parity with recordSignupConsent below: a welcome-email
+      // outage (Resend down, Route Handler 5xx) is otherwise invisible here
+      // since triggerWelcomeEmail never throws (returns { ok: false }).
+      if (!result.ok) {
+        void logError("auth/callback", "Welcome email trigger returned not-ok", {});
+      }
     }
     redirect(next);
   }
