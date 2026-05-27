@@ -1,6 +1,7 @@
 ---
 description: Mobile Auth Pattern
-alwaysApply: true
+globs: "{apps/mobile/**/auth*,apps/mobile/**/login*,apps/mobile/**/sign-up*,apps/mobile/lib/auth*}"
+alwaysApply: false
 ---
 
 

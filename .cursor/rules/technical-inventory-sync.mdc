@@ -1,6 +1,7 @@
 ---
 description: Technical Inventory Sync on Create
-alwaysApply: true
+globs: "{**/*.ts,**/*.tsx,**/*.js,**/*.py,**/*.xs,supabase/**/*.sql}"
+alwaysApply: false
 ---
 
 

@@ -1,6 +1,6 @@
 ---
 description: Backend Layer Selection
-globs: "{global/backend-layer-selection,supabase/rpc-first}"
+globs: "{apps/**,supabase/**}"
 alwaysApply: false
 ---
 
