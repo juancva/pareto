@@ -170,7 +170,7 @@ DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) op
 | **Architecture & Monorepo** | 0059 (monorepo structure), 0060 (packages/ui stub), 0061 (sync-env mobile), 0062 (backend layer), 0088 (entity-hook SSoT), 0089 (cross-platform parity) |
 | **Auth & Security** | 0034 (column allowlist), 0041 (redirect security), 0043 (return-url canonical), 0072 (RLS silent failures) |
 | **UI & Design** | 0026 (UI-first), 0049 (pagination patterns), 0053 (overlay patterns), 0065 (route group index convention), 0070 (marketing navbar sticky), 0076 (Base UI intent), 0084 (mobile drawer Sheet) |
-| **Recent foundation** | 0080 (two-adapters drift), 0090 (error mapper allowlist), 0091 (fork-time index filter), 0095 (DB dump strategy) |
+| **Recent foundation** | 0080 (two-adapters drift), 0090 (error mapper allowlist), 0091 (fork-time index filter), 0095 (DB dump strategy), 0113 (canonical data-fetching) |
 
 DAC sync: small (1-2 docs) -> `/update-docs` main thread; large (3+ files or architectural) -> `doc-manager` agent. Verbal business rule/threshold -> `/capture-knowledge`.
 
@@ -184,6 +184,7 @@ Highest-traffic patterns; consult BEFORE writing equivalents. AI tends to re-der
 - **Accent-insensitive search:** `immutable_unaccent()` wrapper + functional GIN indexes; default for any RPC over user-entered text. Standard: `agent-os/standards/database/accent-insensitive-search.md`.
 - **Pagination:** offset (`DataTablePagination`, bounded "Page X of Y") vs cursor (`CursorPagination`, append-only, keyset on `created_at DESC, id DESC`). Standards: `agent-os/standards/frontend/pagination.md` + `agent-os/standards/database/cursor-pagination.md`. Decision: `docs/architecture/patterns/admin-table-pagination.md`.
 - **Response envelopes (MANDATORY):** RPC flat snake_case: `{data, total, page, page_size, total_pages}` (offset) or `{data, has_more, next_cursor}` (cursor). Edge Functions: `{data, error}` + HTTP status. SSoT: `agent-os/standards/supabase/response-envelope.md`.
+- **Data fetching (canonical):** every entity has ONE server-safe `queryOptions` factory in `packages/hooks/src/queries/<entity>.ts` (NO `"use client"`) shared by the RSC prefetch AND the thin browser hook; param defaults live inside the factory so server+client queryKeys match. 3-tier choice (RSC-only / Hybrid prefetch+hydration / Client-only). Hybrid pages read the SAME nuqs params via a shared `search-params.ts` SSoT or the prefetch is wasted (skeleton flash). Prefer HydrationBoundary over `initialData`. Standard: `agent-os/standards/global/data-fetching-strategy.md`. ADR-0113. SSoT for WHO: `global/entity-hook-ssot`.
 - **DRY / DB functions:** check `docs/architecture/technical-inventory/db-functions.md` (RPC registry) and `docs/architecture/technical-inventory/` (full inventory) before creating new logic.
 - **Performance defaults:** cache tiers via `packages/hooks/src/query-config.ts` (`CACHE_TIERS`: STATIC/SLOW/NORMAL/FAST/REALTIME). React Query: `retry: 1`, `placeholderData` for perceived speed.
 

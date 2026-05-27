@@ -515,6 +515,11 @@ files:
     priority: high
     status: active
     tech: [supabase, nextjs]
+  - path: decisions/0113-canonical-data-fetching.md
+    context: "Load when fetching data in a page or hook, creating an entity query, choosing RSC-only vs RSC-prefetch+hydration vs client-only, writing a queryOptions factory in packages/hooks/src/queries/, prefetching with HydrationBoundary, or matching a server prefetch queryKey to a client useQuery. ADR-0113: one server-safe queryOptions factory per entity shared by RSC prefetch and the thin browser hook; param defaults inside the factory so queryKeys match; shared nuqs param SSoT; use-client wall; HydrationBoundary over initialData. Standard: global/data-fetching-strategy."
+    priority: high
+    status: active
+    tech: [nextjs, react-query, supabase]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium

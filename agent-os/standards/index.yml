@@ -229,6 +229,8 @@ global:
     description: "Never store auth tokens in localStorage — httpOnly cookies, SameSite, Secure flags"
   data-privacy:
     description: "Users own their data — GDPR deletion, data export, PII handling rules"
+  data-fetching-strategy:
+    description: "HOW/WHERE to fetch data: 3-tier tree (RSC-only, Hybrid prefetch+hydration default for lists, Client-only). ONE queryOptions factory per entity (queries/<entity>.ts, no use-client) shared by RSC prefetch and thin hook. Param defaults inside factory so server+client queryKey match. Shape-match footgun (read same nuqs params or prefetch is wasted). use-client wall. HydrationBoundary over initialData. always-on"
   entity-hook-ssot:
     description: "Every domain entity has ONE canonical hook in packages/hooks/src/ — DTO mapping, URL derivation, realtime, cache-bust included. No direct supabase.from() from components. always-on"
   env-management:
