@@ -9,6 +9,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Changed: Canonical data-fetching pattern (queryOptions factory + RSC prefetch) (2026-05-26)
+
+- **Every entity now fetches through ONE server-safe `queryOptions` factory** in `packages/hooks/src/queries/<entity>.ts` (no `"use client"`), shared by the RSC prefetch and the thin browser hook. Param defaults live inside the factory so the server and client `queryKey` match exactly. Migrated: legal, profile, app-settings, notification-flags, notifications, admin-users, admin-audit-logs.
+- **Admin users + audit-logs pages server-render their first paint** via `getQueryClient` + `prefetchQuery` + `HydrationBoundary`, reading the same nuqs params the client reads (shared `search-params.ts` SSoT) so the prefetch is never wasted. No more skeleton flash on these list pages. Verified in browser (admin login), including a filtered URL.
+- **Hooks are now thin:** `useRealtimeChannel(...)` + `useQuery(factory(createClient(), params))`. Public hook APIs unchanged.
+- **Governance:** new standard `global/data-fetching-strategy`, extended `global/entity-hook-ssot`, hardened `.claude/rules/entity-hook-ssot.md` (flags raw `as <Entity>` casts in Server Components). ADR-0113.
+
 ### Added: Zero-friction signup E2E + email-change E2E + required-field a11y (2026-05-26)
 
 - **`signup-direct-entry.spec.ts` (P0 E2E):** agent-browser test covering the zero-friction signup default (`enable_confirmations = false`): form submit returns a session immediately, user lands on `/portal/dashboard`, welcome email confirmed via `has_welcome_email` RPC. Gate `E2E=1`. Coverage matrix flow #28 (signup-direct-entry).
