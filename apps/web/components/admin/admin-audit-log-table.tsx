@@ -117,13 +117,14 @@ export function AdminAuditLogTable() {
     [setFilters],
   );
 
-  const hasActiveFilters =
+  const hasActiveFilters = !!(
     filters.search ||
     filters["user-id"] ||
     filters.action ||
     filters["entity-type"] ||
     filters["date-from"] ||
-    filters["date-to"];
+    filters["date-to"]
+  );
 
   const handleClearFilters = useCallback(() => {
     void setFilters({
@@ -203,7 +204,7 @@ export function AdminAuditLogTable() {
           "date-from": filters["date-from"],
           "date-to": filters["date-to"],
         }}
-        hasActiveFilters={!!hasActiveFilters}
+        hasActiveFilters={hasActiveFilters}
         dateRange={dateRange}
         onSearchChange={handleSearchChange}
         onActionChange={(v) => void setFilters({ action: v === "all" ? null : v })}

@@ -8,7 +8,14 @@ import { getQueryClient } from "@/lib/get-query-client";
 import { adminAuditLogsQueryOptions } from "@pareto/hooks";
 import { adminAuditLogsSearchParams, toAdminAuditLogsParams } from "./search-params";
 
-export const metadata: Metadata = { title: "Audit logs" };
+export const metadata: Metadata = {
+  title: "Audit logs",
+  description: "Track all user and system actions across the platform.",
+  openGraph: {
+    title: "Audit logs",
+    description: "Track all user and system actions across the platform.",
+  },
+};
 
 const loadSearchParams = createLoader(adminAuditLogsSearchParams);
 

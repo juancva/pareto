@@ -1,13 +1,6 @@
-/**
- * URL state SSoT for the admin users table.
- *
- * The SAME nuqs parser map drives the client (`useQueryStates`) and the server
- * (`createLoader` in page.tsx). Sharing the parsers guarantees the server
- * prefetch derives the exact same filter values the client does, so the
- * React Query queryKey matches and hydration is a no-op (no skeleton flash,
- * no duplicate fetch). NO "use client": this module is imported by both the
- * Server Component page and the client table.
- */
+// NO "use client": imported by both the Server Component page (createLoader) and
+// the client table (useQueryStates), so the prefetch and client queryKeys match.
+// Per agent-os/standards/global/data-fetching-strategy.md (shape-match).
 import { parseAsString, parseAsInteger, type inferParserType } from "nuqs/server";
 import type { AdminUsersParams } from "@pareto/hooks";
 

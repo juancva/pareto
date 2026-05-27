@@ -1,15 +1,6 @@
-/**
- * URL state SSoT for the admin audit logs table.
- *
- * The SAME nuqs parser map drives the client (`useQueryStates`) and the server
- * (`createLoader` in page.tsx). Sharing the parsers guarantees the server
- * prefetch derives the exact same filter values the client does, so the
- * React Query queryKey matches and hydration is a no-op. NO "use client".
- *
- * The cursor is NOT a URL param: it lives in React state for Previous/Next
- * navigation. A server prefetch always targets the first page (cursor null),
- * which is the cursor the table mounts with, so the keys match.
- */
+// NO "use client": imported by both the Server Component page (createLoader) and
+// the client table (useQueryStates), so the prefetch and client queryKeys match.
+// Per agent-os/standards/global/data-fetching-strategy.md (shape-match).
 import { parseAsString, parseAsInteger, type inferParserType } from "nuqs/server";
 import type { AuditLogParams } from "@pareto/hooks";
 
@@ -25,8 +16,9 @@ export const adminAuditLogsSearchParams = {
 
 type AdminAuditLogsUrlState = inferParserType<typeof adminAuditLogsSearchParams>;
 
-/** Maps the nuqs URL state (kebab-case keys) to the camelCase hook params for
- *  the first page (cursor null). The client passes its own cursor from state. */
+/** Maps the nuqs URL state to AuditLogParams for the first page (cursor null).
+ *  The cursor is not a URL param: the client manages Previous/Next via React
+ *  state, and a server prefetch always targets the first page the table mounts. */
 export function toAdminAuditLogsParams(state: AdminAuditLogsUrlState): AuditLogParams {
   return {
     cursor: null,

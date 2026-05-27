@@ -110,7 +110,7 @@ export function toAdminUser(raw: AdminUserRaw, client: ParetoClient): AdminUser 
 export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsersParams) {
   const filters = {
     page: params?.page ?? 1,
-    pageSize: params?.pageSize ?? 20,
+    pageSize: params?.pageSize ?? 10,
     search: params?.search ?? "",
     role: params?.role ?? null,
     status: params?.status ?? null,
@@ -132,6 +132,7 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
       });
       if (error) throw toAppError(error);
 
+      // RPC returns Json (generated types have no signature for this envelope shape).
       const raw = data as unknown as PaginatedOffsetEnvelope<AdminUserRaw>;
       return {
         users: (raw.data ?? []).map((r: AdminUserRaw) => toAdminUser(r, client)),

@@ -136,6 +136,7 @@ export function adminAuditLogsQueryOptions(client: ParetoClient, params?: AuditL
       });
       if (error) throw toAppError(error);
 
+      // RPC returns Json (generated types have no signature for this envelope shape).
       const raw = data as unknown as PaginatedCursorEnvelope<AuditLogEntryRaw> & {
         total_count: number | null;
       };
