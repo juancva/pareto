@@ -20,6 +20,8 @@ export * from "./queries/profile";
 export * from "./queries/app-settings";
 export * from "./queries/notification-flags";
 export * from "./queries/notifications";
+export * from "./queries/admin-users";
+export * from "./queries/admin-audit-logs";
 
 // Hooks
 export * from "./use-admin-audit-logs";

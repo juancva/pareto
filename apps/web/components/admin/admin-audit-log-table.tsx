@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
+import { useQueryStates } from "nuqs";
 import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
@@ -21,24 +21,16 @@ import { useAdminAuditLogs, type AuditLogEntry } from "@pareto/hooks";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { AuditLogFilters } from "@/components/admin/audit-log/filters";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
+import { adminAuditLogsSearchParams } from "@/app/(app)/admin/audit-logs/search-params";
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
 export function AdminAuditLogTable() {
-  const [filters, setFilters] = useQueryStates(
-    {
-      search: parseAsString,
-      "user-id": parseAsString,
-      action: parseAsString,
-      "entity-type": parseAsString,
-      "date-from": parseAsString,
-      "date-to": parseAsString,
-      "page-size": parseAsInteger.withDefault(10),
-    },
-    { history: "replace" },
-  );
+  const [filters, setFilters] = useQueryStates(adminAuditLogsSearchParams, {
+    history: "replace",
+  });
 
   // Cursor stack for Previous/Next navigation
   const [cursorStack, setCursorStack] = useState<string[]>([]);

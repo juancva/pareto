@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useMemo, useEffect } from "react";
-import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
+import { useQueryStates } from "nuqs";
 
 import { MoreHorizontal, X } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
@@ -41,6 +41,7 @@ import {
   useReactivateUser,
   type AdminUser,
 } from "@/lib/hooks/use-admin-users";
+import { adminUsersSearchParams, toAdminUsersParams } from "@/app/(app)/admin/users/search-params";
 import { ErrorState } from "@/components/error-state";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
@@ -70,18 +71,7 @@ type DialogAction =
 /* ------------------------------------------------------------------ */
 
 export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
-  const [filters, setFilters] = useQueryStates(
-    {
-      search: parseAsString.withDefault(""),
-      role: parseAsString,
-      status: parseAsString,
-      page: parseAsInteger.withDefault(1),
-      "page-size": parseAsInteger.withDefault(10),
-      "sort-by": parseAsString.withDefault("created_at"),
-      "sort-dir": parseAsString.withDefault("desc"),
-    },
-    { history: "replace" },
-  );
+  const [filters, setFilters] = useQueryStates(adminUsersSearchParams, { history: "replace" });
   const [dialog, setDialog] = useState<DialogAction | null>(null);
   const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
   const [resetPwdTarget, setResetPwdTarget] = useState<AdminUser | null>(null);
@@ -95,15 +85,7 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
     };
   }, []);
 
-  const { data, isLoading, isError, refetch } = useAdminUsers({
-    page: filters.page,
-    pageSize: filters["page-size"],
-    search: filters.search,
-    role: filters.role,
-    status: filters.status,
-    sortBy: filters["sort-by"],
-    sortDir: filters["sort-dir"],
-  });
+  const { data, isLoading, isError, refetch } = useAdminUsers(toAdminUsersParams(filters));
 
   const hasActiveFilters = !!(filters.search || filters.role || filters.status);
   const deactivate = useDeactivateUser();
