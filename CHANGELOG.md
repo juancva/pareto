@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: Foundations axis Wave 2: guaranteed across every review, build, and plan path (2026-05-30)
+
+- **Coverage closed:** the `review-foundations-axis` (code-shape core: Clarity Triad + 7 proxies, DRY/KISS/YAGNI/guard-clauses, staff-grade-pareto pillars; plus realtime-by-default) now applies in EVERY review skill, reviewer agent, builder agent, and plan skill, not just the 3 that carried an inline axis before. The bar is Code-as-Context for the FUTURE (understand/maintain/build-on-top), NOT conformity to current code (pre-existing bad patterns are surfaced as CaC-debt, never the conformity target).
+- **Review path:** standardized "Foundations axis" pointer added to `security-review`, `performance-review`, `edge-cases-review`, `architecture-review`, `plan-refine-self-review`; the 3 prior axes (`code-review`, `frontend-review`, `db-review`) re-aligned to the same wording (lead pointer + domain emphasis). Reviewer agents (`security-reviewer`, `edge-cases-reviewer`, `performance-reviewer`, `frontend-reviewer`) got the inline pointer; `code-reviewer`/`architecture-reviewer`/`db-reviewer` aligned. Orchestrator `full-review-loop` + `panoramic-review` state every dispatched reviewer applies the axis.
+- **Build path:** 11 builder agents (`builder`, `ui-builder`, `mobile-builder`, `universal-builder`, `supabase-specialist`, `nextjs-specialist`, `ai-specialist`, `email-specialist`, `stripe-specialist`, `migrator`, `refactorer`) + the `ui-builder`/`mobile-builder` SKILLs got the write-time pointer ("the code you produce must be excellent Code-as-Context for the future, not just pass tests").
+- **Plan path:** `shape-spec` ALWAYS bakes `review-foundations-axis` into every task's `standards:`; `plan-review-loop` Dim 8 broadened to the full axis (rejects plans whose code shape would be poor Code-as-Context); `audit-plan` check 7b flags any task whose `standards:` lacks the axis.
+- **Safety-net:** CLAUDE.md (this repo + user-scope) carries the CaC-for-future bar + axis pointer; `standards-injection-coverage` notes the axis is always-on (build + review) and the copies are sync-maintained. All 15 changed skills scored >=90 (no regression). Wave 1 (axis SSoT + engine always-on + `sync-foundations-axis.sh` + drift rule + 13 mirrored copies) unchanged.
+
 ### Added: Clarity Triad Ola B: /clarity-census engine + polish-template --clarity (2026-05-30)
 
 - **`/clarity-census` skill** (user-scope): exhaustive clarity/complexity census of the whole codebase. Enumerates every artifact (276 inventoried + 71 drift = 347 items), tier-1 scores ALL deterministically (7 binary proxies via grep + dependency-cruiser hop-depth), deep-evaluates only suspects via parallel sub-agents, resumable. Scored 95/100 (A) via /artifact-scorer.
