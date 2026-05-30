@@ -1,6 +1,6 @@
 # Pareto
 
-> **The AI-native full-stack template.** Next.js + Supabase + Expo, a curated coding ecosystem (200 standards, 104+ ADRs, Claude Code rules + skills), and production-grade defaults. Batteries included, AI-fluent from day one.
+> **The AI-native full-stack template.** Next.js + Supabase + Expo, a curated coding ecosystem (201 standards, 105+ ADRs, Claude Code rules + skills), and production-grade defaults. Batteries included, AI-fluent from day one.
 
 <!-- TODO(fork): replace this placeholder with a screenshot of your app's landing page or admin portal. -->
 <!-- Suggested: 1280x720 PNG captured via `/visual-qa` or `/web-qa`. Renders inline in GitHub repo header. -->
@@ -16,7 +16,7 @@ _En espanol: calidad nivel Staff Engineer aplicada con esfuerzo Pareto. Forkeas 
 Pareto treats AI coding assistants (Claude Code, Cursor, Codex) as first-class collaborators, not a bolt-on. The AI ecosystem is the moat:
 
 - **200 coding standards** in `agent-os/standards/` codify HOW: backend layer selection (RPC > Edge > Route > Server Action), RLS pragmatic, response envelopes, query anti-patterns, React Native parity. Your AI reads them, you do not re-explain.
-- **104 ADRs** in `docs/decisions/` lock in WHY. Past decisions never get re-debated.
+- **105 ADRs** in `docs/decisions/` lock in WHY. Past decisions never get re-debated.
 - **DAC (Documentation-as-Context)** in `docs/`: `index.yml` master manifest + technical inventory as a DRY guard so AI checks before duplicating.
 - **Claude Code config baked in**: project rules in `.claude/rules/` (auto-loaded by context), project skills in `.claude/skills/`, MCP servers (`shadcn`, `posthog`) wired, `CLAUDE.md` with explicit conventions.
 - **Review skills cite standards by path** (`code-review`, `security-review`, `frontend-review`, `db-review`), so every finding is traceable to the rule that produced it.
@@ -54,10 +54,10 @@ Full setup, env vars, monorepo layout, deploy steps, and tech stack details: [**
 | Auth (email + OAuth)       | Build it            | Login form       | Full auth + account management page                 |
 | Multi-tenant               | Retrofit later      | Not included     | Day one (RLS + roles + auto-org)                    |
 | Observability              | Set up yourself     | Not included     | Provider-agnostic API + 4-table logging             |
-| Security hardening         | Hope you catch it   | Basic            | 104 ADRs + CI scanning + production defaults         |
+| Security hardening         | Hope you catch it   | Basic            | 105 ADRs + CI scanning + production defaults         |
 | Design system              | Install + configure | Minimal          | 43 components, dark mode, semantic tokens           |
 | Testing                    | Set up yourself     | Not included     | 555+ tests passing, patterns ready                  |
-| AI assistant fluency       | Re-explain weekly   | Not included     | 200 standards + DAC + Claude Code config            |
+| AI assistant fluency       | Re-explain weekly   | Not included     | 201 standards + DAC + Claude Code config            |
 | Cross-platform             | Separate repos      | Not included     | Monorepo + auth parity (web + mobile)               |
 | Time to first feature      | Weeks               | Days             | Hours                                               |
 
