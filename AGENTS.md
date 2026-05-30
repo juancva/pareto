@@ -9,6 +9,8 @@ Distilled from `CLAUDE.md`. Full details there.
 
 4 pillars every change must pass: (1) Performance, (2) Security, (3) Modularity, (4) Scalability.
 
+**Clarity Triad:** code clear enough that a junior dev or no-coder reads the interface without the implementation, and the AI codes correctly by analogy; 7 binary clarity proxies in `agent-os/standards/global/software-fundamentals.md` F3.
+
 ## Stack
 
 - Next.js 16 (App Router) + Expo SDK 55 (React Native) + Supabase + React 19
