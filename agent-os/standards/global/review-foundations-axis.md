@@ -1,0 +1,61 @@
+---
+name: Review Foundations Axis
+description: The cross-cutting foundational axis every reviewer AND builder applies in addition to its domain: judge code as Code-as-Context for the future, Clarity Triad + 7 proxies, DRY/KISS/YAGNI/guard-clauses, staff-grade-pareto pillars, realtime-by-default. Distilled + portable; mirrored into review/build skill folders.
+domain: global
+tech: [global]
+status: active
+---
+
+# Review Foundations Axis
+
+The single cross-cutting set every reviewer applies IN ADDITION to its domain checks, and every builder applies AS IT WRITES. It is a distillation (a checklist that cites its SSoT files for full detail), deliberately self-sufficient so it stays correct even when copied into a skill folder or forked into a plugin/template. It is mirrored into review/build skills as `references/foundations-axis.md` by `~/.claude/scripts/sync-foundations-axis.sh`; the source of truth is THIS file.
+
+## Section 0: The bar (Code-as-Context for the future)
+
+Judge each artifact by ONE question: **"Is this clear enough to be CORRECT context for the next AI or human to UNDERSTAND, MAINTAIN, and BUILD ON TOP of?"** Not "does it pass tests", not "does it match what's already here".
+
+- Implementation clarity must be EXCELLENT, never merely "good enough": the code IS the context an AI reads and generates by analogy, and the surface a junior dev or no-coder learns from.
+- **Do NOT rubber-stamp existing code.** Conform to an existing pattern ONLY when it is genuinely good Code-as-Context. If the existing code is a poor pattern, flag it as CaC-debt and do NOT propagate it or cite it as canonical. This OVERRIDES the default reviewer reflex "pre-existing never blocks / match what's already here": pre-existing bad code may not block the current PR, but it is surfaced as CaC-debt and is never the conformity target for new code.
+- Every finding cites the violated proxy/principle by name or number. "Could be clearer" is not actionable; "proxy 3 gray-box: 9 positional params" is.
+
+## Section 1: Clarity Triad + 7 binary proxies (software-fundamentals F3)
+
+A deep module (simple interface over rich implementation) pays off three ways at once because they are one property: easy to change (complexity encapsulated), readable by a junior/no-coder from the interface alone, and lets an AI generate correct code by analogy. Measure by 7 binary pass/fail proxies (cite by number):
+1. **Module depth** -- rich behind a simple interface; a single-caller pass-through fails the deletion test.
+2. **Indirection <= 3** -- file hops to follow a flow end to end; > 3 is a signal (objective via dependency-cruiser where available).
+3. **Gray-box test** -- usable from name + signature + types without reading the body.
+4. **Ubiquitous language** -- names match CONTEXT.md domain terms, no mental translation.
+5. **Easy-to-test = easy-to-understand** -- needs 4+ mocks / heavy setup => interface is wrong, deepen first.
+6. **WHY present, WHAT absent** -- comments explain non-obvious why; names say the what.
+7. **Single canonical pattern** -- exactly one correct way per concern (response envelope, entity-hook SSoT, backend-layer); two ways = doubt.
+
+## Section 2: Dev principles (dev-principles.md), priority KISS > YAGNI > DRY
+
+- **KISS** -- boring over clever; a clear 50-line function beats a clever 30-line one.
+- **YAGNI** -- no abstractions for hypothetical futures; three similar lines beat a premature abstraction.
+- **DRY** -- extract at 3 occurrences (flag at 2 only with measurable cost); SSoT for constants/configs/types. DRY is about knowledge duplication, not text.
+- **Composition over inheritance** -- hooks/mixins/function composition; no class hierarchies 3+ deep.
+- **Guard clauses & fail-fast** -- validate at the top, exit early, throw at the boundary; no nested if-pyramids.
+- **Measurable cost rule** -- flag a violation only when you can name the measurable cost (severity: critical / should-fix / nice-to-have); makes "is this confusing?" objective via the proxies above.
+
+## Section 3: Staff-grade Pareto (4 pillars + junior test)
+
+Every change passes all four: **Performance** (cache by default, no extra round-trips, loading states), **Security** (server-side validation, RLS INSERT/UPDATE parity, never trust the frontend, least privilege), **Modularity** (SSoT for constants/types, RPC-first, deps inward, deep modules), **Scalability** (query patterns that survive 1M+ rows, paginated lists, stateless functions). Never enterprise (no ceremony), never junior-*quality* (no slop) -- but ALWAYS junior-*comprehensible* (the junior test: a junior dev or no-coder understands the interface without the implementation). Staff-grade = senior-quality AND newcomer-readable at once.
+
+## Section 4: Realtime-by-default (mandatory for the user's stack)
+
+Every UI with mutable data uses Supabase Realtime. Skipping requires an authorization comment `// realtime: skipped: {reason}: authorized by {name} on {date}`. (Supabase-app-scoped: for a non-Supabase fork, this section is N/A; the reviewer notes the realtime equivalent or skips.)
+
+## How to apply
+
+- Reviewers: run these checks IN ADDITION to your domain checks; cite the violated proxy/principle. Tier 1 = no-behavior-change fix; Tier 2 = shallow->deep refactor with a trade-off; Tier 3 = interface/architecture change (hand off to `/improve-codebase-architecture`, grill required).
+- Builders: apply AS YOU WRITE. The code you produce must be excellent Code-as-Context for the future, not just pass tests.
+- Planners: every phase/task must be planned to satisfy this axis (`shape-spec` bakes it into `standards:`; `plan-review-loop` rejects plans whose code shape would be poor CaC).
+
+## Sources (cite for full detail; this axis is the portable distillation)
+
+- `agent-os/standards/global/software-fundamentals.md` (F1-F6 + Clarity Triad + 7 proxies)
+- `agent-os/standards/global/dev-principles.md` (DRY/KISS/YAGNI/composition/guard-clauses/measurable-cost)
+- `agent-os/standards/global/staff-grade-pareto.md` (4 pillars; project-scope, essence inlined above for portability)
+- `~/.claude/rules/realtime-by-default.md` + `supabase/realtime-by-default` standard
+- ADR-0114 (Clarity Triad lens). Drift guard: `~/.claude/rules/foundations-axis-drift.md`.

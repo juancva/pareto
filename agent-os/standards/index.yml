@@ -183,6 +183,8 @@ frontend:
     description: "Base element styles (a, h1-h6, ul/ol, code, blockquote) via Tailwind @layer components so prose content renders correctly without wrapping every element in a utility class."
 
 global:
+  review-foundations-axis:
+    description: "The portable cross-cutting axis every reviewer + builder applies: Code-as-Context-for-the-future bar (judge by future understand/maintain/extend, not conformity to current code), Clarity Triad + 7 proxies, DRY/KISS/YAGNI/guard-clauses, staff-grade-pareto pillars, realtime-by-default. Always-on; distilled + portable; mirrored into review/build skill folders."
   software-fundamentals:
     description: "Six engineering fundamentals at DRY/KISS level: shared design concept before coding, ubiquitous language, deep modules, interface is the test surface, small deliberate steps, AI verbosity is a defect. Brooks/Evans/Ousterhout/Thomas-Hunt/Beck/Pocock."
   architecture-vocabulary:
