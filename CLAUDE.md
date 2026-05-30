@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Purpose
 
-**Quality bar: Staff-grade Pareto.** Staff Engineer floor + Pareto effort (80% of cases with 20% of effort, but that 20% excellent). Never enterprise, never junior. **Clarity Triad:** code clear enough that a junior dev or no-coder reads the interface without the implementation, and the AI codes correctly by analogy; 7 binary clarity proxies in `agent-os/standards/global/software-fundamentals.md` F3. Audit the whole codebase with `/clarity-census` (ADR-0114).
+**Quality bar: Staff-grade Pareto.** Staff Engineer floor + Pareto effort (80% of cases with 20% of effort, but that 20% excellent). Never enterprise, never junior. **Clarity Triad:** code clear enough that a junior dev or no-coder reads the interface without the implementation, and the AI codes correctly by analogy; 7 binary clarity proxies in `agent-os/standards/global/software-fundamentals.md` F3. Audit the whole codebase with `/clarity-census` (ADR-0114). **Foundations axis (review + build + plan):** every reviewer, builder, and plan task applies `review-foundations-axis` (code-shape core + realtime), judging code as Code-as-Context for the FUTURE (understand/maintain/build-on-top), NOT conformity to current code (pre-existing bad patterns are CaC-debt, never the target).
 
 Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current state: Auth + Account + Storage + Email + Notifications + Admin + Legal CMS + Marketing + AI chat. Roadmap: `docs/product/roadmap-ideas.md`.
 
@@ -155,7 +155,7 @@ DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) op
 
 | Role | Standards (path under `agent-os/standards/`) |
 |------|----------------------------------------------|
-| **Foundation** | global/software-fundamentals, global/dev-principles, global/staff-grade-pareto, global/worktree-safety |
+| **Foundation** | global/review-foundations-axis, global/software-fundamentals, global/dev-principles, global/staff-grade-pareto, global/worktree-safety |
 | **Backend** | global/backend-layer-selection, global/entity-hook-ssot, global/cross-platform-development, supabase/response-envelope, supabase/rpc-first, supabase/rls-pragmatic, supabase/session-proxy-pattern |
 | **Queries** | database/search-progressive-upgrade, database/accent-insensitive-search, database/cursor-pagination, database/migration-safety |
 | **Frontend** | frontend/design-first-workflow, frontend/modal-sheet-drawer-patterns, frontend/form-patterns, frontend/spacing-scale, frontend/pagination, frontend/accessibility-baseline, frontend/admin-ui-patterns |
