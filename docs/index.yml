@@ -1696,10 +1696,15 @@ files:
     status: stub
     tech: [stripe, supabase]
   - path: integrations/README.md
-    context: "Load when connecting to third-party APIs or external systems."
-    priority: low
-    status: stub
+    context: "Inventory of third-party providers this template ships pre-wired (Supabase, Resend, Vercel). Load to discover integration SSoT docs."
+    priority: high
+    status: active
     tech: [domain]
+  - path: integrations/email-resend.md
+    context: "Load when working on email flows, debugging deliverability, planning Resend setup at fork-time, writing or running automated email tests, or coaching a human through manual email testing. Contains source-cited Resend limits, domain-verification restrictions, CLI/MCP availability, and the AI-automatable vs human-only action map."
+    priority: high
+    status: active
+    tech: [resend, supabase]
   - path: integrations/setup-providers.md
     context: "Load when wiring a fresh fork to real provider accounts (Supabase remote, Vercel, Resend) via /setup-providers, or when debugging .pareto/setup-state.json."
     priority: high

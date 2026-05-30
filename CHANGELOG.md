@@ -9,6 +9,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: Resend integration SSoT doc with verified limits + AI fork-time playbook (2026-05-30)
+
+- New `docs/integrations/email-resend.md`: source-cited reference (Resend docs URLs) for free-plan limits (100/day, 3000/month, 5 req/s, 30-day log retention, 1 verified domain), domain-verification restrictions (no "sandbox" terminology), `onboarding@resend.dev` default sender behavior, `*@resend.dev` test addresses for bounce/complaint flows, official CLI (`resend-cli`) and MCP (`resend-mcp`), and the AI-automatable vs human-only action map for fork-time setup.
+- Fixed `docs/integrations/README.md` which falsely claimed "no external integrations exist yet"; added an inventory table listing Supabase, Resend, Vercel with SSoT links.
+- Extended `docs/operations-sop/email-resend-setup.md` with a "Limits, restrictions & troubleshooting" shortlist pointing to the SSoT.
+- Added `docs/index.yml` entry so AI loads the doc at fork-time when working on email flows or test design.
+- Added `.claude/rules/email-integration-sync.md` (path-scoped to `apps/web/lib/email/**`, `apps/web/app/api/auth/post-signup-email/**`, `supabase/config.toml`): edit-time reminder to keep the integration doc in sync. Sister of `supabase-foundation-sync.md`.
+- Added a fork-time note to top-level README.md flagging the domain-verification trap (sends to non-owner addresses silently fail on a fresh free-plan account).
+
 ### Changed: Canonical data-fetching pattern (queryOptions factory + RSC prefetch) (2026-05-26)
 
 - **Every entity now fetches through ONE server-safe `queryOptions` factory** in `packages/hooks/src/queries/<entity>.ts` (no `"use client"`), shared by the RSC prefetch and the thin browser hook. Param defaults live inside the factory so the server and client `queryKey` match exactly. Migrated: legal, profile, app-settings, notification-flags, notifications, admin-users, admin-audit-logs.

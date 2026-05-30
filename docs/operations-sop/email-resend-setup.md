@@ -174,6 +174,21 @@ After this, auth emails will route through Resend instead of Supabase's default 
 
 ---
 
+## Limits, restrictions & troubleshooting
+
+The exhaustive, source-cited reference lives in [`../integrations/email-resend.md`](../integrations/email-resend.md). Shortlist most relevant to setup/operations:
+
+- **Free plan:** 100 emails/day, 3,000/month, 1 verified domain, 30-day log retention ([resend.com/pricing](https://resend.com/pricing)).
+- **API rate limit:** 5 req/s per team. Over the limit returns HTTP 429 with `rate_limit_exceeded` + `retry-after` headers ([api-reference/rate-limit](https://resend.com/docs/api-reference/rate-limit.md)).
+- **Domain not verified yet?** You can only send to the Resend account-owner's email until DNS is verified. Sends to other addresses return 200 and go nowhere visible ([llms-full](https://resend.com/docs/llms-full.txt)). Resend does NOT call this "sandbox" or "test mode"; do not search for those terms.
+- **Default sender for the first smoke:** `onboarding@resend.dev` works without any domain setup, but only to the account-owner address.
+- **Test addresses (for automated bounce/complaint scenarios):** `delivered@resend.dev`, `bounced@resend.dev`, `complained@resend.dev`, `suppressed@resend.dev` ([send-test-emails](https://resend.com/docs/dashboard/emails/send-test-emails.md)).
+- **Supabase rate limit (independent of Resend):** `max_frequency` in `supabase/config.toml` (default 60s between auth emails to the SAME address). The second request inside the window returns HTTP 200 but sends no email.
+- **First email to a new inbox usually lands in spam** (the sending domain is new to the recipient's mail server). Mark "Not spam" once.
+- **Dashboard for delivery status:** [resend.com/emails](https://resend.com/emails). Free-plan log retention is 30 days.
+
+---
+
 ## Welcome email: production delivery gap (deferred follow-up)
 
 The welcome-email flow is COMPLETE and robust as of 2026-05-26. It is NOT new code work; the only remaining step is production env configuration.

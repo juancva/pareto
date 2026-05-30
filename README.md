@@ -47,6 +47,8 @@ Mobile (optional): `pnpm sync-env:mobile && pnpm dev:mobile`.
 
 Full setup, env vars, monorepo layout, deploy steps, and tech stack details: [**FORK-GUIDE.md**](FORK-GUIDE.md).
 
+**Email (Resend) at fork-time.** A fresh Resend account on the Free plan only delivers to the account-owner's email until you add and verify a custom domain; sends to any other address return 200 and go nowhere. Read [`docs/integrations/email-resend.md`](docs/integrations/email-resend.md) before designing tests or wiring the welcome email; it lists the verified limits (100/day, 5 req/s), the official CLI/MCP, and which steps an AI can automate vs which steps still need you at your DNS registrar.
+
 ## Pareto vs. alternatives
 
 | What you need              | From scratch        | Supabase starter | Pareto                                              |

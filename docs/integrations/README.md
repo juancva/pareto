@@ -1,14 +1,23 @@
 ---
 TITLE: External Integrations
-AI_CONTEXT: Load when connecting to third-party APIs or external systems.
-DEPENDENCIES: []
+AI_CONTEXT: Load when connecting to third-party APIs or external systems. Lists every integration this template ships with and points to its SSoT doc.
+DEPENDENCIES:
+  - ./email-resend.md
+  - ./setup-providers.md
+  - ../operations-sop/email-resend-setup.md
 TECH: [domain]
-STATUS: not-implemented
+STATUS: implemented
 ---
 
 # External Integrations
 
-No external integrations exist yet beyond Supabase itself.
+Inventory of third-party providers this template ships pre-wired. Each entry links to the SSoT doc with limits, restrictions, and fork-time AI guidance.
+
+| Provider | Purpose | Status | SSoT |
+|---|---|---|---|
+| Supabase | Auth + DB + Storage + Realtime | shipped | (see `docs/architecture/supabase-foundation.md` and `docs/features/auth/`) |
+| Resend | Welcome email + optional GoTrue auth emails (signup/recovery/email-change) | shipped | [`./email-resend.md`](./email-resend.md) (limits, restrictions, fork-time AI playbook), setup walkthrough in [`../operations-sop/email-resend-setup.md`](../operations-sop/email-resend-setup.md) |
+| Vercel | Hosting + DNS for the verified email domain | shipped | [`./setup-providers.md`](./setup-providers.md) |
 
 ## When to Add Integration Docs
 
