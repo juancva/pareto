@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: Clarity Triad quality lens (Ola A: concept + standards + reviewers + inventory sync) (2026-05-30)
+
+- **Concept codified in `software-fundamentals` F3** (canonical `~/.claude/...` + Pareto mirror): clarity is one principle with three payoffs at once (a deep module is easy to change, readable by a junior dev or no-coder from the interface alone, and lets an AI generate correct code by analogy), measured by 7 binary pass/fail proxies, not a fuzzy judgment. "Confusing to a newcomer" is a defect.
+- **Propagated:** `staff-grade-pareto` inverts the polarity of "junior" in the Modularity pillar (junior-quality = reject, junior-comprehension = require); `dev-principles` makes "recurrent confusion" objective via the proxies; `pocock-fundamentals` rule and both CLAUDE.md files carry a one-line safety-net.
+- **Reviewers gained the lens:** `code-review` Principle 0 extended with the Ousterhout frame + junior test; `frontend-review` and `db-review` cite-the-proxy-by-number (db calibrated to catch many-param / dual-semantics RPCs); `architecture-reviewer` and `refactorer` apply the junior test as the complement to the deletion test.
+- **Inventory freshness:** `technical-inventory-sync` rule extended from create-only to create/update/delete + React components + hooks + a `/capture-capability` nudge; `update-docs` Phase 5.7 now runs whenever `template-capabilities.md` exists (not template-only); a new read-only `post-edit-inventory-nudge` hook fires only on NEW untracked artifact files (premortem-hardened: untracked gate, per-file dedup, <100ms, exit 0 always).
+- **Decision recorded:** ADR-0114 (Clarity Triad lens; dependency-cruiser over graphify for objective indirection). Ola B (the `/clarity-census` engine + `polish-template --clarity`) builds on this.
+
 ### Added: Resend integration SSoT doc with verified limits + AI fork-time playbook (2026-05-30)
 
 - New `docs/integrations/email-resend.md`: source-cited reference (Resend docs URLs) for free-plan limits (100/day, 3000/month, 5 req/s, 30-day log retention, 1 verified domain), domain-verification restrictions (no "sandbox" terminology), `onboarding@resend.dev` default sender behavior, `*@resend.dev` test addresses for bounce/complaint flows, official CLI (`resend-cli`) and MCP (`resend-mcp`), and the AI-automatable vs human-only action map for fork-time setup.

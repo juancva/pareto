@@ -520,6 +520,11 @@ files:
     priority: high
     status: active
     tech: [nextjs, react-query, supabase]
+  - path: decisions/0114-clarity-triad-quality-lens.md
+    context: "Load when reviewing or writing code for clarity/complexity, judging whether a module/hook/RPC/component is clear enough, choosing how to measure indirection objectively, or extending a reviewer with the junior test. ADR-0114: clarity is one principle with three payoffs (maintainer, newcomer human, AI reader) measured by 7 binary pass/fail proxies, not a fuzzy judgment; the junior test complements the deletion test; dependency-cruiser (not graphify) is the indirection tool. SSoT: software-fundamentals F3."
+    priority: high
+    status: active
+    tech: [global, nextjs, supabase]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium
