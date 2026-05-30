@@ -104,6 +104,59 @@ export function adminUsersQueryOptions(/* ... */) { /* ... */ }
 - `initialData` scatters the raw payload through props and re-introduces the shape-drift risk this whole pattern exists to kill.
 - Use `initialData` ONLY when there is no QueryClient boundary available (rare).
 
+## Does NOT cover
+
+This standard covers the READ path (queries, prefetch, hydration). It does NOT cover:
+
+- **Mutations:** use `useMutation` directly with `queryClient.invalidateQueries({ queryKey })` against the same key the factory produces. No mutation factory.
+- **Infinite / cursor-paginated queries:** the factory pattern still applies, but use `infiniteQueryOptions` instead. See `database/cursor-pagination` for the cursor envelope.
+- **Suspense / streaming:** orthogonal. Pair with `useSuspenseQuery` only when the page has a Suspense boundary; default is `useQuery`.
+- **Server Actions:** out of scope (writes, not reads). See `global/backend-layer-selection` for when a Server Action is even valid.
+- **Edge Function calls:** the factory can call them via `client.functions.invoke(...)`, but choose RPC first per `global/backend-layer-selection`.
+
+## Enforcement
+
+Path-scoped rule (auto-loaded for `apps/**`): `.claude/rules/entity-hook-ssot.md` (Trigger B detects raw `as <Entity>` casts in RSC without the mapper).
+
+Reviewer agents that gate this standard:
+- `frontend-reviewer`: every Hybrid page touches both server prefetch and client hook; verifies factory split, `"use client"` wall, shared nuqs SSoT.
+- `db-reviewer`: when the diff adds/edits a `packages/hooks/src/queries/*.ts` file, checks queryFn shape + RPC contract.
+- `code-reviewer`: catches `initialData` scatter and `next/headers` imports inside `packages/hooks/src/queries/**`.
+
+Mechanical verification (grep heuristics; reviewer should run these on the diff):
+
+```
+# Critical: factory must NOT carry "use client" or import next/headers
+grep -l "\"use client\"" packages/hooks/src/queries/         # MUST be empty
+grep -l "from ['\"]next/headers" packages/hooks/src/queries/ # MUST be empty
+
+# Critical: client/server must read same params
+diff <(grep -E "^\s+(search|page|page-size|sort-by|sort-dir|role|status)" \
+       apps/web/app/.../search-params.ts) \
+     <(grep -E "useQueryStates" apps/web/components/.../<table>.tsx -A 5)
+
+# Should-fix: prefer HydrationBoundary over initialData
+grep -rn "initialData={" apps/web/app/                       # SHOULD be empty
+```
+
+## Violation severity
+
+| Violation | Severity |
+|---|---|
+| Factory module carries `"use client"` | critical |
+| Factory imports `next/headers` or `@/lib/supabase/server` | critical |
+| RSC casts raw RPC response as `<DTO>` without the mapper | critical |
+| Hybrid page reads different params than the client (no shared nuqs SSoT) | should-fix |
+| Page uses `initialData` instead of `HydrationBoundary` | should-fix |
+| Param defaults live in the page instead of the factory | should-fix |
+| Browser hook missing `useRealtimeChannel` (mutable data) | critical (covered by `supabase/realtime-by-default`) |
+
+## Skip when
+
+- Marketing / static / public pages with no user-specific data: RSC-only is fine; no factory needed.
+- One-shot reads inside a Server Action (those return raw data to a form; not cached).
+- Test fixtures and storybook stories.
+
 ## Rules
 
 - One `queries/<entity>.ts` factory per entity; both prefetch and hook consume it.
