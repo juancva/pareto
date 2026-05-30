@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Purpose
 
-**Quality bar: Staff-grade Pareto.** Staff Engineer floor + Pareto effort (80% of cases with 20% of effort, but that 20% excellent). Never enterprise, never junior.
+**Quality bar: Staff-grade Pareto.** Staff Engineer floor + Pareto effort (80% of cases with 20% of effort, but that 20% excellent). Never enterprise, never junior. **Clarity Triad:** code clear enough that a junior dev or no-coder reads the interface without the implementation, and the AI codes correctly by analogy; 7 binary clarity proxies in `agent-os/standards/global/software-fundamentals.md` F3.
 
 Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current state: Auth + Account + Storage + Email + Notifications + Admin + Legal CMS + Marketing + AI chat. Roadmap: `docs/product/roadmap-ideas.md`.
 

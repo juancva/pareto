@@ -88,6 +88,8 @@ Webhooks ALWAYS in Edge Functions (Vercel rollback would kill billing if in Rout
 - Functions over 50 lines (split or document why)
 - Files over 250 lines with no companion `references/` (skill files) or sub-modules (code files)
 
+Objective lens for "is this confusing to a newcomer or AI?": the 7 binary Clarity Triad proxies in `global/software-fundamentals` F3. Cite the violated proxy by number, never a fuzzy "is it clear?" judgment.
+
 ## 9. Cross-platform variants
 
 Platform-specific subsets:
