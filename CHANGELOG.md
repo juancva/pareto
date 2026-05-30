@@ -9,6 +9,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: Clarity Triad Ola B: /clarity-census engine + polish-template --clarity (2026-05-30)
+
+- **`/clarity-census` skill** (user-scope): exhaustive clarity/complexity census of the whole codebase. Enumerates every artifact (276 inventoried + 71 drift = 347 items), tier-1 scores ALL deterministically (7 binary proxies via grep + dependency-cruiser hop-depth), deep-evaluates only suspects via parallel sub-agents, resumable. Scored 95/100 (A) via /artifact-scorer.
+- **`dependency-cruiser`** added as the objective indirection tool (devDependency + `.dependency-cruiser.cjs` + `tsconfig.depcruise.json` resolving the `@/` alias + `@pareto/*` workspaces). Clean run: 370 modules. Demonstrated hop-depth 5 on the profile-form -> storage flow (>3 flagged). ADR-0114 (depcruise over graphify).
+- **`polish-template --clarity`** mode: delegates to /clarity-census and maps findings into the Tier 1/2/3 gate; new gate Check 1b (the junior/no-coder test) enforces the human side of Code-as-Context.
+- **First census run** (`docs/qa/clarity-census/report-2026-05-30.md` + `cleanup-plan.md`): re-detected the ground-truth findings (mobile `account.tsx` 11-piece state + missing `useServerSyncedField` reuse; `update_my_profile` 9-param dual-semantics RPC) and surfaced 71 uninventoried files (mobile screens) + a stale inventory row.
+
 ### Added: Clarity Triad quality lens (Ola A: concept + standards + reviewers + inventory sync) (2026-05-30)
 
 - **Concept codified in `software-fundamentals` F3** (canonical `~/.claude/...` + Pareto mirror): clarity is one principle with three payoffs at once (a deep module is easy to change, readable by a junior dev or no-coder from the interface alone, and lets an AI generate correct code by analogy), measured by 7 binary pass/fail proxies, not a fuzzy judgment. "Confusing to a newcomer" is a defect.

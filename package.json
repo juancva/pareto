@@ -32,9 +32,13 @@
     "typecheck:mobile": "turbo run typecheck --filter=@pareto/mobile",
     "test:mobile": "turbo run test --filter=@pareto/mobile",
     "sync-env:mobile": "node scripts/sync-mobile-env.mjs",
+    "depcruise": "depcruise --config .dependency-cruiser.cjs",
+    "depcruise:check": "depcruise --config .dependency-cruiser.cjs --output-type err apps/web packages",
+    "depcruise:metrics": "bash scripts/depcruise-run.sh",
     "prepare": "husky"
   },
   "devDependencies": {
+    "dependency-cruiser": "^17.4.3",
     "husky": "^9.1.7",
     "turbo": "latest",
     "typescript": "^5"

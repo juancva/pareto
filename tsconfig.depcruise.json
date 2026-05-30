@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "comment": "Standalone tsconfig for dependency-cruiser. Inlines the @pareto/config chain so depcruise does not need to resolve workspace packages during config loading. NOT used for compilation.",
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": false,
+    "paths": {
+      "@/*": ["./apps/web/*"],
+      "@pareto/db": ["./packages/db/src/index.ts"],
+      "@pareto/db/*": ["./packages/db/src/*"],
+      "@pareto/hooks": ["./packages/hooks/src/index.ts"],
+      "@pareto/hooks/*": ["./packages/hooks/src/*"],
+      "@pareto/types": ["./packages/types/src/index.ts"],
+      "@pareto/types/*": ["./packages/types/src/*"],
+      "@pareto/utils": ["./packages/utils/src/index.ts"],
+      "@pareto/utils/*": ["./packages/utils/src/*"],
+      "@pareto/validators": ["./packages/validators/src/index.ts"],
+      "@pareto/validators/*": ["./packages/validators/src/*"],
+      "@pareto/storage": ["./packages/storage/src/index.ts"],
+      "@pareto/storage/*": ["./packages/storage/src/*"],
+      "@pareto/ui": ["./packages/ui/src/index.ts"],
+      "@pareto/ui/*": ["./packages/ui/src/*"],
+      "@pareto/config": ["./packages/config/index.ts"],
+      "@pareto/config/*": ["./packages/config/*"]
+    },
+    "baseUrl": "."
+  },
+  "include": [
+    "apps/web/**/*.ts",
+    "apps/web/**/*.tsx",
+    "packages/**/*.ts",
+    "packages/**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "**/.next/**",
+    "**/dist/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx",
+    "supabase/functions",
+    "apps/mobile"
+  ]
+}
