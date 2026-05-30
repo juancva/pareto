@@ -51,6 +51,23 @@ Domain terminology drift is the silent killer of AI-navigable codebases. The age
 | Simple interface | Complex interface |
 | Hides complexity | Surfaces complexity |
 
+### Clarity Triad (the one principle, three payoffs)
+
+> **Clarity Triad.** Un modulo profundo (Ousterhout, *A Philosophy of Software Design*: interfaz simple, implementacion rica) produce TRES beneficios a la vez, que son consecuencia del mismo principio, no tres principios distintos: (1) es facil de cambiar porque la complejidad esta encapsulada; (2) un junior dev o no-coder entiende la interfaz sin leer la implementacion; (3) una IA que lee el codigo como contexto genera codigo correcto por analogia. La complejidad (todo lo que hace un sistema dificil de entender y modificar) es el enemigo comun de los tres. Si algo es confuso para un humano nuevo al codigo, es un defecto, no un gusto.
+
+The three payoffs are not three goals to trade off; they are one property (complexity encapsulated behind a simple interface) seen from three angles: the maintainer, the newcomer human (junior dev or no-coder), and the AI reader. Anchored in Ousterhout (*A Philosophy of Software Design*) and Pocock ("design the interface, delegate the implementation", AI Engineer Europe 2026).
+
+**Clarity proxies (binary pass/fail, NOT a fuzzy "is it clear?" judgment):**
+1. **Profundidad de modulo:** interfaz simple sobre implementacion rica (deep) vs muchos modulos chicos con interfaces complejas (shallow). Shallow con 1 solo caller = candidato a deletion test.
+2. **Indirreccion <= 3:** numero de saltos de archivo para entender un flujo de punta a punta. > 3 = senal de complejidad (medido objetivamente con `dependency-cruiser`, no a ojo). [esto es "lo de los 3 levels"]
+3. **Gray-box test:** se puede usar el modulo entendiendo solo su proposito desde la interfaz, sin abrir la implementacion? (Pocock: "design the interface, delegate the implementation").
+4. **Ubiquitous language:** los nombres (funcion, prop, columna, hook) dicen el dominio sin traduccion mental, y coinciden con CONTEXT.md.
+5. **Easy-to-test = easy-to-understand:** si testear la interfaz requiere 4+ mocks o setup complejo, la interfaz esta mal disenada (senal de complejidad oculta).
+6. **WHY presente, WHAT ausente:** los comentarios explican el por que no-obvio; el que lo dicen los nombres. Ej. positivo: el checklist de fork en `packages/hooks/src/queries/notification-flags.ts:9-17`.
+7. **Patron canonico unico:** un solo "como correcto" por concern (response envelope, entity-hook SSoT, backend-layer). Dos formas distintas para lo mismo confunde sobre cual es la correcta.
+
+A clarity finding cites the violated proxy by number, never a subjective judgment. Severity ladder (reuses polish-template Tiers): Tier 1 = proxy violated with a no-behavior-change fix (extract, rename, comment the WHY); Tier 2 = shallow->deep module refactor with a real trade-off; Tier 3 = interface/architecture change requiring human decision (handoff to `/improve-codebase-architecture`, which requires a grill).
+
 **Operationalized:**
 - Active deepening: `/improve-codebase-architecture` (deletion test + grilling + Design It Twice).
 - Deletion test before any refactor: imagine deleting the module. If complexity DISAPPEARS, the module is pass-through (delete or merge). If complexity REAPPEARS in N callers, the module has leverage (deepen).
