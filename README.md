@@ -1,6 +1,6 @@
 # Pareto
 
-> **The AI-native full-stack template.** Next.js + Supabase + Expo, a curated coding ecosystem (201 standards, 105+ ADRs, Claude Code rules + skills), and production-grade defaults. Batteries included, AI-fluent from day one.
+> **The AI-native full-stack template.** Next.js + Supabase + Expo, a curated coding ecosystem (202 standards, 106+ ADRs, Claude Code rules + skills), and production-grade defaults. Batteries included, AI-fluent from day one.
 
 <!-- TODO(fork): replace this placeholder with a screenshot of your app's landing page or admin portal. -->
 <!-- Suggested: 1280x720 PNG captured via `/visual-qa` or `/web-qa`. Renders inline in GitHub repo header. -->
@@ -56,10 +56,10 @@ Full setup, env vars, monorepo layout, deploy steps, and tech stack details: [**
 | Auth (email + OAuth)       | Build it            | Login form       | Full auth + account management page                 |
 | Multi-tenant               | Retrofit later      | Not included     | Day one (RLS + roles + auto-org)                    |
 | Observability              | Set up yourself     | Not included     | Provider-agnostic API + 4-table logging             |
-| Security hardening         | Hope you catch it   | Basic            | 105 ADRs + CI scanning + production defaults         |
+| Security hardening         | Hope you catch it   | Basic            | 106 ADRs + CI scanning + production defaults         |
 | Design system              | Install + configure | Minimal          | 43 components, dark mode, semantic tokens           |
 | Testing                    | Set up yourself     | Not included     | 555+ tests passing, patterns ready                  |
-| AI assistant fluency       | Re-explain weekly   | Not included     | 201 standards + DAC + Claude Code config            |
+| AI assistant fluency       | Re-explain weekly   | Not included     | 202 standards + DAC + Claude Code config            |
 | Cross-platform             | Separate repos      | Not included     | Monorepo + auth parity (web + mobile)               |
 | Time to first feature      | Weeks               | Days             | Hours                                               |
 
