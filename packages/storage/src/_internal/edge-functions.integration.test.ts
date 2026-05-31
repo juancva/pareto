@@ -33,7 +33,7 @@ const RUN = process.env.SUPABASE_INTEGRATION === "1";
 const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 const PUBLISHABLE_KEY =
   process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
-const TEST_EMAIL = process.env.TEST_USER_EMAIL ?? "admin@test.com";
+const TEST_EMAIL = process.env.TEST_USER_EMAIL ?? "admin@example.com";
 const TEST_PASSWORD = process.env.TEST_USER_PASSWORD ?? "Password123!";
 
 const ALLOWED_ENTITY = "documents";

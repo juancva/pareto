@@ -39,7 +39,7 @@ const FAKE_USER = { id: "00000000-0000-0000-0000-000000000001" } as const;
 
 const ACTIVE_ADMIN = {
   id: FAKE_USER.id,
-  email: "admin@test.dev",
+  email: "admin@example.com",
   display_name: "Admin",
   app_role: "admin" as const,
   is_active: true,
