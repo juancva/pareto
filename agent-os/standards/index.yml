@@ -68,7 +68,7 @@ frontend:
   modal-sheet-drawer-patterns:
     description: "7-row component matrix (Dialog, AlertDialog, Sheet, Drawer, bottom Drawer, right Drawer, ResponsiveDialog), backdrop (bg-black/50), fade timing (duration-100), optical center (top-[45%]), internal spacing, sidebar layout rules, portal cleanup, ResponsiveDialog composite (Dialog on desktop, bottom Drawer on mobile)"
   navigation-patterns:
-    description: "Sidebar sub-items for data-driven lists, Tabs for settings sections, secondary sidebar for 10+ categories, dialog for infrequent config. Decision matrix, mobile UX, URL routing"
+    description: "Sidebar sub-items for data-driven lists, Tabs for settings sections, secondary sidebar for 10+ categories, dialog for infrequent config. Area-relative routes (admin/portal twins) via a single nav-state resolver. Decision matrix, mobile UX, URL routing"
   pagination:
     description: "Offset for admin tables and search (URL page param); cursor for feeds. List RPCs: flat snake_case next to data (see supabase/response-envelope). DataTablePagination vs CursorPagination"
   performance-basics:

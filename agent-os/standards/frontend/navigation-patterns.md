@@ -177,6 +177,37 @@ Settings or configuration opens as a modal overlay with its own sidebar navigati
 - Notion: Settings and Members dialog
 - shadcn/ui: sidebar-13 block (SettingsDialog)
 
+## Pattern 5: Area-relative routes (admin/portal twins)
+
+A self-route that exists under two area roots (`/admin/account` + `/portal/account`) so the user reaches it without leaving their current shell. Both roots render ONE shared component; only `metadata` differs (mirror the Dashboard exemplar: `app/(app)/{admin,portal}/dashboard/page.tsx`, both rendering `<DashboardHome />`).
+
+### When to use
+
+- The app has two area shells (admin, portal) with distinct sidebars
+- A destination is the SAME content from either area (your profile, your settings) but must not yank the user out of their current shell
+
+### When NOT to use
+
+- The content genuinely differs per area (real twins, not a shared component)
+- The route is a cross-area SWITCHER ("go to Admin", "go to Portal"): those stay static, not area-relative
+
+### The single resolver
+
+One reader hook owns the admin-vs-portal decision and exposes resolved URLs; every nav surface (sidebar, user menus) consumes them. Never re-derive the area inline in a component.
+
+```ts
+// useNavState(role) — the one resolver (apps/web/lib/hooks/use-nav-state.ts)
+const inAdminArea = isOnAdmin || (!isOnPortal && role === "admin");
+return {
+  accountUrl: inAdminArea ? ADMIN_ROUTES.account : PORTAL_ROUTES.account,
+  dashboardUrl: inAdminArea ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard,
+};
+```
+
+- **Resolution rule:** current area wins; on a neutral page (marketing, legal) with no current area, fall back to the user's HOME area by role (admin to admin, everyone else to portal).
+- **Switcher links stay static:** "Admin Portal" / "Portal" are deliberate cross-area jumps, not the resolved URL. Only the self-route (Account, Dashboard) is area-relative.
+- **Security is inherited, not re-implemented:** the admin twin sits under the admin layout, so its server-side `requireRole("admin")` gate protects `/admin/account` for free. The resolver also never emits the admin twin for a non-admin, so the hidden link and the real gate agree.
+
 ## Reference Apps
 
 | App      | Settings pattern  | Section count  | Why that choice                                |
@@ -210,6 +241,7 @@ Settings or configuration opens as a modal overlay with its own sidebar navigati
 - When in doubt between Tabs and sub-items, ask: "Are these items data records or configuration sections?" Records = sub-items. Sections = Tabs.
 - Secondary (nested) tabs within a tab panel: use `variant="line"` on `TabsList` with `flex-none` + `data-active:border-transparent data-active:bg-transparent` on each trigger. See `content-area-layout.md` Section 2 "Secondary tabs" for full implementation.
 - **Route references in code:** do not scatter inline URL string literals (`router.push("/admin/users")`) across components. Use Next.js typed routes (`experimental.typedRoutes` / built-in `Route` typing) and/or a single `routes.ts` of typed helpers, so a renamed route is one edit + a compile error at every caller, not a silent dead link. One reader, one writer for URLs. (NQU `maintainable-navigation`.)
+- **Area-relative self-routes:** a destination shared by two area shells (admin/portal) uses twin routes sharing one component + a single resolver (the nav-state reader) that returns the URL for the user's current area, falling back to their home area by role on neutral pages. Cross-area switcher links stay static. See **Pattern 5**.
 - See also: `modal-sheet-drawer-patterns` for overlay navigation decisions
 - See also: `responsive-design-patterns` for mobile sidebar collapse behavior
 - See also: `state-management` for URL-as-state patterns with `useSearchParams`

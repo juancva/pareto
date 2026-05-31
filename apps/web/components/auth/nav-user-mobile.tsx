@@ -1,18 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { LayoutDashboardIcon, LogOutIcon, ShieldIcon, UserIcon } from "lucide-react";
 import type { AppRole } from "@pareto/types";
 import { cn } from "@pareto/utils";
 import { NavUserBase, NavUserProfile } from "@/components/auth/nav-user-profile";
-import { ACCOUNT_ROUTE, ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { useNavState } from "@/lib/hooks/use-nav-state";
 
 export interface NavUserMobileProps {
   user: NavUserBase;
@@ -43,13 +43,7 @@ function NavLink({
 }
 
 export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
-  const pathname = usePathname() ?? "";
-
-  const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-  const isOnPortal = pathname === "/portal" || pathname.startsWith("/portal/");
-
-  const showAdminLink = role === "admin" && !isOnAdmin;
-  const showPortalLink = role !== "admin" && !isOnPortal;
+  const { showAdminLink, showPortalLink, accountUrl } = useNavState(role);
 
   return (
     <div className={className}>
@@ -61,7 +55,7 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
 
           <AccordionContent className="pt-0 pb-2 [&_a]:no-underline">
             <div className="bg-border mx-2 mt-1 mb-2 h-px" />
-            <nav aria-label="Account" className="flex flex-col gap-1">
+            <nav aria-label="User menu" className="flex flex-col gap-1">
               {showAdminLink && (
                 <NavLink href={ADMIN_ROUTES.users} icon={ShieldIcon}>
                   Admin Portal
@@ -73,10 +67,10 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
                 </NavLink>
               )}
 
-              {/* Optional separator if both app links and account links are present */}
+              {/* Separator when app-area switcher links are present */}
               {(showAdminLink || showPortalLink) && <div className="bg-border mx-2 my-1 h-px" />}
 
-              <NavLink href={ACCOUNT_ROUTE} icon={UserIcon}>
+              <NavLink href={accountUrl} icon={UserIcon}>
                 Account
               </NavLink>
 

@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import type { AppRole } from "@pareto/types";
 import { cn } from "@pareto/utils";
-import { ACCOUNT_ROUTE, ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import {
   LayoutDashboardIcon,
   LogOutIcon,
@@ -24,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/user-avatar";
 import { NavUserBase, NavUserProfile, getDisplayName } from "@/components/auth/nav-user-profile";
+import { useNavState } from "@/lib/hooks/use-nav-state";
 
 export interface NavUserMenuProps {
   user: NavUserBase;
@@ -33,17 +33,7 @@ export interface NavUserMenuProps {
 }
 
 export function NavUserMenu({ user, role, className, compact = false }: NavUserMenuProps) {
-  // null guard: usePathname() can be null during certain transition states
-  const pathname = usePathname() ?? "";
-
-  // Use segment-boundary check to avoid false positives on future routes
-  // e.g. "/administrator" or "/portal-settings" should not match
-  const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-  const isOnPortal = pathname === "/portal" || pathname.startsWith("/portal/");
-  const showAdminLink = role === "admin" && !isOnAdmin;
-  // Standard users can navigate to the portal; admins use Admin Portal instead
-  const showPortalLink = role !== "admin" && !isOnPortal;
-
+  const { showAdminLink, showPortalLink, accountUrl } = useNavState(role);
   const displayName = getDisplayName(user);
 
   return (
@@ -107,7 +97,7 @@ export function NavUserMenu({ user, role, className, compact = false }: NavUserM
           ) : null}
           {showAdminLink || showPortalLink ? <DropdownMenuSeparator /> : null}
           <DropdownMenuItem asChild>
-            <Link href={ACCOUNT_ROUTE}>
+            <Link href={accountUrl}>
               <UserIcon aria-hidden="true" />
               Account
             </Link>

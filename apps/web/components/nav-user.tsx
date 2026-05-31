@@ -1,22 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import {
-  PORTAL_ROUTES,
-  ADMIN_ROUTES,
-  AUTH_ROUTES,
-  ACCOUNT_ROUTE,
-  isUnderAdmin,
-  isUnderPortal,
-} from "@/lib/routes";
+import { PORTAL_ROUTES, ADMIN_ROUTES, AUTH_ROUTES } from "@/lib/routes";
 import type { AppRole } from "@pareto/types";
 import {
   LogOutIcon,
   EllipsisVerticalIcon,
-  UserIcon,
   ShieldIcon,
   LayoutDashboardIcon,
+  UserIcon,
 } from "lucide-react";
 
 import {
@@ -34,6 +26,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NavUserBase, NavUserProfile } from "@/components/auth/nav-user-profile";
+import { useNavState } from "@/lib/hooks/use-nav-state";
 
 export interface NavUserProps {
   user: NavUserBase;
@@ -42,12 +35,7 @@ export interface NavUserProps {
 
 export function NavUser({ user, appRole }: NavUserProps) {
   const { isMobile, setOpenMobile } = useSidebar();
-  const pathname = usePathname() ?? "";
-
-  const showAdminLink = appRole === "admin" && !isUnderAdmin(pathname);
-  // Sidebar: admins see Portal link to switch between admin and portal views.
-  // Site header (nav-user-menu.tsx) inverts this: standard users see Portal, admins do not.
-  const showPortalLink = appRole === "admin" && !isUnderPortal(pathname);
+  const { showAdminLink, showPortalLink, accountUrl } = useNavState(appRole);
 
   return (
     <SidebarMenu>
@@ -105,7 +93,7 @@ export function NavUser({ user, appRole }: NavUserProps) {
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link
-                href={ACCOUNT_ROUTE}
+                href={accountUrl}
                 onClick={() => {
                   setOpenMobile(false);
                 }}

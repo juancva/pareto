@@ -7,6 +7,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
+import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import type {
   AppRole,
   AuthGuardResult,
@@ -81,11 +82,11 @@ export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
 /**
  * Verifies the user is authenticated, active, and has the required role.
  * Calls requireActiveUser() first (includes deactivation check), then checks role.
- * Redirects to options.redirectTo (default: "/") if role does not match.
+ * Redirects to options.redirectTo (default: DEFAULT_AUTHENTICATED_ROUTE) if role does not match.
  *
  * Usage:
  *   const { profile } = await requireRole("admin");
- *   const { profile } = await requireRole("admin", { redirectTo: "/dashboard" });
+ *   const { profile } = await requireRole("admin", { redirectTo: "/portal/profile" });
  */
 export async function requireRole(
   role: AppRole,
@@ -94,7 +95,7 @@ export async function requireRole(
   const result = await requireActiveUser();
 
   if (result.profile.app_role !== role) {
-    redirect(options.redirectTo ?? "/");
+    redirect(options.redirectTo ?? DEFAULT_AUTHENTICATED_ROUTE);
   }
 
   return result;

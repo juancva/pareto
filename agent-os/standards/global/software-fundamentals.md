@@ -144,6 +144,25 @@ Verbosity is not politeness; it is noise that buries decisions. Every extra word
 | `plan-review-loop` / `audit-plan` | Fundamental 5 (small steps, smoke checkpoints, atomic phases) |
 | Builder agents | All 6 at write time |
 
+## Platform adaptations
+
+| Fundamental | Web (TS/React) | Xano | n8n | Bubble | Flutter/RN |
+|---|---|---|---|---|---|
+| F1 Shared design before coding | apply | apply | apply | apply | apply |
+| F2 Ubiquitous language | apply (CONTEXT.md) | apply (data types, function names) | apply (node names) | apply (data types) | apply |
+| F3 Deep modules | apply | apply (functions) | partial (subworkflows) | partial (reusables) | apply (widgets) |
+| F4 Interface = test surface | apply | apply (endpoint as interface) | partial | n/a | apply |
+| F5 Small deliberate steps | apply (commit per task) | apply | apply | apply | apply |
+| F6 AI verbosity is defect | apply | apply (function descriptions) | apply (sticky notes) | apply (workflow notes) | apply |
+
+**Vocab adaptation per platform** (use these when the reviewer flags F2/F3/F4):
+- Xano: "function" = module, "endpoint" = interface, "background task" = async module.
+- n8n: "subworkflow" = module, "webhook trigger" = interface, "code node" = inline implementation.
+- Bubble: "reusable element" = module, "API workflow" = endpoint, "data type" = domain entity.
+- Flutter/RN: "widget" = module, "props" = interface, "state hook" = encapsulated implementation.
+
+Sister standard: `agent-os/standards/global/dev-principles.md` (DRY/KISS/YAGNI/composition/guard clauses). The two axes are complementary; see "No-overlap table" in dev-principles.md.
+
 ## When NOT to apply
 
 These fundamentals are universal: they apply to every feature, every commit, every review. There is no skip flag.

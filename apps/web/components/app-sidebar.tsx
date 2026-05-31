@@ -3,7 +3,7 @@
 import { useCallback, type ComponentProps } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import { HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon, UserCircleIcon } from "lucide-react";
 import { ParetoLogo } from "@/components/pareto-logo";
 
 import {
@@ -22,7 +22,8 @@ import {
 import { NavUser, type NavUserProps } from "@/components/nav-user";
 import type { AppRole } from "@pareto/types/auth";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
-import { ADMIN_ROUTES, PORTAL_ROUTES, isUnderAdmin } from "@/lib/routes";
+import { ADMIN_ROUTES } from "@/lib/routes";
+import { useNavState } from "@/lib/hooks/use-nav-state";
 
 const adminItems = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
@@ -38,9 +39,8 @@ interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
 
 export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps) {
   const pathname = usePathname();
-  const onAdmin = isUnderAdmin(pathname);
-  const showAdminSection = appRole === "admin" && onAdmin;
-  const dashboardUrl = onAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
+  const { isOnAdmin, dashboardUrl, accountUrl } = useNavState(appRole);
+  const showAdminSection = appRole === "admin" && isOnAdmin;
   const { setOpenMobile } = useSidebar();
 
   const closeMobileSidebar = useCallback(() => {
@@ -76,6 +76,19 @@ export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps
                   <Link href={dashboardUrl} onClick={closeMobileSidebar}>
                     <HomeIcon />
                     <span>Dashboard</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname.startsWith(accountUrl)}
+                  aria-current={pathname.startsWith(accountUrl) ? "page" : undefined}
+                  tooltip="Account"
+                >
+                  <Link href={accountUrl} onClick={closeMobileSidebar}>
+                    <UserCircleIcon />
+                    <span>Account</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
