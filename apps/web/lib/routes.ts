@@ -23,12 +23,15 @@ function lastPathSegment(pathname: string): string {
   return parts[parts.length - 1] ?? "";
 }
 
-/** Canonical account URL — shared by all roles. Not portal- or admin-prefixed. */
+/**
+ * Canonical account URL. The /account page still exists as a direct-URL destination,
+ * but no nav links point to it — Profile moved to /portal/profile (PORTAL_ROUTES.profile).
+ */
 export const ACCOUNT_ROUTE = "/account" as const;
 
 export const PORTAL_ROUTES = {
   dashboard: "/portal/dashboard",
-  account: ACCOUNT_ROUTE,
+  profile: "/portal/profile",
 } as const;
 
 export const AUTH_ROUTES = {
@@ -43,14 +46,12 @@ export const ADMIN_ROUTES = {
   /** Legacy segment; use only as a redirect `source`, not for new links. */
   auditLogLegacy: `${ADMIN_BASE}/audit-log`,
   settings: `${ADMIN_BASE}/settings`,
-  account: ACCOUNT_ROUTE,
 } as const;
 
-/** Keys for `SiteHeader` `ROUTE_LABELS` under `/admin/*` (last URL segment per path). */
+/** Last URL segment for each admin breadcrumb path. SSoT for `buildCrumbs` label map. */
 export const ADMIN_BREADCRUMB_SEGMENTS = {
   dashboard: lastPathSegment(ADMIN_ROUTES.dashboard),
   users: lastPathSegment(ADMIN_ROUTES.users),
   auditLogs: lastPathSegment(ADMIN_ROUTES.auditLogs),
   settings: lastPathSegment(ADMIN_ROUTES.settings),
-  account: lastPathSegment(ADMIN_ROUTES.account),
 } as const;
