@@ -320,6 +320,8 @@ global:
     description: "Anti-patterns and rules for parallel development with git worktrees (native and /start-wave)"
   logging-parameter-sanitizer:
     description: "Structured log field allowlist for logError/logInfo call sites. Blocks PII-adjacent field names (email, token, password, phone, ip, etc.) at the call site before they reach DB logs. Rule: .claude/rules/log-sanitization.md."
+  test-user-conventions:
+    description: "Canonical forkable convention for test identities: 4 types (seed/AI/QA/E2E), RFC-reserved @example.com (NOT @test.com — real domain, bounce risk), Password123! grammar, env var aliases, Mailpit local capture, identity resolution order. Active debt: current seed uses @test.com."
 
 integrations:
   push-notifications-expo:
