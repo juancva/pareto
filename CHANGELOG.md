@@ -48,6 +48,8 @@ the template when you fork.
 - `AuditLogFilters`, `AuditLogDetailSheet`, `GeneralTab`, `NotificationsTab`, `LegalTab` components (god-component splits).
 
 ### Changed
+- **Account tabs are now URL-navigable** (ADR-0117): `/admin/account/profile`, `/admin/account/security`, `/admin/account/appearance`. Bare `/admin/account` redirects to Profile. Breadcrumb shows `Account > Profile`. Avatar "Account" link lands directly on Profile. Back/forward and sharing work.
+- **User menu has one content source** (`useNavMenuItems`): Admin Portal / Portal / Account / Log out items defined once; sidebar, header desktop, and mobile surface consume the same data. No more divergence between surfaces.
 - **Breadcrumb omits the area root** (ADR-0116): the header breadcrumb shows location within the area, not the area itself. `/admin/account` -> `Account` (was `Admin > Account`); deep paths keep the trail (`Users > 123 > Sessions`). Removes the area-dashboard self-link on `/admin/dashboard`.
 - **Data fetching** (ADR-0113): every entity uses a server-safe `queryOptions` factory in `packages/hooks/src/queries/<entity>.ts` shared by RSC prefetch + browser hook. Admin list pages server-render first paint via `HydrationBoundary`. No skeleton flash.
 - AI chat route logs per-request token usage to `integration_logs` (fork inherits per-user AI spend visibility without extra plumbing).
