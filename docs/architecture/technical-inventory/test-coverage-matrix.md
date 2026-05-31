@@ -179,7 +179,7 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Status: tested
 - Last Run: 2026-05-26
 - Runners: agent-browser E2E `apps/web/tests/e2e/auth/email-change.spec.ts` (pass)
-- Notes: Covers the TC011 gap per ADR-0109 (the email-link happy path is the execution layer's job). Logs in, opens the account security tab (`?tab=security`), opens the ChangeEmailDialog via the `change-email-trigger` test id, requests an email change, reads the REAL "Confirm your new email" message from Mailpit (`:54324`), follows the link, and asserts the new address took effect (admin lookup). `double_confirm_changes = false` so a single confirmation link suffices. Gate `E2E=1`.
+- Notes: Covers the TC011 gap per ADR-0109 (the email-link happy path is the execution layer's job). Logs in, opens the account security tab (`/account/security`), opens the ChangeEmailDialog via the `change-email-trigger` test id, requests an email change, reads the REAL "Confirm your new email" message from Mailpit (`:54324`), follows the link, and asserts the new address took effect (admin lookup). `double_confirm_changes = false` so a single confirmation link suffices. Gate `E2E=1`.
 
 ### Flow: oauth-callback
 - Source: `apps/web/app/(auth)/callback/route.ts`
