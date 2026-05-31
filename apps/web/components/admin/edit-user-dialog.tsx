@@ -146,7 +146,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     if (stagedAvatarFile && avatarChanged && !avatarCleared) {
       try {
         await uploadAvatar(stagedAvatarFile, user.id);
-      } catch (_err: unknown) {
+      } catch {
         setSubmitError("Could not upload avatar. Please try again.");
         return;
       }
