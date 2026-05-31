@@ -572,16 +572,6 @@ files:
     priority: high
     status: active
     tech: [domain, nextjs, supabase]
-  - path: qa/2026-05-23-worktree-rescue-inventory.md
-    context: "Load when investigating the 2026-05-19 orphan worktrees incident or understanding how the worktree radar/session-end guardrails were designed. Forensic inventory: 13 worktrees, 27 unmerged commits, triage P0-P3, recovery decisions."
-    priority: low
-    status: active
-    tech: [domain]
-  - path: qa/pattern-audit/2026-05-19-exit-report.md
-    context: "Load when reviewing the methodology and decisions from the 2026-05-19 code-as-context pattern audit. Most recommendations were superseded by slices 1-8 but the architectural proposals section contains deferred decisions."
-    priority: low
-    status: active
-    tech: [domain, nextjs, supabase]
   - path: architecture/technical-inventory/triggers.md
     context: "DRY Guard -- check before creating any new database trigger. 12 active triggers across audit, profile creation, and field protection."
     priority: critical
