@@ -27,11 +27,21 @@ User explicit request (UI polish iter). Last iter was iter-4 (auth/security, 202
 - [x] `fix(nav)`: add null guard on usePathname in NavUser sidebar footer
   - `components/nav-user.tsx:45`: `usePathname()` → `usePathname() ?? ""`. `isUnderAdmin/isUnderPortal` expect `string`; null throws during transition states. `nav-user-menu.tsx` already had this guard.
 
-### Tier 2 (pending user decision)
+### Tier 2 (RESOLVED 2026-05-31)
 
-- T2.1: `admin-users-table.tsx` `useEffect` cleanup comment says "Portal cleanup: close overlay on unmount to prevent removeChild crash." This is an old React 17 portal concern; React 18+ handles unmount cleanup via the fiber tree. The actual effect sets `dialog/editTarget/resetPwdTarget` to null on unmount, which IS valid to prevent state-on-unmounted-component warnings. The comment is misleading (the frame of reference is wrong). Fix: rewrite comment to "Reset dialog state on unmount to prevent setState-after-unmount warning" or remove the effect if React 18+ renders it unnecessary (needs testing). Trade-off: behavior change risk; leave for user decision.
+- T2.1: RESOLVED via removal (not re-comment). The `useEffect` cleanup in `admin-users-table.tsx` set `dialog/editTarget/resetPwdTarget` to null on unmount. The original comment cited a React 17 portal `removeChild` crash; the project runs React 19.2.0, where the "setState-after-unmount" warning no longer exists and setState in unmount cleanup is a no-op (state is destroyed with the component). `decide-for-me` + code review confirmed the effect was dead code, not just mis-commented. **Both the effect AND the `useEffect` import were removed.** Sibling drift caught (T2.1b below). Commit `5bb76f3d`.
 
-- T2.2: `nav-user-menu.tsx` vs `nav-user.tsx` — `showPortalLink` logic differs intentionally but without a comment explaining why. In the sidebar `NavUser`: only admins see the Portal link (to switch between admin/portal). In the site header `NavUserMenu`: only standard users see the Portal link (admins use Admin Portal instead). This asymmetry is correct but a fresh AI reading these side by side will assume it is a bug. Fix: add a 1-line comment in each file explaining the intentional asymmetry. Zero behavior change, pure CaC signal improvement. Severity: nice-to-have.
+- T2.1b (sibling drift, caught by code review SF-3): `admin-audit-log-table.tsx` had the same dead cleanup effect (resetting `sheetOpen` on unmount, commented "Sheet cleanup to prevent removeChild crash"). Removed in the same commit `5bb76f3d`. The `useEffect` import stays there because two real effects remain (cursor reset on filter change, totalCount cache).
+
+- T2.2: RESOLVED. Added a 2-line comment in `nav-user.tsx` explaining the intentional `showPortalLink` asymmetry with `nav-user-menu.tsx` (sidebar: admins see Portal to switch views; header: standard users see Portal, admins use Admin Portal). Zero behavior change, pure CaC signal. Commit `34a6d813`.
+
+### Review loop (2026-05-31)
+
+Two-pass review loop closed PASS:
+- Pass 1 (`code-reviewer`): found SF-1 (branch stale: `getClientIp` hardening from dev appeared reverted in the diff), SF-2 (T2.1 re-comment was still factually false for React 19), SF-3 (sibling drift in audit-log-table). All three corrected.
+- Pass 2 (`frontend-reviewer` + `code-reviewer` re-validation): PASS / PASS. Confirmed the `getClientIp` hardening (per-source validation + IPv6 zone-id rejection) survived the `dev` merge, both dead effects removed cleanly with no orphan imports or broken Sheet/dialog behavior, no tests broken, no merge conflicts.
+
+Merged to dev: commit `9f0a730c`.
 
 ### Tier 3 (architectural — handoff)
 
