@@ -1,5 +1,55 @@
 # Template Polish Progress
 
+## Iteration 6
+
+last_run: 2026-05-31
+worktree: trees/polish-fork-readiness-iter-6
+branch: feat/polish-fork-readiness-iter-6
+operator: /polish-template --docs (fork-readiness focus before real-user testing)
+duration_minutes: ~25
+status: closed — 3 Tier 1 commits, no Tier 2/3 pending
+
+### Signal
+
+User will test template forks with real users this afternoon. `feat/polish-nav-redirections`
+merged to dev today (area-relative navigation, breadcrumbs, role-based redirects).
+Explicit request: "todo debe estar perfecto".
+
+### Scope
+
+Docs-only mode (--docs implied). No code changes. Targets fork-facing documentation
+that new users encounter first: README, CLAUDE.md, CHANGELOG, QA session logs.
+
+### Tier 1 (auto-applied, 3 commits)
+
+- [x] `docs(readme)`: fix standards/ADR count drift (206 standards, 93 ADRs)
+  - README had 3 inconsistent counts: hero (205/92), Why AI-native (205/105), comparison table (92/205).
+  - CLAUDE.md had stale "187 conventions" (predates recent standards additions).
+  - Source-verified: `find agent-os/standards -name "*.md" ! -name index.yml | wc -l = 206`; `ls docs/decisions/*.md | wc -l = 93`.
+  - Commit `77e44365`.
+- [x] `docs(qa)`: archive 12 dev-session logs to docs/archive/dev-sessions/
+  - 9 dated QA session reports (2026-05-17 to 2026-05-31): smoke tests, worktree inventory, pre-test-gate logs.
+  - `phase-1-definer-audit-2026-05-23.md`, `pattern-audit/` dir (closed phase), `skills-upgrade-2026-05/` dir.
+  - `docs/index.yml`: removed 2 entries pointing to now-archived paths.
+  - Commit `7df76ac5`.
+- [x] `docs(changelog)`: slim [Unreleased] to fork-facing summary, archive dev history
+  - 486 → 75 lines. Archived the detailed content to `docs/archive/dev-history/changelog-dev-history.md`.
+  - New [Unreleased]: structured by Security / Fixed / Added / Changed / Removed.
+  - Added area-relative navigation entry (feat/polish-nav-redirections, merged today).
+  - Commit `39ed0450`.
+
+### Tier 2/3
+
+None identified this iter.
+
+### Files NOT checked this iter (explicit scope limit)
+
+- Code files (--docs mode, code unchanged)
+- ADR content audit (94 ADRs, would need dedicated pass)
+- template-capabilities.md detailed drift check (numeric counts, path resolution — deferred)
+
+---
+
 ## Iteration 5
 
 last_run: 2026-05-31
