@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -52,10 +52,22 @@ export function ProfileForm() {
   const [stagedAvatarFile, setStagedAvatarFile] = useState<File | null>(null);
   const [avatarRemoved, setAvatarRemoved] = useState(false);
 
+  // Hydration guard: the server renders the skeleton (the profile query is not
+  // in the SSR cache when ProfileForm renders inside the streamed Suspense
+  // boundary), but the client's first render may already have the warm query
+  // cache and would render the <form>. Gating the first render on `mounted`
+  // makes server + client-first-render identical (both skeleton), then upgrades
+  // to the form after hydration. Same pattern as appearance-settings.tsx.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- post-hydration flag
+    setMounted(true);
+  }, []);
+
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  if (isLoading || !profile) {
+  if (!mounted || isLoading || !profile) {
     return (
       <div className="flex flex-col gap-6" aria-busy="true" aria-live="polite">
         <div className="flex items-center gap-4">
