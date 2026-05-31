@@ -1,13 +1,10 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Project Purpose
 
 **Quality bar: Staff-grade Pareto.** Staff Engineer floor + Pareto effort (80% of cases with 20% of effort, but that 20% excellent). Never enterprise, never junior. **Clarity Triad:** code clear enough that a junior dev or no-coder reads the interface without the implementation, and the AI codes correctly by analogy; 7 binary clarity proxies in `agent-os/standards/global/software-fundamentals.md` F3. Audit the whole codebase with `/clarity-census` (ADR-0114). **Foundations axis (review + build + plan):** every reviewer, builder, and plan task applies `review-foundations-axis` (code-shape core + realtime), judging code as Code-as-Context for the FUTURE (understand/maintain/build-on-top), NOT conformity to current code (pre-existing bad patterns are CaC-debt, never the target).
 
 Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current state: Auth + Account + Storage + Email + Notifications + Admin + Legal CMS + Marketing + AI chat. Roadmap: `docs/product/roadmap-ideas.md`.
-
 **Target apps:** SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM/ERP, e-commerce, fintech.
 
 ## Backend Layer Selection
@@ -43,10 +40,7 @@ pnpm test:all       # Full suite including integration/E2E
 ```
 
 **Post-fork:** `/setup-providers` (orchestrates Supabase remote + Vercel + Resend). See `docs/integrations/setup-providers.md`.
-
-**First time developing locally?** Run `pnpm dev:start`. See `scripts/dev-start.sh`.
-
-Package manager is **pnpm** (lockfile enforced).
+Package manager is **pnpm** (lockfile enforced). First local run: `pnpm dev:start` (see `scripts/dev-start.sh`).
 
 ### Monorepo + Mobile Commands
 
@@ -61,7 +55,6 @@ eas update --channel preview --message "msg"
 ```
 
 Mobile env vars use `EXPO_PUBLIC_*` (not `NEXT_PUBLIC_*`). After changing `apps/web/.env.local`, run `pnpm sync-env:mobile` (ADR-0061).
-
 **Mobile standards:** see `agent-os/standards/` (auth, tokens, layout, React Query, push, offline, observability, errors, testing). ADR-0060: `packages/ui` stub intentional (web=shadcn, mobile=reusables, SSoT=`packages/config/tailwind/tokens.ts`).
 
 ## Development Workflow
@@ -115,7 +108,6 @@ Auth forms: client (`useState` + browser `createClient()`). Server components: `
 ## Design System
 
 Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. Install via CLI only. Pipeline: `/ux-patterns` > `/find-ui-components` > `/frontend-review` > `/visual-qa`. Full design system docs: `docs/design-system/README.md`.
-
 **Marketing performance:** first above-the-fold `<Image>` in any marketing route MUST set `priority`. Standard: `~/.claude/agent-os/standards/frontend/nextjs-image-priority.md`.
 
 ## Key Conventions
@@ -173,7 +165,6 @@ DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) op
 | **Recent foundation** | 0080 (two-adapters drift), 0090 (error mapper allowlist), 0091 (fork-time index filter), 0095 (DB dump strategy), 0113 (canonical data-fetching) |
 
 DAC sync: small (1-2 docs) -> `/update-docs` main thread; large (3+ files or architectural) -> `doc-manager` agent. Verbal business rule/threshold -> `/capture-knowledge`.
-
 Standards injection: `/agent-os:inject-standards` runs main thread only. Sub-agents need explicit list in prompt.
 
 ## Pattern SSoT (code-as-context)
@@ -192,7 +183,6 @@ Highest-traffic patterns; consult BEFORE writing equivalents. AI tends to re-der
 ## Lifecycle Documentation
 
 Present: `docs/product/app-snapshot.md`. Past: `docs/decisions/` (ADRs, immutable). Future: `docs/product/roadmap-ideas.md`. Timeline: `CHANGELOG.md`.
-
 After code: `/update-docs`. Feature complete: `/ship-feature`. Decision: `/record-decision`. Never re-debate recorded ADRs.
 
 ## Planning Pipeline
