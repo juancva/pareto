@@ -76,7 +76,7 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
   const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
   const [resetPwdTarget, setResetPwdTarget] = useState<AdminUser | null>(null);
 
-  // Portal cleanup: close overlay on unmount to prevent removeChild crash.
+  // Reset overlay state on unmount to avoid setState-after-unmount warnings in strict mode.
   useEffect(() => {
     return () => {
       setDialog(null);

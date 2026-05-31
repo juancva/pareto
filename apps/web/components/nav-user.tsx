@@ -45,6 +45,8 @@ export function NavUser({ user, appRole }: NavUserProps) {
   const pathname = usePathname() ?? "";
 
   const showAdminLink = appRole === "admin" && !isUnderAdmin(pathname);
+  // Sidebar: admins see Portal link to switch between admin and portal views.
+  // Site header (nav-user-menu.tsx) inverts this: standard users see Portal, admins do not.
   const showPortalLink = appRole === "admin" && !isUnderPortal(pathname);
 
   return (
