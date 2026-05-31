@@ -1085,12 +1085,58 @@ tier2_decided:
 reflection: converged. Remaining WARNs (2) are env.example optional-keys nuance
   and archive PKO refs (deliberate trade-off). Next iter only on new signal.
 
----
-
-## Iteration 3 (2026-05-31, auth scope)
+## Iteration 3 (email-scoped)
 
 last_run: 2026-05-31
-iter_number: 3
+branch: chore/polish-email-iter-2
+worktree: none (--no-worktree, 2 files, trivially reversible, approved in plan)
+operator: /polish-template "email logic: code/frontend/backend/db" (scoped)
+signal: uncommitted SMTP block in supabase/config.toml (enabled=true, external domain
+  no-reply@mail.findmyhome.dev) with self-comment "REVERT before committing"
+duration_minutes: ~15
+
+### Audit scope
+Full email surface mapped via 3 parallel Explore agents:
+- backend: lib/email (Resend wrapper, templates, get-brand), post-signup Route Handler,
+  send-email + resend-webhook Edge Functions, _shared email primitives. ~1785 LOC, CLEAN.
+- db: 3 migrations (email_logs, welcome idempotency, email_events), 6 RPCs (log_email,
+  has_welcome_email, record_email_event, get_email_delivery_status, log_integration_event,
+  log_event), append-only triggers, RLS. CLEAN.
+- frontend: account email-change dialog, notification bell/list (web+mobile), admin
+  notification flags tab, hooks, config.toml auth.email section. CLEAN.
+
+Finding: email codebase is high quality. No slop, no dead code, no security debt.
+
+### Tier 1 (applied)
+- T1-A: revert supabase/config.toml SMTP block to committed (commented) default.
+  No commit produced (working-tree revert; file now == HEAD). The local-test SMTP
+  was never committed, so `git checkout --` restored the template default.
+- T1-B: fix 2 stale claims in docs/features/email/README.md (commit 84920603):
+  - Track C "optional" -> "configurable: off by default for forks"
+  - "Tests pending P6" -> cite 3 shipped unit test files (verified to exist)
+
+### Tier 2/3
+none. (email_logs<->email_events lacks FK by design: webhook may receive events for
+emails sent outside the app. Documented, not actionable.)
+
+### Standards injected
+review-foundations-axis, software-fundamentals, dev-principles, security-first,
+change-burden-of-proof (always-on) + rate-limits (ADR-0109), transactional-email
+(disparados). Gaps: none. Note: dev-vs-prod-config-split.md is referenced by 2
+artifacts but the file does NOT exist (separate nice-to-have, out of scope).
+
+status: closed
+commits: 1 (T1-A produced no commit)
+reflection: converged. Email surface is clean; the only real finding was the
+uncommitted local-test SMTP leak (now reverted) + 2 doc claims. No further email
+iters without new signal.
+
+---
+
+## Iteration 4 (2026-05-31, auth scope)
+
+last_run: 2026-05-31
+iter_number: 4
 worktree: trees/polish-template-iter-3-auth
 branch: feat/polish-template-iter-3-auth
 operator: /polish-template (auth-scoped)
@@ -1148,6 +1194,15 @@ Auth domain only: (auth) pages, lib/auth/, proxy.ts, supabase functions/send-ema
   Affected files: apps/web/app/(auth)/callback/route.ts:72-74 and lib/auth/server-actions.ts:80-83.
   Also touches T3.1 centralization decision.
 
-### Status
-open — awaiting user decisions on Tier 2/3 + S2
+### User decisions + execution (2026-05-31)
+- S2 (security): CONFIRMED. Created `lib/security/client-ip.ts` (getClientIp, node:net
+  validated), wired into callback + server-actions consent paths. Consolidated logout +
+  ai/chat onto it (T3.1 partial: 4 copies -> 1). Unit test (8 cases, verified via node).
+- T2.2: user confirmed investigation CLOSED -> removed forensic logging from guards.ts.
+- T2.3: added comment explaining intentional error-page layout divergence.
+- T2.0, T2.4, T2.5: DESCARTADO (no signal, burden of proof).
+- T3.2 (guard naming): handoff to /grill-me + /improve-codebase-architecture (not this iter).
+- T3.3 (send-email README): covered by T1.7 inline comment; separate README is over-doc.
+
+status: closed (merged dev in to reconcile parallel email iter-3; renumbered auth to iter-4)
 
