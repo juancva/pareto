@@ -12,6 +12,7 @@ import {
 } from "@/lib/audit/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
+import { getClientIp } from "@/lib/security/client-ip";
 import type { ConsentDocumentType } from "@pareto/types/auth";
 
 /** Runtime validation for consent document types. SSoT: DB CHECK constraint. */
@@ -77,10 +78,7 @@ export async function recordConsent(documentType: ConsentDocumentType, documentV
 
   return withAction("auth.record_consent", { guard: "auth" }, async ({ supabase }) => {
     const headerStore = await headers();
-    const ipAddress =
-      headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      headerStore.get("x-real-ip") ??
-      null;
+    const ipAddress = getClientIp(headerStore);
     const userAgent = (headerStore.get("user-agent") ?? "").slice(0, 512) || null;
 
     const { error } = await supabase.rpc("record_consent", {
