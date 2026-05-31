@@ -104,7 +104,26 @@ DECLARE
     'public.get_all_legal_pages()',
     'public.immutable_unaccent(text)'
   ];
+  -- Class F: append-only / log tables that must NOT be write-able by anon OR
+  -- authenticated. pg_dump emits GRANT ALL (including TRUNCATE, which is gated by
+  -- neither RLS nor the enforce_append_only trigger) to anon/authenticated on every
+  -- squash, so this asserts the revoke survives. SELECT is intentionally NOT checked
+  -- (RLS gates reads); service_role is intentionally NOT checked (the app writes
+  -- through SECURITY DEFINER RPCs that run as owner). Migration
+  -- 20260531213337_logging_audit_hardening. If a fork adds another append-only table,
+  -- add it here AND to that migration's array.
+  f_no_anon_no_auth_write_tables text[] := ARRAY[
+    'public.audit_logs',
+    'public.email_logs',
+    'public.system_logs',
+    'public.integration_logs',
+    'public.analytics_events',
+    'public.email_events',
+    'public.user_consents'
+  ];
   sig text;
+  tbl text;
+  write_priv text;
   realtime_policy_count int;
   storage_public_count int;
 BEGIN
@@ -176,6 +195,19 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%).',
-    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1);
+  -- ----- Class F: log tables must NOT be write-able by anon OR authenticated -----
+  -- TRUNCATE is the load-bearing one: RLS and the append-only trigger do not gate it,
+  -- so a regressed GRANT ALL leaves a silent path to wipe an audit table.
+  FOREACH tbl IN ARRAY f_no_anon_no_auth_write_tables LOOP
+    FOREACH write_priv IN ARRAY ARRAY['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] LOOP
+      IF has_table_privilege('anon', tbl, write_priv)
+         OR has_table_privilege('authenticated', tbl, write_priv) THEN
+        RAISE EXCEPTION
+          'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F): % is %-able by anon/authenticated. Re-apply 20260531213337_logging_audit_hardening.', tbl, write_priv;
+      END IF;
+    END LOOP;
+  END LOOP;
+
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (%).',
+    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1), array_length(f_no_anon_no_auth_write_tables, 1);
 END $$;
