@@ -33,6 +33,77 @@ DECLARE
     'public.get_push_tokens_for_users(uuid[])',
     'public.upsert_legal_page(text, text, text, boolean, timestamp with time zone, uuid)'
   ];
+  -- Class D1: anon-grant least privilege -- functions that must NOT be EXECUTE-able
+  -- by anon OR authenticated (triggers, internal helpers, service-role-only).
+  -- Migration 20260531032538_anon_grant_least_privilege. hypopg_*/index_advisor are
+  -- intentionally NOT listed: they are supabase_admin-owned extension functions whose
+  -- PUBLIC grant the migration role (postgres) cannot revoke, and they are vendor-managed,
+  -- not part of this project's pg_dump regression (see the migration's NOTE).
+  d1_no_anon_no_auth text[] := ARRAY[
+    'public.auto_create_profile()',
+    'public.broadcast_admin_users_change()',
+    'public.broadcast_app_settings_change()',
+    'public.broadcast_audit_log_insert()',
+    'public.broadcast_legal_pages_change()',
+    'public.broadcast_profile_change()',
+    'public.enforce_append_only()',
+    'public.protect_profile_fields()',
+    'public.set_audit_user()',
+    'public.set_updated_at()',
+    'public.assert_internal_role(boolean)',
+    'public.is_last_active_admin(uuid)',
+    'public.is_valid_entity_type(text)',
+    'public.has_welcome_email(uuid)',
+    'public.get_security_definer_grants()',
+    'public.delete_stale_push_tokens(jsonb)',
+    'public.record_email_event(text, text, text, timestamp with time zone, jsonb)',
+    'public.cleanup_orphan_user_files()',
+    'public.get_alert_email()',
+    'public.get_email_delivery_status(text)',
+    'public.get_notification_flag(text)'
+  ];
+  -- Class D2: functions that must NOT be EXECUTE-able by anon, but MUST stay
+  -- EXECUTE-able by authenticated (RLS-referenced helpers + authenticated RPC surface).
+  d2_no_anon_keep_auth text[] := ARRAY[
+    'public.is_admin()',
+    'public.is_org_admin(uuid)',
+    'public.get_my_organization_id()',
+    'public.admin_update_user_profile(uuid, text, text, text, boolean)',
+    'public.update_user_app_role(uuid, text)',
+    'public.update_member_role(uuid, text, uuid)',
+    'public.deactivate_user(uuid)',
+    'public.reactivate_user(uuid)',
+    'public.upsert_app_setting(text, jsonb, text, text, boolean)',
+    'public.update_notification_flag(text, boolean)',
+    'public.get_admin_users(integer, integer, text, text, text, text, text)',
+    'public.get_admin_audit_logs(text, integer, text, uuid, text, text, timestamp with time zone, timestamp with time zone)',
+    'public.get_app_settings()',
+    'public.get_organization_members(uuid, integer, integer, text)',
+    'public.get_my_profile()',
+    'public.update_my_profile(text, text, text, text, text, boolean, boolean, boolean, boolean)',
+    'public.update_my_organization_name(text)',
+    'public.touch_user_activity()',
+    'public.record_consent(text, text, inet, text)',
+    'public.check_user_consent(text, text)',
+    'public.register_push_token(text, text, text)',
+    'public.get_my_notifications(integer, integer)',
+    'public.get_notification_flags()',
+    'public.get_unread_notification_count()',
+    'public.mark_notification_read(bigint)',
+    'public.mark_all_notifications_read()',
+    'public.create_user_file(text, text, text, bigint, text, text)',
+    'public.confirm_user_file(uuid, text, uuid)',
+    'public.soft_delete_user_file(uuid)'
+  ];
+  -- Class E: functions that MUST stay EXECUTE-able by anon (public site + index expr).
+  -- Asserting the positive guards against an over-zealous future revoke that would
+  -- silently break the login page, public legal pages, or profile-table writes.
+  e_keep_anon text[] := ARRAY[
+    'public.get_public_app_settings()',
+    'public.get_legal_page(text)',
+    'public.get_all_legal_pages()',
+    'public.immutable_unaccent(text)'
+  ];
   sig text;
   realtime_policy_count int;
   storage_public_count int;
@@ -74,5 +145,37 @@ BEGIN
       'POST-SQUASH HARDENING REGRESSED (Class C): % avatar storage policies regressed to {public} role instead of {authenticated}.', storage_public_count;
   END IF;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped.', realtime_policy_count;
+  -- ----- Class D1: anon-grant least privilege (no anon, no authenticated) -----
+  FOREACH sig IN ARRAY d1_no_anon_no_auth LOOP
+    IF has_function_privilege('authenticated', sig, 'EXECUTE')
+       OR has_function_privilege('anon', sig, 'EXECUTE') THEN
+      RAISE EXCEPTION
+        'ANON-GRANT LEAST PRIVILEGE REGRESSED (Class D1): % is EXECUTE-able by anon/authenticated. Re-apply 20260531032538_anon_grant_least_privilege.', sig;
+    END IF;
+  END LOOP;
+
+  -- ----- Class D2: drop anon, keep authenticated -----
+  -- Two-sided: anon must be gone (the pg_dump bug) AND authenticated must remain
+  -- (RLS evaluation + the authenticated RPC surface depend on it).
+  FOREACH sig IN ARRAY d2_no_anon_keep_auth LOOP
+    IF has_function_privilege('anon', sig, 'EXECUTE') THEN
+      RAISE EXCEPTION
+        'ANON-GRANT LEAST PRIVILEGE REGRESSED (Class D2): % is still EXECUTE-able by anon. Re-apply 20260531032538_anon_grant_least_privilege.', sig;
+    END IF;
+    IF NOT has_function_privilege('authenticated', sig, 'EXECUTE') THEN
+      RAISE EXCEPTION
+        'OVER-REVOKE (Class D2): % lost its authenticated EXECUTE grant. This breaks RLS evaluation or the authenticated RPC surface. Restore GRANT EXECUTE ... TO authenticated.', sig;
+    END IF;
+  END LOOP;
+
+  -- ----- Class E: must stay anon-callable (public site + index expression) -----
+  FOREACH sig IN ARRAY e_keep_anon LOOP
+    IF NOT has_function_privilege('anon', sig, 'EXECUTE') THEN
+      RAISE EXCEPTION
+        'OVER-REVOKE (Class E): % lost its anon EXECUTE grant. This breaks the public site (login branding / legal pages) or profile-table index maintenance. Restore GRANT EXECUTE ... TO anon.', sig;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%).',
+    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1);
 END $$;
