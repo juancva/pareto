@@ -3,9 +3,9 @@ appId: ${MAESTRO_APP_ID:-com.pareto.mobile}
 - launchApp
 - assertVisible: "Welcome back"
 - tapOn: "you@example.com"
-- inputText: ${MAESTRO_TEST_EMAIL:-admin@test.com}
+- inputText: ${MAESTRO_TEST_EMAIL:-admin@example.com}
 - tapOn: "Your password"
-- inputText: ${MAESTRO_TEST_PASSWORD:-testpass123}
+- inputText: ${MAESTRO_TEST_PASSWORD:-Password123!}
 - tapOn: "Sign in"
 - assertVisible:
     text: "Dashboard"
