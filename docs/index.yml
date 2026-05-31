@@ -535,6 +535,11 @@ files:
     priority: medium
     status: active
     tech: [nextjs]
+  - path: decisions/0117-account-tabs-as-route-segments.md
+    context: "Load when working on Account settings routing, adding a new Account tab, or deciding URL strategy for a settings-style page. ADR-0117: Account tabs moved from ?tab= (nuqs) to URL sub-routes (/account/profile, /account/security, /account/appearance) using [[...tab]] catch-all; bare /account redirects to /profile; breadcrumb shows Account > Profile. Known inconsistency: /admin/settings stays on ?tab= (migration deferred). Standard: frontend/navigation-patterns Pattern 1 URL routing."
+    priority: medium
+    status: active
+    tech: [nextjs]
   - path: decisions/0118-single-org-default-multi-org-opt-in.md
     context: "Load when discussing the user-to-org membership model (single-org vs multi-org per user), whether to refactor org_role into an organization_members junction table, org switching, or role values/naming. ADR-0118: single-org-per-user is the template default (org_role on profiles, no schema change); multi-org is an explicit fork-time opt-in surfaced in fork-guide and backed by docs/specs/multi-org-readiness.md (which must be re-planned with the frontier model at execution time). Role values/naming (owner/admin/member, admin/standard) confirmed correct vs industry; no is_owner/is_app_owner boolean, no member->standard rename. Complements ADR-0028."
     priority: high

@@ -1,29 +1,20 @@
 "use client";
 
-import Link from "next/link";
 import type { AppRole } from "@pareto/types";
 import { cn } from "@pareto/utils";
-import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
-import {
-  LayoutDashboardIcon,
-  LogOutIcon,
-  ShieldIcon,
-  UserIcon,
-  ChevronDownIcon,
-} from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/user-avatar";
 import { NavUserBase, NavUserProfile, getDisplayName } from "@/components/auth/nav-user-profile";
-import { useNavState } from "@/lib/hooks/use-nav-state";
+import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
+import { NavUserDropdownItems } from "@/components/auth/nav-user-dropdown-items";
 
 export interface NavUserMenuProps {
   user: NavUserBase;
@@ -33,7 +24,7 @@ export interface NavUserMenuProps {
 }
 
 export function NavUserMenu({ user, role, className, compact = false }: NavUserMenuProps) {
-  const { showAdminLink, showPortalLink, accountUrl } = useNavState(role);
+  const sections = useNavMenuItems(role);
   const displayName = getDisplayName(user);
 
   return (
@@ -75,43 +66,7 @@ export function NavUserMenu({ user, role, className, compact = false }: NavUserM
             <NavUserProfile user={user} className="px-1 py-1.5" />
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {showAdminLink || showPortalLink ? (
-            <DropdownMenuGroup>
-              {showAdminLink ? (
-                <DropdownMenuItem asChild>
-                  <Link href={ADMIN_ROUTES.users}>
-                    <ShieldIcon aria-hidden="true" />
-                    Admin Portal
-                  </Link>
-                </DropdownMenuItem>
-              ) : null}
-              {showPortalLink ? (
-                <DropdownMenuItem asChild>
-                  <Link href={PORTAL_ROUTES.dashboard}>
-                    <LayoutDashboardIcon aria-hidden="true" />
-                    Portal
-                  </Link>
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuGroup>
-          ) : null}
-          {showAdminLink || showPortalLink ? <DropdownMenuSeparator /> : null}
-          <DropdownMenuItem asChild>
-            <Link href={accountUrl}>
-              <UserIcon aria-hidden="true" />
-              Account
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            asChild
-            className="text-popover-foreground focus:text-accent-foreground [&_svg]:text-current"
-          >
-            <Link href={AUTH_ROUTES.logout}>
-              <LogOutIcon aria-hidden="true" />
-              Log out
-            </Link>
-          </DropdownMenuItem>
+          <NavUserDropdownItems sections={sections} />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

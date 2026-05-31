@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
-import { useQueryState, parseAsStringLiteral } from "nuqs";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,36 +10,39 @@ import { ChangePasswordDialog } from "@/components/account/change-password-dialo
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
 import { AppearanceSettings } from "@/components/account/appearance-settings";
 import { useHorizontalOverflow } from "@/hooks/use-horizontal-overflow";
-
-const ACCOUNT_TABS = ["profile", "security", "appearance"] as const;
+import { ACCOUNT_TABS, type AccountTab } from "@/lib/routes";
 
 type SecurityDialog = "password" | "email" | null;
 
 interface AccountTabsProps {
   email: string;
+  /** Active tab derived from the URL segment (e.g. "profile"). */
+  activeTab: AccountTab;
+  /**
+   * Base path without trailing slash (e.g. "/admin/account" or "/portal/account").
+   * Tab navigation pushes `${basePath}/${tab}` so the URL drives tab state.
+   */
+  basePath: string;
 }
 
-export function AccountTabs({ email }: AccountTabsProps) {
-  const [tab, setTab] = useQueryState(
-    "tab",
-    parseAsStringLiteral(ACCOUNT_TABS).withDefault("profile").withOptions({ history: "replace" }),
-  );
+export function AccountTabs({ email, activeTab, basePath }: AccountTabsProps) {
+  const router = useRouter();
   const [openDialog, setOpenDialog] = useState<SecurityDialog>(null);
 
-  const handleTabChange = useCallback(
-    (value: string) => {
-      if ((ACCOUNT_TABS as readonly string[]).includes(value)) {
-        void setTab(value as (typeof ACCOUNT_TABS)[number]);
-      }
-    },
-    [setTab],
-  );
+  // Route-driven tab: push the new tab segment; the server page resolves it back.
+  // Using onValueChange + router.push (not asChild+Link) to avoid double-handler
+  // conflicts between Radix TabsTrigger's own onClick and Next.js Link.
+  const handleTabChange = (value: string) => {
+    if ((ACCOUNT_TABS as readonly string[]).includes(value)) {
+      router.push(`${basePath}/${value}`);
+    }
+  };
 
   const tabsListRef = useRef<HTMLDivElement>(null);
   const hasOverflow = useHorizontalOverflow(tabsListRef, true);
 
   return (
-    <Tabs className="w-full min-w-0 gap-6" value={tab} onValueChange={handleTabChange}>
+    <Tabs className="w-full min-w-0 gap-6" value={activeTab} onValueChange={handleTabChange}>
       <div className="relative">
         <TabsList
           ref={tabsListRef}
