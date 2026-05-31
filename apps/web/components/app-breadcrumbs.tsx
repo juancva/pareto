@@ -9,6 +9,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { Separator } from "@/components/ui/separator";
 import { buildCrumbs } from "@/lib/navigation/breadcrumbs";
 
 interface AppBreadcrumbsProps {
@@ -16,8 +17,9 @@ interface AppBreadcrumbsProps {
 }
 
 /**
- * Renders the breadcrumb trail for the given pathname.
- * Returns null when the pathname produces no segments (e.g. "/").
+ * Renders the breadcrumb region (leading vertical separator + trail) for the
+ * given pathname. Returns null when the pathname produces no segments (e.g. "/"),
+ * so the caller never needs to gate the separator itself: one buildCrumbs read.
  *
  * Interface intentionally minimal: one `pathname` param, no render props,
  * no injectable label-resolvers. Depth lives in buildCrumbs().
@@ -33,28 +35,34 @@ export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
   }
 
   return (
-    <Breadcrumb>
-      <BreadcrumbList>
-        {crumbs.flatMap((crumb, index) => {
-          const isLast = index === crumbs.length - 1;
-          const item = (
-            <BreadcrumbItem key={crumb.href} className={isLast ? undefined : "hidden md:block"}>
-              {isLast ? (
-                <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
-              ) : (
-                <BreadcrumbLink asChild>
-                  <Link href={crumb.href}>{crumb.label}</Link>
-                </BreadcrumbLink>
-              )}
-            </BreadcrumbItem>
-          );
-          if (isLast) return [item];
-          return [
-            item,
-            <BreadcrumbSeparator key={`sep-${crumb.href}`} className="hidden md:block" />,
-          ];
-        })}
-      </BreadcrumbList>
-    </Breadcrumb>
+    <>
+      <Separator
+        orientation="vertical"
+        className="mr-2 data-vertical:h-4 data-vertical:self-auto"
+      />
+      <Breadcrumb>
+        <BreadcrumbList>
+          {crumbs.flatMap((crumb, index) => {
+            const isLast = index === crumbs.length - 1;
+            const item = (
+              <BreadcrumbItem key={crumb.href} className={isLast ? undefined : "hidden md:block"}>
+                {isLast ? (
+                  <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                ) : (
+                  <BreadcrumbLink asChild>
+                    <Link href={crumb.href}>{crumb.label}</Link>
+                  </BreadcrumbLink>
+                )}
+              </BreadcrumbItem>
+            );
+            if (isLast) return [item];
+            return [
+              item,
+              <BreadcrumbSeparator key={`sep-${crumb.href}`} className="hidden md:block" />,
+            ];
+          })}
+        </BreadcrumbList>
+      </Breadcrumb>
+    </>
   );
 }

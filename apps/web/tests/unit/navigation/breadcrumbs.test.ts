@@ -10,7 +10,7 @@
 
 import { describe, it, expect } from "vitest";
 import { buildCrumbs } from "@/lib/navigation/breadcrumbs";
-import { MARKETING_LOGO } from "@/lib/marketing/site-config";
+import { PORTAL_ROUTES, ADMIN_ROUTES } from "@/lib/routes";
 
 describe("buildCrumbs", () => {
   it("returns empty array for root path", () => {
@@ -24,28 +24,29 @@ describe("buildCrumbs", () => {
   it("builds portal/dashboard crumbs correctly", () => {
     const crumbs = buildCrumbs("/portal/dashboard");
     expect(crumbs).toHaveLength(2);
-    expect(crumbs[0]).toEqual({ label: "Portal", href: MARKETING_LOGO.url });
+    // Root "Portal" crumb links to the portal dashboard (its real root), not marketing home.
+    expect(crumbs[0]).toEqual({ label: "Portal", href: PORTAL_ROUTES.dashboard });
     expect(crumbs[1]).toEqual({ label: "Dashboard", href: "/portal/dashboard" });
   });
 
   it("builds portal/profile crumbs correctly", () => {
     const crumbs = buildCrumbs("/portal/profile");
     expect(crumbs).toHaveLength(2);
-    expect(crumbs[0]).toEqual({ label: "Portal", href: MARKETING_LOGO.url });
+    expect(crumbs[0]).toEqual({ label: "Portal", href: PORTAL_ROUTES.dashboard });
     expect(crumbs[1]).toEqual({ label: "Profile", href: "/portal/profile" });
   });
 
   it("builds admin/users crumbs correctly", () => {
     const crumbs = buildCrumbs("/admin/users");
     expect(crumbs).toHaveLength(2);
-    expect(crumbs[0]).toEqual({ label: "Admin", href: MARKETING_LOGO.url });
+    expect(crumbs[0]).toEqual({ label: "Admin", href: ADMIN_ROUTES.dashboard });
     expect(crumbs[1]).toEqual({ label: "Users", href: "/admin/users" });
   });
 
   it("builds admin/audit-logs crumbs correctly", () => {
     const crumbs = buildCrumbs("/admin/audit-logs");
     expect(crumbs).toHaveLength(2);
-    expect(crumbs[0]).toEqual({ label: "Admin", href: MARKETING_LOGO.url });
+    expect(crumbs[0]).toEqual({ label: "Admin", href: ADMIN_ROUTES.dashboard });
     expect(crumbs[1]).toEqual({ label: "Audit logs", href: "/admin/audit-logs" });
   });
 
@@ -60,13 +61,7 @@ describe("buildCrumbs", () => {
   it("portal/account still breadcrumbs correctly (dead page visited directly)", () => {
     const crumbs = buildCrumbs("/account");
     expect(crumbs).toHaveLength(1);
-    // /account is not a portal/admin root, so its href is the full path
+    // /account is not a portal/admin root, so its href is its own full path.
     expect(crumbs[0]).toEqual({ label: "Account", href: "/account" });
-  });
-
-  it("non-app top-level paths do not use the marketing logo href", () => {
-    const crumbs = buildCrumbs("/account");
-    // /account is not portal or admin, so not redirected to MARKETING_LOGO.url
-    expect(crumbs[0]?.href).not.toEqual(MARKETING_LOGO.url);
   });
 });

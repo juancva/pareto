@@ -55,7 +55,7 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
 
           <AccordionContent className="pt-0 pb-2 [&_a]:no-underline">
             <div className="bg-border mx-2 mt-1 mb-2 h-px" />
-            <nav aria-label="Account" className="flex flex-col gap-1">
+            <nav aria-label="User menu" className="flex flex-col gap-1">
               {showAdminLink && (
                 <NavLink href={ADMIN_ROUTES.users} icon={ShieldIcon}>
                   Admin Portal

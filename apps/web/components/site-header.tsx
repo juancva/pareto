@@ -3,13 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ParetoLogo } from "@/components/pareto-logo";
-import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
 import { NavUserMobile } from "@/components/auth/nav-user-mobile";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
-import { buildCrumbs } from "@/lib/navigation/breadcrumbs";
 import type { NavUserBase } from "@/components/auth/nav-user-profile";
 import type { AppRole } from "@pareto/types";
 
@@ -46,8 +44,6 @@ function SiteHeaderWithSidebar({ user, role }: Pick<SiteHeaderProps, "user" | "r
   const pathname = usePathname();
   const { state, isMobile } = useSidebar();
 
-  // Gate the Separator to match the breadcrumbs — only show when there are crumbs.
-  const hasCrumbs = buildCrumbs(pathname).length > 0;
   const showNavUser = user !== null && role !== null && (isMobile || state === "collapsed");
 
   return (
@@ -57,15 +53,7 @@ function SiteHeaderWithSidebar({ user, role }: Pick<SiteHeaderProps, "user" | "r
     >
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
         <SidebarTrigger className="-ml-1 min-h-11 min-w-11" />
-        {hasCrumbs && (
-          <>
-            <Separator
-              orientation="vertical"
-              className="mr-2 data-vertical:h-4 data-vertical:self-auto"
-            />
-            <AppBreadcrumbs pathname={pathname} />
-          </>
-        )}
+        <AppBreadcrumbs pathname={pathname} />
         {showNavUser && <NavUserSlot user={user} role={role} compact />}
       </div>
     </header>
