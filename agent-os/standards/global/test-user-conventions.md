@@ -1,6 +1,6 @@
 ---
 name: Test User Conventions
-description: Canonical forkable convention for test identities. Defines 4 identity types (seed, AI-generated, QA human, ephemeral E2E), email grammar, RFC-reserved @example.com domain (NOT @test.com), canonical env var, and identity resolution order. Active migration: current seed uses @test.com (real domain, bounce risk) — target is @example.com.
+description: Canonical forkable convention for test identities. Defines 4 identity types (seed, AI-generated, QA human, ephemeral E2E), email grammar, RFC-reserved @example.com domain (NOT @test.com), canonical env var, and identity resolution order. Seed migrated to @example.com 2026-05-31. Forks cloned before that date use the migration SQL in this standard.
 domain: global
 tech: [supabase, global]
 status: active
@@ -17,7 +17,7 @@ Canonical conventions for test identities across seed SQL, fixtures, E2E scripts
 
 `@example.com`, `@example.net`, and `@example.org` are permanently reserved by RFC 2606 + RFC 6761 and controlled by IANA. They never resolve, never bounce, and are safe to use in any email-sending flow. Faker.js `internet.exampleEmail()` and Supabase's own docs use them. Do not revert to `@test.com`.
 
-**Current seed state (migration target):** `supabase/seed.sql` currently uses `@test.com`. This is CaC-debt. New forks SHOULD migrate to `@example.com`. See migration note below.
+**Current seed state (as of 2026-05-31):** `supabase/seed.sql` uses `@example.com`. Forks cloned before this date still have `@test.com` seeds — use the migration SQL below to update.
 
 ## Four identity types
 
@@ -39,7 +39,7 @@ Canonical set mapped to `supabase/seed.sql`. UUIDs are stable; test assertions c
 | `member@example.com` | `Password123!` | `...0012` | standard | member | Northwind |
 | `bulk-NNNNN@example.com` | `Password123!` | random | admin (first 100) / standard | varies | Northwind or Acme |
 
-These personas currently live in `seed.sql` as `@test.com`. See migration note below for the UPDATE path.
+These personas live in `seed.sql` as `@example.com` (migrated 2026-05-31). Forks cloned before that date: see migration SQL below.
 
 ## Grammar rules (all types)
 
