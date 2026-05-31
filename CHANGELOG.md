@@ -9,6 +9,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: Canonical module patterns reference library (2026-05-30)
+
+- New `docs/architecture/patterns/canonical-module-patterns.md`: names the best exemplar module per major category so AI and developers have a concrete starting point rather than deriving patterns from scratch.
+- Six categories covered: offset-paginated table (Admin Users), cursor-paginated feed (Admin Audit Logs with realtime broadcast), search input (SearchInput + debounce + minLength), profile form (Profile tab, react-hook-form + Zod v4 + RPC), entity edit dialog (Edit User Dialog, optimistic updates), and detail sheet (Audit Log Detail Sheet, AuditLogDetailSheet + HtmlRenderer). Dashboard gap noted explicitly (no canonical widget example yet).
+- Indexed in `docs/index.yml`. Pattern SSoT section in CLAUDE.md has a "START HERE" pointer to this file.
+
 ### Added: Foundations axis Wave 2: guaranteed across every review, build, and plan path (2026-05-30)
 
 - **Coverage closed:** the `review-foundations-axis` (code-shape core: Clarity Triad + 7 proxies, DRY/KISS/YAGNI/guard-clauses, staff-grade-pareto pillars; plus realtime-by-default) now applies in EVERY review skill, reviewer agent, builder agent, and plan skill, not just the 3 that carried an inline axis before. The bar is Code-as-Context for the FUTURE (understand/maintain/build-on-top), NOT conformity to current code (pre-existing bad patterns are surfaced as CaC-debt, never the conformity target).
