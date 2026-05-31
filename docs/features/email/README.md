@@ -42,11 +42,11 @@ Decision rationale: `docs/decisions/0111-email-activation-and-dry-strategy.md`.
 | Transactional: email confirmation | ✅ shipped (Supabase Auth) | [`transactional/confirmation.md`](./transactional/confirmation.md) |
 | AUTH emails (confirmation, password reset) | ✅ shipped (branded templates) | [`auth/README.md`](./auth/README.md) |
 | Provider config (Resend SMTP + native integration) | ✅ shipped | [`../../infrastructure/email-provider/README.md`](../../infrastructure/email-provider/README.md) |
-| Delivery events (Resend webhook) | ✅ shipped (optional Track C) | [`../../infrastructure/email-provider/resend/webhook.md`](../../infrastructure/email-provider/resend/webhook.md) |
+| Delivery events (Resend webhook) | ✅ shipped (configurable: off by default for forks that skip delivery tracking) | [`../../infrastructure/email-provider/resend/webhook.md`](../../infrastructure/email-provider/resend/webhook.md) |
 | Marketing (campaigns, lists) | scaffold only | [`marketing/`](./marketing/) |
 | Unsubscribe flow | scaffold only | [`marketing/unsubscribe.md`](./marketing/unsubscribe.md) |
 | React Email templates + layouts | scaffold only | [`templates/`](./templates/) |
 
 ## Tests
 
-Tests for Track A (welcome email Route Handler, idempotency, DRY trigger): pending P6. See `docs/architecture/technical-inventory/test-coverage-matrix.md` for current coverage.
+Unit tests shipped: `apps/web/tests/unit/email/send-email.test.ts`, `apps/web/tests/unit/email/get-brand.test.ts`, `packages/utils/__tests__/trigger-welcome-email.test.ts`. Route Handler integration coverage: see `docs/architecture/technical-inventory/test-coverage-matrix.md`.
