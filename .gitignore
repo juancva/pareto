@@ -95,6 +95,9 @@ docker-compose.override.yml
 # Claude Code project overrides (permissions, local flags; not for forks)
 .claude/settings.local.json
 
+# Per-project test identity (personal, gitignored; see .claude/test-identity.local.yml.example)
+.claude/test-identity.local.yml
+
 # Supabase local dev
 supabase/.branches
 supabase/.temp

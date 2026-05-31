@@ -2,6 +2,22 @@
 
 Short-lived facts and reminders that are easy to miss when skills are long or session context is thin.
 
+## Test Accounts
+
+Seed users (from `supabase/seed.sql`; loaded on `pnpm supabase:reset`):
+
+| Key | Email | Password | App Role | Org Role | Org | UUIDs |
+|---|---|---|---|---|---|---|
+| admin | admin@example.com | Password123! | admin | owner | Northwind | ...0010 |
+| owner | owner@example.com | Password123! | standard | owner | Acme | ...0011 |
+| member | member@example.com | Password123! | standard | member | Northwind | ...0012 |
+
+Typed registry: `apps/web/tests/fixtures/test-users.ts` — includes `relatedTables` per persona.
+Convention + grammar: `agent-os/standards/global/test-user-conventions.md`.
+Real-mail capture (confirmation flows): Mailpit at `http://127.0.0.1:54324` (Supabase CLI, port 54324).
+Env var canon: `TEST_USER_EMAIL` / `TEST_USER_PASSWORD` (aliases: SMOKE_TEST_*, QA_ADMIN_*, MAESTRO_TEST_*).
+Personal per-project inbox: `.claude/test-identity.local.yml` (gitignored, see `.example` stub).
+
 ## Backend Layer Selection
 
 Hierarchy: RPC > Edge Function > Route Handler > Server Action. Webhooks always in Edge Functions (rollback-safe). AI streaming in Route Handlers (Vercel AI SDK + Gateway). Server Actions only if they pass the 2-year web-only test. Full: `agent-os/standards/global/backend-layer-selection.md`, ADR: `docs/decisions/0062-backend-layer-selection.md`.
