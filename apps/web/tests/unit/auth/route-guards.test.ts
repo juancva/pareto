@@ -192,7 +192,7 @@ describe("requireRole", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it("calls redirect('/') when role does not match (default redirectTo)", async () => {
+  it("calls redirect('/portal/dashboard') when role does not match (default redirectTo)", async () => {
     makeRedirectThrow();
     // User has 'standard' role but 'admin' is required
     mockRpc.mockResolvedValueOnce({ data: ACTIVE_PROFILE, error: null });
@@ -203,7 +203,7 @@ describe("requireRole", () => {
       // NEXT_REDIRECT
     }
 
-    expect(mockRedirect).toHaveBeenCalledWith("/");
+    expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
   });
 
   it("calls redirect to custom path when options.redirectTo is provided", async () => {
