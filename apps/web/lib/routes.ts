@@ -24,14 +24,15 @@ function lastPathSegment(pathname: string): string {
 }
 
 /**
- * Canonical account URL. The /account page still exists as a direct-URL destination,
- * but no nav links point to it — Profile moved to /portal/profile (PORTAL_ROUTES.profile).
+ * Legacy top-level account URL. This `/account` page still exists as a direct-URL
+ * destination, but no nav links point to it — the live account area is the
+ * area-relative twin PORTAL_ROUTES.account / ADMIN_ROUTES.account.
  */
 export const ACCOUNT_ROUTE = "/account" as const;
 
 export const PORTAL_ROUTES = {
   dashboard: "/portal/dashboard",
-  profile: "/portal/profile",
+  account: "/portal/account",
 } as const;
 
 export const AUTH_ROUTES = {
@@ -46,8 +47,8 @@ export const ADMIN_ROUTES = {
   /** Legacy segment; use only as a redirect `source`, not for new links. */
   auditLogLegacy: `${ADMIN_BASE}/audit-log`,
   settings: `${ADMIN_BASE}/settings`,
-  /** Area-relative twin of PORTAL_ROUTES.profile; keeps admins in the admin shell. */
-  profile: `${ADMIN_BASE}/profile`,
+  /** Area-relative twin of PORTAL_ROUTES.account; keeps admins in the admin shell. */
+  account: `${ADMIN_BASE}/account`,
 } as const;
 
 /** Last URL segment for each admin breadcrumb path. SSoT for `buildCrumbs` label map. */

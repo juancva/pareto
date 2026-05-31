@@ -29,11 +29,11 @@ describe("buildCrumbs", () => {
     expect(crumbs[1]).toEqual({ label: "Dashboard", href: "/portal/dashboard" });
   });
 
-  it("builds portal/profile crumbs correctly", () => {
-    const crumbs = buildCrumbs("/portal/profile");
+  it("builds portal/account crumbs correctly", () => {
+    const crumbs = buildCrumbs("/portal/account");
     expect(crumbs).toHaveLength(2);
     expect(crumbs[0]).toEqual({ label: "Portal", href: PORTAL_ROUTES.dashboard });
-    expect(crumbs[1]).toEqual({ label: "Profile", href: "/portal/profile" });
+    expect(crumbs[1]).toEqual({ label: "Account", href: "/portal/account" });
   });
 
   it("builds admin/users crumbs correctly", () => {
@@ -50,11 +50,11 @@ describe("buildCrumbs", () => {
     expect(crumbs[1]).toEqual({ label: "Audit logs", href: "/admin/audit-logs" });
   });
 
-  it("builds admin/profile crumbs correctly (area-relative profile)", () => {
-    const crumbs = buildCrumbs("/admin/profile");
+  it("builds admin/account crumbs correctly (area-relative account)", () => {
+    const crumbs = buildCrumbs("/admin/account");
     expect(crumbs).toHaveLength(2);
     expect(crumbs[0]).toEqual({ label: "Admin", href: ADMIN_ROUTES.dashboard });
-    expect(crumbs[1]).toEqual({ label: "Profile", href: "/admin/profile" });
+    expect(crumbs[1]).toEqual({ label: "Account", href: "/admin/account" });
   });
 
   it("falls back to raw segment string for unknown segments", () => {

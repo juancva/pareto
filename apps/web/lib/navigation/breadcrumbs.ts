@@ -7,13 +7,12 @@ export interface Crumb {
 
 /**
  * Human-readable label map for URL segments.
- * `account` is kept so the dead /account page still breadcrumbs correctly
- * when visited directly via URL.
+ * `account` covers both the area-relative twin routes (/portal/account, /admin/account)
+ * and the legacy /account page when visited directly via URL.
  */
 const SEGMENT_LABELS: Record<string, string> = {
   portal: "Portal",
   dashboard: "Dashboard",
-  profile: "Profile",
   account: "Account",
   admin: "Admin",
   [ADMIN_BREADCRUMB_SEGMENTS.users]: "Users",

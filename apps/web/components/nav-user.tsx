@@ -35,7 +35,7 @@ export interface NavUserProps {
 
 export function NavUser({ user, appRole }: NavUserProps) {
   const { isMobile, setOpenMobile } = useSidebar();
-  const { showAdminLink, showPortalLink, profileUrl } = useNavState(appRole);
+  const { showAdminLink, showPortalLink, accountUrl } = useNavState(appRole);
 
   return (
     <SidebarMenu>
@@ -93,13 +93,13 @@ export function NavUser({ user, appRole }: NavUserProps) {
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link
-                href={profileUrl}
+                href={accountUrl}
                 onClick={() => {
                   setOpenMobile(false);
                 }}
               >
                 <UserIcon aria-hidden="true" />
-                Profile
+                Account
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

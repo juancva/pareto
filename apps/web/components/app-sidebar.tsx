@@ -39,7 +39,7 @@ interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
 
 export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps) {
   const pathname = usePathname();
-  const { isOnAdmin, dashboardUrl, profileUrl } = useNavState(appRole);
+  const { isOnAdmin, dashboardUrl, accountUrl } = useNavState(appRole);
   const showAdminSection = appRole === "admin" && isOnAdmin;
   const { setOpenMobile } = useSidebar();
 
@@ -82,13 +82,13 @@ export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
-                  isActive={pathname.startsWith(profileUrl)}
-                  aria-current={pathname.startsWith(profileUrl) ? "page" : undefined}
-                  tooltip="Profile"
+                  isActive={pathname.startsWith(accountUrl)}
+                  aria-current={pathname.startsWith(accountUrl) ? "page" : undefined}
+                  tooltip="Account"
                 >
-                  <Link href={profileUrl} onClick={closeMobileSidebar}>
+                  <Link href={accountUrl} onClick={closeMobileSidebar}>
                     <UserCircleIcon />
-                    <span>Profile</span>
+                    <span>Account</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

@@ -179,7 +179,7 @@ Settings or configuration opens as a modal overlay with its own sidebar navigati
 
 ## Pattern 5: Area-relative routes (admin/portal twins)
 
-A self-route that exists under two area roots (`/admin/profile` + `/portal/profile`) so the user reaches it without leaving their current shell. Both roots render ONE shared component; only `metadata` differs (mirror the Dashboard exemplar: `app/(app)/{admin,portal}/dashboard/page.tsx`, both rendering `<DashboardHome />`).
+A self-route that exists under two area roots (`/admin/account` + `/portal/account`) so the user reaches it without leaving their current shell. Both roots render ONE shared component; only `metadata` differs (mirror the Dashboard exemplar: `app/(app)/{admin,portal}/dashboard/page.tsx`, both rendering `<DashboardHome />`).
 
 ### When to use
 
@@ -199,14 +199,14 @@ One reader hook owns the admin-vs-portal decision and exposes resolved URLs; eve
 // useNavState(role) — the one resolver (apps/web/lib/hooks/use-nav-state.ts)
 const inAdminArea = isOnAdmin || (!isOnPortal && role === "admin");
 return {
-  profileUrl: inAdminArea ? ADMIN_ROUTES.profile : PORTAL_ROUTES.profile,
+  accountUrl: inAdminArea ? ADMIN_ROUTES.account : PORTAL_ROUTES.account,
   dashboardUrl: inAdminArea ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard,
 };
 ```
 
 - **Resolution rule:** current area wins; on a neutral page (marketing, legal) with no current area, fall back to the user's HOME area by role (admin to admin, everyone else to portal).
-- **Switcher links stay static:** "Admin Portal" / "Portal" are deliberate cross-area jumps, not the resolved URL. Only the self-route (Profile, Dashboard) is area-relative.
-- **Security is inherited, not re-implemented:** the admin twin sits under the admin layout, so its server-side `requireRole("admin")` gate protects `/admin/profile` for free. The resolver also never emits the admin twin for a non-admin, so the hidden link and the real gate agree.
+- **Switcher links stay static:** "Admin Portal" / "Portal" are deliberate cross-area jumps, not the resolved URL. Only the self-route (Account, Dashboard) is area-relative.
+- **Security is inherited, not re-implemented:** the admin twin sits under the admin layout, so its server-side `requireRole("admin")` gate protects `/admin/account` for free. The resolver also never emits the admin twin for a non-admin, so the hidden link and the real gate agree.
 
 ## Reference Apps
 

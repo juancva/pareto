@@ -23,14 +23,14 @@ export interface NavState {
    */
   showPortalLink: boolean;
   /**
-   * Area-relative URL for the user's own profile. Resolves to the area the user is
-   * currently in (admin vs portal shell) so clicking Profile never bounces them out.
-   * On a neutral page (marketing, legal) with no current area, falls back to the
-   * user's home area by role: admins land in admin, everyone else in the portal.
-   * Same page (AccountSettingsView) either way.
+   * Area-relative URL for the user's own account (profile, security, appearance).
+   * Resolves to the area the user is currently in (admin vs portal shell) so clicking
+   * Account never bounces them out. On a neutral page (marketing, legal) with no current
+   * area, falls back to the user's home area by role: admins land in admin, everyone
+   * else in the portal. Same page (AccountSettingsView) either way.
    */
-  profileUrl: string;
-  /** Area-relative URL for the dashboard home (same resolution as profileUrl). */
+  accountUrl: string;
+  /** Area-relative URL for the dashboard home (same resolution as accountUrl). */
   dashboardUrl: string;
 }
 
@@ -57,7 +57,7 @@ export function useNavState(role: AppRole): NavState {
     isOnPortal,
     showAdminLink: role === "admin" && !isOnAdmin,
     showPortalLink: role === "admin" && !isOnPortal,
-    profileUrl: inAdminArea ? ADMIN_ROUTES.profile : PORTAL_ROUTES.profile,
+    accountUrl: inAdminArea ? ADMIN_ROUTES.account : PORTAL_ROUTES.account,
     dashboardUrl: inAdminArea ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard,
   };
 }
