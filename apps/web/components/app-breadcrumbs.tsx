@@ -44,8 +44,8 @@ export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
         <BreadcrumbList>
           {crumbs.flatMap((crumb, index) => {
             const isLast = index === crumbs.length - 1;
-            // Key by position, not href: the root crumb (e.g. "Portal" -> /portal/dashboard)
-            // can share an href with the page crumb on the dashboard itself, so href is not unique.
+            // Key by position, not href: keeps keys stable and decoupled from the href
+            // values buildCrumbs derives (see lib/navigation/breadcrumbs.ts).
             const item = (
               <BreadcrumbItem key={index} className={isLast ? undefined : "hidden md:block"}>
                 {isLast ? (
