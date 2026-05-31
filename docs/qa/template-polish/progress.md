@@ -1130,3 +1130,79 @@ commits: 1 (T1-A produced no commit)
 reflection: converged. Email surface is clean; the only real finding was the
 uncommitted local-test SMTP leak (now reverted) + 2 doc claims. No further email
 iters without new signal.
+
+---
+
+## Iteration 4 (2026-05-31, auth scope)
+
+last_run: 2026-05-31
+iter_number: 4
+worktree: trees/polish-template-iter-3-auth
+branch: feat/polish-template-iter-3-auth
+operator: /polish-template (auth-scoped)
+signal: 17+ non-polish merges since iter-2 (post-squash security hardening, foundations-axis, clarity-census, anon-grant audit)
+
+### Audit scope
+Auth domain only: (auth) pages, lib/auth/, proxy.ts, supabase functions/send-email, supabase migrations (auth-related)
+
+### Audit summary
+- Tier 1: 7 findings (5 applied, 1 downgraded to T2, 1 skipped — logout.ts JSDoc is good CaC)
+- Tier 2: 6 findings (5 original + 1 downgraded from T1.1)
+- Tier 3: 3 findings (architectural)
+- Security: 1 should-fix (S2: IP validation before inet cast at consent boundary)
+
+### Tier 1 (auto-applied, 5 commits)
+- [x] T1.4: fix(auth): add missing oauth-failed error message in error/page.tsx
+- [x] T1.2: refactor(auth): hoist VALID_OTP_TYPES to module scope in confirm/route.ts
+- [x] T1.3: docs(auth): fix social-auth README step 4 — /callback already public
+- [x] T1.5: style(auth): trim JSDoc in loading.tsx to single-line comment
+- [x] T1.7: docs(edge-fn): document send-email TEMPLATES as intentional stub
+- SKIP T1.6: logout.ts JSDoc is valuable CaC (explains security tradeoff for fork devs)
+- SKIP→T2 T1.1: LoginToggleSkeleton visual structure doesn't match AuthFormSkeleton
+
+### Tier 2 (pending user decision)
+- T2.0 (ex-T1.1): LoginToggleSkeleton in login/page.tsx duplicates AuthFormSkeleton,
+  but AuthFormSkeleton renders Card by default and noCard variant has different field count.
+  Fix: replace with <AuthFormSkeleton noCard /> + remove local function + remove Skeleton import.
+  Trade-off: skeleton appearance changes slightly (no label skeletons, 3 inputs vs 2+button).
+- T2.1: callback/route.ts:67-104 has recordSignupConsent duplicating recordConsent in server-actions.ts.
+  Constraint is real (session-cookie not readable in same request). Could extract IP logic only.
+- T2.2: guards.ts forensic logging (cookies+getClaims on error path). If the investigation
+  (admin mutation silent logout) is resolved by migration 20260525221021, remove this block.
+  QUESTION: Is this investigation closed?
+- T2.3: error/page.tsx uses its own layout (centered card) while all other auth pages use AuthSplitLayout.
+  Intentional design choice or oversight? A comment would help future forks.
+- T2.4: redirect-by-role.ts race pattern — clearTimeout pattern is correct but fragile.
+  Could use AbortController for cleaner cancellation.
+- T2.5: action-guards.ts double cast `as unknown as UserProfile` hides type mismatch.
+  Fix: use mapper function instead.
+
+### Tier 3 (architectural — requires grill)
+- T3.1: IP extraction (x-forwarded-for logic) duplicated in 4 files without shared getClientIp().
+  One divergence already exists (ai/chat/route.ts has different header priority).
+  Candidate for lib/auth/utils.ts when next auth work is planned.
+- T3.2: Parallel guard naming (guards.ts vs action-guards.ts) encodes return type
+  only via "Action" suffix. Junior/AI reading can't distinguish redirect vs error-return from name.
+  Could rename requireAuth → requireAuthAction, requireActiveUser → requireAuth (rename plan needed).
+- T3.3: send-email Edge Function has no README. Forks need a 3-line doc explaining its lifecycle
+  and status as an infrastructure stub. (Partially addressed by T1.7 inline comment.)
+
+### Security (should-fix, not auto-applied)
+- S2: IP address passed to Postgres inet column (record_consent RPC) without inet validation.
+  x-forwarded-for can be spoofed with non-IP value; Postgres inet cast fails; consent recording
+  is silently skipped (login still works). Fix: validate IP format before passing to RPC.
+  Affected files: apps/web/app/(auth)/callback/route.ts:72-74 and lib/auth/server-actions.ts:80-83.
+  Also touches T3.1 centralization decision.
+
+### User decisions + execution (2026-05-31)
+- S2 (security): CONFIRMED. Created `lib/security/client-ip.ts` (getClientIp, node:net
+  validated), wired into callback + server-actions consent paths. Consolidated logout +
+  ai/chat onto it (T3.1 partial: 4 copies -> 1). Unit test (8 cases, verified via node).
+- T2.2: user confirmed investigation CLOSED -> removed forensic logging from guards.ts.
+- T2.3: added comment explaining intentional error-page layout divergence.
+- T2.0, T2.4, T2.5: DESCARTADO (no signal, burden of proof).
+- T3.2 (guard naming): handoff to /grill-me + /improve-codebase-architecture (not this iter).
+- T3.3 (send-email README): covered by T1.7 inline comment; separate README is over-doc.
+
+status: closed (merged dev in to reconcile parallel email iter-3; renumbered auth to iter-4)
+

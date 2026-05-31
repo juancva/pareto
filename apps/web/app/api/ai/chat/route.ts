@@ -19,6 +19,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { logError, logIntegration } from "@/lib/logging";
 import { checkRateLimit } from "@/lib/security/rate-limit";
+import { getClientIp } from "@/lib/security/client-ip";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { streamText } from "ai";
 
@@ -44,13 +45,6 @@ const CHAT_RATE_LIMIT = { maxRequests: 20, windowSeconds: 60 };
  *  even when no user_id is consumable for the per-user limit. */
 const PRE_AUTH_RATE_LIMIT = { maxRequests: 60, windowSeconds: 60 };
 
-function getClientIp(req: Request): string {
-  // Vercel forwards real IP in x-forwarded-for; first hop is the client.
-  const xff = req.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0]!.trim();
-  return req.headers.get("x-real-ip") ?? "unknown";
-}
-
 /** 64 KB body cap: covers any realistic conversation history. Measured in real UTF-8 bytes
  *  (not string.length, which counts UTF-16 code units; emoji = 2 units = 4 bytes). */
 const MAX_BODY_BYTES = 64_000;
@@ -73,7 +67,7 @@ const MAX_MESSAGE_CHARS = 8_000;
 export async function POST(req: Request) {
   // 1. Pre-auth IP rate limit: bounds the cost of auth-flood attacks (random
   //    JWTs that 401 still cost a Supabase getUser round-trip).
-  const ip = getClientIp(req);
+  const ip = getClientIp(req.headers) ?? "unknown";
   const preAuthRl = checkRateLimit(`chat-ip:${ip}`, PRE_AUTH_RATE_LIMIT);
   if (!preAuthRl.allowed) {
     return new Response(JSON.stringify({ error: "Too many requests" }), {

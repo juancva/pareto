@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
 import { reportError } from "@/lib/observability";
+import { getClientIp } from "@/lib/security/client-ip";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { triggerWelcomeEmail } from "@pareto/utils";
@@ -68,10 +69,7 @@ async function recordSignupConsent(
   request: NextRequest,
   supabase: Awaited<ReturnType<typeof createClient>>,
 ): Promise<void> {
-  const ipAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    request.headers.get("x-real-ip") ??
-    undefined;
+  const ipAddress = getClientIp(request.headers) ?? undefined;
   const userAgent = (request.headers.get("user-agent") ?? "").slice(0, 512) || undefined;
 
   const documents: ReadonlyArray<readonly [string, string]> = [

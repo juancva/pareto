@@ -54,7 +54,11 @@ const TEXT_ENCODER = new TextEncoder();
 //   - welcome     → Route Handler POST /api/auth/post-signup-email (React Email, Node runtime, B2)
 //   - password-reset, email-change → Supabase Auth native templates (B3)
 //
-// Each fork can extend this map with custom templates.
+// Base install: TEMPLATES is intentionally empty. POST /send-email returns 400
+// ("Unknown email template") for all requests until fork templates are registered.
+// To add a fork template:
+//   1. Add the renderer: TEMPLATES["my-template"] = (props) => ({ subject: "...", html: "..." });
+//   2. Optionally add a flag key to TEMPLATE_FLAG_MAP for admin gating.
 const TEMPLATES: Record<
   string,
   (props: Record<string, unknown>) => { subject: string; html: string }
