@@ -20,6 +20,8 @@ Judge each artifact by ONE question: **"Is this clear enough to be CORRECT conte
 
 ## Section 1: Clarity Triad + 7 binary proxies (software-fundamentals F3)
 
+**Complexity (the enemy):** "anything related to the STRUCTURE of a software system that makes it hard to understand AND modify" (Ousterhout). It is about structure, not line count; the test is whether the NEXT reader (junior, no-coder, AI) can understand and modify it, not whether it works today.
+
 A deep module (simple interface over rich implementation) pays off three ways at once because they are one property: easy to change (complexity encapsulated), readable by a junior/no-coder from the interface alone, and lets an AI generate correct code by analogy. Measure by 7 binary pass/fail proxies (cite by number):
 1. **Module depth** -- rich behind a simple interface; a single-caller pass-through fails the deletion test.
 2. **Indirection <= 3** -- file hops to follow a flow end to end; > 3 is a signal (objective via dependency-cruiser where available).
