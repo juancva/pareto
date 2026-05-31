@@ -34,6 +34,7 @@ import {
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useAdminUpdateProfile, useAdminUpdateEmail } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
+import { uploadAvatar } from "@/lib/storage/avatars";
 import { adminEditUserSchema } from "@pareto/validators";
 import type { AdminUser } from "@pareto/hooks";
 
@@ -51,19 +52,23 @@ interface EditUserDialogProps {
  * under the hood (we Promise.all then inspect): a partial failure rolls up
  * into submitError without rolling back successful writes (no cross-layer
  * transaction is available).
+ *
+ * Avatar bytes are NOT uploaded on file select — they are staged in
+ * `stagedAvatarFile` and uploaded atomically in `executeSubmit` before the
+ * profile mutation (ADR-0120 / form-patterns §"Field persistence model").
+ * AvatarUploader manages its own client-side preview via URL.createObjectURL.
  */
 export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [appRole, setAppRole] = useState<"admin" | "standard">("standard");
-  /** Display URL for avatar (signed URL after upload, or null for removed/no avatar). */
-  const [avatarDisplayUrl, setAvatarDisplayUrl] = useState<string | null>(null);
-  /** True when the avatar was touched this session (upload or remove). */
+  /** Staged File object (bytes not yet uploaded). Null when no new file selected. */
+  const [stagedAvatarFile, setStagedAvatarFile] = useState<File | null>(null);
+  /** True when the avatar was touched this session (staged file or remove). */
   const [avatarChanged, setAvatarChanged] = useState(false);
-  /** True when the avatar was removed (null). False when uploaded or unchanged. */
+  /** True when the avatar was removed. False when a file is staged or unchanged. */
   const [avatarCleared, setAvatarCleared] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<"firstName" | "lastName" | "email" | "appRole", string>>
   >({});
@@ -79,6 +84,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
   // Sync form to user when dialog opens or target changes.
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect -- reset form state on user change */
+    setStagedAvatarFile(null);
     setAvatarChanged(false);
     setAvatarCleared(false);
     setFieldErrors({});
@@ -88,17 +94,22 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
       setLastName(user.lastName ?? "");
       setEmail(user.email);
       setAppRole(user.appRole);
-      setAvatarDisplayUrl(user.avatarUrl);
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [user]);
 
   if (!user) return null;
 
-  const handleAvatarChange = (newUrl: string | null) => {
-    setAvatarDisplayUrl(newUrl);
+  const handleFileStaged = (file: File) => {
+    setStagedAvatarFile(file);
     setAvatarChanged(true);
-    setAvatarCleared(newUrl === null);
+    setAvatarCleared(false);
+  };
+
+  const handleAvatarRemoved = () => {
+    setStagedAvatarFile(null);
+    setAvatarChanged(true);
+    setAvatarCleared(true);
   };
 
   const validate = () => {
@@ -128,6 +139,18 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
 
   const executeSubmit = async ({ includeEmail }: { includeEmail: boolean }) => {
     setSubmitError(null);
+
+    // Upload avatar bytes before the profile mutation so the DB path write and
+    // the Storage object land as close together as possible. Path is stable:
+    // "${userId}/avatar.webp" — upsert: true overwrites on retry.
+    if (stagedAvatarFile && avatarChanged && !avatarCleared) {
+      try {
+        await uploadAvatar(stagedAvatarFile, user.id);
+      } catch (_err: unknown) {
+        setSubmitError("Could not upload avatar. Please try again.");
+        return;
+      }
+    }
 
     const profileChanged =
       firstName !== (user.firstName ?? "") || lastName !== (user.lastName ?? "") || avatarChanged;
@@ -173,7 +196,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isPending || isUploading) return;
+    if (isPending) return;
 
     if (!hasChanges()) {
       toast.info("No changes to save.");
@@ -218,13 +241,12 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
           {/* gap-4 is correct in dialog context (gap-6 is for full-page forms) */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <AvatarUploader
-              userId={user.id}
-              currentAvatarUrl={avatarDisplayUrl}
+              currentAvatarUrl={user.avatarUrl}
               firstName={firstName || (user.firstName ?? "")}
               lastName={lastName || (user.lastName ?? "")}
               email={user.email}
-              onAvatarChange={handleAvatarChange}
-              onUploadStateChange={setIsUploading}
+              onFileStaged={handleFileStaged}
+              onAvatarRemoved={handleAvatarRemoved}
             />
 
             <div className="grid gap-2">
@@ -235,6 +257,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 autoComplete="off"
+                aria-required="true"
                 aria-invalid={!!fieldErrors.firstName}
                 aria-describedby="edit-first-name-error"
               />
@@ -256,6 +279,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 autoComplete="off"
+                aria-required="true"
                 aria-invalid={!!fieldErrors.lastName}
                 aria-describedby="edit-last-name-error"
               />
@@ -277,6 +301,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="off"
+                aria-required="true"
                 aria-invalid={!!fieldErrors.email}
                 aria-describedby="edit-email-hint edit-email-error"
               />
@@ -298,6 +323,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
               <Select value={appRole} onValueChange={(v) => setAppRole(v as "admin" | "standard")}>
                 <SelectTrigger
                   id="edit-role"
+                  aria-required="true"
                   aria-invalid={!!fieldErrors.appRole}
                   aria-describedby="edit-role-error"
                   className="w-40"
@@ -334,7 +360,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
               <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isPending || isUploading}>
+              <Button type="submit" disabled={isPending}>
                 {isPending ? (
                   <>
                     <Loader2 className="mr-2 size-4 animate-spin" />
