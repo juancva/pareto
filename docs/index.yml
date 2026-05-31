@@ -667,6 +667,11 @@ files:
     priority: high
     status: active
     tech: [nextjs]
+  - path: architecture/patterns/canonical-module-patterns.md
+    context: "Load BEFORE building a new data module (list/table, cursor feed, search, form/CRUD, detail view). Curated reference library: the BEST existing module per category to build BY ANALOGY (Admin Users = offset table, Admin Audit Logs = cursor feed, Profile Form = self-edit, Edit User Dialog = admin CRUD, Audit Log Detail Sheet = detail). Examples not mandates; dashboard is a gap (ask the human). Suggestion layer above the rigid foundations-axis."
+    priority: high
+    status: active
+    tech: [nextjs, supabase, react-query]
   # ── Design System ──────────────────────────────────────────────────────────
   - path: design-system/README.md
     context: "Load when working on UI, components, theming, or design system decisions. Entry point for all design system docs."

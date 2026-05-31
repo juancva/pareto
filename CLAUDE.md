@@ -180,6 +180,7 @@ Standards injection: `/agent-os:inject-standards` runs main thread only. Sub-age
 
 Highest-traffic patterns; consult BEFORE writing equivalents. AI tends to re-derive them otherwise.
 
+- **Build a new data module by analogy (START HERE):** before building a list/table, cursor feed, search, form/CRUD, or detail view, open `docs/architecture/patterns/canonical-module-patterns.md`: the curated reference library naming the BEST existing module per category (Admin Users = offset table, Admin Audit Logs = cursor feed, etc.). Examples not mandates: build by analogy, and if a case has no exemplar (e.g. dashboard) suggest or ask. Suggestion layer above the rigid foundations-axis.
 - **Search (RPC + UI):** debounce + minLength=3 + `placeholderData: (prev) => prev` on the backing hook (prevents SearchInput focus loss). Standard: `agent-os/standards/database/search-progressive-upgrade.md`.
 - **Accent-insensitive search:** `immutable_unaccent()` wrapper + functional GIN indexes; default for any RPC over user-entered text. Standard: `agent-os/standards/database/accent-insensitive-search.md`.
 - **Pagination:** offset (`DataTablePagination`, bounded "Page X of Y") vs cursor (`CursorPagination`, append-only, keyset on `created_at DESC, id DESC`). Standards: `agent-os/standards/frontend/pagination.md` + `agent-os/standards/database/cursor-pagination.md`. Decision: `docs/architecture/patterns/admin-table-pagination.md`.
