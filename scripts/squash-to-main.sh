@@ -59,6 +59,13 @@ find supabase/migrations -type f -name '*.sql' ! -name "$(basename "$NEW_BASELIN
 echo "==> Step 2: Verify schema from scratch"
 supabase db reset
 
+echo "==> Step 2b: Verify post-squash security hardening (ADR-0096)"
+# pg_dump drops function REVOKEs, realtime.messages policies, and storage role
+# scoping on every squash. This probe fails the squash if any of the three
+# regressed, forcing the hardening migration to be re-applied before commit.
+docker exec -i supabase_db_pareto psql -U postgres -d postgres \
+  < scripts/verify-post-squash-hardening.sql
+
 echo "==> Step 3: Commit squashed baseline on dev"
 git add supabase/migrations/
 git commit -m "chore(db): squash migrations into single baseline"
