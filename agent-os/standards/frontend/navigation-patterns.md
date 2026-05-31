@@ -57,10 +57,12 @@ Content area:   [ Profile* | Security | Sessions | Danger Zone ]
 | Approach               | When                                                         | Example                                     |
 | ---------------------- | ------------------------------------------------------------ | ------------------------------------------- |
 | Client state (default) | Tabs are a view switch, deep-linking not required            | `useState` controls active tab              |
-| Query parameter        | Deep-linking needed but sections share data context          | `/account?tab=security`                     |
-| Route segments         | Sections have independent data requirements or heavy content | `/account/security` (Next.js nested layout) |
+| Query parameter        | Deep-linking needed but sections share data context          | `/admin/settings?tab=general`               |
+| Route segments         | Deep-link + breadcrumb context per tab; bare route redirects to default | `/admin/account/profile` (Next.js `[[...tab]]`) |
 
-Prefer client state by default. Upgrade to query params or route segments only when product requirements demand deep-linking.
+Prefer client state by default. Upgrade to query params when deep-linking is required but sections share data and breadcrumb context is not needed. Upgrade to route segments when deep-link AND breadcrumb-per-tab are both required.
+
+**Note: `/admin/settings` uses `?tab=` (follow-up migration).** Inconsistency between Account (route segments) and Settings (query param) is known and tracked in ADR-0117. `/admin/settings` migration is deferred; do not use it as the reference pattern for new settings pages.
 
 For URL search param state management (nuqs, filters, pagination), see `url-state-management` standard.
 
@@ -208,6 +210,43 @@ return {
 - **Switcher links stay static:** "Admin Portal" / "Portal" are deliberate cross-area jumps, not the resolved URL. Only the self-route (Account, Dashboard) is area-relative.
 - **Security is inherited, not re-implemented:** the admin twin sits under the admin layout, so its server-side `requireRole("admin")` gate protects `/admin/account` for free. The resolver also never emits the admin twin for a non-admin, so the hidden link and the real gate agree.
 
+## Pattern 6: Shared user-menu content + per-surface shell
+
+Three nav surfaces share one content hook and one dropdown renderer. Each surface owns only
+its trigger and outer wrapper; the item list and separator rules live in the hook.
+
+### Surfaces and their shells
+
+| Surface | File | Trigger | Wrapper |
+| ------- | ---- | ------- | ------- |
+| Sidebar footer | `components/nav-user.tsx` (NavUser, in AppSidebar) | SidebarMenuButton | DropdownMenu (Radix) |
+| Header | `components/auth/nav-user-menu.tsx` (NavUserMenu, in SiteHeader) | `<button>` with avatar + chevron | DropdownMenu (Radix) |
+| Mobile sheet | `components/auth/nav-user-mobile.tsx` (NavUserMobile, in Navbar2) | Accordion trigger | Accordion (no DropdownMenu) |
+
+### SSoT
+
+- **Data:** `useNavMenuItems(role)` — `lib/hooks/use-nav-menu-items.ts`
+- **Dropdown renderer:** `NavUserDropdownItems` — `components/auth/nav-user-dropdown-items.tsx`
+  (sidebar + header only; mobile maps sections directly via NavLink)
+
+### 2-section rule = 2 dividers
+
+`useNavMenuItems` always returns exactly 2 sections:
+- `[0] navigation`: switchers (Admin Portal / Portal, role+route-dependent) + Account (always)
+- `[1] session`: [Log out] (always, `danger: true`)
+
+This produces exactly 2 dividers on every surface:
+1. Hard-coded `<DropdownMenuSeparator>` after the profile label in each surface shell
+2. `NavUserDropdownItems` renders `<DropdownMenuSeparator>` before `section[1]`
+
+No route container is needed: this is a content module, not a route.
+
+### When to use
+
+- Adding or removing user-menu items: edit `useNavMenuItems` only
+- Adding a new nav surface: implement trigger + wrapper, call `useNavMenuItems`, pass sections to `NavUserDropdownItems` (or render directly if not a DropdownMenu surface)
+- Changing separator layout: adjust the 2-section structure in `useNavMenuItems`
+
 ## Breadcrumb trail policy
 
 The header breadcrumb shows the user's location **within** the current area, NOT the area
@@ -280,3 +319,4 @@ A flat app that wants the full trail (including the area) removes the area-root 
 - See also: `modal-sheet-drawer-patterns` for overlay navigation decisions
 - See also: `responsive-design-patterns` for mobile sidebar collapse behavior
 - See also: `state-management` for URL-as-state patterns with `useSearchParams`
+- **Shared user-menu content:** items and separator rules live in `useNavMenuItems` (lib/hooks/use-nav-menu-items.ts); surfaces only own their trigger and wrapper. See **Pattern 6**.
