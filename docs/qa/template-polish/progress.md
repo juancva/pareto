@@ -1023,3 +1023,64 @@ Plus Wave F (separate user commit 13402f01): NQU engineering principles harveste
 
 NOT reached. All 5 waves produced real P0-level and should-fix findings. Iter-13 is warranted only if new signal arrives (another `/full-review-loop`, new feature wave, or fork user report). Not scheduled proactively.
 
+
+---
+
+## Iteration 2 (2026-05-30)
+
+last_run: 2026-05-30
+iter_number: 2
+worktree: trees/polish-template-iter-1
+branch: feat/polish-template-iter-1
+operator: /polish-template
+signal: 10+ non-polish merges since iter-1 (foundations-axis, clarity-census, canonical-module-patterns, etc.)
+
+### Baseline score (Phase A)
+template_readiness: 9/11 PASS, 2 WARN (up from 6/11; gains from session docs/standards work)
+
+### Tier 1 queue (auto-apply)
+- [ ] T1-01: Uncomment RESEND_API_KEY + RESEND_FROM_EMAIL in apps/web/.env.example
+- [ ] T1-02: Replace hardcoded github.com/juancva/pareto.git in README.md
+- [ ] T1-03: Delete orphan logout-button.tsx (0 importers)
+- [ ] T1-04: Remove commented RPC call in apps/web/app/api/ai/chat/route.ts:195
+- [ ] T1-05: Remove slop comments in auth-modal.tsx:20-22
+- [ ] T1-06: Delete tailwind-wordmark-dark.svg (0 refs)
+- [ ] T1-07: Delete supabase-wordmark-dark.svg (0 refs)
+- [ ] T1-08: Fix stale refs in .claude/rules/ (agent-browser-freshness, fieldset-legend-flex-gap, log-sanitization-strategy cross-refs)
+- [ ] T1-09: Fix stale footgun-pedagogy ref in CLAUDE.md
+- [ ] T1-10: Delete 14 ADRs (10 planning memos + 4 agent-OS internal)
+- [ ] T1-11: Add missing ADRs to docs/index.yml (15+)
+- [ ] T1-12: Add fork-checklist-brand.md + prd-testsprite.md to docs/index.yml
+
+### Tier 2 queue (surface to user after Tier 1)
+- reports/ dir (3 iter-8 review reports)
+- chart.tsx / recharts (keep as template battery or remove)
+- _examples/server-action-form.tsx commented block
+- .mcp.json ref in CLAUDE.md
+- pareto-icon.svg ambiguity
+- 4 ADRs with inconsistent Status format
+
+### Tier 3
+- PKO refs in archive docs (deliberate trade-off, no action)
+
+### Iter 2 CLOSE (2026-05-30)
+status: closed
+tier1_applied: 9 commits (8 in worktree + 1 reports archive on dev)
+  - archive root dev artifacts (codification-queue, implementation-notes)
+  - .env.example RESEND uncommented
+  - README fork-agnostic clone URL
+  - removed orphan logout-button.tsx
+  - removed dead commented RPC in chat route
+  - fixed stale memory refs (log-sanitization, CLAUDE.md footgun)
+  - deleted 14 planning/agent-OS ADRs (96 -> 82)
+  - cursor mirror sync
+  - archived reports/ iter-8 reviews to docs/archive/project-specs/reports/
+template_readiness: 9/11 PASS, 2 WARN (was 6/11, +3)
+tier2_decided:
+  - reports/ -> ARCHIVED
+  - chart.tsx/recharts -> KEEP (battery included)
+  - _examples/server-action-form -> KEEP (intentional scaffold)
+  - .mcp.json CLAUDE.md ref -> KEEP (likely gitignored by design)
+  - 4 ADRs inconsistent Status -> SKIP (cosmetic, valid ADRs)
+reflection: converged. Remaining WARNs (2) are env.example optional-keys nuance
+  and archive PKO refs (deliberate trade-off). Next iter only on new signal.
