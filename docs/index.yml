@@ -545,6 +545,11 @@ files:
     priority: high
     status: active
     tech: [supabase, domain]
+  - path: decisions/0119-test-identity-conventions.md
+    context: "Load when working with seed data, test users, E2E fixtures, env vars for test credentials, or any file that creates/references test email addresses. ADR-0119: seed migrated from @test.com (real ICANN domain, causes hard bounces) to @example.com (RFC 2606-reserved, IANA-controlled, zero bounce risk). Canonical password Password123!, env var TEST_USER_EMAIL/TEST_USER_PASSWORD. Plus-addressing grammar for Type B accounts. Mailpit (port 54324) for local mail capture. Typed registry apps/web/tests/fixtures/test-users.ts. AI resolution rule ~/.claude/rules/test-identity-resolution.md."
+    priority: medium
+    status: active
+    tech: [supabase, global]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium

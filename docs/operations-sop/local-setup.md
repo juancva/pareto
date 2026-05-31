@@ -124,11 +124,11 @@ pnpm supabase:gen:types
 
 `supabase db reset` automatically seeds 3 test users via `supabase/seed.sql`:
 
-| Email           | Password     | app_role | org_role | Organization |
-| --------------- | ------------ | -------- | -------- | ------------ |
-| admin@test.com  | Password123! | admin    | owner    | Northwind    |
-| owner@test.com  | Password123! | standard | owner    | Acme         |
-| member@test.com | Password123! | standard | member   | Northwind    |
+| Email              | Password     | app_role | org_role | Organization |
+| ------------------ | ------------ | -------- | -------- | ------------ |
+| admin@example.com  | Password123! | admin    | owner    | Northwind    |
+| owner@example.com  | Password123! | standard | owner    | Acme         |
+| member@example.com | Password123! | standard | member   | Northwind    |
 
 No manual setup needed. Data persists across `supabase stop` / `supabase start` cycles (volumes are preserved). Only `supabase db reset` recreates from scratch.
 

@@ -1,7 +1,7 @@
 # Maestro E2E config for Pareto mobile.
 # Env vars injected via CI secrets or local .env:
-#   MAESTRO_TEST_EMAIL    (default: admin@test.com)
-#   MAESTRO_TEST_PASSWORD (default: testpass123)
+#   MAESTRO_TEST_EMAIL    (default: admin@example.com)
+#   MAESTRO_TEST_PASSWORD (default: Password123!)
 #
 # Install: curl -Ls "https://get.maestro.mobile.dev" | bash
 # Run: maestro test apps/mobile/e2e/login.yaml

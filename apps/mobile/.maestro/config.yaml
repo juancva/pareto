@@ -11,5 +11,5 @@ flows:
 # Environment variables for test flows
 env:
   APP_URL: "http://127.0.0.1:54321"
-  TEST_EMAIL: "test@example.com"
-  TEST_PASSWORD: "password123"
+  TEST_EMAIL: "admin@example.com"
+  TEST_PASSWORD: "Password123!"
