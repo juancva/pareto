@@ -208,6 +208,40 @@ return {
 - **Switcher links stay static:** "Admin Portal" / "Portal" are deliberate cross-area jumps, not the resolved URL. Only the self-route (Account, Dashboard) is area-relative.
 - **Security is inherited, not re-implemented:** the admin twin sits under the admin layout, so its server-side `requireRole("admin")` gate protects `/admin/account` for free. The resolver also never emits the admin twin for a non-admin, so the hidden link and the real gate agree.
 
+## Breadcrumb trail policy
+
+The header breadcrumb shows the user's location **within** the current area, NOT the area
+itself. The area root segment (`portal`, `admin`) is OMITTED from the trail.
+
+```
+/admin/account            -> Account
+/admin/dashboard          -> Dashboard
+/portal/account           -> Account
+/admin/users/123/sessions -> Users > 123 > Sessions   (deep paths keep the trail)
+```
+
+### Why omit the area root
+
+- The sidebar shell already tells the user which area they are in. A leading `Admin` /
+  `Portal` crumb duplicates that signal.
+- On the area dashboard, a clickable `Admin` crumb would link to the dashboard the user is
+  already on (a self-link). Omitting it removes that dead affordance.
+- Breadcrumbs earn their place at depth 3+, where an intermediate ancestor exists that the
+  sidebar does not expose. At depth 1-2 the trail is just the current page name.
+
+### Implementation
+
+`buildCrumbs(pathname)` (`apps/web/lib/navigation/breadcrumbs.ts`) drops the first segment
+when it is `portal` or `admin`, then maps the rest to `{ label, href }`. The last crumb
+renders as `<BreadcrumbPage>` (non-clickable, `aria-current="page"`); earlier crumbs are
+links. `<AppBreadcrumbs>` returns `null` for an empty trail, so depth-1 area roots
+(`/admin`, which redirects anyway) render nothing.
+
+### Forking
+
+A flat app that wants the full trail (including the area) removes the area-root skip in
+`buildCrumbs`. The decision and its trade-offs: `docs/decisions/0116-breadcrumb-omits-area-root.md`.
+
 ## Reference Apps
 
 | App      | Settings pattern  | Section count  | Why that choice                                |
@@ -242,6 +276,7 @@ return {
 - Secondary (nested) tabs within a tab panel: use `variant="line"` on `TabsList` with `flex-none` + `data-active:border-transparent data-active:bg-transparent` on each trigger. See `content-area-layout.md` Section 2 "Secondary tabs" for full implementation.
 - **Route references in code:** do not scatter inline URL string literals (`router.push("/admin/users")`) across components. Use Next.js typed routes (`experimental.typedRoutes` / built-in `Route` typing) and/or a single `routes.ts` of typed helpers, so a renamed route is one edit + a compile error at every caller, not a silent dead link. One reader, one writer for URLs. (NQU `maintainable-navigation`.)
 - **Area-relative self-routes:** a destination shared by two area shells (admin/portal) uses twin routes sharing one component + a single resolver (the nav-state reader) that returns the URL for the user's current area, falling back to their home area by role on neutral pages. Cross-area switcher links stay static. See **Pattern 5**.
+- **Breadcrumb omits the area root:** the header breadcrumb shows location within the area, not the area itself; `buildCrumbs` drops the leading `portal`/`admin` segment. `/admin/account` -> `Account`. See **Breadcrumb trail policy**.
 - See also: `modal-sheet-drawer-patterns` for overlay navigation decisions
 - See also: `responsive-design-patterns` for mobile sidebar collapse behavior
 - See also: `state-management` for URL-as-state patterns with `useSearchParams`

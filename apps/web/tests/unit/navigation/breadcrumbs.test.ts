@@ -10,7 +10,6 @@
 
 import { describe, it, expect } from "vitest";
 import { buildCrumbs } from "@/lib/navigation/breadcrumbs";
-import { PORTAL_ROUTES, ADMIN_ROUTES } from "@/lib/routes";
 
 describe("buildCrumbs", () => {
   it("returns empty array for root path", () => {
@@ -21,54 +20,63 @@ describe("buildCrumbs", () => {
     expect(buildCrumbs("")).toEqual([]);
   });
 
-  it("builds portal/dashboard crumbs correctly", () => {
+  it("omits the area root: portal/dashboard -> Dashboard only", () => {
     const crumbs = buildCrumbs("/portal/dashboard");
-    expect(crumbs).toHaveLength(2);
-    // Root "Portal" crumb links to the portal dashboard (its real root), not marketing home.
-    expect(crumbs[0]).toEqual({ label: "Portal", href: PORTAL_ROUTES.dashboard });
-    expect(crumbs[1]).toEqual({ label: "Dashboard", href: "/portal/dashboard" });
+    expect(crumbs).toHaveLength(1);
+    // "Portal" is dropped: the sidebar shell already conveys the area.
+    expect(crumbs[0]).toEqual({ label: "Dashboard", href: "/portal/dashboard" });
   });
 
-  it("builds portal/account crumbs correctly", () => {
+  it("omits the area root: portal/account -> Account only", () => {
     const crumbs = buildCrumbs("/portal/account");
-    expect(crumbs).toHaveLength(2);
-    expect(crumbs[0]).toEqual({ label: "Portal", href: PORTAL_ROUTES.dashboard });
-    expect(crumbs[1]).toEqual({ label: "Account", href: "/portal/account" });
+    expect(crumbs).toHaveLength(1);
+    expect(crumbs[0]).toEqual({ label: "Account", href: "/portal/account" });
   });
 
-  it("builds admin/users crumbs correctly", () => {
+  it("omits the area root: admin/users -> Users only", () => {
     const crumbs = buildCrumbs("/admin/users");
-    expect(crumbs).toHaveLength(2);
-    expect(crumbs[0]).toEqual({ label: "Admin", href: ADMIN_ROUTES.dashboard });
-    expect(crumbs[1]).toEqual({ label: "Users", href: "/admin/users" });
+    expect(crumbs).toHaveLength(1);
+    expect(crumbs[0]).toEqual({ label: "Users", href: "/admin/users" });
   });
 
-  it("builds admin/audit-logs crumbs correctly", () => {
+  it("omits the area root: admin/audit-logs -> Audit logs only", () => {
     const crumbs = buildCrumbs("/admin/audit-logs");
-    expect(crumbs).toHaveLength(2);
-    expect(crumbs[0]).toEqual({ label: "Admin", href: ADMIN_ROUTES.dashboard });
-    expect(crumbs[1]).toEqual({ label: "Audit logs", href: "/admin/audit-logs" });
+    expect(crumbs).toHaveLength(1);
+    expect(crumbs[0]).toEqual({ label: "Audit logs", href: "/admin/audit-logs" });
   });
 
-  it("builds admin/account crumbs correctly (area-relative account)", () => {
+  it("omits the area root: admin/account -> Account only (area-relative account)", () => {
     const crumbs = buildCrumbs("/admin/account");
-    expect(crumbs).toHaveLength(2);
-    expect(crumbs[0]).toEqual({ label: "Admin", href: ADMIN_ROUTES.dashboard });
-    expect(crumbs[1]).toEqual({ label: "Account", href: "/admin/account" });
+    expect(crumbs).toHaveLength(1);
+    expect(crumbs[0]).toEqual({ label: "Account", href: "/admin/account" });
+  });
+
+  it("keeps the within-area trail for deep paths (3+ segments)", () => {
+    const crumbs = buildCrumbs("/admin/users/123/sessions");
+    expect(crumbs).toHaveLength(3);
+    expect(crumbs[0]).toEqual({ label: "Users", href: "/admin/users" });
+    expect(crumbs[1]).toEqual({ label: "123", href: "/admin/users/123" });
+    expect(crumbs[2]).toEqual({ label: "sessions", href: "/admin/users/123/sessions" });
+  });
+
+  it("returns empty array when only the area root is present", () => {
+    expect(buildCrumbs("/admin")).toEqual([]);
+    expect(buildCrumbs("/portal")).toEqual([]);
   });
 
   it("falls back to raw segment string for unknown segments", () => {
     const crumbs = buildCrumbs("/portal/some-unknown-page");
-    expect(crumbs[1]).toEqual({
+    expect(crumbs).toHaveLength(1);
+    expect(crumbs[0]).toEqual({
       label: "some-unknown-page",
       href: "/portal/some-unknown-page",
     });
   });
 
-  it("portal/account still breadcrumbs correctly (dead page visited directly)", () => {
+  it("breadcrumbs the legacy /account page (non-area root, visited directly)", () => {
     const crumbs = buildCrumbs("/account");
     expect(crumbs).toHaveLength(1);
-    // /account is not a portal/admin root, so its href is its own full path.
+    // /account is not a portal/admin root, so it is kept as its own crumb.
     expect(crumbs[0]).toEqual({ label: "Account", href: "/account" });
   });
 });

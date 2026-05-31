@@ -10,7 +10,7 @@ TECH: [nextjs]
 # 0115. Area-Relative Navigation (Admin/Portal Twin Routes)
 
 **Date:** 2026-05-31
-**Status:** accepted
+**Status:** accepted (breadcrumb rendering partially superseded by ADR-0116)
 
 ## Context and Problem Statement
 
