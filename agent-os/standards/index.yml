@@ -263,6 +263,10 @@ global:
     description: "App Router file conventions, proxy.ts pattern (not middleware.ts), route groups, layouts vs templates, 'use cache' vs deprecated unstable_cache (Next.js 16.2), server-only/client-only boundary enforcement"
   pre-fork-security-checklist:
     description: "Mandatory items every fork MUST verify before first non-local deploy: ALLOWED_ORIGINS secret, NSAllowsLocalNetworking removed, RESEND_FROM_EMAIL verified domain, OPENROUTER_API_KEY, enable_signup business choice, vendor placeholders replaced, dev/prod env split, prod auth overrides (sessions/rate_limit/captcha), Supabase Dashboard configured, public bucket trade-offs. Each item has a grep verification command for CI gating."
+  dev-vs-prod-config-split:
+    description: "Config files (toml, yaml, json, env) where defaults differ between dev and prod MUST be split (config.toml + config.local.toml) OR driven by env(...) interpolation. The committed default is the prod-safe one; dev convenience is opt-in. Single-file dev defaults that ship to prod are silent security regressions. The mechanism behind pre-fork-security-checklist items 5/7/8."
+  vendor-placeholder-strings:
+    description: "Forkable templates MUST NOT ship vendor-specific placeholder strings (owner names, bundle identifiers, example.com) unflagged in fork-critical files (app.json, .env.example, package.json, eas.json, CI). Each blocks the first build of every fork. Cure: fork-init script, fork checklist with grep verification, or build-time env vars."
   pre-launch-checklist:
     description: "Complete checklist before every production deploy: infra, DB, security, Stripe, email, frontend"
   platform-package-rules:
