@@ -56,6 +56,26 @@ The full command handles everything: copy, cleanup, migration squash, git init, 
 5. **Initializes git** with a clean commit on main
 6. **Creates GitHub repo** (private) and pushes main + dev branches
 
+## Product architecture decisions (decide before you build)
+
+Some choices have no universal default: they depend on the product you are building.
+Decide them consciously at fork time, before Phase D (domain schema), because they are
+far cheaper to set now than to retrofit later. The template ships a sensible default for
+each; opt in only when your product needs the alternative.
+
+| Decision | Template default | Opt in if... | Blueprint |
+| --- | --- | --- | --- |
+| **Multi-org per user** (one user belongs to many organizations, with a different role in each) | Single-org per user (`org_role` on `profiles`; one org created per signup) | Your product is a collaboration tool, marketplace, agency, or anything with an org switcher | `docs/specs/multi-org-readiness.md` (ADR-0117) |
+
+How to opt in: read the blueprint's re-evaluation note first, then hand it to
+`/shape-spec` (or your era's planning skill) in high-effort mode. It re-plans the
+refactor against the live code. The default needs no action.
+
+> Roles themselves are already industry-aligned and need no change: app-level
+> `admin | standard`, org-level `owner | admin | member`. They are enums (closed value
+> sets), not booleans, on purpose. The full rationale and evidence is in
+> `docs/context/domain-rules/roles-permissions.md`.
+
 ## After the Script: Customize
 
 ### Must customize (Phase B)
