@@ -1,116 +1,119 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { toast } from "@/components/ui/sonner";
+import { useRef, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
-import { uploadAvatar, getPublicAvatarUrl } from "@/lib/storage/avatars";
-import { reportError } from "@/lib/observability";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
-/** Map raw upload errors to user-friendly messages. Raw error still goes to reportError. */
-function toUserMessage(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err);
-  if (/bucket not found/i.test(msg)) return "Avatar storage is misconfigured. Contact support.";
-  if (/row-level security|not authorized|permission/i.test(msg))
-    return "You do not have permission to upload this avatar.";
-  if (/payload too large|exceeded|too large/i.test(msg)) return "File is too large.";
-  if (/timed out/i.test(msg)) return "Upload timed out. Please try again.";
-  if (/network|fetch/i.test(msg)) return "Network error. Check your connection and try again.";
-  return "Failed to upload avatar. Please try again.";
-}
-
 export interface AvatarUploaderProps {
-  userId: string;
+  /** Server-persisted URL; used as preview fallback before Save. */
   currentAvatarUrl: string | null;
   firstName: string;
   lastName: string;
   email?: string;
-  onAvatarChange: (newUrl: string | null) => void;
-  onUploadStateChange?: (isUploading: boolean) => void;
+  /** Called when a valid file is selected. Parent stores the File for upload on Save. */
+  onFileStaged: (file: File) => void;
+  /** Called when user clicks Remove. Parent clears the staged file reference. */
+  onAvatarRemoved: () => void;
 }
 
 /**
- * Reusable avatar upload widget. Manages upload state internally.
- * Calls onAvatarChange with the signed URL on upload success, or null on remove.
- * Does NOT persist changes — the caller is responsible for persisting via RPC.
+ * Staged avatar upload widget. Manages its own client-side preview via
+ * URL.createObjectURL — does NOT upload bytes to Storage. The caller is
+ * responsible for calling uploadAvatar(stagedFile, userId) on form submit.
+ *
+ * Preview resolution order:
+ *   - removed → null (show initials fallback)
+ *   - stagedObjectUrl (local blob preview)
+ *   - currentAvatarUrl (server-persisted)
+ *
+ * Reset behaviour: when currentAvatarUrl changes (post-save invalidation),
+ * the component resets staged state so the fresh server URL becomes the
+ * new preview baseline.
+ *
  * Margin-free: outer spacing is the parent's responsibility.
  */
 export function AvatarUploader({
-  userId,
   currentAvatarUrl,
   firstName,
   lastName,
   email,
-  onAvatarChange,
-  onUploadStateChange,
+  onFileStaged,
+  onAvatarRemoved,
 }: AvatarUploaderProps) {
-  const [isUploading, setIsUploading] = useState(false);
-  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [stagedObjectUrl, setStagedObjectUrl] = useState<string | null>(null);
+  const [removed, setRemoved] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const setUploading = (value: boolean) => {
-    setIsUploading(value);
-    onUploadStateChange?.(value);
-  };
+  // When the server URL changes after a successful save, reset staged state so
+  // the new server value becomes the baseline. Revoke the blob URL to free memory.
+  useEffect(() => {
+    setStagedObjectUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setRemoved(false);
+    setValidationError(null);
+  }, [currentAvatarUrl]);
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Cleanup blob URL on unmount to prevent memory leaks.
+  useEffect(() => {
+    return () => {
+      if (stagedObjectUrl) URL.revokeObjectURL(stagedObjectUrl);
+    };
+    // stagedObjectUrl is intentionally not in the dep array: we only need
+    // the cleanup on unmount. Mid-session revokes happen in handleSelect and
+    // the currentAvatarUrl effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const previewUrl: string | null = removed ? null : (stagedObjectUrl ?? currentAvatarUrl);
+
+  const hasAvatar = !removed && (currentAvatarUrl !== null || stagedObjectUrl !== null);
+
+  const handleSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || isUploading) return;
-
-    // Reset so same file can be re-selected
+    // Reset input so the same file can be re-selected after a remove.
     e.target.value = "";
+    if (!file) return;
 
     if (file.size > MAX_FILE_SIZE) {
-      setAvatarError("File must be smaller than 5 MB.");
+      setValidationError("File must be smaller than 5 MB.");
       return;
     }
 
-    setAvatarError(null);
-    setUploading(true);
-
-    // 30s global timeout. Promise.race does not cancel the inner upload, so an
-    // orphaned {userId}/avatar.webp may persist on timeout. Acceptable trade-off:
-    // RLS scopes the path to the user/admin, upsert: true overwrites on retry.
-    const globalTimeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Upload timed out. Please try again.")), 30_000),
-    );
-
-    try {
-      const publicUrl = await Promise.race([
-        (async () => {
-          const path = await uploadAvatar(file, userId);
-          // Cache-bust so the browser re-fetches after upsert (same URL otherwise).
-          return `${getPublicAvatarUrl(path)}?t=${Date.now()}`;
-        })(),
-        globalTimeout,
-      ]);
-      onAvatarChange(publicUrl);
-      toast.success("Avatar updated.");
-    } catch (err: unknown) {
-      setAvatarError(toUserMessage(err));
-      reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {
-        userId,
-        fileName: file.name,
-        stage: "avatar-upload",
-      });
-    } finally {
-      setUploading(false);
+    if (!file.type.startsWith("image/")) {
+      setValidationError("Only image files are allowed.");
+      return;
     }
+
+    // Revoke previous blob URL before creating a new one.
+    if (stagedObjectUrl) URL.revokeObjectURL(stagedObjectUrl);
+
+    const url = URL.createObjectURL(file);
+    setStagedObjectUrl(url);
+    setRemoved(false);
+    setValidationError(null);
+    onFileStaged(file);
   };
 
   const handleRemove = () => {
-    setAvatarError(null);
-    onAvatarChange(null);
+    if (stagedObjectUrl) {
+      URL.revokeObjectURL(stagedObjectUrl);
+      setStagedObjectUrl(null);
+    }
+    setRemoved(true);
+    setValidationError(null);
+    onAvatarRemoved();
   };
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-4">
         <UserAvatar
-          src={currentAvatarUrl}
+          src={previewUrl}
           firstName={firstName}
           lastName={lastName}
           email={email}
@@ -121,26 +124,17 @@ export function AvatarUploader({
             type="button"
             variant="outline"
             size="sm"
-            disabled={isUploading}
             className="min-h-11 min-w-32"
             onClick={() => fileInputRef.current?.click()}
           >
-            {isUploading ? (
-              <>
-                <Loader2 className="mr-2 size-4 animate-spin" />
-                Uploading...
-              </>
-            ) : (
-              "Upload photo"
-            )}
+            {hasAvatar ? "Change photo" : "Upload photo"}
           </Button>
-          {currentAvatarUrl && (
+          {hasAvatar && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               className="min-h-11"
-              disabled={isUploading}
               onClick={handleRemove}
             >
               Remove
@@ -154,12 +148,12 @@ export function AvatarUploader({
           aria-hidden="true"
           className="sr-only"
           tabIndex={-1}
-          onChange={handleUpload}
+          onChange={handleSelect}
         />
       </div>
-      {avatarError && (
+      {validationError && (
         <p role="alert" className="text-destructive text-sm">
-          {avatarError}
+          {validationError}
         </p>
       )}
     </div>
