@@ -1,39 +1,20 @@
 /**
  * Unit tests for AccountTabs component.
  * Verifies that tab activation is prop-driven (not URL-query-driven) and that
- * each trigger navigates to the correct ${basePath}/${tab} URL.
+ * each trigger renders an anchor with the correct `${basePath}/${tab}` href.
  *
  * @priority P2
  * @type Unit
  * @critical-path No
  * @runtime <1s
- * @dependencies next/navigation (mocked), heavy sub-components (mocked)
+ * @dependencies next/link (mocked via next/navigation global), heavy sub-components (mocked)
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 
-// ─── hoisted mock refs ─────────────────────────────────────────────────────────
-const { mockRouterPush } = vi.hoisted(() => ({
-  mockRouterPush: vi.fn(),
-}));
-
-// next/navigation: override only push; vitest.setup.ts handles the global mock
-// but we need a controlled spy for push assertions.
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    push: mockRouterPush,
-    replace: vi.fn(),
-    prefetch: vi.fn(),
-    back: vi.fn(),
-    forward: vi.fn(),
-    refresh: vi.fn(),
-  }),
-  usePathname: () => "/admin/account/profile",
-  useSearchParams: () => new URLSearchParams(),
-  redirect: vi.fn(),
-}));
+// next/navigation: vitest.setup.ts handles the global mock (useRouter, usePathname, etc.).
+// No router.push spy needed — AccountTabs uses asChild+Link, not router.push.
 
 // AccountTabs renders heavy sub-components that need their own providers/DB.
 // Mock them as empty stubs — we only test the tab navigation logic here.
@@ -89,31 +70,28 @@ describe("AccountTabs — active tab from prop", () => {
   });
 });
 
-describe("AccountTabs — tab navigation pushes correct URL", () => {
+describe("AccountTabs — tab triggers render correct hrefs (asChild+Link)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("navigates to basePath/profile when Profile tab is clicked (admin area)", async () => {
+  it("Profile trigger links to basePath/profile (admin area)", () => {
     render(<AccountTabs email="user@example.com" activeTab="security" basePath="/admin/account" />);
 
-    await userEvent.click(screen.getByRole("tab", { name: /profile/i }));
-
-    expect(mockRouterPush).toHaveBeenCalledWith("/admin/account/profile");
+    const profileTab = screen.getByRole("tab", { name: /profile/i });
+    expect(profileTab).toHaveAttribute("href", "/admin/account/profile");
   });
 
-  it("navigates to basePath/security when Security tab is clicked (portal area)", async () => {
+  it("Security trigger links to basePath/security (portal area)", () => {
     render(<AccountTabs email="user@example.com" activeTab="profile" basePath="/portal/account" />);
 
-    await userEvent.click(screen.getByRole("tab", { name: /security/i }));
-
-    expect(mockRouterPush).toHaveBeenCalledWith("/portal/account/security");
+    const securityTab = screen.getByRole("tab", { name: /security/i });
+    expect(securityTab).toHaveAttribute("href", "/portal/account/security");
   });
 
-  it("navigates to basePath/appearance when Appearance tab is clicked", async () => {
+  it("Appearance trigger links to basePath/appearance", () => {
     render(<AccountTabs email="user@example.com" activeTab="profile" basePath="/portal/account" />);
 
-    await userEvent.click(screen.getByRole("tab", { name: /appearance/i }));
-
-    expect(mockRouterPush).toHaveBeenCalledWith("/portal/account/appearance");
+    const appearanceTab = screen.getByRole("tab", { name: /appearance/i });
+    expect(appearanceTab).toHaveAttribute("href", "/portal/account/appearance");
   });
 });
 
