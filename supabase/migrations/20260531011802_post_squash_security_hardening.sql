@@ -56,6 +56,17 @@ REVOKE EXECUTE ON FUNCTION public.create_notification(p_user_id uuid, p_title te
 
 REVOKE EXECUTE ON FUNCTION public.get_push_tokens_for_users(p_user_ids uuid[]) FROM anon, authenticated;
 
+-- upsert_legal_page: the ONLY function here that pg_dump actually re-GRANTed to
+-- anon + authenticated (the logging/notification fns above kept service_role-only
+-- grants in the baseline; their REVOKEs are belt-and-suspenders). This lost the
+-- Wave 3F REVOKE (commit e948cfe3, migration 20260502164219). Caller analysis
+-- (2026-05-31): sole caller is the service_role server action
+-- apps/web/lib/actions/admin/upsert-legal-page.ts; zero client/edge callers.
+-- The action sanitizes HTML (apps/web/lib/sanitize-html.ts) BEFORE the RPC; the
+-- RPC stores HTML verbatim, so a direct authenticated call would bypass the only
+-- XSS gate. Re-revoking restores the single-trusted-caller model.
+REVOKE EXECUTE ON FUNCTION public.upsert_legal_page(p_slug text, p_title text, p_content_html text, p_is_published boolean, p_expected_updated_at timestamp with time zone, p_actor_id uuid) FROM anon, authenticated;
+
 -- ============================================================================
 -- Section B: Re-create `realtime.messages` SELECT policies.
 -- ============================================================================

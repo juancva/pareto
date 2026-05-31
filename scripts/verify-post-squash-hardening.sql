@@ -29,7 +29,8 @@ DECLARE
     'public.log_analytics_event(uuid, text, jsonb, text)',
     'public.bulk_insert_notifications(jsonb)',
     'public.create_notification(uuid, text, text, text, jsonb, uuid)',
-    'public.get_push_tokens_for_users(uuid[])'
+    'public.get_push_tokens_for_users(uuid[])',
+    'public.upsert_legal_page(text, text, text, boolean, timestamp with time zone, uuid)'
   ];
   sig text;
   realtime_policy_count int;
