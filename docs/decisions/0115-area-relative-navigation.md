@@ -58,9 +58,10 @@ Next.js redirects; only a running server reveals the behavior.
    across sidebar and all header dropdowns. Returns `isOnAdmin`, `isOnPortal`, `showAdminLink`,
    `showPortalLink`, `accountUrl`, `dashboardUrl`. Resolution rule:
    `inAdminArea = isOnAdmin || (!isOnPortal && role === "admin")`. Current area wins; on a neutral page
-   (marketing, legal) the hook falls back to home area by role. `showPortalLink = !isOnPortal` (any
-   user not in the portal sees it, including standard users on marketing pages who need an "enter the
-   app" affordance). `showAdminLink = role === "admin" && !isOnAdmin`.
+   (marketing, legal) the hook falls back to home area by role.
+   `showPortalLink = !isOnPortal && role !== "admin"` (standard users not in the portal see it,
+   including on marketing pages where they need an "enter the app" affordance; admins never see it,
+   amended 2026-05-31, see Lesson 3). `showAdminLink = role === "admin" && !isOnAdmin`.
 
 2. **Area-relative Account twins:** `/portal/account` and `/admin/account` both render
    `AccountSettingsView`. The portal twin inherits `requireActiveUser()` from the `(app)` layout.
@@ -103,6 +104,13 @@ be reversed. When adding a route, grep `next.config` for the path first.
 The root crumb (e.g., "Portal") and the page crumb on the dashboard itself share the same `href`
 (`/portal/dashboard`). Keying by `href` produces a duplicate key warning. Key breadcrumb items by
 their position index, not by value.
+
+**3. Portal link is standard-only (amended 2026-05-31).**
+The original `showPortalLink = !isOnPortal` showed the Portal entry to every role, including admins
+on neutral or admin pages. That routed an admin into the standard-user portal area. The portal route
+is the standard user's home; admins navigate via the Admin Portal link only. Gated to
+`role !== "admin"`. The standard-user affordance (enter the app from a neutral page) is unchanged.
+Tests updated in `use-nav-state.test.ts` and `use-nav-menu-items.test.ts`.
 
 ## Implementing standard
 

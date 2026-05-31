@@ -42,7 +42,7 @@ describe("useNavMenuItems section structure", () => {
   });
 
   it("Account is always the last item in section[0]", () => {
-    // admin neutral — section[0] = [Admin Portal, Portal, Account]
+    // admin neutral — section[0] = [Admin Portal, Account] (no Portal: standard-only)
     const adminNeutral = menuItems("/", "admin");
     expect(adminNeutral[0].at(-1)?.key).toBe("account");
 
@@ -51,10 +51,10 @@ describe("useNavMenuItems section structure", () => {
     expect(standardPortal[0].at(-1)?.key).toBe("account");
   });
 
-  it("admin in admin area: section[0] has [Portal, Account] — no Admin Portal (already there)", () => {
+  it("admin in admin area: section[0] has only [Account] — no Admin Portal (already there), no Portal (standard-only)", () => {
     const sections = menuItems("/admin/users", "admin");
     const keys = sections[0].map((i) => i.key);
-    expect(keys).toEqual(["portal", "account"]);
+    expect(keys).toEqual(["account"]);
   });
 
   it("admin in portal: section[0] has [Admin Portal, Account] — no Portal (already there)", () => {
@@ -63,10 +63,10 @@ describe("useNavMenuItems section structure", () => {
     expect(keys).toEqual(["admin-portal", "account"]);
   });
 
-  it("admin on neutral page (marketing): section[0] has [Admin Portal, Portal, Account]", () => {
+  it("admin on neutral page (marketing): section[0] has [Admin Portal, Account] — Portal is standard-only", () => {
     const sections = menuItems("/legal/terms", "admin");
     const keys = sections[0].map((i) => i.key);
-    expect(keys).toEqual(["admin-portal", "portal", "account"]);
+    expect(keys).toEqual(["admin-portal", "account"]);
   });
 
   it("standard user in portal: section[0] has only [Account] — no switchers", () => {
