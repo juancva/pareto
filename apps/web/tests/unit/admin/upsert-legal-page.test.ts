@@ -22,6 +22,10 @@ vi.mock("@/lib/auth/action-guards", () => ({
 
 // Wave 3F: server action calls the RPC via the service client (not the
 // user-scoped one) since upsert_legal_page is REVOKEd from authenticated.
+// The returned object MUST keep `rpc` as an own-property: the "RPC method
+// binding (regression)" test asserts the call receiver (`this`) has an `rpc`
+// property, which proves the action called service.rpc(...) bound rather than
+// detached. Preserve this shape if the mock is ever refactored.
 vi.mock("@/lib/supabase/service", () => ({
   createServiceClient: () => ({ rpc: mockRpc }),
 }));
