@@ -8,8 +8,13 @@
  *
  * Uses @pareto/hooks useProfile + useUpdateProfile which talk to the
  * same get_my_profile / update_my_profile RPCs the web app uses.
+ *
+ * Staged avatar model (ADR-0120): tapping "Change photo" stages the image
+ * locally. The upload + DB write happen atomically when the user taps
+ * "Save changes". This mirrors the web AvatarUploader behaviour.
  */
 import { useProfile, useUpdateProfile } from "@pareto/hooks";
+import { uploadAvatar } from "@pareto/storage";
 import { firstGlyph } from "@pareto/utils";
 import { useRouter } from "expo-router";
 import { LayoutDashboard, ScrollText, Settings, Shield } from "lucide-react-native";
@@ -26,7 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useAuth } from "@/lib/auth-context";
 import { reportError, trackEvent } from "@/lib/observability";
-import { pickAndUploadAvatar } from "@/lib/storage/avatar.native";
+import { pickAvatar, type AvatarStagedAsset } from "@/lib/storage/avatar.native";
 
 export default function AccountScreen() {
   const router = useRouter();
@@ -49,7 +54,13 @@ export default function AccountScreen() {
   const [timezone, setTimezone] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // avatarPending: true only during the picker dialog (fast, <1s).
+  // Upload time is covered by isSaving (updateProfile.isPending).
   const [avatarPending, setAvatarPending] = useState(false);
+  // Staged asset: set after the user picks a photo, cleared after successful Save.
+  const [stagedAvatarAsset, setStagedAvatarAsset] = useState<AvatarStagedAsset | null>(null);
+  // Error surfaced specifically near the "Change photo" button.
+  const [avatarPickError, setAvatarPickError] = useState<string | null>(null);
   // S6: bumped after each successful avatar save to force expo-image to
   // re-fetch from CDN even though the stable URL hasn't changed.
   const [avatarVersion, setAvatarVersion] = useState(0);
@@ -89,6 +100,29 @@ export default function AccountScreen() {
     savingRef.current = true;
     setFormError(null);
     setSaved(false);
+
+    // Step 1: upload staged avatar bytes BEFORE the profile mutation so both
+    // changes land in a single updateProfile call.
+    let uploadedAvatarPath: string | undefined;
+    if (stagedAvatarAsset) {
+      const userId = session?.user?.id;
+      if (!userId) {
+        setFormError("You must be signed in to change your photo.");
+        savingRef.current = false;
+        return;
+      }
+      try {
+        uploadedAvatarPath = await uploadAvatar(stagedAvatarAsset.fileForUpload, userId);
+      } catch (uploadErr) {
+        if (!isMountedRef.current) return;
+        reportError(uploadErr, { scope: "account-avatar-upload" });
+        setFormError("Could not upload your photo. Please try again.");
+        savingRef.current = false;
+        return;
+      }
+    }
+
+    // Step 2: single mutation with all changes (text fields + optional avatar).
     const trimmedFirst = firstName.trim();
     const trimmedLast = lastName.trim();
     const trimmedTz = timezone.trim();
@@ -97,14 +131,21 @@ export default function AccountScreen() {
         firstName: trimmedFirst || null,
         lastName: trimmedLast || null,
         timezone: trimmedTz || null,
+        ...(uploadedAvatarPath !== undefined ? { avatarUrl: uploadedAvatarPath } : {}),
       });
       if (!isMountedRef.current) return;
       // Reflect trimmed values locally so the UI matches what was persisted.
       setFirstName(trimmedFirst);
       setLastName(trimmedLast);
       setTimezone(trimmedTz);
+      setStagedAvatarAsset(null); // clear staged state after successful save
       isEditingRef.current = false;
       trackEvent("profile_updated");
+      if (uploadedAvatarPath) {
+        trackEvent("avatar_updated");
+        setAvatarLoadError(false);
+        setAvatarVersion((v) => v + 1);
+      }
       setSaved(true);
     } catch (err) {
       if (!isMountedRef.current) return;
@@ -113,47 +154,38 @@ export default function AccountScreen() {
     } finally {
       if (isMountedRef.current) savingRef.current = false;
     }
-  }, [firstName, lastName, timezone, updateProfile]);
+  }, [firstName, lastName, timezone, stagedAvatarAsset, session, updateProfile]);
 
-  const handleAvatarUpload = useCallback(async () => {
+  /**
+   * Pick only — no upload. The picked asset is staged locally so the user can
+   * see the preview and still cancel by not tapping Save.
+   */
+  const handleAvatarPick = useCallback(async () => {
     const userId = session?.user?.id;
     if (!userId) {
       setFormError("You must be signed in to change your photo.");
       return;
     }
-    setFormError(null);
+    setAvatarPickError(null);
     setAvatarPending(true);
     try {
-      // accessToken no longer passed: @pareto/storage manages auth internally.
-      const result = await pickAndUploadAvatar(userId);
+      const result = await pickAvatar();
       if (!isMountedRef.current) return;
       if (!result.ok) {
-        if (!result.cancelled) setFormError(result.error);
+        if (!result.cancelled) setAvatarPickError(result.error);
         return;
       }
-      // S5: wrap profile save separately so an upload success + save failure
-      // surfaces a clear, actionable error instead of a generic catch message.
-      try {
-        await updateProfile.mutateAsync({ avatarUrl: result.url });
-        if (!isMountedRef.current) return;
-        trackEvent("avatar_updated");
-        setAvatarLoadError(false);
-        setAvatarVersion((v) => v + 1);
-      } catch (saveErr) {
-        if (!isMountedRef.current) return;
-        setFormError("Image uploaded but could not save profile. Please try again.");
-        reportError(saveErr, { scope: "account-avatar-save" });
-      }
-    } catch (err) {
-      if (!isMountedRef.current) return;
-      reportError(err, { scope: "account-avatar" });
-      setFormError("Could not update your photo. Please try again.");
+      setStagedAvatarAsset(result.asset);
     } finally {
       if (isMountedRef.current) setAvatarPending(false);
     }
-  }, [session, updateProfile]);
+  }, [session]);
 
   const isSaving = updateProfile.isPending;
+
+  // Preview: show the staged local URI while the user hasn't saved yet;
+  // fall back to the server URL after save (or on fresh load).
+  const avatarPreviewUri = stagedAvatarAsset?.localUri ?? avatarUrl;
 
   if (isLoading) {
     return (
@@ -201,16 +233,16 @@ export default function AccountScreen() {
                 accessibilityRole="image"
                 accessibilityLabel="Profile photo"
               >
-                {avatarUrl && !avatarLoadError ? (
+                {avatarPreviewUri && !avatarLoadError ? (
                   <Image
                     key={avatarVersion}
-                    source={{ uri: avatarUrl }}
+                    source={{ uri: avatarPreviewUri }}
                     className="h-24 w-24"
                     contentFit="cover"
                     // `key={avatarVersion}` already forces a fresh mount on save, so
                     // memory-disk caching is safe and avoids a network round-trip on
                     // every re-render after the upload completes.
-                    cachePolicy="memory-disk"
+                    cachePolicy={stagedAvatarAsset ? "memory" : "memory-disk"}
                     onError={() => setAvatarLoadError(true)}
                     accessible={false}
                   />
@@ -227,9 +259,20 @@ export default function AccountScreen() {
                   </View>
                 )}
               </View>
-              <Button variant="outline" size="lg" onPress={handleAvatarUpload} disabled={avatarPending || isSaving} accessibilityLabel="Change profile photo">
-                {avatarPending ? <ActivityIndicator accessibilityLabel="Uploading photo" /> : <Text>Change photo</Text>}
+              <Button
+                variant="outline"
+                size="lg"
+                onPress={handleAvatarPick}
+                disabled={avatarPending || isSaving}
+                accessibilityLabel="Change profile photo"
+              >
+                {avatarPending ? (
+                  <ActivityIndicator accessibilityLabel="Selecting photo" />
+                ) : (
+                  <Text>{stagedAvatarAsset ? "Photo selected" : "Change photo"}</Text>
+                )}
               </Button>
+              {avatarPickError ? <FormError message={avatarPickError} /> : null}
             </View>
 
             <View className="flex flex-col gap-4">
@@ -279,7 +322,7 @@ export default function AccountScreen() {
                 </Text>
               ) : null}
 
-              <Button onPress={handleSave} disabled={isSaving || avatarPending} accessibilityLabel="Save profile changes">
+              <Button onPress={handleSave} disabled={isSaving} accessibilityLabel="Save profile changes">
                 {isSaving ? (
                   <ActivityIndicator className="text-primary-foreground" accessibilityLabel="Saving" />
                 ) : (

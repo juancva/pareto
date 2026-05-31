@@ -10,6 +10,12 @@
  *   - Client-side file size cap (5 MB)
  *   - Error formatting into AvatarPickResult
  *
+ * Staged model (ADR-0120): tapping "Change photo" calls pickAvatar(), which
+ * returns a local preview URI + the File-like object ready for upload. The
+ * actual upload happens inside the form's Save handler via uploadAvatar().
+ * pickAndUploadAvatar() is kept as a backward-compatible wrapper for any
+ * callers outside the account screen.
+ *
  * Removed in this refactor (2026-05-19 DEBT-014):
  *   - Direct fetch to Supabase Storage REST API
  *   - accessToken parameter (session managed by @pareto/storage internally)
@@ -25,7 +31,24 @@ const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp"] as const;
 
 type AllowedMime = (typeof ALLOWED_MIME)[number];
 
+/**
+ * Holds a picked image that has not yet been uploaded.
+ * fileForUpload is the File-like object uploadAvatar() accepts.
+ * localUri is the device-local URI for immediate preview.
+ */
+export type AvatarStagedAsset = {
+  /** File-like object ready for uploadAvatar() */
+  fileForUpload: File;
+  /** Local URI from expo-image-picker for immediate preview */
+  localUri: string;
+};
+
 export type AvatarPickResult =
+  | { ok: true; asset: AvatarStagedAsset }
+  | { ok: false; error: string; cancelled?: boolean };
+
+/** Legacy result type kept for pickAndUploadAvatar() callers. */
+type AvatarUploadResult =
   | { ok: true; url: string }
   | { ok: false; error: string; cancelled?: boolean };
 
@@ -43,15 +66,13 @@ function extFor(mime: AllowedMime): string {
 }
 
 /**
- * Prompt the user to pick an image, upload it via @pareto/storage, and return
- * the storage path on success. Never throws. The caller persists the path via
- * useUpdateProfile({ avatarUrl }).
+ * Prompt the user to pick an image and return the staged asset (local URI +
+ * File-like object). Does NOT upload. Never throws.
  *
- * The accessToken parameter is removed: the shared adapter handles auth
- * internally via createClient().auth.getSession(). Callers that previously
- * threaded accessToken from useAuth() no longer need to do so.
+ * The caller decides WHEN to upload — typically inside the form's Save handler
+ * so that pick + text edits are committed atomically.
  */
-export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickResult> {
+export async function pickAvatar(): Promise<AvatarPickResult> {
   try {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
@@ -99,7 +120,32 @@ export async function pickAndUploadAvatar(userId: string): Promise<AvatarPickRes
       size: asset.fileSize ?? 0,
     } as unknown as File;
 
-    const path = await uploadAvatar(fileForUpload, userId);
+    return { ok: true, asset: { fileForUpload, localUri: asset.uri } };
+  } catch (err) {
+    reportError(err, { scope: "avatar-upload" });
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Could not select image.",
+    };
+  }
+}
+
+/**
+ * Backward-compatible wrapper: pick then upload immediately.
+ *
+ * Prefer pickAvatar() + uploadAvatar() called from the form's Save handler
+ * (staged model, ADR-0120). This wrapper is kept for any callers that need
+ * the old fire-and-upload behavior.
+ *
+ * The accessToken parameter is removed: the shared adapter handles auth
+ * internally via createClient().auth.getSession(). Callers that previously
+ * threaded accessToken from useAuth() no longer need to do so.
+ */
+export async function pickAndUploadAvatar(userId: string): Promise<AvatarUploadResult> {
+  const result = await pickAvatar();
+  if (!result.ok) return result;
+  try {
+    const path = await uploadAvatar(result.asset.fileForUpload, userId);
     return { ok: true, url: path };
   } catch (err) {
     reportError(err, { scope: "avatar-upload" });
