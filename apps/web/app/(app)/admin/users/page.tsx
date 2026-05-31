@@ -12,6 +12,10 @@ import { adminUsersSearchParams, toAdminUsersParams } from "./search-params";
 export const metadata: Metadata = {
   title: "Users",
   description: "Manage user accounts, app roles, and access permissions.",
+  openGraph: {
+    title: "Users",
+    description: "Manage user accounts, app roles, and access permissions.",
+  },
 };
 
 const loadSearchParams = createLoader(adminUsersSearchParams);

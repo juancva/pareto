@@ -173,13 +173,6 @@ export function AdminAuditLogTable() {
     getCoreRowModel: getCoreRowModel(),
   });
 
-  // Sheet cleanup to prevent removeChild crash
-  useEffect(() => {
-    return () => {
-      setSheetOpen(false);
-    };
-  }, []);
-
   if (isError) {
     return (
       <ErrorState

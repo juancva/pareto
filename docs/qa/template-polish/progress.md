@@ -1,5 +1,52 @@
 # Template Polish Progress
 
+## Iteration 5
+
+last_run: 2026-05-31
+worktree: trees/polish-admin-metadata (reused, rebased onto dev)
+branch: feat/polish-admin-metadata
+operator: /polish-template (UI/frontend scope: avatar, sidebar, pages, admin portal, nav-user group)
+duration_minutes: ~30
+status: open — Tier 1 applied, Tier 2/3 pending user decision
+
+### Scope (user-specified)
+
+UI/frontend components: `UserAvatar`, `NavUser` (sidebar footer dropdown), `NavUserMenu` (site header dropdown), `NavUserMobile` (mobile accordion), `AppSidebar`, admin portal pages (users table, audit logs, settings), `PageShell`.
+
+### Signal
+
+User explicit request (UI polish iter). Last iter was iter-4 (auth/security, 2026-05-31). No prior UI/frontend-scoped iter.
+
+### Tier 1 (auto-applied, 3 commits)
+
+- [x] `fix(metadata)`: complete admin settings and users page metadata
+  - `admin/settings/page.tsx`: only had `title`. Added `description` + `openGraph` (audit-logs/page.tsx = exemplar).
+  - `admin/users/page.tsx`: had title + description. Added missing `openGraph`.
+- [x] `fix(admin)`: align active-now tooltip with isActiveNow 2-minute window
+  - `app/(app)/admin/users/columns.tsx:48`: tooltip said "Active in the last 5 minutes" but `isActiveNow` checks `< 2 * 60_000` (2 min). Text/logic drift; wrong CaC signal for fork devs.
+- [x] `fix(nav)`: add null guard on usePathname in NavUser sidebar footer
+  - `components/nav-user.tsx:45`: `usePathname()` → `usePathname() ?? ""`. `isUnderAdmin/isUnderPortal` expect `string`; null throws during transition states. `nav-user-menu.tsx` already had this guard.
+
+### Tier 2 (pending user decision)
+
+- T2.1: `admin-users-table.tsx` `useEffect` cleanup comment says "Portal cleanup: close overlay on unmount to prevent removeChild crash." This is an old React 17 portal concern; React 18+ handles unmount cleanup via the fiber tree. The actual effect sets `dialog/editTarget/resetPwdTarget` to null on unmount, which IS valid to prevent state-on-unmounted-component warnings. The comment is misleading (the frame of reference is wrong). Fix: rewrite comment to "Reset dialog state on unmount to prevent setState-after-unmount warning" or remove the effect if React 18+ renders it unnecessary (needs testing). Trade-off: behavior change risk; leave for user decision.
+
+- T2.2: `nav-user-menu.tsx` vs `nav-user.tsx` — `showPortalLink` logic differs intentionally but without a comment explaining why. In the sidebar `NavUser`: only admins see the Portal link (to switch between admin/portal). In the site header `NavUserMenu`: only standard users see the Portal link (admins use Admin Portal instead). This asymmetry is correct but a fresh AI reading these side by side will assume it is a bug. Fix: add a 1-line comment in each file explaining the intentional asymmetry. Zero behavior change, pure CaC signal improvement. Severity: nice-to-have.
+
+### Tier 3 (architectural — handoff)
+
+- T3.1: `admin-users-table.tsx` is 290+ lines mixing: (a) search/filter URL state, (b) dialog state machine (deactivate/reactivate + edit + reset-password), (c) column injection for the actions cell, (d) pagination + sorting bridge. Deletion test: if you removed this file, callers would need to re-implement all 4 concerns. Candidate for splitting into `AdminUsersToolbar` + `AdminUsersDialogManager` + a slimmer `AdminUsersTable`. Requires `/grill-me --with-docs` before refactoring (interface design, not cleanup). Handoff to `/improve-codebase-architecture` after grill.
+
+### Files NOT checked this iter (explicit exclusions)
+
+- `components/ui/avatar.tsx` (shadcn primitive — read-only)
+- `components/ui/sidebar.tsx` (shadcn primitive — read-only)
+- `components/admin/admin-audit-log-table.tsx` (cursor-feed exemplar; reviewed, no issues found)
+- `components/admin/admin-settings-tabs.tsx` (clean; no issues)
+- Mobile equivalents (out of scope for web-scoped iter)
+
+---
+
 ## Iteration 1
 
 last_run: 2026-05-14

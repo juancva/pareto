@@ -45,7 +45,7 @@ function renderTimestampCell(iso: string | null, options?: { activeNow?: boolean
       </TooltipTrigger>
       <TooltipContent>
         <p>{DATE_FORMATTER.format(new Date(iso))}</p>
-        {showDot && <p className="text-xs">Active in the last 5 minutes</p>}
+        {showDot && <p className="text-xs">Active in the last 2 minutes</p>}
       </TooltipContent>
     </Tooltip>
   );
