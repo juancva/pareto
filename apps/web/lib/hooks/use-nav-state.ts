@@ -23,12 +23,14 @@ export interface NavState {
    */
   showPortalLink: boolean;
   /**
-   * Area-relative URL for the user's own profile. Resolves to the admin twin when
-   * the user is in the admin shell, the portal twin otherwise, so clicking Profile
-   * never bounces an admin out of the admin area. Same page either way.
+   * Area-relative URL for the user's own profile. Resolves to the area the user is
+   * currently in (admin vs portal shell) so clicking Profile never bounces them out.
+   * On a neutral page (marketing, legal) with no current area, falls back to the
+   * user's home area by role: admins land in admin, everyone else in the portal.
+   * Same page (AccountSettingsView) either way.
    */
   profileUrl: string;
-  /** Area-relative URL for the dashboard home (admin vs portal twin). */
+  /** Area-relative URL for the dashboard home (same resolution as profileUrl). */
   dashboardUrl: string;
 }
 
@@ -45,12 +47,17 @@ export function useNavState(role: AppRole): NavState {
   const pathname = usePathname() ?? "";
   const isOnAdmin = isUnderAdmin(pathname);
   const isOnPortal = isUnderPortal(pathname);
+
+  // Resolve the target area: the area the user is currently in, or (on a neutral
+  // page that is neither) the user's home area by role.
+  const inAdminArea = isOnAdmin || (!isOnPortal && role === "admin");
+
   return {
     isOnAdmin,
     isOnPortal,
     showAdminLink: role === "admin" && !isOnAdmin,
     showPortalLink: role === "admin" && !isOnPortal,
-    profileUrl: isOnAdmin ? ADMIN_ROUTES.profile : PORTAL_ROUTES.profile,
-    dashboardUrl: isOnAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard,
+    profileUrl: inAdminArea ? ADMIN_ROUTES.profile : PORTAL_ROUTES.profile,
+    dashboardUrl: inAdminArea ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard,
   };
 }
