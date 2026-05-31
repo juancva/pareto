@@ -117,11 +117,15 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
+        {/* Title and description update on success so screen readers announce the right context.
+            The Alert in the success branch carries the detail; DialogDescription stays brief. */}
         <DialogHeader>
-          <DialogTitle>Change email address</DialogTitle>
-          <DialogDescription>
-            Enter your current password and the new email address.
-          </DialogDescription>
+          <DialogTitle>{pendingEmail ? "Confirmation sent" : "Change email address"}</DialogTitle>
+          {!pendingEmail && (
+            <DialogDescription>
+              Enter your current password and the new email address.
+            </DialogDescription>
+          )}
         </DialogHeader>
 
         {pendingEmail ? (
