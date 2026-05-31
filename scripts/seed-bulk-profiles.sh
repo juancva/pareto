@@ -9,7 +9,9 @@ set -euo pipefail
 
 COUNT="${1:-100000}"
 BATCH=5000
-CONTAINER="supabase_db_pareto"
+# Derive container from project_id so this works in forks (reuses dev-start.sh:282).
+PROJECT_ID=$(grep -E '^project_id' supabase/config.toml | sed -E 's/project_id = "(.*)"/\1/')
+CONTAINER="supabase_db_${PROJECT_ID}"
 
 echo "Seeding $COUNT users+profiles in batches of $BATCH..."
 
