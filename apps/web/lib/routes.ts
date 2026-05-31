@@ -51,6 +51,15 @@ export const ADMIN_ROUTES = {
   account: `${ADMIN_BASE}/account`,
 } as const;
 
+/**
+ * Account tab segments. SSoT for route validation, redirect target, and breadcrumb labels.
+ * The base routes (PORTAL_ROUTES.account / ADMIN_ROUTES.account) stay as-is; the default
+ * tab link is built in useNavState by appending `/${DEFAULT_ACCOUNT_TAB}`.
+ */
+export const ACCOUNT_TABS = ["profile", "security", "appearance"] as const;
+export type AccountTab = (typeof ACCOUNT_TABS)[number];
+export const DEFAULT_ACCOUNT_TAB = "profile" satisfies AccountTab;
+
 /** Last URL segment for each admin breadcrumb path. SSoT for `buildCrumbs` label map. */
 export const ADMIN_BREADCRUMB_SEGMENTS = {
   dashboard: lastPathSegment(ADMIN_ROUTES.dashboard),

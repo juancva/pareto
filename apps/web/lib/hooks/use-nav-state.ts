@@ -1,7 +1,13 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { ADMIN_ROUTES, PORTAL_ROUTES, isUnderAdmin, isUnderPortal } from "@/lib/routes";
+import {
+  ADMIN_ROUTES,
+  PORTAL_ROUTES,
+  DEFAULT_ACCOUNT_TAB,
+  isUnderAdmin,
+  isUnderPortal,
+} from "@/lib/routes";
 import type { AppRole } from "@pareto/types";
 
 export interface NavState {
@@ -59,7 +65,9 @@ export function useNavState(role: AppRole): NavState {
     isOnPortal,
     showAdminLink: role === "admin" && !isOnAdmin,
     showPortalLink: !isOnPortal,
-    accountUrl: inAdminArea ? ADMIN_ROUTES.account : PORTAL_ROUTES.account,
+    accountUrl: inAdminArea
+      ? `${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`
+      : `${PORTAL_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`,
     dashboardUrl: inAdminArea ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard,
   };
 }

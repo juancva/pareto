@@ -3,14 +3,20 @@ import { requireActiveUser } from "@/lib/auth/guards";
 import { AccountPageSkeleton } from "@/components/account/account-page-skeleton";
 import { AccountTabs } from "@/components/account/account-tabs";
 import { PageShell } from "@/components/page-shell";
+import type { AccountTab } from "@/lib/routes";
 
-async function AccountContent() {
-  const { profile } = await requireActiveUser();
-
-  return <AccountTabs email={profile.email} />;
+interface AccountSettingsViewProps {
+  activeTab: AccountTab;
+  basePath: string;
 }
 
-export async function AccountSettingsView() {
+async function AccountContent({ activeTab, basePath }: AccountSettingsViewProps) {
+  const { profile } = await requireActiveUser();
+
+  return <AccountTabs email={profile.email} activeTab={activeTab} basePath={basePath} />;
+}
+
+export async function AccountSettingsView({ activeTab, basePath }: AccountSettingsViewProps) {
   return (
     <PageShell
       title="Account"
@@ -18,7 +24,7 @@ export async function AccountSettingsView() {
       maxWidth="2xl"
     >
       <Suspense fallback={<AccountPageSkeleton />}>
-        <AccountContent />
+        <AccountContent activeTab={activeTab} basePath={basePath} />
       </Suspense>
     </PageShell>
   );
