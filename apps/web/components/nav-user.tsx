@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { PORTAL_ROUTES, ADMIN_ROUTES, AUTH_ROUTES } from "@/lib/routes";
 import type { AppRole } from "@pareto/types";
-import { LogOutIcon, EllipsisVerticalIcon, ShieldIcon, LayoutDashboardIcon } from "lucide-react";
+import {
+  LogOutIcon,
+  EllipsisVerticalIcon,
+  ShieldIcon,
+  LayoutDashboardIcon,
+  UserIcon,
+} from "lucide-react";
 
 import {
   DropdownMenu,
@@ -84,6 +90,18 @@ export function NavUser({ user, appRole }: NavUserProps) {
                 )}
               </>
             )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link
+                href={PORTAL_ROUTES.profile}
+                onClick={() => {
+                  setOpenMobile(false);
+                }}
+              >
+                <UserIcon aria-hidden="true" />
+                Profile
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               asChild
