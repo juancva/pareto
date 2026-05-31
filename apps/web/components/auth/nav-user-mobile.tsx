@@ -1,18 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboardIcon, LogOutIcon, ShieldIcon, UserIcon } from "lucide-react";
+import { Fragment } from "react";
 import type { AppRole } from "@pareto/types";
 import { cn } from "@pareto/utils";
 import { NavUserBase, NavUserProfile } from "@/components/auth/nav-user-profile";
-import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { useNavState } from "@/lib/hooks/use-nav-state";
+import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
 
 export interface NavUserMobileProps {
   user: NavUserBase;
@@ -43,7 +42,7 @@ function NavLink({
 }
 
 export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
-  const { showAdminLink, showPortalLink, accountUrl } = useNavState(role);
+  const sections = useNavMenuItems(role);
 
   return (
     <div className={className}>
@@ -56,29 +55,23 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
           <AccordionContent className="pt-0 pb-2 [&_a]:no-underline">
             <div className="bg-border mx-2 mt-1 mb-2 h-px" />
             <nav aria-label="User menu" className="flex flex-col gap-1">
-              {showAdminLink && (
-                <NavLink href={ADMIN_ROUTES.users} icon={ShieldIcon}>
-                  Admin Portal
-                </NavLink>
-              )}
-              {showPortalLink && (
-                <NavLink href={PORTAL_ROUTES.dashboard} icon={LayoutDashboardIcon}>
-                  Portal
-                </NavLink>
-              )}
-
-              {/* Separator when app-area switcher links are present */}
-              {(showAdminLink || showPortalLink) && <div className="bg-border mx-2 my-1 h-px" />}
-
-              <NavLink href={accountUrl} icon={UserIcon}>
-                Account
-              </NavLink>
-
-              <div className="bg-border mx-2 my-1 h-px" />
-
-              <NavLink href={AUTH_ROUTES.logout} icon={LogOutIcon}>
-                Log out
-              </NavLink>
+              {sections.map((section, sectionIndex) => (
+                <Fragment key={sectionIndex}>
+                  {sectionIndex > 0 && <div className="bg-border mx-2 my-1 h-px" />}
+                  {section.map((item) => (
+                    <NavLink
+                      key={item.key}
+                      href={item.href}
+                      icon={item.icon}
+                      className={
+                        item.danger ? "text-destructive hover:text-destructive" : undefined
+                      }
+                    >
+                      {item.label}
+                    </NavLink>
+                  ))}
+                </Fragment>
+              ))}
             </nav>
           </AccordionContent>
         </AccordionItem>
