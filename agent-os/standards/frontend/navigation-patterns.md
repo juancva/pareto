@@ -201,7 +201,10 @@ One reader hook owns the admin-vs-portal decision and exposes resolved URLs; eve
 // useNavState(role) — the one resolver (apps/web/lib/hooks/use-nav-state.ts)
 const inAdminArea = isOnAdmin || (!isOnPortal && role === "admin");
 return {
-  accountUrl: inAdminArea ? ADMIN_ROUTES.account : PORTAL_ROUTES.account,
+  // The resolver appends the default sub-tab so the link lands on the tab route directly (ADR-0117).
+  accountUrl: inAdminArea
+    ? `${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`
+    : `${PORTAL_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`,
   dashboardUrl: inAdminArea ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard,
 };
 ```

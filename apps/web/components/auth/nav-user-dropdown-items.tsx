@@ -1,5 +1,10 @@
+import { Fragment } from "react";
 import Link from "next/link";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuGroup,
+} from "@/components/ui/dropdown-menu";
 import type { NavMenuItem } from "@/lib/hooks/use-nav-menu-items";
 
 interface NavUserDropdownItemsProps {
@@ -20,25 +25,23 @@ export function NavUserDropdownItems({ sections, onNavigate }: NavUserDropdownIt
   return (
     <>
       {sections.map((section, sectionIndex) => (
-        <div key={sectionIndex}>
+        <Fragment key={sectionIndex}>
           {sectionIndex > 0 && <DropdownMenuSeparator />}
-          {section.map((item) => (
-            <DropdownMenuItem
-              key={item.key}
-              asChild
-              className={
-                item.danger
-                  ? "text-popover-foreground focus:text-accent-foreground [&_svg]:text-current"
-                  : undefined
-              }
-            >
-              <Link href={item.href} onClick={onNavigate}>
-                <item.icon aria-hidden="true" />
-                {item.label}
-              </Link>
-            </DropdownMenuItem>
-          ))}
-        </div>
+          <DropdownMenuGroup>
+            {section.map((item) => (
+              <DropdownMenuItem
+                key={item.key}
+                asChild
+                variant={item.danger ? "destructive" : "default"}
+              >
+                <Link href={item.href} onClick={onNavigate}>
+                  <item.icon aria-hidden="true" />
+                  {item.label}
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        </Fragment>
       ))}
     </>
   );

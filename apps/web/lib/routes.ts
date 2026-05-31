@@ -67,3 +67,15 @@ export const ADMIN_BREADCRUMB_SEGMENTS = {
   auditLogs: lastPathSegment(ADMIN_ROUTES.auditLogs),
   settings: lastPathSegment(ADMIN_ROUTES.settings),
 } as const;
+
+/** Display labels for account tabs. SSoT consumed by AccountTabs (triggers) and breadcrumbs (SEGMENT_LABELS). */
+export const ACCOUNT_TAB_LABELS: Record<AccountTab, string> = {
+  profile: "Profile",
+  security: "Security",
+  appearance: "Appearance",
+};
+
+/** Type guard: narrows a raw string to AccountTab (replaces manual `as AccountTab` casts in route pages). */
+export function isAccountTab(value: string): value is AccountTab {
+  return (ACCOUNT_TABS as readonly string[]).includes(value);
+}

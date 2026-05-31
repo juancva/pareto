@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { ACCOUNT_TABS, DEFAULT_ACCOUNT_TAB, type AccountTab } from "@/lib/routes";
+import {
+  ACCOUNT_TAB_LABELS,
+  DEFAULT_ACCOUNT_TAB,
+  isAccountTab,
+} from "@/lib/routes";
 import { AccountSettingsView } from "@/components/account/account-settings-view";
 
 const BASE_PATH = "/account";
@@ -9,16 +13,18 @@ interface PageProps {
   params: Promise<{ tab?: string[] }>;
 }
 
-export const metadata: Metadata = {
-  title: "Account",
-  description:
-    "Manage your profile, email address, password, active sessions, and account preferences all in one place.",
-  openGraph: {
-    title: "Account",
-    description:
-      "Manage your profile, email address, password, active sessions, and account preferences all in one place.",
-  },
-};
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { tab } = await params;
+  const t = tab?.[0];
+  const label = t && isAccountTab(t) ? ACCOUNT_TAB_LABELS[t] : ACCOUNT_TAB_LABELS[DEFAULT_ACCOUNT_TAB];
+  const description =
+    "Manage your profile, email address, password, active sessions, and account preferences all in one place.";
+  return {
+    title: `Account – ${label}`,
+    description,
+    openGraph: { title: `Account – ${label}`, description },
+  };
+}
 
 export default async function AccountPage({ params }: PageProps) {
   const { tab } = await params;
@@ -28,9 +34,9 @@ export default async function AccountPage({ params }: PageProps) {
     redirect(`${BASE_PATH}/${DEFAULT_ACCOUNT_TAB}`);
   }
 
-  if (!(ACCOUNT_TABS as readonly string[]).includes(activeTab)) {
+  if (!isAccountTab(activeTab)) {
     notFound();
   }
 
-  return <AccountSettingsView activeTab={activeTab as AccountTab} basePath={BASE_PATH} />;
+  return <AccountSettingsView activeTab={activeTab} basePath={BASE_PATH} />;
 }
