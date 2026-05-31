@@ -50,4 +50,15 @@ describe("getClientIp", () => {
   it("rejects an out-of-range IPv4 octet", () => {
     expect(getClientIp(headers({ "x-forwarded-for": "999.1.1.1" }))).toBeNull();
   });
+
+  it("falls back to a valid x-real-ip when the x-forwarded-for first hop is garbage", () => {
+    // A spoofed non-IP first hop must NOT suppress the trusted-proxy x-real-ip.
+    expect(getClientIp(headers({ "x-forwarded-for": "garbage", "x-real-ip": "9.9.9.9" }))).toBe(
+      "9.9.9.9",
+    );
+  });
+
+  it("rejects a zone-id IPv6 (passes node:net isIP but invalid for Postgres inet)", () => {
+    expect(getClientIp(headers({ "x-forwarded-for": "fe80::1%eth0" }))).toBeNull();
+  });
 });
