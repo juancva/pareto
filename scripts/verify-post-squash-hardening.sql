@@ -60,7 +60,14 @@ DECLARE
     'public.cleanup_orphan_user_files()',
     'public.get_alert_email()',
     'public.get_email_delivery_status(text)',
-    'public.get_notification_flag(text)'
+    'public.get_notification_flag(text)',
+    -- Phase 2 (ADR-0119): retention purge fns are SECURITY DEFINER + service_role-only.
+    -- A future pg_dump squash re-grants them to anon/authenticated; this guard catches it.
+    'public.purge_system_logs()',
+    'public.purge_integration_logs()',
+    'public.purge_analytics_events()',
+    'public.purge_email_logs()',
+    'public.purge_email_events()'
   ];
   -- Class D2: functions that must NOT be EXECUTE-able by anon, but MUST stay
   -- EXECUTE-able by authenticated (RLS-referenced helpers + authenticated RPC surface).
