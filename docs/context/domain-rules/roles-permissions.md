@@ -49,7 +49,7 @@ Checked via `is_org_admin(p_org_id)` RLS helper (returns true for `owner` or `ad
 
 ## Why this shape (industry evidence)
 
-These role values and column choices were validated against how leading B2B SaaS and auth platforms model roles (GitHub, Slack, Linear, Notion, Vercel, Stripe, WorkOS, Clerk, plus Supabase RBAC guidance). They are deliberate, not incidental. Do not re-litigate without new evidence (ADR-0117).
+These role values and column choices were validated against how leading B2B SaaS and auth platforms model roles (GitHub, Slack, Linear, Notion, Vercel, Stripe, WorkOS, Clerk, plus Supabase RBAC guidance). They are deliberate, not incidental. Do not re-litigate without new evidence (ADR-0118).
 
 ### Why enums, not booleans
 
@@ -74,4 +74,4 @@ A boolean is correct only for a dimension genuinely independent of the role enum
 
 - See `agent-os/standards/supabase/rls-pragmatic.md`
 - See `docs/database/supabase-foundation.md` for full RLS policy details
-- See `docs/decisions/0117-single-org-default-multi-org-opt-in.md` for the membership-model decision and the multi-org fork-time opt-in
+- See `docs/decisions/0118-single-org-default-multi-org-opt-in.md` for the membership-model decision and the multi-org fork-time opt-in

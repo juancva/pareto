@@ -1,5 +1,5 @@
 ---
-ID: ADR-0117
+ID: ADR-0118
 TITLE: Single-org-per-user default, multi-org as a fork-time opt-in
 AI_CONTEXT: Load when discussing the membership model (one user to one org vs many), multi-org support, org switching, or whether to refactor org_role into a junction table. Complements ADR-0028 (which inlined org_role on profiles).
 DEPENDENCIES:
@@ -8,7 +8,7 @@ DEPENDENCIES:
   - 0012-rename-tenants-to-organizations.md
 ---
 
-# 0117. Single-org-per-user default, multi-org as a fork-time opt-in
+# 0118. Single-org-per-user default, multi-org as a fork-time opt-in
 
 **Status:** accepted
 **Date:** 2026-05-31

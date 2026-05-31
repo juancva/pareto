@@ -1,8 +1,8 @@
 ---
 TITLE: Multi-Org Readiness Blueprint (fork-time opt-in)
-AI_CONTEXT: Load ONLY when a fork has decided to support multi-org-per-user and is about to plan the refactor. This is a starting map, NOT a frozen plan. Read the re-evaluation note first. Default template state is single-org (ADR-0117); do not execute this unless the fork explicitly opted in.
+AI_CONTEXT: Load ONLY when a fork has decided to support multi-org-per-user and is about to plan the refactor. This is a starting map, NOT a frozen plan. Read the re-evaluation note first. Default template state is single-org (ADR-0118); do not execute this unless the fork explicitly opted in.
 DEPENDENCIES:
-  - ../decisions/0117-single-org-default-multi-org-opt-in.md
+  - ../decisions/0118-single-org-default-multi-org-opt-in.md
   - ../decisions/0028-simplify-role-system-inline-org-role.md
   - ../context/domain-rules/roles-permissions.md
   - ../context/domain-rules/multi-tenant-rules.md
@@ -30,7 +30,7 @@ STATUS: opt-in-not-implemented
 
 Default template state: **single-org-per-user** (`org_role` on `profiles`, one org
 created per user on signup). This is correct for the large share of B2B SaaS where a
-user belongs to exactly one organization. See ADR-0117 for why this is the default and
+user belongs to exactly one organization. See ADR-0118 for why this is the default and
 why the role *values* (`owner/admin/member`, `admin/standard`) are NOT changed.
 
 Implement this blueprint ONLY if your product needs one user to belong to **multiple

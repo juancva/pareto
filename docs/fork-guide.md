@@ -65,7 +65,7 @@ each; opt in only when your product needs the alternative.
 
 | Decision | Template default | Opt in if... | Blueprint |
 | --- | --- | --- | --- |
-| **Multi-org per user** (one user belongs to many organizations, with a different role in each) | Single-org per user (`org_role` on `profiles`; one org created per signup) | Your product is a collaboration tool, marketplace, agency, or anything with an org switcher | `docs/specs/multi-org-readiness.md` (ADR-0117) |
+| **Multi-org per user** (one user belongs to many organizations, with a different role in each) | Single-org per user (`org_role` on `profiles`; one org created per signup) | Your product is a collaboration tool, marketplace, agency, or anything with an org switcher | `docs/specs/multi-org-readiness.md` (ADR-0118) |
 
 How to opt in: read the blueprint's re-evaluation note first, then hand it to
 `/shape-spec` (or your era's planning skill) in high-effort mode. It re-plans the
