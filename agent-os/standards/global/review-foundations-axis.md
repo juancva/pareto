@@ -31,7 +31,7 @@ A deep module (simple interface over rich implementation) pays off three ways at
 6. **WHY present, WHAT absent** -- comments explain non-obvious why; names say the what.
 7. **Single canonical pattern** -- exactly one correct way per concern (response envelope, entity-hook SSoT, backend-layer); two ways = doubt.
 
-Two design-time Ousterhout principles reinforce the proxies: **define errors out of existence** (design the interface so the bad state cannot occur, beats throwing and forcing every caller to catch) and **pull complexity downward** (the module absorbs unavoidable complexity once, so callers do not deal with it forever). Detail: software-fundamentals F3.
+Four design-time Ousterhout principles reinforce the proxies: **define errors out of existence** (design the interface so the bad state cannot occur, beats throwing and forcing every caller to catch); **pull complexity downward** (the module absorbs unavoidable complexity once, so callers do not deal with it forever); **information hiding** (hide a design decision behind the interface; the same knowledge appearing in 2+ modules is LEAKAGE, a should-fix); **general-purpose modules are deeper** (a slightly general interface that is also simpler beats one hard-shaped to today's single caller, but YAGNI still governs). Full APoSD principle map + the deliberate comments-first divergence: software-fundamentals F3.
 
 ## Section 2: Dev principles (dev-principles.md), priority KISS > YAGNI > DRY
 
