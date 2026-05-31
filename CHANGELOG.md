@@ -30,8 +30,10 @@ the template when you fork.
 - `onAuthStateChange` now handles `TOKEN_REFRESHED` + `SIGNED_OUT` (realtime channels no longer die ~1h post-login).
 - Sign-up screen `mountedRef` guard prevents `setState`-after-unmount in async consent flow.
 - Admin legal page save (supabase-js `rpc` binding) + regression test.
+- `organizations` table comment corrected: it referenced a non-existent `organization_members` table and an `is_active` column. Real model: `org_role` on `profiles`, soft-delete via `deleted_at`.
 
 ### Added
+- **Membership model decision (ADR-0118)**: single-org-per-user is the documented default; multi-org-per-user is a fork-time opt-in with a re-plannable blueprint (`docs/specs/multi-org-readiness.md`) surfaced as a "Product architecture decisions" step in the fork guide. Role values/naming (`owner/admin/member`, `admin/standard`) validated against industry; no boolean role flags, no `member`->`standard` rename. Rationale in `docs/context/domain-rules/roles-permissions.md`.
 - **Area-relative navigation**: Account page stays in the caller's area (admins stay in admin shell, portal users stay in portal). Breadcrumbs on portal pages. Smart role-based redirects on neutral pages. Standard: `agent-os/standards/global/navigation-patterns.md`.
 - **Email activation**: transactional welcome email + branded AUTH emails via Resend SMTP + optional delivery webhook. Brand name/sender configurable from Admin Settings at runtime (no code changes needed).
 - **Post-fork provider setup**: `/setup-providers` skill (Supabase remote + Vercel + Resend; CLI-first, idempotent, resumable via `.pareto/setup-state.json`).
