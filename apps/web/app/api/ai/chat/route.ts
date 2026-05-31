@@ -191,12 +191,6 @@ export async function POST(req: Request) {
     );
   }
 
-  // 6. Optional: load context from DB via RPC
-  // const { data: chatHistory } = await supabase.rpc('get_chat_history', {
-  //   p_user_id: userId,
-  //   p_limit: 20,
-  // })
-
   // 7. Stream with Vercel AI SDK
   const model = getModel();
   if (!model) {
