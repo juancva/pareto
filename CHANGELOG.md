@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Added: Area-relative navigation (admin/portal twin routes) (2026-05-31)
+
+- **`useNavState(role)` hook** (`apps/web/lib/hooks/use-nav-state.ts`): single reader for nav state across AppSidebar and all three user-menu surfaces. Returns `isOnAdmin`, `isOnPortal`, `showAdminLink`, `showPortalLink`, `accountUrl`, `dashboardUrl`. Owns both switcher visibility and area-relative URL resolution; replaces per-component pathname checks. ADR-0115.
+- **Area-relative Account twins** (`/portal/account`, `/admin/account`): both render `AccountSettingsView` so users never leave their current shell. `useNavState.accountUrl` resolves to the twin matching the user's current area; neutral pages fall back by role.
+- **Reusable breadcrumbs**: `buildCrumbs(pathname)` pure function + `<AppBreadcrumbs pathname />` component. Root portal/admin crumb links to that area's dashboard. Returns null when pathname has no segments, so callers need no conditional wrapper.
+- **`requireRole` redirect fix**: `requireRole` now defaults to `DEFAULT_AUTHENTICATED_ROUTE` (`/portal/dashboard`) on role mismatch rather than the marketing home.
+- **Portal link fix**: `showPortalLink` is now `!isOnPortal` (any user not in the portal), restoring the "enter the app" affordance for standard users on marketing pages that was accidentally hidden in a prior unification.
+
 ### Fixed: Admin legal page save crashed for every admin (2026-05-31)
 
 The "Save" button in Admin > Settings > Legal failed with "Failed to save Terms of Service. Please try again." on every attempt. Root cause: the `upsertLegalPageAction` server action detached the supabase-js `rpc` method (`const rpc = service.rpc; rpc(...)`), losing `this`; supabase-js runs `this.rest.rpc(...)`, so the unbound call threw "Cannot read properties of undefined (reading 'rest')". Fix calls `service.rpc(...)` directly (bound), removes an obsolete `as unknown as` cast (the function is in the generated types), and passes `undefined` instead of `null` for the optional `p_expected_updated_at`. Added a regression test asserting the method stays bound to the client.

@@ -6,6 +6,7 @@ import { AccountSettingsView } from "@/components/account/account-settings-view"
  * Both render the same AccountSettingsView so the user stays in their current shell
  * (portal vs admin); only metadata differs. Do NOT merge the twins: which one a nav
  * link targets is resolved once in useNavState (accountUrl), never inlined here.
+ * This twin inherits the (app) layout's requireActiveUser() gate automatically.
  * Pattern: agent-os/standards/frontend/navigation-patterns.md (Pattern 5).
  */
 export const metadata: Metadata = {
