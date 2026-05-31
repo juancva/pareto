@@ -12,9 +12,11 @@
 --   C. Explicit `TO <role>` clauses on storage policies -> regress to {public}.
 --
 -- This is the SECOND time this regression shipped (first: 2026-05-19 squash, fixed
--- in commit 62bbf1f1; lost again in the 2026-05-24 re-squash). The companion pgTAP
--- test (supabase/tests/post_squash_grants.test.sql) fails in CI if Section A ever
--- regresses again, so a third recurrence is caught automatically.
+-- in commit 62bbf1f1; lost again in the 2026-05-24 re-squash). The guard against a
+-- third recurrence is scripts/verify-post-squash-hardening.sql, wired into
+-- scripts/squash-to-main.sh (Step 2b): it RAISEs and aborts the squash before a
+-- regressed baseline can be committed. (A pgTAP CI test is not yet in place; the
+-- squash-script probe is the current enforcement.)
 --
 -- Forward-only and idempotent. No destructive ops, no logic changes: only REVOKE of
 -- bloated privileges and (re-)CREATE of missing policies. Verified against the live
