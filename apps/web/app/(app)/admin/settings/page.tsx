@@ -7,7 +7,14 @@ import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import { getQueryClient } from "@/lib/get-query-client";
 import { legalPagesQueryOptions } from "@pareto/hooks";
 
-export const metadata: Metadata = { title: "Settings" };
+export const metadata: Metadata = {
+  title: "Settings",
+  description: "Manage notifications and legal pages.",
+  openGraph: {
+    title: "Settings",
+    description: "Manage notifications and legal pages.",
+  },
+};
 
 export default async function AdminSettingsPage() {
   const queryClient = getQueryClient();
