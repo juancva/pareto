@@ -78,13 +78,16 @@ Note: `min-h-11` (44px) on standalone touch-interactive controls ensures WCAG 2.
 
 ## Overlay/Modal Spacing
 
-| Context              | Value       | Notes                             |
-| -------------------- | ----------- | --------------------------------- |
-| Dialog padding       | `p-6`       | Standard dialog content           |
-| Dialog header/footer | `px-6 py-4` | Tighter vertical for chrome areas |
-| Sheet padding        | `p-6`       | Same as dialog                    |
-| Drawer padding       | `p-4`       | Tighter (mobile context)          |
-| Popover padding      | `p-4`       | Compact (contextual overlay)      |
+| Context                                      | Value       | Notes                                                                 |
+| -------------------------------------------- | ----------- | --------------------------------------------------------------------- |
+| Dialog padding                             | `p-6`       | Standard dialog content (`DialogContent` grid also uses `gap-6`)      |
+| Dialog header/footer                         | `px-6 py-4` | Tighter vertical for chrome areas                                     |
+| Dialog form (single section, no `<Separator />`) | `gap-4` | Compact density for short forms (1 logical block)                     |
+| Dialog form (multi-section with `<Separator />`) | `gap-6` | Between major blocks (e.g. verify identity → new value). Canonical: `change-password-dialog.tsx`; read-only context variant: `change-email-dialog.tsx` |
+| Related fields within one dialog section     | `gap-4`     | Tight group (e.g. new password + confirm password in same `<div>`)    |
+| Sheet padding                                | `p-6`       | Same as dialog                                                        |
+| Drawer padding                               | `p-4`       | Tighter (mobile context)                                              |
+| Popover padding                              | `p-4`       | Compact (contextual overlay)                                          |
 
 ## Inline Element Spacing
 
