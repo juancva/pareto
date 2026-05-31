@@ -147,7 +147,7 @@ DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) op
 
 | Role | Standards (path under `agent-os/standards/`) |
 |------|----------------------------------------------|
-| **Foundation** | global/review-foundations-axis, global/software-fundamentals, global/dev-principles, global/staff-grade-pareto, global/worktree-safety |
+| **Foundation** | global/review-foundations-axis, global/software-fundamentals, global/dev-principles, global/outhouse-principle, global/staff-grade-pareto, global/worktree-safety |
 | **Backend** | global/backend-layer-selection, global/entity-hook-ssot, global/cross-platform-development, supabase/response-envelope, supabase/rpc-first, supabase/rls-pragmatic, supabase/session-proxy-pattern |
 | **Queries** | database/search-progressive-upgrade, database/accent-insensitive-search, database/cursor-pagination, database/migration-safety |
 | **Frontend** | frontend/design-first-workflow, frontend/modal-sheet-drawer-patterns, frontend/form-patterns, frontend/spacing-scale, frontend/pagination, frontend/accessibility-baseline, frontend/admin-ui-patterns |

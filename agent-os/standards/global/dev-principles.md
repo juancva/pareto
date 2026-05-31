@@ -20,6 +20,8 @@ When two principles conflict, the leftmost wins.
 - **YAGNI:** do not build for hypothetical futures. Build for the case in front of you plus one obvious extension. Two obvious extensions = ADR. When two REAL options are genuinely in play and the choice is hard to reverse, the YAGNI-compatible move is a seam (a single swap point), optionally with a stub behind it, NOT building both implementations. The seam defers the decision to a flag; building both is the over-engineering YAGNI forbids. Seam detail: `software-fundamentals.md` (deep modules) + `architecture-vocabulary.md`.
 - **DRY:** extract at 3 occurrences. Flag at 2 only if growth is reasonably expected within the current quarter.
 
+The Outhouse Principle (`outhouse-principle.md`) is the resilience companion to KISS: decouple critical functions so a single failure is swappable, not catastrophic. Reviewer check: "does this introduce a single point of failure?"
+
 Reordered priority (DRY first) creates premature abstractions that lock the codebase into shapes that did not need to exist. Reordered priority (YAGNI ignored) creates configurability nobody asked for.
 
 ## 2. The measurable-cost rule (CRITICAL, anti-spam)
@@ -112,3 +114,4 @@ Reviewers cite this standard alongside `software-fundamentals.md` in every revie
 - Backend layer: `backend-layer-selection.md`
 - Change burden of proof: `change-burden-of-proof.md`
 - AI loop safety: `ai-loop-safety-patterns.md`
+- Resilience lens: `outhouse-principle.md`
