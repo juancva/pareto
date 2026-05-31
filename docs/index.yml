@@ -525,6 +525,16 @@ files:
     priority: high
     status: active
     tech: [global, nextjs, supabase]
+  - path: decisions/0115-area-relative-navigation.md
+    context: "Load when adding nav links, building new portal or admin routes, working on useNavState, or resolving account/dashboard URLs. ADR-0115: Account and Dashboard have admin/portal twin routes sharing one component; a single useNavState(role) hook resolves all nav state (current area wins, fall back to home area by role on neutral pages); switcher links stay static; permanent redirects are a footgun for routes that may later need a page. Breadcrumb rendering partially superseded by ADR-0116."
+    priority: high
+    status: active
+    tech: [nextjs]
+  - path: decisions/0116-breadcrumb-omits-area-root.md
+    context: "Load when working on buildCrumbs, AppBreadcrumbs, the header breadcrumb, or adding a route under (app). ADR-0116: the breadcrumb omits the leading portal/admin segment and shows location WITHIN the area (/admin/account -> Account); the sidebar shell conveys the area, and keeping the area crumb produced a self-link on the dashboard. Deep paths keep the trail (Users > 123 > Sessions). Standard: frontend/navigation-patterns Breadcrumb trail policy."
+    priority: medium
+    status: active
+    tech: [nextjs]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium
