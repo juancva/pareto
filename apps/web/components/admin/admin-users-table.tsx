@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useQueryStates } from "nuqs";
 
 import { MoreHorizontal, X } from "lucide-react";
@@ -75,15 +75,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
   const [dialog, setDialog] = useState<DialogAction | null>(null);
   const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
   const [resetPwdTarget, setResetPwdTarget] = useState<AdminUser | null>(null);
-
-  // Reset overlay state on unmount to avoid setState-after-unmount warnings in strict mode.
-  useEffect(() => {
-    return () => {
-      setDialog(null);
-      setEditTarget(null);
-      setResetPwdTarget(null);
-    };
-  }, []);
 
   const { data, isLoading, isError, refetch } = useAdminUsers(toAdminUsersParams(filters));
 
