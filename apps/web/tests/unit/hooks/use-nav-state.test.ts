@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { useNavState } from "@/lib/hooks/use-nav-state";
-import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES, PORTAL_ROUTES, DEFAULT_ACCOUNT_TAB } from "@/lib/routes";
 
 function navState(pathname: string, role: "admin" | "standard") {
   mockUsePathname.mockReturnValue(pathname);
@@ -29,20 +29,21 @@ describe("useNavState area resolution", () => {
 
   it("admin in the admin area resolves to admin twins", () => {
     const s = navState("/admin/users", "admin");
-    expect(s.accountUrl).toBe(ADMIN_ROUTES.account);
+    // accountUrl includes the default tab so the avatar menu lands on the profile tab directly
+    expect(s.accountUrl).toBe(`${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`);
     expect(s.dashboardUrl).toBe(ADMIN_ROUTES.dashboard);
     expect(s.isOnAdmin).toBe(true);
   });
 
   it("admin in the portal area stays in the portal (current area wins over role)", () => {
     const s = navState("/portal/dashboard", "admin");
-    expect(s.accountUrl).toBe(PORTAL_ROUTES.account);
+    expect(s.accountUrl).toBe(`${PORTAL_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`);
     expect(s.dashboardUrl).toBe(PORTAL_ROUTES.dashboard);
   });
 
   it("admin on a neutral page falls back to the admin home area by role", () => {
     const s = navState("/", "admin");
-    expect(s.accountUrl).toBe(ADMIN_ROUTES.account);
+    expect(s.accountUrl).toBe(`${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`);
     expect(s.dashboardUrl).toBe(ADMIN_ROUTES.dashboard);
   });
 
@@ -52,10 +53,11 @@ describe("useNavState area resolution", () => {
     expect(s.showPortalLink).toBe(true);
   });
 
-  it("standard user always resolves to the portal twins", () => {
-    expect(navState("/portal/dashboard", "standard").accountUrl).toBe(PORTAL_ROUTES.account);
-    expect(navState("/", "standard").accountUrl).toBe(PORTAL_ROUTES.account);
-    expect(navState("/legal/privacy", "standard").accountUrl).toBe(PORTAL_ROUTES.account);
+  it("standard user always resolves to the portal twins (with default tab)", () => {
+    const expected = `${PORTAL_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`;
+    expect(navState("/portal/dashboard", "standard").accountUrl).toBe(expected);
+    expect(navState("/", "standard").accountUrl).toBe(expected);
+    expect(navState("/legal/privacy", "standard").accountUrl).toBe(expected);
   });
 
   it("standard user on a neutral page sees the Portal link (enter the app) but never Admin", () => {
