@@ -38,7 +38,7 @@ Fork Pareto and your AI assistant arrives knowing your conventions on day one.
 ## Quick start
 
 ```bash
-git clone https://github.com/juancva/pareto.git my-app && cd my-app
+git clone https://github.com/YOUR_ORG/YOUR_REPO.git my-app && cd my-app
 pnpm install
 pnpm dev:start    # Docker + Supabase + Next.js on http://localhost:3000
 ```
