@@ -79,4 +79,18 @@ describe("buildCrumbs", () => {
     // /account is not a portal/admin root, so it is kept as its own crumb.
     expect(crumbs[0]).toEqual({ label: "Account", href: "/account" });
   });
+
+  it("shows tab label in trail for /admin/account/profile", () => {
+    const crumbs = buildCrumbs("/admin/account/profile");
+    expect(crumbs).toHaveLength(2);
+    expect(crumbs[0]).toEqual({ label: "Account", href: "/admin/account" });
+    expect(crumbs[1]).toEqual({ label: "Profile", href: "/admin/account/profile" });
+  });
+
+  it("shows tab label in trail for /portal/account/security", () => {
+    const crumbs = buildCrumbs("/portal/account/security");
+    expect(crumbs).toHaveLength(2);
+    expect(crumbs[0]).toEqual({ label: "Account", href: "/portal/account" });
+    expect(crumbs[1]).toEqual({ label: "Security", href: "/portal/account/security" });
+  });
 });
