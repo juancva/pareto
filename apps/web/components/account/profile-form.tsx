@@ -11,6 +11,7 @@ import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useProfile, useUpdateProfile, useServerSyncedField } from "@pareto/hooks";
 import { handleError } from "@pareto/db/errors";
 import { reportError } from "@/lib/observability";
+import { uploadAvatar } from "@/lib/storage/avatars";
 
 const profileSchema = z.object({
   firstName: z
@@ -45,9 +46,14 @@ export function ProfileForm() {
   const firstNameField = useServerSyncedField(profile?.firstName ?? undefined, "");
   const lastNameField = useServerSyncedField(profile?.lastName ?? undefined, "");
 
+  // Staged avatar state: bytes live here until the user clicks Save.
+  // ADR-0120 / form-patterns §"Field persistence model": file edits are staged,
+  // not uploaded eagerly. uploadAvatar is called atomically in handleSubmit.
+  const [stagedAvatarFile, setStagedAvatarFile] = useState<File | null>(null);
+  const [avatarRemoved, setAvatarRemoved] = useState(false);
+
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
 
   if (isLoading || !profile) {
     return (
@@ -84,35 +90,17 @@ export function ProfileForm() {
     );
   }
 
-  const handleAvatarChange = async (publicUrl: string | null) => {
-    try {
-      if (publicUrl === null) {
-        await updateProfile.mutateAsync({ avatarUrl: null });
-        toast.success("Avatar removed.");
-      } else {
-        const newAvatarPath = `${profile.id}/avatar.webp`;
-        await updateProfile.mutateAsync({ avatarUrl: newAvatarPath });
-        // useUpdateProfile.onSuccess invalidates profileKeys.mine() -> useProfile
-        // refetches -> profile.updatedAt advances -> derived avatarUrl cache-bust
-        // query string changes -> browser reloads the new image.
-      }
-    } catch (err: unknown) {
-      reportError(err instanceof Error ? err : new Error("Avatar persist failed"), {
-        source: "profile-form",
-        userId: profile.id,
-      });
-      // Avatar runs outside the form submit lifecycle; toast is correct here
-      // (setSubmitError is scoped to the Save button below).
-      toast.error(handleError(err));
-    }
-  };
+  // isDirty: any staged change (text fields OR avatar) enables the Save button.
+  const isDirty =
+    firstNameField.isDirty || lastNameField.isDirty || stagedAvatarFile !== null || avatarRemoved;
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (updateProfile.isPending || isUploading) return;
+    if (updateProfile.isPending) return;
     setSubmitError(null);
     setFieldErrors({});
 
+    // Step 1: validate text fields.
     const parsed = profileSchema.safeParse({
       firstName: firstNameField.value,
       lastName: lastNameField.value,
@@ -127,15 +115,39 @@ export function ProfileForm() {
       return;
     }
 
+    // Step 2: upload avatar bytes if staged (before the profile mutation so the
+    // DB write and the Storage write land in one perceived round-trip).
+    // uploadAvatar returns the stable path "${userId}/avatar.webp".
+    let uploadedAvatarPath: string | undefined;
+    if (stagedAvatarFile) {
+      try {
+        uploadedAvatarPath = await uploadAvatar(stagedAvatarFile, profile.id);
+      } catch (err: unknown) {
+        reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {
+          source: "profile-form",
+        });
+        setSubmitError(handleError(err));
+        return; // abort — don't save names either; user needs to retry the whole form
+      }
+    }
+
+    // Step 3: single mutation with all changes (names + optional avatar).
+    // useUpdateProfile.onSuccess invalidates profileKeys.mine() → useProfile
+    // refetches → profile.updatedAt advances → derived avatarUrl cache-bust
+    // query string changes → browser reloads the new image.
     try {
       await updateProfile.mutateAsync({
         firstName: parsed.data.firstName,
         lastName: parsed.data.lastName,
+        ...(uploadedAvatarPath !== undefined ? { avatarUrl: uploadedAvatarPath } : {}),
+        ...(avatarRemoved ? { avatarUrl: null } : {}),
       });
       // Local state now matches server: clear dirty so future realtime updates
       // can sync without colliding with stale "in-progress" guards.
       firstNameField.resetDirty();
       lastNameField.resetDirty();
+      setStagedAvatarFile(null);
+      setAvatarRemoved(false);
       toast.success("Profile updated.");
     } catch (err: unknown) {
       reportError(err instanceof Error ? err : new Error("Profile update failed"), {
@@ -148,13 +160,18 @@ export function ProfileForm() {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       <AvatarUploader
-        userId={profile.id}
         currentAvatarUrl={avatarUrl}
         firstName={firstNameField.value || (profile.firstName ?? "")}
         lastName={lastNameField.value || (profile.lastName ?? "")}
         email={profile.email}
-        onAvatarChange={handleAvatarChange}
-        onUploadStateChange={setIsUploading}
+        onFileStaged={(file) => {
+          setStagedAvatarFile(file);
+          setAvatarRemoved(false);
+        }}
+        onAvatarRemoved={() => {
+          setAvatarRemoved(true);
+          setStagedAvatarFile(null);
+        }}
       />
 
       <div className="grid gap-2">
@@ -208,7 +225,7 @@ export function ProfileForm() {
       <div className="flex justify-end">
         <Button
           type="submit"
-          disabled={updateProfile.isPending || isUploading}
+          disabled={!isDirty || updateProfile.isPending}
           aria-busy={updateProfile.isPending}
         >
           {updateProfile.isPending ? "Saving..." : "Save changes"}
