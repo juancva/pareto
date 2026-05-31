@@ -45,6 +45,8 @@ Domain terminology drift is the silent killer of AI-navigable codebases. The age
 
 > "The best modules are deep. They allow a lot of functionality to be accessed through a simple interface." -- John Ousterhout, *A Philosophy of Software Design*
 
+**What "complexity" means here (the enemy the deep module fights):** "Complexity is anything related to the structure of a software system that makes it hard to understand AND modify the system." -- John Ousterhout. Two operative consequences: (1) it is about the STRUCTURE, not line count (a short clever function can be more complex than a long boring one); (2) the test is "understand AND modify" by the NEXT reader (junior, no-coder, or AI), not whether it works today. This is the WHY behind the 7 binary proxies below and behind the Code-as-Context-for-the-future review bar. (Popularized for the AI era by Matt Pocock; original source is Ousterhout.)
+
 | Deep module | Shallow module |
 |------------|----------------|
 | Lots of functionality | Not much functionality |
@@ -67,6 +69,10 @@ The three payoffs are not three goals to trade off; they are one property (compl
 7. **Patron canonico unico:** un solo "como correcto" por concern (response envelope, entity-hook SSoT, backend-layer). Dos formas distintas para lo mismo confunde sobre cual es la correcta.
 
 A clarity finding cites the violated proxy by number, never a subjective judgment. Severity ladder (reuses polish-template Tiers): Tier 1 = proxy violated with a no-behavior-change fix (extract, rename, comment the WHY); Tier 2 = shallow->deep module refactor with a real trade-off; Tier 3 = interface/architecture change requiring human decision (handoff to `/improve-codebase-architecture`, which requires a grill).
+
+**Two more Ousterhout principles (same chapter, apply at design time):**
+- **Define errors out of existence.** The best way to handle an error is to design the interface so the error cannot occur. Prefer an API where the bad state is unrepresentable over one that throws and forces every caller to handle it. Example: `unset` that is a no-op on a missing key beats `delete` that throws (the caller no longer special-cases "not found"). Fewer exception paths = simpler callers. Reviewer signal: an error every caller must catch is a candidate to design away, not to document.
+- **Pull complexity downward.** When complexity is unavoidable, it is better for the MODULE (one author, once) to absorb it than for every CALLER (many authors, forever) to deal with it. A slightly more complex implementation that gives a simpler interface is the right trade (this is deep modules from the cost angle). Reviewer signal: a module that pushes config flags, edge-case handling, or ordering rules onto its callers should absorb them instead.
 
 **Operationalized:**
 - Active deepening: `/improve-codebase-architecture` (deletion test + grilling + Design It Twice).

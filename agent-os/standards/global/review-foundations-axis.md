@@ -31,6 +31,8 @@ A deep module (simple interface over rich implementation) pays off three ways at
 6. **WHY present, WHAT absent** -- comments explain non-obvious why; names say the what.
 7. **Single canonical pattern** -- exactly one correct way per concern (response envelope, entity-hook SSoT, backend-layer); two ways = doubt.
 
+Two design-time Ousterhout principles reinforce the proxies: **define errors out of existence** (design the interface so the bad state cannot occur, beats throwing and forcing every caller to catch) and **pull complexity downward** (the module absorbs unavoidable complexity once, so callers do not deal with it forever). Detail: software-fundamentals F3.
+
 ## Section 2: Dev principles (dev-principles.md), priority KISS > YAGNI > DRY
 
 - **KISS** -- boring over clever; a clear 50-line function beats a clever 30-line one.
@@ -48,6 +50,10 @@ Every change passes all four: **Performance** (cache by default, no extra round-
 
 Every UI with mutable data uses Supabase Realtime. Skipping requires an authorization comment `// realtime: skipped: {reason}: authorized by {name} on {date}`. (Supabase-app-scoped: for a non-Supabase fork, this section is N/A; the reviewer notes the realtime equivalent or skips.)
 
+## Section 5: Outhouse Principle (resilience / single-point-of-failure, conditional)
+
+Resilience companion to KISS (distinct from Ousterhout's complexity lens above; do not confuse the two). Decouple critical functions so a single failure is swappable, not catastrophic ("swap the bucket", not "the whole toilet breaks"). **Apply ONLY when a failure would be catastrophic**, never everywhere (decoupling has a cost; YAGNI still governs). Reviewer check: "does this change introduce a single point of failure where a critical write is hard-wired to a fragile dependency?" Example: payment capture and the receipt email must be separate steps (email down must not roll back the charge). For pure UI, the equivalent is graceful degradation (a failing analytics call must not block checkout). Full detail + analogy: `agent-os/standards/global/outhouse-principle.md`.
+
 ## How to apply
 
 - Reviewers: run these checks IN ADDITION to your domain checks; cite the violated proxy/principle. Tier 1 = no-behavior-change fix; Tier 2 = shallow->deep refactor with a trade-off; Tier 3 = interface/architecture change (hand off to `/improve-codebase-architecture`, grill required).
@@ -60,4 +66,5 @@ Every UI with mutable data uses Supabase Realtime. Skipping requires an authoriz
 - `agent-os/standards/global/dev-principles.md` (DRY/KISS/YAGNI/composition/guard-clauses/measurable-cost)
 - `agent-os/standards/global/staff-grade-pareto.md` (4 pillars; project-scope, essence inlined above for portability)
 - `~/.claude/rules/realtime-by-default.md` + `supabase/realtime-by-default` standard
+- `agent-os/standards/global/outhouse-principle.md` (resilience / SPOF lens, Section 5; conditional)
 - ADR-0114 (Clarity Triad lens). Drift guard: `~/.claude/rules/foundations-axis-drift.md`.
