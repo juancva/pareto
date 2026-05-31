@@ -8,18 +8,20 @@ export interface NavState {
   isOnAdmin: boolean;
   isOnPortal: boolean;
   /**
-   * Admins see an "Admin Portal" link when they are in the portal.
-   * Standard users have no need for this — they never visit admin.
+   * "Admin Portal" link: shown when the user is an admin AND not currently in the
+   * admin area. Standard users never see it (they cannot enter admin).
    */
   showAdminLink: boolean;
   /**
-   * Admins see a "Portal" link when they are in the admin area.
-   * Standard users are always in the portal, so no switcher is needed.
+   * "Portal" link: shown whenever the user is NOT currently in the portal, for ANY
+   * role. The portal is everyone's app home, so the link means "the way into / back
+   * to the portal". A standard user on a neutral page (marketing, legal) uses it to
+   * ENTER the app; an admin in the admin area uses it to switch back to the portal.
+   * Hidden once the user is inside the portal (nowhere to switch to).
    *
-   * Unified semantics (admin-switcher model): both sidebar and header dropdowns
-   * only show the portal switcher for admins — the three original components had
-   * inconsistent logic (sidebar: admin-only; header/mobile: standard-users-only).
-   * Admin-switcher is the correct model: standard users have nothing to switch to.
+   * NOTE: this is NOT admin-only. An earlier "admin-switcher" unification wrongly
+   * hid it from standard users, which removed the only "enter the app" affordance
+   * from the logged-in marketing header. Role gates `showAdminLink`, not this.
    */
   showPortalLink: boolean;
   /**
@@ -56,7 +58,7 @@ export function useNavState(role: AppRole): NavState {
     isOnAdmin,
     isOnPortal,
     showAdminLink: role === "admin" && !isOnAdmin,
-    showPortalLink: role === "admin" && !isOnPortal,
+    showPortalLink: !isOnPortal,
     accountUrl: inAdminArea ? ADMIN_ROUTES.account : PORTAL_ROUTES.account,
     dashboardUrl: inAdminArea ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard,
   };

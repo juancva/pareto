@@ -58,9 +58,21 @@ describe("useNavState area resolution", () => {
     expect(navState("/legal/privacy", "standard").accountUrl).toBe(PORTAL_ROUTES.account);
   });
 
-  it("standard user never sees the switcher links", () => {
+  it("standard user on a neutral page sees the Portal link (enter the app) but never Admin", () => {
     const s = navState("/", "standard");
     expect(s.showAdminLink).toBe(false);
+    expect(s.showPortalLink).toBe(true);
+  });
+
+  it("standard user inside the portal sees no switcher links (already there)", () => {
+    const s = navState("/portal/dashboard", "standard");
+    expect(s.showAdminLink).toBe(false);
     expect(s.showPortalLink).toBe(false);
+  });
+
+  it("admin inside the admin area sees the Portal link to switch back", () => {
+    const s = navState("/admin/users", "admin");
+    expect(s.showPortalLink).toBe(true);
+    expect(s.showAdminLink).toBe(false);
   });
 });
