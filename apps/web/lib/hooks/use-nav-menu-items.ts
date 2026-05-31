@@ -16,23 +16,31 @@ export interface NavMenuItem {
 }
 
 /**
- * Single source of truth for the user menu items, consumed by all three nav
- * surfaces: sidebar dropdown (NavUser), header dropdown (NavUserMenu), and
- * mobile accordion (NavUserMobile).
+ * SSoT for user-menu content across three surfaces:
+ *   - Sidebar footer (NavUser, AppSidebar) via SidebarMenuButton trigger + DropdownMenu
+ *   - Header (SiteHeader → NavUserMenu) via <button> trigger + DropdownMenu
+ *   - Mobile sheet (Navbar2 → NavUserMobile) via Accordion trigger (no DropdownMenu)
  *
- * Returns sections as NavMenuItem[][]:
- *   - Section 0: area switchers (Admin Portal, Portal) — omitted when empty
- *   - Section 1: [Account] — always present
- *   - Section 2: [Log out] — always present
+ * Returns exactly 2 sections — always, no filter needed:
+ *   [0] navigation: area switchers (Admin Portal and/or Portal, role/route-dependent)
+ *       followed by Account (always present, area-relative URL from useNavState)
+ *   [1] session:    [Log out] (always, danger: true)
  *
- * Empty sections are filtered out so consumers never render orphan separators.
+ * The 2-section structure produces exactly 2 dividers across all surfaces:
+ *   (1) hard-coded separator after the profile label in each surface's shell
+ *   (2) NavUserDropdownItems renders <DropdownMenuSeparator> before section[1]
+ * To change items or divider placement: edit THIS file. Do not touch the three surfaces.
+ *
+ * No route container is needed here — this is a shared content module, not a route.
+ *
+ * @see agent-os/standards/frontend/navigation-patterns — Pattern 6
  */
 export function useNavMenuItems(role: AppRole): NavMenuItem[][] {
   const { showAdminLink, showPortalLink, accountUrl } = useNavState(role);
 
-  const switchers: NavMenuItem[] = [];
+  const navigation: NavMenuItem[] = [];
   if (showAdminLink) {
-    switchers.push({
+    navigation.push({
       key: "admin-portal",
       label: "Admin Portal",
       href: ADMIN_ROUTES.users,
@@ -40,22 +48,19 @@ export function useNavMenuItems(role: AppRole): NavMenuItem[][] {
     });
   }
   if (showPortalLink) {
-    switchers.push({
+    navigation.push({
       key: "portal",
       label: "Portal",
       href: PORTAL_ROUTES.dashboard,
       icon: LayoutDashboardIcon,
     });
   }
-
-  const account: NavMenuItem[] = [
-    {
-      key: "account",
-      label: "Account",
-      href: accountUrl,
-      icon: UserIcon,
-    },
-  ];
+  navigation.push({
+    key: "account",
+    label: "Account",
+    href: accountUrl,
+    icon: UserIcon,
+  });
 
   const session: NavMenuItem[] = [
     {
@@ -67,5 +72,5 @@ export function useNavMenuItems(role: AppRole): NavMenuItem[][] {
     },
   ];
 
-  return [switchers, account, session].filter((section) => section.length > 0);
+  return [navigation, session];
 }
