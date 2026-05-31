@@ -48,6 +48,7 @@ the template when you fork.
 - `AuditLogFilters`, `AuditLogDetailSheet`, `GeneralTab`, `NotificationsTab`, `LegalTab` components (god-component splits).
 
 ### Changed
+- **Breadcrumb omits the area root** (ADR-0116): the header breadcrumb shows location within the area, not the area itself. `/admin/account` -> `Account` (was `Admin > Account`); deep paths keep the trail (`Users > 123 > Sessions`). Removes the area-dashboard self-link on `/admin/dashboard`.
 - **Data fetching** (ADR-0113): every entity uses a server-safe `queryOptions` factory in `packages/hooks/src/queries/<entity>.ts` shared by RSC prefetch + browser hook. Admin list pages server-render first paint via `HydrationBoundary`. No skeleton flash.
 - AI chat route logs per-request token usage to `integration_logs` (fork inherits per-user AI spend visibility without extra plumbing).
 - `robots.ts` disallows `/admin/`, `/portal/`, `/api/` (closes bot traffic to auth-gated routes).
