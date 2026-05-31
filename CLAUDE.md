@@ -129,7 +129,7 @@ Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. 
 - **RLS INSERT/UPDATE parity:** business logic on INSERT policy MUST also be on UPDATE. Missing = privilege escalation.
 - **Least privilege:** RLS restrictive by default; expand only with explicit justification.
 - **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `lib/supabase/proxy.ts`. Everything else needs auth.
-- **Never trust frontend:** business logic in Edge Functions or RPC, never client-side. [Known footgun pattern: docs in `MEMORY.md > footgun-pedagogy`]
+- **Never trust frontend:** business logic in Edge Functions or RPC, never client-side.
 - **Never commit secrets:** `.env` gitignored; never hardcode keys.
 - **Redirect validation:** use `validateRedirectUrl()` from `lib/auth/redirect.ts`. Canonical param: `return-url`. Standard: `global/redirect-security`. ADRs 0041, 0043.
 

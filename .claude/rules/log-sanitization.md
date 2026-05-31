@@ -79,4 +79,4 @@ Pareto equivalent: `apps/web/lib/logging/sanitizer.ts` (to be created per standa
 
 - Logging enforcement rule: `~/.claude/rules/logging-enforcement.md`
 - Logging strategy: `lib/logging/` (always-on baseline)
-- Memory: `memory/log-sanitization-strategy.md`
+- Memory: capture via `/capture-knowledge` if a session-specific strategy is needed
