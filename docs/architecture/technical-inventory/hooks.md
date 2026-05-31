@@ -110,6 +110,16 @@ Canonical pattern (ADR-0113, standard `global/data-fetching-strategy`): each ent
 
 ### Realtime Primitives (Universal)
 
+> MANDATORY COMPANION: every `private: true` broadcast topic needs a matching SELECT policy on
+> `realtime.messages`, or the client subscribes but receives ZERO events (silent failure; the
+> 30s dev guard below flags it). Those policies live OUTSIDE the `public` schema, so
+> `supabase db dump` / squash DROPS them (this regressed on the 2026-05-19 AND 2026-05-24
+> squashes). They are restored by `*_post_squash_security_hardening.sql` (Section B) and asserted
+> by `scripts/verify-post-squash-hardening.sql`. Topics: `admin-users-updates`,
+> `admin-audit-logs-updates`, `legal-pages-updates` (admin only), `app-settings-updates` (ALL
+> authenticated, drives branding), `user:{uid}:profile` (owner only). See ADR-0096 +
+> `agent-os/standards/supabase/realtime-broadcast-hardening.md`.
+
 | Hook                                            | Type     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                      | File                                             |
 | ----------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `useRealtimeChannel(channelName, opts)`         | realtime | Universal broadcast-invalidation hook. Replaces the four near-clone per-feature realtime hooks that existed before ADR-0078. Subscribes to a named Supabase Realtime broadcast channel, calls `queryClient.invalidateQueries(opts.queryKey)` on matching events, and handles lifecycle: `TOKEN_REFRESHED` triggers a re-subscribe, `SIGNED_OUT` tears down the channel. `private: true` is set on the channel for ACL enforcement. Dev-only guard: logs a 30s warning if the hook is subscribed but receives no events (surfaces misconfigured channels during development without impacting production). | `packages/hooks/src/use-realtime-channel.ts` |

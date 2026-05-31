@@ -672,6 +672,11 @@ files:
     priority: high
     status: active
     tech: [nextjs, supabase, react-query]
+  - path: architecture/patterns/branding-dependency-map.md
+    context: "Load when changing the app name/logo, building admin-managed branding, or forking. Maps the two branding layers: runtime (app_settings.app_name, live via app-settings-updates realtime broadcast to all authenticated sessions) vs build-time (pareto-logo.tsx SVG, favicon, OG, FALLBACK_APP_NAME). Includes rebrand checklist + the planned admin-managed logo direction."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
   # ── Design System ──────────────────────────────────────────────────────────
   - path: design-system/README.md
     context: "Load when working on UI, components, theming, or design system decisions. Entry point for all design system docs."
