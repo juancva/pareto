@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 
 ## [Unreleased]
 
+### Fixed: Admin legal page save crashed for every admin (2026-05-31)
+
+The "Save" button in Admin > Settings > Legal failed with "Failed to save Terms of Service. Please try again." on every attempt. Root cause: the `upsertLegalPageAction` server action detached the supabase-js `rpc` method (`const rpc = service.rpc; rpc(...)`), losing `this`; supabase-js runs `this.rest.rpc(...)`, so the unbound call threw "Cannot read properties of undefined (reading 'rest')". Fix calls `service.rpc(...)` directly (bound), removes an obsolete `as unknown as` cast (the function is in the generated types), and passes `undefined` instead of `null` for the optional `p_expected_updated_at`. Added a regression test asserting the method stays bound to the client.
+
+### Security: Restore post-squash REVOKE on upsert_legal_page (2026-05-31)
+
+The 2026-05-24 `pg_dump` squash silently re-GRANTed `upsert_legal_page` to `anon` + `authenticated`, losing its Wave 3F REVOKE. Because HTML sanitization lives only in the server action (not the RPC), a logged-in admin could call the RPC directly from devtools with raw HTML, bypassing the XSS gate (stored XSS). Added `upsert_legal_page` to the `20260531011802_post_squash_security_hardening` migration (REVOKE EXECUTE from anon + authenticated; service_role retained) and to the `verify-post-squash-hardening.sql` probe. Caller analysis confirmed zero client/edge callers; client-callable admin functions (`touch_user_activity`, `deactivate_user`, etc.) remain executable by authenticated. Documented invariant: never put sensitive data in an `app_settings` key name (key names travel in the `app-settings-updates` broadcast to all authenticated subscribers).
+
 ### Added: Canonical module patterns reference library (2026-05-30)
 
 - New `docs/architecture/patterns/canonical-module-patterns.md`: names the best exemplar module per major category so AI and developers have a concrete starting point rather than deriving patterns from scratch.
