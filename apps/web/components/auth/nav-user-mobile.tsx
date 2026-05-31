@@ -43,7 +43,7 @@ function NavLink({
 }
 
 export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
-  const { showAdminLink, showPortalLink } = useNavState(role);
+  const { showAdminLink, showPortalLink, profileUrl } = useNavState(role);
 
   return (
     <div className={className}>
@@ -70,7 +70,7 @@ export function NavUserMobile({ user, role, className }: NavUserMobileProps) {
               {/* Separator when app-area switcher links are present */}
               {(showAdminLink || showPortalLink) && <div className="bg-border mx-2 my-1 h-px" />}
 
-              <NavLink href={PORTAL_ROUTES.profile} icon={UserIcon}>
+              <NavLink href={profileUrl} icon={UserIcon}>
                 Profile
               </NavLink>
 

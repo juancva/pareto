@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { isUnderAdmin, isUnderPortal } from "@/lib/routes";
+import { ADMIN_ROUTES, PORTAL_ROUTES, isUnderAdmin, isUnderPortal } from "@/lib/routes";
 import type { AppRole } from "@pareto/types";
 
 export interface NavState {
@@ -22,10 +22,20 @@ export interface NavState {
    * Admin-switcher is the correct model: standard users have nothing to switch to.
    */
   showPortalLink: boolean;
+  /**
+   * Area-relative URL for the user's own profile. Resolves to the admin twin when
+   * the user is in the admin shell, the portal twin otherwise, so clicking Profile
+   * never bounces an admin out of the admin area. Same page either way.
+   */
+  profileUrl: string;
+  /** Area-relative URL for the dashboard home (admin vs portal twin). */
+  dashboardUrl: string;
 }
 
 /**
- * Single reader for navigation state across sidebar and header dropdowns.
+ * Single reader for navigation state across sidebar and header dropdowns. Owns both
+ * the switcher visibility AND the area-relative URL resolution (admin vs portal twin),
+ * so every nav surface resolves "stay in my current area" in exactly one place.
  * Prevents the "one reader per component" scatter that existed across nav-user.tsx,
  * nav-user-menu.tsx, and nav-user-mobile.tsx.
  *
@@ -40,5 +50,7 @@ export function useNavState(role: AppRole): NavState {
     isOnPortal,
     showAdminLink: role === "admin" && !isOnAdmin,
     showPortalLink: role === "admin" && !isOnPortal,
+    profileUrl: isOnAdmin ? ADMIN_ROUTES.profile : PORTAL_ROUTES.profile,
+    dashboardUrl: isOnAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard,
   };
 }

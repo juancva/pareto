@@ -33,7 +33,7 @@ export interface NavUserMenuProps {
 }
 
 export function NavUserMenu({ user, role, className, compact = false }: NavUserMenuProps) {
-  const { showAdminLink, showPortalLink } = useNavState(role);
+  const { showAdminLink, showPortalLink, profileUrl } = useNavState(role);
   const displayName = getDisplayName(user);
 
   return (
@@ -97,7 +97,7 @@ export function NavUserMenu({ user, role, className, compact = false }: NavUserM
           ) : null}
           {showAdminLink || showPortalLink ? <DropdownMenuSeparator /> : null}
           <DropdownMenuItem asChild>
-            <Link href={PORTAL_ROUTES.profile}>
+            <Link href={profileUrl}>
               <UserIcon aria-hidden="true" />
               Profile
             </Link>

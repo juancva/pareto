@@ -22,7 +22,8 @@ import {
 import { NavUser, type NavUserProps } from "@/components/nav-user";
 import type { AppRole } from "@pareto/types/auth";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
-import { ADMIN_ROUTES, PORTAL_ROUTES, isUnderAdmin } from "@/lib/routes";
+import { ADMIN_ROUTES } from "@/lib/routes";
+import { useNavState } from "@/lib/hooks/use-nav-state";
 
 const adminItems = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
@@ -38,9 +39,8 @@ interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
 
 export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps) {
   const pathname = usePathname();
-  const onAdmin = isUnderAdmin(pathname);
-  const showAdminSection = appRole === "admin" && onAdmin;
-  const dashboardUrl = onAdmin ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard;
+  const { isOnAdmin, dashboardUrl, profileUrl } = useNavState(appRole);
+  const showAdminSection = appRole === "admin" && isOnAdmin;
   const { setOpenMobile } = useSidebar();
 
   const closeMobileSidebar = useCallback(() => {
@@ -82,11 +82,11 @@ export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
-                  isActive={pathname.startsWith(PORTAL_ROUTES.profile)}
-                  aria-current={pathname.startsWith(PORTAL_ROUTES.profile) ? "page" : undefined}
+                  isActive={pathname.startsWith(profileUrl)}
+                  aria-current={pathname.startsWith(profileUrl) ? "page" : undefined}
                   tooltip="Profile"
                 >
-                  <Link href={PORTAL_ROUTES.profile} onClick={closeMobileSidebar}>
+                  <Link href={profileUrl} onClick={closeMobileSidebar}>
                     <UserCircleIcon />
                     <span>Profile</span>
                   </Link>

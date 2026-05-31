@@ -50,6 +50,13 @@ describe("buildCrumbs", () => {
     expect(crumbs[1]).toEqual({ label: "Audit logs", href: "/admin/audit-logs" });
   });
 
+  it("builds admin/profile crumbs correctly (area-relative profile)", () => {
+    const crumbs = buildCrumbs("/admin/profile");
+    expect(crumbs).toHaveLength(2);
+    expect(crumbs[0]).toEqual({ label: "Admin", href: ADMIN_ROUTES.dashboard });
+    expect(crumbs[1]).toEqual({ label: "Profile", href: "/admin/profile" });
+  });
+
   it("falls back to raw segment string for unknown segments", () => {
     const crumbs = buildCrumbs("/portal/some-unknown-page");
     expect(crumbs[1]).toEqual({

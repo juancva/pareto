@@ -46,6 +46,8 @@ export const ADMIN_ROUTES = {
   /** Legacy segment; use only as a redirect `source`, not for new links. */
   auditLogLegacy: `${ADMIN_BASE}/audit-log`,
   settings: `${ADMIN_BASE}/settings`,
+  /** Area-relative twin of PORTAL_ROUTES.profile; keeps admins in the admin shell. */
+  profile: `${ADMIN_BASE}/profile`,
 } as const;
 
 /** Last URL segment for each admin breadcrumb path. SSoT for `buildCrumbs` label map. */
