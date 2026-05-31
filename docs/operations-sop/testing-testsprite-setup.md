@@ -23,7 +23,7 @@ Target: a forker gets TestSprite operational in under 10 minutes.
 - Your TestSprite API key (from the TestSprite dashboard)
 - Dev server running on port 3000 (`pnpm dev:start`)
 - Supabase local running (started by `pnpm dev:start`; check with `pnpm supabase:status`)
-- Seed test account: `admin@test.com` / `Password123!` (created automatically by `pnpm supabase:reset`)
+- Seed test account: `admin@example.com` / `Password123!` (created automatically by `pnpm supabase:reset`)
 
 ## API key setup
 
@@ -74,7 +74,7 @@ POST /api/commit?project_path=<encoded-path>
 
 with a multipart body `{ mode, scope, login_user, login_password }`.
 
-If you are running TestSprite outside the skill (e.g., from the CLI directly), you must send that POST manually. Use the test credentials: `admin@test.com` / `Password123!`.
+If you are running TestSprite outside the skill (e.g., from the CLI directly), you must send that POST manually. Use the test credentials: `admin@example.com` / `Password123!`.
 
 ## Email-link testing
 

@@ -50,6 +50,11 @@ the template when you fork.
 - `AuditLogFilters`, `AuditLogDetailSheet`, `GeneralTab`, `NotificationsTab`, `LegalTab` components (god-component splits).
 
 ### Changed
+- Test seed users migrated from `@test.com` to `@example.com` (RFC 2606-reserved, IANA-controlled). `test.com` is a real registered domain that causes hard bounces and damages sender reputation. Standard: `agent-os/standards/global/test-user-conventions.md`.
+- Added typed seed user fixture at `apps/web/tests/fixtures/test-users.ts` with `relatedTables` per persona (AI-readable registry).
+- Added `MEMORY.md § Test Accounts` section: canonical lookup source for `/generate-qa-tests`, `/visual-qa`, and other QA skills.
+- Added `.claude/test-identity.local.yml.example` stub for per-project personal inbox config.
+- Added user-level rule `~/.claude/rules/test-identity-resolution.md` for proactive AI credential resolution.
 - **Account tabs are now URL-navigable** (ADR-0117): `/admin/account/profile`, `/admin/account/security`, `/admin/account/appearance`. Bare `/admin/account` redirects to Profile. Breadcrumb shows `Account > Profile`. Avatar "Account" link lands directly on Profile. Back/forward and sharing work.
 - **User menu has one content source** (`useNavMenuItems`): Admin Portal / Portal / Account / Log out items defined once; sidebar, header desktop, and mobile surface consume the same data. No more divergence between surfaces.
 - **Breadcrumb omits the area root** (ADR-0116): the header breadcrumb shows location within the area, not the area itself. `/admin/account` -> `Account` (was `Admin > Account`); deep paths keep the trail (`Users > 123 > Sessions`). Removes the area-dashboard self-link on `/admin/dashboard`.

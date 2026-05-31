@@ -358,7 +358,7 @@ One command to start, many scripts to manage.
 - **Tiered test scripts:** `test:critical` (P0 auth — deploy gate), `test:pr` (all unit — pre-PR), `test:ci` (auth + rpcs + logging — CI gate), `test:all` (full suite). Names and gates are documented in `CLAUDE.md` and root `package.json`.
 - **`prepare` hook:** runs `husky` on `pnpm install` — pre-commit hooks activate for all developers without manual setup. The pre-commit hook executable bit is set via `git update-index --chmod=+x` so Linux/CI runners honour the hook out of the box (disk-level `chmod` is not enough; git index must track the bit separately).
 - **IDE config baked in:** `.vscode/settings.json` + `.vscode/extensions.json` configure the Deno LSP scope for `supabase/functions/**` so Edge Function files get correct TypeScript diagnostics without affecting the rest of the monorepo. Files are force-added to git despite user-global gitignore patterns so forks receive the config immediately.
-- **Test user seeding:** `admin@test.com` (admin/owner) and `member@test.com` (standard/member) auto-seeded on `supabase:reset`. Idempotent, data-preserving
+- **Test user seeding:** `admin@example.com` (admin/owner) and `member@example.com` (standard/member) auto-seeded on `supabase:reset`. Idempotent, data-preserving
 - **Data-preserving restarts:** `pnpm dev:start` preserves existing local data (no implicit reset)
 - **`.env.example` sync hook:** auto-syncs new env vars with `.env.local` via Claude Code hook
 - **`proxy.ts` session pattern:** Next.js 16 pattern (replaces `middleware.ts`), refreshes session via `getClaims()` (JWT-only, no network call)
