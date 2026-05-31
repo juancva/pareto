@@ -12,6 +12,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   access_denied: "Access was denied. Please try signing in again.",
   otp_expired: "Your confirmation link has expired. Please request a new one.",
   "otp-failed": "Your confirmation link is invalid or has expired. Please request a new one.",
+  "oauth-failed": "Authentication failed. Please try signing in again.",
   "invalid-params":
     "The link you followed is missing required parameters. Please request a new one.",
   server_error: "A server error occurred. Please try again.",
