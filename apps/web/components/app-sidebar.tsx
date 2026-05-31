@@ -3,7 +3,7 @@
 import { useCallback, type ComponentProps } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import { HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon, UserCircleIcon } from "lucide-react";
 import { ParetoLogo } from "@/components/pareto-logo";
 
 import {
@@ -76,6 +76,19 @@ export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps
                   <Link href={dashboardUrl} onClick={closeMobileSidebar}>
                     <HomeIcon />
                     <span>Dashboard</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname.startsWith(PORTAL_ROUTES.profile)}
+                  aria-current={pathname.startsWith(PORTAL_ROUTES.profile) ? "page" : undefined}
+                  tooltip="Profile"
+                >
+                  <Link href={PORTAL_ROUTES.profile} onClick={closeMobileSidebar}>
+                    <UserCircleIcon />
+                    <span>Profile</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
