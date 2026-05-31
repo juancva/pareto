@@ -186,3 +186,48 @@ describe("upsertLegalPageAction — audit trail", () => {
     expect(mockLogAudit).not.toHaveBeenCalled();
   });
 });
+
+describe("upsertLegalPageAction — RPC method binding (regression)", () => {
+  // Regression for "Cannot read properties of undefined (reading 'rest')":
+  // a prior version detached the method (`const rpc = service.rpc; rpc(...)`),
+  // which loses `this`. supabase-js's rpc() does `return this.rest.rpc(...)`,
+  // so an unbound call crashes. The action MUST invoke it as a method
+  // (`service.rpc(...)`) so `this` stays bound to the client.
+  it("invokes service.rpc as a method so `this` stays bound to the client", async () => {
+    let boundToClient = false;
+    mockRpc.mockImplementation(async function (
+      this: unknown,
+      _fn: string,
+      args: Record<string, unknown>,
+    ) {
+      // The bug detaches the method, leaving `this === undefined`. A bound
+      // method call keeps `this` pointing at the client object (has `rpc`).
+      boundToClient = this != null && typeof this === "object" && "rpc" in this;
+      return {
+        data: {
+          slug: args.p_slug,
+          title: args.p_title,
+          content_html: args.p_content_html,
+          is_published: args.p_is_published,
+          published_at: null,
+          updated_at: "2026-05-02T03:00:00Z",
+          updated_by: "u1",
+          updated_by_name: "Admin",
+        },
+        error: null,
+      };
+    });
+
+    const result = await upsertLegalPageAction({
+      slug: "terms",
+      title: "Terms",
+      contentHtml: "<p>ok</p>",
+      isPublished: true,
+      expectedUpdatedAt: null,
+    });
+
+    expect(result.error).toBeNull();
+    // The bug would surface as `this === undefined` (detached method).
+    expect(boundToClient).toBe(true);
+  });
+});
