@@ -5,18 +5,19 @@ import { type EmailOtpType } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 
+const VALID_OTP_TYPES: EmailOtpType[] = [
+  "signup",
+  "recovery",
+  "invite",
+  "magiclink",
+  "email_change",
+  "email",
+];
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const token_hash = searchParams.get("token_hash");
   const rawType = searchParams.get("type");
-  const VALID_OTP_TYPES: EmailOtpType[] = [
-    "signup",
-    "recovery",
-    "invite",
-    "magiclink",
-    "email_change",
-    "email",
-  ];
   const type = VALID_OTP_TYPES.includes(rawType as EmailOtpType) ? (rawType as EmailOtpType) : null;
   // S1-S09: branch default destination by type; recovery must land on /update-password
   // so the user can set their new password immediately after token verification.
