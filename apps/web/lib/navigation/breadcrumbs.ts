@@ -16,6 +16,11 @@ const SEGMENT_LABELS: Record<string, string> = {
   [ADMIN_BREADCRUMB_SEGMENTS.users]: "Users",
   [ADMIN_BREADCRUMB_SEGMENTS.auditLogs]: "Audit logs",
   [ADMIN_BREADCRUMB_SEGMENTS.settings]: "Settings",
+  // Account tab segments — matches ACCOUNT_TABS in @/lib/routes.
+  // Hardcoded for simplicity; the three tabs are intentionally stable.
+  profile: "Profile",
+  security: "Security",
+  appearance: "Appearance",
 };
 
 /**
