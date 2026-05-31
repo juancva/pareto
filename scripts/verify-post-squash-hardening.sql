@@ -11,7 +11,8 @@
 -- add a new internal SECURITY DEFINER function or a new broadcast topic, extend
 -- the relevant array below.
 --
--- Run manually:
+-- Run manually (the local DB container is supabase_db_<project_id>; in this
+-- template project_id is "pareto", forks change it in supabase/config.toml):
 --   docker exec -i supabase_db_pareto psql -U postgres -d postgres \
 --     < scripts/verify-post-squash-hardening.sql
 

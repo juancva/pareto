@@ -63,7 +63,10 @@ echo "==> Step 2b: Verify post-squash security hardening (ADR-0096)"
 # pg_dump drops function REVOKEs, realtime.messages policies, and storage role
 # scoping on every squash. This probe fails the squash if any of the three
 # regressed, forcing the hardening migration to be re-applied before commit.
-docker exec -i supabase_db_pareto psql -U postgres -d postgres \
+# Derive the container name from project_id so this works in forks (the local DB
+# container is supabase_db_<project_id>); reuses the dev-start.sh:282 pattern.
+PROJECT_ID=$(grep -E '^project_id' supabase/config.toml | sed -E 's/project_id = "(.*)"/\1/')
+docker exec -i "supabase_db_${PROJECT_ID}" psql -U postgres -d postgres \
   < scripts/verify-post-squash-hardening.sql
 
 echo "==> Step 3: Commit squashed baseline on dev"
