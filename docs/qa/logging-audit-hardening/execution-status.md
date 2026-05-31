@@ -22,13 +22,20 @@
   - verify-post-squash-hardening Class A-F all PASS (Class F = 7 log tables write-locked).
 - HTML explainer of the whole logging system: `docs/features/logging-system-explainer.html` (committed in this branch).
 
+## DONE (committed + verified)
+
+- **Phase 2** — `ac9e2ba1` migration `supabase/migrations/20260531232036_log_retention_purge.sql` + verify-script:
+  - 2.1: `enforce_append_only` extended with txn-local GUC bypass (`app.purge_context='true'`) + `SET search_path = pg_catalog`.
+  - 2.2: 5 `purge_*` SECURITY DEFINER service_role-only fns + `pg_cron` daily jobs (90d: system/integration; 180d: analytics/email/email_events). `assert_internal_role(p_allow_direct=>true)` gate in each.
+  - 2.3: All 7 append-only tables STILL raise 42501 on normal DELETE (fresh txn, GUC not set). Purge smoke PASS.
+  - Grant regression guard added to `verify-post-squash-hardening.sql` (D1 list now 26 fns).
+  - Security review: APPROVE (0 P0/P1; 2 P3 non-blocking — P3-1: consider REVOKE FROM PUBLIC on 7 tables for fork-safety; P3-2: add test for audit_logs/user_consents still blocked even when GUC='true').
+
 ## REMAINING (not started)
 
-- **Phase 2** (HIGHEST RISK, do in its own SECOND migration `<ts>_log_retention_purge.sql`):
-  - 2.1 Extend `enforce_append_only` (SHARED trigger on 7 tables) to skip RAISE when txn-local GUC `app.purge_context='true'`. ALSO add `SET search_path = pg_catalog` to it (the Phase-5 nice-to-have, folded here). After change, smoke MUST verify all 7 tables still block normal UPDATE/DELETE.
-  - 2.2 SECURITY DEFINER service_role-only purge fns per table + `cron.schedule(...)` per ADR-0119 windows. Skip audit_logs + user_consents (KEEP). pg_cron installed but unused (baseline:16).
-  - 2.3 Automated test: normal DELETE/UPDATE on each of 7 tables still RAISES 42501 after the GUC bypass.
-  - Gate: heavy. Run `/security-review` on the enforce_append_only change. pg_cron scheduler may not run in local Supabase; smoke the purge FUNCTION directly.
+- **Phase 3** (logging code; independent of DB):
+  3.0 grep apps/mobile/src for C2/S3 equivalent; 3.1 C2 (critical) move sanitization inside callRpc try; 3.2 S3 key-name redaction in scrub.ts; 3.3 S4 changeUserEmailAction full-fidelity email; 3.4 S7 consistent void log*(); 3.5 S8/Tier2 logWarn/logDebug + double import.
+  [Phase 2 done — see DONE section above]
 - **Phase 3** (logging code; independent of DB):
   - 3.0 FIRST: grep `apps/mobile/src` for an equivalent server-side logging/sanitizer sharing the C2/S3 bug (audit only covered web). `packages/types/src/logging.ts` shares payload TYPES; `packages/utils/src/sanitize.ts` is UNRELATED (search/filename, not PII).
   - 3.1 C2 (critical): move sanitization INSIDE `callRpc`'s try in `apps/web/lib/logging/index.ts`. ONE approach: callRpc takes raw payload + sanitizer fn. MUST also cover `logSystem` (logError/Warn/Info/Debug path) — scrubMessage/sanitizeContext run outside the try there too. Add unit test: throwing-getter payload does NOT reject.
