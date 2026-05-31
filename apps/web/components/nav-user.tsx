@@ -42,7 +42,7 @@ export interface NavUserProps {
 
 export function NavUser({ user, appRole }: NavUserProps) {
   const { isMobile, setOpenMobile } = useSidebar();
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
 
   const showAdminLink = appRole === "admin" && !isUnderAdmin(pathname);
   const showPortalLink = appRole === "admin" && !isUnderPortal(pathname);
