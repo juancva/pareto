@@ -104,8 +104,13 @@ export function logAudit(payload: AuditEventPayload): Promise<void> {
     p_action: payload.action,
     p_entity_type: payload.entityType ?? null,
     p_entity_id: payload.entityId ?? null,
-    p_before_data: sanitize(payload.beforeData) ?? null,
-    p_after_data: sanitize(payload.afterData) ?? null,
+    // exemptEmail: when unsafeAuditFullEmail=true, email keys bypass masking so
+    // the full old/new address is forensically reconstructible from audit_logs.
+    // All other secrets (tokens, passwords, etc.) are still redacted.
+    p_before_data:
+      sanitize(payload.beforeData, { exemptEmail: payload.unsafeAuditFullEmail }) ?? null,
+    p_after_data:
+      sanitize(payload.afterData, { exemptEmail: payload.unsafeAuditFullEmail }) ?? null,
     p_ip_address: payload.ipAddress ?? null,
   }));
 }

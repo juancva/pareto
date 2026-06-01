@@ -257,6 +257,55 @@ describe("logIntegration", () => {
   });
 });
 
+describe("logAudit — email fidelity (S4)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("masks email by default (jua***@example.com)", async () => {
+    await logAudit({
+      userId: "admin-1",
+      action: "user.email_changed",
+      beforeData: { email: "juancamilo@example.com" },
+      afterData: { email: "new@example.com" },
+    });
+
+    const call = mockRpc.mock.calls[0][1];
+    expect(call.p_before_data.email).toMatch(/^\w{1,3}\*{3}@/);
+    expect(call.p_after_data.email).toMatch(/^\w{1,3}\*{3}@/);
+  });
+
+  it("preserves full email when unsafeAuditFullEmail=true", async () => {
+    await logAudit({
+      userId: "admin-1",
+      action: "user.email_changed",
+      beforeData: { email: "juancamilo@example.com" },
+      afterData: { email: "new@example.com" },
+      unsafeAuditFullEmail: true,
+    });
+
+    const call = mockRpc.mock.calls[0][1];
+    expect(call.p_before_data.email).toBe("juancamilo@example.com");
+    expect(call.p_after_data.email).toBe("new@example.com");
+  });
+
+  it("still redacts token alongside email when unsafeAuditFullEmail=true", async () => {
+    await logAudit({
+      userId: "admin-1",
+      action: "user.email_changed",
+      beforeData: { email: "juancamilo@example.com", access_token: "secret-value" },
+      afterData: { email: "new@example.com" },
+      unsafeAuditFullEmail: true,
+    });
+
+    const call = mockRpc.mock.calls[0][1];
+    // Email preserved (forensic intent)
+    expect(call.p_before_data.email).toBe("juancamilo@example.com");
+    // Token still redacted (SENSITIVE_KEYS branch unaffected by exemptEmail)
+    expect(call.p_before_data.access_token).toBe("[REDACTED]");
+  });
+});
+
 describe("swallow boundary — throwing-getter payload (C2 regression guard)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
