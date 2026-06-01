@@ -109,11 +109,12 @@ export function EmailLayout({
   children,
 }: EmailLayoutProps) {
   return (
-    <Html lang="en" style={{ colorScheme: "light" }}>
+    <Html lang="en">
       <Head>
-        {/* Force light rendering in Apple Mail / iOS Mail; prevents unwanted inversion */}
-        <meta name="color-scheme" content="light" />
-        <meta name="supported-color-scheme" content="light" />
+        {/* Dark-mode posture per frontend/transactional-email-templates: declare light+dark
+            so clients render predictably; tokens stay legible under auto-inversion. */}
+        <meta name="color-scheme" content="light dark" />
+        <meta name="supported-color-schemes" content="light dark" />
       </Head>
 
       {previewText ? (
