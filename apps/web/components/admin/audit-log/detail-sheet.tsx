@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import { Separator } from "@/components/ui/separator";
 import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +53,12 @@ export function AuditLogDetailSheet({
   entry,
   onCloseAutoFocus,
 }: AuditLogDetailSheetProps) {
+  // Unique per-instance ids so aria-labelledby stays valid if the sheet is ever
+  // rendered more than once (e.g. comparison view, StrictMode double-render).
+  const labelId = useId();
+  const beforeLabelId = `${labelId}-before`;
+  const afterLabelId = `${labelId}-after`;
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -137,13 +145,12 @@ export function AuditLogDetailSheet({
 
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 <div>
-                  <p id="audit-before-label" className="text-muted-foreground mb-1 text-xs">
+                  <p id={beforeLabelId} className="text-muted-foreground mb-1 text-xs">
                     Before
                   </p>
                   {entry.beforeData ? (
                     <pre
-                      role="region"
-                      aria-labelledby="audit-before-label"
+                      aria-labelledby={beforeLabelId}
                       tabIndex={0}
                       className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs"
                     >
@@ -155,13 +162,12 @@ export function AuditLogDetailSheet({
                 </div>
 
                 <div>
-                  <p id="audit-after-label" className="text-muted-foreground mb-1 text-xs">
+                  <p id={afterLabelId} className="text-muted-foreground mb-1 text-xs">
                     After
                   </p>
                   {entry.afterData ? (
                     <pre
-                      role="region"
-                      aria-labelledby="audit-after-label"
+                      aria-labelledby={afterLabelId}
                       tabIndex={0}
                       className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs"
                     >

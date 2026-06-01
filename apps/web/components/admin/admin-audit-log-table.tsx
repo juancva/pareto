@@ -115,8 +115,11 @@ export function AdminAuditLogTable() {
   }, []);
 
   // Return focus to the triggering row when the detail sheet closes (a11y).
+  // Guard isConnected: if the row unmounted (filter/page changed while the sheet
+  // was open) the ref is a detached node; let Radix fall back to its default
+  // instead of focusing a node no longer in the DOM.
   const handleSheetCloseAutoFocus = useCallback((event: Event) => {
-    if (triggerRowRef.current) {
+    if (triggerRowRef.current?.isConnected) {
       event.preventDefault();
       triggerRowRef.current.focus();
     }
