@@ -66,7 +66,7 @@ frontend:
   interactive-states:
     description: "Hover, focus, active, disabled states for all interactive elements"
   modal-sheet-drawer-patterns:
-    description: "7-row component matrix (Dialog, AlertDialog, Sheet, Drawer, bottom Drawer, right Drawer, ResponsiveDialog), backdrop (bg-black/50), fade timing (duration-100), optical center (top-[45%]), internal spacing, sidebar layout rules, portal cleanup, ResponsiveDialog composite (Dialog on desktop, bottom Drawer on mobile)"
+    description: "7-row overlay matrix (Dialog, AlertDialog, Sheet, Drawer, ResponsiveDialog). Multi-section form dialogs: Separator + form gap-6, section groups gap-4 (change-password-dialog). Backdrop, fade timing, optical center, internal spacing."
   navigation-patterns:
     description: "Sidebar sub-items for data-driven lists, Tabs for settings sections, secondary sidebar for 10+ categories, dialog for infrequent config. Area-relative routes (admin/portal twins) via a single nav-state resolver. Decision matrix, mobile UX, URL routing"
   pagination:
@@ -102,7 +102,7 @@ frontend:
   content-area-layout:
     description: "Spacing and composition rules for every content container: tabs, forms, cards, overlays (dialog/sheet/drawer), feedback (alert/toast/banner/empty), menus, and skeletons. Density zones, Card ownership, gap over space-y."
   spacing-scale:
-    description: "8px-grid spacing scale, page layout tokens, PageShell component, toolbar layout pattern, anti-patterns for double-padding, arbitrary values, py-4 on pagination nav (use pt-4), and inline pagination nav (use CursorPagination or DataTablePagination)"
+    description: "8px-grid spacing scale, page layout tokens, PageShell, toolbar layout. Overlay/Modal: dialog single-section gap-4, multi-section Separator gap-6 + group gap-4. Anti-patterns: double-padding, arbitrary values, py-4 on pagination nav (use pt-4), inline pagination nav (use CursorPagination/DataTablePagination)."
   marketing-layout-rhythm:
     description: "Navbar/Footer py-* ratio in marketing layouts must stay between 1:1 and 1:3. Shadcnblocks footers ship with py-20 assuming py-20 navbar; with compact py-4 navbars this creates 1:5 dead-space asymmetry. Account for inner divider row py-8 before sizing root."
   nextjs-image-priority:

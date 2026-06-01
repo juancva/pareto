@@ -49,7 +49,8 @@ Settings-style page `<Tabs>` whose content has forms/sections/cards but no `clas
 
 ### 9. Form and content area spacing (should-fix)
 
-Flag: `<form>` with `gap-4` in full-page context (use `gap-6`; `gap-4` is dialog/sheet only); reusable component in `components/` self-wrapping in `<Card>` (parent decides); `space-y-*` on `<TabsContent>` (use `flex flex-col gap-*`); skeleton with different spacing classes than the component it mimics.
+Flag: `<form>` with `gap-4` in full-page context (use `gap-6`; `gap-4` is dialog/sheet compact density for **single-section** forms only); `<form>` inside `Dialog|Sheet` with `<Separator />` between sections but parent still `gap-4` (use `gap-6` between sections, `gap-4` within each section group — see `change-password-dialog.tsx`); reusable component in `components/` self-wrapping in `<Card>` (parent decides); `space-y-*` on `<TabsContent>` (use `flex flex-col gap-*`); skeleton with different spacing classes than the component it mimics.
+Standard: `frontend/spacing-scale` (Overlay/Modal Spacing), `frontend/modal-sheet-drawer-patterns` (Multi-section Form Dialog).
 
 ### 10. Table cell and row spacing (should-fix)
 
@@ -165,6 +166,8 @@ Standard: `frontend/form-patterns` (Required field indicators).
 ## Standards referenced
 
 All under `agent-os/standards/frontend/`: `tailwind-design-tokens`, `platform-first-ui`, `typography-spacing-system`, `spacing-scale`, `content-area-layout`, `modal-sheet-drawer-patterns`, `ai-design-system-gotchas`, `accessibility-baseline`, `async-ui-states`, `table-filter-patterns`, `modular-layout`, `toast-notification-system`, `inline-clear-pattern`, `marketing-layout-rhythm`, `data-table-interactivity`, `useEffect-discipline`, `component-patterns`, `form-patterns`.
+
+Gateway (when to read vs edit-time): `.claude/rules/ui-ux-standards-gateway.md`.
 
 ## Related rules
 
