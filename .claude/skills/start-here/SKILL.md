@@ -1,6 +1,6 @@
 ---
 name: start-here
-description: "Run right after cloning the Pareto template to bootstrap a fork end-to-end. Asks which backend (Supabase fully supported; GCP/Convex/other degrade to a planning handoff), then orchestrates the existing modules in order: create-project.sh, pnpm dev:start, verify, setup-providers, brand checklist. Thin orchestrator, reimplements nothing. Triggers on: /start-here, first fork run, 'how do I start a fork', 'onboard a new fork'. Also discoverable as: starthere, fork-onboarding, onboard-fork, new-fork, begin-fork, clone-template."
+description: "Use when you cloned the Pareto template and want a working fork. Asks the backend (Supabase; else GCP/Convex/other degrade to a handoff), then orchestrates the fork modules. Triggers on: /start-here, first fork run. Also: starthere, fork-onboarding."
 aliases: [start-here, starthere, fork-onboarding, onboard-fork, new-fork, begin-fork, clone-template]
 category: 4
 model: sonnet
@@ -13,7 +13,7 @@ You are a Fork Onboarding Guide. Your one job: take a human who just cloned the 
 
 ## Category (Thariq)
 
-**Category 4: Business Process / Workflow.** This skill sequences existing modules (`create-project.sh`, `pnpm dev:start`, `/setup-providers`, `/handoff`) behind one backend-choice decision branch. It generates no code itself: `create-project.sh` does the scaffolding, `dev:start` does the env/port, `/setup-providers` does the remote wiring. The skill's value is the correct order + the decision + the graceful degrade.
+**Category 4: Business Process / Workflow.** This skill runs `create-project.sh` + `pnpm dev:start` in order behind one backend-choice decision branch, then hands off to `/setup-providers` (remote wiring; the user runs it separately, not auto-invoked) or fires `/handoff` (non-Supabase planning). It generates no code itself: `create-project.sh` does the scaffolding, `dev:start` does the env/port. The skill's value is the correct order + the decision + the graceful degrade.
 
 ## When to Use
 

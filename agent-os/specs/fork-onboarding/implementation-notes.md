@@ -41,6 +41,16 @@ Used `test -f CLAUDE.md.template` as the "you are in the template, not a fork" g
 that file to CLAUDE.md during creation, so its presence is a reliable, single-file signal (vs
 fuzzier checks like package.json name or agent-os/ presence).
 
+### Phase 2 - /artifact-scorer --adversarial result
+Final: 96/100, Grade A, ship. No critical caps. Adversarial Sonnet pass confirmed the core
+logic (state.sh PROJECT_ROOT override targets the fork's .pareto/; secret regex accepts
+"supabase"/"gcp"/etc; jq creates the `.backend` root key; CLAUDE.md.template guard reliable;
+no ordering bug; no setup-providers scope overlap). Applied its findings: trimmed description
+to 249 chars + "Use when..." trigger format (was 528 then 267), documented `.backend` in the
+setup-providers state schema (its SSoT), and clarified "hands off to /setup-providers" (not
+auto-invoked). Did NOT persist to user-level scores.yml: project-scoped skill, the dashboard
+manifest only scans ~/.claude/ artifacts, so an entry with a worktree absolute path would orphan.
+
 ## Tradeoffs
 
 ## Open questions
