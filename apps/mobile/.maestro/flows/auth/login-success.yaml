@@ -5,9 +5,9 @@ appId: com.pareto.mobile
 - launchApp
 - assertVisible: "Welcome back"
 - tapOn: "you@example.com"
-- inputText: "test@pareto.dev"
+- inputText: "admin@example.com"
 - tapOn: "Your password"
-- inputText: "password123"
+- inputText: "Password123!"
 - tapOn: "Sign in"
 - assertVisible:
     text: "Account"

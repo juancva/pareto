@@ -428,6 +428,42 @@ Use `field.id` as React key (not `index`, not the field value).
 | `disabled={isSubmitting}`               | Standard default (most forms)                                                                                                                                                              |
 | `disabled={isSubmitting \|\| !isValid}` | Auth forms: prevents submit of obviously invalid form; compatible with `onTouched` (button starts disabled because empty fields fail Zod, enables progressively as fields are completed)   |
 
+## Field persistence model
+
+All edits (text, selects, AND file/avatar inputs) inside a form with a Save button MUST be staged in
+local state and persisted only in `onSubmit`. Never persist a sub-field on `onChange` or `onSelect`.
+
+| Control type | Persist when | Example |
+|---|---|---|
+| Text input, select, radio | `onSubmit` | firstName, role |
+| File / avatar input | `onSubmit` — includes bytes-to-Storage upload | avatar photo |
+| Preference toggle (no Save button) | `onChange` — immediate, intentional | theme, notifications |
+
+**File inputs: defer BOTH the bytes upload AND the DB write until `onSubmit`.**
+
+If the storage path is a stable upsert (same path per user, `upsert: true`), uploading bytes on
+`onSelect` overwrites the existing file even when the user cancels. Defer the upload to avoid
+orphaned overwrites on cancel.
+
+Implementation pattern (avatar in a profile form):
+1. `AvatarUploader` validates client-side (size, MIME), generates a local `URL.createObjectURL(file)`
+   for preview, and emits the `File` via `onFileStaged(file)` or signals `onAvatarRemoved()`.
+2. Parent holds `stagedAvatarFile: File | null` and `avatarRemoved: boolean` in local state.
+3. On `onSubmit`: if `stagedAvatarFile`, call `uploadAvatar(file, userId)` to get the path; then
+   include `avatarUrl: path` (or `avatarUrl: null` if removed) in the single profile mutation.
+4. On submit failure (upload error OR mutation error): abort the whole submit; preserve staged state
+   so the user can retry without re-selecting the file.
+5. After `onSuccess`: clear staged state + call `resetDirty()` for text fields.
+
+**Dirty gating:** `Save` SHOULD be disabled when no fields are dirty (text or avatar).
+Derive: `const isDirty = textField.isDirty || stagedAvatarFile !== null || avatarRemoved`.
+
+**Exception (preference toggles):** Controls with no Save button (theme, notification toggles) may
+persist immediately via `onChange`. Document the exception with a comment citing this rule.
+
+Cross-ref: `supabase/storage-and-images.md` (stable-path avatar pattern), `use-server-synced-field`
+(dirty-flag pattern for text fields), ADR-0120 (decision record for this model).
+
 ## Rules
 
 - **Schema in `schemas/`** — shared between client form and server action/RPC

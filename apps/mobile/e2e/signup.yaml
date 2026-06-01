@@ -5,7 +5,7 @@ appId: ${MAESTRO_APP_ID:-com.pareto.mobile}
 - tapOn: "Sign up"
 - assertVisible: "Create account"
 - tapOn: "you@example.com"
-- inputText: maestro-${random}@test.com
+- inputText: maestro-${random}@example.com
 - tapOn: "Create a strong password"
 - inputText: MaestroTest1!
 - tapOn: "Re-enter your password"

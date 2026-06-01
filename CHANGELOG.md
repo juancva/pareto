@@ -21,7 +21,22 @@ the template when you fork.
 - `profiles` table: length CHECK constraints + INSERT/UPDATE policy parity (privilege-escalation prevention).
 - CORS bypass requires explicit `ENV=development` in Edge Functions (no silent fallback to `*`).
 
+### Added
+- Avatar changes (upload/remove) are now staged until Save changes on web and mobile (ADR-0120). No immediate persistence on selection; the parent form uploads atomically inside the Save handler together with name fields.
+- Form field persistence model standard: stage file edits until Save, dirty-gate the Save button, show busy state during upload window. Documented in `agent-os/standards/frontend/form-patterns.md` and ADR-0120 (`docs/decisions/0120-form-field-persistence-model.md`).
+
+### Changed
+- `AvatarUploader` is now a staged widget: new props `onFileStaged(file)` + `onAvatarRemoved()` replace `userId`, `onAvatarChange`, `onUploadStateChange`. The component holds a local object-URL preview and does not upload; the parent uploads via `uploadAvatar` inside the Save handler.
+- Account profile page deduplicated: three area-specific twins (`/portal/account`, `/admin/account`, `/account`) now render a shared `AccountRoutePage` component (`components/account/account-route-page.tsx`).
+- Mobile avatar: `pickAvatar()` split out of `pickAndUploadAvatar()` in `apps/mobile/src/lib/storage/avatar.native.ts`; mobile account screen stages the picked asset and uploads in `handleSave`.
+
 ### Fixed (all forks inherit)
+- Hydration mismatch on the account profile page: server-skeleton vs. client-form divergence resolved via `mounted` gate (`useState(false)` + `useEffect`) in `profile-form.tsx`, combined with RSC prefetch + `HydrationBoundary` in `account-settings-view.tsx`.
+- Upload-window double-submit guard + `aria-busy` on Save button during avatar upload.
+- `edit-user-dialog` now uses the `uploadAvatar` return value and restores `reportError` call.
+- Persistent avatar validation alert: cleared only on successful re-upload or explicit removal.
+- Blob URL cleanup via `ref`-based revoke on component unmount to prevent memory leaks.
+- Mobile avatar: dynamic `accessibilityLabel` reflects staged vs. uploaded avatar state.
 - Admin legal page save crashed on every attempt (supabase-js `rpc` method binding). Regression test added.
 - Email confirmation link now exchanges the PKCE code (users no longer land on login page after confirming).
 - Password recovery no longer shows "Link expired" for PKCE-based recovery links.
@@ -51,6 +66,11 @@ the template when you fork.
 - `AuditLogFilters`, `AuditLogDetailSheet`, `GeneralTab`, `NotificationsTab`, `LegalTab` components (god-component splits).
 
 ### Changed
+- Test seed users migrated from `@test.com` to `@example.com` (RFC 2606-reserved, IANA-controlled). `test.com` is a real registered domain that causes hard bounces and damages sender reputation. Standard: `agent-os/standards/global/test-user-conventions.md`.
+- Added typed seed user fixture at `apps/web/tests/fixtures/test-users.ts` with `relatedTables` per persona (AI-readable registry).
+- Added `MEMORY.md § Test Accounts` section: canonical lookup source for `/generate-qa-tests`, `/visual-qa`, and other QA skills.
+- Added `.claude/test-identity.local.yml.example` stub for per-project personal inbox config.
+- Added user-level rule `~/.claude/rules/test-identity-resolution.md` for proactive AI credential resolution.
 - **Account tabs are now URL-navigable** (ADR-0117): `/admin/account/profile`, `/admin/account/security`, `/admin/account/appearance`. Bare `/admin/account` redirects to Profile. Breadcrumb shows `Account > Profile`. Avatar "Account" link lands directly on Profile. Back/forward and sharing work.
 - **User menu has one content source** (`useNavMenuItems`): Admin Portal / Portal / Account / Log out items defined once; sidebar, header desktop, and mobile surface consume the same data. No more divergence between surfaces.
 - **Breadcrumb omits the area root** (ADR-0116): the header breadcrumb shows location within the area, not the area itself. `/admin/account` -> `Account` (was `Admin > Account`); deep paths keep the trail (`Users > 123 > Sessions`). Removes the area-dashboard self-link on `/admin/dashboard`.

@@ -278,3 +278,25 @@ Wire welcome via a DB trigger on `auth.users` UPDATE (`email_confirmed_at IS NOT
 - See also: `webhook-handling` for webhook logs and generic handling patterns
 - See also: `data-privacy` for email retention and opt-out compliance
 - See also: `supabase/auth-hooks`, `frontend/transactional-email-templates`
+
+## Design system (frontend/transactional-email-templates)
+
+The visual layer for transactional emails (EmailLayout, token SSoT, primitives, dark-mode posture, GoTrue bake pipeline, and plain-text generation) is defined in `frontend/transactional-email-templates.md`. This standard covers triggering, transport, and deliverability; that one covers what the email looks like and how to compose it. Read both when authoring or reviewing a template.
+
+Key summary of that standard:
+
+- All token values (colors, fonts, radii, max-width) are imported from `apps/web/lib/email/styles.ts`. No raw hex strings in template files.
+- Every template wraps its content in `EmailLayout` (brand header, optional hero slot, footer).
+- Hero images are an optional slot (`hero?: ReactNode`), not a required element, to protect deliverability and reduce hosting burden.
+- Every template exports a `PreviewProps` component for `npx react-email dev`.
+- Both `html` and `text` (plain text via `render(..., { plainText: true })`) must be passed on every send.
+- GoTrue auth templates are baked at build time via `build-auth-templates.sh`, not modified directly as HTML.
+
+## Quality checklist (integrations/email-template-quality)
+
+A four-layer review checklist for transactional email template changes is defined in `integrations/email-template-quality.md`. Use it during authoring (self-review) and during pre-merge review (`/email-review` or manual). The four layers are:
+
+- **Layer 1 (code and rendering):** inline CSS only, no flexbox/grid in emitted HTML, system font stack, Outlook VML for rounded buttons, explicit image dimensions.
+- **Layer 2 (content and copy):** subject 60 chars max, preview text distinct from H1, one CTA, anti-enumeration copy for auth emails, CAN-SPAM footer.
+- **Layer 3 (deliverability and security):** SPF/DKIM/DMARC verified, plain-text part present, Resend click-tracking disabled for auth emails, `{{ .ConfirmationURL }}` preserved verbatim.
+- **Layer 4 (ADR-0080 adapter parity):** any interface change in `SendEmailParams` lands in both the Node and Deno adapters in the same PR; the `text?` field is present in both.

@@ -19,15 +19,18 @@ export interface NavState {
    */
   showAdminLink: boolean;
   /**
-   * "Portal" link: shown whenever the user is NOT currently in the portal, for ANY
-   * role. The portal is everyone's app home, so the link means "the way into / back
-   * to the portal". A standard user on a neutral page (marketing, legal) uses it to
-   * ENTER the app; an admin in the admin area uses it to switch back to the portal.
-   * Hidden once the user is inside the portal (nowhere to switch to).
+   * "Portal" link: shown to STANDARD users who are NOT currently in the portal. The
+   * portal is the standard user's app home, so the link means "the way into / back to
+   * the portal": a standard user on a neutral page (marketing, legal) uses it to ENTER
+   * the app. Hidden once they are inside the portal (nowhere to switch to).
    *
-   * NOTE: this is NOT admin-only. An earlier "admin-switcher" unification wrongly
-   * hid it from standard users, which removed the only "enter the app" affordance
-   * from the logged-in marketing header. Role gates `showAdminLink`, not this.
+   * Admins NEVER see this link. The portal route is for standard users; an admin's
+   * home area is the admin portal, and they enter / switch via `showAdminLink`. Showing
+   * an admin a "Portal" entry sent them into the standard-user area, which is wrong.
+   *
+   * Caveat for future edits: do NOT hide this from standard users. An earlier
+   * "admin-switcher" unification did exactly that and removed the only "enter the app"
+   * affordance from the logged-in marketing header. Gate on `role === "admin"` only.
    */
   showPortalLink: boolean;
   /**
@@ -64,7 +67,7 @@ export function useNavState(role: AppRole): NavState {
     isOnAdmin,
     isOnPortal,
     showAdminLink: role === "admin" && !isOnAdmin,
-    showPortalLink: !isOnPortal,
+    showPortalLink: !isOnPortal && role !== "admin",
     accountUrl: inAdminArea
       ? `${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`
       : `${PORTAL_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`,

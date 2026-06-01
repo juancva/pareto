@@ -16,7 +16,7 @@ appId: com.pareto.mobile
 - tapOn:
     text: "you@example.com"
     index: 0
-- inputText: "e2e-${Date.now()}@pareto.dev"
+- inputText: "e2e-${Date.now()}@example.com"
 - tapOn: "At least 8 characters"
 - inputText: "Test1234!"
 - tapOn: "Re-enter your password"

@@ -66,7 +66,7 @@ frontend:
   interactive-states:
     description: "Hover, focus, active, disabled states for all interactive elements"
   modal-sheet-drawer-patterns:
-    description: "7-row component matrix (Dialog, AlertDialog, Sheet, Drawer, bottom Drawer, right Drawer, ResponsiveDialog), backdrop (bg-black/50), fade timing (duration-100), optical center (top-[45%]), internal spacing, sidebar layout rules, portal cleanup, ResponsiveDialog composite (Dialog on desktop, bottom Drawer on mobile)"
+    description: "7-row overlay matrix (Dialog, AlertDialog, Sheet, Drawer, ResponsiveDialog). Multi-section form dialogs: Separator + form gap-6, section groups gap-4 (change-password-dialog). Backdrop, fade timing, optical center, internal spacing."
   navigation-patterns:
     description: "Sidebar sub-items for data-driven lists, Tabs for settings sections, secondary sidebar for 10+ categories, dialog for infrequent config. Area-relative routes (admin/portal twins) via a single nav-state resolver. Decision matrix, mobile UX, URL routing"
   pagination:
@@ -79,6 +79,8 @@ frontend:
     description: "7 common AI-generated React bugs: stale closures, missing keys, effect loops, etc."
   design-first-workflow:
     description: "4-step UI workflow: component research, mockup, human approval, implementation. CDD approach."
+  transactional-email-templates:
+    description: "Design-system rules for transactional emails: EmailLayout (card, brand header, optional hero slot), token SSoT from styles.ts (colors, fonts, radii, max-width), four primitives (EmailButton, EmailHeading, EmailText, EmailFooter), plain-text generation via render(), GoTrue bake pipeline, dark-mode posture. Companion to integrations/transactional-email.md and integrations/email-template-quality.md."
   design-tokens-sync:
     description: "Three-file token contract: apps/web/globals.css + packages/config/tailwind/tokens.ts + apps/mobile/tailwind.config.ts. Every new semantic token must land in all three. Dark mode on mobile requires explicit dark: variants."
   responsive-design-patterns:
@@ -102,7 +104,7 @@ frontend:
   content-area-layout:
     description: "Spacing and composition rules for every content container: tabs, forms, cards, overlays (dialog/sheet/drawer), feedback (alert/toast/banner/empty), menus, and skeletons. Density zones, Card ownership, gap over space-y."
   spacing-scale:
-    description: "8px-grid spacing scale, page layout tokens, PageShell component, toolbar layout pattern, anti-patterns for double-padding, arbitrary values, py-4 on pagination nav (use pt-4), and inline pagination nav (use CursorPagination or DataTablePagination)"
+    description: "8px-grid spacing scale, page layout tokens, PageShell, toolbar layout. Overlay/Modal: dialog single-section gap-4, multi-section Separator gap-6 + group gap-4. Anti-patterns: double-padding, arbitrary values, py-4 on pagination nav (use pt-4), inline pagination nav (use CursorPagination/DataTablePagination)."
   marketing-layout-rhythm:
     description: "Navbar/Footer py-* ratio in marketing layouts must stay between 1:1 and 1:3. Shadcnblocks footers ship with py-20 assuming py-20 navbar; with compact py-4 navbars this creates 1:5 dead-space asymmetry. Account for inner divider row py-8 before sizing root."
   nextjs-image-priority:
@@ -320,6 +322,8 @@ global:
     description: "Anti-patterns and rules for parallel development with git worktrees (native and /start-wave)"
   logging-parameter-sanitizer:
     description: "Structured log field allowlist for logError/logInfo call sites. Blocks PII-adjacent field names (email, token, password, phone, ip, etc.) at the call site before they reach DB logs. Rule: .claude/rules/log-sanitization.md."
+  test-user-conventions:
+    description: "Canonical forkable convention for test identities: 4 types (seed/AI/QA/E2E), RFC-reserved @example.com (NOT @test.com — real domain, bounce risk), Password123! grammar, env var aliases, Mailpit local capture, identity resolution order. Active debt: current seed uses @test.com."
 
 integrations:
   push-notifications-expo:
@@ -336,6 +340,8 @@ integrations:
     description: "Server-side first, never trust client prices, webhook verification, idempotency"
   transactional-email:
     description: "Send the right email at the right time — Resend/provider setup, templates, deliverability"
+  email-template-quality:
+    description: "Four-layer review checklist for transactional email templates: L1 code/rendering (inline CSS, no flexbox, system fonts, Outlook VML), L2 content/copy (subject length, one CTA, anti-enumeration), L3 deliverability/security (SPF/DKIM/DMARC, plain-text part, no click-tracking on auth emails, GoTrue token invariant), L4 ADR-0080 adapter parity (Node+Deno both carry text? field). Use during authoring and /email-review."
 
 react-query:
   mobile-query-client:

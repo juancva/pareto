@@ -188,7 +188,28 @@ Standard dialog with form fields, X close button, Cancel + action-specific submi
 </Dialog>
 ```
 
-**Rules:** Submit text is action-specific ("Save changes", not "Submit"). Form uses `gap-4` inside Dialog (compact density). Close on mutation success via `onOpenChange(false)`.
+**Rules:** Submit text is action-specific ("Save changes", not "Submit"). Single-section forms use `gap-4` (compact density). Close on mutation success via `onOpenChange(false)`.
+
+#### Multi-section Form Dialog (verify → change)
+
+When a dialog splits identity verification from the new value (password change, email change), insert `<Separator />` between sections and use **`gap-6` on the form stack**, **`gap-4` inside each section group**. Canonical: `apps/web/components/account/change-password-dialog.tsx`. Read-only context in the verify block (e.g. current email): `apps/web/components/account/change-email-dialog.tsx`.
+
+```tsx
+<form onSubmit={handleSubmit} className="flex flex-col gap-6">
+  <FormField name="currentPassword" /* ... */ />
+
+  <Separator />
+
+  <div className="flex flex-col gap-4">
+    <PasswordFieldGroup name="password" /* ... */ />
+    <FormField name="confirmPassword" /* ... */ />
+  </div>
+
+  <DialogFooter>{/* Cancel + action-specific submit */}</DialogFooter>
+</form>
+```
+
+**Rules:** Do not use `gap-4` on the parent form when a `<Separator />` divides sections — the divider will not read as a section break (same rhythm as adjacent fields). Related fields in one section (new + confirm) stay `gap-4`.
 
 #### Info/Read-only Dialog (share link, display content)
 
@@ -420,7 +441,8 @@ The Internal Spacing section above covers Sheet/Drawer. For Dialog and AlertDial
 - `DialogContent`: `p-6` (shadcn default). Override to `p-0` only for custom full-bleed layouts (e.g., AuthModal).
 - `DialogHeader`: `flex flex-col gap-2` (default). No explicit padding needed; `DialogContent`'s `p-6` handles edges.
 - `DialogFooter`: `flex flex-col-reverse gap-2 sm:flex-row sm:justify-end` (default).
-- Forms inside Dialog: `flex flex-col gap-4` (compact density, not `gap-6`).
+- Forms inside Dialog — **single section** (no `<Separator />`): `flex flex-col gap-4` (compact density).
+- Forms inside Dialog — **multi-section** (with `<Separator />`): `flex flex-col gap-6` on the form; `gap-4` within each section group. See Form Dialog variants above and `frontend/spacing-scale` (Overlay/Modal Spacing).
 - `AlertDialogContent`: `p-6` grid (same as Dialog).
 - `AlertDialogContent size="sm"`: stays at `max-w-xs` (320px) on all breakpoints with centered text and grid 2-col footer. Avoid for admin/desktop contexts (feels like iOS alert, not web app). Reserve for mobile-only surfaces if needed. Default `size="default"` (left-aligned text, `sm:max-w-lg`) is the standard for all confirmation dialogs.
 

@@ -47,10 +47,10 @@ describe("useNavState area resolution", () => {
     expect(s.dashboardUrl).toBe(ADMIN_ROUTES.dashboard);
   });
 
-  it("admin on a neutral page sees both switcher links", () => {
+  it("admin on a neutral page sees only the Admin Portal link (Portal is standard-only)", () => {
     const s = navState("/legal/terms", "admin");
     expect(s.showAdminLink).toBe(true);
-    expect(s.showPortalLink).toBe(true);
+    expect(s.showPortalLink).toBe(false);
   });
 
   it("standard user always resolves to the portal twins (with default tab)", () => {
@@ -72,9 +72,9 @@ describe("useNavState area resolution", () => {
     expect(s.showPortalLink).toBe(false);
   });
 
-  it("admin inside the admin area sees the Portal link to switch back", () => {
+  it("admin inside the admin area sees no switcher links (Portal is standard-only, already in admin)", () => {
     const s = navState("/admin/users", "admin");
-    expect(s.showPortalLink).toBe(true);
+    expect(s.showPortalLink).toBe(false);
     expect(s.showAdminLink).toBe(false);
   });
 });

@@ -134,7 +134,7 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Status: tested
 - Last Run: 2026-05-25
 - Runners: TestSprite TC001 (pass, reaches /portal/dashboard), TC005 (pass, invalid-credential error path)
-- Notes: Happy path and invalid-credential error path both validated. Login uses seeded `admin@test.com`.
+- Notes: Happy path and invalid-credential error path both validated. Login uses seeded `admin@example.com`.
 
 ### Flow: sign-up
 - Source: `apps/web/app/(auth)/sign-up/page.tsx`

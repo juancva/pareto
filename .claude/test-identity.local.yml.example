@@ -1,0 +1,25 @@
+# test-identity.local.yml — per-project test identity config
+# Copy this file to .claude/test-identity.local.yml and fill in your values.
+# This file (.local.yml) is gitignored and personal; the .example is committed.
+#
+# Used by: ~/.claude/rules/test-identity-resolution.md
+# Convention: agent-os/standards/global/test-user-conventions.md
+
+# Who you are (the local-part of your personal inbox)
+# Used to generate plus-aliased accounts: {base_local_part}+{tag}@{working_domain}
+base_local_part: "your.name"
+
+# The working domain for the current client/project (receives real mail via plus-aliases)
+# For freelancers: this changes per client repo
+working_domain: "yourcompany.com"
+
+# Named personas (optional — AI generates tags from these)
+# Format:
+#   {persona}: { tag: "{plus-tag}", type: "long-term" | "ephemeral" }
+personas:
+  provider: { tag: "provider1", type: "long-term" }
+  parent: { tag: "parent1", type: "long-term" }
+  admin_test: { tag: "0529-admin", type: "ephemeral" }   # MMDD-name = dated ephemeral
+
+# Mailpit local capture (Supabase CLI default — change only if you use a different port)
+mailpit_url: "http://127.0.0.1:54324"

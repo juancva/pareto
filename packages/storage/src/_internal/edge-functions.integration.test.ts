@@ -10,7 +10,7 @@
  *   - Edge Functions deployed (`supabase functions deploy` or `supabase start` from
  *     the project root where supabase/functions/ contains the storage-* dirs)
  *   - Migration `20260517163827_storage_entity_type_allowlist_in_rpc.sql` applied
- *   - A test user with credentials (admin@test.com / Password123! by default for local)
+ *   - A test user with credentials (admin@example.com / Password123! by default for local)
  *
  * Gate via env var to keep `pnpm test` clean:
  *   SUPABASE_INTEGRATION=1 pnpm --filter @pareto/storage test edge-functions.integration
@@ -18,7 +18,7 @@
  * Env vars (all optional, with local defaults):
  *   SUPABASE_URL              http://127.0.0.1:54321
  *   SUPABASE_PUBLISHABLE_KEY  sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH (local default)
- *   TEST_USER_EMAIL           admin@test.com
+ *   TEST_USER_EMAIL           admin@example.com
  *   TEST_USER_PASSWORD        Password123!
  *
  * For staging/preview: override all 4 env vars before running.
@@ -33,7 +33,7 @@ const RUN = process.env.SUPABASE_INTEGRATION === "1";
 const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 const PUBLISHABLE_KEY =
   process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
-const TEST_EMAIL = process.env.TEST_USER_EMAIL ?? "admin@test.com";
+const TEST_EMAIL = process.env.TEST_USER_EMAIL ?? "admin@example.com";
 const TEST_PASSWORD = process.env.TEST_USER_PASSWORD ?? "Password123!";
 
 const ALLOWED_ENTITY = "documents";
