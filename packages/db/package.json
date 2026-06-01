@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.49.8",
-    "@supabase/ssr": "^0.7.0",
+    "@supabase/ssr": "^0.10.3",
     "@types/node": "^22",
     "vitest": "^4.1.0"
   },
