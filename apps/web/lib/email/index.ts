@@ -20,6 +20,12 @@ export type SendEmailOptions = {
   to: string | string[];
   subject: string;
   react: ReactElement;
+  /**
+   * Plain-text fallback. HTML-only emails receive spam-filter penalties.
+   * Generate via: await render(reactElement, { plainText: true }).
+   * ADR-0080: Deno adapter text? parity in supabase/functions/_shared/email.ts.
+   */
+  text?: string;
   tags?: Array<{ name: string; value: string }>;
 };
 
@@ -36,6 +42,7 @@ export async function sendEmail({
   to,
   subject,
   react,
+  text,
   tags,
 }: SendEmailOptions): Promise<SendEmailResult> {
   const apiKey = env.RESEND_API_KEY;
@@ -108,6 +115,7 @@ export async function sendEmail({
       to: recipients,
       subject,
       react,
+      text,
       tags,
     });
 
