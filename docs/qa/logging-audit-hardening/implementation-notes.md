@@ -49,11 +49,11 @@ always passes pageSize explicitly); recreating a 200-line RPC for a dead default
 
 ### P3-2 was a real security finding, not just a test (Phase 6)
 Writing the P3-2 test revealed the `enforce_append_only` purge bypass was table-AGNOSTIC:
-`DELETE FROM audit_logs` SUCCEEDED under `app.purge_context='true'`. The ADR-0119 KEEP
+`DELETE FROM audit_logs` SUCCEEDED under `app.purge_context='true'`. The ADR-0122 KEEP
 guarantee rested only on the discipline that purge_* fns never target those tables (a weak,
 caller-dependent invariant). Fixed structurally: whitelisted the bypass to the 5 purgeable
 tables. Expanded Phase 6 scope, but it is the correct fix (no weak solutions). Recorded in
-the migration header + ADR-0120 context + CHANGELOG.
+the migration header + ADR-0123 context + CHANGELOG.
 
 ### Stale comment fixed forward, not in place
 `get_email_delivery_status` COMMENT was stale (claimed authenticated GRANT, revoked by

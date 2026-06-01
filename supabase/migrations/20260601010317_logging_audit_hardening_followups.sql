@@ -1,6 +1,6 @@
 -- =====================================================================================
 -- Logging/audit hardening follow-ups (Phase 6). Four independent, reversible changes
--- that complete the work in 20260531213337 + 20260531232036 (ADR-0119):
+-- that complete the work in 20260531213337 + 20260531232036 (ADR-0122):
 --
 --   P3-1  REVOKE the 6 write privileges FROM PUBLIC on the 7 append-only log tables.
 --         Completes the S2 pattern (which revoked anon + authenticated); PUBLIC is the
@@ -12,7 +12,7 @@
 --         FOUND while writing the P3-2 test: the GUC bypass (app.purge_context='true')
 --         was table-AGNOSTIC, so a DELETE on the KEEP-forever tables (audit_logs,
 --         user_consents) SUCCEEDED whenever that GUC was set. The KEEP guarantee
---         (ADR-0119) rested only on the discipline that purge_* functions never target
+--         (ADR-0122) rested only on the discipline that purge_* functions never target
 --         those tables -- a weak, caller-dependent invariant. This whitelists the bypass
 --         to {system_logs, integration_logs, analytics_events, email_logs, email_events}
 --         so audit_logs + user_consents ALWAYS raise 42501 on UPDATE/DELETE, even under
@@ -76,7 +76,7 @@ END $$;
 -- P3-2: scope the enforce_append_only PURGE bypass to the PURGEABLE tables only.
 -- Before: ANY table carrying this trigger was deletable under app.purge_context='true'.
 -- After: only the 5 retention-purgeable tables bypass; audit_logs + user_consents
--- (KEEP-forever per ADR-0119) always fall through to the 42501. The purge_* functions
+-- (KEEP-forever per ADR-0122) always fall through to the 42501. The purge_* functions
 -- target only the 5 whitelisted tables, so purge behavior is unchanged.
 -- -------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.enforce_append_only() RETURNS trigger

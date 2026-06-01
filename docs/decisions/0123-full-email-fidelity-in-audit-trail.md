@@ -1,17 +1,17 @@
 ---
-ID: ADR-0120
+ID: ADR-0123
 TITLE: Full-Fidelity Email in the Audit Trail (unsafeAuditFullEmail)
 AI_CONTEXT: Load when working on email-change auditing, the audit_logs before/after payload, the logAudit exemptEmail option, or the account-deletion / GDPR-erasure flow. Records WHY changeUserEmailAction stores the full old + new email in the KEEP-forever audit_logs (a deliberate exception to the email-sanitization default) and the right-to-be-forgotten obligation it creates.
 DEPENDENCIES:
-  - docs/decisions/0119-log-retention-and-purge.md
+  - docs/decisions/0122-log-retention-and-purge.md
 TECH: [supabase, nextjs, postgres]
 ---
 
-# 0120. Full-Fidelity Email in the Audit Trail (unsafeAuditFullEmail)
+# 0123. Full-Fidelity Email in the Audit Trail (unsafeAuditFullEmail)
 
 **Date:** 2026-05-31
 **Status:** accepted
-**Relates to:** ADR-0119 (log retention: `audit_logs` is KEEP-forever). Extends the logging-sanitization default (`SENSITIVE_KEYS` redaction in `packages/.../scrub.ts`).
+**Relates to:** ADR-0122 (log retention: `audit_logs` is KEEP-forever). Extends the logging-sanitization default (`SENSITIVE_KEYS` redaction in `packages/.../scrub.ts`).
 
 ## Context
 
@@ -22,7 +22,7 @@ address changed to which. A redacted `before/after` of `***@*** -> ***@***` is f
 useless: it cannot answer "did an attacker move this account to their own mailbox?".
 
 `audit_logs` is admin-only-read, append-only (`enforce_append_only` trigger), and KEEP-forever
-(ADR-0119). It is the forensic record, not an analytics stream.
+(ADR-0122). It is the forensic record, not an analytics stream.
 
 ## Decision
 
@@ -52,6 +52,6 @@ production with real users.
 
 **Why accept the debt now:** the immediate forensic value of a complete email-change trail
 outweighs the deferred compliance work, and the KEEP-forever + append-only guarantees (hardened
-in this same effort: the purge bypass can no longer reach `audit_logs`, ADR-0119 follow-up) mean
+in this same effort: the purge bypass can no longer reach `audit_logs`, ADR-0122 follow-up) mean
 the data is tamper-evident in the meantime. The erasure path is additive and can ship later
 without re-opening this decision.

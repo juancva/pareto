@@ -346,7 +346,7 @@ export async function changeUserEmailAction(
 
     // unsafeAuditFullEmail=true: the full old→new email is intentionally preserved
     // for forensic account-takeover reconstruction. audit_logs is admin-only and
-    // append-only (enforce_append_only trigger). See ADR-0119 + implementation-notes.
+    // append-only (enforce_append_only trigger). See ADR-0122 + implementation-notes.
     await logAudit({
       userId: ctx.user.id,
       action: AUDIT_ACTIONS.USER_EMAIL_CHANGED_BY_ADMIN,

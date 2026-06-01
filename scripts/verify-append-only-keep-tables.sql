@@ -1,6 +1,6 @@
 -- =====================================================================================
 -- P3-2 guarantee test: the KEEP-forever append-only tables (audit_logs, user_consents,
--- ADR-0119) MUST reject UPDATE/DELETE with SQLSTATE 42501 EVEN inside the privileged
+-- ADR-0122) MUST reject UPDATE/DELETE with SQLSTATE 42501 EVEN inside the privileged
 -- purge bypass (app.purge_context = 'true'), while the 5 retention-PURGEABLE tables MUST
 -- still allow DELETE under that GUC (so purge keeps working).
 --

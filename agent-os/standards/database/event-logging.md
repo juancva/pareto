@@ -51,7 +51,7 @@ CREATE TABLE system_logs (
 - Audit: populate automatically via DB triggers on critical tables
 - System logs: queryable via MCP or Supabase dashboard for debugging
 - Partition `events` and `audit_log` by month for performance
-- Retention windows + automated purge: see **ADR-0119** (`docs/decisions/0119-log-retention-and-purge.md`). Per-table: `system_logs`/`integration_logs` 90d, `analytics_events`/`email_logs`/`email_events` 180d, `audit_logs` + `user_consents` KEEP-forever. Purge runs via `purge_*` SECURITY DEFINER fns + pg_cron; the `enforce_append_only` bypass is whitelisted to the 5 purgeable tables only (KEEP tables are never deletable, even under the purge GUC).
+- Retention windows + automated purge: see **ADR-0122** (`docs/decisions/0122-log-retention-and-purge.md`). Per-table: `system_logs`/`integration_logs` 90d, `analytics_events`/`email_logs`/`email_events` 180d, `audit_logs` + `user_consents` KEEP-forever. Purge runs via `purge_*` SECURITY DEFINER fns + pg_cron; the `enforce_append_only` bypass is whitelisted to the 5 purgeable tables only (KEEP tables are never deletable, even under the purge GUC).
 
 ## Coordination with observability layer
 

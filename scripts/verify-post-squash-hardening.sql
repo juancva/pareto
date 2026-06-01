@@ -61,7 +61,7 @@ DECLARE
     'public.get_alert_email()',
     'public.get_email_delivery_status(text)',
     'public.get_notification_flag(text)',
-    -- Phase 2 (ADR-0119): retention purge fns are SECURITY DEFINER + service_role-only.
+    -- Phase 2 (ADR-0122): retention purge fns are SECURITY DEFINER + service_role-only.
     -- A future pg_dump squash re-grants them to anon/authenticated; this guard catches it.
     'public.purge_system_logs()',
     'public.purge_integration_logs()',

@@ -7,14 +7,14 @@
 
 ## Decisions locked (by the user)
 
-1. **Log retention:** purge ships ACTIVE with defaults. system_logs 90d, integration_logs 90d, analytics_events 180d, email_logs/email_events 180d, audit_logs + user_consents KEEP. (ADR-0119)
+1. **Log retention:** purge ships ACTIVE with defaults. system_logs 90d, integration_logs 90d, analytics_events 180d, email_logs/email_events 180d, audit_logs + user_consents KEEP. (ADR-0122)
 2. **Email-change audit (S4):** store FULL old+new emails, ONLY for `changeUserEmailAction` (forensic; audit_logs is admin-only + append-only). Phase 3.3.
 3. **Dead indexes (1.4):** LEAVE them for now (no runtime signal on a fresh template; burden-of-proof). Documented as drop-candidates for a fork with real data: `idx_audit_logs_entity`, `idx_email_logs_user_template`, `idx_user_consents_user_id`.
 4. **BEFORE TRUNCATE trigger (1.2b):** NOT added (REVOKE already closes the vector; trigger would block owner maintenance). Tier-2, declined by default.
 
 ## DONE (committed + verified)
 
-- **Phase 0** — `af39e4c6` ADR-0119 (retention windows + txn-local GUC append-only bypass mechanism).
+- **Phase 0** — `af39e4c6` ADR-0122 (retention windows + txn-local GUC append-only bypass mechanism).
 - **Phase 1** — `a083686d` migration `supabase/migrations/20260531213337_logging_audit_hardening.sql` + `scripts/verify-post-squash-hardening.sql` (Class F):
   - C1: 3 audit_logs trigram GIN indexes rebuilt to wrap `immutable_unaccent` (matches predicate). **Verified live: Bitmap Index Scan now used.**
   - S2: REVOKE INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER from anon+authenticated on 7 log tables. **Verified live: TRUNCATE denied for authenticated; 0 write grants remain.**
@@ -54,7 +54,7 @@
 - **Phase 6** (close) — commit `402dbbdc`:
   - Migration `20260601010317_logging_audit_hardening_followups`: P3-1 REVOKE write privs FROM PUBLIC on 7 tables; **P3-2 (security fix found via the test):** `enforce_append_only` purge bypass whitelisted to the 5 purgeable tables so `audit_logs`+`user_consents` are never deletable under the GUC; `bulk_insert_notifications` fail-closed gate; `get_email_delivery_status` comment.
   - `scripts/verify-append-only-keep-tables.sql` (new) + Class F/PUBLIC addition to `verify-post-squash-hardening.sql`: both green. `pnpm test:pr` 642 green, tsc + lint clean. typegen backfilled the 5 Phase-2 `purge_*` RPCs into `database.types.ts`.
-  - security-reviewer: APPROVE-WITH-NITS (Nit 3 applied). Docs: ADR-0119 + ADR-0120 indexed, DEBT-017 (GDPR erasure) added, CHANGELOG + supabase-foundation + event-logging updated.
+  - security-reviewer: APPROVE-WITH-NITS (Nit 3 applied). Docs: ADR-0122 + ADR-0123 indexed, DEBT-017 (GDPR erasure) added, CHANGELOG + supabase-foundation + event-logging updated.
 
 ## STATUS: DONE — ready for PR to `dev`.
 

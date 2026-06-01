@@ -1,5 +1,5 @@
 ---
-ID: ADR-0119
+ID: ADR-0122
 TITLE: Log Retention Windows and Automated Purge
 AI_CONTEXT: Load when working on log tables (system_logs, analytics_events, integration_logs, email_logs, email_events), the enforce_append_only trigger, pg_cron jobs, or any retention/purge logic. Records the retention window per log table and the append-only-bypass mechanism the purge uses.
 DEPENDENCIES:
@@ -8,7 +8,7 @@ DEPENDENCIES:
 TECH: [supabase, postgres]
 ---
 
-# 0119. Log Retention Windows and Automated Purge
+# 0122. Log Retention Windows and Automated Purge
 
 **Date:** 2026-05-31
 **Status:** accepted
