@@ -18,11 +18,12 @@ AUTH emails (email confirmation, password reset, email-change notification) are 
 
 ## What is covered here
 
-| Email type | Trigger | Template |
-|------------|---------|----------|
-| Email confirmation | `signUp()` call | `supabase/templates/confirmation.html.tmpl` |
-| Password reset | `resetPasswordForEmail()` call | `supabase/templates/recovery.html.tmpl` |
-| Email change | `updateUser({ email })` call | `supabase/templates/email-change.html.tmpl` |
+| Email type | Trigger | React Email source | Baked output |
+|------------|---------|--------------------|--------------|
+| Email confirmation | `signUp()` call | `apps/web/lib/email/templates/confirmation.tsx` | `supabase/templates/confirmation.html` |
+| Password reset | `resetPasswordForEmail()` call | `apps/web/lib/email/templates/password-reset.tsx` | `supabase/templates/recovery.html` |
+| Email change | `updateUser({ email })` call | `apps/web/lib/email/templates/email-change.tsx` | `supabase/templates/email_change.html` |
+| Magic link | `signInWithOtp()` call | `apps/web/lib/email/templates/magic-link.tsx` | `supabase/templates/magic_link.html` |
 
 ## Why Supabase Auth owns these
 
@@ -33,16 +34,20 @@ There is no custom Route Handler for any of these emails. See `docs/features/ema
 
 ## Branded HTML templates
 
-Templates live in `supabase/templates/` with a `.html.tmpl` extension. They are tracked in git and contain `{{APP_NAME}}` and `{{SUPPORT_EMAIL}}` placeholder tokens.
+Since ADR-0121, the 4 auth templates are part of the unified React Email design-system. The source of truth is the `.tsx` files in `apps/web/lib/email/templates/` (tracked in git). They share the token SSoT in `apps/web/lib/email/styles.ts` with the welcome email, but do NOT reuse `EmailLayout` (they are baked to static HTML at build time, not rendered at runtime; they show a wordmark header, no logo). Full design-system detail: `docs/features/email/templates/react-email.md`.
 
-Build process:
+Build process (Estrategia A, primary):
 ```bash
-scripts/build-auth-templates.sh
+scripts/build-auth-templates.sh "App Name" "support@example.com"
 ```
 
-This script calls `get_public_app_settings()` via the Supabase management API to read `app_name` and `support_email`, then runs `sed` to substitute the tokens into `.html` output files (gitignored). The built `.html` files are referenced by `supabase/config.toml` in the `[auth.email]` section.
+This runs `scripts/render-auth-emails.ts` (via `tsx`), which calls `@react-email/render` on each `.tsx` source, passing `{{ .ConfirmationURL }}` as a literal string prop so GoTrue's Go template variable survives verbatim into the baked `.html`. Brand values (`APP_NAME`, `SUPPORT_EMAIL`) are passed as args/env, or read from `get_public_app_settings()` as a fallback. The baked `.html` files are gitignored and referenced by `supabase/config.toml` in the `[auth.email.template.*]` sections.
+
+Estrategia B (fallback, only when `tsx`/deps are unavailable): if the render script cannot run, the script falls back to `sed` substitution from hand-authored `.html.tmpl` source files (also in `supabase/templates/`, with `{{APP_NAME}}`/`{{SUPPORT_EMAIL}}` tokens). The `.tmpl` files are kept in sync with the token values so both strategies produce equivalent output.
 
 At fork time, run the template build after configuring your `app_name` and `support_email` settings. The `/setup-providers` skill (Resend step) does this automatically.
+
+Invariant: `{{ .ConfirmationURL }}` MUST appear verbatim in the CTA href. Never URL-encode it or route it through Resend click-tracking (it would break the one-time token). See `agent-os/standards/integrations/email-template-quality.md` L3-04.
 
 ## SMTP config
 
