@@ -42,7 +42,7 @@ If the fork runtime-overrides app name via `app_settings.app_name` (existing key
 
 ## Companion rule
 
-A future `/clone-pareto` (or similar) skill can read this table and run an `AskUserQuestion` flow that does the substitutions. Keep this file in sync when adding new brand-bearing surfaces.
+The `/start-here` skill (fork onboarding entry point) points here during the Supabase branch; a future version can read this table and run an `AskUserQuestion` flow that does the substitutions. Keep this file in sync when adding new brand-bearing surfaces.
 
 ## Standard reference
 
