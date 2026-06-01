@@ -24,7 +24,7 @@ export interface AvatarUploaderProps {
  * responsible for calling uploadAvatar(stagedFile, userId) on form submit.
  *
  * Preview resolution order:
- *   - removed → null (show initials fallback)
+ *   - removed -> null (show initials fallback)
  *   - stagedObjectUrl (local blob preview)
  *   - currentAvatarUrl (server-persisted)
  *
@@ -47,26 +47,31 @@ export function AvatarUploader({
   const [validationError, setValidationError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Ref tracks the current blob URL so the unmount cleanup always sees the
+  // latest value, avoiding the stale-closure bug where an empty-deps useEffect
+  // captures the initial null at mount time and never revokes a later blob.
+  const stagedObjectUrlRef = useRef<string | null>(null);
+
   // When the server URL changes after a successful save, reset staged state so
   // the new server value becomes the baseline. Revoke the blob URL to free memory.
   useEffect(() => {
     setStagedObjectUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
+      if (prev) {
+        URL.revokeObjectURL(prev);
+        stagedObjectUrlRef.current = null;
+      }
       return null;
     });
     setRemoved(false);
     setValidationError(null);
   }, [currentAvatarUrl]);
 
-  // Cleanup blob URL on unmount to prevent memory leaks.
+  // Cleanup blob URL on unmount. Reads from the ref so it always sees the
+  // current URL regardless of when the component unmounts.
   useEffect(() => {
     return () => {
-      if (stagedObjectUrl) URL.revokeObjectURL(stagedObjectUrl);
+      if (stagedObjectUrlRef.current) URL.revokeObjectURL(stagedObjectUrlRef.current);
     };
-    // stagedObjectUrl is intentionally not in the dep array: we only need
-    // the cleanup on unmount. Mid-session revokes happen in handleSelect and
-    // the currentAvatarUrl effect above.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const previewUrl: string | null = removed ? null : (stagedObjectUrl ?? currentAvatarUrl);
@@ -90,9 +95,10 @@ export function AvatarUploader({
     }
 
     // Revoke previous blob URL before creating a new one.
-    if (stagedObjectUrl) URL.revokeObjectURL(stagedObjectUrl);
+    if (stagedObjectUrlRef.current) URL.revokeObjectURL(stagedObjectUrlRef.current);
 
     const url = URL.createObjectURL(file);
+    stagedObjectUrlRef.current = url;
     setStagedObjectUrl(url);
     setRemoved(false);
     setValidationError(null);
@@ -100,8 +106,9 @@ export function AvatarUploader({
   };
 
   const handleRemove = () => {
-    if (stagedObjectUrl) {
-      URL.revokeObjectURL(stagedObjectUrl);
+    if (stagedObjectUrlRef.current) {
+      URL.revokeObjectURL(stagedObjectUrlRef.current);
+      stagedObjectUrlRef.current = null;
       setStagedObjectUrl(null);
     }
     setRemoved(true);
@@ -151,11 +158,11 @@ export function AvatarUploader({
           onChange={handleSelect}
         />
       </div>
-      {validationError && (
-        <p role="alert" className="text-destructive text-sm">
-          {validationError}
-        </p>
-      )}
+      {/* Always rendered with empty:hidden so assistive tech has a stable
+          live region to announce validation errors without DOM thrash. */}
+      <p role="alert" aria-live="assertive" className="text-destructive text-sm empty:hidden">
+        {validationError ?? ""}
+      </p>
     </div>
   );
 }
