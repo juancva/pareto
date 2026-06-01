@@ -11,71 +11,12 @@
  * ADR addendum: docs/decisions/0022-posthog-optional-db-logging-default.md.
  *
  * Sister scrubber: apps/web/lib/observability/scrub.ts (regex value-scrub for
- * PostHog). The two systems should converge into a shared lib/sanitization/
- * module; deferred to a follow-up to keep this PR scoped to lib/logging/.
+ * PostHog). Shared key list: apps/web/lib/sanitization/keys.ts (non-server-only).
  */
 import "server-only";
 
-/**
- * Sensitive key patterns (case-insensitive substring match).
- * Match anywhere in the key name; `passw` matches `password`, `password_confirmation`, `passwd`.
- *
- * KNOWN FALSE POSITIVES (accepted trade-off):
- * - `password_changed_at` (timestamp) redacts. Acceptable: PII leak is permanent, timestamp loss is debug friction only.
- * - Legitimate non-secret correlation tokens (idempotency_key, request_id, trace_id) are explicitly
- *   allowlisted below to preserve audit-trail correlation.
- */
-const SENSITIVE_KEYS = [
-  // Auth / secrets
-  "passw",
-  "passcode",
-  "pin_code",
-  "mfa_code",
-  "token",
-  "secret",
-  "_key",
-  "crypt",
-  "salt",
-  "certificate",
-  "otp",
-  "authorization",
-  "bearer",
-  "cookie",
-  "security_answer",
-  // Identity / fintech PII
-  "ssn",
-  "national_id",
-  "tax_id",
-  "dob",
-  "birthdate",
-  "birth_date",
-  "phone",
-  "address",
-  "street",
-  "postal",
-  "zipcode",
-  "iban",
-  "swift",
-  "account_number",
-  "routing",
-  "cvv",
-  "cvc",
-  "credit_card",
-  "card_number",
-] as const;
-
-/**
- * Keys that must NOT be redacted despite matching SENSITIVE_KEYS by substring.
- * Used for non-secret correlation tokens that are critical for audit trails (Stripe idempotency,
- * tracing). Exact-match only; case-insensitive.
- */
-const SAFE_KEYS = ["idempotency_key", "idempotency-key", "request_id", "trace_id"] as const;
-
-const EMAIL_KEYS = ["email"] as const;
-
-export const REDACTED = "[REDACTED]";
-
-const STRICT_TRUE_VALUES = new Set(["true", "1", "yes"]);
+// Shared key list (non-server-only so scrub.ts can also import it).
+import { SENSITIVE_KEYS, EMAIL_KEYS, keyMatches } from "@/lib/sanitization/keys";
 
 // Shared regex patterns (SSoT: lib/sanitization/regex.ts).
 // UUID_RE is intentionally NOT imported: in DB log contexts, UUIDs are legitimate
@@ -83,18 +24,13 @@ const STRICT_TRUE_VALUES = new Set(["true", "1", "yes"]);
 // destroy incident investigation. See lib/sanitization/regex.ts policy comment.
 import { EMAIL_RE, JWT_RE } from "@/lib/sanitization/regex";
 
+export const REDACTED = "[REDACTED]";
+
+const STRICT_TRUE_VALUES = new Set(["true", "1", "yes"]);
+
 const readStrictMode = (): boolean => {
   const raw = process.env.LOG_STRICT_PII?.toLowerCase() ?? "";
   return STRICT_TRUE_VALUES.has(raw);
-};
-
-const keyIsSafe = (lowerKey: string): boolean =>
-  SAFE_KEYS.some((safe) => safe.toLowerCase() === lowerKey);
-
-const keyMatches = (key: string, patterns: readonly string[]): boolean => {
-  const lower = key.toLowerCase();
-  if (keyIsSafe(lower)) return false;
-  return patterns.some((p) => lower.includes(p));
 };
 
 /**
@@ -127,6 +63,7 @@ const sanitizeValue = (
   depth: number,
   ancestors: WeakSet<object>,
   strict: boolean,
+  exemptEmail: boolean,
 ): unknown => {
   if (value === null || value === undefined) return value;
   if (typeof value === "string") {
@@ -136,7 +73,7 @@ const sanitizeValue = (
     if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
       try {
         const parsed = JSON.parse(value);
-        const cleaned = sanitizeValue(parsed, depth + 1, ancestors, strict);
+        const cleaned = sanitizeValue(parsed, depth + 1, ancestors, strict, exemptEmail);
         return JSON.stringify(cleaned);
       } catch {
         // fall through to regex scrub
@@ -151,7 +88,7 @@ const sanitizeValue = (
   ancestors.add(value as object);
   try {
     if (Array.isArray(value)) {
-      return value.map((item) => sanitizeValue(item, depth + 1, ancestors, strict));
+      return value.map((item) => sanitizeValue(item, depth + 1, ancestors, strict, exemptEmail));
     }
 
     return Object.fromEntries(
@@ -159,12 +96,13 @@ const sanitizeValue = (
         // Email keys checked FIRST: "email_address" should partial-mask, not get caught by the
         // "address" pattern in SENSITIVE_KEYS.
         if (keyMatches(key, EMAIL_KEYS)) {
+          if (exemptEmail) return [key, val]; // forensic path: full value preserved
           return [key, strict ? REDACTED : maskEmail(val)];
         }
         if (keyMatches(key, SENSITIVE_KEYS)) {
           return [key, REDACTED];
         }
-        return [key, sanitizeValue(val, depth + 1, ancestors, strict)];
+        return [key, sanitizeValue(val, depth + 1, ancestors, strict, exemptEmail)];
       }),
     );
   } finally {
@@ -174,17 +112,36 @@ const sanitizeValue = (
   }
 };
 
+/** Options for sanitize(). All fields default to off/env-derived. */
+export interface SanitizeOpts {
+  /**
+   * When true, values under EMAIL_KEYS are NOT masked (full value preserved).
+   * Use ONLY for admin-only + append-only forensic audit sinks (e.g., audit_logs
+   * via changeUserEmailAction). Other secrets (tokens, passwords, etc.) are still
+   * redacted. Greppable: audit every use of this flag for security review.
+   */
+  exemptEmail?: boolean;
+  /**
+   * Override LOG_STRICT_PII env var for this call.
+   * When true, emails are fully redacted instead of partially masked.
+   */
+  strict?: boolean;
+}
+
 /**
  * Recursively redact sensitive fields in a logging payload (object, array, or freeform string).
  *
  * - Sensitive keys (substring, case-insensitive): full mask "[REDACTED]"
  * - Email keys: partial mask "jua***@example.com" by default; full mask when LOG_STRICT_PII in {"true","1","yes"}
+ * - opts.exemptEmail: skip email masking (for forensic audit paths only; other secrets still masked)
  * - Strings: scrub emails and JWTs by regex (defense-in-depth for freeform messages and stringified JSON)
  * - Arrays and nested objects traversed
  * - Cycle-safe (path-based ancestor tracking); cycles return "[REDACTED]"
  * - Depth ceiling 16; past the bound returns "[REDACTED]"
  * - Shared (non-cyclic) sub-objects preserved across branches
  */
-export function sanitize(input: unknown): unknown {
-  return sanitizeValue(input, 0, new WeakSet(), readStrictMode());
+export function sanitize(input: unknown, opts?: SanitizeOpts): unknown {
+  const strict = opts?.strict ?? readStrictMode();
+  const exemptEmail = opts?.exemptEmail ?? false;
+  return sanitizeValue(input, 0, new WeakSet(), strict, exemptEmail);
 }

@@ -881,6 +881,11 @@ export type Database = {
         Args: { p_notification_id: number }
         Returns: Json
       }
+      purge_analytics_events: { Args: never; Returns: number }
+      purge_email_events: { Args: never; Returns: number }
+      purge_email_logs: { Args: never; Returns: number }
+      purge_integration_logs: { Args: never; Returns: number }
+      purge_system_logs: { Args: never; Returns: number }
       reactivate_user: { Args: { p_user_id: string }; Returns: Json }
       record_consent: {
         Args: {

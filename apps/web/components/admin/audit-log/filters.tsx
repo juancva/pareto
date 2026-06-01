@@ -99,6 +99,7 @@ export function AuditLogFilters({
           <PopoverTrigger asChild>
             <Button
               variant="outline"
+              aria-label="Filter by date range"
               className={cn(
                 "w-full justify-start text-left font-normal lg:w-60",
                 !dateRange && "text-muted-foreground",

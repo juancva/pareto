@@ -168,7 +168,9 @@ for toml in "$HOME/code/"*/supabase/config.toml; do
   [[ "$toml" == *"/pareto/"* ]] && continue
   [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
   # Read the API port specifically (scoped to [api] section)
-  PORT_VAL=$(grep -A5 '^\[api\]' "$toml" | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+')
+  # `|| true` keeps a sibling project without a parseable [api] port from
+  # aborting the whole fork under `set -euo pipefail`.
+  PORT_VAL=$(grep -A5 '^\[api\]' "$toml" 2>/dev/null | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+' || true)
   if [ -n "$PORT_VAL" ] && [ "$PORT_VAL" -gt "$MAX_API_PORT" ]; then
     MAX_API_PORT=$PORT_VAL
   fi
@@ -272,6 +274,26 @@ if $SQUASH_MIGRATIONS; then
   # Count original migrations
   ORIG_COUNT=$(ls "$TARGET_DIR/supabase/migrations/"*.sql 2>/dev/null | wc -l | tr -d ' ')
 
+  # Capture cross-schema hardening BEFORE clearing (ADR-0096). The `--schema public`
+  # dump above OMITS policies on the `realtime` schema (realtime.messages topic ACLs),
+  # so private Realtime channels would silently lose authorization in a squashed fork.
+  # The post-squash hardening migration(s) re-apply those policies + REVOKEs and are
+  # written to be idempotent on a public-only base (exactly the squashed state), so we
+  # carry them forward verbatim as the final migration.
+  # Carry forward ONLY pure cross-schema hardening: a migration that defines
+  # realtime.messages policies but does NOT (re)create public tables/functions
+  # (those are already in the dump). This selects the idempotent post-squash
+  # hardening migration and excludes the full baseline (which would duplicate
+  # the public schema and break db reset with "already exists").
+  HARDENING_CARRY=$(mktemp)
+  for m in $(ls "$TARGET_DIR/supabase/migrations/"*.sql 2>/dev/null | sort); do
+    if grep -qiE 'realtime"?\."?messages' "$m" && ! grep -qiE '^CREATE TABLE|^CREATE OR REPLACE FUNCTION' "$m"; then
+      echo "" >> "$HARDENING_CARRY"
+      echo "-- carried forward from $(basename "$m")" >> "$HARDENING_CARRY"
+      cat "$m" >> "$HARDENING_CARRY"
+    fi
+  done
+
   # Clear target migrations
   rm -f "$TARGET_DIR/supabase/migrations/"*.sql
 
@@ -283,11 +305,13 @@ if $SQUASH_MIGRATIONS; then
     TS1=$(date -u -r "$BASE_EPOCH" +%Y%m%d%H%M%S)
     TS2=$(date -u -r "$(( BASE_EPOCH + 1 ))" +%Y%m%d%H%M%S)
     TS3=$(date -u -r "$(( BASE_EPOCH + 2 ))" +%Y%m%d%H%M%S)
+    TS4=$(date -u -r "$(( BASE_EPOCH + 3 ))" +%Y%m%d%H%M%S)
   else
     # GNU date
     TS1=$(date -u -d "@$BASE_EPOCH" +%Y%m%d%H%M%S)
     TS2=$(date -u -d "@$(( BASE_EPOCH + 1 ))" +%Y%m%d%H%M%S)
     TS3=$(date -u -d "@$(( BASE_EPOCH + 2 ))" +%Y%m%d%H%M%S)
+    TS4=$(date -u -d "@$(( BASE_EPOCH + 3 ))" +%Y%m%d%H%M%S)
   fi
 
   # Migration 1: Extensions + Functions (everything before CREATE TABLE)
@@ -361,6 +385,21 @@ SQLEOF
     echo "" >> "$TARGET_DIR/supabase/migrations/${TS3}_rls_and_grants.sql"
     echo 'ALTER PUBLICATION supabase_realtime ADD TABLE public.notifications;' >> "$TARGET_DIR/supabase/migrations/${TS3}_rls_and_grants.sql"
   fi
+
+  # Migration 4: cross-schema hardening carried forward (realtime.messages topic
+  # policies + REVOKEs the public dump cannot capture). See ADR-0096.
+  if [ -s "$HARDENING_CARRY" ]; then
+    {
+      echo "-- ============================================================================="
+      echo "-- Migration 4/4: Cross-schema hardening (carried forward)"
+      echo "-- realtime.messages topic policies + REVOKEs. NOT in the --schema public dump;"
+      echo "-- without this a squashed fork loses Realtime authorization. See ADR-0096."
+      echo "-- ============================================================================="
+      cat "$HARDENING_CARRY"
+    } > "$TARGET_DIR/supabase/migrations/${TS4}_cross_schema_hardening.sql"
+    echo "Carried forward cross-schema hardening into ${TS4}_cross_schema_hardening.sql."
+  fi
+  rm -f "$HARDENING_CARRY"
 
   NEW_COUNT=$(ls "$TARGET_DIR/supabase/migrations/"*.sql 2>/dev/null | wc -l | tr -d ' ')
   echo "Squashed $ORIG_COUNT migrations into $NEW_COUNT files."
