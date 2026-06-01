@@ -60,7 +60,7 @@ export async function sendEmail({
           "Set it to your verified Resend sender address (e.g. 'App <noreply@yourdomain.com>').",
       );
     }
-    // Dev-only warning: fires once per process (console deduplication is sufficient here).
+    // Dev-only warning (no API key path); harmless if it repeats across calls.
     console.warn(
       "[email] RESEND_FROM_EMAIL not set. Using dev placeholder <noreply@localhost>. " +
         "Set RESEND_FROM_EMAIL in .env.local for accurate dev logs.",
