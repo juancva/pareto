@@ -148,23 +148,31 @@ After running the script, verify everything works:
 cd ~/code/<project-name>
 pnpm install
 supabase start
-cp apps/web/.env.example apps/web/.env.local
-# Required vars (dev server fails fast if missing):
-#   NEXT_PUBLIC_SUPABASE_URL              - from `pnpm supabase:status`
-#   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY  - from `pnpm supabase:status`
-#   NEXT_PUBLIC_SITE_URL                  - http://localhost:3000 in dev,
-#                                           prod URL in production (drives canonical
-#                                           URLs in JSON-LD, OG tags, sitemap, and
-#                                           auth email redirects)
-#   SUPABASE_SERVICE_ROLE_KEY             - from `pnpm supabase:status` (server-only)
 pnpm supabase:reset      # applies squashed migrations + seed
-npx tsc --noEmit         # TypeScript compiles
+
+# Verify it compiles and passes checks
+pnpm typecheck           # TypeScript across the monorepo (NOT `npx tsc --noEmit`:
+                         # there is no root tsconfig, so that prints help and checks nothing)
 pnpm lint                # ESLint clean
 pnpm vitest run          # tests pass
-pnpm dev                 # app runs on localhost:3000
+
+# Canonical first run. dev:start creates apps/web/.env.local, injects Supabase
+# keys from `supabase status`, frees + uses the fork's assigned port, and boots Next.js.
+pnpm dev:start
 ```
 
-Optional mobile: run `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env (no manual copy needed). Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults).
+> Use `pnpm dev:start`, not plain `pnpm dev`. Plain `pnpm dev` runs `next dev`, which
+> ignores the fork's assigned port (defaults to 3000) and does NOT inject env. On a
+> mismatched port your `NEXT_PUBLIC_SITE_URL` and the Supabase auth redirect URLs no
+> longer line up, so login redirects break. `dev:start` honors the assigned port.
+
+Required vars (the dev server fails fast if missing): `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
+`dev:start` fills the Supabase ones automatically; set `NEXT_PUBLIC_SITE_URL` (localhost in
+dev, prod URL in production: it drives canonical URLs in JSON-LD, OG tags, sitemap, and auth
+email redirects).
+
+Optional mobile: run `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env (no manual copy needed). Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults), and walk `agent-os/standards/global/pre-fork-security-checklist.md` (ALLOWED_ORIGINS, prod auth overrides, verified sending domain) before the first non-local deploy.
 
 **Mobile production builds (EXPO_TOKEN):** To publish real builds to the App Store and Google Play, add an `EXPO_TOKEN` secret to your GitHub repo (Settings > Secrets and variables > Actions > New repository secret). Without it, the Mobile Production Build workflow passes with a warning but publishes nothing. The token is a personal access token from your [Expo account dashboard](https://expo.dev/settings/access-tokens).
 

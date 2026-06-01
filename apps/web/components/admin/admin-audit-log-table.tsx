@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useQueryStates } from "nuqs";
 import type { DateRange } from "react-day-picker";
 
@@ -38,6 +38,9 @@ export function AdminAuditLogTable() {
   const [cachedTotalCount, setCachedTotalCount] = useState<number | undefined>();
   const [selectedEntry, setSelectedEntry] = useState<AuditLogEntry | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  // Row that opened the detail sheet, so focus can return to it on close (a11y).
+  const triggerRowRef = useRef<HTMLTableRowElement | null>(null);
 
   // Extract filter values for stable hook and useEffect dependencies
   const filterUserId = filters["user-id"];
@@ -105,9 +108,21 @@ export function AdminAuditLogTable() {
     [setFilters],
   );
 
-  const handleRowClick = useCallback((entry: AuditLogEntry) => {
+  const handleRowClick = useCallback((entry: AuditLogEntry, row: HTMLTableRowElement) => {
+    triggerRowRef.current = row;
     setSelectedEntry(entry);
     setSheetOpen(true);
+  }, []);
+
+  // Return focus to the triggering row when the detail sheet closes (a11y).
+  // Guard isConnected: if the row unmounted (filter/page changed while the sheet
+  // was open) the ref is a detached node; let Radix fall back to its default
+  // instead of focusing a node no longer in the DOM.
+  const handleSheetCloseAutoFocus = useCallback((event: Event) => {
+    if (triggerRowRef.current?.isConnected) {
+      event.preventDefault();
+      triggerRowRef.current.focus();
+    }
   }, []);
 
   const handleSearchChange = useCallback(
@@ -173,19 +188,8 @@ export function AdminAuditLogTable() {
     getCoreRowModel: getCoreRowModel(),
   });
 
-  if (isError) {
-    return (
-      <ErrorState
-        description="Failed to load audit logs. Please try again."
-        onRetry={() => refetch()}
-      />
-    );
-  }
-
-  if (isLoading && !data) {
-    return <DataTableSkeleton columnCount={4} />;
-  }
-
+  // Filters stay mounted in every state (loading, error, empty) so they remain
+  // reachable; only the table + pagination region swaps for skeleton/error.
   return (
     <>
       <AuditLogFilters
@@ -207,87 +211,103 @@ export function AdminAuditLogTable() {
       />
 
       <div className="flex min-w-0 flex-col gap-4">
-        {/* Table + Pagination */}
-        <TableWithOverflowHint>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id} suppressHover>
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
-                  </TableHead>
+        {isError ? (
+          <ErrorState
+            description="Failed to load audit logs. Please try again."
+            onRetry={() => refetch()}
+          />
+        ) : isLoading && !data ? (
+          <DataTableSkeleton columnCount={4} />
+        ) : (
+          <>
+            {/* Table + Pagination */}
+            <TableWithOverflowHint>
+              <TableHeader>
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <TableRow key={headerGroup.id} suppressHover>
+                    {headerGroup.headers.map((header) => (
+                      <TableHead key={header.id}>
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(header.column.columnDef.header, header.getContext())}
+                      </TableHead>
+                    ))}
+                  </TableRow>
                 ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length > 0 ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  className="hover:bg-accent/50 cursor-pointer transition-colors"
-                  tabIndex={0}
-                  aria-label={`View audit log: ${row.original.action}`}
-                  onClick={() => handleRowClick(row.original)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleRowClick(row.original);
-                    }
-                  }}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </TableHeader>
+              <TableBody>
+                {table.getRowModel().rows.length > 0 ? (
+                  table.getRowModel().rows.map((row) => (
+                    <TableRow
+                      key={row.id}
+                      className="hover:bg-accent/50 cursor-pointer transition-colors"
+                      tabIndex={0}
+                      aria-label={`View audit log: ${row.original.action}`}
+                      onClick={(e) => handleRowClick(row.original, e.currentTarget)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleRowClick(row.original, e.currentTarget);
+                        }
+                      }}
+                    >
+                      {row.getVisibleCells().map((cell) => (
+                        <TableCell key={cell.id}>
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell
+                      colSpan={columns.length}
+                      className="text-muted-foreground h-24 text-center"
+                    >
+                      {hasActiveFilters ? (
+                        <div className="flex flex-col items-center gap-2">
+                          <span>No audit logs match your filters.</span>
+                          <Button variant="ghost" size="sm" onClick={handleClearFilters}>
+                            Clear filters
+                          </Button>
+                        </div>
+                      ) : (
+                        "No audit logs yet."
+                      )}
                     </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="text-muted-foreground h-24 text-center"
-                >
-                  {hasActiveFilters ? (
-                    <div className="flex flex-col items-center gap-2">
-                      <span>No audit logs match your filters.</span>
-                      <Button variant="ghost" size="sm" onClick={handleClearFilters}>
-                        Clear filters
-                      </Button>
-                    </div>
-                  ) : (
-                    "No audit logs yet."
-                  )}
-                </TableCell>
-              </TableRow>
+                  </TableRow>
+                )}
+              </TableBody>
+            </TableWithOverflowHint>
+
+            {hasActiveFilters && table.getRowModel().rows.length === 0 && (
+              <div role="status" className="sr-only">
+                No audit logs match your current filters.
+              </div>
             )}
-          </TableBody>
-        </TableWithOverflowHint>
 
-        {hasActiveFilters && table.getRowModel().rows.length === 0 && (
-          <div role="status" className="sr-only">
-            No audit logs match your current filters.
-          </div>
+            <CursorPagination
+              pageDepth={cursorStack.length}
+              hasPrevious={cursorStack.length > 0}
+              hasNext={data?.hasMore ?? false}
+              onPrevious={handlePrevious}
+              onNext={handleNext}
+              onGoToFirst={handleGoToFirst}
+              currentCount={data?.data.length}
+              totalCount={cachedTotalCount ?? data?.totalCount}
+              pageSize={filters["page-size"]}
+              onPageSizeChange={handlePageSizeChange}
+            />
+          </>
         )}
-
-        <CursorPagination
-          pageDepth={cursorStack.length}
-          hasPrevious={cursorStack.length > 0}
-          hasNext={data?.hasMore ?? false}
-          onPrevious={handlePrevious}
-          onNext={handleNext}
-          onGoToFirst={handleGoToFirst}
-          currentCount={data?.data.length}
-          totalCount={cachedTotalCount ?? data?.totalCount}
-          pageSize={filters["page-size"]}
-          onPageSizeChange={handlePageSizeChange}
-        />
       </div>
 
-      <AuditLogDetailSheet open={sheetOpen} onOpenChange={setSheetOpen} entry={selectedEntry} />
+      <AuditLogDetailSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        entry={selectedEntry}
+        onCloseAutoFocus={handleSheetCloseAutoFocus}
+      />
     </>
   );
 }

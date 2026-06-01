@@ -122,7 +122,7 @@ export async function sendEmail({
     const durationMs = Date.now() - startTime;
 
     if (error) {
-      logError("email", `Resend API error: ${error.message}`, {
+      void logError("email", `Resend API error: ${error.message}`, {
         to: recipients,
         subject,
       });
@@ -131,7 +131,7 @@ export async function sendEmail({
         to: recipients,
         subject,
       });
-      logIntegration({
+      void logIntegration({
         service: "resend",
         direction: "outbound",
         statusCode: 400,
@@ -145,7 +145,7 @@ export async function sendEmail({
       };
     }
 
-    logIntegration({
+    void logIntegration({
       service: "resend",
       direction: "outbound",
       statusCode: 200,
@@ -158,7 +158,7 @@ export async function sendEmail({
   } catch (err) {
     const durationMs = Date.now() - startTime;
 
-    logError(
+    void logError(
       "email",
       `Resend send exception: ${err instanceof Error ? err.message : String(err)}`,
       {
@@ -170,7 +170,7 @@ export async function sendEmail({
       context: "email-send-exception",
       to: recipients,
     });
-    logIntegration({
+    void logIntegration({
       service: "resend",
       direction: "outbound",
       statusCode: 500,
