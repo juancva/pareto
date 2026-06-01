@@ -52,24 +52,36 @@ export function ProfileForm() {
   const [stagedAvatarFile, setStagedAvatarFile] = useState<File | null>(null);
   const [avatarRemoved, setAvatarRemoved] = useState(false);
 
-  // Hydration guard: the server renders the skeleton (the profile query is not
-  // in the SSR cache when ProfileForm renders inside the streamed Suspense
-  // boundary), but the client's first render may already have the warm query
-  // cache and would render the <form>. Gating the first render on `mounted`
-  // makes server + client-first-render identical (both skeleton), then upgrades
-  // to the form after hydration. Same pattern as appearance-settings.tsx.
+  // Hydration guard: account-settings-view.tsx prefetches the profile query and
+  // wraps this component in HydrationBoundary, which warms the CLIENT cache so
+  // the form appears instantly after mount. However, ProfileForm renders inside
+  // a streamed Suspense boundary where the prefetched cache does not reliably
+  // reach the SSR render of this client component, so the server still emits
+  // the skeleton. The `mounted` gate makes the client's first render match that
+  // skeleton deterministically, then upgrades to the form (with data already
+  // warm from the HydrationBoundary). Same pattern as appearance-settings.tsx.
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- post-hydration flag
     setMounted(true);
   }, []);
 
+  // isSavingAvatar: true during the uploadAvatar call (before updateProfile.mutateAsync).
+  // updateProfile.isPending covers the DB write phase. Together they close the
+  // double-submit window: isPending is false while the upload runs, so without
+  // this flag a second click would fire concurrent uploads.
+  const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   if (!mounted || isLoading || !profile) {
     return (
-      <div className="flex flex-col gap-6" aria-busy="true" aria-live="polite">
+      // aria-busy signals the pending state to assistive tech; the sr-only span
+      // gives screen readers a stable text label. aria-live is intentionally
+      // omitted here: an aria-busy container with aria-live can produce
+      // conflicting announcements when the skeleton mounts/unmounts.
+      <div className="flex flex-col gap-6" aria-busy="true">
+        <span className="sr-only">Loading profile</span>
         <div className="flex items-center gap-4">
           <Skeleton className="size-16 rounded-full" />
           <Skeleton className="h-9 w-32" />
@@ -108,7 +120,9 @@ export function ProfileForm() {
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (updateProfile.isPending) return;
+    // Re-entry guard: blocks double-submit during both the upload phase
+    // (isSavingAvatar) and the DB write phase (updateProfile.isPending).
+    if (updateProfile.isPending || isSavingAvatar) return;
     setSubmitError(null);
     setFieldErrors({});
 
@@ -132,6 +146,7 @@ export function ProfileForm() {
     // uploadAvatar returns the stable path "${userId}/avatar.webp".
     let uploadedAvatarPath: string | undefined;
     if (stagedAvatarFile) {
+      setIsSavingAvatar(true);
       try {
         uploadedAvatarPath = await uploadAvatar(stagedAvatarFile, profile.id);
       } catch (err: unknown) {
@@ -140,19 +155,26 @@ export function ProfileForm() {
         });
         setSubmitError(handleError(err));
         return; // abort — don't save names either; user needs to retry the whole form
+      } finally {
+        setIsSavingAvatar(false);
       }
     }
 
-    // Step 3: single mutation with all changes (names + optional avatar).
-    // useUpdateProfile.onSuccess invalidates profileKeys.mine() → useProfile
-    // refetches → profile.updatedAt advances → derived avatarUrl cache-bust
-    // query string changes → browser reloads the new image.
+    // Step 3: build the avatar payload with explicit mutual exclusion so the two
+    // cases (upload vs remove) cannot overwrite each other's intent.
+    const avatarPayload: { avatarUrl?: string | null } = {};
+    if (uploadedAvatarPath !== undefined) avatarPayload.avatarUrl = uploadedAvatarPath;
+    else if (avatarRemoved) avatarPayload.avatarUrl = null;
+
+    // Step 4: single mutation with all changes (names + optional avatar).
+    // useUpdateProfile.onSuccess invalidates profileKeys.mine() -> useProfile
+    // refetches -> profile.updatedAt advances -> derived avatarUrl cache-bust
+    // query string changes -> browser reloads the new image.
     try {
       await updateProfile.mutateAsync({
         firstName: parsed.data.firstName,
         lastName: parsed.data.lastName,
-        ...(uploadedAvatarPath !== undefined ? { avatarUrl: uploadedAvatarPath } : {}),
-        ...(avatarRemoved ? { avatarUrl: null } : {}),
+        ...avatarPayload,
       });
       // Local state now matches server: clear dirty so future realtime updates
       // can sync without colliding with stale "in-progress" guards.
@@ -168,6 +190,8 @@ export function ProfileForm() {
       setSubmitError(handleError(err));
     }
   };
+
+  const isBusy = updateProfile.isPending || isSavingAvatar;
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -237,10 +261,10 @@ export function ProfileForm() {
       <div className="flex justify-end">
         <Button
           type="submit"
-          disabled={!isDirty || updateProfile.isPending}
-          aria-busy={updateProfile.isPending}
+          disabled={!isDirty || isBusy}
+          aria-busy={isBusy}
         >
-          {updateProfile.isPending ? "Saving..." : "Save changes"}
+          {isBusy ? "Saving..." : "Save changes"}
         </Button>
       </div>
     </form>

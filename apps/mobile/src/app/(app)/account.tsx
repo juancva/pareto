@@ -55,7 +55,6 @@ export default function AccountScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   // avatarPending: true only during the picker dialog (fast, <1s).
-  // Upload time is covered by isSaving (updateProfile.isPending).
   const [avatarPending, setAvatarPending] = useState(false);
   // Staged asset: set after the user picks a photo, cleared after successful Save.
   const [stagedAvatarAsset, setStagedAvatarAsset] = useState<AvatarStagedAsset | null>(null);
@@ -94,39 +93,43 @@ export default function AccountScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.firstName, profile?.lastName, profile?.timezone, profile?.avatarUrl]);
 
+  // isSavingProfile: true for the full save sequence (avatar upload + DB write).
+  // updateProfile.isPending only covers the DB write phase; during the avatar
+  // upload phase isPending is false, leaving the Save button enabled and allowing
+  // a concurrent second tap. isSavingProfile closes that window.
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const savingRef = useRef(false);
   const handleSave = useCallback(async () => {
     if (savingRef.current) return;
     savingRef.current = true;
+    setIsSavingProfile(true);
     setFormError(null);
     setSaved(false);
 
-    // Step 1: upload staged avatar bytes BEFORE the profile mutation so both
-    // changes land in a single updateProfile call.
-    let uploadedAvatarPath: string | undefined;
-    if (stagedAvatarAsset) {
-      const userId = session?.user?.id;
-      if (!userId) {
-        setFormError("You must be signed in to change your photo.");
-        savingRef.current = false;
-        return;
-      }
-      try {
-        uploadedAvatarPath = await uploadAvatar(stagedAvatarAsset.fileForUpload, userId);
-      } catch (uploadErr) {
-        if (!isMountedRef.current) return;
-        reportError(uploadErr, { scope: "account-avatar-upload" });
-        setFormError("Could not upload your photo. Please try again.");
-        savingRef.current = false;
-        return;
-      }
-    }
-
-    // Step 2: single mutation with all changes (text fields + optional avatar).
-    const trimmedFirst = firstName.trim();
-    const trimmedLast = lastName.trim();
-    const trimmedTz = timezone.trim();
     try {
+      // Step 1: upload staged avatar bytes BEFORE the profile mutation so both
+      // changes land in a single updateProfile call.
+      let uploadedAvatarPath: string | undefined;
+      if (stagedAvatarAsset) {
+        const userId = session?.user?.id;
+        if (!userId) {
+          setFormError("You must be signed in to change your photo.");
+          return;
+        }
+        try {
+          uploadedAvatarPath = await uploadAvatar(stagedAvatarAsset.fileForUpload, userId);
+        } catch (uploadErr) {
+          if (!isMountedRef.current) return;
+          reportError(uploadErr, { scope: "account-avatar-upload" });
+          setFormError("Could not upload your photo. Please try again.");
+          return;
+        }
+      }
+
+      // Step 2: single mutation with all changes (text fields + optional avatar).
+      const trimmedFirst = firstName.trim();
+      const trimmedLast = lastName.trim();
+      const trimmedTz = timezone.trim();
       await updateProfile.mutateAsync({
         firstName: trimmedFirst || null,
         lastName: trimmedLast || null,
@@ -152,7 +155,10 @@ export default function AccountScreen() {
       reportError(err, { scope: "account-save" });
       setFormError("Could not save your changes. Please try again.");
     } finally {
-      if (isMountedRef.current) savingRef.current = false;
+      if (isMountedRef.current) {
+        savingRef.current = false;
+        setIsSavingProfile(false);
+      }
     }
   }, [firstName, lastName, timezone, stagedAvatarAsset, session, updateProfile]);
 
@@ -181,11 +187,15 @@ export default function AccountScreen() {
     }
   }, [session]);
 
-  const isSaving = updateProfile.isPending;
-
   // Preview: show the staged local URI while the user hasn't saved yet;
   // fall back to the server URL after save (or on fresh load).
   const avatarPreviewUri = stagedAvatarAsset?.localUri ?? avatarUrl;
+
+  // Dynamic accessibility label for the photo button: reflects staged state so
+  // screen readers announce what tapping will do rather than static copy.
+  const photoButtonLabel = stagedAvatarAsset
+    ? "Photo selected, tap Save changes to apply"
+    : "Change profile photo";
 
   if (isLoading) {
     return (
@@ -263,8 +273,8 @@ export default function AccountScreen() {
                 variant="outline"
                 size="lg"
                 onPress={handleAvatarPick}
-                disabled={avatarPending || isSaving}
-                accessibilityLabel="Change profile photo"
+                disabled={avatarPending || isSavingProfile}
+                accessibilityLabel={photoButtonLabel}
               >
                 {avatarPending ? (
                   <ActivityIndicator accessibilityLabel="Selecting photo" />
@@ -284,7 +294,7 @@ export default function AccountScreen() {
                   onBlur={() => { isEditingRef.current = false; }}
                   placeholder="Ada"
                   autoCapitalize="words"
-                  editable={!isSaving}
+                  editable={!isSavingProfile}
                 />
               </FormField>
 
@@ -296,7 +306,7 @@ export default function AccountScreen() {
                   onBlur={() => { isEditingRef.current = false; }}
                   placeholder="Lovelace"
                   autoCapitalize="words"
-                  editable={!isSaving}
+                  editable={!isSavingProfile}
                 />
               </FormField>
 
@@ -308,7 +318,7 @@ export default function AccountScreen() {
                   onBlur={() => { isEditingRef.current = false; }}
                   placeholder="America/New_York"
                   autoCapitalize="none"
-                  editable={!isSaving}
+                  editable={!isSavingProfile}
                 />
               </FormField>
 
@@ -322,8 +332,8 @@ export default function AccountScreen() {
                 </Text>
               ) : null}
 
-              <Button onPress={handleSave} disabled={isSaving} accessibilityLabel="Save profile changes">
-                {isSaving ? (
+              <Button onPress={handleSave} disabled={isSavingProfile} accessibilityLabel="Save profile changes">
+                {isSavingProfile ? (
                   <ActivityIndicator className="text-primary-foreground" accessibilityLabel="Saving" />
                 ) : (
                   <Text className="text-primary-foreground">Save changes</Text>
