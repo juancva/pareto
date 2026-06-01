@@ -256,3 +256,38 @@ describe("logIntegration", () => {
     expect(mockReportError).toHaveBeenCalledOnce();
   });
 });
+
+describe("swallow boundary — throwing-getter payload (C2 regression guard)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("does NOT reject when logError context has a throwing getter", async () => {
+    const badContext: Record<string, unknown> = {};
+    Object.defineProperty(badContext, "bad", {
+      get() {
+        throw new Error("getter boom");
+      },
+      enumerable: true,
+    });
+
+    // sanitize(badContext) runs inside callRpc's try — must not propagate
+    await expect(logError("test/swallow", "message", badContext)).resolves.toBeUndefined();
+    expect(mockReportError).toHaveBeenCalledOnce();
+  });
+
+  it("does NOT reject when logAudit beforeData has a throwing getter", async () => {
+    const badData: Record<string, unknown> = {};
+    Object.defineProperty(badData, "bad", {
+      get() {
+        throw new Error("getter boom");
+      },
+      enumerable: true,
+    });
+
+    await expect(
+      logAudit({ userId: "user-1", action: "test.action", beforeData: badData }),
+    ).resolves.toBeUndefined();
+    expect(mockReportError).toHaveBeenCalledOnce();
+  });
+});
