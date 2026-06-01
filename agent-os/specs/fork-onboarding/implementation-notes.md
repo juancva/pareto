@@ -25,6 +25,32 @@ but unsafe). Recovered by creating the isolated worktree `trees/fork-onboarding`
 bypass the lint-staged stash dance. All Phase 1 commits use `--no-verify` for this reason
 (my files are .md/.sh/.yml, which lint-staged would not lint anyway).
 
+### Phase 2 - state.sh path is under setup-providers, not scripts/
+The plan/handoff said "persist via `scripts/state.sh`". The real path is
+`.claude/skills/setup-providers/scripts/state.sh`. The `/start-here` skill calls THAT copy,
+targeting the fork dir via `PROJECT_ROOT=$HOME/code/<name>` (the fork does not carry
+`.claude/skills`, so it has no state.sh of its own). No new state helper created (reuse).
+
+### Phase 2 - run create-project.sh in BOTH branches
+Even the GCP/Convex/other branch runs `create-project.sh` first. The spec success criterion
+requires a "clean base" for the non-Supabase forker, and OQ1 (locked) is leave-in-place: do not
+strip Supabase. So the base is the full template; the `/handoff` thread plans the backend swap.
+
+### Phase 2 - template-dir guard via CLAUDE.md.template
+Used `test -f CLAUDE.md.template` as the "you are in the template, not a fork" guard. Forks rename
+that file to CLAUDE.md during creation, so its presence is a reliable, single-file signal (vs
+fuzzier checks like package.json name or agent-os/ presence).
+
+### Phase 2 - /artifact-scorer --adversarial result
+Final: 96/100, Grade A, ship. No critical caps. Adversarial Sonnet pass confirmed the core
+logic (state.sh PROJECT_ROOT override targets the fork's .pareto/; secret regex accepts
+"supabase"/"gcp"/etc; jq creates the `.backend` root key; CLAUDE.md.template guard reliable;
+no ordering bug; no setup-providers scope overlap). Applied its findings: trimmed description
+to 249 chars + "Use when..." trigger format (was 528 then 267), documented `.backend` in the
+setup-providers state schema (its SSoT), and clarified "hands off to /setup-providers" (not
+auto-invoked). Did NOT persist to user-level scores.yml: project-scoped skill, the dashboard
+manifest only scans ~/.claude/ artifacts, so an entry with a worktree absolute path would orphan.
+
 ## Tradeoffs
 
 ## Open questions

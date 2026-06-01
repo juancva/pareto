@@ -39,7 +39,7 @@ pnpm test:ci        # P0 + key P1 (auth, rpcs, logging) - CI
 pnpm test:all       # Full suite including integration/E2E
 ```
 
-**Post-fork:** `/setup-providers` (orchestrates Supabase remote + Vercel + Resend). See `docs/integrations/setup-providers.md`.
+**Start a fork:** `/start-here` (run from this template: backend choice + orchestrates create-project.sh -> dev:start -> verify -> setup-providers). **Post-fork:** `/setup-providers` (orchestrates Supabase remote + Vercel + Resend). See `docs/integrations/setup-providers.md`.
 Package manager is **pnpm** (lockfile enforced). First local run: `pnpm dev:start` (see `scripts/dev-start.sh`).
 
 ### Monorepo + Mobile Commands
