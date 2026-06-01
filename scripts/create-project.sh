@@ -168,7 +168,9 @@ for toml in "$HOME/code/"*/supabase/config.toml; do
   [[ "$toml" == *"/pareto/"* ]] && continue
   [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
   # Read the API port specifically (scoped to [api] section)
-  PORT_VAL=$(grep -A5 '^\[api\]' "$toml" | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+')
+  # `|| true` keeps a sibling project without a parseable [api] port from
+  # aborting the whole fork under `set -euo pipefail`.
+  PORT_VAL=$(grep -A5 '^\[api\]' "$toml" 2>/dev/null | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+' || true)
   if [ -n "$PORT_VAL" ] && [ "$PORT_VAL" -gt "$MAX_API_PORT" ]; then
     MAX_API_PORT=$PORT_VAL
   fi
