@@ -35,6 +35,7 @@ import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useAdminUpdateProfile, useAdminUpdateEmail } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
 import { uploadAvatar } from "@/lib/storage/avatars";
+import { reportError } from "@/lib/observability";
 import { adminEditUserSchema } from "@pareto/validators";
 import type { AdminUser } from "@pareto/hooks";
 
@@ -74,12 +75,16 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
   >({});
   const [showEmailConfirm, setShowEmailConfirm] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // isUploadingAvatar: true during the uploadAvatar call. Closes the double-submit
+  // window that exists because mutation isPending flags are false during the upload.
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
   const updateProfile = useAdminUpdateProfile();
   const updateEmail = useAdminUpdateEmail();
   const updateRole = useUpdateUserRole();
 
   const isPending = updateProfile.isPending || updateEmail.isPending || updateRole.isPending;
+  const isBusy = isPending || isUploadingAvatar;
 
   // Sync form to user when dialog opens or target changes.
   useEffect(() => {
@@ -89,6 +94,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     setAvatarCleared(false);
     setFieldErrors({});
     setSubmitError(null);
+    setIsUploadingAvatar(false);
     if (user) {
       setFirstName(user.firstName ?? "");
       setLastName(user.lastName ?? "");
@@ -143,12 +149,22 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     // Upload avatar bytes before the profile mutation so the DB path write and
     // the Storage object land as close together as possible. Path is stable:
     // "${userId}/avatar.webp" — upsert: true overwrites on retry.
+    // Capture the returned path so we use the actual stored path rather than
+    // reconstructing it client-side (avoids drift if the path format changes).
+    let uploadedAvatarPath: string | undefined;
     if (stagedAvatarFile && avatarChanged && !avatarCleared) {
+      setIsUploadingAvatar(true);
       try {
-        await uploadAvatar(stagedAvatarFile, user.id);
-      } catch {
+        uploadedAvatarPath = await uploadAvatar(stagedAvatarFile, user.id);
+      } catch (err) {
+        reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {
+          source: "edit-user-dialog",
+          userId: user.id,
+        });
         setSubmitError("Could not upload avatar. Please try again.");
         return;
+      } finally {
+        setIsUploadingAvatar(false);
       }
     }
 
@@ -167,7 +183,8 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
           userId: user.id,
           firstName,
           lastName,
-          avatarUrl: avatarChanged && !avatarCleared ? `${user.id}/avatar.webp` : undefined,
+          // Use the actual uploaded path instead of a reconstructed client-side path.
+          avatarUrl: uploadedAvatarPath,
           clearAvatar: avatarCleared,
         }),
       );
@@ -196,7 +213,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isPending) return;
+    if (isBusy) return;
 
     if (!hasChanges()) {
       toast.info("No changes to save.");
@@ -229,7 +246,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
       <Dialog
         open={user !== null && !showEmailConfirm}
         onOpenChange={(open) => {
-          if (!open && !isPending && !showEmailConfirm) onClose();
+          if (!open && !isBusy && !showEmailConfirm) onClose();
         }}
       >
         <DialogContent className="sm:max-w-lg">
@@ -357,11 +374,11 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
             )}
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
+              <Button type="button" variant="outline" onClick={onClose} disabled={isBusy}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? (
+              <Button type="submit" disabled={isBusy} aria-busy={isBusy}>
+                {isBusy ? (
                   <>
                     <Loader2 className="mr-2 size-4 animate-spin" />
                     Saving...
@@ -380,7 +397,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
       <AlertDialog
         open={showEmailConfirm}
         onOpenChange={(open) => {
-          if (!open && !isPending) setShowEmailConfirm(false);
+          if (!open && !isBusy) setShowEmailConfirm(false);
         }}
       >
         <AlertDialogContent>
@@ -393,11 +410,11 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleEmailCancel} disabled={isPending}>
+            <AlertDialogCancel onClick={handleEmailCancel} disabled={isBusy}>
               Cancel
             </AlertDialogCancel>
-            <AlertDialogAction onClick={handleEmailConfirm} disabled={isPending}>
-              {isPending ? (
+            <AlertDialogAction onClick={handleEmailConfirm} disabled={isBusy} aria-busy={isBusy}>
+              {isBusy ? (
                 <>
                   <Loader2 className="mr-2 size-4 animate-spin" />
                   Saving...
