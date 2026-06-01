@@ -1,3 +1,79 @@
+# Implementation Notes: email-design-system — Fase 3 (GoTrue + Deno adapter)
+
+Plan: agent-os/specs/email-design-system/ (Fase 3)
+Worktree: agent-a06ed3944ec0ce432
+Started: 2026-05-31
+
+## Design decisions
+
+### Spike result — @react-email/render does NOT URL-encode {{ .ConfirmationURL }}
+
+Spike ejecutado via lectura estática de `@react-email/button/dist/index.js`. El componente
+`Button` hace spread de `...props` a un `<a>` con zero URL-encoding. `render()` usa React's
+HTML serializer que escapa `<`, `>`, `&`, `"` pero preserva `{`, `.`, `}` verbatim. Conclusión:
+Estrategia A (render-based) es SEGURA. Alternativa rechazada: Estrategia B (sed-only desde .tmpl)
+— no habría establecido los componentes React Email como fuente de verdad.
+
+### Estrategia A implementada con Estrategia B como fallback
+
+Los dos scripts creados: `scripts/render-auth-emails.ts` (lógica de render, invocado por tsx) y
+`scripts/build-auth-templates.sh` (nuevo entry point en `scripts/`, con fallback a sed cuando
+tsx no está disponible). El script original en `.claude/skills/setup-providers/scripts/` no fue
+modificado porque los permisos bloquean escritura en `.claude/`. El nuevo script en `scripts/`
+es el entry point definitivo (ubicación más correcta: pertenece al proyecto, no al ecosistema
+user-scope).
+
+### raw `<a>` en lugar de `<Button>` de react-email para el CTA
+
+`<Button>` de @react-email/components agrega MSO conditional comments (Outlook VML) que renderizan
+como noise en los GoTrue templates. Como GoTrue no necesita compatibilidad VML, elegido: raw `<a>`
+dentro de un `<table role="presentation">` cell. Mismo output visual, zero MSO noise. Tradeoff:
+si el proyecto algún día envía los auth emails via el stack Node (no GoTrue), se pierde el button
+wrapper para Outlook. Aceptable: ADR-0111 establece que auth emails van siempre por GoTrue SMTP.
+
+### styles.ts creado en el worktree (no estaba presente)
+
+El worktree brancha de un commit anterior a Fase 2 (que crea styles.ts). Para desacoplar de Fase 2
+sin introducir imports relativos circulares, se creó `apps/web/lib/email/styles.ts` con valores
+idénticos al que Fase 2 crea. Cuando Fase 2 mergee, hay que verificar que los valores sean iguales
+(no hay riesgo de drift: ambos los derivan de los mismos tokens). Alternativa rechazada: duplicar
+valores inline en cada template -> se va en contra del principio del standard (imports desde styles.ts).
+
+### EmailChangeEmailProps.newEmail hecho opcional (no requerido)
+
+El original `email-change.tsx` tenía `newEmail: string` (requerido). Para GoTrue, se pasa como
+`"{{ .Email }}"` (literal string — siempre presente en producción). Pero para previews donde
+no se tiene el valor, `optional` es más seguro. Tradeoff: perder la garantía estática de que
+siempre hay newEmail. Aceptable: en producción GoTrue siempre provee `.Email`; en preview se
+renderiza sin ese campo y se ve igual (heading explica el cambio sin mostrar el email).
+
+## Deviations
+
+- El build script de actualización `build-auth-templates.sh` fue creado en `scripts/` (proyecto)
+  en lugar de modificar el original en `.claude/skills/setup-providers/scripts/` (permisos
+  denegados). Post-merge, el original en `.claude/skills/` debe actualizarse para invocar el
+  nuevo `scripts/build-auth-templates.sh` como delegado, o el setup-providers pipeline debe
+  apuntar al nuevo path.
+
+## Tradeoffs
+
+- **Estrategia A con fallback B:** ganado: React Email como SSoT de tokens. Perdido: tsx requerido
+  para Estrategia A (si el entorno no tiene tsx, fallback automático a sed). El fallback mantiene
+  producción funcional siempre.
+- **Scripts en `scripts/` vs `.claude/skills/`:** ganado: accesible en worktree, mejor ubicación
+  semántica. Perdido: el pipeline setup-providers aún apunta al path original. Requires un follow-up
+  de actualización del pipeline (noted en Deviations).
+
+## Open questions
+
+- ¿El `setup-providers` pipeline debe invocar `scripts/build-auth-templates.sh` directamente
+  o debe seguir llamando a `.claude/skills/setup-providers/scripts/build-auth-templates.sh`?
+  Si sigue en el original, ese script debe actualizarse para ser un wrapper del nuevo.
+- ¿Fase 2 (en su worktree separado) crea exactamente los mismos valores en `styles.ts`?
+  Verificar al momento del merge que no hay drift entre los dos worktrees.
+
+---
+
 # Implementation Notes: review-slice-1-auth
 
 Plan: ~/.claude/plans/de-todo-el-app-async-ullman.md (Slice 1)

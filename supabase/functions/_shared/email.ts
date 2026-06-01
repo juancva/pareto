@@ -16,6 +16,13 @@ export type SendEmailParams = {
   to: string | string[];
   subject: string;
   html: string;
+  /**
+   * Plain-text fallback body. HTML-only emails receive spam-filter penalties.
+   * Providing this field is mandatory per standard `integrations/transactional-email.md`.
+   * ADR-0080: text? added for plain-text part; Node adapter parity done in
+   * Fase 2 (apps/web/lib/email/index.ts).
+   */
+  text?: string;
   tags?: Array<{ name: string; value: string }>;
 };
 
@@ -33,6 +40,7 @@ export async function sendEmail({
   to,
   subject,
   html,
+  text,
   tags,
 }: SendEmailParams): Promise<SendEmailResult> {
   const apiKey = Deno.env.get("RESEND_API_KEY");
@@ -65,6 +73,7 @@ export async function sendEmail({
       to: recipients,
       subject,
       html,
+      ...(text !== undefined && { text }),
       tags,
     });
 
