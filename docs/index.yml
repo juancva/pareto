@@ -1106,7 +1106,7 @@ files:
     status: stub
     tech: [supabase, nextjs]
   - path: features/email/README.md
-    context: "Load when building email templates or transactional email flows. Three-track architecture: Track A (Route Handler + Resend SDK for transactional), Track B (Supabase Auth SMTP for auth emails), Track C (Resend webhook for delivery tracking, optional). ADR-0111 locks the DRY strategy."
+    context: "Load when building email templates or transactional email flows. Three-track architecture: Track A (Route Handler + Resend SDK for transactional), Track B (Supabase Auth SMTP for auth emails), Track C (Resend webhook for delivery tracking, optional). Unified React Email design-system (EmailLayout + 6 primitives, token SSoT in styles.ts) as of ADR-0121. Compose entry: /email-design skill; review entry: /email-review skill. ADR-0111 locks the DRY strategy."
     priority: medium
     status: active
     tech: [resend, nextjs, supabase]
@@ -1141,14 +1141,14 @@ files:
     status: stub
     tech: [resend, nextjs]
   - path: features/email/templates/react-email.md
-    context: "Load when implementing React Email Components."
+    context: "Load when implementing or debugging email templates, EmailLayout, the GoTrue HTML bake process, or token values in styles.ts. Documents the unified React Email design-system: 6 primitives, token SSoT, welcome (runtime) vs GoTrue (baked) split, bake flow, and Subjects SSoT table. ADR-0121."
     priority: medium
-    status: stub
-    tech: [resend, nextjs]
+    status: active
+    tech: [resend, nextjs, supabase]
   - path: features/email/transactional/README.md
-    context: "Load when implementing Transactional Email."
+    context: "Load when implementing a new Track A transactional email (Route Handler + Resend SDK). Lists shipped templates and the composition pattern using the React Email design-system."
     priority: medium
-    status: stub
+    status: active
     tech: [resend, nextjs]
   - path: features/email/transactional/confirmation.md
     context: "Load when working on email confirmation flow. AUTH-delegated: Supabase Auth generates the link and delivers via Resend SMTP (Track B). No custom Route Handler needed. Branded HTML template in supabase/templates/confirmation.html."

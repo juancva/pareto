@@ -195,9 +195,12 @@ Server Actions in `apps/web/lib/admin/server-actions.ts`. All gated by `requireA
 
 ## Email Utilities
 
-| Function             | File                 | Description                                                                                                                                                                                                                                       |
-| -------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sendEmail(options)` | `lib/email/index.ts` | Sends an email via Resend SDK; logs every attempt to `integration_logs`; dev fallback logs to console when `RESEND_API_KEY` is not set. Server-only (`import "server-only"`). Accepts `{ to, subject, react, tags? }`. Returns `{ data, error }`. |
+| Function / Export | File | Description |
+| --- | --- | --- |
+| `sendEmail(options)` | `apps/web/lib/email/index.ts` | Sends an email via Resend SDK; logs every attempt to `integration_logs`; dev fallback logs to console when `RESEND_API_KEY` is not set. Server-only (`import "server-only"`). Accepts `{ to, subject, react, tags? }`. Returns `{ data, error }`. |
+| `getBrand()` | `apps/web/lib/email/get-brand.ts` | Server-only, React `cache()`-wrapped. Reads `app_name`, `support_email`, `logo_url`, and `postal_address` from `get_public_app_settings()` RPC. Returns `Brand`: `{ appName, supportEmail, dashboardUrl, logoUrl?, postalAddress? }`. `logoUrl` and `postalAddress` return `undefined` (never `""`) when the row is absent or empty, preventing `EmailLayout` from rendering a broken `<Img src="">`. Node adapter; Deno mirror at `supabase/functions/_shared/get-brand.ts` must stay in sync (ADR-0080). |
+| `welcomeSubject(appName)` | `apps/web/lib/email/templates/welcome.tsx` | Returns the welcome email subject string (`"Welcome to {appName}"`). Named export so the Route Handler imports it without duplicating the string. |
+| `EmailLayout` + 5 primitives | `apps/web/lib/email/components/` | React Email design-system components. Barrel at `components/index.ts`. Exports: `EmailLayout`, `EmailButton`, `EmailHeading`, `EmailText`, `EmailFooter`, `EmailDivider`. Token SSoT: `apps/web/lib/email/styles.ts`. Full doc: `docs/features/email/templates/react-email.md`. Standard: `agent-os/standards/frontend/transactional-email-templates.md`. |
 
 ## Notification Utilities
 
