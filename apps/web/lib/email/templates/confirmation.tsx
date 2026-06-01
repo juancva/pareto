@@ -1,11 +1,11 @@
 /**
  * GoTrue auth email source: confirmation (signup) template.
  *
- * Build-time source for build-auth-templates.sh (Estrategia A — render-based).
+ * Build-time source for build-auth-templates.sh (Estrategia A -- render-based).
  * render() is called with confirmUrl="{{ .ConfirmationURL }}" so GoTrue's
  * Go template variable is preserved verbatim in the baked href.
  *
- * Token source: @/lib/email/styles — no inline hex or pixel values allowed.
+ * Token source: @/lib/email/styles -- no inline hex or pixel values allowed.
  * Tracked in git; the baked supabase/templates/confirmation.html is gitignored.
  *
  * Invariant: {{ .ConfirmationURL }} MUST appear in the href as-is.
@@ -54,18 +54,14 @@ export type ConfirmationEmailProps = {
   supportEmail?: string;
 };
 
-export function ConfirmationEmail({
-  appName,
-  confirmUrl,
-  supportEmail,
-}: ConfirmationEmailProps) {
+export function ConfirmationEmail({ appName, confirmUrl, supportEmail }: ConfirmationEmailProps) {
   return (
     <Html lang="en">
       <Head>
         <meta name="color-scheme" content="light dark" />
         <meta name="supported-color-schemes" content="light dark" />
       </Head>
-      <Preview>Confirm your {appName} email address</Preview>
+      <Preview>Click below to confirm your {appName} email and activate your account.</Preview>
       <Body
         style={{
           margin: 0,
@@ -94,6 +90,18 @@ export function ConfirmationEmail({
                   }}
                 >
                   <Section style={{ padding: CONTAINER_PADDING }}>
+                    {/* Wordmark header: replicates wordmarkStyle from EmailLayout */}
+                    <Text
+                      style={{
+                        fontSize: "20px",
+                        fontWeight: "bold",
+                        color: COLOR_TEXT_PRIMARY,
+                        margin: "0 0 24px",
+                      }}
+                    >
+                      {appName}
+                    </Text>
+
                     <Heading
                       as="h1"
                       style={{
@@ -115,8 +123,8 @@ export function ConfirmationEmail({
                         color: COLOR_TEXT_SECONDARY,
                       }}
                     >
-                      Thanks for signing up for {appName}. Please confirm your
-                      email address by clicking the button below.
+                      Thanks for signing up for {appName}. Please confirm your email address by
+                      clicking the button below.
                     </Text>
 
                     <Text
@@ -127,16 +135,11 @@ export function ConfirmationEmail({
                         color: COLOR_TEXT_SECONDARY,
                       }}
                     >
-                      This link expires in 24 hours. If you did not create an
-                      account, you can safely ignore this email.
+                      This link expires in 24 hours. If you did not create an account, you can
+                      safely ignore this email.
                     </Text>
 
-                    <table
-                      role="presentation"
-                      cellPadding={0}
-                      cellSpacing={0}
-                      border={0}
-                    >
+                    <table role="presentation" cellPadding={0} cellSpacing={0} border={0}>
                       <tbody>
                         <tr>
                           <td
@@ -167,9 +170,7 @@ export function ConfirmationEmail({
                       </tbody>
                     </table>
 
-                    <Hr
-                      style={{ borderColor: COLOR_BORDER, margin: "24px 0" }}
-                    />
+                    <Hr style={{ borderColor: COLOR_BORDER, margin: "24px 0" }} />
 
                     <Text
                       style={{
@@ -179,8 +180,7 @@ export function ConfirmationEmail({
                         color: COLOR_TEXT_MUTED,
                       }}
                     >
-                      If the button above does not work, copy and paste this URL
-                      into your browser:
+                      If the button above does not work, copy and paste this URL into your browser:
                       <br />
                       <Link
                         href={confirmUrl}
@@ -203,10 +203,7 @@ export function ConfirmationEmail({
                         }}
                       >
                         Need help? Contact us at{" "}
-                        <Link
-                          href={`mailto:${supportEmail}`}
-                          style={{ color: COLOR_TEXT_MUTED }}
-                        >
+                        <Link href={`mailto:${supportEmail}`} style={{ color: COLOR_TEXT_MUTED }}>
                           {supportEmail}
                         </Link>
                       </Text>

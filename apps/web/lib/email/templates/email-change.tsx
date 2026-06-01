@@ -1,12 +1,12 @@
 /**
  * GoTrue auth email source: email_change template.
  *
- * Build-time source for build-auth-templates.sh (Estrategia A — render-based).
+ * Build-time source for build-auth-templates.sh (Estrategia A -- render-based).
  * render() is called with confirmUrl="{{ .ConfirmationURL }}" and
  * newEmail="{{ .Email }}" so GoTrue's Go template variables are preserved
  * verbatim in the baked HTML.
  *
- * Token source: @/lib/email/styles — no inline hex or pixel values allowed.
+ * Token source: @/lib/email/styles -- no inline hex or pixel values allowed.
  * Tracked in git; the baked supabase/templates/email_change.html is gitignored.
  *
  * Invariant: {{ .ConfirmationURL }} MUST appear in the href as-is.
@@ -73,7 +73,7 @@ export function EmailChangeEmail({
         <meta name="color-scheme" content="light dark" />
         <meta name="supported-color-schemes" content="light dark" />
       </Head>
-      <Preview>Confirm your new email for {appName}</Preview>
+      <Preview>Confirm your new email address to update your {appName} account.</Preview>
       <Body
         style={{
           margin: 0,
@@ -102,6 +102,18 @@ export function EmailChangeEmail({
                   }}
                 >
                   <Section style={{ padding: CONTAINER_PADDING }}>
+                    {/* Wordmark header: replicates wordmarkStyle from EmailLayout */}
+                    <Text
+                      style={{
+                        fontSize: "20px",
+                        fontWeight: "bold",
+                        color: COLOR_TEXT_PRIMARY,
+                        margin: "0 0 24px",
+                      }}
+                    >
+                      {appName}
+                    </Text>
+
                     <Heading
                       as="h1"
                       style={{
@@ -123,8 +135,8 @@ export function EmailChangeEmail({
                         color: COLOR_TEXT_SECONDARY,
                       }}
                     >
-                      You requested an email change for your {appName} account.
-                      Please confirm your new email address:
+                      You requested an email change for your {appName} account. Please confirm your
+                      new email address:
                     </Text>
 
                     {newEmail ? (
@@ -149,16 +161,15 @@ export function EmailChangeEmail({
                         color: COLOR_TEXT_SECONDARY,
                       }}
                     >
-                      This link expires in 24 hours. If you did not request this
-                      change, please contact us immediately.
+                      {/*
+                       * Anti-enumeration copy (L2-07): preserve exactly.
+                       * Do not confirm whether an account exists with this email.
+                       */}
+                      This link expires in 24 hours. If you did not request this change, please
+                      contact us immediately.
                     </Text>
 
-                    <table
-                      role="presentation"
-                      cellPadding={0}
-                      cellSpacing={0}
-                      border={0}
-                    >
+                    <table role="presentation" cellPadding={0} cellSpacing={0} border={0}>
                       <tbody>
                         <tr>
                           <td
@@ -189,9 +200,7 @@ export function EmailChangeEmail({
                       </tbody>
                     </table>
 
-                    <Hr
-                      style={{ borderColor: COLOR_BORDER, margin: "24px 0" }}
-                    />
+                    <Hr style={{ borderColor: COLOR_BORDER, margin: "24px 0" }} />
 
                     <Text
                       style={{
@@ -201,8 +210,7 @@ export function EmailChangeEmail({
                         color: COLOR_TEXT_MUTED,
                       }}
                     >
-                      If the button above does not work, copy and paste this URL
-                      into your browser:
+                      If the button above does not work, copy and paste this URL into your browser:
                       <br />
                       <Link
                         href={confirmUrl}
@@ -225,10 +233,7 @@ export function EmailChangeEmail({
                         }}
                       >
                         Need help? Contact us at{" "}
-                        <Link
-                          href={`mailto:${supportEmail}`}
-                          style={{ color: COLOR_TEXT_MUTED }}
-                        >
+                        <Link href={`mailto:${supportEmail}`} style={{ color: COLOR_TEXT_MUTED }}>
                           {supportEmail}
                         </Link>
                       </Text>

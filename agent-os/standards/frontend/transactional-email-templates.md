@@ -155,6 +155,20 @@ Email clients handle dark mode inconsistently. The pragmatic posture:
 
 The result is "light by default, acceptable dark," which is the highest-compatibility posture without a dual-palette system.
 
+
+### Subjects SSoT
+
+| Email | Subject (template) | Where it lives |
+|---|---|---|
+| welcome | `Welcome to {appName}` | `welcomeSubject()` helper in `templates/welcome.tsx`, imported by `route.ts` |
+| confirmation | `Confirm your email` | `supabase/config.toml` `[auth.email.template.confirmation]` |
+| recovery | `Reset your password` | `supabase/config.toml` `[auth.email.template.recovery]` |
+| email_change | `Confirm your new email` | `supabase/config.toml` `[auth.email.template.email_change]` |
+| magic_link | `Your sign-in link` | `supabase/config.toml` `[auth.email.template.magic_link]` |
+
+Note: GoTrue reads subjects from config.toml at startup; there is no runtime injection path. The welcome email is the only one sent via Route Handler, so its subject is code-controlled.
+
+Note on L2-06 (postal address): `postalAddress` is optional in `EmailLayout` and `WelcomeEmail`. When absent, the footer omits the physical address. If your fork sends commercial email, set `postal_address` in `app_settings` to satisfy CAN-SPAM.
 ## Rules summary
 
 - Import all token values from `apps/web/lib/email/styles.ts`. No raw hex strings in template files.
