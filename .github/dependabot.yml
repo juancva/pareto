@@ -39,6 +39,14 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # ESLint 10 removed the deprecated context.getFilename() API that
+      # eslint-plugin-react (pulled in via eslint-config-next) still calls,
+      # so the major bump breaks `eslint .` at runtime. Hold at v9 until
+      # eslint-config-next ships an ESLint-10-compatible eslint-plugin-react.
+      # Re-evaluate then and lift this ignore.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions versions. Same workflow files use third-party actions
   # (actions/checkout, pnpm/action-setup, github/codeql-action). When a
