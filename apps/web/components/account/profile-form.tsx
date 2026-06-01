@@ -259,11 +259,7 @@ export function ProfileForm() {
       )}
 
       <div className="flex justify-end">
-        <Button
-          type="submit"
-          disabled={!isDirty || isBusy}
-          aria-busy={isBusy}
-        >
+        <Button type="submit" disabled={!isDirty || isBusy} aria-busy={isBusy}>
           {isBusy ? "Saving..." : "Save changes"}
         </Button>
       </div>

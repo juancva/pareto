@@ -60,7 +60,7 @@ frontend:
   form-handler-guard:
     description: "if (isLoading) return as first line in async form handlers — disabled button is UX, handler guard is protection"
   form-patterns:
-    description: "Forms SSoT: react-hook-form (3+ fields) + useActionState (1-2 fields, React 19) + useFormStatus + useOptimistic. Zod shared schema, client+server validation flow, error display, submit states, multi-step, async validation, shadcn FieldGroup/Field, validation modes"
+    description: "Forms SSoT: react-hook-form (3+ fields) + useActionState (1-2 fields, React 19) + useFormStatus + useOptimistic. Zod shared schema, client+server validation flow, error display, submit states, multi-step, async validation, shadcn FieldGroup/Field, validation modes. Field persistence model: all edits (including file/avatar) staged until Save; client checks UX-only; bytes + DB deferred atomically (ADR-0120)"
   graceful-degradation:
     description: "When something breaks, show something useful — fallbacks for every failure mode"
   interactive-states:

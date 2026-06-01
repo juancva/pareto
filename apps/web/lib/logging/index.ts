@@ -13,8 +13,8 @@ import type {
   AnalyticsEventPayload,
   IntegrationLogPayload,
   LogLevel,
+  Database,
 } from "@pareto/types";
-import type { Database } from "@pareto/types";
 
 // Typed RPC name: the compiler now catches typos in function names (e.g. the
 // prior log_error->log_event regression that shipped to production). Using
@@ -27,8 +27,15 @@ function sanitizeContext(context?: Record<string, unknown>): Record<string, unkn
   return sanitize(context) as Record<string, unknown>;
 }
 
-async function callRpc(fnName: LoggingRpcName, params: Record<string, unknown>): Promise<void> {
+async function callRpc(
+  fnName: LoggingRpcName,
+  buildParams: () => Record<string, unknown>,
+): Promise<void> {
   try {
+    // buildParams() runs INSIDE the try so a throwing getter on a payload (or a
+    // sanitizer error) is swallowed here and never propagates to the caller.
+    // Outhouse principle: logging must never crash app flow.
+    const params = buildParams();
     const supabase = createServiceClient();
     // The function name is fully typed (LoggingRpcName) — this is the primary
     // guard against typo regressions (e.g. log_error->log_event). Args are
@@ -50,12 +57,12 @@ function logSystem(
   message: string,
   context?: Record<string, unknown>,
 ): Promise<void> {
-  return callRpc("log_event", {
+  return callRpc("log_event", () => ({
     p_level: level,
     p_source: source,
     p_message: scrubMessage(message),
     p_context: sanitizeContext(context) ?? {},
-  });
+  }));
 }
 
 export function logError(
@@ -66,6 +73,8 @@ export function logError(
   return logSystem("error", source, message, context);
 }
 
+// logWarn/logDebug are intentional template API (complete 4-level surface);
+// forks use them as needed. 0 prod call sites in the base template is expected.
 export function logWarn(
   source: string,
   message: string,
@@ -92,35 +101,40 @@ export function logDebug(
 
 /** Record an audit trail entry for a user action */
 export function logAudit(payload: AuditEventPayload): Promise<void> {
-  return callRpc("log_audit_event", {
+  return callRpc("log_audit_event", () => ({
     p_user_id: payload.userId,
     p_action: payload.action,
     p_entity_type: payload.entityType ?? null,
     p_entity_id: payload.entityId ?? null,
-    p_before_data: sanitize(payload.beforeData) ?? null,
-    p_after_data: sanitize(payload.afterData) ?? null,
+    // exemptEmail: when unsafeAuditFullEmail=true, email keys bypass masking so
+    // the full old/new address is forensically reconstructible from audit_logs.
+    // All other secrets (tokens, passwords, etc.) are still redacted.
+    p_before_data:
+      sanitize(payload.beforeData, { exemptEmail: payload.unsafeAuditFullEmail }) ?? null,
+    p_after_data:
+      sanitize(payload.afterData, { exemptEmail: payload.unsafeAuditFullEmail }) ?? null,
     p_ip_address: payload.ipAddress ?? null,
-  });
+  }));
 }
 
 /** Record a server-side analytics event */
 export function logAnalytics(payload: AnalyticsEventPayload): Promise<void> {
-  return callRpc("log_analytics_event", {
+  return callRpc("log_analytics_event", () => ({
     p_user_id: payload.userId ?? null,
     p_event_name: payload.eventName,
     p_properties: sanitize(payload.properties) ?? null,
     p_session_id: payload.sessionId ?? null,
-  });
+  }));
 }
 
 /** Record an inbound/outbound third-party API call (Resend, OpenRouter, Stripe, etc.) */
 export function logIntegration(payload: IntegrationLogPayload): Promise<void> {
-  return callRpc("log_integration_event", {
+  return callRpc("log_integration_event", () => ({
     p_service: payload.service,
     p_direction: payload.direction,
     p_status_code: payload.statusCode ?? null,
     p_request_summary: sanitize(payload.requestSummary) ?? null,
     p_response_summary: sanitize(payload.responseSummary) ?? null,
     p_duration_ms: payload.durationMs ?? null,
-  });
+  }));
 }

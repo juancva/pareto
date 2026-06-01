@@ -48,6 +48,7 @@ Location: `.pareto/setup-state.json` (gitignored). Metadata only; no secrets.
 {
   "version": "1",
   "started_at": "ISO8601",
+  "backend": "supabase|gcp|convex|other|null",
   "providers": {
     "supabase": { "status": "pending|ready|skipped|error|external", "project_ref": null, "url": null, "last_smoke_at": null },
     "vercel":   { "status": "pending|ready|skipped|error|external", "project_id": null, "preview_url": null, "last_smoke_at": null },
@@ -55,6 +56,8 @@ Location: `.pareto/setup-state.json` (gitignored). Metadata only; no secrets.
   }
 }
 ```
+
+`backend` is set by `/start-here` at fork-creation time (the chosen data layer); `null`/absent if the fork was created without `/start-here`. Metadata only, like the rest of the file.
 
 Statuses:
 - `pending`: not started
