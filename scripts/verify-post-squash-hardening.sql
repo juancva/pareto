@@ -215,6 +215,24 @@ BEGIN
     END LOOP;
   END LOOP;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (%).',
+  -- ----- Class F/PUBLIC: log tables must NOT grant write to PUBLIC -----
+  -- PUBLIC is the implicit all-roles grant. anon/authenticated inheritance is already
+  -- covered by Class F above; this asserts the PUBLIC grantee directly so a fork's
+  -- pg_dump cannot silently re-open a PUBLIC write path. Migration 20260601010317.
+  FOREACH tbl IN ARRAY f_no_anon_no_auth_write_tables LOOP
+    IF EXISTS (
+      SELECT 1
+      FROM pg_class c
+      CROSS JOIN LATERAL aclexplode(c.relacl) acl
+      WHERE c.oid = tbl::regclass
+        AND acl.grantee = 0  -- 0 = PUBLIC
+        AND acl.privilege_type IN ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
+    ) THEN
+      RAISE EXCEPTION
+        'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F/PUBLIC): % grants write to PUBLIC. Re-apply 20260601010317_logging_audit_hardening_followups.', tbl;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (anon/auth + PUBLIC, %).',
     realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1), array_length(f_no_anon_no_auth_write_tables, 1);
 END $$;
