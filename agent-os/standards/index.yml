@@ -79,6 +79,8 @@ frontend:
     description: "7 common AI-generated React bugs: stale closures, missing keys, effect loops, etc."
   design-first-workflow:
     description: "4-step UI workflow: component research, mockup, human approval, implementation. CDD approach."
+  transactional-email-templates:
+    description: "Design-system rules for transactional emails: EmailLayout (card, brand header, optional hero slot), token SSoT from styles.ts (colors, fonts, radii, max-width), four primitives (EmailButton, EmailHeading, EmailText, EmailFooter), plain-text generation via render(), GoTrue bake pipeline, dark-mode posture. Companion to integrations/transactional-email.md and integrations/email-template-quality.md."
   design-tokens-sync:
     description: "Three-file token contract: apps/web/globals.css + packages/config/tailwind/tokens.ts + apps/mobile/tailwind.config.ts. Every new semantic token must land in all three. Dark mode on mobile requires explicit dark: variants."
   responsive-design-patterns:
@@ -338,6 +340,8 @@ integrations:
     description: "Server-side first, never trust client prices, webhook verification, idempotency"
   transactional-email:
     description: "Send the right email at the right time — Resend/provider setup, templates, deliverability"
+  email-template-quality:
+    description: "Four-layer review checklist for transactional email templates: L1 code/rendering (inline CSS, no flexbox, system fonts, Outlook VML), L2 content/copy (subject length, one CTA, anti-enumeration), L3 deliverability/security (SPF/DKIM/DMARC, plain-text part, no click-tracking on auth emails, GoTrue token invariant), L4 ADR-0080 adapter parity (Node+Deno both carry text? field). Use during authoring and /email-review."
 
 react-query:
   mobile-query-client:
