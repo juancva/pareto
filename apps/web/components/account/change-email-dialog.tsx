@@ -26,6 +26,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -122,9 +123,7 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
         <DialogHeader>
           <DialogTitle>{pendingEmail ? "Confirmation sent" : "Change email address"}</DialogTitle>
           {!pendingEmail && (
-            <DialogDescription>
-              Enter your current password and the new email address.
-            </DialogDescription>
+            <DialogDescription>Enter your new email address below.</DialogDescription>
           )}
         </DialogHeader>
 
@@ -165,13 +164,14 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
                 </p>
                 <FormField
                   control={form.control}
-                  name="currentPassword"
+                  name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Current password</FormLabel>
+                      <FormLabel>New email address</FormLabel>
                       <FormControl>
-                        <PasswordInput
-                          autoComplete="current-password"
+                        <Input
+                          type="email"
+                          autoComplete="email"
                           autoFocus
                           aria-required="true"
                           {...field}
@@ -188,12 +188,19 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
               <div className="flex flex-col gap-4">
                 <FormField
                   control={form.control}
-                  name="email"
+                  name="currentPassword"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>New email address</FormLabel>
+                      <FormLabel>Current password</FormLabel>
+                      <FormDescription>
+                        Just confirming it&rsquo;s you before we update your email.
+                      </FormDescription>
                       <FormControl>
-                        <Input type="email" autoComplete="email" aria-required="true" {...field} />
+                        <PasswordInput
+                          autoComplete="current-password"
+                          aria-required="true"
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
