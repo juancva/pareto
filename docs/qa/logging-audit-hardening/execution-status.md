@@ -31,18 +31,18 @@
   - Grant regression guard added to `verify-post-squash-hardening.sql` (D1 list now 26 fns).
   - Security review: APPROVE (0 P0/P1; 2 P3 non-blocking — P3-1: consider REVOKE FROM PUBLIC on 7 tables for fork-safety; P3-2: add test for audit_logs/user_consents still blocked even when GUC='true').
 
+## DONE (committed + verified)
+
+- **Phase 3** — 5 commits, 642 web + 81 mobile tests green, tsc 0 errors, lint 0 new errors:
+  - `61a8074b` C2 critical: callRpc thunk — sanitization inside try boundary + double-import fix + swallow-boundary tests.
+  - `f799b2b2` S3: keys.ts (non-server-only SSoT) + sanitizer.ts imports from it + SanitizeOpts/exemptEmail + scrub.ts key-name redaction + scrub.test.ts cases.
+  - `c00d58a1` S4: AuditEventPayload.unsafeAuditFullEmail + logAudit exemptEmail + changeUserEmailAction flag + email-fidelity tests.
+  - `4059b1b2` S7: void consistency in email/index.ts (5 calls).
+  - `67ec520c` S8/Tier2: comment on logWarn/logDebug as intentional template API.
+  - 3.0 investigation: mobile has no server-side logging; C2/S3 are web-only confirmed.
+
 ## REMAINING (not started)
 
-- **Phase 3** (logging code; independent of DB):
-  3.0 grep apps/mobile/src for C2/S3 equivalent; 3.1 C2 (critical) move sanitization inside callRpc try; 3.2 S3 key-name redaction in scrub.ts; 3.3 S4 changeUserEmailAction full-fidelity email; 3.4 S7 consistent void log*(); 3.5 S8/Tier2 logWarn/logDebug + double import.
-  [Phase 2 done — see DONE section above]
-- **Phase 3** (logging code; independent of DB):
-  - 3.0 FIRST: grep `apps/mobile/src` for an equivalent server-side logging/sanitizer sharing the C2/S3 bug (audit only covered web). `packages/types/src/logging.ts` shares payload TYPES; `packages/utils/src/sanitize.ts` is UNRELATED (search/filename, not PII).
-  - 3.1 C2 (critical): move sanitization INSIDE `callRpc`'s try in `apps/web/lib/logging/index.ts`. ONE approach: callRpc takes raw payload + sanitizer fn. MUST also cover `logSystem` (logError/Warn/Info/Debug path) — scrubMessage/sanitizeContext run outside the try there too. Add unit test: throwing-getter payload does NOT reject.
-  - 3.2 S3: add key-name redaction to `apps/web/lib/observability/scrub.ts`. CONSTRAINT: scrub.ts is isomorphic, sanitizer.ts is server-only → extract SENSITIVE_KEYS to a NON-server-only shared module under `apps/web/lib/sanitization/` (alongside regex.ts), import from both.
-  - 3.3 S4: full-fidelity email in `changeUserEmailAction` audit (per decision #2).
-  - 3.4 S7: consistent `void` fire-and-forget in `apps/web/lib/email/index.ts` (lines ~117/126/140/153/165).
-  - 3.5 S8 (Tier 2): logWarn/logInfo/logDebug 0 prod calls — keep logError+logInfo, drop logWarn+logDebug OR comment as intentional template API.
 - **Phase 4** (a11y, audit-logs UI, low risk): 4.1 toolbar always-mounted (skeleton only around table), 4.2 aria-label on date-range PopoverTrigger, 4.3 onCloseAutoFocus returns focus to row, 4.4 aria-labelledby + tabIndex on before/after `<pre>`, 4.5 verify warning-badge contrast (WebAIM/Lighthouse first).
 - **Phase 5** (nice-to-have Tier 1): page-size default drift (hook 10 vs RPC 20), stale comment on get_email_delivery_status, bulk_insert_notifications → assert_internal_role, search-input-hint → useId(), double @pareto/types import. Tier 2 surfaces: email_logs dead columns (breaking change for types), get_admin_audit_logs JSON triple round-trip, user_consents admin read RPC (GDPR).
 - **Phase 6** (close): typegen if schema changed, `/full-review-loop` re-verify the diff, `/update-docs` (supabase-foundation.md, technical-inventory, app-snapshot, CHANGELOG), index ADR-0119 in docs/index.yml, PR to dev.
