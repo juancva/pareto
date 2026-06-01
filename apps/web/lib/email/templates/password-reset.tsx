@@ -1,11 +1,11 @@
 /**
  * GoTrue auth email source: recovery (password-reset) template.
  *
- * Build-time source for build-auth-templates.sh (Estrategia A — render-based).
+ * Build-time source for build-auth-templates.sh (Estrategia A -- render-based).
  * render() is called with confirmUrl="{{ .ConfirmationURL }}" so GoTrue's
  * Go template variable is preserved verbatim in the baked href.
  *
- * Token source: @/lib/email/styles — no inline hex or pixel values allowed.
+ * Token source: @/lib/email/styles -- no inline hex or pixel values allowed.
  * Tracked in git; the baked supabase/templates/recovery.html is gitignored.
  *
  * Invariant: {{ .ConfirmationURL }} MUST appear in the href as-is.
@@ -54,18 +54,14 @@ export type PasswordResetEmailProps = {
   supportEmail?: string;
 };
 
-export function PasswordResetEmail({
-  appName,
-  confirmUrl,
-  supportEmail,
-}: PasswordResetEmailProps) {
+export function PasswordResetEmail({ appName, confirmUrl, supportEmail }: PasswordResetEmailProps) {
   return (
     <Html lang="en">
       <Head>
         <meta name="color-scheme" content="light dark" />
         <meta name="supported-color-schemes" content="light dark" />
       </Head>
-      <Preview>Reset your {appName} password</Preview>
+      <Preview>We received a password reset request for your {appName} account.</Preview>
       <Body
         style={{
           margin: 0,
@@ -95,6 +91,18 @@ export function PasswordResetEmail({
                   }}
                 >
                   <Section style={{ padding: CONTAINER_PADDING }}>
+                    {/* Wordmark header: replicates wordmarkStyle from EmailLayout */}
+                    <Text
+                      style={{
+                        fontSize: "20px",
+                        fontWeight: "bold",
+                        color: COLOR_TEXT_PRIMARY,
+                        margin: "0 0 24px",
+                      }}
+                    >
+                      {appName}
+                    </Text>
+
                     <Heading
                       as="h1"
                       style={{
@@ -116,8 +124,8 @@ export function PasswordResetEmail({
                         color: COLOR_TEXT_SECONDARY,
                       }}
                     >
-                      We received a request to reset your {appName} account
-                      password. Click the button below to choose a new password.
+                      We received a request to reset your {appName} account password. Click the
+                      button below to choose a new password.
                     </Text>
 
                     <Text
@@ -128,21 +136,21 @@ export function PasswordResetEmail({
                         color: COLOR_TEXT_SECONDARY,
                       }}
                     >
-                      This link expires in 1 hour. If you did not request a
-                      password reset, you can safely ignore this email — your
-                      password will not change.
+                      {/*
+                       * Anti-enumeration copy (L2-07): preserve exactly.
+                       * The phrase "If you did not request a password reset"
+                       * must not be made more specific (e.g., mentioning
+                       * whether an account exists) to prevent user enumeration.
+                       */}
+                      This link expires in 1 hour. If you did not request a password reset, you can
+                      safely ignore this email. Your password will not change.
                     </Text>
 
                     {/*
                      * CTA: raw <a> in a table cell for Outlook/Gmail/Apple Mail parity.
                      * confirmUrl is NEVER URL-encoded (invariant above).
                      */}
-                    <table
-                      role="presentation"
-                      cellPadding={0}
-                      cellSpacing={0}
-                      border={0}
-                    >
+                    <table role="presentation" cellPadding={0} cellSpacing={0} border={0}>
                       <tbody>
                         <tr>
                           <td
@@ -173,9 +181,7 @@ export function PasswordResetEmail({
                       </tbody>
                     </table>
 
-                    <Hr
-                      style={{ borderColor: COLOR_BORDER, margin: "24px 0" }}
-                    />
+                    <Hr style={{ borderColor: COLOR_BORDER, margin: "24px 0" }} />
 
                     <Text
                       style={{
@@ -185,8 +191,7 @@ export function PasswordResetEmail({
                         color: COLOR_TEXT_MUTED,
                       }}
                     >
-                      If the button above does not work, copy and paste this URL
-                      into your browser:
+                      If the button above does not work, copy and paste this URL into your browser:
                       <br />
                       <Link
                         href={confirmUrl}
@@ -209,10 +214,7 @@ export function PasswordResetEmail({
                         }}
                       >
                         Need help? Contact us at{" "}
-                        <Link
-                          href={`mailto:${supportEmail}`}
-                          style={{ color: COLOR_TEXT_MUTED }}
-                        >
+                        <Link href={`mailto:${supportEmail}`} style={{ color: COLOR_TEXT_MUTED }}>
                           {supportEmail}
                         </Link>
                       </Text>

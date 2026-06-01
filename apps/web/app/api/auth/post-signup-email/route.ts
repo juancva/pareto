@@ -19,7 +19,7 @@ import { checkRateLimit } from "@/lib/security/rate-limit";
 import { logError } from "@/lib/logging";
 import { sendEmail } from "@/lib/email";
 import { getBrand } from "@/lib/email/get-brand";
-import { WelcomeEmail } from "@/lib/email/templates/welcome";
+import { WelcomeEmail, welcomeSubject } from "@/lib/email/templates/welcome";
 import { reportError } from "@/lib/observability";
 import { render } from "@react-email/render";
 import React from "react";
@@ -198,7 +198,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return json({ ok: false, error: "Email service configuration error." }, 500, cors);
   }
 
-  const subject = `Welcome to ${brand.appName}`;
+  const subject = welcomeSubject(brand.appName);
   const userName: string | undefined =
     typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : undefined;
 
@@ -208,6 +208,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     appName: brand.appName,
     supportEmail: brand.supportEmail || undefined,
     dashboardUrl: brand.dashboardUrl,
+    logoUrl: brand.logoUrl,
+    postalAddress: brand.postalAddress,
     userName,
   });
 
