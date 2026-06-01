@@ -377,8 +377,15 @@ fi
 
 # Auto-inject Supabase keys from running instance (single call)
 SUPABASE_ENV=$(pnpm supabase status -o env 2>/dev/null || true)
-ANON_KEY=$(echo "$SUPABASE_ENV" | grep '^ANON_KEY=' | cut -d'=' -f2-)
-SERVICE_ROLE_KEY=$(echo "$SUPABASE_ENV" | grep '^SERVICE_ROLE_KEY=' | cut -d'=' -f2-)
+# Supabase is migrating the env names ANON_KEY/SERVICE_ROLE_KEY (legacy JWT) to
+# PUBLISHABLE_KEY/SECRET_KEY (sb_publishable_/sb_secret_). The CLI emits both
+# today; reading only the legacy names would silently skip injection once they
+# are dropped. Prefer the new names, fall back to legacy. ANON_KEY/SERVICE_ROLE_KEY
+# below hold the RESOLVED values so the gate + injection lines stay unchanged.
+ANON_KEY=$(echo "$SUPABASE_ENV" | grep '^PUBLISHABLE_KEY=' | cut -d'=' -f2-)
+[ -z "$ANON_KEY" ] && ANON_KEY=$(echo "$SUPABASE_ENV" | grep '^ANON_KEY=' | cut -d'=' -f2-)
+SERVICE_ROLE_KEY=$(echo "$SUPABASE_ENV" | grep '^SECRET_KEY=' | cut -d'=' -f2-)
+[ -z "$SERVICE_ROLE_KEY" ] && SERVICE_ROLE_KEY=$(echo "$SUPABASE_ENV" | grep '^SERVICE_ROLE_KEY=' | cut -d'=' -f2-)
 API_URL=$(echo "$SUPABASE_ENV" | grep '^API_URL=' | cut -d'=' -f2-)
 
 if [ -n "$ANON_KEY" ] && [ -n "$SERVICE_ROLE_KEY" ] && [ -f apps/web/.env.local ]; then

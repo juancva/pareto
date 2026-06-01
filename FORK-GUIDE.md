@@ -208,8 +208,11 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 5. **Start the web dev server**
 
    ```bash
-   pnpm dev               # Next.js on http://localhost:3000
+   pnpm dev:start         # injects Supabase env + uses the fork's assigned port, then Next.js
    ```
+
+   Use `dev:start`, not plain `pnpm dev`: `dev` ignores the assigned port and skips env
+   injection, which breaks auth redirects on a non-default port.
 
 6. **Start the mobile dev server** (optional; requires `apps/mobile/.env.local` from step 4)
 
