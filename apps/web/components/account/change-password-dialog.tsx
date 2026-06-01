@@ -28,6 +28,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -137,6 +138,9 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Current password</FormLabel>
+                  <FormDescription>
+                    Just confirming it&rsquo;s you before we change your password.
+                  </FormDescription>
                   <FormControl>
                     <PasswordInput
                       autoComplete="current-password"
