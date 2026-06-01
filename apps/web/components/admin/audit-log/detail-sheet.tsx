@@ -36,16 +36,28 @@ interface AuditLogDetailSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   entry: AuditLogEntry | null;
+  /** Forwarded to SheetContent so the caller can return focus to the row that
+   *  opened the sheet when it closes (a11y). */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
-export function AuditLogDetailSheet({ open, onOpenChange, entry }: AuditLogDetailSheetProps) {
+export function AuditLogDetailSheet({
+  open,
+  onOpenChange,
+  entry,
+  onCloseAutoFocus,
+}: AuditLogDetailSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="!w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent
+        side="right"
+        className="!w-full overflow-y-auto sm:max-w-lg"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <SheetHeader>
           <SheetTitle>Audit log entry</SheetTitle>
           <SheetDescription>Full details for this audit entry.</SheetDescription>
@@ -125,9 +137,16 @@ export function AuditLogDetailSheet({ open, onOpenChange, entry }: AuditLogDetai
 
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 <div>
-                  <p className="text-muted-foreground mb-1 text-xs">Before</p>
+                  <p id="audit-before-label" className="text-muted-foreground mb-1 text-xs">
+                    Before
+                  </p>
                   {entry.beforeData ? (
-                    <pre className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs">
+                    <pre
+                      role="region"
+                      aria-labelledby="audit-before-label"
+                      tabIndex={0}
+                      className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs"
+                    >
                       {JSON.stringify(entry.beforeData, null, 2)}
                     </pre>
                   ) : (
@@ -136,9 +155,16 @@ export function AuditLogDetailSheet({ open, onOpenChange, entry }: AuditLogDetai
                 </div>
 
                 <div>
-                  <p className="text-muted-foreground mb-1 text-xs">After</p>
+                  <p id="audit-after-label" className="text-muted-foreground mb-1 text-xs">
+                    After
+                  </p>
                   {entry.afterData ? (
-                    <pre className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs">
+                    <pre
+                      role="region"
+                      aria-labelledby="audit-after-label"
+                      tabIndex={0}
+                      className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs"
+                    >
                       {JSON.stringify(entry.afterData, null, 2)}
                     </pre>
                   ) : (
