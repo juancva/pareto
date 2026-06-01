@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,7 @@ export function SearchInput({
   className,
 }: SearchInputProps) {
   const [value, setValue] = useState(defaultValue);
+  const hintId = useId();
   const onChangeRef = useRef(onChange);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const isFirstRender = useRef(true);
@@ -109,7 +110,7 @@ export function SearchInput({
           onKeyDown={handleKeyDown}
           className="pr-8 pl-8"
           aria-label={ariaLabel}
-          aria-describedby={showHint ? "search-input-hint" : undefined}
+          aria-describedby={showHint ? hintId : undefined}
         />
         {value.length > 0 && (
           <button
@@ -123,7 +124,7 @@ export function SearchInput({
         )}
       </div>
       {showHint && (
-        <p id="search-input-hint" className="text-muted-foreground mt-1 text-xs">
+        <p id={hintId} className="text-muted-foreground mt-1 text-xs">
           Type at least {minLength} characters
         </p>
       )}

@@ -61,6 +61,17 @@ export interface AuditLogsResponse {
   totalCount: number | undefined;
 }
 
+/**
+ * Default page size for the admin audit logs table. SSoT shared by the factory
+ * default below AND the nuqs `page-size` URL default (apps/web search-params).
+ * Both must use this constant so the RSC prefetch queryKey and the client
+ * refetch queryKey agree; a divergence causes a skeleton flash + double fetch.
+ * Intentionally 10 (matches FIXED_ADMIN_TABLE_PAGE_SIZE in the web pagination
+ * UI); the RPC's own `p_page_size DEFAULT 20` is only a fallback for param-less
+ * direct callers and is never reached from the app (callers always pass this).
+ */
+export const ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE = 10;
+
 export interface AuditLogParams {
   cursor?: string | null;
   pageSize?: number;
@@ -112,7 +123,7 @@ export function toAuditLogEntry(raw: AuditLogEntryRaw, client: ParetoClient): Au
 export function adminAuditLogsQueryOptions(client: ParetoClient, params?: AuditLogParams) {
   const filters = {
     cursor: params?.cursor ?? null,
-    pageSize: params?.pageSize ?? 10,
+    pageSize: params?.pageSize ?? ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE,
     search: params?.search ?? null,
     userId: params?.userId ?? null,
     action: params?.action ?? null,
