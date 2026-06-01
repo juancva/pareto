@@ -570,6 +570,11 @@ files:
     priority: high
     status: active
     tech: [supabase, nextjs, postgres]
+  - path: decisions/0124-fork-backend-checkpoint.md
+    context: "Load when extending /start-here, adding real support for a non-Supabase backend (GCP/Convex), or asked why fork onboarding chooses the backend at scaffold time instead of a runtime adapter. ADR-0124: /start-here records the backend choice in .pareto/setup-state.json; non-Supabase paths leave the working base in place + warn + /handoff (no strip in v1)."
+    priority: high
+    status: active
+    tech: [supabase, nextjs]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium

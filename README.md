@@ -45,6 +45,8 @@ pnpm dev:start    # Docker + Supabase + Next.js on http://localhost:3000
 
 Mobile (optional): `pnpm sync-env:mobile && pnpm dev:mobile`.
 
+Creating a new project from this template (not just running it)? Run `/start-here` from Claude Code: it asks your backend and orchestrates the fork end-to-end. See [`docs/fork-guide.md`](docs/fork-guide.md).
+
 Full setup, env vars, monorepo layout, deploy steps, and tech stack details: [**FORK-GUIDE.md**](FORK-GUIDE.md).
 
 **Email (Resend) at fork-time.** A fresh Resend account on the Free plan only delivers to the account-owner's email until you add and verify a custom domain; sends to any other address return 200 and go nowhere. Read [`docs/integrations/email-resend.md`](docs/integrations/email-resend.md) before designing tests or wiring the welcome email; it lists the verified limits (100/day, 5 req/s), the official CLI/MCP, and which steps an AI can automate vs which steps still need you at your DNS registrar.
