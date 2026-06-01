@@ -73,6 +73,8 @@ export function logError(
   return logSystem("error", source, message, context);
 }
 
+// logWarn/logDebug are intentional template API (complete 4-level surface);
+// forks use them as needed. 0 prod call sites in the base template is expected.
 export function logWarn(
   source: string,
   message: string,
