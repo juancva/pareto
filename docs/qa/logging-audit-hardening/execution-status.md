@@ -41,11 +41,22 @@
   - `67ec520c` S8/Tier2: comment on logWarn/logDebug as intentional template API.
   - 3.0 investigation: mobile has no server-side logging; C2/S3 are web-only confirmed.
 
-## REMAINING (not started)
+## DONE (committed + verified)
 
-- **Phase 4** (a11y, audit-logs UI, low risk): 4.1 toolbar always-mounted (skeleton only around table), 4.2 aria-label on date-range PopoverTrigger, 4.3 onCloseAutoFocus returns focus to row, 4.4 aria-labelledby + tabIndex on before/after `<pre>`, 4.5 verify warning-badge contrast (WebAIM/Lighthouse first).
-- **Phase 5** (nice-to-have Tier 1): page-size default drift (hook 10 vs RPC 20), stale comment on get_email_delivery_status, bulk_insert_notifications → assert_internal_role, search-input-hint → useId(), double @pareto/types import. Tier 2 surfaces: email_logs dead columns (breaking change for types), get_admin_audit_logs JSON triple round-trip, user_consents admin read RPC (GDPR).
-- **Phase 6** (close): typegen if schema changed, `/full-review-loop` re-verify the diff, `/update-docs` (supabase-foundation.md, technical-inventory, app-snapshot, CHANGELOG), index ADR-0119 in docs/index.yml, PR to dev.
+- **Phase 4** (a11y, audit-logs UI) — commits `7692e791` + `61d0ebcd` (review fixes):
+  - 4.1 filters always-mounted (skeleton/error only around table+pagination); 4.2 aria-label on date-range PopoverTrigger; 4.3 focus returns to triggering row on sheet close (`triggerRowRef` + `onCloseAutoFocus`, guarded with `isConnected`); 4.4 before/after JSON `<pre>` keyboard-scrollable + `aria-labelledby` (no `role="region"` per frontend review); 4.5 MEASURED `--warning` text contrast (2.10:1 on `bg-warning/10` = AA FAIL) → light-mode token darkened to `oklch(0.52 0.13 76)` (4.88:1, passes AA; dark mode unchanged).
+  - Reviewed: frontend-reviewer (P0 isConnected + P1 landmarks/ids fixed) + code-reviewer (APPROVE).
+
+- **Phase 5 Tier 1** (cleanup) — commit `5082e052` (frontend) + folded into `402dbbdc` (DB):
+  - page-size SSoT: `ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE` (10) shared by factory + nuqs default (RPC's DEFAULT 20 unreachable from app); `search-input` `useId()`; `bulk_insert_notifications` → `assert_internal_role` (in Phase 6 migration); stale `get_email_delivery_status` COMMENT corrected (Phase 6 migration). Double `@pareto/types` import was already fixed in Phase 3 (skipped).
+  - Tier 2 (surfaced to user, NOT auto-done): `email_logs` dead columns, `get_admin_audit_logs` JSON triple round-trip, `user_consents` admin/DPO read RPC.
+
+- **Phase 6** (close) — commit `402dbbdc`:
+  - Migration `20260601010317_logging_audit_hardening_followups`: P3-1 REVOKE write privs FROM PUBLIC on 7 tables; **P3-2 (security fix found via the test):** `enforce_append_only` purge bypass whitelisted to the 5 purgeable tables so `audit_logs`+`user_consents` are never deletable under the GUC; `bulk_insert_notifications` fail-closed gate; `get_email_delivery_status` comment.
+  - `scripts/verify-append-only-keep-tables.sql` (new) + Class F/PUBLIC addition to `verify-post-squash-hardening.sql`: both green. `pnpm test:pr` 642 green, tsc + lint clean. typegen backfilled the 5 Phase-2 `purge_*` RPCs into `database.types.ts`.
+  - security-reviewer: APPROVE-WITH-NITS (Nit 3 applied). Docs: ADR-0119 + ADR-0120 indexed, DEBT-017 (GDPR erasure) added, CHANGELOG + supabase-foundation + event-logging updated.
+
+## STATUS: DONE — ready for PR to `dev`.
 
 ## Gotchas hit this session
 

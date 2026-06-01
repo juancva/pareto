@@ -38,3 +38,29 @@ darker, slightly less saturated amber. Acceptable (more legible), but user-vetoa
 ### Deferred
 Live `/visual-qa` (3 viewports) deferred to Phase 6's full-review-loop pass (needs
 running stack + admin auth + seeded audit rows). Code verified by tsc + lint.
+
+## Phase 5-6 - Worktree logging-audit-hardening
+
+### Page-size SSoT (Phase 5)
+The UI intentionally wants 10 (canonical FIXED_ADMIN_TABLE_PAGE_SIZE). Single-sourced
+the factory default + nuqs default to one exported const so RSC-prefetch and client
+queryKeys cannot diverge. Left the RPC's DEFAULT 20 untouched (never reached: the app
+always passes pageSize explicitly); recreating a 200-line RPC for a dead default = churn.
+
+### P3-2 was a real security finding, not just a test (Phase 6)
+Writing the P3-2 test revealed the `enforce_append_only` purge bypass was table-AGNOSTIC:
+`DELETE FROM audit_logs` SUCCEEDED under `app.purge_context='true'`. The ADR-0119 KEEP
+guarantee rested only on the discipline that purge_* fns never target those tables (a weak,
+caller-dependent invariant). Fixed structurally: whitelisted the bypass to the 5 purgeable
+tables. Expanded Phase 6 scope, but it is the correct fix (no weak solutions). Recorded in
+the migration header + ADR-0120 context + CHANGELOG.
+
+### Stale comment fixed forward, not in place
+`get_email_delivery_status` COMMENT was stale (claimed authenticated GRANT, revoked by
+20260531032538). Corrected via a new `COMMENT ON FUNCTION` in the Phase 6 migration rather
+than editing the historical (immutable) migration file.
+
+### Deferred to user (Phase 5 Tier 2 + visual)
+email_logs dead columns, get_admin_audit_logs JSON round-trip, user_consents DPO RPC, the
+--warning solid-fill visual check (password-strength-meter), and P1#4 (activatable-row
+role="button" — pre-existing + cross-cutting across admin tables). Surfaced, not auto-done.
