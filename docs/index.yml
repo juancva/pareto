@@ -550,6 +550,16 @@ files:
     priority: medium
     status: active
     tech: [supabase, global]
+  - path: decisions/0122-log-retention-and-purge.md
+    context: "Load when working on log tables (system_logs, analytics_events, integration_logs, email_logs, email_events), the enforce_append_only trigger + its txn-local purge bypass (app.purge_context), the purge_* SECURITY DEFINER fns + pg_cron jobs, or any retention window question. ADR-0122: retention per table (system/integration 90d, analytics/email/email_events 180d) with audit_logs + user_consents KEEP-forever; the purge bypass is whitelisted to the 5 purgeable tables only (KEEP tables always 42501 on UPDATE/DELETE even under the GUC). Verified by scripts/verify-append-only-keep-tables.sql."
+    priority: high
+    status: active
+    tech: [supabase, postgres]
+  - path: decisions/0123-full-email-fidelity-in-audit-trail.md
+    context: "Load when working on email-change auditing, the audit_logs before/after payload, the logAudit exemptEmail option / AuditEventPayload.unsafeAuditFullEmail flag, or the account-deletion / GDPR-erasure flow. ADR-0123: changeUserEmailAction (and only it) stores full old+new email in KEEP-forever audit_logs (deliberate exception to the email-redaction default) for forensic completeness; this creates a right-to-be-forgotten obligation tracked as a DEBT item (account-deletion must anonymize audit_logs email fields)."
+    priority: high
+    status: active
+    tech: [supabase, nextjs, postgres]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium

@@ -18,6 +18,14 @@ export type AuditEventPayload = {
   beforeData?: Record<string, unknown>;
   afterData?: Record<string, unknown>;
   ipAddress?: string;
+  /**
+   * When true, beforeData/afterData skip EMAIL masking so the full email is
+   * persisted to audit_logs for forensic reconstruction (e.g. admin email-change).
+   * All other secrets (tokens, passwords, etc.) are still fully redacted.
+   * Use ONLY for admin-only + append-only audit sinks. Greppable: audit every
+   * use of this flag during security review.
+   */
+  unsafeAuditFullEmail?: boolean;
 };
 
 /** Payload for analytics_events via log_analytics_event() RPC */

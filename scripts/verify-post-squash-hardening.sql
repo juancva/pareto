@@ -60,7 +60,14 @@ DECLARE
     'public.cleanup_orphan_user_files()',
     'public.get_alert_email()',
     'public.get_email_delivery_status(text)',
-    'public.get_notification_flag(text)'
+    'public.get_notification_flag(text)',
+    -- Phase 2 (ADR-0122): retention purge fns are SECURITY DEFINER + service_role-only.
+    -- A future pg_dump squash re-grants them to anon/authenticated; this guard catches it.
+    'public.purge_system_logs()',
+    'public.purge_integration_logs()',
+    'public.purge_analytics_events()',
+    'public.purge_email_logs()',
+    'public.purge_email_events()'
   ];
   -- Class D2: functions that must NOT be EXECUTE-able by anon, but MUST stay
   -- EXECUTE-able by authenticated (RLS-referenced helpers + authenticated RPC surface).
@@ -104,7 +111,26 @@ DECLARE
     'public.get_all_legal_pages()',
     'public.immutable_unaccent(text)'
   ];
+  -- Class F: append-only / log tables that must NOT be write-able by anon OR
+  -- authenticated. pg_dump emits GRANT ALL (including TRUNCATE, which is gated by
+  -- neither RLS nor the enforce_append_only trigger) to anon/authenticated on every
+  -- squash, so this asserts the revoke survives. SELECT is intentionally NOT checked
+  -- (RLS gates reads); service_role is intentionally NOT checked (the app writes
+  -- through SECURITY DEFINER RPCs that run as owner). Migration
+  -- 20260531213337_logging_audit_hardening. If a fork adds another append-only table,
+  -- add it here AND to that migration's array.
+  f_no_anon_no_auth_write_tables text[] := ARRAY[
+    'public.audit_logs',
+    'public.email_logs',
+    'public.system_logs',
+    'public.integration_logs',
+    'public.analytics_events',
+    'public.email_events',
+    'public.user_consents'
+  ];
   sig text;
+  tbl text;
+  write_priv text;
   realtime_policy_count int;
   storage_public_count int;
 BEGIN
@@ -176,6 +202,37 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%).',
-    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1);
+  -- ----- Class F: log tables must NOT be write-able by anon OR authenticated -----
+  -- TRUNCATE is the load-bearing one: RLS and the append-only trigger do not gate it,
+  -- so a regressed GRANT ALL leaves a silent path to wipe an audit table.
+  FOREACH tbl IN ARRAY f_no_anon_no_auth_write_tables LOOP
+    FOREACH write_priv IN ARRAY ARRAY['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] LOOP
+      IF has_table_privilege('anon', tbl, write_priv)
+         OR has_table_privilege('authenticated', tbl, write_priv) THEN
+        RAISE EXCEPTION
+          'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F): % is %-able by anon/authenticated. Re-apply 20260531213337_logging_audit_hardening.', tbl, write_priv;
+      END IF;
+    END LOOP;
+  END LOOP;
+
+  -- ----- Class F/PUBLIC: log tables must NOT grant write to PUBLIC -----
+  -- PUBLIC is the implicit all-roles grant. anon/authenticated inheritance is already
+  -- covered by Class F above; this asserts the PUBLIC grantee directly so a fork's
+  -- pg_dump cannot silently re-open a PUBLIC write path. Migration 20260601010317.
+  FOREACH tbl IN ARRAY f_no_anon_no_auth_write_tables LOOP
+    IF EXISTS (
+      SELECT 1
+      FROM pg_class c
+      CROSS JOIN LATERAL aclexplode(c.relacl) acl
+      WHERE c.oid = tbl::regclass
+        AND acl.grantee = 0  -- 0 = PUBLIC
+        AND acl.privilege_type IN ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
+    ) THEN
+      RAISE EXCEPTION
+        'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F/PUBLIC): % grants write to PUBLIC. Re-apply 20260601010317_logging_audit_hardening_followups.', tbl;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (anon/auth + PUBLIC, %).',
+    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1), array_length(f_no_anon_no_auth_write_tables, 1);
 END $$;

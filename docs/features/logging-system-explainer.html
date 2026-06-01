@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Logs y Auditoría — Pareto (explicador visual)</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #171a23;
+    --panel-2: #1e222e;
+    --border: #2a2f3d;
+    --text: #e6e9ef;
+    --muted: #98a2b3;
+    --accent: #6ea8fe;
+    --ok: #3ddc97;
+    --ok-bg: rgba(61, 220, 151, 0.12);
+    --warn: #ffb347;
+    --warn-bg: rgba(255, 179, 71, 0.12);
+    --danger: #ff6b6b;
+    --invisible: #b58bff;
+    --invisible-bg: rgba(181, 139, 255, 0.12);
+    --visible: #3ddc97;
+    --visible-bg: rgba(61, 220, 151, 0.12);
+    --code-bg: #11141c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    font-size: 15px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 40px 24px 80px; }
+  header.hero {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    background: linear-gradient(160deg, #1a1f2e 0%, #141823 100%);
+    margin-bottom: 32px;
+  }
+  header.hero h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.5px; }
+  header.hero p { margin: 0; color: var(--muted); max-width: 720px; }
+  .meta-line { margin-top: 16px; font-size: 13px; color: var(--muted); }
+  .meta-line code { background: var(--code-bg); padding: 2px 7px; border-radius: 6px; color: var(--accent); }
+
+  h2 {
+    font-size: 21px;
+    margin: 44px 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.3px;
+  }
+  h3 { font-size: 16px; margin: 28px 0 10px; }
+  p { margin: 10px 0; }
+  .lead { color: var(--muted); }
+  .term { color: var(--accent); font-style: normal; border-bottom: 1px dotted var(--accent); cursor: help; }
+
+  .tldr {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 10px;
+    padding: 18px 22px;
+    margin: 18px 0;
+  }
+  .tldr strong { color: var(--text); }
+
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 16px 0 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .dot.visible { background: var(--visible); }
+  .dot.invisible { background: var(--invisible); }
+  .dot.partial { background: var(--warn); }
+
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  td code, th code { background: var(--code-bg); padding: 1px 6px; border-radius: 5px; font-size: 12.5px; color: #c9d4f0; }
+
+  .tag { display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 6px; font-weight: 600; white-space: nowrap; }
+  .tag.visible { background: var(--visible-bg); color: var(--visible); }
+  .tag.invisible { background: var(--invisible-bg); color: var(--invisible); }
+  .tag.partial { background: var(--warn-bg); color: var(--warn); }
+  .tag.mand { background: rgba(255,107,107,0.14); color: var(--danger); }
+  .tag.reco { background: var(--warn-bg); color: var(--warn); }
+  .tag.never { background: rgba(152,162,179,0.14); color: var(--muted); }
+
+  .cards { display: grid; grid-template-columns: 1fr; gap: 16px; margin: 18px 0; }
+  .card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .card.visible { border-left: 4px solid var(--visible); }
+  .card.invisible { border-left: 4px solid var(--invisible); }
+  .card.partial { border-left: 4px solid var(--warn); }
+  .card-head {
+    padding: 14px 18px; display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; background: var(--panel-2); flex-wrap: wrap;
+  }
+  .card-head .title { display: flex; align-items: center; gap: 10px; }
+  .card-head h3 { margin: 0; font-size: 15px; }
+  .card-head h3 code { background: var(--code-bg); padding: 2px 8px; border-radius: 6px; color: #c9d4f0; }
+  .card-body { padding: 16px 18px; }
+  .card-body .purpose { color: var(--muted); margin: 0 0 12px; }
+  .kv { display: grid; grid-template-columns: 130px 1fr; gap: 4px 14px; font-size: 13px; margin-top: 10px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; }
+
+  .flow {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px;
+    margin: 18px 0;
+    overflow-x: auto;
+  }
+  pre.ascii {
+    margin: 0; font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    font-size: 12.5px; line-height: 1.5; color: #c9d4f0; white-space: pre;
+  }
+  pre.ascii .c-write { color: var(--invisible); }
+  pre.ascii .c-read { color: var(--visible); }
+  pre.ascii .c-ext { color: var(--warn); }
+  pre.ascii .c-tbl { color: var(--accent); }
+
+  .note { background: var(--warn-bg); border: 1px solid rgba(255,179,71,0.3); border-radius: 10px; padding: 14px 18px; margin: 16px 0; font-size: 14px; }
+  .note.sec { background: var(--invisible-bg); border-color: rgba(181,139,255,0.3); }
+  .note.ok { background: var(--ok-bg); border-color: rgba(61,220,151,0.3); }
+  .note strong { color: var(--text); }
+
+  .field-table td:first-child code { color: #8fd3ff; }
+  footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12.5px; }
+  .glossary dt { color: var(--accent); font-weight: 600; margin-top: 10px; }
+  .glossary dd { margin: 0 0 4px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>Sistema de Logs y Auditoría</h1>
+    <p>Qué guarda la app en la base de datos cada vez que pasa algo: errores, acciones de usuarios, correos, llamadas a servicios externos, consentimientos legales. Qué se ve en el panel de admin y qué no. Mapa completo basado en el código real, no en suposiciones.</p>
+    <div class="meta-line">
+      Proyecto <code>pareto</code> · Generado 2026-05-31 · Fuente: <code>supabase/migrations/</code> + <code>apps/web/lib/logging/</code> + <code>app/(app)/admin/</code>
+    </div>
+  </header>
+
+  <div class="tldr">
+    <strong>TLDR.</strong> Hay <strong>dos sistemas separados</strong> que registran cosas. (1) <span class="term">Logging en base de datos</span> (siempre activo, guarda en Postgres). (2) <span class="term">Observabilidad PostHog</span> (opcional, manda datos a un servicio externo, NO a tu base de datos). De las <strong>9 tablas</strong> que guardan registros en la base de datos, solo <strong>1 tiene pantalla completa en el admin</strong> (<code>audit_logs</code>) y <strong>1 muestra un solo dato</strong> (<code>user_activity</code> → columna "última actividad"). Las otras <strong>7 son invisibles en la interfaz</strong>, y eso es <em>casi siempre a propósito</em>: son tablas de seguridad de solo-escritura.
+  </div>
+
+  <!-- ============================================================ -->
+  <h2>1. Los dos sistemas (no confundirlos)</h2>
+  <p class="lead">Mucha gente cree que "los logs" son una sola cosa. En esta app son dos canales distintos que viven en lugares distintos.</p>
+
+  <div class="cards">
+    <div class="card visible">
+      <div class="card-head">
+        <div class="title"><span class="dot visible"></span><h3>Sistema A: Logging en base de datos</h3></div>
+        <span class="tag visible">SIEMPRE ACTIVO</span>
+      </div>
+      <div class="card-body">
+        <p class="purpose">Cada registro se guarda en una tabla de tu propia base de datos (Postgres). Tú eres dueño de esos datos para siempre y los puedes consultar con SQL. Es la "memoria oficial" de la app.</p>
+        <dl class="kv">
+          <dt>Dónde vive el código</dt><dd><code>apps/web/lib/logging/index.ts</code> (solo servidor)</dd>
+          <dt>Funciones</dt><dd><code>logError</code>, <code>logWarn/Info/Debug</code>, <code>logAudit</code>, <code>logAnalytics</code>, <code>logIntegration</code></dd>
+          <dt>Destino</dt><dd>Tablas en Postgres vía <span class="term">RPC</span> (función de base de datos)</dd>
+          <dt>Privacidad</dt><dd>Pasa por un <span class="term">sanitizador</span> que borra datos sensibles antes de guardar</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card partial">
+      <div class="card-head">
+        <div class="title"><span class="dot partial"></span><h3>Sistema B: Observabilidad (PostHog)</h3></div>
+        <span class="tag partial">OPCIONAL · EXTERNO</span>
+      </div>
+      <div class="card-body">
+        <p class="purpose">Manda eventos y errores a PostHog, un servicio externo de analítica. NO guarda nada en tu base de datos. Está apagado en local y se activa solo con una variable de entorno. Sirve para dashboards y embudos, no para auditoría legal.</p>
+        <dl class="kv">
+          <dt>Dónde vive el código</dt><dd><code>apps/web/lib/observability/index.ts</code></dd>
+          <dt>Funciones</dt><dd><code>reportError</code>, <code>trackEvent</code>, <code>identifyUser</code>, <code>resetUser</code></dd>
+          <dt>Destino</dt><dd>PostHog (servidor externo), NO la base de datos</dd>
+          <dt>Privacidad</dt><dd>Su propio <code>scrub.ts</code> que además borra UUIDs (la base de datos sí los conserva)</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <strong>La diferencia que importa:</strong> si mañana apagas PostHog, no pierdes nada que sea legalmente importante, porque la auditoría y los errores críticos ya están en <em>tu</em> base de datos (Sistema A). PostHog (Sistema B) es para entender comportamiento de producto, no para "quién hizo qué y cuándo".
+  </div>
+
+  <!-- ============================================================ -->
+  <h2>2. Cómo viaja un registro (flujo)</h2>
+  <p class="lead">Ejemplo: un admin cambia el rol de un usuario. Este es el camino completo.</p>
+
+  <div class="flow">
+<pre class="ascii">
+  Acción del usuario (ej: admin cambia un rol)
+        │
+        ▼
+  ┌─────────────────────────────┐
+  │  Server Action / Edge Func  │   código del servidor
+  └─────────────┬───────────────┘
+                │ llama a logAudit({ action, before, after, ... })
+                ▼
+  ┌─────────────────────────────┐
+  │  sanitizer.ts               │   borra password, email, tokens, PII
+  └─────────────┬───────────────┘
+                │ datos ya limpios
+                ▼
+  ┌─────────────────────────────┐
+  │  <span class="c-write">RPC log_audit_event()</span>       │   función de DB con permisos elevados
+  │  (SECURITY DEFINER)         │   solo service_role puede llamarla
+  └─────────────┬───────────────┘
+                │ INSERT
+                ▼
+  ┌─────────────────────────────┐
+  │  Tabla <span class="c-tbl">audit_logs</span>           │   append-only (no se puede editar ni borrar)
+  └──────┬───────────────┬──────┘
+         │               │
+   <span class="c-write">trigger</span>          <span class="c-read">RLS: solo admin lee</span>
+         │               │
+         ▼               ▼
+  <span class="c-write">Realtime push</span>   <span class="c-read">RPC get_admin_audit_logs()</span>
+  "admin-audit-       │
+   logs-updates"      ▼
+         │      ┌──────────────────────┐
+         └─────▶│ /admin/audit-logs UI │  ◀── la ÚNICA tabla con pantalla completa
+                └──────────────────────┘
+</pre>
+  </div>
+
+  <p>Las demás tablas de logs siguen el mismo patrón hasta el INSERT, pero <strong>se detienen ahí</strong>: no tienen RPC de lectura ni pantalla. Los datos entran y se quedan guardados, consultables solo por SQL directo o por un admin de base de datos.</p>
+
+  <!-- ============================================================ -->
+  <h2>3. Mapa maestro: qué se trackea y qué se ve</h2>
+
+  <div class="legend">
+    <span class="pill"><span class="dot visible"></span> Visible en admin</span>
+    <span class="pill"><span class="dot partial"></span> Visible parcial (un solo dato)</span>
+    <span class="pill"><span class="dot invisible"></span> Invisible (solo en DB)</span>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Tabla</th><th>Qué guarda</th><th>Quién escribe</th><th>Quién lee</th><th>En el admin</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>audit_logs</code></td>
+        <td>Acciones de usuarios y admins (login, cambio de perfil, acciones admin) con foto antes/después</td>
+        <td><code>log_audit_event</code></td>
+        <td>Solo admin (RLS)</td>
+        <td><span class="tag visible">SÍ · pantalla completa</span></td>
+      </tr>
+      <tr>
+        <td><code>user_activity</code></td>
+        <td>Última vez que cada usuario estuvo activo (1 fila por usuario)</td>
+        <td><code>touch_user_activity</code></td>
+        <td>Solo admin (RLS)</td>
+        <td><span class="tag partial">PARCIAL · columna "última actividad"</span></td>
+      </tr>
+      <tr>
+        <td><code>system_logs</code></td>
+        <td>Logs técnicos del servidor (error / warn / info / debug) para depurar</td>
+        <td><code>log_event</code></td>
+        <td>Solo admin (RLS)</td>
+        <td><span class="tag invisible">NO · solo en DB</span></td>
+      </tr>
+      <tr>
+        <td><code>integration_logs</code></td>
+        <td>Llamadas a servicios externos (Resend, Stripe, OpenRouter): entrada/salida, código, duración</td>
+        <td><code>log_integration_event</code></td>
+        <td>Solo admin (RLS)</td>
+        <td><span class="tag invisible">NO · solo en DB</span></td>
+      </tr>
+      <tr>
+        <td><code>analytics_events</code></td>
+        <td>Eventos de producto del lado servidor (complemento de PostHog dentro de tu DB)</td>
+        <td><code>log_analytics_event</code></td>
+        <td>Solo admin (RLS)</td>
+        <td><span class="tag invisible">NO · solo en DB</span></td>
+      </tr>
+      <tr>
+        <td><code>email_logs</code></td>
+        <td>Cada correo enviado: destinatario, asunto, plantilla, estado, error</td>
+        <td><code>log_email</code></td>
+        <td>Solo admin (RLS)</td>
+        <td><span class="tag invisible">NO · solo en DB</span></td>
+      </tr>
+      <tr>
+        <td><code>email_events</code></td>
+        <td>Eventos de entrega de Resend (entregado, abierto, rebotado) vía webhook</td>
+        <td><code>record_email_event</code></td>
+        <td>Solo admin (RLS)</td>
+        <td><span class="tag invisible">NO · solo en DB *</span></td>
+      </tr>
+      <tr>
+        <td><code>user_consents</code></td>
+        <td>Aceptación de términos y privacidad (cumplimiento GDPR)</td>
+        <td><code>record_consent</code></td>
+        <td>Cada usuario sus propias filas</td>
+        <td><span class="tag invisible">NO · ni siquiera admin</span></td>
+      </tr>
+      <tr>
+        <td><code>notifications</code></td>
+        <td>Notificaciones in-app por usuario (no es un "log" clásico, pero queda guardado)</td>
+        <td><code>create_notification</code> / <code>bulk_insert</code></td>
+        <td>Cada usuario las suyas</td>
+        <td><span class="tag partial">PARCIAL · campana del usuario</span></td>
+      </tr>
+    </tbody>
+  </table>
+  <p style="font-size:12.5px;color:var(--muted);">* <code>email_events</code> sí tiene una función de lectura (<code>get_email_delivery_status</code>) que deriva el estado de entrega, pero ninguna pantalla del admin la usa todavía.</p>
+
+  <div class="note sec">
+    <strong>Por qué son invisibles (y por qué normalmente está bien):</strong> estas tablas son de <span class="term">solo-escritura</span> y <span class="term">append-only</span>. Significa que la app puede meter registros pero nadie (ni siquiera un admin desde la app) puede editarlos ni borrarlos: un <span class="term">trigger</span> bloquea cualquier UPDATE o DELETE. Esto es un diseño de seguridad deliberado: una bitácora que se puede borrar no sirve como evidencia. La pregunta para ti no es "¿hay un bug?" sino "¿quieres pantallas de admin para leer estas tablas?".
+  </div>
+
+  <!-- ============================================================ -->
+  <h2>4. Las funciones que escriben (API de la app)</h2>
+  <p class="lead">Esto es lo que un desarrollador llama desde el código. La columna "uso" indica si la regla del proyecto la exige o solo la recomienda.</p>
+
+  <table>
+    <thead><tr><th>Función</th><th>Qué hace</th><th>Tabla destino</th><th>Uso</th><th>Llamadas reales</th></tr></thead>
+    <tbody>
+      <tr><td><code>logError(source, msg, ctx)</code></td><td>Registra un error capturado</td><td><code>system_logs</code> (level=error)</td><td><span class="tag mand">OBLIGATORIO</span></td><td>~50 lugares</td></tr>
+      <tr><td><code>logAudit(payload)</code></td><td>Registra acción auditable con antes/después</td><td><code>audit_logs</code></td><td><span class="tag reco">RECOMENDADO</span></td><td>~9 lugares</td></tr>
+      <tr><td><code>logIntegration(payload)</code></td><td>Registra llamada a API externa</td><td><code>integration_logs</code></td><td><span class="tag reco">RECOMENDADO</span></td><td>~5 lugares</td></tr>
+      <tr><td><code>logAnalytics(payload)</code></td><td>Registra evento de negocio</td><td><code>analytics_events</code></td><td><span class="tag reco">RECOMENDADO</span></td><td>~1 lugar</td></tr>
+      <tr><td><code>logWarn / logInfo / logDebug</code></td><td>Otros niveles de log técnico</td><td><code>system_logs</code></td><td><span class="tag never">DISCRECIONAL</span></td><td>0 en producción</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <strong>Observación de calidad:</strong> <code>logWarn</code>, <code>logInfo</code> y <code>logDebug</code> existen pero <strong>no se usan en producción</strong> (0 llamadas). Y <code>logAnalytics</code> tiene una sola llamada. No es un error, pero es código que se mantiene sin tracción. Candidato a revisar en la fase 2.
+  </div>
+
+  <!-- ============================================================ -->
+  <h2>5. Detalle de campos por tabla</h2>
+  <p class="lead">Los campos exactos de cada tabla, tal como están en la migración. Útil para entender qué información se guarda realmente.</p>
+
+  <!-- audit_logs -->
+  <div class="card visible">
+    <div class="card-head">
+      <div class="title"><span class="dot visible"></span><h3><code>audit_logs</code></h3></div>
+      <span class="tag visible">Visible · /admin/audit-logs</span>
+    </div>
+    <div class="card-body">
+      <p class="purpose">Bitácora inmutable de acciones, con foto del estado antes y después del cambio. La única tabla con pantalla completa, búsqueda, filtros y actualización en vivo (Realtime).</p>
+      <table class="field-table">
+        <thead><tr><th>Campo</th><th>Tipo</th><th>Significado</th></tr></thead>
+        <tbody>
+          <tr><td><code>id</code></td><td>uuid</td><td>Identificador del registro (uso interno, no se muestra)</td></tr>
+          <tr><td><code>user_id</code></td><td>uuid</td><td>Quién hizo la acción (se muestra resuelto como nombre + email)</td></tr>
+          <tr><td><code>action</code></td><td>text</td><td>Qué pasó (ej: <code>user.login</code>, <code>profile.update</code>)</td></tr>
+          <tr><td><code>entity_type</code></td><td>text</td><td>Sobre qué tipo de objeto (ej: <code>profile</code>, <code>user</code>)</td></tr>
+          <tr><td><code>entity_id</code></td><td>text</td><td>El ID específico del objeto afectado</td></tr>
+          <tr><td><code>before_data</code></td><td>jsonb</td><td>Cómo estaba antes (foto previa)</td></tr>
+          <tr><td><code>after_data</code></td><td>jsonb</td><td>Cómo quedó después</td></tr>
+          <tr><td><code>ip_address</code></td><td>text</td><td>Desde qué IP (se muestra solo en el detalle)</td></tr>
+          <tr><td><code>created_at</code></td><td>timestamptz</td><td>Cuándo ocurrió</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:12.5px;color:var(--muted);margin-top:6px;">Realtime: trigger <code>broadcast_audit_log_insert</code> → canal <code>admin-audit-logs-updates</code> (la tabla se actualiza sola al insertar).</p>
+    </div>
+  </div>
+
+  <!-- system_logs -->
+  <div class="card invisible">
+    <div class="card-head">
+      <div class="title"><span class="dot invisible"></span><h3><code>system_logs</code></h3></div>
+      <span class="tag invisible">Invisible · solo DB</span>
+    </div>
+    <div class="card-body">
+      <p class="purpose">Logs técnicos del servidor para depurar. Aquí caen todos los <code>logError</code>. Pensado para purgar registros de más de 90 días con un job programado.</p>
+      <table class="field-table">
+        <thead><tr><th>Campo</th><th>Tipo</th><th>Significado</th></tr></thead>
+        <tbody>
+          <tr><td><code>id</code></td><td>bigint</td><td>Identificador (entero, optimizado para alto volumen)</td></tr>
+          <tr><td><code>level</code></td><td>text</td><td>Severidad: <code>error</code>, <code>warn</code>, <code>info</code>, <code>debug</code></td></tr>
+          <tr><td><code>source</code></td><td>text</td><td>De dónde viene el log (módulo o función)</td></tr>
+          <tr><td><code>message</code></td><td>text</td><td>Mensaje (cortado a 4096 caracteres)</td></tr>
+          <tr><td><code>context</code></td><td>jsonb</td><td>Datos extra (máx 64 KB, ya sanitizados)</td></tr>
+          <tr><td><code>created_at</code></td><td>timestamptz</td><td>Cuándo</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- integration_logs -->
+  <div class="card invisible">
+    <div class="card-head">
+      <div class="title"><span class="dot invisible"></span><h3><code>integration_logs</code></h3></div>
+      <span class="tag invisible">Invisible · solo DB</span>
+    </div>
+    <div class="card-body">
+      <p class="purpose">Cada vez que la app habla con un servicio externo (Resend para correos, Stripe para pagos, OpenRouter para IA) se anota aquí: en qué dirección, con qué resultado y cuánto tardó.</p>
+      <table class="field-table">
+        <thead><tr><th>Campo</th><th>Tipo</th><th>Significado</th></tr></thead>
+        <tbody>
+          <tr><td><code>id</code></td><td>uuid</td><td>Identificador</td></tr>
+          <tr><td><code>service</code></td><td>text</td><td>Qué servicio (ej: <code>resend</code>, <code>stripe</code>)</td></tr>
+          <tr><td><code>direction</code></td><td>text</td><td><code>inbound</code> (entra) o <code>outbound</code> (sale)</td></tr>
+          <tr><td><code>status_code</code></td><td>integer</td><td>Código HTTP de respuesta</td></tr>
+          <tr><td><code>request_summary</code></td><td>text</td><td>Resumen de lo que se mandó</td></tr>
+          <tr><td><code>response_summary</code></td><td>text</td><td>Resumen de lo que respondió</td></tr>
+          <tr><td><code>duration_ms</code></td><td>integer</td><td>Cuánto tardó (milisegundos)</td></tr>
+          <tr><td><code>created_at</code></td><td>timestamptz</td><td>Cuándo</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- analytics_events -->
+  <div class="card invisible">
+    <div class="card-head">
+      <div class="title"><span class="dot invisible"></span><h3><code>analytics_events</code></h3></div>
+      <span class="tag invisible">Invisible · solo DB</span>
+    </div>
+    <div class="card-body">
+      <p class="purpose">Eventos de producto del lado servidor, guardados en tu DB para poder consultarlos con SQL (complemento de PostHog que no depende de un externo).</p>
+      <table class="field-table">
+        <thead><tr><th>Campo</th><th>Tipo</th><th>Significado</th></tr></thead>
+        <tbody>
+          <tr><td><code>id</code></td><td>uuid</td><td>Identificador</td></tr>
+          <tr><td><code>user_id</code></td><td>uuid</td><td>Quién generó el evento (puede ser nulo)</td></tr>
+          <tr><td><code>event_name</code></td><td>text</td><td>Nombre del evento (1 a 200 caracteres)</td></tr>
+          <tr><td><code>properties</code></td><td>jsonb</td><td>Datos del evento (máx 64 KB)</td></tr>
+          <tr><td><code>session_id</code></td><td>text</td><td>Sesión asociada</td></tr>
+          <tr><td><code>created_at</code></td><td>timestamptz</td><td>Cuándo</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- email_logs -->
+  <div class="card invisible">
+    <div class="card-head">
+      <div class="title"><span class="dot invisible"></span><h3><code>email_logs</code></h3></div>
+      <span class="tag invisible">Invisible · solo DB</span>
+    </div>
+    <div class="card-body">
+      <p class="purpose">Un registro por cada correo que la app envía. Tiene un candado de idempotencia para el correo de bienvenida (no se manda dos veces al mismo usuario).</p>
+      <table class="field-table">
+        <thead><tr><th>Campo</th><th>Tipo</th><th>Significado</th></tr></thead>
+        <tbody>
+          <tr><td><code>id</code></td><td>bigint</td><td>Identificador</td></tr>
+          <tr><td><code>to_email</code></td><td>text</td><td>Destinatario</td></tr>
+          <tr><td><code>subject</code></td><td>text</td><td>Asunto</td></tr>
+          <tr><td><code>template</code></td><td>text</td><td>Plantilla usada (ej: <code>welcome</code>)</td></tr>
+          <tr><td><code>provider_id</code></td><td>text</td><td>ID que devuelve Resend (para correlacionar con eventos)</td></tr>
+          <tr><td><code>status</code></td><td>text</td><td><code>sent</code>, <code>delivered</code>, <code>opened</code>, <code>bounced</code>, <code>failed</code>, <code>complained</code>, <code>delivery_delayed</code></td></tr>
+          <tr><td><code>error_message</code></td><td>text</td><td>Error si falló</td></tr>
+          <tr><td><code>metadata</code></td><td>jsonb</td><td>Datos extra</td></tr>
+          <tr><td><code>user_id</code></td><td>uuid</td><td>Usuario asociado (si aplica)</td></tr>
+          <tr><td><code>created_at</code></td><td>timestamptz</td><td>Cuándo se envió</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- email_events -->
+  <div class="card invisible">
+    <div class="card-head">
+      <div class="title"><span class="dot invisible"></span><h3><code>email_events</code></h3></div>
+      <span class="tag invisible">Invisible · solo DB (hay función de lectura sin usar)</span>
+    </div>
+    <div class="card-body">
+      <p class="purpose">Cuando Resend avisa por webhook que un correo fue entregado, abierto o rebotado, se anota aquí. El estado de entrega de un correo se <em>deriva</em> de esta tabla, no se guarda editando <code>email_logs</code> (porque esa es append-only).</p>
+      <table class="field-table">
+        <thead><tr><th>Campo</th><th>Tipo</th><th>Significado</th></tr></thead>
+        <tbody>
+          <tr><td><code>id</code></td><td>bigint</td><td>Identificador</td></tr>
+          <tr><td><code>svix_id</code></td><td>text · único</td><td>ID del webhook (evita procesar dos veces el mismo evento)</td></tr>
+          <tr><td><code>email_id</code></td><td>text</td><td>Correlaciona con <code>email_logs.provider_id</code></td></tr>
+          <tr><td><code>event_type</code></td><td>text</td><td><code>sent</code>, <code>delivered</code>, <code>opened</code>, <code>clicked</code>, <code>bounced</code>, <code>complained</code>, <code>delivery_delayed</code></td></tr>
+          <tr><td><code>occurred_at</code></td><td>timestamptz</td><td>Cuándo ocurrió (según el webhook)</td></tr>
+          <tr><td><code>payload</code></td><td>jsonb</td><td>Datos completos del evento</td></tr>
+          <tr><td><code>created_at</code></td><td>timestamptz</td><td>Cuándo lo recibimos</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- user_consents -->
+  <div class="card invisible">
+    <div class="card-head">
+      <div class="title"><span class="dot invisible"></span><h3><code>user_consents</code></h3></div>
+      <span class="tag invisible">Invisible · ni el admin la lee</span>
+    </div>
+    <div class="card-body">
+      <p class="purpose">Registro legal de aceptación de términos y privacidad (GDPR Artículo 7). Append-only. Aquí el usuario lee sus propias filas, pero no hay política para que un admin las vea: es una diferencia de diseño frente a las demás.</p>
+      <table class="field-table">
+        <thead><tr><th>Campo</th><th>Tipo</th><th>Significado</th></tr></thead>
+        <tbody>
+          <tr><td><code>id</code></td><td>uuid</td><td>Identificador</td></tr>
+          <tr><td><code>user_id</code></td><td>uuid</td><td>Quién aceptó</td></tr>
+          <tr><td><code>document_type</code></td><td>text</td><td><code>terms_of_service</code> o <code>privacy_policy</code></td></tr>
+          <tr><td><code>document_version</code></td><td>text</td><td>Versión del documento aceptado</td></tr>
+          <tr><td><code>accepted</code></td><td>boolean</td><td>Si aceptó (por defecto true)</td></tr>
+          <tr><td><code>ip_address</code></td><td>inet</td><td>Desde qué IP</td></tr>
+          <tr><td><code>user_agent</code></td><td>text</td><td>Navegador/dispositivo</td></tr>
+          <tr><td><code>created_at</code></td><td>timestamptz</td><td>Cuándo</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- user_activity -->
+  <div class="card partial">
+    <div class="card-head">
+      <div class="title"><span class="dot partial"></span><h3><code>user_activity</code></h3></div>
+      <span class="tag partial">Parcial · 1 dato en /admin/users</span>
+    </div>
+    <div class="card-body">
+      <p class="purpose">Una fila por usuario con la última vez que estuvo activo. Se actualiza con tope de una vez por minuto para no saturar la base. Su único campo útil aparece como la columna "última actividad" en la tabla de usuarios del admin.</p>
+      <table class="field-table">
+        <thead><tr><th>Campo</th><th>Tipo</th><th>Significado</th></tr></thead>
+        <tbody>
+          <tr><td><code>user_id</code></td><td>uuid · PK</td><td>El usuario</td></tr>
+          <tr><td><code>last_active_at</code></td><td>timestamptz</td><td>Última actividad (se muestra en /admin/users)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <h2>6. Seguridad del sistema (por qué está bien diseñado)</h2>
+  <div class="note ok">
+    <strong>Tres candados que comparten casi todas las tablas:</strong>
+    <ol style="margin:8px 0 0;padding-left:20px;">
+      <li><strong>Append-only</strong> (solo agregar): un trigger bloquea editar o borrar registros. Una bitácora que se puede alterar no sirve como evidencia.</li>
+      <li><strong>Escritura solo por <span class="term">RPC con SECURITY DEFINER</span></strong>: las funciones corren con permisos elevados y solo las puede llamar el <code>service_role</code> (el servidor), nunca el navegador del usuario. El frontend no puede insertar logs falsos.</li>
+      <li><strong>Lectura cerrada por <span class="term">RLS</span></strong> (Row Level Security): por defecto solo un admin puede leer. Un usuario normal no ve estas tablas.</li>
+    </ol>
+  </div>
+  <div class="note">
+    <strong>Sanitización de datos sensibles:</strong> antes de guardar cualquier cosa, el <code>sanitizer.ts</code> borra contraseñas, tokens, emails (los enmascara como <code>jua***@example.com</code>), datos de tarjetas, documentos de identidad y más. Conserva a propósito los UUIDs e <code>idempotency_key</code> porque son necesarios para correlacionar la auditoría. PII en logs es un incidente de seguridad silencioso, así que esta capa es crítica.
+  </div>
+
+  <!-- ============================================================ -->
+  <h2>7. Lo que queda en evidencia (para la fase de revisión)</h2>
+  <p class="lead">Esto NO son bugs confirmados todavía. Son las preguntas que vale la pena revisar a fondo en el <code>/full-review-loop</code>.</p>
+  <table>
+    <thead><tr><th>#</th><th>Hallazgo</th><th>Tipo</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>5 tablas de logs (<code>system_logs</code>, <code>integration_logs</code>, <code>analytics_events</code>, <code>email_logs</code>, <code>email_events</code>) no tienen ninguna pantalla de admin. ¿Decisión de producto o falta una pantalla "Logs del sistema"?</td><td>Producto / gap</td></tr>
+      <tr><td>2</td><td><code>logWarn/logInfo/logDebug</code> tienen 0 llamadas en producción. ¿Código sin uso?</td><td>Calidad / dead code</td></tr>
+      <tr><td>3</td><td><code>user_consents</code> no tiene política de lectura para admin (las demás sí). ¿Inconsistencia intencional?</td><td>Seguridad / consistencia</td></tr>
+      <tr><td>4</td><td><code>get_email_delivery_status</code> existe pero ninguna pantalla lo usa. ¿Función huérfana?</td><td>Calidad / dead code</td></tr>
+      <tr><td>5</td><td><code>system_logs</code> menciona "purgar >90 días con job programado". ¿Existe ese job o crece sin control?</td><td>Escalabilidad</td></tr>
+      <tr><td>6</td><td><code>analytics_events</code> y PostHog se solapan. ¿Vale la pena mantener los dos?</td><td>Arquitectura</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ============================================================ -->
+  <h2>Glosario</h2>
+  <dl class="glossary">
+    <dt>RPC</dt><dd>Función que vive dentro de la base de datos y se llama desde el código. Como un botón con lógica que solo el servidor puede apretar.</dd>
+    <dt>SECURITY DEFINER</dt><dd>Una función de DB que corre con los permisos de quien la creó (admin), no de quien la llama. Permite escribir en tablas que el usuario normal no podría tocar directo.</dd>
+    <dt>RLS (Row Level Security)</dt><dd>Reglas a nivel de fila que deciden quién puede ver o tocar cada registro. Como un portero que revisa fila por fila.</dd>
+    <dt>Append-only</dt><dd>Solo se puede agregar, nunca editar ni borrar. Garantiza que la bitácora sea confiable como evidencia.</dd>
+    <dt>Trigger</dt><dd>Código que se dispara solo cuando pasa algo en una tabla (ej: al insertar). Aquí se usa para bloquear ediciones y para empujar actualizaciones en vivo.</dd>
+    <dt>Sanitizador</dt><dd>Filtro que borra datos sensibles (contraseñas, emails, tarjetas) antes de guardarlos en un log.</dd>
+    <dt>service_role</dt><dd>La "llave maestra" del servidor en Supabase. Solo el backend la tiene; el navegador del usuario nunca.</dd>
+    <dt>Idempotencia</dt><dd>Que repetir una operación no cause efectos duplicados (ej: no mandar dos correos de bienvenida al mismo usuario).</dd>
+  </dl>
+
+  <footer>
+    Generado a partir del código real del repositorio <code>pareto</code> (rama <code>dev</code>). Fuentes: <code>supabase/migrations/20260524035451_squashed_baseline.sql</code> y migraciones posteriores, <code>apps/web/lib/logging/</code>, <code>apps/web/lib/observability/</code>, <code>apps/web/app/(app)/admin/</code>, <code>packages/hooks/src/</code>. Este documento es un explicador visual, no la fuente de verdad: el código manda.
+  </footer>
+
+</div>
+</body>
+</html>
