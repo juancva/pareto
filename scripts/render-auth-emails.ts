@@ -31,12 +31,11 @@ import { PasswordResetEmail } from "../apps/web/lib/email/templates/password-res
 
 const APP_NAME = process.env.APP_NAME ?? "App";
 const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "";
-const OUTPUT_DIR = process.env.OUTPUT_DIR;
-
-if (!OUTPUT_DIR) {
+if (!process.env.OUTPUT_DIR) {
   console.error("[render-auth-emails] ERROR: OUTPUT_DIR env var is required.");
   process.exit(1);
 }
+const OUTPUT_DIR: string = process.env.OUTPUT_DIR;
 
 // GoTrue placeholder strings — MUST be preserved verbatim in the baked href.
 // @react-email/render does not URL-encode these (spike verified above).
@@ -81,26 +80,30 @@ const templates: Array<{ name: string; element: React.ReactElement }> = [
   },
 ];
 
-let failed = 0;
+async function main(): Promise<void> {
+  let failed = 0;
 
-for (const { name, element } of templates) {
-  const html = await render(element, { pretty: false });
+  for (const { name, element } of templates) {
+    const html = await render(element, { pretty: false });
 
-  // Invariant: {{ .ConfirmationURL }} must be verbatim in the baked href.
-  if (!html.includes(CONFIRMATION_URL)) {
-    console.error(
-      `[render-auth-emails] CRITICAL: ${name}.html does not contain ` +
-        `{{ .ConfirmationURL }} verbatim. Render may have URL-encoded it. Aborting.`
-    );
-    failed++;
-    continue;
+    // Invariant: {{ .ConfirmationURL }} must be verbatim in the baked href.
+    if (!html.includes(CONFIRMATION_URL)) {
+      console.error(
+        `[render-auth-emails] CRITICAL: ${name}.html does not contain ` +
+          `{{ .ConfirmationURL }} verbatim. Render may have URL-encoded it. Aborting.`
+      );
+      failed++;
+      continue;
+    }
+
+    const outputPath = join(OUTPUT_DIR, `${name}.html`);
+    writeFileSync(outputPath, html, "utf8");
+    console.log(`[render-auth-emails] Wrote: ${outputPath}`);
   }
 
-  const outputPath = join(OUTPUT_DIR, `${name}.html`);
-  writeFileSync(outputPath, html, "utf8");
-  console.log(`[render-auth-emails] Wrote: ${outputPath}`);
+  if (failed > 0) {
+    process.exit(1);
+  }
 }
 
-if (failed > 0) {
-  process.exit(1);
-}
+void main();
