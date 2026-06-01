@@ -21,6 +21,7 @@ import { sendEmail } from "@/lib/email";
 import { getBrand } from "@/lib/email/get-brand";
 import { WelcomeEmail } from "@/lib/email/templates/welcome";
 import { reportError } from "@/lib/observability";
+import { render } from "@react-email/render";
 import React from "react";
 
 const SOURCE = "api/auth/post-signup-email";
@@ -210,8 +211,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     userName,
   });
 
+  // Generate plain-text fallback. HTML-only emails incur spam-filter penalties.
+  // Standard: agent-os/standards/integrations/email-template-quality.md (L3).
+  const text = await render(reactElement, { plainText: true });
+
   // 5. Send.
-  const result = await sendEmail({ to: user.email!, subject, react: reactElement });
+  const result = await sendEmail({ to: user.email!, subject, react: reactElement, text });
 
   if (result.error) {
     // Do NOT insert a failed welcome row — the unique slot would block retries.
