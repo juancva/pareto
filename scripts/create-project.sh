@@ -287,7 +287,7 @@ if $SQUASH_MIGRATIONS; then
   # the public schema and break db reset with "already exists").
   HARDENING_CARRY=$(mktemp)
   for m in $(ls "$TARGET_DIR/supabase/migrations/"*.sql 2>/dev/null | sort); do
-    if grep -qiE 'realtime"?\."?messages' "$m" && ! grep -qiE '^CREATE TABLE|^CREATE OR REPLACE FUNCTION' "$m"; then
+    if grep -qiE 'realtime"?\."?messages' "$m" && ! grep -qiE '^[[:space:]]*CREATE (OR REPLACE )?(TABLE|FUNCTION)' "$m"; then
       echo "" >> "$HARDENING_CARRY"
       echo "-- carried forward from $(basename "$m")" >> "$HARDENING_CARRY"
       cat "$m" >> "$HARDENING_CARRY"
