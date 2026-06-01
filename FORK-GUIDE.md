@@ -173,6 +173,11 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 
 ## Detailed setup
 
+> **Recommended:** run `/start-here` from Claude Code in the template repo instead of the manual
+> steps below. It asks your backend, then orchestrates create-project, first boot, verify, and
+> provider wiring in the right order. See [`docs/fork-guide.md`](docs/fork-guide.md). The steps
+> below are the manual reference (what `/start-here` runs for you).
+
 1. **Fork this repository** (or clone it)
 
 2. **Install dependencies**

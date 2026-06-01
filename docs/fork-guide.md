@@ -2,6 +2,21 @@
 
 How to create a new project using this pareto as a starting point.
 
+## Start here (recommended): `/start-here`
+
+From Claude Code, run `/start-here` in the Pareto template repo. It is the guided entry point: it
+asks which backend you want, then orchestrates the steps below in the correct order so you do not
+have to sequence them by hand.
+
+- **Supabase (fully supported):** it runs `create-project.sh`, boots the fork with `pnpm dev:start`
+  (env + correct port), verifies with `pnpm typecheck`, then points you to brand + `/setup-providers`
+  + the pre-fork security checklist. End state: app on localhost with working login.
+- **GCP / Convex / other:** it tells you that backend is not implemented yet, leaves a clean working
+  base (no strip), and opens a `/handoff` planning thread to design it.
+
+The rest of this guide is the manual reference: `/start-here` runs these steps for you, and they are
+documented here for when you prefer to run them by hand or the skill is unavailable.
+
 ## Choosing a Fork Profile
 
 Pareto ships two fork profiles. Pick one based on how much template history you want to inherit.
