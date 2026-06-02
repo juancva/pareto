@@ -44,6 +44,7 @@ import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { verifyStandardWebhook } from "./verify-webhook.ts";
 import { buildActionUrl, type EmailActionType } from "./build-action-url.ts";
 import { buildFrom } from "./build-from.ts";
+import { pruneExpired, recordSent, shouldSuppress } from "./dedup.ts";
 
 import ConfirmationEmail from "./templates/confirmation.tsx";
 import MagicLinkEmail from "./templates/magic-link.tsx";
@@ -162,12 +163,7 @@ function selectTemplate(
   }
 }
 
-/** Drop dedup entries older than the TTL so the Map cannot grow unbounded. */
-function pruneDedup(now: number): void {
-  for (const [key, seenAt] of dedupStore) {
-    if (now - seenAt > DEDUP_TTL_MS) dedupStore.delete(key);
-  }
-}
+// Dedup helpers (shouldSuppress, recordSent, pruneExpired) live in ./dedup.ts.
 
 // ── Core handler (exported for tests; no top-level Deno.serve when under test) ──
 
@@ -222,9 +218,10 @@ export async function handler(req: Request): Promise<Response> {
 
   // 5. Idempotency: token_hash + action. Replay within TTL -> 200 without resend.
   const now = Date.now();
-  pruneDedup(now);
+  // Gate prune on size to avoid O(n) scan on every request when the store is small.
+  if (dedupStore.size > 256) pruneExpired(dedupStore, now, DEDUP_TTL_MS);
   const dedupKey = `${email_data.token_hash}:${actionType}`;
-  if (dedupStore.has(dedupKey)) {
+  if (shouldSuppress(dedupStore, dedupKey, now, DEDUP_TTL_MS)) {
     logger.info("send-email-hook", "duplicate suppressed", {
       action: actionType,
       to: maskedTo,
@@ -278,8 +275,9 @@ export async function handler(req: Request): Promise<Response> {
       return jsonResponse(502, { error: "Email could not be sent" });
     }
 
-    // 9. Success: record dedup, return 200.
-    dedupStore.set(dedupKey, now);
+    // 9. Success: record dedup AFTER confirmed success (so a failed send never
+    // suppresses GoTrue's retry). Uses the helper from ./dedup.ts.
+    recordSent(dedupStore, dedupKey, now);
     logger.info("send-email-hook", "email sent", { action: actionType, to: maskedTo });
     return jsonResponse(200, {});
   } catch (err) {
