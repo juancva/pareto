@@ -348,8 +348,12 @@ SQLEOF
   # "deferred" = function that declares a table composite rowtype in its body
   # (DECLARE v public.<table>;). pg_dump does not track that dependency and
   # emits the function before CREATE TABLE. We relocate such blocks to the end
-  # of Migration 2 (after the tables exist). Functions with RETURNS "public"."<table>"
-  # are tracked by pg_dump (post-table already); flagged defensively.
+  # of Migration 2 (after the tables exist).
+  #
+  # FUNC_SECTION is ONLY the pre-first-CREATE-TABLE slice of the dump. Functions
+  # pg_dump emits AFTER the first table (e.g. those with RETURNS "public"."<table>",
+  # whose dependency pg_dump DOES track) never reach this splitter; they fall into
+  # Migration 2's range below, already correctly ordered after their tables.
   FUNC_SECTION=$(mktemp)
   FUNC_KEEP=$(mktemp)
   FUNC_DEFER=$(mktemp)
@@ -366,7 +370,6 @@ SQLEOF
     /^CREATE OR REPLACE FUNCTION/ {
       if (have_block) flush_block()
       n = 0; blk_defer = 0; have_block = 1
-      if ($0 ~ /RETURNS[[:space:]]+"public"\.".*"/) blk_defer = 1
     }
     {
       if ($0 ~ /^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]+public\.[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(%ROWTYPE)?[[:space:]]*;[[:space:]]*$/) {
@@ -408,6 +411,25 @@ SQLEOF
   # tables now exist above in this migration; callees (is_admin, log_audit_event,
   # etc.) live in Migration 1, already applied. Safe to append here.
   if [ -s "$FUNC_DEFER" ]; then
+    # Invariant guard: a deferred function MUST NOT back a trigger. Appending it
+    # after the auth-trigger heredoc (and any CREATE TRIGGER in Migration 2) would
+    # break "CREATE TRIGGER ... EXECUTE FUNCTION" with "function does not exist".
+    # Holds for the current schema; fail loudly so a future fork that adds a
+    # rowtype-declaring trigger function sees the misorder here, not as a cryptic
+    # db-reset failure on first dev:start.
+    deferred_fns=$(grep -oE '^CREATE OR REPLACE FUNCTION "public"\."[a-z_]+"' "$FUNC_DEFER" \
+      | sed -E 's/.*"public"\."([a-z_]+)".*/\1/')
+    for fn in $deferred_fns; do
+      if grep -qE "EXECUTE FUNCTION \"public\"\.\"${fn}\"" "$DUMP_FILE"; then
+        echo "ERROR: deferred function public.${fn} backs a trigger but was relocated" >&2
+        echo "after CREATE TRIGGER. A trigger-backing function must not declare a table" >&2
+        echo "rowtype in its body. Aborting squash." >&2
+        rm -f "$FUNC_SECTION" "$FUNC_KEEP" "$FUNC_DEFER"
+        exit 1
+      fi
+    done
+
+    relocated_count=$(grep -c '^CREATE OR REPLACE FUNCTION' "$FUNC_DEFER" || true)
     {
       echo ""
       echo "-- ============================================================================="
@@ -416,7 +438,7 @@ SQLEOF
       echo "-- ============================================================================="
       cat "$FUNC_DEFER"
     } >> "$TARGET_DIR/supabase/migrations/${TS2}_core_schema.sql"
-    echo "Relocated $(grep -c '^CREATE OR REPLACE FUNCTION' "$FUNC_DEFER") body-rowtype RPC(s) to Migration 2."
+    echo "Relocated ${relocated_count} body-rowtype RPC(s) to Migration 2."
   fi
 
   rm -f "$FUNC_SECTION" "$FUNC_KEEP" "$FUNC_DEFER"
