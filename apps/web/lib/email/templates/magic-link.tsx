@@ -23,7 +23,7 @@ import {
   EmailLayout,
   EmailText,
 } from "@/lib/email/components";
-import { COLOR_BORDER, COLOR_TEXT_MUTED, FONT_SIZE_SMALL } from "@/lib/email/styles";
+import { COLOR_BORDER, COLOR_TEXT_MUTED, COLOR_TEXT_SECONDARY, FONT_SIZE_SMALL } from "@/lib/email/styles";
 
 export type MagicLinkEmailProps = {
   /** Brand name shown in copy and preview text. */
@@ -69,7 +69,7 @@ export function MagicLinkEmail({
       <Text style={{ margin: 0, fontSize: FONT_SIZE_SMALL, lineHeight: "20px", color: COLOR_TEXT_MUTED }}>
         If the button above does not work, copy and paste this URL into your browser:
         <br />
-        <Link href={magicUrl} style={{ color: COLOR_TEXT_MUTED, wordBreak: "break-all" }}>
+        <Link href={magicUrl} style={{ color: COLOR_TEXT_SECONDARY, wordBreak: "break-all" }}>
           {magicUrl}
         </Link>
       </Text>

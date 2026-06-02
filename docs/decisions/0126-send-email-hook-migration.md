@@ -165,3 +165,15 @@ Without these four steps, the production project ignores the hook and GoTrue use
 **Reuse the existing `build-auth-templates.sh` HTML inside the hook.** Rejected: the hook would need to read files from the filesystem (not available in Deno edge runtime) and substitute brand strings. Complexity equals building the Deno templates without the runtime benefit. Also contradicts ADR-0121 decision 4 (which is now superseded by this ADR for the live path).
 
 **Denomailer or x/smtp for Mailpit transport.** Rejected during implementation: both refuse to operate over a no-TLS socket (Mailpit dev SMTP is plaintext). `rawSmtpSend()` over `Deno.connect` is the only approach that works without TLS.
+
+## Known version gap: react-email Deno vs Node (C6)
+
+**Node templates** (`apps/web/lib/email/templates/`) use `@react-email/components@^1.0.10`.
+
+**Deno templates** (`supabase/functions/send-email-hook/templates/`) pin `@react-email/components@0.0.33`.
+
+**Why the gap exists:** `@react-email/components@1.0.10` accesses `process.env` at import time via internal React machinery. Deno's Node-compat layer throws "TypeError: Cannot read properties of undefined (reading 'env')" when the package is loaded without `--node-modules-dir=auto` AND run with the restrictive edge runtime sandbox. Tested on 2026-06-02: the import fails at the `process.env` access in `react/index.js`.
+
+**Risk:** Visual parity between the Node (baked HTML) and Deno (live hook) paths must be verified manually on each react-email upgrade. The CSS rendering is identical in practice because both versions produce the same inline-style output for the components this project uses (`Body`, `Button`, `Container`, `Heading`, `Hr`, `Html`, `Img`, `Link`, `Preview`, `Section`, `Text`).
+
+**Resolution path:** When `@react-email/components` ships a version that works in the Deno edge runtime sandbox (no unconditional `process.env` at module load), align both adapters in the same review cycle per ADR-0080. Track as `DEBT-018`.

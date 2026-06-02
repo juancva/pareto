@@ -28,6 +28,11 @@ import React from "npm:react@19";
 
 import { styles } from "../../_shared/email-styles.ts";
 
+// F1: COLOR_TEXT_SECONDARY (~9:1 contrast) for the fallback action URL.
+// The URL carries the auth token — must be readable if CTA button fails.
+// Support-email links remain COLOR_TEXT_MUTED (truly supplementary).
+const COLOR_TEXT_SECONDARY = "#4a4a4a";
+
 export type PasswordResetEmailProps = {
   /** Display name of the application (e.g. "Pareto"). */
   appName: string;
@@ -80,7 +85,7 @@ export default function PasswordResetEmail({
           <Hr style={styles.hr} />
           <Text style={styles.footer}>
             If the button does not work, copy and paste this URL into your browser:{" "}
-            <Link href={actionUrl} style={styles.linkMuted}>
+            <Link href={actionUrl} style={{ color: COLOR_TEXT_SECONDARY }}>
               {actionUrl}
             </Link>
             {supportEmail ? (

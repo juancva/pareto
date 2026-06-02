@@ -97,7 +97,7 @@ export function EmailChangeEmail({
       <Text style={{ margin: 0, fontSize: FONT_SIZE_SMALL, lineHeight: "20px", color: COLOR_TEXT_MUTED }}>
         If the button above does not work, copy and paste this URL into your browser:
         <br />
-        <Link href={confirmUrl} style={{ color: COLOR_TEXT_MUTED, wordBreak: "break-all" }}>
+        <Link href={confirmUrl} style={{ color: COLOR_TEXT_SECONDARY, wordBreak: "break-all" }}>
           {confirmUrl}
         </Link>
       </Text>
