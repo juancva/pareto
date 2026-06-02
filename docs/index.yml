@@ -575,6 +575,11 @@ files:
     priority: high
     status: active
     tech: [supabase, nextjs]
+  - path: decisions/0125-integration-e2e-ci-gates.md
+    context: "Load when editing web-ci.yml test jobs, the test:integration / test:e2e turbo tasks, the requireSuiteEnv guard, or asked why integration blocks a PR but E2E does not. ADR-0125: integration tests run as a BLOCKING CI job (local Supabase on ubuntu); E2E runs NON-BLOCKING (continue-on-error, post-merge per ci-test-gates); requireSuiteEnv throws in CI when a suite's flag is unset (kills the silent-skip illusory-green); local keys captured from `supabase status -o env`, not secrets."
+    priority: high
+    status: active
+    tech: [supabase, nextjs]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium
