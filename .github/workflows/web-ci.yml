@@ -9,6 +9,7 @@ on:
     branches: [dev]
     paths:
       - 'apps/web/**'
+      - 'supabase/**'
       - 'packages/config/**'
       - 'packages/db/**'
       - 'packages/hooks/**'
@@ -26,6 +27,7 @@ on:
     branches: [dev]
     paths:
       - 'apps/web/**'
+      - 'supabase/**'
       - 'packages/config/**'
       - 'packages/db/**'
       - 'packages/hooks/**'
@@ -96,3 +98,133 @@ jobs:
 
       - name: Build
         run: pnpm turbo build --filter=@pareto/web
+
+  # Integration tests against a REAL local Supabase started on the runner.
+  # Blocking gate (P0/P1 per agent-os/standards/global/ci-test-gates). ubuntu-latest
+  # has Docker, which `supabase start` needs (macOS runners do not: see mobile-e2e.yml).
+  # Local keys are the well-known demo JWTs (public, not secrets); captured from
+  # `supabase status -o env` so they survive any future key-format change.
+  integration:
+    name: Integration tests (local Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start Supabase (migrations + seed)
+        run: |
+          npx supabase start
+          npx supabase db reset
+
+      - name: Capture local Supabase keys
+        # Appends SERVICE_ROLE_KEY / PUBLISHABLE_KEY / API_URL to the job env.
+        run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' >> "$GITHUB_ENV"
+
+      - name: Integration tests
+        env:
+          CI: 'true'
+          SUPABASE_INTEGRATION: '1'
+          SUPABASE_URL: ${{ env.API_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
+        run: pnpm turbo test:integration --filter=@pareto/web
+
+  # E2E tests (agent-browser headless) against a built web server + local Supabase.
+  # NON-BLOCKING (continue-on-error): per agent-os/standards/global/ci-test-gates, E2E
+  # runs post-merge, not as a PR gate. agent-browser headless on ubuntu is the de-risk
+  # point validated on first real run; until stable it reports but does not block merges.
+  # Promote to blocking (remove continue-on-error) once it proves stable across runs.
+  e2e:
+    name: E2E tests (agent-browser, non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Bake GoTrue email templates
+        # config.toml [auth.email.template.*] points at supabase/templates/*.html, which
+        # are gitignored and baked from *.html.tmpl. Without this, `supabase start` fails
+        # on config parse (same step dev-start.sh runs before starting Supabase).
+        run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
+
+      - name: Start Supabase (migrations + seed)
+        run: |
+          npx supabase start
+          npx supabase db reset
+
+      - name: Capture local Supabase keys
+        run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' >> "$GITHUB_ENV"
+
+      - name: Install agent-browser
+        # Zero-dep native binary; postinstall downloads the linux build from GitHub releases.
+        run: npm install -g agent-browser
+
+      - name: Build web app (NEXT_PUBLIC_* inlined at build time)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+          NEXT_PUBLIC_OBSERVABILITY_ENABLED: 'false'
+        run: pnpm --filter @pareto/web build
+
+      - name: Start web server + wait for readiness
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
+        run: |
+          pnpm --filter @pareto/web start &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3000 >/dev/null && echo "server up" && exit 0
+            sleep 2
+          done
+          echo "server did not become ready in 60s" >&2
+          exit 1
+
+      - name: E2E tests
+        env:
+          CI: 'true'
+          E2E: '1'
+          APP_URL: http://localhost:3000
+          SUPABASE_URL: ${{ env.API_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
+        run: pnpm turbo test:e2e --filter=@pareto/web
+
+      - name: Upload agent-browser artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-artifacts
+          path: |
+            apps/web/test-results/**
+            apps/web/screenshots/**
+          if-no-files-found: ignore
