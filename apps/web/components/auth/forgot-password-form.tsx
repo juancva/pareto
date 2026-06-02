@@ -73,7 +73,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
             </p>
             <Link
               href="/login"
-              className="text-muted-foreground hover:text-foreground mt-4 inline-block text-sm underline underline-offset-4"
+              className="text-foreground mt-4 inline-block text-sm underline underline-offset-4"
             >
               Back to login
             </Link>
