@@ -358,8 +358,15 @@ SQLEOF
   FUNC_KEEP=$(mktemp)
   FUNC_DEFER=$(mktemp)
 
-  awk '/^CREATE OR REPLACE FUNCTION/,0' "$DUMP_FILE" \
-    | awk '/^CREATE TABLE/{exit} {print}' > "$FUNC_SECTION"
+  # Single pass (NOT `awk ... | awk '/CREATE TABLE/{exit}'`): under `set -o pipefail`
+  # the downstream awk's early exit closes the pipe, SIGPIPEs the still-writing upstream
+  # awk (exit 141), and aborts the squash nondeterministically. One awk over the file has
+  # no pipe to break. Extracts from the first CREATE FUNCTION to (not incl.) the next CREATE TABLE.
+  awk '
+    /^CREATE TABLE/ { if (in_funcs) exit }
+    /^CREATE OR REPLACE FUNCTION/ { in_funcs = 1 }
+    in_funcs { print }
+  ' "$DUMP_FILE" > "$FUNC_SECTION"
 
   awk -v keep="$FUNC_KEEP" -v defer="$FUNC_DEFER" '
     function flush_block(   i) {
