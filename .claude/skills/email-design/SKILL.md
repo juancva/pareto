@@ -62,6 +62,8 @@ import { EmailLayout, EmailHeading, EmailText, EmailButton, EmailDivider } from 
 
 Brand values come from `getBrand()` (reads `app_settings`). `logoUrl` and `postalAddress` are optional public settings; when empty they fall back to wordmark / omitted.
 
+Plain-text is mandatory on every send: pass `text` alongside `react`/`html`, generated via `render(component, { plainText: true })` from `@react-email/render`. HTML-only emails get a spam penalty; `/email-review` flags a missing `text` (S7/L3-02).
+
 ### GoTrue auth templates (baked HTML)
 
 The 4 auth templates (`confirmation`, `password-reset`, `email-change`, `magic-link`) do NOT reuse `EmailLayout` (accepted deviation, drift-safe: they are baked at build time, not rendered at runtime). They share only the tokens from `styles.ts`. They show a **wordmark header only** (no logo, no postal) because security emails should be text-first (remote images are blocked by many clients, and a logo adds nothing to a token email).
