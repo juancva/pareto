@@ -173,6 +173,17 @@ jobs:
     timeout-minutes: 30
     continue-on-error: true
 
+    env:
+      # ADR-0126: GoTrue's send_email hook delegates to the send-email-hook Edge Function
+      # instead of SMTP. The EF's transport (supabase/functions/_shared/send-email-transport.ts)
+      # routes to Mailpit ONLY when LOCAL_EMAIL_CAPTURE=true; otherwise it tries Resend (unset
+      # here) and never reaches Mailpit, so email-change.spec.ts times out waiting for the
+      # confirmation email. This var must be set BEFORE `supabase start` so the edge runtime
+      # container inherits it (env comes from the shell at start, not functions/.env). The EF
+      # reaches Mailpit at host.docker.internal:54325 (config.toml smtp_port); Supabase CLI maps
+      # host.docker.internal to the host gateway on Linux runners.
+      LOCAL_EMAIL_CAPTURE: 'true'
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
