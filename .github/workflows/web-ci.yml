@@ -167,22 +167,6 @@ jobs:
     timeout-minutes: 30
     continue-on-error: true
 
-    env:
-      # ADR-0126: GoTrue's send_email hook delegates to the send-email-hook Edge Function
-      # instead of SMTP. The EF's transport (supabase/functions/_shared/send-email-transport.ts)
-      # routes to Mailpit ONLY when LOCAL_EMAIL_CAPTURE=true; otherwise it tries Resend (unset
-      # here) and never reaches Mailpit, so email-change.spec.ts times out waiting for the
-      # confirmation email. This var must be set BEFORE `supabase start` so the edge runtime
-      # container inherits it (env comes from the shell at start, not functions/.env). The EF
-      # routes to Mailpit. On Linux (Docker Engine) host.docker.internal does NOT resolve from
-      # inside the edge-runtime container, so we point the EF at the inbucket container directly:
-      # Supabase Docker DNS resolves supabase_inbucket_<project_id> across the shared network on
-      # any platform, and 1025 is Mailpit's INTERNAL SMTP port (54325 is only the host mapping).
-      # project_id is "pareto" (supabase/config.toml), so the container name is deterministic.
-      LOCAL_EMAIL_CAPTURE: 'true'
-      MAILPIT_HOST: 'supabase_inbucket_pareto'
-      MAILPIT_PORT: '1025'
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -202,6 +186,26 @@ jobs:
       - name: Bake GoTrue email templates
         # GoTrue refuses to boot when config.toml references template files that don't exist.
         run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
+
+      - name: Write send-email-hook function env (ADR-0126)
+        # The send-email-hook Edge Function reads ALL of these at RUNTIME via Deno.env.get,
+        # which the edge runtime sources from supabase/functions/.env (gitignored, so absent
+        # in CI), NOT from the job/shell env. Without this file the EF has no secret (webhook
+        # verify fails) and no Mailpit routing, so email-change.spec.ts times out. This mirrors
+        # what scripts/dev-start.sh writes locally. Networking: on Linux (Docker Engine)
+        # host.docker.internal does not resolve inside a container, so we target the inbucket
+        # container by name (Supabase Docker DNS resolves it on any platform) at Mailpit's
+        # INTERNAL SMTP port 1025 (54325 is only the host mapping). project_id is "pareto".
+        # SEND_EMAIL_HOOK_SECRET must equal the one config.toml interpolates (env at workflow level).
+        run: |
+          cat > supabase/functions/.env <<EOF
+          SEND_EMAIL_HOOK_SECRET=${SEND_EMAIL_HOOK_SECRET}
+          LOCAL_EMAIL_CAPTURE=true
+          MAILPIT_HOST=supabase_inbucket_pareto
+          MAILPIT_PORT=1025
+          NEXT_PUBLIC_SITE_URL=http://localhost:3000
+          RESEND_FROM_EMAIL=Pareto CI <noreply@localhost>
+          EOF
 
       - name: Start Supabase (migrations + seed)
         # No second `db reset`: it only restarts containers on CI (flaky 502, no state gain).
