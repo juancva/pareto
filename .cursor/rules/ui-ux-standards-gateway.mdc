@@ -32,7 +32,7 @@ Skip: backend-only, test-only, docs-only.
 | Dialog + `<Separator />` (verify → change) | **`gap-6`** | **`gap-4`** |
 | Page + `<Separator />` | `gap-8` | — |
 
-Canonical: `apps/web/components/account/change-password-dialog.tsx`.  
+Canonical: `apps/web/components/account/change-password-dialog.tsx`.
 Standards: `frontend/spacing-scale.md` (Overlay/Modal), `frontend/modal-sheet-drawer-patterns.md` (Multi-section Form Dialog).
 
 ## Minimum reads by task

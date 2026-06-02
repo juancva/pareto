@@ -4,7 +4,6 @@ globs: "{apps/web/lib/supabase/proxy.ts,apps/web/lib/supabase/proxy*.ts}"
 alwaysApply: false
 ---
 
-
 # proxy.ts: PUBLIC_FILES vs PUBLIC_ROUTES
 
 `apps/web/lib/supabase/proxy.ts` has two distinct bypass mechanisms. Confusing them silently breaks SEO.

@@ -4,7 +4,6 @@ globs: "supabase/migrations/**"
 alwaysApply: false
 ---
 
-
 # Post-Migration Documentation Sync
 
 After creating or modifying files in `supabase/migrations/`, or running `supabase db push`/`supabase db reset` with new migrations:

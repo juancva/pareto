@@ -4,7 +4,6 @@ globs: "{apps/web/**,apps/mobile/**}"
 alwaysApply: false
 ---
 
-
 # Entity-Hook SSoT (Edit-Time Enforcement)
 
 **Policy:** Client code that reads a domain entity MUST use the canonical hook from `@pareto/hooks`. Raw `supabase.rpc()` or `supabase.from()` calls for listed entities are a bypass.

@@ -2,8 +2,8 @@
 
 ## Resumen ejecutivo
 
-**Propuestas:** 7 edits + 4 new memory files, priorizadas en orden de valor y tamaño. 
-**Size constraint crítico:** CLAUDE.md project (203 líneas) ya EXCEDE cap 200 by 3 líneas. MEMORIA.md project tiene space (16/200). 
+**Propuestas:** 7 edits + 4 new memory files, priorizadas en orden de valor y tamaño.
+**Size constraint crítico:** CLAUDE.md project (203 líneas) ya EXCEDE cap 200 by 3 líneas. MEMORIA.md project tiene space (16/200).
 **Estrategia:** Consolidar hallazgos en MEMORY files + links desde CLAUDE.md slim (sin agregar líneas nuevas CLAUDE.md hasta remover deadweight).
 
 ---

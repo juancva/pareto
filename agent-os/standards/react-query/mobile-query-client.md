@@ -104,7 +104,7 @@ useEffect(() => {
 }, []);
 ```
 
-This ensures bridges install once per process lifetime (not per HMR cycle) while keeping the root layout as the explicit lifecycle owner.
+Bridges install once per process lifetime (not per HMR cycle) while the root layout stays the explicit lifecycle owner.
 
 ## Stale time guidance
 

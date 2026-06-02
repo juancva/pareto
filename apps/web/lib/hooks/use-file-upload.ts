@@ -18,10 +18,6 @@ import {
   FILE_UPLOAD_MIME_TYPES,
 } from "@/lib/storage/constants";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 interface UseFileUploadOptions {
   /** Storage bucket name. Defaults to FILES_BUCKET ("files"). */
   bucket?: "files" | "temp";
@@ -59,10 +55,6 @@ interface UseFileUploadReturn {
   /** Retries the last failed upload. Returns result or null on failure. */
   retry: () => Promise<UploadResult | null>;
 }
-
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
 
 /** Manages file uploads via signed URLs with client-side validation, image compression, and retry. */
 export function useFileUpload(options?: UseFileUploadOptions): UseFileUploadReturn {

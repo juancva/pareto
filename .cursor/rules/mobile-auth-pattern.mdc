@@ -4,7 +4,6 @@ globs: "{apps/mobile/**/auth*,apps/mobile/**/login*,apps/mobile/**/sign-up*,apps
 alwaysApply: false
 ---
 
-
 # Mobile Auth Pattern
 
 When editing auth-related files in `apps/mobile/**`, enforce mobile-specific auth patterns.

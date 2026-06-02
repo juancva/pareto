@@ -221,7 +221,7 @@ export default function RootLayout() {
 }
 ```
 
-Never show a blank screen or loading spinner while checking auth. The native splash screen provides a seamless transition.
+Never show a blank screen or loading spinner while checking auth. Keep the native splash screen up during the check.
 
 ## Programmatic navigation
 

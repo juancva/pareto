@@ -27,10 +27,6 @@ import type { Notification } from "@pareto/hooks";
 import { Text } from "@/components/ui/text";
 import { safeRouteFromPayload } from "@/lib/notifications/route-allowlist";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function relativeTime(isoDate: string): string {
   const timestamp = new Date(isoDate).getTime();
   if (Number.isNaN(timestamp)) return "";
@@ -48,10 +44,6 @@ function relativeTime(isoDate: string): string {
   const years = Math.floor(days / 365);
   return `${years}y ago`;
 }
-
-// ---------------------------------------------------------------------------
-// Row
-// ---------------------------------------------------------------------------
 
 interface NotificationRowProps {
   item: Notification;
@@ -89,10 +81,6 @@ const NotificationRow = React.memo(function NotificationRow({ item, onPress }: N
     </Pressable>
   );
 });
-
-// ---------------------------------------------------------------------------
-// Screen
-// ---------------------------------------------------------------------------
 
 export default function NotificationsScreen() {
   const router = useRouter();

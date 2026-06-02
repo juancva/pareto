@@ -4,7 +4,6 @@ globs: "{apps/web/lib/email/**,apps/web/app/api/auth/post-signup-email/**,supaba
 alwaysApply: false
 ---
 
-
 # Email Integration Doc Sync
 
 When code that determines email behavior changes, the source-cited integration doc must stay current. Fork inheritors and AI agents rely on it for fork-time setup and test design.

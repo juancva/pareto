@@ -4,7 +4,6 @@ globs: "{app/api/**,pages/api/**,supabase/functions/**,lib/services/**,lib/loggi
 alwaysApply: false
 ---
 
-
 # Logging Enforcement
 
 Remind about DB logging (`lib/logging/`) when writing server-side code. Skip if project has no `lib/logging/`.

@@ -4,7 +4,6 @@ globs: "{apps/web/**,apps/mobile/**,packages/**}"
 alwaysApply: false
 ---
 
-
 # Cross-Platform Parity (Edit-Time Enforcement)
 
 **Policy:** Mobile features that already exist (or have equivalents) on web MUST consume the shared layer in `packages/` instead of re-implementing in `apps/mobile/`. Same applies in reverse for web.

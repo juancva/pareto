@@ -4,7 +4,6 @@ globs: "{packages/**/*.native.ts,packages/**/*.native.tsx,packages/**/*.web.ts,p
 alwaysApply: false
 ---
 
-
 # Platform File Pair
 
 When creating a `.native.ts(x)` or `.web.ts(x)` file in `packages/` or `lib/`, ensure the counterpart exists.

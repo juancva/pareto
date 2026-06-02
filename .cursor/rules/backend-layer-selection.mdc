@@ -4,7 +4,6 @@ globs: "{apps/**,supabase/**}"
 alwaysApply: false
 ---
 
-
 # Backend Layer Selection
 
 Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Use the simplest layer that meets the requirements. Full matrix, code patterns, anti-patterns, cost table: `agent-os/standards/global/backend-layer-selection.md`. ADR: `docs/decisions/0062-backend-layer-selection.md`.

@@ -4,7 +4,6 @@ globs: "supabase/migrations/**"
 alwaysApply: false
 ---
 
-
 # Migration Timestamp — MUST Use Real UTC
 
 When creating or naming a file in `supabase/migrations/`:

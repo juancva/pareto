@@ -4,7 +4,6 @@ globs: "{src/**/*stripe*,src/**/*payment*,src/**/*checkout*,supabase/functions/*
 alwaysApply: false
 ---
 
-
 # Stripe Standards
 
 ## CRITICAL: Maximum Testing Priority

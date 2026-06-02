@@ -6,7 +6,7 @@ For Incorrect/Correct code pairs and full styling rules, see the shadcn skill's 
 
 ## Use semantic tokens, not raw colors
 
-Use `bg-background`, `text-foreground`, `text-muted-foreground`, etc. Never `bg-white`, `text-black`, `bg-gray-100`. See shadcn skill `rules/styling.md` for comprehensive examples.
+Use `bg-background`, `text-foreground`, `text-muted-foreground`, etc. Never `bg-white`, `text-black`, `bg-gray-100`. See shadcn skill `rules/styling.md` for examples.
 
 ## Available tokens
 

@@ -4,7 +4,6 @@ globs: "{**/*.tsx,**/*.jsx,**/*.css}"
 alwaysApply: false
 ---
 
-
 # Design System Enforcement
 
 Trigger: writing or editing `.tsx`, `.jsx`, `.css`. Apply to NEW code in diff only; ignore untouched legacy. Surface as `[improvement: <severity>]` bundled at end of response. Non-blocking.

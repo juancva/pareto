@@ -79,7 +79,7 @@ const BrandLogo = ({ className }: { className?: string }) => (
 
 ## Accessibility
 
-Decorative logos: add `aria-hidden` to the SVG element.  
+Decorative logos: add `aria-hidden` to the SVG element.
 Meaningful icons: add `aria-label` to the parent `<Link>` or button, not the SVG itself.
 
 ## Code paths (Pareto)

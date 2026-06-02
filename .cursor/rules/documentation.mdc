@@ -4,7 +4,6 @@ globs: "{docs/**,.claude/**,CLAUDE.md}"
 alwaysApply: false
 ---
 
-
 # Documentation Standards
 
 ## Language and Style

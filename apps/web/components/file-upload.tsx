@@ -14,10 +14,6 @@ import {
 } from "@/lib/storage/constants";
 import { Button } from "@/components/ui/button";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 interface FileUploadProps {
   /** Storage bucket name. Defaults to the files bucket. */
   bucket?: "files" | "temp";
@@ -35,10 +31,6 @@ interface FileUploadProps {
 
 type UploadState = "idle" | "uploading" | "success" | "error";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
   const units = ["B", "KB", "MB", "GB"];
@@ -54,10 +46,6 @@ function getMimeLabels(mimeTypes: readonly string[]): string {
 function buildAcceptMap(mimeTypes: readonly string[]): Record<string, string[]> {
   return mimeTypes.reduce<Record<string, string[]>>((acc, mime) => ({ ...acc, [mime]: [] }), {});
 }
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 /** Reusable file upload component with drag-and-drop, progress, and retry. */
 export function FileUpload({
