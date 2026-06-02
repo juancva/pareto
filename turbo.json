@@ -76,6 +76,8 @@
         "E2E_CONFIRMATIONS",
         "APP_URL",
         "AGENT_BROWSER_BIN",
+        "AGENT_BROWSER_TIMEOUT_MS",
+        "MAILPIT_URL",
         "SUPABASE_URL",
         "SUPABASE_SERVICE_ROLE_KEY",
         "SUPABASE_PUBLISHABLE_KEY"

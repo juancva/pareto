@@ -125,6 +125,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Bake GoTrue email templates
+        # config.toml [auth.email.template.*] points at gitignored supabase/templates/*.html.
+        # Without baking them first, `supabase start` fails on config parse (same reason
+        # dev-start.sh bakes before starting). Required even though this job sends no email:
+        # GoTrue refuses to boot when a referenced template file is absent.
+        run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
+
       - name: Start Supabase (migrations + seed)
         run: |
           npx supabase start

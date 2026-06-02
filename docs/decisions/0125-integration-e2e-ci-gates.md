@@ -76,8 +76,11 @@ Two questions had to be locked: (1) which suites become CI gates and whether E2E
 
 ## Verification
 
-- Integration suite (4 files, 13 tests) green locally via `pnpm turbo test:integration` with
-  `CI=true SUPABASE_INTEGRATION=1`.
+- Integration suite green locally via `pnpm turbo test:integration` with
+  `CI=true SUPABASE_INTEGRATION=1` (13 passed, 3 skipped across 4 files). Note: the CI
+  `integration` job exercises the 3 `SUPABASE_INTEGRATION`-gated files;
+  `ssr-metadata.integration.test.ts` gates on `SSR_SMOKE` (needs a running server) and
+  self-skips in this job by design.
 - Guard proven on all three paths: flag set -> runs; no flag + no CI -> skips; `CI=true` + no flag ->
   throws `[test-health] ... expected in CI but is not set`.
 - E2E suite (email-change + recovery + others) green locally headless via `pnpm turbo test:e2e`.
