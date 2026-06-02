@@ -19,7 +19,9 @@ VALUES
   ('app_name',      '"Pareto"'::jsonb,          'Application display name',  'string', true),
   ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', true),
   ('alert_email',   '"alerts@example.com"'::jsonb, 'Internal recipient for pipeline/system alerts (replace on fork)', 'string', false),
-  ('logo_url',       '""'::jsonb, 'Hosted brand logo URL for emails. Empty = wordmark fallback (text brand name). Fork: set to your logo URL.',  'string', true),
+  -- Relative path resolved to absolute by getBrand via NEXT_PUBLIC_SITE_URL.
+  -- Fork: replace with an absolute CDN URL (https://...) to host logo externally.
+  ('logo_url',       '"/email-logo.png"'::jsonb, 'Hosted brand logo URL for emails. Relative paths resolved by getBrand via NEXT_PUBLIC_SITE_URL. Empty = wordmark fallback.',  'string', true),
   ('postal_address', '""'::jsonb, 'Physical mailing address for email footers (CAN-SPAM compliance). Empty = omit footer address.',               'string', true)
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description;
 
