@@ -155,7 +155,6 @@ Email clients handle dark mode inconsistently. The pragmatic posture:
 
 The result is "light by default, acceptable dark," which is the highest-compatibility posture without a dual-palette system.
 
-
 ### Subjects SSoT
 
 | Email | Subject (template) | Where it lives |

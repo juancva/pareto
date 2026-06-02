@@ -55,7 +55,7 @@ USING (user_id = (SELECT auth.uid()))
 
 ## 8 Common Mistakes (RLS)
 
-1. **Not enabling RLS** — 170+ apps in 2025 were breached for this reason. Enable on every table.
+1. **Not enabling RLS** — enable on every table.
 2. **Enabled RLS with no policies** — returns zero rows with no error. Silent failure.
 3. **Testing in Supabase SQL Editor** — editor runs as superuser, bypasses RLS. Always test via client SDK.
 4. **Missing `WITH CHECK` on INSERT/UPDATE** — `USING` only filters reads. Without `WITH CHECK`, users can insert with any `user_id`.

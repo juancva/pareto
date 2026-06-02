@@ -21,7 +21,7 @@ TECH: [supabase, database]
 | A. Function grant defaults | `pg_dump` re-emits its default `REVOKE ALL FROM PUBLIC; GRANT ALL TO anon, authenticated, service_role` on every public function, regardless of any prior intentional REVOKE | Internal-only `SECURITY DEFINER` functions become callable from `anon` and `authenticated` even when the original REVOKE was committed in a prior migration |
 | B. Cross-schema policies skipped | `pg_dump --schema=public` (the default for `supabase db dump`) does NOT export policies on tables outside `public` | Policies on `realtime.messages`, `storage.objects` (sometimes), and any other schema disappear from the squash baseline; subscribers / accessors silently fail closed |
 
-Both classes are non-exploitable today when defense-in-depth holds (inline `assert_internal_role()` gates, RLS `WITH CHECK` on the underlying table), but they break the documented two-layer contract that forks inherit.
+Both classes are non-exploitable when defense-in-depth holds (inline `assert_internal_role()` gates, RLS `WITH CHECK` on the underlying table), but they break the documented two-layer contract that forks inherit.
 
 ## Grant mechanism (CRITICAL): PUBLIC vs explicit
 
