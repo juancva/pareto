@@ -85,3 +85,31 @@ Two questions had to be locked: (1) which suites become CI gates and whether E2E
   throws `[test-health] ... expected in CI but is not set`.
 - E2E suite (email-change + recovery + others) green locally headless via `pnpm turbo test:e2e`.
 - First GitHub Actions run validates Supabase-on-runner and agent-browser provisioning (requires push).
+
+## Follow-up (2026-06-02, PR #84)
+
+The first real Actions run surfaced a gap this ADR did not anticipate: `signup-direct-entry.spec.ts`
+failed only in CI (passed locally). Root cause was a server-side env gap, not a test or logic bug.
+
+Key gotcha for any future E2E CI work: the `e2e` job starts the web server with `pnpm start`
+(= `next start`), which runs in **`NODE_ENV=production`**. Server-side env vars are read at RUNTIME by
+the running server process; they are NOT baked into the build like `NEXT_PUBLIC_*` vars. So they must be
+set on the "Start web server" step's `env:`, not just on the build step or the test-runner step.
+
+The signup E2E drives a real signup, which fires the server-side route `POST /api/auth/post-signup-email`.
+Under production mode that route hit two missing-env throws before it could log the welcome email:
+
+1. `createServiceClient()` (`lib/supabase/service.ts`) throws without `SUPABASE_SERVICE_ROLE_KEY`.
+2. `sendEmail()` (`lib/email/index.ts`) throws `"RESEND_FROM_EMAIL is required in production"` when that
+   var is unset AND `NODE_ENV=production`, before the no-API-key dev fallback runs.
+
+Either 500 meant `log_email` never ran, so `has_welcome_email` stayed false and the spec's poll timed out.
+
+Fix: add `SUPABASE_SERVICE_ROLE_KEY` (from the already-captured local `SERVICE_ROLE_KEY`) and a
+placeholder `RESEND_FROM_EMAIL` to the "Start web server" step. `RESEND_API_KEY` is intentionally left
+unset so the `lib/email` dev fallback (designed for E2E: it mirrors to `integration_logs` and returns
+success) logs the welcome row without sending real email. The test assertion and poll were untouched.
+
+Coupling watch-item: the placeholder `RESEND_FROM_EMAIL` is safe only while `RESEND_API_KEY` is unset.
+If a future job sets a live `RESEND_API_KEY`, Resend will reject `noreply@localhost` as an unverified
+sender; the from-address must change with it.
