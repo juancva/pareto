@@ -57,7 +57,9 @@ const DEFAULT_SIGNUP_NEXT = "/portal/dashboard";
  *
  * @param actionType  GoTrue `email_action_type`.
  * @param tokenHash   The OTP token hash. Throws if empty/missing.
- * @param siteUrl     Base URL (from email_data.site_url, fallback env upstream).
+ * @param siteUrl     Base URL. Caller prefers NEXT_PUBLIC_SITE_URL env var then
+ *                    falls back to email_data.site_url (GoTrue's auth API origin,
+ *                    which is wrong for app links — use env var whenever possible).
  * @param redirectTo  GoTrue `redirect_to` (used only for signup param forwarding).
  * @returns           Absolute `/confirm?...` URL.
  */

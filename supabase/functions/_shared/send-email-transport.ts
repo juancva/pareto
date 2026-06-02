@@ -78,22 +78,21 @@ const MAILPIT_PORT = 54325;
 // ── Mailpit SMTP path ─────────────────────────────────────────────────────────
 
 /**
- * Sends email via Mailpit SMTP for local development capture.
- *
- * denomailer: pure-Deno SMTP client that uses Deno.connect.
- * https://deno.land/x/denomailer@0.12.0/mod.ts
- *
- * Assumption: Supabase edge runtime allows Deno.connect for localhost/intranet
- * in local dev mode. Confirmed in local testing (B0 spike, 2026-06-02).
- * Production edge runtimes restrict outbound TCP — Mailpit is NOT reachable
- * in production regardless of this flag.
- */
-/**
  * Minimal plaintext SMTP send over Deno.connect for Mailpit (local dev only).
  * No AUTH, no TLS. Mailpit accepts everything; we just need a valid conversation.
  * Throws on any non-2xx/3xx reply so the caller logs + returns a transport error.
+ *
+ * Security (defense-in-depth): strips CR/LF from envelope fields before use so
+ * a malicious app_name (from DB) cannot inject additional SMTP commands into the
+ * MAIL FROM / RCPT TO envelope or the DATA headers.
  */
 async function rawSmtpSend(host: string, port: number, payload: TransportPayload): Promise<void> {
+  // Strip CR/LF from fields interpolated into SMTP envelope/headers (defense-in-depth).
+  const stripCRLF = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
+  const safeFrom = stripCRLF(payload.from);
+  const safeTo = stripCRLF(payload.to);
+  const safeSubject = stripCRLF(payload.subject);
+
   const bareAddr = (s: string) => s.match(/<([^>]+)>/)?.[1] ?? s.trim();
   const enc = new TextEncoder();
   const dec = new TextDecoder();
@@ -117,17 +116,17 @@ async function rawSmtpSend(host: string, port: number, payload: TransportPayload
   try {
     await readReply(); // 220 greeting
     await cmd(`EHLO localhost`);
-    await cmd(`MAIL FROM:<${bareAddr(payload.from)}>`);
-    await cmd(`RCPT TO:<${bareAddr(payload.to)}>`);
+    await cmd(`MAIL FROM:<${bareAddr(safeFrom)}>`);
+    await cmd(`RCPT TO:<${bareAddr(safeTo)}>`);
     await conn.write(enc.encode("DATA\r\n"));
     await readReply(); // 354
 
     // Dot-stuff the body (lines starting with "." must be escaped per RFC 5321).
     const body = payload.html.replace(/\r?\n/g, "\r\n").replace(/\r\n\./g, "\r\n..");
     const message =
-      `From: ${payload.from}\r\n` +
-      `To: ${payload.to}\r\n` +
-      `Subject: ${payload.subject}\r\n` +
+      `From: ${safeFrom}\r\n` +
+      `To: ${safeTo}\r\n` +
+      `Subject: ${safeSubject}\r\n` +
       `MIME-Version: 1.0\r\n` +
       `Content-Type: text/html; charset=utf-8\r\n` +
       `Content-Transfer-Encoding: 8bit\r\n` +
@@ -211,13 +210,14 @@ export async function sendViaTransport(payload: TransportPayload): Promise<Trans
   }
 
   // Resend path: delegate to the existing wrapper (no logic duplicated).
-  // Note: _shared/email.ts constructs its own `from` from RESEND_FROM_EMAIL.
-  // We pass html directly; the Resend wrapper accepts it as-is.
+  // Pass `from` so the dynamic "AppName <addr>" sender is preserved in production.
+  // Without it Resend falls back to RESEND_FROM_EMAIL with no display name (Bug 1).
   const result = await sendViaResend({
     to: payload.to,
     subject: payload.subject,
     html: payload.html,
-    // tags: optional — not threaded through here; B2 can add them if needed.
+    from: payload.from,
+    text: payload.text,
   });
 
   return result;
