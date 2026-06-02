@@ -28,7 +28,12 @@ fi
 LATEST=$(ls supabase/migrations/ | sort | tail -1)
 TIMESTAMP="${LATEST%%_*}"
 NEW_BASELINE="supabase/migrations/${TIMESTAMP}_squashed_baseline.sql"
-PREV_MAIN_BASELINE=$(git ls-tree main supabase/migrations/ --name-only | head -1)
+# Select the squashed baseline by name, not `head -1`: once main carries more
+# than the baseline (e.g. a follow-up migration that sorts alphabetically first),
+# `head -1` grabs the wrong file and the auth/storage tail markers are missing.
+PREV_MAIN_BASELINE=$(git ls-tree main supabase/migrations/ --name-only | grep '_squashed_baseline\.sql$' | head -1)
+# Fallback for the very first squash, when main has no *_squashed_baseline.sql yet.
+[ -z "$PREV_MAIN_BASELINE" ] && PREV_MAIN_BASELINE=$(git ls-tree main supabase/migrations/ --name-only | head -1)
 
 if [ -z "$PREV_MAIN_BASELINE" ]; then
   echo "Error: cannot find baseline migration on main."
