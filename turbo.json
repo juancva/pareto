@@ -58,6 +58,31 @@
       "inputs": ["src/**", "__tests__/sanitize.test.ts", "package.json"],
       "outputs": []
     },
+    "test:integration": {
+      "cache": false,
+      "passThroughEnv": [
+        "CI",
+        "SUPABASE_INTEGRATION",
+        "SUPABASE_URL",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "SUPABASE_PUBLISHABLE_KEY"
+      ]
+    },
+    "test:e2e": {
+      "cache": false,
+      "passThroughEnv": [
+        "CI",
+        "E2E",
+        "E2E_CONFIRMATIONS",
+        "APP_URL",
+        "AGENT_BROWSER_BIN",
+        "AGENT_BROWSER_TIMEOUT_MS",
+        "MAILPIT_URL",
+        "SUPABASE_URL",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "SUPABASE_PUBLISHABLE_KEY"
+      ]
+    },
     "test:pr": {
       "outputs": []
     },

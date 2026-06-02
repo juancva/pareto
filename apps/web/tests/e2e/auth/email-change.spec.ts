@@ -43,8 +43,9 @@ import {
 } from "./helpers/agent-browser";
 import { clearMailpit, getEmailLink } from "./helpers/mailpit";
 import { createAdminClient } from "./helpers/supabase-admin";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
-const RUN = process.env.E2E === "1";
+const RUN = requireSuiteEnv("E2E");
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 
 // Generous headroom: login + dialog + GoTrue SMTP + Mailpit poll + confirm redirect.
@@ -119,9 +120,11 @@ describe.skipIf(!RUN)("Account email-change E2E (TC011)", () => {
       await click("button[type=submit]");
       await waitForUrlContains("/portal");
 
-      // Step 3: open account security (tab is URL-driven via nuqs ?tab=security)
-      // and open the change-email dialog via its stable test id.
-      await open(`${APP_URL}/portal/account?tab=security`);
+      // Step 3: open account security and the change-email dialog via its stable test id.
+      // The account tab is a ROUTE SEGMENT (catch-all [[...tab]]), not a query param: the
+      // valid URL is /portal/account/security. A ?tab=security query lands on the default
+      // 'profile' tab (catch-all gets no segment -> redirect), leaving the trigger inactive.
+      await open(`${APP_URL}/portal/account/security`);
       await waitForSelector('[data-testid="change-email-trigger"]', 20_000);
       await click('[data-testid="change-email-trigger"]');
 

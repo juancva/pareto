@@ -52,8 +52,9 @@ import {
   close,
 } from "./helpers/agent-browser";
 import { provisionOAuthFixture, type FixtureHandle } from "./fixtures/oauth-session";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
-const RUN = process.env.E2E === "1";
+const RUN = requireSuiteEnv("E2E");
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 
 // Each case cold-launches Chrome via agent-browser (~3s per command, 3-4

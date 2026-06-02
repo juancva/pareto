@@ -50,8 +50,9 @@ import {
   close,
 } from "./helpers/agent-browser";
 import { createAdminClient } from "./helpers/supabase-admin";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
-const RUN = process.env.E2E === "1";
+const RUN = requireSuiteEnv("E2E");
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 
 // Generous headroom: sign-up form + GoTrue + dashboard redirect + welcome RPC poll.
