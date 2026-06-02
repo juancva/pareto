@@ -174,6 +174,32 @@ After this, auth emails will route through Resend instead of Supabase's default 
 
 ---
 
+## Local email routing (pre-Send-Email-Hook)
+
+In local dev, two distinct email paths exist with different routing:
+
+### GoTrue native emails (confirmation, magic link, password reset, email change)
+
+GoTrue is the Supabase auth server. Its emails (signup confirmation, magic links, password resets, email-change notifications) route to **Mailpit** at `http://127.0.0.1:54324`.
+
+This happens because SMTP is intentionally disabled in `supabase/config.toml` for local dev (the `[auth.email.smtp]` section is commented out). GoTrue falls back to the local inbucket service, which Mailpit serves. No extra configuration needed.
+
+### Welcome email (app-side via Resend SDK)
+
+The welcome email is sent by the Next.js app, not by GoTrue. It is triggered by a Route Handler that calls the Resend SDK directly after a user signs up.
+
+Because it uses the Resend SDK (not GoTrue), it **bypasses Mailpit** and goes to the **real inbox**, even in local dev, as long as `RESEND_API_KEY` is set in `.env.local`.
+
+During local development, either leave `RESEND_API_KEY` unset (the welcome email call will fail silently or error) or use a Resend test key pointing at a personal inbox.
+
+### After Phase B (Send Email Hook)
+
+The Send Email Hook will intercept GoTrue email sends at the Postgres level and route them through a unified handler. The env var `LOCAL_EMAIL_CAPTURE=true` will route all emails (GoTrue and app-side) to Mailpit, consuming zero real Resend quota during local development.
+
+See `docs/operations-sop/auth-rate-limits.md` §5 for the full `LOCAL_EMAIL_CAPTURE` switch behavior.
+
+---
+
 ## References
 
 - Resend docs: https://resend.com/docs
