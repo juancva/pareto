@@ -63,17 +63,20 @@ export type TransportResult = {
 // ── SMTP host (Mailpit inside Docker) ─────────────────────────────────────────
 
 /**
- * When edge functions run inside the Supabase Docker network on macOS,
- * `host.docker.internal` resolves to the macOS host. On Linux the default
- * Docker bridge gateway is 172.17.0.1 (override via MAILPIT_HOST env var).
- *
- * Override with MAILPIT_HOST env var for non-standard setups.
+ * On macOS (Docker Desktop), `host.docker.internal` resolves to the host, so the
+ * default host:54325 (the host-mapped SMTP port) works. On Linux (Docker Engine,
+ * e.g. GitHub Actions) host.docker.internal does NOT resolve from inside a container,
+ * so CI overrides MAILPIT_HOST with the inbucket container name (Supabase Docker DNS
+ * resolves it across the shared network on any platform) and MAILPIT_PORT with the
+ * container's INTERNAL SMTP port 1025 (54325 only exists as a host mapping).
  */
 function resolveMailpitHost(): string {
   return Deno.env.get("MAILPIT_HOST") ?? "host.docker.internal";
 }
 
-const MAILPIT_PORT = 54325;
+// Default is the host-mapped port (macOS/Docker Desktop). CI overrides to the
+// internal port (1025) when connecting to the inbucket container directly.
+const MAILPIT_PORT = Number(Deno.env.get("MAILPIT_PORT")) || 54325;
 
 // ── Mailpit SMTP path ─────────────────────────────────────────────────────────
 
