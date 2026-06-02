@@ -133,13 +133,16 @@ jobs:
         run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
 
       - name: Start Supabase (migrations + seed)
-        run: |
-          npx supabase start
-          npx supabase db reset
+        # `supabase start` applies migrations + seed on a fresh runner. A second
+        # `db reset` only restarts containers (flaky 502 on the CI runner) for no
+        # state gain, so it is intentionally omitted.
+        run: npx supabase start
 
       - name: Capture local Supabase keys
         # Appends SERVICE_ROLE_KEY / PUBLISHABLE_KEY / API_URL to the job env.
-        run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' >> "$GITHUB_ENV"
+        # `supabase status -o env` emits KEY="value" WITH quotes; tr strips them so the
+        # values written to $GITHUB_ENV are clean (a quoted URL fails Zod url() at build).
+        run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Integration tests
         env:
@@ -184,12 +187,15 @@ jobs:
         run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
 
       - name: Start Supabase (migrations + seed)
-        run: |
-          npx supabase start
-          npx supabase db reset
+        # `supabase start` applies migrations + seed on a fresh runner. A second
+        # `db reset` only restarts containers (flaky 502 on the CI runner) for no
+        # state gain, so it is intentionally omitted.
+        run: npx supabase start
 
       - name: Capture local Supabase keys
-        run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' >> "$GITHUB_ENV"
+        # `supabase status -o env` emits KEY="value" WITH quotes; tr strips them so the
+        # values written to $GITHUB_ENV are clean (a quoted URL fails Zod url() at build).
+        run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Install agent-browser
         # Zero-dep native binary; postinstall downloads the linux build from GitHub releases.
