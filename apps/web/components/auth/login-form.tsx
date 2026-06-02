@@ -143,7 +143,7 @@ export function LoginForm({
                     <FormLabel>Password</FormLabel>
                     <Link
                       href={forgotPasswordHref}
-                      className="text-muted-foreground hover:text-foreground ml-auto inline-block text-sm underline-offset-4 hover:underline"
+                      className="text-foreground ml-auto inline-block text-sm underline-offset-4 hover:underline"
                     >
                       Forgot your password?
                     </Link>

@@ -150,7 +150,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
           <button
             type="button"
             onClick={onSwitchToPassword}
-            className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm px-2 text-center text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm px-2 text-sm underline underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
           >
             Use password instead
           </button>
@@ -202,7 +202,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
             <button
               type="button"
               onClick={onSwitchToPassword}
-              className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm px-2 underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+              className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm px-2 underline underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
             >
               Use password instead
             </button>
