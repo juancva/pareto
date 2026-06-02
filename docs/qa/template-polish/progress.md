@@ -863,7 +863,6 @@ agent-os/specs/ → docs/archive/project-specs/
   - Phase 5: 0 broken paths in docs/index.yml; docs/decisions/README.md got category index for 88 ADRs.
   - Final state: docs/archive/ has 4 dirs (2026-05, dev-history, features-backlog, project-specs).
 
-
 ---
 
 ## Iteration 10 (rigorous catch-up after iter-8 incomplete)
@@ -963,7 +962,6 @@ Cherry-pick committed in Phase 0 (security-findings archive, `5932684`).
 2. **Type seams hide in shallow wrappers.** The `client(): ParetoClient` wrapper was flagged as a shallow module by code-reviewer, but removing it broke type inference under un-built worktrees. Lesson: "shallow" is only safe to drop when the type chain has a typed terminus elsewhere; otherwise the wrapper is doing double duty as a typed seam.
 3. **Squashed baseline is a clean canvas; defense-in-depth wins should go on TOP, not into the squash.** REVOKE FROM anon, composite indexes, the realtime publication membership — all of these are fork-safe additions that can land in iter-11 as a single "storage hardening" migration without contaminating the baseline.
 4. **The handoff format works.** Iter-8 left 13 documented failures; iter-10 avoided all 13. Per-handoff failure list is a high-leverage anti-pattern.
-
 
 ## Iteration 11
 
@@ -1129,7 +1127,6 @@ Plus Wave F (separate user commit 13402f01): NQU engineering principles harveste
 ### Severity floor
 
 NOT reached. All 5 waves produced real P0-level and should-fix findings. Iter-13 is warranted only if new signal arrives (another `/full-review-loop`, new feature wave, or fork user report). Not scheduled proactively.
-
 
 ---
 

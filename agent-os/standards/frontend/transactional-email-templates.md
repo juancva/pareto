@@ -2,14 +2,14 @@
 
 Design-system rules for Pareto transactional emails. This standard governs the visual layer only: which layout to use, which tokens to import, and how to compose React Email components. Triggering, transport, and deliverability live in `integrations/transactional-email.md`.
 
-> **Analogia:** The email system has two concerns. `transactional-email.md` is the post office (when and how to send). This standard is the style guide (what the envelope looks like). They are complementary, not overlapping.
+> Two concerns: `transactional-email.md` is the post office (when and how to send). This standard is the style guide (what the email looks like). Complementary, not overlapping.
 
 ## Design intent
 
-The visual language follows the Matte pattern: a rounded card on a neutral background, expressive headings, warm spacing, and a single primary-color button. The approach deliberately omits a mandatory hero image for two reasons:
+The visual language follows the Matte pattern: a rounded card on a neutral background, expressive headings, warm spacing, and a single primary-color button. No mandatory hero image, for two reasons:
 
 1. **Deliverability.** Many clients block remote images by default (Outlook, Apple Mail with remote image protection). A hero-dependent design looks broken without images, which increases spam-report rates.
-2. **Hosting burden.** Forks would need to host and version brand-specific hero images separately. This creates operational debt that the template does not own.
+2. **Hosting burden.** Forks would need to host and version brand-specific hero images separately, creating operational debt the template does not own.
 
 **Hero slot is optional.** When brand imagery adds clear value (a launch email, a promotional receipt) and the sender accepts the deliverability trade-off, `EmailLayout` accepts a `hero` prop of type `ReactNode`. By default it is `undefined` and nothing renders.
 
@@ -166,9 +166,9 @@ The result is "light by default, acceptable dark," which is the highest-compatib
 | email_change | `Confirm your new email` | `supabase/config.toml` `[auth.email.template.email_change]` |
 | magic_link | `Your sign-in link` | `supabase/config.toml` `[auth.email.template.magic_link]` |
 
-Note: GoTrue reads subjects from config.toml at startup; there is no runtime injection path. The welcome email is the only one sent via Route Handler, so its subject is code-controlled.
+GoTrue reads subjects from config.toml at startup; there is no runtime injection path. The welcome email is the only one sent via Route Handler, so its subject is code-controlled.
 
-Note on L2-06 (postal address): `postalAddress` is optional in `EmailLayout` and `WelcomeEmail`. When absent, the footer omits the physical address. If your fork sends commercial email, set `postal_address` in `app_settings` to satisfy CAN-SPAM.
+L2-06 (postal address): `postalAddress` is optional in `EmailLayout` and `WelcomeEmail`. When absent, the footer omits the physical address. If your fork sends commercial email, set `postal_address` in `app_settings` to satisfy CAN-SPAM.
 ## Rules summary
 
 - Import all token values from `apps/web/lib/email/styles.ts`. No raw hex strings in template files.

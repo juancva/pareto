@@ -15,10 +15,9 @@ import {
 } from "@/lib/email/styles";
 
 export type EmailButtonProps = {
-  /** Destination URL. Required. */
   href: string;
   children: ReactNode;
-  /** Optional style overrides. Applied on top of token defaults. */
+  /** Applied on top of token defaults. */
   style?: CSSProperties;
 };
 

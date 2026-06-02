@@ -5,7 +5,7 @@ alwaysApply: true
 
 # UI/UX Standards Gateway
 
-Project mirror of `.cursor/rules/ui-ux-standards-gateway.mdc`. Routes UI work to agent-os frontend standards so Claude Code and Cursor stay aligned.
+Routes UI work to agent-os frontend standards so Claude Code and Cursor stay aligned. Mirrors `.claude/rules/ui-ux-standards-gateway.md`.
 
 ## Trigger
 

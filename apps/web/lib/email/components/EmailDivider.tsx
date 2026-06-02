@@ -9,7 +9,6 @@ import { Hr } from "@react-email/components";
 import { COLOR_BORDER } from "@/lib/email/styles";
 
 export type EmailDividerProps = {
-  /** Optional style overrides. */
   style?: CSSProperties;
 };
 

@@ -8,11 +8,11 @@ status: active
 
 # Outhouse Principle (resilience via decoupling)
 
-Decouple critical functions so a single failure is swappable, not catastrophic. Simpler, separated systems are easier to manage and survive partial failure; complexity bias (integrating everything into one piece) creates single points of failure.
+Decouple critical functions so a single failure is swappable, not catastrophic. Simpler, separated systems survive partial failure; integrating everything into one piece creates single points of failure.
 
 > **Enforced by:** Product-Minded Staff Engineer
 
-This is a LENS, not a new mandate. It overlaps ~85% with KISS/YAGNI (`dev-principles.md`), deep modules + seams (`software-fundamentals.md`), `frontend/graceful-degradation.md`, and `global/backend-layer-selection.md` (webhooks rollback-safe = SPOF reasoning). Its distinct contribution is the unified fault-isolation framing plus the analogy.
+This is a LENS, not a new mandate. It overlaps ~85% with KISS/YAGNI (`dev-principles.md`), deep modules + seams (`software-fundamentals.md`), `frontend/graceful-degradation.md`, and `global/backend-layer-selection.md`. Its distinct contribution is the unified fault-isolation framing.
 
 ## The analogy
 

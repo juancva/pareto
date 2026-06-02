@@ -13,7 +13,6 @@ import { COLOR_TEXT_MUTED, FONT_SIZE_SMALL } from "@/lib/email/styles";
 
 export type EmailFooterProps = {
   children?: ReactNode;
-  /** Optional style overrides. */
   style?: CSSProperties;
 };
 

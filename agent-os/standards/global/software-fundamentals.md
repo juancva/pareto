@@ -8,9 +8,9 @@ status: active
 
 # Software Fundamentals
 
-Six fundamentals from Brooks, Evans, Ousterhout, Thomas/Hunt, Beck, and Pocock. They are NOT optional, NOT advanced, NOT "nice to have". They sit at the same level as DRY, KISS, YAGNI in this codebase. Every reviewer (code, architecture, full-review), every loop (tdd, ai-build-loop, full-review-loop), and every builder agent must respect them.
+Six fundamentals from Brooks, Evans, Ousterhout, Thomas/Hunt, Beck, and Pocock. NOT optional, NOT advanced, NOT "nice to have". Same level as DRY, KISS, YAGNI. Every reviewer (code, architecture, full-review), every loop (tdd, ai-build-loop, full-review-loop), and every builder agent must respect them.
 
-These fundamentals matter MORE in the AI era, not less. Bad code is the most expensive it has ever been: AI propagates patterns at 100x. A shallow module written today becomes 10 shallow modules tomorrow.
+These fundamentals matter MORE in the AI era: AI propagates patterns at 100x. A shallow module written today becomes 10 shallow modules tomorrow.
 
 ## 1. Reach a shared design concept BEFORE coding
 

@@ -135,22 +135,16 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Bake GoTrue email templates
-        # config.toml [auth.email.template.*] points at gitignored supabase/templates/*.html.
-        # Without baking them first, `supabase start` fails on config parse (same reason
-        # dev-start.sh bakes before starting). Required even though this job sends no email:
-        # GoTrue refuses to boot when a referenced template file is absent.
+        # GoTrue refuses to boot when config.toml references template files that don't exist.
         run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
 
       - name: Start Supabase (migrations + seed)
-        # `supabase start` applies migrations + seed on a fresh runner. A second
-        # `db reset` only restarts containers (flaky 502 on the CI runner) for no
-        # state gain, so it is intentionally omitted.
+        # No second `db reset`: it only restarts containers on CI (flaky 502, no state gain).
         run: npx supabase start
 
       - name: Capture local Supabase keys
-        # Appends SERVICE_ROLE_KEY / PUBLISHABLE_KEY / API_URL to the job env.
-        # `supabase status -o env` emits KEY="value" WITH quotes; tr strips them so the
-        # values written to $GITHUB_ENV are clean (a quoted URL fails Zod url() at build).
+        # `supabase status -o env` emits KEY="value" with quotes; tr strips them (a quoted URL
+        # fails Zod url() at build time).
         run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Integration tests
@@ -201,24 +195,19 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Bake GoTrue email templates
-        # config.toml [auth.email.template.*] points at supabase/templates/*.html, which
-        # are gitignored and baked from *.html.tmpl. Without this, `supabase start` fails
-        # on config parse (same step dev-start.sh runs before starting Supabase).
+        # GoTrue refuses to boot when config.toml references template files that don't exist.
         run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
 
       - name: Start Supabase (migrations + seed)
-        # `supabase start` applies migrations + seed on a fresh runner. A second
-        # `db reset` only restarts containers (flaky 502 on the CI runner) for no
-        # state gain, so it is intentionally omitted.
+        # No second `db reset`: it only restarts containers on CI (flaky 502, no state gain).
         run: npx supabase start
 
       - name: Capture local Supabase keys
-        # `supabase status -o env` emits KEY="value" WITH quotes; tr strips them so the
-        # values written to $GITHUB_ENV are clean (a quoted URL fails Zod url() at build).
+        # `supabase status -o env` emits KEY="value" with quotes; tr strips them (a quoted URL
+        # fails Zod url() at build time).
         run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Install agent-browser
-        # Zero-dep native binary; postinstall downloads the linux build from GitHub releases.
         run: npm install -g agent-browser
 
       - name: Build web app (NEXT_PUBLIC_* inlined at build time)
@@ -233,13 +222,9 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-          # `next start` runs in NODE_ENV=production, so server-side routes need these at
-          # runtime. POST /api/auth/post-signup-email calls createServiceClient() (throws
-          # without SUPABASE_SERVICE_ROLE_KEY) and sendEmail() (throws without RESEND_FROM_EMAIL
-          # in production). RESEND_API_KEY is intentionally left unset: the dev-fallback in
-          # lib/email returns success and logs to console (designed for E2E, no live Resend).
-          # Without these, the welcome-email row is never written and signup-direct-entry's
-          # has_welcome_email poll times out.
+          # RESEND_API_KEY intentionally unset: lib/email dev-fallback returns success without
+          # hitting Resend. RESEND_FROM_EMAIL must be set or post-signup-email throws in
+          # production mode and the has_welcome_email poll in signup-direct-entry times out.
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           RESEND_FROM_EMAIL: "Pareto CI <noreply@localhost>"
         run: |

@@ -8,7 +8,7 @@ status: active
 
 # Review Foundations Axis
 
-The single cross-cutting set every reviewer applies IN ADDITION to its domain checks, and every builder applies AS IT WRITES. It is a distillation (a checklist that cites its SSoT files for full detail), deliberately self-sufficient so it stays correct even when copied into a skill folder or forked into a plugin/template. It is mirrored into review/build skills as `references/foundations-axis.md` by `~/.claude/scripts/sync-foundations-axis.sh`; the source of truth is THIS file.
+The single cross-cutting set every reviewer applies IN ADDITION to its domain checks, and every builder applies AS IT WRITES. A distillation (checklist citing its SSoT files for full detail), deliberately self-sufficient so it stays correct when copied into a skill folder or forked. Mirrored into review/build skills as `references/foundations-axis.md` by `~/.claude/scripts/sync-foundations-axis.sh`; source of truth is THIS file.
 
 ## Section 0: The bar (Code-as-Context for the future)
 

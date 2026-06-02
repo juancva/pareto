@@ -10,19 +10,19 @@ status: active
 
 ## Why this exists
 
-A forkable template ships with placeholder values in files the fork must edit before its first build. Common offenders:
+A forkable template ships with placeholder values the fork must edit before its first build. Common offenders:
 
 - `apps/mobile/app.json` -> `expo.owner: "pareto-owner"`. EAS rejects builds until this is the actual Expo organization.
 - `apps/mobile/app.json` -> `ios.bundleIdentifier: "com.pareto.mobile"`. Apple rejects builds until the fork's reverse-DNS prefix is set.
 - `apps/web/.env.example` -> `NEXT_PUBLIC_SITE_URL=https://example.com`. The fork has to find and replace.
 - `package.json` `repository.url`, `homepage`, `author`. Stale URLs point to the template author.
 
-Each placeholder is a small friction. Combined, they are a Day-1 onboarding gauntlet that wastes hours and frustrates the fork. A template should be either:
+Combined, these are a Day-1 onboarding gauntlet. A template should be either:
 
 - **Self-renaming via fork script.** A `scripts/fork-init.sh` that prompts for owner/slug/identifier and rewrites every offender atomically.
 - **Documented with a fork checklist.** A `docs/fork-checklist.md` listing every file + line + variable to change, with grep commands to verify.
 
-The bare-minimum bar is: the template never ships an unflagged placeholder. Each placeholder is either explicitly part of the template identity (the template's `package.json` name field) OR flagged for rename.
+Minimum bar: no unflagged placeholder ships. Each placeholder is either explicitly part of the template identity (the `package.json` name field) OR flagged for rename.
 
 ## Trigger
 

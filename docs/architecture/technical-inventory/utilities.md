@@ -242,7 +242,6 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 
 File management operations migrated from Server Actions to Edge Functions in ADR-0090. The three Server Actions (`createUploadUrl`, `confirmFileUpload`, `deleteFile`) at `lib/storage/file-actions.ts` were deleted. Cross-platform replacements live in `@pareto/storage` (`uploadFile`, `linkFile`, `deleteFile`) and call Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). See `docs/architecture/technical-inventory/edge-functions.md` (storage section) for the Edge Function specs and `db-functions.md` for the underlying RPCs.
 
-
 ## Observability Utilities
 
 Centralized API — all code uses these functions, never PostHog/Sentry directly.

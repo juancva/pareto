@@ -111,6 +111,17 @@ export function ErrorBoundary(props: Omit<ErrorBoundaryScreenProps, "boundary">)
 ## Basic pattern (single layout, without shared component)
 
 Export `ErrorBoundary` from any layout file to catch errors in that route segment:
+
+```tsx
+// src/app/(app)/_layout.tsx
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <View accessibilityRole="alert">
+      <Text>Something went wrong.</Text>
+      <Button title="Try again" onPress={retry} accessibilityRole="button" />
+    </View>
+  );
+}
 ```
 
 ## Placement strategy

@@ -6,11 +6,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Text } from "@react-email/components";
 
-import {
-  COLOR_TEXT_MUTED,
-  COLOR_TEXT_SECONDARY,
-  FONT_SIZE_BASE,
-} from "@/lib/email/styles";
+import { COLOR_TEXT_MUTED, COLOR_TEXT_SECONDARY, FONT_SIZE_BASE } from "@/lib/email/styles";
 
 export type EmailTextProps = {
   children: ReactNode;
@@ -19,7 +15,6 @@ export type EmailTextProps = {
    * Intended for de-emphasized copy, not for footer content (use EmailFooter).
    */
   muted?: boolean;
-  /** Optional style overrides. */
   style?: CSSProperties;
 };
 

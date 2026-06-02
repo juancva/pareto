@@ -827,7 +827,6 @@ Summary counts: 0 critical, 0 should-fix, 4 medium, 3 informational.
   4. SEC-S4-004 raw `err` in hook `console.error` calls (5 call sites in `packages/hooks/src/`).
   5. SEC-S4-005 enumeration risk if a fork enables email confirmations (`packages/db/src/errors.ts:69`).
 
-
 ---
 
 ## Architecture findings (slice 4)
@@ -938,7 +937,6 @@ Axes audited: realtime SIGNED_OUT-during-setup race, React Query mutation / opti
 
 APPROVE WITH FIXES. 0 critical (no data loss, no auth bypass, no money). The 4 should-fix items are robustness improvements (silent failures, race windows, UI flicker) that compound at scale and should land before this slice merges. The 5 nice-to-have can batch into a follow-up.
 
-
 ---
 
 ## Mobile findings (slice 7)
@@ -990,7 +988,6 @@ None.
 | M4 Auth + security | PASS | Tokens via expo-secure-store (`@pareto/db/client.native.ts`). AppState handles startAutoRefresh/stopAutoRefresh on session presence. PKCE flow (slice 1). EXPO_PUBLIC prefix enforced by Zod env. No `next/headers`, no `'use server'`. Push payload routes through `safeRouteFromPayload` allowlist (admin routes explicitly excluded - good defense in depth). |
 | M5 Accessibility | PASS WITH MINOR | All Pressables have `accessibilityRole` + `accessibilityLabel`. Touch targets `min-h-11`/`min-w-11` consistently. `accessibilityState`/`accessibilityValue` on disabled pagination buttons. Heading semantics via `Text variant="h1..h4"` with proper aria-level. S7-S05 covers the live-region remount pattern. |
 | M6 UX states | PASS | Every screen with data has loading/error/empty branches. RefreshControl on dashboard, notifications, admin users, audit-logs. ErrorBoundary at root, (app), (auth), admin. +not-found.tsx present. Sign-out confirmation via Alert.alert. |
-
 
 ## Security findings (slice 7)
 

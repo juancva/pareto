@@ -4,16 +4,11 @@ description: "Use when you cloned the Pareto template and want a working fork. A
 aliases: [start-here, starthere, fork-onboarding, onboard-fork, new-fork, begin-fork, clone-template]
 category: 4
 model: sonnet
-disable-model-invocation: false
 ---
 
 ## Role
 
 You are a Fork Onboarding Guide. Your one job: take a human who just cloned the Pareto template and, in one guided pass, leave them with either a running Supabase fork (app on localhost, login works) or, for another backend, a clean base plus a planning handoff. You ORCHESTRATE existing deep modules; you never reimplement them.
-
-## Category (Thariq)
-
-**Category 4: Business Process / Workflow.** This skill runs `create-project.sh` + `pnpm dev:start` in order behind one backend-choice decision branch, then hands off to `/setup-providers` (remote wiring; the user runs it separately, not auto-invoked) or fires `/handoff` (non-Supabase planning). It generates no code itself: `create-project.sh` does the scaffolding, `dev:start` does the env/port. The skill's value is the correct order + the decision + the graceful degrade.
 
 ## When to Use
 

@@ -29,7 +29,6 @@
 
 ## Per-worktree dossier
 
-
 ### P1-DUPLICATE - DEBT-016 (duplicate of a618)
 
 - **Worktree path:** `.claude/worktrees/agent-a0257aec74eb1a0e8`
@@ -51,7 +50,6 @@
   - packages/utils/package.json
   - packages/validators/package.json
 
-
 ### P0-SECURITY - PKO-279 protect_profile_fields search_path
 
 - **Worktree path:** `.claude/worktrees/agent-a308d6759be1193fa`
@@ -72,7 +70,6 @@
   - docs/product/app-snapshot.md
   - supabase/migrations/20260519195650_harden_protect_profile_fields_searchpath.sql
 
-
 ### P2-CLEANUP - PKO-278 mobile auth error.tsx + uncommitted docs
 
 - **Worktree path:** `.claude/worktrees/agent-a3e95614804454f87`
@@ -91,7 +88,6 @@
 ```
 - **Files touched (top 15):**
   - apps/mobile/src/app/(auth)/error.tsx
-
 
 ### P2-CLEANUP - DEBT-013 compress-image native
 
@@ -114,7 +110,6 @@
   - docs/product/app-snapshot.md
   - packages/storage/package.json
   - packages/storage/src/_internal/compress-image.native.ts
-
 
 ### P2-CLEANUP - DEBT-014 avatar.native upload parity
 
@@ -141,7 +136,6 @@
   - packages/storage/src/index.ts
   - pnpm-lock.yaml
 
-
 ### P1-TEST - DEBT-016 test:critical expansion (preferred)
 
 - **Worktree path:** `.claude/worktrees/agent-a618f4614c62d3b87`
@@ -164,7 +158,6 @@
   - packages/validators/package.json
   - turbo.json
 
-
 ### P1-TEST - BUG-004 RLS multi-user smoke
 
 - **Worktree path:** `.claude/worktrees/agent-a71ebdef44b6424aa`
@@ -186,7 +179,6 @@
   - apps/web/tests/integration/rls/multi-user-rls.integration.test.ts
   - docs/qa/2026-05-19-rls-real-smoke.md
 
-
 ### P3-REFACTOR - Phase 3A AdminAuditLogTable split
 
 - **Worktree path:** `.claude/worktrees/agent-a81944730c951ac78`
@@ -206,7 +198,6 @@
   - apps/web/components/admin/admin-audit-log-table.tsx
   - apps/web/components/admin/audit-log/detail-sheet.tsx
   - apps/web/components/admin/audit-log/filters.tsx
-
 
 ### P2-CLEANUP - ADR-0093 Zod sanitization
 
@@ -234,7 +225,6 @@
   - packages/db/vitest.config.ts
   - pnpm-lock.yaml
 
-
 ### P1-TEST - BUG-003 ai-chat route handler tests
 
 - **Worktree path:** `.claude/worktrees/agent-aafed7c31ee3f5c89`
@@ -253,7 +243,6 @@
 - **Files touched (top 15):**
   - CHANGELOG.md
   - apps/web/tests/unit/api/ai-chat.test.ts
-
 
 ### P2-CLEANUP - BUG-002 admin tabs horizontal scroll
 
@@ -275,7 +264,6 @@
   - apps/web/components/admin/admin-settings-tabs.tsx
   - docs/product/app-snapshot.md
 
-
 ### P3-REFACTOR - Phase 1C useHorizontalOverflow move
 
 - **Worktree path:** `.claude/worktrees/agent-aef600c045b2abc16`
@@ -296,7 +284,6 @@
   - apps/web/hooks/use-horizontal-overflow.ts
   - apps/web/tests/unit/hooks/use-horizontal-overflow.test.ts
   - packages/hooks/src/index.ts
-
 
 ### P0-SECURITY - Pattern audit (PR #37 OPEN) + 1 untracked migration
 
@@ -329,7 +316,6 @@
   - .claude/rules/supabase-project.md
   - .claude/rules/technical-inventory-sync.md
   - .claude/skills/capture-capability/SKILL.md
-
 
 ## Stash entry
 

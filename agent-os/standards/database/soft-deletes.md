@@ -65,7 +65,7 @@ DELETE FROM resources WHERE id = $1;
 ## Deactivation vs Deletion
 
 | Action | Column | Meaning |
-|--------|--------|---------
+|--------|--------|---------|
 | Deactivate | `deactivated_at` | Temporarily hidden, can reactivate |
 | Delete | `deleted_at` | Permanently removed from user view |
 

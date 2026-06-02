@@ -10,7 +10,6 @@ import { COLOR_TEXT_PRIMARY } from "@/lib/email/styles";
 
 export type EmailHeadingProps = {
   children: ReactNode;
-  /** Optional style overrides. */
   style?: CSSProperties;
 };
 

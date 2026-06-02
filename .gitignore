@@ -138,3 +138,6 @@ apps/mobile/coverage/
 
 # Local-only docs (explain artifacts, scratch). Not for forks.
 docs-local/
+
+# Claude Code scheduled tasks runtime lock
+.claude/scheduled_tasks.lock

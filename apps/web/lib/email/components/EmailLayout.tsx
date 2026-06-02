@@ -140,10 +140,8 @@ export function EmailLayout({
             )}
           </Section>
 
-          {/* Optional hero slot */}
           {hero ? <Section>{hero}</Section> : null}
 
-          {/* Main content */}
           <Section>{children}</Section>
 
           {/* Footer: brand, support link, postal address, boilerplate */}
@@ -158,7 +156,12 @@ export function EmailLayout({
                   </Link>
                 </>
               ) : null}
-              {postalAddress ? <>{" · "}{postalAddress}</> : null}
+              {postalAddress ? (
+                <>
+                  {" · "}
+                  {postalAddress}
+                </>
+              ) : null}
             </Text>
             <Text style={{ ...footerTextStyle, marginTop: "8px" }}>
               If you did not request this, you can safely ignore this email.

@@ -10,7 +10,7 @@ status: active
 
 ## Why this exists
 
-A single `config.toml` (or `config.yaml`, or `.env`) with developer-friendly defaults that ALSO ships as the prod source-of-truth is the canonical silent regression pattern. The developer flips `enable_confirmations = false` to skip email verification while testing locally, commits the file, forgets to flip it back, deploys to staging or prod. From that moment until someone notices, every signup creates an unverified account.
+A single `config.toml` (or `config.yaml`, or `.env`) with developer-friendly defaults that ALSO ships as the prod source-of-truth is the canonical silent regression pattern. The developer flips `enable_confirmations = false` for local testing, commits it, forgets to flip it back, and deploys. From that moment, every signup creates an unverified account.
 
 The pattern repeats:
 
@@ -19,7 +19,7 @@ The pattern repeats:
 - GitHub Actions workflow with `if: false` to skip a job, forgotten.
 - Vercel project settings with a dev-only env override that survives a `vercel env pull`.
 
-The fix pattern: either split (canonical-prod-defaults file + dev-override file in `.gitignore`) OR use `env(...)` interpolation so the same file branches by environment. Either way, the default that ships in git is the PROD-SAFE one, and dev convenience is opt-in.
+Fix: either split (canonical-prod-defaults file + dev-override file in `.gitignore`) OR use `env(...)` interpolation so the same file branches by environment. Either way, the default that ships in git is the PROD-SAFE one, and dev convenience is opt-in.
 
 ## Trigger
 
