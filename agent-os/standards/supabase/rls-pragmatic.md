@@ -66,23 +66,7 @@ USING (user_id = (SELECT auth.uid()))
 
 ## INSERT/UPDATE Parity (Real Exploit Class)
 
-Business logic in INSERT policy MUST be mirrored in UPDATE policy.
-
-```sql
--- BAD: INSERT validates, UPDATE doesn't
-CREATE POLICY "insert_post" ON posts FOR INSERT
-  WITH CHECK (author_id = auth.uid() AND has_license());
-CREATE POLICY "update_post" ON posts FOR UPDATE
-  USING (author_id = auth.uid());  -- missing has_license()!
--- Exploit: user loses access → can still UPDATE existing posts
-
--- GOOD: same conditions in both
-CREATE POLICY "insert_post" ON posts FOR INSERT
-  WITH CHECK (author_id = auth.uid() AND has_license());
-CREATE POLICY "update_post" ON posts FOR UPDATE
-  USING (author_id = auth.uid() AND has_license())
-  WITH CHECK (author_id = auth.uid() AND has_license());
-```
+Business logic in an INSERT policy MUST be mirrored in the UPDATE policy, or a user who loses access can still UPDATE existing rows (privilege escalation). This is a MANDATORY inviolable contract with full SQL examples, the pgTAP proof, and the SECURITY-DEFINER-RPC caveat in `supabase/rls-insert-update-parity.md`. Do not restate it here; follow that standard.
 
 ## NULL / three-valued logic (the silent leak)
 

@@ -1,51 +1,8 @@
-# Code Quality: KISS > YAGNI > DRY
+# Code Quality: RORO, comments, anti-slop
 
-Priority order: Simple > Don't overbuild > Don't repeat.
+The KISS > YAGNI > DRY priority axis, composition over inheritance, and guard clauses / fail-fast live in `dev-principles.md` (canonical: anti-pattern lists + measurable-cost rule + platform adaptations). This standard covers the code-craft details that standard does not: RORO, comment policy, TODOs, and the anti-AI-slop checklist.
 
-## Guard Clauses & Fail Fast
-
-```ts
-// BAD: nested happy path
-async function createResource(input: unknown) {
-  if (user) {
-    if (user.role === 'seller') {
-      if (input) {
-        // ...actual logic buried 3 levels deep
-      }
-    }
-  }
-}
-
-// GOOD: guard clauses, fail fast
-async function createResource(input: unknown) {
-  if (!user) throw new Error('Authentication required');
-  if (user.role !== 'seller') throw new Error('Seller access required');
-  if (!input) throw new Error('Input required');
-
-  const validated = createResourceSchema.parse(input);
-  return await supabase.rpc('create_resource', validated);
-}
-```
-
-## KISS (Keep It Simple)
-
-- Guard clauses + early returns over nested ifs
-- 3 similar lines > premature abstraction
-- No business logic in UI components
-- Dependencies point inward: UI → Hooks → RPC → Database
-
-## YAGNI (You Aren't Gonna Need It)
-
-- Don't add features nobody asked for
-- Don't add config/flags for hypothetical future needs
-- Don't create helpers for one-time operations
-- Don't add error handling for impossible scenarios
-
-## DRY (Don't Repeat Yourself)
-
-- Auto-extract when the SAME logic appears 3+ times. At 2 occurrences, always flag to the user and ask — early extraction is often preferred for reuse across endpoints, triggers, and edge functions.
-- Reuse existing components/hooks/utils before creating new
-- DTOs never leak to UI — transform at hook boundary
+> KISS > YAGNI > DRY, guard clauses, fail-fast, composition: see `global/dev-principles`.
 
 ## RORO (Receive Object, Return Object)
 
@@ -136,13 +93,11 @@ if (daysSinceCreated < 7) throw new Error('Account too new');
 
 ## Rules
 
-- **KISS > YAGNI > DRY** — in that order
-- **Guard clauses first** — validate early, return early
 - **RORO for 3+ params** — object in, `{ data, error }` out
 - **WHY > WHAT** in comments — explain decisions, not mechanics
 - **TODOs need context** — ticket number or removal condition
 - **Zero tolerance for commented-out code** — Git has history
-- See also: `ai-code-review-checklist` for the full review checklist
+- See also: `dev-principles` for the KISS > YAGNI > DRY axis and guard clauses (canonical, not restated here)
 - See also: `ai-balance` for when to relax these rules
 - See also: `documentation-structure` for project-level docs (not code comments)
 - See also: `response-shaping` for DTO tier naming and upfront type definitions

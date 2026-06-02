@@ -6,12 +6,11 @@ This bundles the slice 6 LCP fix (S6-D01/F02/PERF-S6-001) into one canonical ref
 
 ## Rules
 
-1. **Priority on first above-fold Image** (see `nextjs-image-priority.md`).
-2. **Explicit `width` + `height`**: prevents CLS. Even SVG logos need width/height matching their intrinsic ratio.
-3. **`sizes` prop**: required when CSS classes auto-size (`h-6 w-auto`). Otherwise browser assumes 100vw and downloads oversized variants.
-4. **Format**: prefer WebP/AVIF for raster (Next.js Image auto-optimizes). SVG for logos/icons.
-5. **No CSS `background-image` for above-fold critical content**: cannot be preloaded by Next.js. If hero needs a background, use `<Image fill priority>` + `object-cover`.
-6. **Decorative images**: `alt=""` AND `aria-hidden="true"` AND `loading="lazy"` (Next.js default). Skip `priority`.
+1. **Priority + `sizes` on first above-fold Image**: the full priority and `sizes` contract lives in `nextjs-image-priority.md` (SSoT, not restated here).
+2. **Explicit `width` + `height`**: prevents CLS. Even SVG logos need width/height matching their intrinsic ratio. (This is the CLS dimension this bundle adds on top of the priority rule.)
+3. **Format**: prefer WebP/AVIF for raster (Next.js Image auto-optimizes). SVG for logos/icons.
+4. **No CSS `background-image` for above-fold critical content**: cannot be preloaded by Next.js. If hero needs a background, use `<Image fill priority>` + `object-cover`.
+5. **Decorative images**: `alt=""` AND `aria-hidden="true"` AND `loading="lazy"` (Next.js default). Skip `priority`.
 
 ## Why this exists
 

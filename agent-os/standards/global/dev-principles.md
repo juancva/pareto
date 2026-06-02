@@ -166,6 +166,7 @@ Validate at the top. Exit early on invalid input. Trust the rest of the function
 - `agent-os/standards/global/software-fundamentals.md` (sister standard)
 - `agent-os/standards/global/backend-layer-selection.md` (backend layer hierarchy lives here, NOT duplicated inline)
 - `agent-os/standards/global/naming-conventions.md` (naming rules live here, NOT duplicated inline)
+- `agent-os/standards/global/code-quality.md` (RORO, comment policy, TODOs, anti-AI-slop: the code-craft details this axis does not cover)
 - `agent-os/standards/global/outhouse-principle.md` (resilience companion to KISS)
 - `agent-os/standards/global/change-burden-of-proof.md` (no-change-without-signal)
 - `~/.claude/rules/protect-prebuilt-code.md` (when not to refactor vendor)

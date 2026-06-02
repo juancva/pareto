@@ -87,6 +87,7 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 - **No prefix** = server-only (API keys, DB credentials, secrets)
 - **Never commit** `.env`, `.env.local`, or any file with real secrets
 - **`.env.example`** must be updated every time a new env var is added
+- This is the complete SSoT for env var validation (build-time + runtime, web + mobile). The former `env-validation` standard was merged here.
 - See also: `supabase/env-variables` for Supabase-specific env var naming (PUBLISHABLE_KEY vs ANON_KEY)
 
 ## Mobile Environment (Expo)
@@ -95,10 +96,10 @@ Expo uses the `EXPO_PUBLIC_` prefix (equivalent to `NEXT_PUBLIC_` for Next.js). 
 
 ### Validation
 
-`@t3-oss/env-nextjs` is Next.js-specific and cannot be used in Expo. Use plain Zod validation instead:
+`@t3-oss/env-nextjs` is Next.js-specific and cannot be used in Expo. Use plain Zod with `safeParse()` and a startup throw (better error message than `.parse()`):
 
 ```ts
-// apps/mobile/src/env.ts
+// apps/mobile/src/lib/env.ts
 import { z } from "zod";
 
 const envSchema = z.object({
@@ -106,11 +107,36 @@ const envSchema = z.object({
   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
 });
 
-export const env = envSchema.parse({
-  EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
-  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-});
+function getEnv() {
+  const parsed = envSchema.safeParse({
+    EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
+    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+  });
+
+  if (!parsed.success) {
+    console.error("Missing env vars:", parsed.error.flatten().fieldErrors);
+    throw new Error("Invalid environment variables. Check .env.local");
+  }
+
+  return parsed.data;
+}
+
+export const env = getEnv();
 ```
+
+Import as a side-effect in the root layout to trigger validation at startup:
+
+```ts
+// apps/mobile/src/app/_layout.tsx
+import "@/lib/env"; // fail-fast validation at startup
+```
+
+| Rule | Web (Next.js) | Mobile (Expo) |
+|------|--------------|---------------|
+| Validation library | `t3-env` or plain Zod | Plain Zod only (`t3-env` is Next.js-only) |
+| Public prefix | `NEXT_PUBLIC_` | `EXPO_PUBLIC_` |
+| Parse method | `.parse()` (throws) | `.safeParse()` + manual throw (better error message) |
+| Startup trigger | `lib/env.ts` imported by layout | Side-effect import `import "@/lib/env"` in root layout |
 
 ### Per-app .env.local
 
