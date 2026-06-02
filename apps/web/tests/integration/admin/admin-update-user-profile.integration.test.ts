@@ -23,8 +23,9 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
-const RUN = process.env.SUPABASE_INTEGRATION === "1";
+const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 // Local Supabase publishable (anon) key; stable across `supabase start` unless the

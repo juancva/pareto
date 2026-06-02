@@ -44,6 +44,7 @@ import {
 } from "./helpers/agent-browser";
 import { clearMailpit, getEmailLink } from "./helpers/mailpit";
 import { createAdminClient } from "./helpers/supabase-admin";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 // As of 2026-05-26 the template ships enable_confirmations = false (zero-friction
 // signup, see supabase/config.toml). This suite asserts the confirmation-ON flow
@@ -53,7 +54,9 @@ import { createAdminClient } from "./helpers/supabase-admin";
 // config where no confirmation email is ever sent, and it would hang on the Mailpit
 // poll. TODO (handoff): add a sibling spec for the direct-entry flow (signup ->
 // immediate session -> welcome email in Mailpit).
-const RUN = process.env.E2E === "1" && process.env.E2E_CONFIRMATIONS === "1";
+// requireSuiteEnv enforces the PRIMARY E2E flag loudly in CI; E2E_CONFIRMATIONS stays an
+// opt-in plain skip (this suite intentionally does not run unless a fork flips it on).
+const RUN = requireSuiteEnv("E2E") && process.env.E2E_CONFIRMATIONS === "1";
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 
 // Give generous headroom: sign-up form + GoTrue SMTP + Mailpit poll can take

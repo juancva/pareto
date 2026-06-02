@@ -43,8 +43,9 @@ import {
 } from "./helpers/agent-browser";
 import { clearMailpit, getEmailLink } from "./helpers/mailpit";
 import { createAdminClient } from "./helpers/supabase-admin";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
-const RUN = process.env.E2E === "1";
+const RUN = requireSuiteEnv("E2E");
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 
 // Give generous headroom: forgot-password form + GoTrue SMTP + Mailpit poll +
