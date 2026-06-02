@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           # javascript-typescript covers both .js and .ts files in one pass.
           # security-extended adds queries beyond the default set (more
@@ -63,7 +63,7 @@ jobs:
           queries: security-extended
 
       - name: Autobuild
-        uses: github/codeql-action/autobuild@v3
+        uses: github/codeql-action/autobuild@v4
 
       # The analyze step itself runs CodeQL queries fine on any repo, but
       # the final SARIF upload to the Security tab requires GitHub Advanced
@@ -74,7 +74,7 @@ jobs:
       # finish so the audit gate keeps protecting merges. Remove this flag
       # in the same commit that flips the repo to public.
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         continue-on-error: true
         with:
           category: /language:javascript-typescript
