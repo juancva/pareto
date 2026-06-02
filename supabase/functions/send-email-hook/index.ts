@@ -236,7 +236,11 @@ export async function handler(req: Request): Promise<Response> {
   // broken-link send). We mark dedup only AFTER a successful send.
   try {
     // 6. Build the action URL (pure; throws on empty token_hash -> caught below).
-    const siteUrl = email_data.site_url ?? Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
+    // PREFER NEXT_PUBLIC_SITE_URL: /confirm is a Next.js APP route, so the base must
+    // be the app origin (localhost:3000 / qa / prod), NOT email_data.site_url, which
+    // GoTrue populates with its own auth API origin (e.g. 127.0.0.1:54321). Using the
+    // env var also makes the link environment-correct per deployment (Bug 1).
+    const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? email_data.site_url ?? "";
     const actionUrl = buildActionUrl(
       actionType,
       email_data.token_hash,

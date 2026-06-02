@@ -10,10 +10,13 @@
  * Node twin for the Resend path: apps/web/lib/email/index.ts.
  *
  * ── Mailpit SMTP (local only) ────────────────────────────────────────────────
- * Uses https://deno.land/x/denomailer@0.12.0/mod.ts — a pure-Deno SMTP client
- * that relies on Deno.connect (TCP). The Supabase edge runtime (Deno v2.1.4)
- * supports Deno.connect for local development but restricts outbound connections
- * in production. Mailpit is therefore only reachable from the local edge runtime.
+ * Speaks a minimal plaintext SMTP conversation directly over Deno.connect (see
+ * rawSmtpSend below). We do NOT use denomailer/x-smtp: those libraries refuse to
+ * operate over an insecure (no-TLS) socket, but Mailpit dev SMTP is plaintext with
+ * no AUTH. The edge runtime (Deno v2.1.4) allows Deno.connect to localhost/intranet
+ * in local dev but restricts outbound TCP in production — Mailpit is therefore only
+ * reachable from the LOCAL edge runtime. In prod, LOCAL_EMAIL_CAPTURE must be unset
+ * and the Resend path is used instead.
  *
  * SMTP target (macOS):     host.docker.internal:54325
  *   — edge functions run inside Docker; host.docker.internal resolves to the
@@ -85,29 +88,73 @@ const MAILPIT_PORT = 54325;
  * Production edge runtimes restrict outbound TCP — Mailpit is NOT reachable
  * in production regardless of this flag.
  */
+/**
+ * Minimal plaintext SMTP send over Deno.connect for Mailpit (local dev only).
+ * No AUTH, no TLS. Mailpit accepts everything; we just need a valid conversation.
+ * Throws on any non-2xx/3xx reply so the caller logs + returns a transport error.
+ */
+async function rawSmtpSend(host: string, port: number, payload: TransportPayload): Promise<void> {
+  const bareAddr = (s: string) => s.match(/<([^>]+)>/)?.[1] ?? s.trim();
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const conn = await Deno.connect({ hostname: host, port });
+  const buf = new Uint8Array(4096);
+
+  const readReply = async (): Promise<string> => {
+    const n = await conn.read(buf);
+    const reply = n ? dec.decode(buf.subarray(0, n)) : "";
+    // SMTP reply codes: 2xx/3xx ok, anything else is a failure.
+    if (!/^\s*[23]\d\d/.test(reply)) {
+      throw new Error(`SMTP error: ${reply.trim().slice(0, 120)}`);
+    }
+    return reply;
+  };
+  const cmd = async (line: string): Promise<void> => {
+    await conn.write(enc.encode(line + "\r\n"));
+    await readReply();
+  };
+
+  try {
+    await readReply(); // 220 greeting
+    await cmd(`EHLO localhost`);
+    await cmd(`MAIL FROM:<${bareAddr(payload.from)}>`);
+    await cmd(`RCPT TO:<${bareAddr(payload.to)}>`);
+    await conn.write(enc.encode("DATA\r\n"));
+    await readReply(); // 354
+
+    // Dot-stuff the body (lines starting with "." must be escaped per RFC 5321).
+    const body = payload.html.replace(/\r?\n/g, "\r\n").replace(/\r\n\./g, "\r\n..");
+    const message =
+      `From: ${payload.from}\r\n` +
+      `To: ${payload.to}\r\n` +
+      `Subject: ${payload.subject}\r\n` +
+      `MIME-Version: 1.0\r\n` +
+      `Content-Type: text/html; charset=utf-8\r\n` +
+      `Content-Transfer-Encoding: 8bit\r\n` +
+      `\r\n` +
+      body +
+      `\r\n.\r\n`;
+    await conn.write(enc.encode(message));
+    await readReply(); // 250 accepted
+    await conn.write(enc.encode("QUIT\r\n"));
+  } finally {
+    try {
+      conn.close();
+    } catch {
+      // already closed
+    }
+  }
+}
+
 async function sendViaMailpit(payload: TransportPayload): Promise<TransportResult> {
   const host = resolveMailpitHost();
   const startTime = Date.now();
 
   try {
-    // Dynamic import so denomailer is only loaded when LOCAL_EMAIL_CAPTURE=true.
-    // This avoids the module resolver touching it during production cold-starts.
-    const { SmtpClient } = await import("https://deno.land/x/denomailer@0.12.0/mod.ts");
-
-    const client = new SmtpClient();
-
-    // Mailpit local dev: no TLS, no auth required.
-    await client.connect({ hostname: host, port: MAILPIT_PORT });
-
-    await client.send({
-      from: payload.from,
-      to: payload.to,
-      subject: payload.subject,
-      html: payload.html,
-      ...(payload.text ? { content: payload.text } : {}),
-    });
-
-    await client.close();
+    // Mailpit dev SMTP is plaintext, no AUTH, no TLS. denomailer (and most Deno
+    // SMTP libs) refuse to operate over an insecure socket, so we speak a minimal
+    // SMTP conversation directly over Deno.connect. Local-dev only path.
+    await rawSmtpSend(host, MAILPIT_PORT, payload);
 
     const durationMs = Date.now() - startTime;
     const devId = `mailpit_${Date.now()}`;

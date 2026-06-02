@@ -100,8 +100,9 @@ openai_api_key = "env(OPENAI_API_KEY)"
 enabled = true
 # Port to use for the email testing server web interface.
 port = 54324
-# Uncomment to expose additional ports for testing user applications that send emails.
-# smtp_port = 54325
+# Exposed so the send-email-hook Edge Function delivers to Mailpit SMTP in local dev
+# when LOCAL_EMAIL_CAPTURE=true (ADR-0126). Reached via host.docker.internal:54325.
+smtp_port = 54325
 # pop3_port = 54326
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
@@ -283,21 +284,35 @@ otp_expiry = 3600
 # Staging/prod SMTP: configured against the linked project via the Resend<->Supabase
 # native integration or Management API at install. NOT configured here (ADR-0109).
 
-[auth.email.template.confirmation]
-subject = "Confirm your email"
-content_path = "./supabase/templates/confirmation.html"
+# ADR-0126: the send-email-hook Edge Function now renders + sends ALL auth emails
+# (React Email in Deno, dynamic sender + logo, Mailpit-vs-Resend routing). GoTrue
+# ignores these template blocks while the hook is enabled. They are kept (commented)
+# as the fallback path: if [auth.hook.send_email] is disabled, uncomment these and run
+# build-auth-templates.sh to restore the baked-HTML pipeline.
+# [auth.email.template.confirmation]
+# subject = "Confirm your email"
+# content_path = "./supabase/templates/confirmation.html"
+#
+# [auth.email.template.recovery]
+# subject = "Reset your password"
+# content_path = "./supabase/templates/recovery.html"
+#
+# [auth.email.template.email_change]
+# subject = "Confirm your new email"
+# content_path = "./supabase/templates/email_change.html"
+#
+# [auth.email.template.magic_link]
+# subject = "Your sign-in link"
+# content_path = "./supabase/templates/magic_link.html"
 
-[auth.email.template.recovery]
-subject = "Reset your password"
-content_path = "./supabase/templates/recovery.html"
-
-[auth.email.template.email_change]
-subject = "Confirm your new email"
-content_path = "./supabase/templates/email_change.html"
-
-[auth.email.template.magic_link]
-subject = "Your sign-in link"
-content_path = "./supabase/templates/magic_link.html"
+# ADR-0126: Send Email Hook. GoTrue POSTs every auth email to this Edge Function,
+# which verifies the Standard Webhooks signature, renders the React Email template,
+# and routes to Mailpit (LOCAL_EMAIL_CAPTURE=true) or Resend. Secret lives in
+# supabase/functions/.env locally; `supabase secrets set` in prod.
+[auth.hook.send_email]
+enabled = true
+uri = "http://host.docker.internal:54321/functions/v1/send-email-hook"
+secrets = "env(SEND_EMAIL_HOOK_SECRET)"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]
@@ -462,6 +477,11 @@ deno_version = 2
 # signature check runs. The signing secret lives in `supabase secrets`
 # (RESEND_WEBHOOK_SECRET), never in .env.local.
 [functions.resend-webhook]
+verify_jwt = false
+
+# ADR-0126: GoTrue calls the Send Email Hook server-to-server (no user JWT). The
+# Standard Webhooks signature is the sole auth; the function fails closed on a bad sig.
+[functions.send-email-hook]
 verify_jwt = false
 
 [analytics]
