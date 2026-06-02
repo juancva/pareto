@@ -44,12 +44,17 @@ const NEW_EMAIL = "{{ .Email }}";
 
 const support = SUPPORT_EMAIL || undefined;
 
+// logoUrl is intentionally undefined for baked HTML.
+// Baked HTML is static; NEXT_PUBLIC_SITE_URL cannot be resolved at build time.
+// EmailLayout renders the appName wordmark when logoUrl is absent.
+// The live send-email-hook path (Deno) resolves logoUrl per environment via getBrand.
 const templates: Array<{ name: string; element: React.ReactElement }> = [
   {
     name: "recovery",
     element: React.createElement(PasswordResetEmail, {
       appName: APP_NAME,
       confirmUrl: CONFIRMATION_URL,
+      logoUrl: undefined,
       supportEmail: support,
     }),
   },
@@ -59,6 +64,7 @@ const templates: Array<{ name: string; element: React.ReactElement }> = [
       appName: APP_NAME,
       confirmUrl: CONFIRMATION_URL,
       newEmail: NEW_EMAIL,
+      logoUrl: undefined,
       supportEmail: support,
     }),
   },
@@ -67,6 +73,7 @@ const templates: Array<{ name: string; element: React.ReactElement }> = [
     element: React.createElement(ConfirmationEmail, {
       appName: APP_NAME,
       confirmUrl: CONFIRMATION_URL,
+      logoUrl: undefined,
       supportEmail: support,
     }),
   },
@@ -75,6 +82,7 @@ const templates: Array<{ name: string; element: React.ReactElement }> = [
     element: React.createElement(MagicLinkEmail, {
       appName: APP_NAME,
       magicUrl: CONFIRMATION_URL,
+      logoUrl: undefined,
       supportEmail: support,
     }),
   },

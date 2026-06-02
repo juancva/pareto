@@ -7,6 +7,22 @@
  */
 import { createServiceClient } from "./supabase-client.ts";
 
+/**
+ * Resolves a raw logo_url setting value to an absolute URL or undefined.
+ *
+ * Rules (ADR-0080: identical logic in apps/web/lib/email/get-brand.ts):
+ *   - empty/whitespace/absent → undefined (template wordmark fallback; never <Img src="">)
+ *   - starts with "/" (relative path) → `${siteUrl}${value}` (env-correct per environment)
+ *   - absolute ("http://" or "https://") → used as-is (CDN-hosted logos in forks)
+ */
+export function resolveLogoUrl(raw: string | null | undefined, siteUrl: string): string | undefined {
+  if (!raw || typeof raw !== "string") return undefined;
+  const value = raw.trim();
+  if (value === "") return undefined;
+  if (value.startsWith("/")) return `${siteUrl.replace(/\/$/, "")}${value}`;
+  return value;
+}
+
 export type Brand = {
   appName: string;
   /**
@@ -87,13 +103,14 @@ export async function getBrand(): Promise<Brand> {
       ? rawSupportEmail.trim()
       : "";
 
-  // logoUrl and postalAddress: return undefined (never "") so EmailLayout never
-  // renders <Img src=""> (broken image) when no value is configured.
+  // logoUrl: resolve relative paths to absolute using NEXT_PUBLIC_SITE_URL.
+  // ADR-0080: identical resolution logic lives in apps/web/lib/email/get-brand.ts.
+  //   empty/whitespace/absent → undefined (template falls back to wordmark; never <Img src="">)
+  //   starts with "/" (relative) → ${siteUrl}${value} (env-correct per environment)
+  //   absolute ("http://" / "https://") → use as-is (forks may host logo on a CDN)
+  const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
   const rawLogoUrl = logoUrlRow?.value as string | null | undefined;
-  const logoUrl =
-    rawLogoUrl && typeof rawLogoUrl === "string" && rawLogoUrl.trim() !== ""
-      ? rawLogoUrl.trim()
-      : undefined;
+  const logoUrl = resolveLogoUrl(rawLogoUrl, siteUrl);
 
   const rawPostalAddress = postalAddressRow?.value as string | null | undefined;
   const postalAddress =
@@ -101,7 +118,7 @@ export async function getBrand(): Promise<Brand> {
       ? rawPostalAddress.trim()
       : undefined;
 
-  const dashboardUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
+  const dashboardUrl = siteUrl;
 
   return { appName, supportEmail, dashboardUrl, logoUrl, postalAddress };
 }
