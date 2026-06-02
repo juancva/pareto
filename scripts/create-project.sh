@@ -344,9 +344,46 @@ END $$;
 
 SQLEOF
 
-  # Extract functions from dump (everything from first CREATE FUNCTION to first CREATE TABLE)
-  awk '/^CREATE OR REPLACE FUNCTION/,0' "$DUMP_FILE" | awk '/^CREATE TABLE/{exit} {print}' \
-    >> "$TARGET_DIR/supabase/migrations/${TS1}_extensions_and_functions.sql"
+  # Split the function section into kept vs deferred blocks.
+  # "deferred" = function that declares a table composite rowtype in its body
+  # (DECLARE v public.<table>;). pg_dump does not track that dependency and
+  # emits the function before CREATE TABLE. We relocate such blocks to the end
+  # of Migration 2 (after the tables exist).
+  #
+  # FUNC_SECTION is ONLY the pre-first-CREATE-TABLE slice of the dump. Functions
+  # pg_dump emits AFTER the first table (e.g. those with RETURNS "public"."<table>",
+  # whose dependency pg_dump DOES track) never reach this splitter; they fall into
+  # Migration 2's range below, already correctly ordered after their tables.
+  FUNC_SECTION=$(mktemp)
+  FUNC_KEEP=$(mktemp)
+  FUNC_DEFER=$(mktemp)
+
+  awk '/^CREATE OR REPLACE FUNCTION/,0' "$DUMP_FILE" \
+    | awk '/^CREATE TABLE/{exit} {print}' > "$FUNC_SECTION"
+
+  awk -v keep="$FUNC_KEEP" -v defer="$FUNC_DEFER" '
+    function flush_block(   i) {
+      out = (blk_defer ? defer : keep)
+      for (i = 0; i < n; i++) print buf[i] > out
+    }
+    BEGIN { n = 0; have_block = 0; blk_defer = 0 }
+    /^CREATE OR REPLACE FUNCTION/ {
+      if (have_block) flush_block()
+      n = 0; blk_defer = 0; have_block = 1
+    }
+    {
+      if ($0 ~ /^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]+public\.[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(%ROWTYPE)?[[:space:]]*;[[:space:]]*$/) {
+        kw = $1
+        if (kw !~ /^(SELECT|INSERT|UPDATE|DELETE|FROM|PERFORM|RETURN|RETURNS|EXECUTE|GET|RAISE|IF|FOR|WHILE|LOOP|OPEN|CLOSE|FETCH|END|BEGIN|DECLARE|WITH|VALUES|SET|CALL|DROP|CREATE|ALTER|GRANT|REVOKE|COMMENT|ON|AND|OR|NOT|CASE|WHEN|THEN|ELSE|NULL)$/) {
+          blk_defer = 1
+        }
+      }
+      buf[n++] = $0
+    }
+    END { if (have_block) flush_block() }
+  ' "$FUNC_SECTION"
+
+  cat "$FUNC_KEEP" >> "$TARGET_DIR/supabase/migrations/${TS1}_extensions_and_functions.sql"
 
   # Migration 2: Tables, indexes, triggers, FKs
   awk '/^CREATE TABLE/,/^ALTER TABLE.*ENABLE ROW LEVEL/{if(/^ALTER TABLE.*ENABLE ROW LEVEL/) exit; print}' "$DUMP_FILE" \
@@ -368,6 +405,43 @@ CREATE OR REPLACE TRIGGER "on_auth_user_created"
   AFTER INSERT ON "auth"."users"
   FOR EACH ROW EXECUTE FUNCTION "public"."auto_create_profile"();
 SQLEOF
+
+  # Relocated RPCs: functions whose ONLY table dep is a body rowtype DECLARE were
+  # misordered by pg_dump into the functions section (before CREATE TABLE). The
+  # tables now exist above in this migration; callees (is_admin, log_audit_event,
+  # etc.) live in Migration 1, already applied. Safe to append here.
+  if [ -s "$FUNC_DEFER" ]; then
+    # Invariant guard: a deferred function MUST NOT back a trigger. Appending it
+    # after the auth-trigger heredoc (and any CREATE TRIGGER in Migration 2) would
+    # break "CREATE TRIGGER ... EXECUTE FUNCTION" with "function does not exist".
+    # Holds for the current schema; fail loudly so a future fork that adds a
+    # rowtype-declaring trigger function sees the misorder here, not as a cryptic
+    # db-reset failure on first dev:start.
+    deferred_fns=$(grep -oE '^CREATE OR REPLACE FUNCTION "public"\."[a-z_]+"' "$FUNC_DEFER" \
+      | sed -E 's/.*"public"\."([a-z_]+)".*/\1/')
+    for fn in $deferred_fns; do
+      if grep -qE "EXECUTE FUNCTION \"public\"\.\"${fn}\"" "$DUMP_FILE"; then
+        echo "ERROR: deferred function public.${fn} backs a trigger but was relocated" >&2
+        echo "after CREATE TRIGGER. A trigger-backing function must not declare a table" >&2
+        echo "rowtype in its body. Aborting squash." >&2
+        rm -f "$FUNC_SECTION" "$FUNC_KEEP" "$FUNC_DEFER"
+        exit 1
+      fi
+    done
+
+    relocated_count=$(grep -c '^CREATE OR REPLACE FUNCTION' "$FUNC_DEFER" || true)
+    {
+      echo ""
+      echo "-- ============================================================================="
+      echo "-- Relocated RPCs: declare a table rowtype in their body (DECLARE v public.<t>;)."
+      echo "-- pg_dump emits these before CREATE TABLE; moved here so the tables exist first."
+      echo "-- ============================================================================="
+      cat "$FUNC_DEFER"
+    } >> "$TARGET_DIR/supabase/migrations/${TS2}_core_schema.sql"
+    echo "Relocated ${relocated_count} body-rowtype RPC(s) to Migration 2."
+  fi
+
+  rm -f "$FUNC_SECTION" "$FUNC_KEEP" "$FUNC_DEFER"
 
   # Migration 3: RLS, policies, grants
   awk '/^ALTER TABLE.*ENABLE ROW LEVEL/,0' "$DUMP_FILE" \
