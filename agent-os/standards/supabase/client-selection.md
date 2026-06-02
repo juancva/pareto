@@ -121,4 +121,4 @@ AppState.addEventListener("change", (state) => {
 });
 ```
 
-This ensures tokens refresh when the app returns to the foreground, and stops unnecessary network calls when backgrounded.
+Tokens refresh when the app returns to the foreground, and unnecessary network calls stop when backgrounded.

@@ -46,3 +46,14 @@ Default unit tests must stay fast and dependency-free. E2E needs Supabase +
 dev server + agent-browser running. Mixing the two would force every PR run
 to either provision the stack or skip silently; an explicit script keeps
 intent visible.
+
+## Why `test:e2e` runs ONE spec file per process
+
+The script loops `vitest run <file>` per spec instead of `vitest run tests/e2e/`.
+All specs share a single agent-browser daemon (one Chrome). `fileParallelism:
+false` (in `vitest.config.ts`, gated on `E2E=1`) stops two specs running at once,
+but specs still contend across files within one process: a prior spec's `close()`
+leaves the daemon in a state where the next spec's first command hangs. Running
+each spec in its own process (with the `global-setup.ts` daemon warmup per run)
+isolates them and was the only reliably-green configuration. Do NOT "simplify"
+this back to `vitest run tests/e2e/`; it reintroduces cross-file daemon flakiness.

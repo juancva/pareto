@@ -21,7 +21,26 @@ TECH: [supabase, database]
 | A. Function grant defaults | `pg_dump` re-emits its default `REVOKE ALL FROM PUBLIC; GRANT ALL TO anon, authenticated, service_role` on every public function, regardless of any prior intentional REVOKE | Internal-only `SECURITY DEFINER` functions become callable from `anon` and `authenticated` even when the original REVOKE was committed in a prior migration |
 | B. Cross-schema policies skipped | `pg_dump --schema=public` (the default for `supabase db dump`) does NOT export policies on tables outside `public` | Policies on `realtime.messages`, `storage.objects` (sometimes), and any other schema disappear from the squash baseline; subscribers / accessors silently fail closed |
 
-Both classes are non-exploitable today when defense-in-depth holds (inline `assert_internal_role()` gates, RLS `WITH CHECK` on the underlying table), but they break the documented two-layer contract that forks inherit.
+Both classes are non-exploitable when defense-in-depth holds (inline `assert_internal_role()` gates, RLS `WITH CHECK` on the underlying table), but they break the documented two-layer contract that forks inherit.
+
+## Grant mechanism (CRITICAL): PUBLIC vs explicit
+
+The Class A REVOKE must target the right grantee or it is a silent no-op. In Postgres **every function is EXECUTE-able by `PUBLIC` by default** (since v11). A function only loses that if its creation migration ran `REVOKE EXECUTE ... FROM PUBLIC`. So two ACL shapes exist after a `pg_dump` squash:
+
+| ACL shape | How `anon`/`authenticated` reach it | Correct REVOKE |
+|---|---|---|
+| Explicit-grant (creation migration did `REVOKE FROM PUBLIC` + `GRANT TO <roles>`) | explicit `anon=X` / `authenticated=X` entries | `REVOKE ... FROM anon, authenticated` works |
+| Default-PUBLIC (creation migration never revoked PUBLIC) | the `=X/` PUBLIC grant in the ACL | `REVOKE ... FROM anon, authenticated` is a **no-op**; you MUST `REVOKE ... FROM PUBLIC` |
+
+Most functions are the second shape. **Default to `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated`** (covers both shapes idempotently). To verify a function's shape: `\df+` or `SELECT proacl FROM pg_proc WHERE proname = '...'` (an entry beginning `=X/` means PUBLIC has EXECUTE). `service_role` carries its own explicit grant, so revoking PUBLIC does not strand it; confirm with `proacl ~ 'service_role=X'` before relying on this.
+
+**Keep-authenticated, drop-anon (the common case):** when access is via PUBLIC and the function must stay callable by `authenticated` (an authenticated RPC, or a helper called inside an RLS policy evaluated as the user), `REVOKE FROM PUBLIC` alone also drops `authenticated`. Pair it: `REVOKE EXECUTE ... FROM PUBLIC, anon;` then `GRANT EXECUTE ... TO authenticated;` to pin the intended end-state.
+
+**Two gotchas that decide whether a grant can be dropped:**
+1. **Index-expression evaluation checks EXECUTE at DML time** (empirically verified). A function used in a functional index (e.g. `immutable_unaccent` in a trigram GIN index) MUST keep EXECUTE for any role that WRITES the table, or the next INSERT/UPDATE throws `permission denied for function`. Triggers do NOT have this property (the firing role needs no EXECUTE); RLS, CHECK, and index expressions DO.
+2. **Vendor-owned extension functions cannot be revoked by the migration role.** `hypopg_*` / `index_advisor` are owned by `supabase_admin` and the migration runs as `postgres` (not a superuser on Supabase). `REVOKE` warns "no privileges could be revoked"; `SET ROLE supabase_admin` raises "permission denied". Leave them; document the non-action.
+
+Reference instance: the 2026-05-24 squash's hardening (`20260531011802`) only fixed explicit-grant functions; ~48 default-PUBLIC functions stayed anon-executable until `20260531032538_anon_grant_least_privilege` revoked PUBLIC. See `docs/qa/2026-05-31-anon-grant-audit-handoff.md`.
 
 ## When this applies
 
@@ -38,11 +57,16 @@ Name pattern: `<timestamp>_post_squash_security_hardening.sql` (real UTC timesta
 Structure (3 sections, idempotent throughout):
 
 ```sql
--- Section A: REVOKE EXECUTE from anon, authenticated on internal-only
--- SECURITY DEFINER functions. Each REVOKE needs the FULL function
--- signature (parameter list) for Postgres overload resolution.
-REVOKE EXECUTE ON FUNCTION public.log_audit_event(p_user_id uuid, ...) FROM anon, authenticated;
--- repeat for every internal-only SECURITY DEFINER function
+-- Section A: REVOKE EXECUTE on internal-only SECURITY DEFINER functions. Each
+-- REVOKE needs the FULL function signature (parameter list) for overload resolution.
+-- Include PUBLIC (default grant) -- a bare "FROM anon, authenticated" no-ops on any
+-- function that never revoked PUBLIC at creation (see "Grant mechanism" above).
+REVOKE EXECUTE ON FUNCTION public.log_audit_event(p_user_id uuid, ...) FROM PUBLIC, anon, authenticated;
+-- repeat for every internal-only SECURITY DEFINER function (service_role explicit grant survives)
+
+-- Keep-authenticated variant: drop anon + PUBLIC, then pin authenticated.
+REVOKE EXECUTE ON FUNCTION public.get_my_profile() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated;
 
 -- Section B: Re-create policies on tables outside `public` schema
 DROP POLICY IF EXISTS "Admin realtime topics" ON realtime.messages;

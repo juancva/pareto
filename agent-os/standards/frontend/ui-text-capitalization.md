@@ -2,7 +2,7 @@
 
 **Pareto default:** use **sentence case** for all user-visible English strings (nav labels, page titles, buttons, form labels, table headers, dialog titles, toasts). Capitalize the first word and proper nouns only; keep acronyms as usual (API, MFA).
 
-**BAD:** `Save Changes`, `Audit Logs` (nav), `Forgot Password` (button).  
+**BAD:** `Save Changes`, `Audit Logs` (nav), `Forgot Password` (button).
 **GOOD:** `Save changes`, `Audit logs`, `Forgot password`.
 
 ## Sentence case (default)

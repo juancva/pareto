@@ -28,12 +28,14 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Separator } from "@/components/ui/separator";
 import { PasswordInput } from "@/components/auth/password-input";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
 
@@ -123,7 +125,7 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
             {form.formState.errors.root && (
               <Alert variant="destructive" role="alert">
                 <AlertCircle className="h-4 w-4" aria-hidden="true" />
@@ -137,29 +139,46 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Current password</FormLabel>
+                  <FormDescription>
+                    Just confirming it&rsquo;s you before we change your password.
+                  </FormDescription>
                   <FormControl>
-                    <PasswordInput autoComplete="current-password" autoFocus {...field} />
+                    <PasswordInput
+                      autoComplete="current-password"
+                      autoFocus
+                      aria-required="true"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            <PasswordFieldGroup control={form.control} name="password" label="New password" />
+            <Separator />
 
-            <FormField
-              control={form.control}
-              name="confirmPassword"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Confirm new password</FormLabel>
-                  <FormControl>
-                    <PasswordInput autoComplete="new-password" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="flex flex-col gap-4">
+              <PasswordFieldGroup
+                control={form.control}
+                name="password"
+                label="New password"
+                required
+              />
+
+              <FormField
+                control={form.control}
+                name="confirmPassword"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Confirm new password</FormLabel>
+                    <FormControl>
+                      <PasswordInput autoComplete="new-password" aria-required="true" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             <DialogFooter>
               <DialogClose asChild>

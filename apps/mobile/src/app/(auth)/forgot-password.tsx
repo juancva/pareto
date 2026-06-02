@@ -91,7 +91,7 @@ export default function ForgotPasswordScreen() {
               </View>
             ) : (
               <View className="flex flex-col gap-4">
-                <FormField label="Email">
+                <FormField label="Email" required>
                   <FormInput
                     value={email}
                     onChangeText={setEmail}

@@ -46,4 +46,31 @@ if (file.type === "image/svg+xml" || file.name.endsWith(".svg")) {
 }
 ```
 
-*Last updated: 2026-03-24*
+## 4. HydrationBoundary does not fix mismatches for client components inside a streamed Suspense boundary
+
+**Root cause:** `HydrationBoundary` warms the React Query cache on the client, but it does NOT control what the server renders inside a `<Suspense>` boundary. A client component that conditionally renders different root elements based on `useQuery` loading state (e.g., skeleton vs. form) produces different markup in SSR vs. the first client render, because the RSC prefetch cache does not reliably reach the nested client component during streamed SSR. The client's first render uses the warm cache (form), while the server rendered the skeleton — hydration mismatch.
+
+**Trigger:** Any client component that renders different root-level elements (`<Skeleton>` vs. `<Form>`, `<Loading>` vs. `<Content>`) depending on React Query `isLoading` state, when mounted inside a `<Suspense>` boundary.
+
+**Symptoms:** React hydration warning in the console: "Hydration failed because the initial UI does not match what was rendered on the server." The form flickers or briefly shows mismatched markup on first paint.
+
+**Fix:** Add a `mounted` gate to the client component:
+
+```tsx
+// In profile-form.tsx (or any client component with conditional root elements)
+const [mounted, setMounted] = useState(false);
+useEffect(() => { setMounted(true); }, []);
+
+if (!mounted || isLoading) return <ProfileFormSkeleton />;
+return <ActualForm />;
+```
+
+This makes server and client first renders deterministically identical (both render the skeleton), then upgrades to the real content after hydration. Keep `HydrationBoundary` in the RSC wrapper — it still warms the cache so the form appears almost immediately after mount.
+
+**Pattern precedent:** `appearance-settings.tsx` uses the same `mounted` gate for the same reason.
+
+**Both needed:** `HydrationBoundary` (warms cache, prevents skeleton flash post-mount) + `mounted` gate (prevents the mismatch itself). Neither alone is sufficient.
+
+**Reference:** `apps/web/components/account/profile-form.tsx`, `apps/web/components/account/account-settings-view.tsx`. ADR: none (pattern-level fix, not an architectural decision).
+
+*Last updated: 2026-05-31*

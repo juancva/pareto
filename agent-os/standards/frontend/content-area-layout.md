@@ -232,7 +232,7 @@ Overlay containers use **compact density** because surface area is smaller than 
 
 **Key rules:**
 
-- Forms inside dialogs use `gap-4` (not `gap-6`). This is correct, not a bug.
+- Single-section dialog forms use `gap-4` (compact). Multi-section dialogs with `<Separator />` use `gap-6` on the form and `gap-4` within each section group — see `frontend/spacing-scale` (Overlay/Modal Spacing) and `frontend/modal-sheet-drawer-patterns` (Multi-section Form Dialog).
 - Do NOT override DialogContent `p-6` unless stripping for custom layouts (e.g., `p-0` for full-bleed content).
 - Sheet body content (between Header and Footer) needs explicit `px-4` since SheetContent root has no padding.
 

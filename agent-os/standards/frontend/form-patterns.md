@@ -344,6 +344,49 @@ Key patterns:
 
 Available form controls: Input, Textarea, Select, Combobox, NativeSelect, Checkbox, RadioGroup, Switch, InputOTP, Slider.
 
+## Required field indicators (MANDATORY)
+
+Users must know a field is mandatory BEFORE submitting, not only after a validation error. Two separate concerns: the PROGRAMMATIC signal (always) and the VISUAL indicator (mark the minority).
+
+Why: a hidden required rule (required in the Zod schema, nothing in the UI says so) surfaces only as a post-submit error like "Last name must be at least 2 characters". That is a WCAG expectation (indicate required fields) and basic usability.
+
+### 1. Programmatic indicator (ALWAYS, every required field)
+
+Every required control MUST carry `aria-required="true"` (or the HTML `required` attribute), regardless of any visual treatment. Screen readers announce "required" from this, not from a visual asterisk. Never skip it, even on all-required forms where you show no visual marker.
+
+Derive "required" from the schema, not by hand: a field is required iff its Zod schema is NOT `.optional()`. Schema is SSoT (see the section above). A control marked required in the UI but `.optional()` in the schema (or vice versa) is a bug.
+
+### 2. Visual indicator: MARK THE MINORITY (NN/g rule)
+
+Do NOT blindly asterisk every required field. If everything carries `*`, the marker communicates nothing (pure noise). Mark whichever set is smaller:
+
+| Form composition | Visual treatment |
+|---|---|
+| Mostly OPTIONAL fields | Mark each REQUIRED field with ` *` |
+| All / mostly REQUIRED fields | Do NOT asterisk each. Put one line "All fields are required" above the form, and mark the few OPTIONAL ones with "(optional)" |
+| Short, universally-understood form (login = email + password) | No per-field visual marker needed (users know both are required). `aria-required` still set per #1 |
+| Multi-step form | Apply the same minority rule PER visible step (each step is its own form). Being multi-step does not change the principle |
+
+### Pattern (the asterisk case)
+
+```tsx
+// Visible "*" is aria-hidden (decorative); the control carries aria-required.
+<FieldLabel htmlFor={field.name}>
+  Last name
+  <span aria-hidden="true" className="text-muted-foreground"> *</span>
+</FieldLabel>
+<Input {...field} id={field.name} aria-required="true" aria-invalid={fieldState.invalid} />
+```
+
+Rules:
+
+- Color of the `*`: semantic token (`text-muted-foreground` or `text-destructive`), never hardcoded.
+- The `*` is `aria-hidden`; the control carries `aria-required`. Never rely on the visual `*` alone for a11y.
+- Prefer extending the shared `FieldLabel` / `Label` with a `required?: boolean` prop that renders the asterisk AND can be wired to `aria-required`, so every form is consistent instead of per-field markup. The form decides per-field whether to pass `required` based on the minority rule above.
+- Concrete calls: login + signup (all required) -> no per-field `*`, `aria-required` on each; a mixed form (e.g. profile with optional bio) -> `*` on the required ones.
+
+Source: Nielsen Norman Group "Marking Required Fields in Forms" (mark the minority); GOV.UK Design System (avoid asterisks, state requirements in context).
+
 ## Dynamic array fields
 
 ```tsx
@@ -384,6 +427,42 @@ Use `field.id` as React key (not `index`, not the field value).
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `disabled={isSubmitting}`               | Standard default (most forms)                                                                                                                                                              |
 | `disabled={isSubmitting \|\| !isValid}` | Auth forms: prevents submit of obviously invalid form; compatible with `onTouched` (button starts disabled because empty fields fail Zod, enables progressively as fields are completed)   |
+
+## Field persistence model
+
+All edits (text, selects, AND file/avatar inputs) inside a form with a Save button MUST be staged in
+local state and persisted only in `onSubmit`. Never persist a sub-field on `onChange` or `onSelect`.
+
+| Control type | Persist when | Example |
+|---|---|---|
+| Text input, select, radio | `onSubmit` | firstName, role |
+| File / avatar input | `onSubmit` — includes bytes-to-Storage upload | avatar photo |
+| Preference toggle (no Save button) | `onChange` — immediate, intentional | theme, notifications |
+
+**File inputs: defer BOTH the bytes upload AND the DB write until `onSubmit`.**
+
+If the storage path is a stable upsert (same path per user, `upsert: true`), uploading bytes on
+`onSelect` overwrites the existing file even when the user cancels. Defer the upload to avoid
+orphaned overwrites on cancel.
+
+Implementation pattern (avatar in a profile form):
+1. `AvatarUploader` validates client-side (size, MIME), generates a local `URL.createObjectURL(file)`
+   for preview, and emits the `File` via `onFileStaged(file)` or signals `onAvatarRemoved()`.
+2. Parent holds `stagedAvatarFile: File | null` and `avatarRemoved: boolean` in local state.
+3. On `onSubmit`: if `stagedAvatarFile`, call `uploadAvatar(file, userId)` to get the path; then
+   include `avatarUrl: path` (or `avatarUrl: null` if removed) in the single profile mutation.
+4. On submit failure (upload error OR mutation error): abort the whole submit; preserve staged state
+   so the user can retry without re-selecting the file.
+5. After `onSuccess`: clear staged state + call `resetDirty()` for text fields.
+
+**Dirty gating:** `Save` SHOULD be disabled when no fields are dirty (text or avatar).
+Derive: `const isDirty = textField.isDirty || stagedAvatarFile !== null || avatarRemoved`.
+
+**Exception (preference toggles):** Controls with no Save button (theme, notification toggles) may
+persist immediately via `onChange`. Document the exception with a comment citing this rule.
+
+Cross-ref: `supabase/storage-and-images.md` (stable-path avatar pattern), `use-server-synced-field`
+(dirty-flag pattern for text fields), ADR-0120 (decision record for this model).
 
 ## Rules
 

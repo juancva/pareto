@@ -57,10 +57,12 @@ Content area:   [ Profile* | Security | Sessions | Danger Zone ]
 | Approach               | When                                                         | Example                                     |
 | ---------------------- | ------------------------------------------------------------ | ------------------------------------------- |
 | Client state (default) | Tabs are a view switch, deep-linking not required            | `useState` controls active tab              |
-| Query parameter        | Deep-linking needed but sections share data context          | `/account?tab=security`                     |
-| Route segments         | Sections have independent data requirements or heavy content | `/account/security` (Next.js nested layout) |
+| Query parameter        | Deep-linking needed but sections share data context          | `/admin/settings?tab=general`               |
+| Route segments         | Deep-link + breadcrumb context per tab; bare route redirects to default | `/admin/account/profile` (Next.js `[[...tab]]`) |
 
-Prefer client state by default. Upgrade to query params or route segments only when product requirements demand deep-linking.
+Prefer client state by default. Upgrade to query params when deep-linking is required but sections share data and breadcrumb context is not needed. Upgrade to route segments when deep-link AND breadcrumb-per-tab are both required.
+
+**Note: `/admin/settings` uses `?tab=` (follow-up migration).** Inconsistency between Account (route segments) and Settings (query param) is known and tracked in ADR-0117. `/admin/settings` migration is deferred; do not use it as the reference pattern for new settings pages.
 
 For URL search param state management (nuqs, filters, pagination), see `url-state-management` standard.
 
@@ -177,6 +179,111 @@ Settings or configuration opens as a modal overlay with its own sidebar navigati
 - Notion: Settings and Members dialog
 - shadcn/ui: sidebar-13 block (SettingsDialog)
 
+## Pattern 5: Area-relative routes (admin/portal twins)
+
+A self-route that exists under two area roots (`/admin/account` + `/portal/account`) so the user reaches it without leaving their current shell. Both roots render ONE shared component; only `metadata` differs (mirror the Dashboard exemplar: `app/(app)/{admin,portal}/dashboard/page.tsx`, both rendering `<DashboardHome />`).
+
+### When to use
+
+- The app has two area shells (admin, portal) with distinct sidebars
+- A destination is the SAME content from either area (your profile, your settings) but must not yank the user out of their current shell
+
+### When NOT to use
+
+- The content genuinely differs per area (real twins, not a shared component)
+- The route is a cross-area SWITCHER ("go to Admin", "go to Portal"): those stay static, not area-relative
+
+### The single resolver
+
+One reader hook owns the admin-vs-portal decision and exposes resolved URLs; every nav surface (sidebar, user menus) consumes them. Never re-derive the area inline in a component.
+
+```ts
+// useNavState(role) — the one resolver (apps/web/lib/hooks/use-nav-state.ts)
+const inAdminArea = isOnAdmin || (!isOnPortal && role === "admin");
+return {
+  // The resolver appends the default sub-tab so the link lands on the tab route directly (ADR-0117).
+  accountUrl: inAdminArea
+    ? `${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`
+    : `${PORTAL_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`,
+  dashboardUrl: inAdminArea ? ADMIN_ROUTES.dashboard : PORTAL_ROUTES.dashboard,
+};
+```
+
+- **Resolution rule:** current area wins; on a neutral page (marketing, legal) with no current area, fall back to the user's HOME area by role (admin to admin, everyone else to portal).
+- **Switcher links stay static:** "Admin Portal" / "Portal" are deliberate cross-area jumps, not the resolved URL. Only the self-route (Account, Dashboard) is area-relative.
+- **Security is inherited, not re-implemented:** the admin twin sits under the admin layout, so its server-side `requireRole("admin")` gate protects `/admin/account` for free. The resolver also never emits the admin twin for a non-admin, so the hidden link and the real gate agree.
+
+## Pattern 6: Shared user-menu content + per-surface shell
+
+Three nav surfaces share one content hook and one dropdown renderer. Each surface owns only
+its trigger and outer wrapper; the item list and separator rules live in the hook.
+
+### Surfaces and their shells
+
+| Surface | File | Trigger | Wrapper |
+| ------- | ---- | ------- | ------- |
+| Sidebar footer | `components/nav-user.tsx` (NavUser, in AppSidebar) | SidebarMenuButton | DropdownMenu (Radix) |
+| Header | `components/auth/nav-user-menu.tsx` (NavUserMenu, in SiteHeader) | `<button>` with avatar + chevron | DropdownMenu (Radix) |
+| Mobile sheet | `components/auth/nav-user-mobile.tsx` (NavUserMobile, in Navbar2) | Accordion trigger | Accordion (no DropdownMenu) |
+
+### SSoT
+
+- **Data:** `useNavMenuItems(role)` — `lib/hooks/use-nav-menu-items.ts`
+- **Dropdown renderer:** `NavUserDropdownItems` — `components/auth/nav-user-dropdown-items.tsx`
+  (sidebar + header only; mobile maps sections directly via NavLink)
+
+### 2-section rule = 2 dividers
+
+`useNavMenuItems` always returns exactly 2 sections:
+- `[0] navigation`: switchers (Admin Portal / Portal, role+route-dependent) + Account (always)
+- `[1] session`: [Log out] (always, `danger: true`)
+
+This produces exactly 2 dividers on every surface:
+1. Hard-coded `<DropdownMenuSeparator>` after the profile label in each surface shell
+2. `NavUserDropdownItems` renders `<DropdownMenuSeparator>` before `section[1]`
+
+No route container is needed: this is a content module, not a route.
+
+### When to use
+
+- Adding or removing user-menu items: edit `useNavMenuItems` only
+- Adding a new nav surface: implement trigger + wrapper, call `useNavMenuItems`, pass sections to `NavUserDropdownItems` (or render directly if not a DropdownMenu surface)
+- Changing separator layout: adjust the 2-section structure in `useNavMenuItems`
+
+## Breadcrumb trail policy
+
+The header breadcrumb shows the user's location **within** the current area, NOT the area
+itself. The area root segment (`portal`, `admin`) is OMITTED from the trail.
+
+```
+/admin/account            -> Account
+/admin/dashboard          -> Dashboard
+/portal/account           -> Account
+/admin/users/123/sessions -> Users > 123 > Sessions   (deep paths keep the trail)
+```
+
+### Why omit the area root
+
+- The sidebar shell already tells the user which area they are in. A leading `Admin` /
+  `Portal` crumb duplicates that signal.
+- On the area dashboard, a clickable `Admin` crumb would link to the dashboard the user is
+  already on (a self-link). Omitting it removes that dead affordance.
+- Breadcrumbs earn their place at depth 3+, where an intermediate ancestor exists that the
+  sidebar does not expose. At depth 1-2 the trail is just the current page name.
+
+### Implementation
+
+`buildCrumbs(pathname)` (`apps/web/lib/navigation/breadcrumbs.ts`) drops the first segment
+when it is `portal` or `admin`, then maps the rest to `{ label, href }`. The last crumb
+renders as `<BreadcrumbPage>` (non-clickable, `aria-current="page"`); earlier crumbs are
+links. `<AppBreadcrumbs>` returns `null` for an empty trail, so depth-1 area roots
+(`/admin`, which redirects anyway) render nothing.
+
+### Forking
+
+A flat app that wants the full trail (including the area) removes the area-root skip in
+`buildCrumbs`. The decision and its trade-offs: `docs/decisions/0116-breadcrumb-omits-area-root.md`.
+
 ## Reference Apps
 
 | App      | Settings pattern  | Section count  | Why that choice                                |
@@ -210,6 +317,9 @@ Settings or configuration opens as a modal overlay with its own sidebar navigati
 - When in doubt between Tabs and sub-items, ask: "Are these items data records or configuration sections?" Records = sub-items. Sections = Tabs.
 - Secondary (nested) tabs within a tab panel: use `variant="line"` on `TabsList` with `flex-none` + `data-active:border-transparent data-active:bg-transparent` on each trigger. See `content-area-layout.md` Section 2 "Secondary tabs" for full implementation.
 - **Route references in code:** do not scatter inline URL string literals (`router.push("/admin/users")`) across components. Use Next.js typed routes (`experimental.typedRoutes` / built-in `Route` typing) and/or a single `routes.ts` of typed helpers, so a renamed route is one edit + a compile error at every caller, not a silent dead link. One reader, one writer for URLs. (NQU `maintainable-navigation`.)
+- **Area-relative self-routes:** a destination shared by two area shells (admin/portal) uses twin routes sharing one component + a single resolver (the nav-state reader) that returns the URL for the user's current area, falling back to their home area by role on neutral pages. Cross-area switcher links stay static. See **Pattern 5**.
+- **Breadcrumb omits the area root:** the header breadcrumb shows location within the area, not the area itself; `buildCrumbs` drops the leading `portal`/`admin` segment. `/admin/account` -> `Account`. See **Breadcrumb trail policy**.
 - See also: `modal-sheet-drawer-patterns` for overlay navigation decisions
 - See also: `responsive-design-patterns` for mobile sidebar collapse behavior
 - See also: `state-management` for URL-as-state patterns with `useSearchParams`
+- **Shared user-menu content:** items and separator rules live in `useNavMenuItems` (lib/hooks/use-nav-menu-items.ts); surfaces only own their trigger and wrapper. See **Pattern 6**.

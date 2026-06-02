@@ -85,7 +85,7 @@ Framework: **agent-browser CLI** (not Playwright). Run: `pnpm --filter @pareto/w
 
 ### User Flows (E2E)
 
-This section is the SSoT for user-facing flows discovered and validated via TestSprite (discovery layer) and executed by agent-browser. See ADR-0108 (pending).
+This section is the SSoT for user-facing flows discovered and validated via TestSprite (discovery layer) and executed by agent-browser. See ADR-0108 (TestSprite as discovery layer) and ADR-0109 (email-link E2E testing strategy).
 
 Status enum: `tested` | `partial` | `not-tested` | `broken`.
 
@@ -93,36 +93,37 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 
 | # | Flow | Category | Priority | Status | Last Run |
 |---|------|----------|----------|--------|----------|
-| 1 | login | Auth | P0 | not-tested | - |
-| 2 | sign-up | Auth | P0 | not-tested | - |
-| 3 | sign-up-success | Auth | P0 | not-tested | - |
-| 4 | forgot-password | Auth | P0 | not-tested | - |
-| 5 | update-password | Auth | P0 | not-tested | - |
+| 1 | login | Auth | P0 | tested | 2026-05-25 |
+| 2 | sign-up | Auth | P0 | tested | 2026-05-26 |
+| 3 | sign-up-success | Auth | P0 | tested | 2026-05-25 |
+| 4 | forgot-password | Auth | P0 | tested | 2026-05-25 |
+| 5 | update-password | Auth | P0 | tested | 2026-05-25 |
 | 6 | oauth-callback | Auth | P0 | not-tested | - |
 | 7 | otp-confirm | Auth | P0 | not-tested | - |
 | 8 | auth-error | Auth | P1 | not-tested | - |
-| 9 | logout | Auth | P0 | not-tested | - |
-| 10 | landing | Public/Marketing | P1 | not-tested | - |
-| 11 | legal-index | Public/Marketing | P2 | not-tested | - |
-| 12 | legal-detail | Public/Marketing | P2 | not-tested | - |
-| 13 | legal-privacy-terms-variants | Public/Marketing | P2 | not-tested | - |
-| 14 | account-settings | Account | P1 | not-tested | - |
+| 9 | logout | Auth | P0 | tested | 2026-05-25 |
+| 10 | landing | Public/Marketing | P1 | tested | 2026-05-25 |
+| 11 | legal-index | Public/Marketing | P2 | tested | 2026-05-25 |
+| 12 | legal-detail | Public/Marketing | P2 | tested | 2026-05-25 |
+| 13 | legal-privacy-terms-variants | Public/Marketing | P2 | tested | 2026-05-25 |
+| 14 | account-settings | Account | P1 | partial | 2026-05-25 |
 | 15 | portal-root-redirect | Portal | P1 | not-tested | - |
 | 16 | portal-dashboard | Portal | P1 | not-tested | - |
 | 17 | admin-root-redirect | Admin | P1 | not-tested | - |
 | 18 | admin-dashboard | Admin | P1 | not-tested | - |
-| 19 | admin-users | Admin | P1 | not-tested | - |
-| 20 | admin-audit-logs | Admin | P1 | not-tested | - |
-| 21 | admin-settings | Admin | P1 | not-tested | - |
+| 19 | admin-users | Admin | P1 | tested | 2026-05-25 |
+| 20 | admin-audit-logs | Admin | P1 | tested | 2026-05-25 |
+| 21 | admin-settings | Admin | P1 | tested | 2026-05-25 |
 | 22 | api-ai-chat | API | P1 | not-tested | - |
 | 23 | api-auth-logout | API | P0 | not-tested | - |
 | 24 | api-oauth-otp-callbacks | API | P0 | not-tested | - |
 | 25 | rls-app-role-enforcement | Cross-cutting | P0 | not-tested | - |
-| 26 | session-proxy-refresh | Cross-cutting | P0 | not-tested | - |
+| 26 | session-proxy-refresh | Cross-cutting | P0 | partial | 2026-05-25 |
 | 27 | realtime-subscribers | Cross-cutting | P1 | not-tested | - |
 | 28 | storage-upload | Cross-cutting | P1 | not-tested | - |
 | 29 | email-send-tracking | Cross-cutting | P1 | not-tested | - |
 | 30 | logging-observability-gates | Cross-cutting | P1 | not-tested | - |
+| 31 | email-change | Account | P0 | tested | 2026-05-26 |
 
 #### Per-flow detail
 
@@ -130,41 +131,55 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Source: `apps/web/app/(auth)/login/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC001 (pass, reaches /portal/dashboard), TC005 (pass, invalid-credential error path)
+- Notes: Happy path and invalid-credential error path both validated. Login uses seeded `admin@example.com`.
 
 ### Flow: sign-up
 - Source: `apps/web/app/(auth)/sign-up/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-26
+- Runners: agent-browser E2E `apps/web/tests/e2e/auth/signup-direct-entry.spec.ts` (pass); TestSprite TC003 (pass)
+- Notes: Covers the CURRENT zero-friction default (`enable_confirmations = false`): sign-up form submits, GoTrue returns a session immediately, the user lands on `/portal/dashboard`, and the welcome email fires (asserted via the `has_welcome_email` RPC, the robust signal; the welcome is NOT in Mailpit locally because `lib/email` uses the dev-fallback console when `RESEND_API_KEY` is unset). Gate `E2E=1`. The confirmation-ON path lives in `signup-confirmation.spec.ts` (gated `E2E_CONFIRMATIONS=1`).
 
 ### Flow: sign-up-success
 - Source: `apps/web/app/(auth)/sign-up-success/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: agent-browser E2E `apps/web/tests/e2e/auth/signup-confirmation.spec.ts` (pass); originally TestSprite TC007 (failed in local env)
+- Notes: Full real-email happy path covered per ADR-0109. The E2E test signs up, reads the REAL confirmation email from Mailpit (`:54324`), clicks the REAL link, and asserts the user lands authenticated on /portal/dashboard. Requires `enable_confirmations = true` (set in config.toml) and confirmations applied (restart Supabase). FOUND + FIXED a real bug while wiring this: the confirmation link pointed `emailRedirectTo` straight at the dashboard, leaving the PKCE `?code=` unexchanged so the proxy bounced the user to /login (every fork shipping with default config had broken signup-by-email). Fix: route `emailRedirectTo` through `/callback?next=` and send unconfirmed users to `/sign-up-success` post-submit (`components/auth/sign-up-form.tsx`).
 
 ### Flow: forgot-password
 - Source: `apps/web/app/(auth)/forgot-password/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC006 (pass)
+- Notes: The "request a password reset email" form submits successfully. Real email delivery is now verified end to end by `apps/web/tests/e2e/auth/password-recovery.spec.ts` (reads the recovery email from Mailpit). Pairs with update-password for the full reset journey.
 
 ### Flow: update-password
 - Source: `apps/web/app/(auth)/update-password/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: agent-browser E2E `apps/web/tests/e2e/auth/password-recovery.spec.ts` (pass); originally TestSprite TC004 (blocked)
+- Notes: Full real-email recovery happy path covered per ADR-0109. The E2E test triggers forgot-password, reads the REAL recovery email from Mailpit (`:54324`), follows the REAL link to /update-password, sets a new password, and asserts the success state. FOUND + FIXED a real bug: the recovery link's PKCE `?code=` was exchanged client-side but fired SIGNED_IN (not PASSWORD_RECOVERY), and the form only recognized PASSWORD_RECOVERY / hash links, so it showed "Link expired" and real users could never reset. Fix: `update-password-form.tsx` now treats any active session arriving via the reset link as a valid recovery context. Invalid-link guard ("Link expired") still covered.
+
+### Flow: email-change
+- Source: `apps/web/components/account/change-email-dialog.tsx` (account security tab)
+- Category: Account
+- Priority: P0
+- Status: tested
+- Last Run: 2026-05-26
+- Runners: agent-browser E2E `apps/web/tests/e2e/auth/email-change.spec.ts` (pass)
+- Notes: Covers the TC011 gap per ADR-0109 (the email-link happy path is the execution layer's job). Logs in, opens the account security tab (`/account/security`), opens the ChangeEmailDialog via the `change-email-trigger` test id, requests an email change, reads the REAL "Confirm your new email" message from Mailpit (`:54324`), follows the link, and asserts the new address took effect (admin lookup). `double_confirm_changes = false` so a single confirmation link suffices. Gate `E2E=1`.
 
 ### Flow: oauth-callback
 - Source: `apps/web/app/(auth)/callback/route.ts`
@@ -194,49 +209,55 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Source: `apps/web/app/(auth)/logout/page.tsx`
 - Category: Auth
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC008 (pass)
+- Notes: Sign out clears the session and returns to the login page.
 
 ### Flow: landing
 - Source: `apps/web/app/(marketing)/page.tsx`
 - Category: Public/Marketing
 - Priority: P1
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC021 (pass)
+- Notes: Marketing landing page renders and is navigable. Public route, no auth.
 
 ### Flow: legal-index
 - Source: `apps/web/app/legal/[slug]/page.tsx`
 - Category: Public/Marketing
 - Priority: P2
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC024 (pass), TC014 (visitor legal browsing journey, pass)
+- Notes: Legal documents index browses correctly. Public route, no auth.
 
 ### Flow: legal-detail
 - Source: `apps/web/app/legal/[slug]/page.tsx`
 - Category: Public/Marketing
 - Priority: P2
-- Status: not-tested
-- Last Run: -
-- Notes: Covers individual legal page rendering (terms, privacy). Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC026 (privacy, pass), TC027 (terms, pass)
+- Notes: Individual legal page rendering (terms, privacy) validated. Public route, no auth.
 
 ### Flow: legal-privacy-terms-variants
 - Source: `apps/web/app/legal/[slug]/page.tsx`
 - Category: Public/Marketing
 - Priority: P2
-- Status: not-tested
-- Last Run: -
-- Notes: Covers `/legal/privacy` and `/legal/terms` slug variants. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC026 (privacy, pass), TC027 (terms, pass)
+- Notes: `/legal/privacy` and `/legal/terms` slug variants both render. Public route, no auth.
 
 ### Flow: account-settings
 - Source: `apps/web/app/(app)/portal/account/page.tsx`
 - Category: Account
 - Priority: P1
-- Status: not-tested
-- Last Run: -
-- Notes: Covers profile tab, email change tab, and password change tab. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: partial
+- Last Run: 2026-05-25
+- Runners: TestSprite TC009 (profile update, pass), TC018 (theme preference, pass), TC010 (password change, app VERIFIED working — see below), TC011 (email change, BLOCKED by design — needs inbox)
+- Notes: Profile + theme tabs validated. Password-change (TC010): on an isolated clean stack, the app WORKS — the password was confirmed changed at the DB level (hash matched the new password after submit). TestSprite reported a false FAIL because its browser agent double-submitted: after the first successful change, the now-stale current password correctly returned "Current password is incorrect", and the agent missed the success toast (modal closes on success). Minor robustness nit (not blocking): the change-password dialog maps ANY re-auth error (rate-limit 429, network) to "Current password is incorrect" (`components/account/change-password-dialog.tsx`). Email-change (TC011) is BLOCKED by design (email-link, no inbox in TestSprite per ADR-0109); no automated coverage yet — a Mailpit E2E should own it. Flow stays `partial` only because email-change lacks coverage.
 
 ### Flow: portal-root-redirect
 - Source: `apps/web/app/(app)/portal/page.tsx`
@@ -274,25 +295,28 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Source: `apps/web/app/(app)/admin/users/page.tsx`
 - Category: Admin
 - Priority: P1
-- Status: not-tested
-- Last Run: -
-- Notes: Covers paginated user list, search, role filter, activate/deactivate. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC016 (search/page, pass), TC020 (reactivate, pass), TC013 (edit user, pass after fix), TC017 (deactivate, pass), TC019 (request password reset, pass)
+- Notes: All five admin-user flows validated on isolated clean stacks. TC017/TC019 were false BLOCKED in the batch (login rate-limit contamination); both pass when run isolated. TC013 (edit-and-save) was a REAL BUG, now fixed: `admin_update_user_profile` wrote its audit row via `log_audit_event()`, whose role gate (`assert_internal_role`) only accepts service_role/supabase_admin/postgres. A real admin calls the RPC through PostgREST with session role=`authenticated`; SECURITY DEFINER changes `current_user` but NOT the `role` GUC, so the audit write raised 'service_role required' (42501) and the whole edit transaction aborted (no admin could edit any user). The prior "contamination" hypothesis was wrong: reproduced on a clean isolated stack via direct curl. Fix: migration `20260525221021_fix_admin_update_user_profile_audit_role.sql` writes the audit row with a DIRECT INSERT into audit_logs, mirroring the already-reviewed `update_user_app_role`/`update_member_role` (2026-05-23 fix for this exact class). Verified at API level (edit succeeds + audit row written) and end-to-end (TC013 re-run pass). db-review: APPROVE, no Critical/High/Medium. See "TestSprite run 2026-05-25" note below.
 
 ### Flow: admin-audit-logs
 - Source: `apps/web/app/(app)/admin/audit-logs/page.tsx`
 - Category: Admin
 - Priority: P1
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC022 (browse/filter, pass), TC023 (review diff, pass)
+- Notes: Both validated on an isolated clean stack (read-only group run). The prior BLOCKED was login rate-limit contamination, not an app defect. See "TestSprite run 2026-05-25" note below.
 
 ### Flow: admin-settings
 - Source: `apps/web/app/(app)/admin/settings/page.tsx`
 - Category: Admin
 - Priority: P1
-- Status: not-tested
-- Last Run: -
-- Notes: Covers General, Notifications, and Legal tabs. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: tested
+- Last Run: 2026-05-25
+- Runners: TestSprite TC015 (update app name, pass), TC025 (conflict on stale save, pass)
+- Notes: App-name update + optimistic-concurrency conflict both validated. TC025 passed on an isolated clean stack; its prior BLOCKED was login rate-limit contamination. See "TestSprite run 2026-05-25" note below.
 
 ### Flow: api-ai-chat
 - Source: `apps/web/app/api/ai/chat/route.ts`
@@ -330,9 +354,10 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Source: `apps/web/lib/supabase/proxy.ts`
 - Category: Cross-cutting
 - Priority: P0
-- Status: not-tested
-- Last Run: -
-- Notes: Verifies that the proxy refreshes the JWT on every request via `getClaims()` and that protected routes redirect unauthenticated requests. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Status: partial
+- Last Run: 2026-05-25
+- Runners: TestSprite TC002 (pass, signed-out redirect guard)
+- Notes: TC002 validated that a signed-out user is redirected away from protected areas (the proxy auth guard half). The token-refresh half (expiring JWT refreshed server-side via `getClaims()`) is NOT yet covered by TestSprite; see Execution Layer Tests for proxy unit coverage.
 
 ### Flow: realtime-subscribers
 - Source: `packages/hooks/src/use-realtime-channel.ts`
@@ -365,6 +390,29 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Status: not-tested
 - Last Run: -
 - Notes: Verifies that `logError`, `logAudit`, `logAnalytics`, and `logIntegration` write to the correct tables and that PostHog is gated by `NEXT_PUBLIC_OBSERVABILITY_ENABLED`. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+
+### TestSprite run 2026-05-25 (non-auth flows TC009-TC027)
+
+Ran TestSprite on the 19 non-auth flows in two dev-mode batches (15-test cap). Outcome: 10 passed, 2 failed (inconclusive), 7 BLOCKED.
+
+- **Passed (10):** TC009 profile, TC014 visitor-legal, TC015 admin app-name, TC016 admin search-users, TC018 theme, TC020 admin reactivate, TC021 landing, TC024 legal-index, TC026 privacy, TC027 terms.
+- **Failed, inconclusive (2):** TC010 password-change ("current password incorrect"), TC013 admin edit-user ("You don't have permission"). Neither is a confirmed defect. The `admin_update_user_profile` RPC was code-reviewed and is correct; TC016/TC020 prove admin auth works. Both failures are explained by suite contamination (see methodology).
+- **BLOCKED, environmental (7):** TC011 email-change, TC012 admin-publish-legal, TC017 admin-deactivate, TC019 admin-reset-pw, TC022 audit-logs, TC023 audit-diff, TC025 settings-conflict. Cause: GoTrue login rate-limit tripped by the suite repeatedly logging in as the single seeded admin; later admin tests could not authenticate. TC011 also needs inbox access (email-dependent, BLOCKED by design per ADR-0109).
+
+**Methodology limitation (why admin results are noisy):** TestSprite runs flows sequentially against ONE shared seeded admin account with no per-test DB reset. Stateful admin operations (deactivate, role change, password change) mutate that shared account, and repeated logins trip GoTrue's rate limit. This corrupts later admin-flow results (cascading BLOCKED + spurious permission/credential failures). The clean signal is the read-only/public/idempotent flows (all 10 passes). To validate the admin stateful flows reliably, run them isolated (one test per run with a fresh DB reset, or reset the auth rate-limit between tests). This matches ADR-0108 (TestSprite = discovery layer) / ADR-0109 (own Mailpit E2E = execution layer for email-dependent paths).
+
+#### Isolated re-run 2026-05-25 (the 9 admin/stateful flows, one clean stack each)
+
+Re-ran the 9 BLOCKED/inconclusive flows isolated (`supabase stop && start` to clear the GoTrue rate-limit + `db reset` to restore the pristine seeded admin before each run). Definitive outcome:
+
+- **Confirmed green (8):** TC012 publish-legal, TC022 audit-logs, TC023 audit-diff, TC025 settings-conflict (read-only group); TC010 password-change (app verified, see below); TC013 edit-user (after fix); TC017 deactivate; TC019 reset-pw-for-user. Seven of these were false BLOCKED/FAIL caused purely by contamination — they pass cleanly in isolation.
+- **TC010 password-change — app verified working, TestSprite false-negative.** On a clean stack the password DID change (confirmed at DB: hash matched the new password). TestSprite reported FAIL because its agent double-submitted; after the first successful change, the stale current password correctly returned "Current password is incorrect" and the agent missed the success toast.
+- **TC013 edit-user — REAL BUG, fixed.** The prior "contamination" hypothesis was wrong. Reproduced on a clean isolated stack via direct curl: `admin_update_user_profile` aborted with 42501 'service_role required' because it wrote audit via `log_audit_event` (role gate rejects `authenticated` callers; SECURITY DEFINER does not change the `role` GUC). No admin could edit any user. Fix: migration `20260525221021_fix_admin_update_user_profile_audit_role.sql` (direct audit INSERT, mirrors the 2026-05-23 `update_user_app_role`/`update_member_role` fix). Verified at API + end-to-end. db-review APPROVE.
+- **TC011 email-change — BLOCKED by design (unchanged).** Email-link flow; TestSprite cannot read an inbox (ADR-0109). Not re-run. Execution-layer coverage should be a Mailpit E2E, not TestSprite.
+
+**Lesson (audit-role bug class):** any admin-facing SECURITY DEFINER RPC that writes its audit row via `log_audit_event` will fail for real authenticated admins (the helper's `assert_internal_role` gate rejects role=`authenticated`). The correct pattern for admin RPCs is a direct INSERT into `audit_logs` (the RPC's `is_admin()` guard + postgres ownership is the real authorization). The long-term fix is at the helper layer (an admin-context audit helper), tracked as DRY debt — this is now the 3rd RPC repeating the direct-INSERT workaround.
+
+**Lesson (TestSprite stateful false-negatives):** never trust a single TestSprite FAIL/BLOCKED on a stateful flow without verifying against DB ground truth. Its browser agent retries/double-submits, which produces spurious failures after the first successful mutation. Run stateful admin flows isolated and confirm the DB state.
 
 ## Priority Levels
 

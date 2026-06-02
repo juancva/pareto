@@ -126,7 +126,10 @@ describe("toAuthError", () => {
       "Password must be at least 8 characters and include uppercase, lowercase, and a number.",
     ],
     ["over_request_rate_limit", "Too many attempts. Please wait a moment and try again."],
-    ["over_email_send_rate_limit", "Too many emails sent. Please try again in a few minutes."],
+    [
+      "over_email_send_rate_limit",
+      "We just sent you an email. Please wait about a minute before requesting another.",
+    ],
     ["same_password", "New password must be different from your current password."],
     ["otp_expired", "The link has expired. Please request a new one."],
     ["session_not_found", "Your session has expired. Please request a new reset link."],

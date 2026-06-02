@@ -1,8 +1,8 @@
 ---
 description: Expo Env Prefix
-alwaysApply: true
+globs: "{apps/mobile/**/*.ts,apps/mobile/**/*.tsx}"
+alwaysApply: false
 ---
-
 
 # Expo Env Prefix
 

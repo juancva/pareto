@@ -7,6 +7,11 @@
  * (supabase/functions/_shared/email.ts) MUST keep the same caller-facing
  * semantics. Any change to recipient handling, error codes, or guards must
  * land in both files in the same review cycle.
+ *
+ * Transport priority (controlled by env vars, not build flags):
+ *   1. LOCAL_EMAIL_CAPTURE=true  → Mailpit SMTP (127.0.0.1:54325, dev only)
+ *   2. RESEND_API_KEY set         → Resend (production path)
+ *   3. neither                   → console fallback (CI / bare local)
  */
 import "server-only";
 
@@ -20,6 +25,16 @@ export type SendEmailOptions = {
   to: string | string[];
   subject: string;
   react: ReactElement;
+  /**
+   * Plain-text fallback. HTML-only emails receive spam-filter penalties.
+   * Generate via: await render(reactElement, { plainText: true }).
+   * ADR-0080: Deno adapter text? parity in supabase/functions/_shared/email.ts.
+   */
+  text?: string;
+  /** Override the sender address. Format: "Name <addr@domain>" or bare "addr@domain".
+   *  When omitted, falls back to RESEND_FROM_EMAIL env var.
+   *  ADR-0080: same optional param exists in the Deno adapter. */
+  from?: string;
   tags?: Array<{ name: string; value: string }>;
 };
 
@@ -29,17 +44,40 @@ export type SendEmailResult = {
 };
 
 /**
- * Sends an email via Resend. Logs every attempt to integration_logs.
- * When RESEND_API_KEY is not set, logs email content to console and returns success (dev fallback).
+ * Sends an email. Transport selected by env vars (priority order in file header).
+ * Logs every attempt to integration_logs.
  */
 export async function sendEmail({
   to,
   subject,
   react,
+  text,
+  from: fromOverride,
   tags,
 }: SendEmailOptions): Promise<SendEmailResult> {
-  const apiKey = env.RESEND_API_KEY;
-  const from = env.RESEND_FROM_EMAIL ?? "Pareto <noreply@example.com>";
+  // Sender resolution: explicit override first (dynamic "AppName <addr>" from the
+  // welcome route), else RESEND_FROM_EMAIL. Production REQUIRES a real sender; dev
+  // falls back to a localhost placeholder so console logs stay useful unconfigured.
+  const fromEnv = env.RESEND_FROM_EMAIL;
+  let from: string;
+  if (fromOverride) {
+    from = fromOverride;
+  } else if (!fromEnv) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "RESEND_FROM_EMAIL is required in production. " +
+          "Set it to your verified Resend sender address (e.g. 'App <noreply@yourdomain.com>').",
+      );
+    }
+    // Dev-only warning (no API key path); harmless if it repeats across calls.
+    console.warn(
+      "[email] RESEND_FROM_EMAIL not set. Using dev placeholder <noreply@localhost>. " +
+        "Set RESEND_FROM_EMAIL in .env.local for accurate dev logs.",
+    );
+    from = "App <noreply@localhost>";
+  } else {
+    from = fromEnv;
+  }
   const recipients = (Array.isArray(to) ? to : [to]).filter(
     (r) => typeof r === "string" && r.trim().length > 0,
   );
@@ -52,7 +90,56 @@ export async function sendEmail({
     };
   }
 
-  // Dev fallback: log to console when no API key
+  // ── Transport 1: Mailpit (local dev / AI agents / automated tests) ──────────
+  // LOCAL_EMAIL_CAPTURE=true routes ALL emails to Mailpit SMTP on port 54325.
+  // Next.js runs on the host (not in Docker) so 127.0.0.1 is correct here;
+  // host.docker.internal would only apply to services inside a Docker network.
+  if (env.LOCAL_EMAIL_CAPTURE === "true") {
+    const devId = `mailpit_${Date.now()}`;
+    try {
+      const { renderToStaticMarkup } = await import("react-dom/server");
+      const htmlBody = renderToStaticMarkup(react);
+
+      const nodemailer = await import("nodemailer");
+      const transporter = nodemailer.default.createTransport({
+        host: "127.0.0.1",
+        port: 54325,
+        secure: false,
+        auth: undefined,
+        // Mailpit dev server has no auth and no TLS
+      });
+
+      await transporter.sendMail({
+        from,
+        to: recipients,
+        subject,
+        html: htmlBody,
+      });
+
+      void logIntegration({
+        service: "mailpit",
+        direction: "outbound",
+        statusCode: 200,
+        requestSummary: `Send email to ${recipients.join(", ")}: ${subject}`,
+        responseSummary: `id=${devId}`,
+        durationMs: 0,
+      });
+
+      return { data: { id: devId }, error: null };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      void logError("email", `Mailpit send failed: ${msg}`, { to: recipients, subject });
+      return {
+        data: null,
+        error: { code: "EMAIL_002", message: "Email service temporarily unavailable." },
+      };
+    }
+  }
+
+  // ── Transport 2: Resend ──────────────────────────────────────────────────────
+  const apiKey = env.RESEND_API_KEY;
+
+  // Transport 3: console fallback (no API key configured)
   if (!apiKey) {
     const devId = `dev_${Date.now()}`;
     console.info("[email] Dev fallback (no RESEND_API_KEY):", {
@@ -86,13 +173,14 @@ export async function sendEmail({
       to: recipients,
       subject,
       react,
+      text,
       tags,
     });
 
     const durationMs = Date.now() - startTime;
 
     if (error) {
-      logError("email", `Resend API error: ${error.message}`, {
+      void logError("email", `Resend API error: ${error.message}`, {
         to: recipients,
         subject,
       });
@@ -101,7 +189,7 @@ export async function sendEmail({
         to: recipients,
         subject,
       });
-      logIntegration({
+      void logIntegration({
         service: "resend",
         direction: "outbound",
         statusCode: 400,
@@ -115,7 +203,7 @@ export async function sendEmail({
       };
     }
 
-    logIntegration({
+    void logIntegration({
       service: "resend",
       direction: "outbound",
       statusCode: 200,
@@ -128,7 +216,7 @@ export async function sendEmail({
   } catch (err) {
     const durationMs = Date.now() - startTime;
 
-    logError(
+    void logError(
       "email",
       `Resend send exception: ${err instanceof Error ? err.message : String(err)}`,
       {
@@ -140,7 +228,7 @@ export async function sendEmail({
       context: "email-send-exception",
       to: recipients,
     });
-    logIntegration({
+    void logIntegration({
       service: "resend",
       direction: "outbound",
       statusCode: 500,

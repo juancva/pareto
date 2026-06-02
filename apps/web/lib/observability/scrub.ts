@@ -9,6 +9,12 @@
  * Replacement strategy: redact in place rather than drop. PostHog filters work
  * better when the property exists with a placeholder string than when it goes
  * missing (alerts on missing keys are harder to author).
+ *
+ * Key-name redaction: in addition to value-regex scrubbing, any key whose name
+ * matches SENSITIVE_KEYS or EMAIL_KEYS is redacted entirely regardless of value
+ * shape. Uses the shared keyMatches() from lib/sanitization/keys.ts which
+ * automatically applies the SAFE_KEYS allowlist (request_id, idempotency_key,
+ * trace_id are preserved even though "_key" matches SENSITIVE_KEYS by substring).
  */
 
 // Shared regex patterns (SSoT: lib/sanitization/regex.ts).
@@ -16,6 +22,10 @@
 // to prevent resource-path reconstruction and entity enumeration across users.
 // DB logging (sanitizer.ts) intentionally omits UUID_RE — see regex.ts policy comment.
 import { EMAIL_RE, JWT_RE, UUID_RE } from "@/lib/sanitization/regex";
+
+// Shared key list (non-server-only SSoT). UUID_RE divergence is value-based (above),
+// not key-based, so the shared key list is safe to use here without modification.
+import { SENSITIVE_KEYS, EMAIL_KEYS, keyMatches } from "@/lib/sanitization/keys";
 
 const REDACTED = "[redacted]";
 const MAX_DEPTH = 4;
@@ -37,7 +47,15 @@ export function scrubPII<T>(value: T, depth = 0): T {
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
-      out[k] = scrubPII(v, depth + 1);
+      // Key-name redaction: redact before recursing into the value. The shared
+      // keyMatches() applies the SAFE_KEYS allowlist automatically, so correlation
+      // tokens (request_id, idempotency_key, trace_id) are preserved even if they
+      // substring-match a SENSITIVE_KEYS pattern (e.g. "_key").
+      if (keyMatches(k, SENSITIVE_KEYS) || keyMatches(k, EMAIL_KEYS)) {
+        out[k] = REDACTED;
+      } else {
+        out[k] = scrubPII(v, depth + 1);
+      }
     }
     return out as unknown as T;
   }

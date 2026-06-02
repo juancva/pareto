@@ -1,8 +1,8 @@
 ---
 description: Platform File Pair
-alwaysApply: true
+globs: "{packages/**/*.native.ts,packages/**/*.native.tsx,packages/**/*.web.ts,packages/**/*.web.tsx,apps/*/lib/**/*.native.ts,apps/*/lib/**/*.web.ts}"
+alwaysApply: false
 ---
-
 
 # Platform File Pair
 

@@ -36,6 +36,8 @@ Standards say "prefer X over Y" — not "X is always right."
 | **Growth** | All of above + testing, monitoring, a11y | Enterprise patterns (feature flags for everything, 100% coverage) |
 | **Production / Scale** | Everything | Nothing — but still use judgment |
 
+**Never relaxable, any stage:** software-fundamentals F1-F6 (design concept, ubiquitous language, deep modules, interface-as-test-surface, small steps, AI verbosity) and the Clarity Triad. The MVP relaxations above apply to test coverage, performance optimization, and checklist completeness, NOT to code clarity (`global/software-fundamentals.md`).
+
 ### 3. "Document Why" Over "Never Do"
 
 When a standard says "avoid X":

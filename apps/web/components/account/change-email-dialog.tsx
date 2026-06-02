@@ -26,6 +26,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -117,11 +118,13 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
+        {/* Title and description update on success so screen readers announce the right context.
+            The Alert in the success branch carries the detail; DialogDescription stays brief. */}
         <DialogHeader>
-          <DialogTitle>Change email address</DialogTitle>
-          <DialogDescription>
-            Enter your current password and the new email address.
-          </DialogDescription>
+          <DialogTitle>{pendingEmail ? "Confirmation sent" : "Change email address"}</DialogTitle>
+          {!pendingEmail && (
+            <DialogDescription>Enter your new email address below.</DialogDescription>
+          )}
         </DialogHeader>
 
         {pendingEmail ? (
@@ -146,7 +149,7 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
           </div>
         ) : (
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
               {form.formState.errors.root && (
                 <Alert variant="destructive" role="alert">
                   <AlertCircle className="h-4 w-4" aria-hidden="true" />
@@ -154,41 +157,56 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
                 </Alert>
               )}
 
-              <div className="flex flex-col gap-4 pb-2">
+              <div className="flex flex-col gap-4">
                 <p className="text-muted-foreground text-sm">
                   Current address:{" "}
                   <span className="text-foreground font-medium">{currentEmail}</span>
                 </p>
-                <Separator />
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>New email address</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="email"
+                          autoComplete="email"
+                          autoFocus
+                          aria-required="true"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
 
-              <FormField
-                control={form.control}
-                name="currentPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Current password</FormLabel>
-                    <FormControl>
-                      <PasswordInput autoComplete="current-password" autoFocus {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <Separator />
 
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>New email address</FormLabel>
-                    <FormControl>
-                      <Input type="email" autoComplete="email" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="flex flex-col gap-4">
+                <FormField
+                  control={form.control}
+                  name="currentPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Current password</FormLabel>
+                      <FormDescription>
+                        Just confirming it&rsquo;s you before we update your email.
+                      </FormDescription>
+                      <FormControl>
+                        <PasswordInput
+                          autoComplete="current-password"
+                          aria-required="true"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
               <DialogFooter>
                 <DialogClose asChild>

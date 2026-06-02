@@ -4,6 +4,8 @@ import { FileText } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { HtmlRenderer } from "@/components/html-renderer";
 import { LastUpdatedCaption } from "@/components/last-updated-caption";
+import { toLegalPage } from "@pareto/hooks";
+import type { LegalPageRaw } from "@pareto/hooks";
 
 const VALID_SLUGS = ["terms", "privacy"] as const;
 type LegalSlug = (typeof VALID_SLUGS)[number];
@@ -53,12 +55,9 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   const supabase = await createClient();
   const { data } = await supabase.rpc("get_legal_page", { p_slug: slug });
 
-  const page = data as {
-    slug: string;
-    title: string;
-    content_html: string;
-    updated_at: string;
-  } | null;
+  // Pure RSC — no HydrationBoundary needed (static via generateStaticParams).
+  // entity-hook-ssot: bypass — RSC static fetch; mobile uses useLegalPages() hook.
+  const page = data ? toLegalPage(data as LegalPageRaw) : null;
 
   if (!page) {
     return (
@@ -81,7 +80,7 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
     <>
       <h1>{page.title}</h1>
       <LastUpdatedCaption
-        updatedAt={page.updated_at}
+        updatedAt={page.updatedAt}
         showBy={false}
         layout="public"
         mode="absolute"
@@ -89,7 +88,7 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
         showIcon={false}
         className="text-sm"
       />
-      <HtmlRenderer html={page.content_html} className="mt-6" />
+      <HtmlRenderer html={page.contentHtml} className="mt-6" />
     </>
   );
 }

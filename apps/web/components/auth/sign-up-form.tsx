@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { cn } from "@pareto/utils";
+import { cn, triggerWelcomeEmail } from "@pareto/utils";
 import { env } from "@/lib/env";
 import { createClient } from "@pareto/db";
 import { reportError } from "@/lib/observability";
@@ -115,7 +115,17 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         email: values.email,
         password: values.password,
         options: {
-          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}${returnUrl}`,
+          // Route the confirmation link through /callback so it exchanges the
+          // PKCE code for a session before landing on the app. Pointing straight
+          // at returnUrl leaves the ?code= unexchanged, so the proxy bounces the
+          // user to /login and they never get signed in. consent=1 tells /callback
+          // to record the accepted terms after confirmation, because with
+          // confirmation ON there is no session here to record it client-side.
+          // welcome=1 marks this as a signup confirmation so /callback fires the
+          // welcome email (an OAuth login also lands on /callback but without it).
+          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/callback?next=${encodeURIComponent(returnUrl)}&welcome=1${
+            CONSENT_CONFIG.enabled && termsAccepted ? "&consent=1" : ""
+          }`,
         },
       });
       if (error) {
@@ -132,9 +142,8 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       //   - confirm OFF (default): existing user → identities=[], session returned
       //   - confirm ON (fork): existing user → identities=[], session=null
       //   - confirm ON (fork): new user → identities=[{...}], session=null
-      // Fork-time: if you enable email confirmation in Supabase, also change
-      // router.push(returnUrl) below to router.push('/sign-up-success') so that
-      // unconfirmed new users see the "check your email" page instead of the app.
+      // The post-signup redirect below branches on data.session so this works
+      // for both settings without a fork-time edit.
       if (data.user && data.user.identities?.length === 0) {
         pendingConsentRef.current = false;
         pendingUserIdRef.current = null;
@@ -148,9 +157,31 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       // the component, the listener handles it and pendingConsentRef prevents
       // double execution. If the component unmounts first, this call ensures
       // consent is still recorded.
-      handlePostSignUp();
-      pendingConsentRef.current = false;
-      router.push(returnUrl);
+      // Record consent + audit + welcome email only when a session exists
+      // (confirmation OFF). recordConsent / logAuthEvent are Server Actions that
+      // need a session cookie; with confirmation ON signUp returns no session, so
+      // firing them here would fail silently. Consent for confirmed-email signups
+      // is recorded at /callback via the consent=1 tag on emailRedirectTo (and the
+      // welcome email via the welcome=1 tag), after confirmation establishes a session.
+      if (data.session) {
+        handlePostSignUp();
+        pendingConsentRef.current = false;
+
+        // Fire-and-forget: trigger the welcome email via the Route Handler.
+        // A session here means confirmation is OFF, so we have a token to
+        // authenticate the call. Confirmation-ON welcome is handled post-confirm.
+        void triggerWelcomeEmail(data.session.access_token, window.location.origin).catch(
+          (e: unknown) =>
+            reportError(e instanceof Error ? e : new Error(String(e)), {
+              context: "welcome-email-trigger",
+            }),
+        );
+
+        router.push(returnUrl);
+      } else {
+        // Confirmation ON: no session yet, show the "check your email" page.
+        router.push("/sign-up-success");
+      }
     },
   });
 
@@ -180,7 +211,13 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input type="email" autoFocus autoComplete="email" {...field} />
+                    <Input
+                      type="email"
+                      autoFocus
+                      autoComplete="email"
+                      aria-required="true"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -190,6 +227,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
               control={form.control}
               name="password"
               label="Password"
+              required
               onChange={(e, field) => {
                 field.onChange(e);
                 const confirm = form.getValues("confirmPassword");
@@ -203,7 +241,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
                 <FormItem>
                   <FormLabel>Confirm password</FormLabel>
                   <FormControl>
-                    <PasswordInput autoComplete="new-password" {...field} />
+                    <PasswordInput autoComplete="new-password" aria-required="true" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -256,9 +294,6 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
               type="submit"
               className="w-full"
               disabled={isSubmitting || (CONSENT_CONFIG.enabled && !termsAccepted)}
-              aria-describedby={
-                CONSENT_CONFIG.enabled && !termsAccepted ? "terms-error" : undefined
-              }
             >
               {isSubmitting ? "Creating an account..." : "Sign up"}
             </Button>

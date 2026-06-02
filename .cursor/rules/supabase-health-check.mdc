@@ -4,7 +4,6 @@ globs: "{supabase/migrations/**,supabase/functions/**}"
 alwaysApply: false
 ---
 
-
 # Supabase Health Check — Proactive Auto-Run
 
 After creating or modifying Supabase database schema, **run the health check proactively** — don't just suggest it.

@@ -90,17 +90,17 @@ export async function upsertLegalPageAction(raw: unknown) {
         p_title: input.title,
         p_content_html: safeHtml,
         p_is_published: input.isPublished,
-        p_expected_updated_at: input.expectedUpdatedAt ?? null,
+        // Omit when absent: the RPC's p_expected_updated_at DEFAULTs to NULL,
+        // so undefined (dropped from the JSON body) and null are equivalent.
+        // The generated type makes this arg optional (string | undefined), not
+        // nullable, so passing null would not type-check.
+        p_expected_updated_at: input.expectedUpdatedAt ?? undefined,
         p_actor_id: user.id,
       };
 
-      const rpc = service.rpc as unknown as (
-        fn: string,
-        args: Record<string, unknown>,
-      ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
-      const { data, error } = await rpc("upsert_legal_page", rpcArgs);
+      const { data, error } = await service.rpc("upsert_legal_page", rpcArgs);
       if (error) throw error;
-      const row = data as UpsertLegalPageRpcRow;
+      const row = data as unknown as UpsertLegalPageRpcRow;
 
       // Compliance-grade audit: legal pages (terms, privacy) are the kind of
       // content forks must be able to prove "who changed it and when". Fire-

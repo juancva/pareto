@@ -40,6 +40,7 @@ Full rationale for trigger design (SECURITY DEFINER, COALESCE patterns): `docs/d
 | `append_only_system_logs`      | `system_logs`        | BEFORE UPDATE OR DELETE | `enforce_append_only()` | Same as above, applied to system_logs. | `supabase/migrations/20260522230314_slice2_db_hardening.sql` |
 | `append_only_analytics_events` | `analytics_events`   | BEFORE UPDATE OR DELETE | `enforce_append_only()` | Same as above, applied to analytics_events. | `supabase/migrations/20260522230314_slice2_db_hardening.sql` |
 | `append_only_user_consents`    | `user_consents`      | BEFORE UPDATE OR DELETE | `enforce_append_only()` | Same as above, applied to user_consents (GDPR Article 7 immutability). | `supabase/migrations/20260522230314_slice2_db_hardening.sql` |
+| `append_only_email_events`     | `email_events`       | BEFORE UPDATE OR DELETE | `enforce_append_only()` | Same as above, applied to email_events (Resend delivery event log). | `supabase/migrations/20260525194545_email_events.sql` |
 
 **Trigger function `enforce_append_only()`:** Raises `'Table % is append-only; UPDATE and DELETE are not permitted'` (ERRCODE 42501). Defense-in-depth: even if a future migration adds an UPDATE policy, the trigger raises before data changes. Added in slice 2 hardening (S2-D01). Standard: `agent-os/standards/database/trigger-naming.md`.
 

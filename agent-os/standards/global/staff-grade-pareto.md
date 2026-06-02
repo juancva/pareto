@@ -26,7 +26,7 @@ Every change must pass all four:
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Performance** | Cache by default, no extra round-trips, measure TTFB/LCP, use Suspense + loading states, prefetch on hover                                        |
 | **Security**    | Server-side validation, RLS INSERT/UPDATE parity, never trust the frontend, least privilege, validate at system boundaries                        |
-| **Modularity**  | SSoT for all constants and types, RPC-first (no direct DB from frontend), deps inward, margin-free composable components, no business logic in UI |
+| **Modularity**  | SSoT for all constants and types, RPC-first (no direct DB from frontend), deps inward, margin-free composable components, no business logic in UI; deep modules (simple interface over rich implementation) clear enough that a junior dev or no-coder grasps the interface without reading the implementation (Clarity Triad, see `global/software-fundamentals` F3) |
 | **Scalability** | Query patterns that survive 1M+ rows, GIN-friendly search, paginated lists, stateless functions, DTO tiers                                        |
 
 A change that weakens any pillar without explicit justification does not ship.
@@ -47,6 +47,8 @@ No tests for critical paths  TDD for auth + payments       100% coverage mandate
 ```
 
 **Rule:** If a solution looks like the "junior" column, reject it. If it looks like the "enterprise" column, reject it. Target the middle column.
+
+**Two senses of "junior" (do not conflate):** the table above rejects junior-*quality* output (slop, copy-paste, insecure defaults). The Clarity Triad (`global/software-fundamentals` F3) sets the opposite polarity as a *requirement*: code must be junior-*comprehensible*, clear enough that a junior dev or no-coder understands the interface without reading the implementation. Staff-grade means both at once: senior-quality AND newcomer-readable. The same clarity that lets a junior read the interface is what lets an AI generate correct code by analogy.
 
 ---
 

@@ -51,6 +51,8 @@ API key creation:
 
 Write `RESEND_API_KEY=<key>` to `apps/web/.env.local` (using read-replace-atomic-write pattern). Also write `RESEND_FROM_EMAIL=noreply@mail.<domain>` (placeholder until Step 2 confirms domain). After write: `chmod 600 apps/web/.env.local`.
 
+> WARNING: Do NOT enable `set -x` (bash trace) anywhere in this step. Any subsequent `curl -H "Authorization: Bearer $RESEND_API_KEY" ...` (Step 3 verification poll, manual debugging) expands the header inline in trace output and the key leaks to stdout. If debugging, prefer `curl -v` (suppresses auth headers) or unset the variable name after use.
+
 ### Step 2: Domain + DNS
 
 Ask: "What's your domain? (e.g., myapp.com)"

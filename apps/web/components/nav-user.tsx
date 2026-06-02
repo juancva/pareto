@@ -1,28 +1,11 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import {
-  PORTAL_ROUTES,
-  ADMIN_ROUTES,
-  AUTH_ROUTES,
-  ACCOUNT_ROUTE,
-  isUnderAdmin,
-  isUnderPortal,
-} from "@/lib/routes";
 import type { AppRole } from "@pareto/types";
-import {
-  LogOutIcon,
-  EllipsisVerticalIcon,
-  UserIcon,
-  ShieldIcon,
-  LayoutDashboardIcon,
-} from "lucide-react";
+import { EllipsisVerticalIcon } from "lucide-react";
 
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -34,6 +17,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NavUserBase, NavUserProfile } from "@/components/auth/nav-user-profile";
+import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
+import { NavUserDropdownItems } from "@/components/auth/nav-user-dropdown-items";
 
 export interface NavUserProps {
   user: NavUserBase;
@@ -42,10 +27,7 @@ export interface NavUserProps {
 
 export function NavUser({ user, appRole }: NavUserProps) {
   const { isMobile, setOpenMobile } = useSidebar();
-  const pathname = usePathname();
-
-  const showAdminLink = appRole === "admin" && !isUnderAdmin(pathname);
-  const showPortalLink = appRole === "admin" && !isUnderPortal(pathname);
+  const sections = useNavMenuItems(appRole);
 
   return (
     <SidebarMenu>
@@ -69,64 +51,8 @@ export function NavUser({ user, appRole }: NavUserProps) {
             <DropdownMenuLabel className="p-0 font-normal">
               <NavUserProfile user={user} className="px-1 py-1.5" />
             </DropdownMenuLabel>
-            {(showAdminLink || showPortalLink) && (
-              <>
-                <DropdownMenuSeparator />
-                {showAdminLink && (
-                  <DropdownMenuItem asChild>
-                    <Link
-                      href={ADMIN_ROUTES.users}
-                      onClick={() => {
-                        setOpenMobile(false);
-                      }}
-                    >
-                      <ShieldIcon aria-hidden="true" />
-                      Admin Portal
-                    </Link>
-                  </DropdownMenuItem>
-                )}
-                {showPortalLink && (
-                  <DropdownMenuItem asChild>
-                    <Link
-                      href={PORTAL_ROUTES.dashboard}
-                      onClick={() => {
-                        setOpenMobile(false);
-                      }}
-                    >
-                      <LayoutDashboardIcon aria-hidden="true" />
-                      Portal
-                    </Link>
-                  </DropdownMenuItem>
-                )}
-              </>
-            )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link
-                href={ACCOUNT_ROUTE}
-                onClick={() => {
-                  setOpenMobile(false);
-                }}
-              >
-                <UserIcon aria-hidden="true" />
-                Account
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              asChild
-              className="text-popover-foreground focus:text-accent-foreground [&_svg]:text-current"
-            >
-              <Link
-                href={AUTH_ROUTES.logout}
-                onClick={() => {
-                  setOpenMobile(false);
-                }}
-              >
-                <LogOutIcon aria-hidden="true" />
-                Log out
-              </Link>
-            </DropdownMenuItem>
+            <NavUserDropdownItems sections={sections} onNavigate={() => setOpenMobile(false)} />
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

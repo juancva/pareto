@@ -18,7 +18,11 @@ import { PasswordFieldGroup } from "@/components/auth/password-field-group";
 import { useState, useEffect, useRef } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
-export function UpdatePasswordForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
+export function UpdatePasswordForm({
+  cameViaRecovery = false,
+  className,
+  ...props
+}: React.ComponentPropsWithoutRef<"div"> & { cameViaRecovery?: boolean }) {
   const [hasSession, setHasSession] = useState<boolean | null>(null);
   const [success, setSuccess] = useState(false);
   const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -40,12 +44,23 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
   useEffect(() => {
     const supabase = createClient();
 
-    // Listen for PASSWORD_RECOVERY event, more reliable than getSession()
-    // which can resolve before the auth state change processes.
+    // Unlock the reset form only when the user ARRIVED via a recovery link, never
+    // for a pre-existing login (/update-password is a public route; gating on a
+    // bare session would let any logged-in session change the password here
+    // without re-auth, worse with secure_password_change=false). The discriminant
+    // is the event: PASSWORD_RECOVERY (hash/OTP flow) or SIGNED_IN (the session
+    // @supabase/ssr establishes AFTER exchanging the recovery ?code= on this
+    // page). An already-logged-in user fires INITIAL_SESSION-with-session, which
+    // is NOT matched here and falls through to "Link expired".
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
-      if (event === "PASSWORD_RECOVERY") {
+      // PASSWORD_RECOVERY (hash flow) OR a session that arrived through a recovery
+      // link. @supabase/ssr exchanges the recovery ?code= and emits
+      // INITIAL_SESSION-with-session (NOT SIGNED_IN); an already-logged-in user
+      // emits the identical event, so the server-provided cameViaRecovery flag
+      // (read from ?code= before the client stripped it) is what tells them apart.
+      if (event === "PASSWORD_RECOVERY" || (cameViaRecovery && session)) {
         setHasSession(true);
       } else if (event === "SIGNED_OUT" || (!session && event === "INITIAL_SESSION")) {
         setHasSession(false);
@@ -81,16 +96,17 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
 
     adoptHashSession().then((adopted) => {
       if (adopted) return;
-      // Fallback: if PASSWORD_RECOVERY did not fire and there was no hash to
-      // adopt by the time getSession resolves, the link is expired or the user
-      // navigated here directly.
+      // No hash to adopt. Resolve the remaining ambiguity once getSession settles:
+      // if no recovery event (PASSWORD_RECOVERY / SIGNED_IN) has flipped us true by
+      // now, this was a direct/invalid visit (or an already-logged-in user), so
+      // show "Link expired". The recovery SIGNED_IN path sets true via the listener.
       supabase.auth.getSession().then(() => {
         setHasSession((current) => current ?? false);
       });
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [cameViaRecovery]);
 
   useEffect(() => {
     return () => {
@@ -98,80 +114,58 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
     };
   }, []);
 
-  // Persistent live region for screen reader announcements across all states
+  // Persistent live region for screen reader announcements across all states.
+  // Hoisted to a SINGLE region outside the conditional content below: rendering
+  // it inside each branch unmounts/remounts it on state change, so the success
+  // announcement never fires. One stable region (mirrors forgot-password-form).
   const srAnnouncement = success ? "Password updated. Redirecting to login in a few seconds." : "";
 
+  let content: React.ReactNode;
   if (hasSession === null) {
-    return (
-      <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <div aria-live="polite" aria-atomic="true" className="sr-only">
-          {srAnnouncement}
-        </div>
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-7 w-48" />
-            <Skeleton className="mt-1 h-4 w-64" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-10 w-full" />
-          </CardContent>
-        </Card>
-      </div>
+    content = (
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-7 w-48" />
+          <Skeleton className="mt-1 h-4 w-64" />
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="h-10 w-full" />
+        </CardContent>
+      </Card>
     );
-  }
-
-  if (hasSession === false) {
-    return (
-      <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <div aria-live="polite" aria-atomic="true" className="sr-only">
-          {srAnnouncement}
-        </div>
-        <Card>
-          <CardHeader>
-            <h1 className="sr-only">Link expired</h1>
-            <CardTitle className="text-2xl">Link expired</CardTitle>
-            <CardDescription>Your password reset link has expired or is invalid.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className="w-full">
-              <Link href="/forgot-password">Request a new reset link</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+  } else if (hasSession === false) {
+    content = (
+      <Card>
+        <CardHeader>
+          <h1 className="sr-only">Link expired</h1>
+          <CardTitle className="text-2xl">Link expired</CardTitle>
+          <CardDescription>Your password reset link has expired or is invalid.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button asChild className="w-full">
+            <Link href="/forgot-password">Request a new reset link</Link>
+          </Button>
+        </CardContent>
+      </Card>
     );
-  }
-
-  if (success) {
-    return (
-      <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <div aria-live="polite" aria-atomic="true" className="sr-only">
-          {srAnnouncement}
-        </div>
-        <Card>
-          <CardHeader>
-            <h1 className="sr-only">Password updated</h1>
-            <CardTitle className="text-2xl">Password updated</CardTitle>
-            <CardDescription>Your password has been changed successfully.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground text-sm">
-              Redirecting to login in a few seconds...
-            </p>
-            <Button asChild className="mt-4 w-full">
-              <Link href="/login">Go to login now</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+  } else if (success) {
+    content = (
+      <Card>
+        <CardHeader>
+          <h1 className="sr-only">Password updated</h1>
+          <CardTitle className="text-2xl">Password updated</CardTitle>
+          <CardDescription>Your password has been changed successfully.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-muted-foreground text-sm">Redirecting to login in a few seconds...</p>
+          <Button asChild className="mt-4 w-full">
+            <Link href="/login">Go to login now</Link>
+          </Button>
+        </CardContent>
+      </Card>
     );
-  }
-
-  return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <div aria-live="polite" aria-atomic="true" className="sr-only">
-        {srAnnouncement}
-      </div>
+  } else {
+    content = (
       <Card>
         <CardHeader>
           <h1 className="sr-only">Reset your password</h1>
@@ -182,7 +176,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
           <Form {...form}>
             <form onSubmit={submit}>
               <div className="flex flex-col gap-6">
-                <PasswordFieldGroup control={form.control} name="password" autoFocus />
+                <PasswordFieldGroup control={form.control} name="password" required autoFocus />
                 <FormField
                   control={form.control}
                   name="confirmPassword"
@@ -190,7 +184,11 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
                     <FormItem>
                       <FormLabel>Confirm new password</FormLabel>
                       <FormControl>
-                        <PasswordInput autoComplete="new-password" {...field} />
+                        <PasswordInput
+                          autoComplete="new-password"
+                          aria-required="true"
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -205,6 +203,15 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
           </Form>
         </CardContent>
       </Card>
+    );
+  }
+
+  return (
+    <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {srAnnouncement}
+      </div>
+      {content}
     </div>
   );
 }

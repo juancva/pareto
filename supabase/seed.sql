@@ -18,7 +18,11 @@ INSERT INTO app_settings (key, value, description, value_type, is_public)
 VALUES
   ('app_name',      '"Pareto"'::jsonb,          'Application display name',  'string', true),
   ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', true),
-  ('alert_email',   '"alerts@example.com"'::jsonb, 'Internal recipient for pipeline/system alerts (replace on fork)', 'string', false)
+  ('alert_email',   '"alerts@example.com"'::jsonb, 'Internal recipient for pipeline/system alerts (replace on fork)', 'string', false),
+  -- Relative path resolved to absolute by getBrand via NEXT_PUBLIC_SITE_URL.
+  -- Fork: replace with an absolute CDN URL (https://...) to host logo externally.
+  ('logo_url',       '"/email-logo.png"'::jsonb, 'Hosted brand logo URL for emails. Relative paths resolved by getBrand via NEXT_PUBLIC_SITE_URL. Empty = wordmark fallback.',  'string', true),
+  ('postal_address', '""'::jsonb, 'Physical mailing address for email footers (CAN-SPAM compliance). Empty = omit footer address.',               'string', true)
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description;
 
 -- ===== 3. TEST USERS =====
@@ -26,9 +30,9 @@ ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.d
 -- Check compatibility after CLI version upgrades.
 --
 -- UUID mapping:
---   ...0010 = admin@test.com  (app_role: admin,    org_role: owner  in Northwind)
---   ...0011 = owner@test.com  (app_role: standard, org_role: owner  in Acme)
---   ...0012 = member@test.com (app_role: standard, org_role: member in Northwind)
+--   ...0010 = admin@example.com  (app_role: admin,    org_role: owner  in Northwind)
+--   ...0011 = owner@example.com  (app_role: standard, org_role: owner  in Acme)
+--   ...0012 = member@example.com (app_role: standard, org_role: member in Northwind)
 
 -- Disable all triggers (auto_create_profile + audit triggers) during seed
 SET session_replication_role = 'replica';
@@ -50,7 +54,7 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000000',
-    'admin@test.com',
+    'admin@example.com',
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -67,7 +71,7 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000011',
     '00000000-0000-0000-0000-000000000000',
-    'owner@test.com',
+    'owner@example.com',
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -84,7 +88,7 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000012',
     '00000000-0000-0000-0000-000000000000',
-    'member@test.com',
+    'member@example.com',
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -109,21 +113,21 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000010',
-    '{"sub": "00000000-0000-0000-0000-000000000010", "email": "admin@test.com"}'::jsonb,
+    '{"sub": "00000000-0000-0000-0000-000000000010", "email": "admin@example.com"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000010',
     now(), now(), now()
   ),
   (
     '00000000-0000-0000-0000-000000000011',
     '00000000-0000-0000-0000-000000000011',
-    '{"sub": "00000000-0000-0000-0000-000000000011", "email": "owner@test.com"}'::jsonb,
+    '{"sub": "00000000-0000-0000-0000-000000000011", "email": "owner@example.com"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000011',
     now(), now(), now()
   ),
   (
     '00000000-0000-0000-0000-000000000012',
     '00000000-0000-0000-0000-000000000012',
-    '{"sub": "00000000-0000-0000-0000-000000000012", "email": "member@test.com"}'::jsonb,
+    '{"sub": "00000000-0000-0000-0000-000000000012", "email": "member@example.com"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000012',
     now(), now(), now()
   )
@@ -137,17 +141,17 @@ INSERT INTO profiles (
 VALUES
   (
     '00000000-0000-0000-0000-000000000010',
-    'admin@test.com', 'App Admin', 'Test', 'admin',
+    'admin@example.com', 'App Admin', 'Test', 'admin',
     '00000000-0000-0000-0000-000000000001', 'owner'
   ),
   (
     '00000000-0000-0000-0000-000000000011',
-    'owner@test.com', 'Standard Org Owner', 'Test', 'standard',
+    'owner@example.com', 'Standard Org Owner', 'Test', 'standard',
     '00000000-0000-0000-0000-000000000002', 'owner'
   ),
   (
     '00000000-0000-0000-0000-000000000012',
-    'member@test.com', 'Standard Org Member', 'Test', 'standard',
+    'member@example.com', 'Standard Org Member', 'Test', 'standard',
     '00000000-0000-0000-0000-000000000001', 'member'
   )
 ON CONFLICT (id) DO NOTHING;
@@ -156,9 +160,9 @@ ON CONFLICT (id) DO NOTHING;
 -- Generates 10K users across both orgs. ~1% admin, 99% standard.
 -- Cleanup + re-insert pattern for idempotency.
 
-DELETE FROM public.profiles WHERE email LIKE 'bulk-%@test.com';
-DELETE FROM auth.identities WHERE identity_data->>'email' LIKE 'bulk-%@test.com';
-DELETE FROM auth.users WHERE email LIKE 'bulk-%@test.com';
+DELETE FROM public.profiles WHERE email LIKE 'bulk-%@example.com';
+DELETE FROM auth.identities WHERE identity_data->>'email' LIKE 'bulk-%@example.com';
+DELETE FROM auth.users WHERE email LIKE 'bulk-%@example.com';
 
 INSERT INTO auth.users (
   id, instance_id, email, encrypted_password, email_confirmed_at,
@@ -174,7 +178,7 @@ INSERT INTO auth.users (
 SELECT
   gen_random_uuid(),
   '00000000-0000-0000-0000-000000000000'::uuid,
-  'bulk-' || lpad(n::text, 5, '0') || '@test.com',
+  'bulk-' || lpad(n::text, 5, '0') || '@example.com',
   extensions.crypt('Password123!', extensions.gen_salt('bf')),
   now(),
   '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -209,7 +213,7 @@ SELECT
   END,
   'member'
 FROM auth.users u
-WHERE u.email LIKE 'bulk-%@test.com'
+WHERE u.email LIKE 'bulk-%@example.com'
 ON CONFLICT (id) DO NOTHING;
 
 -- Re-enable all triggers
@@ -228,7 +232,7 @@ DELETE FROM public.audit_logs WHERE entity_id LIKE 'seed-audit-%';
 WITH bulk_ids AS (
   SELECT array_agg(id ORDER BY id) AS ids
   FROM auth.users
-  WHERE email LIKE 'bulk-%@test.com'
+  WHERE email LIKE 'bulk-%@example.com'
 )
 INSERT INTO public.audit_logs (
   user_id, action, entity_type, entity_id,

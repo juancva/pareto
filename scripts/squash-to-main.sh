@@ -28,7 +28,12 @@ fi
 LATEST=$(ls supabase/migrations/ | sort | tail -1)
 TIMESTAMP="${LATEST%%_*}"
 NEW_BASELINE="supabase/migrations/${TIMESTAMP}_squashed_baseline.sql"
-PREV_MAIN_BASELINE=$(git ls-tree main supabase/migrations/ --name-only | head -1)
+# Select the squashed baseline by name, not `head -1`: once main carries more
+# than the baseline (e.g. a follow-up migration that sorts alphabetically first),
+# `head -1` grabs the wrong file and the auth/storage tail markers are missing.
+PREV_MAIN_BASELINE=$(git ls-tree main supabase/migrations/ --name-only | grep '_squashed_baseline\.sql$' | head -1)
+# Fallback for the very first squash, when main has no *_squashed_baseline.sql yet.
+[ -z "$PREV_MAIN_BASELINE" ] && PREV_MAIN_BASELINE=$(git ls-tree main supabase/migrations/ --name-only | head -1)
 
 if [ -z "$PREV_MAIN_BASELINE" ]; then
   echo "Error: cannot find baseline migration on main."
@@ -58,6 +63,16 @@ find supabase/migrations -type f -name '*.sql' ! -name "$(basename "$NEW_BASELIN
 
 echo "==> Step 2: Verify schema from scratch"
 supabase db reset
+
+echo "==> Step 2b: Verify post-squash security hardening (ADR-0096)"
+# pg_dump drops function REVOKEs, realtime.messages policies, and storage role
+# scoping on every squash. This probe fails the squash if any of the three
+# regressed, forcing the hardening migration to be re-applied before commit.
+# Derive the container name from project_id so this works in forks (the local DB
+# container is supabase_db_<project_id>); reuses the dev-start.sh:282 pattern.
+PROJECT_ID=$(grep -E '^project_id' supabase/config.toml | sed -E 's/project_id = "(.*)"/\1/')
+docker exec -i "supabase_db_${PROJECT_ID}" psql -U postgres -d postgres \
+  < scripts/verify-post-squash-hardening.sql
 
 echo "==> Step 3: Commit squashed baseline on dev"
 git add supabase/migrations/

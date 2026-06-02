@@ -1,126 +1,117 @@
 /**
- * Password reset email template with a time-limited action link.
- * Generic branding via props so each fork can customize.
+ * GoTrue auth email source: recovery (password-reset) template.
+ *
+ * Build-time source for build-auth-templates.sh (Estrategia A -- render-based).
+ * render() is called with confirmUrl="{{ .ConfirmationURL }}" so GoTrue's
+ * Go template variable is preserved verbatim in the baked href.
+ *
+ * Token source: @/lib/email/styles -- no inline hex or pixel values allowed.
+ * Tracked in git; the baked supabase/templates/recovery.html is gitignored.
+ *
+ * Invariant: {{ .ConfirmationURL }} MUST appear in the href as-is.
+ * Never URL-encode it or route it through Resend click-tracking.
+ *
+ * ADR-0080: structure MUST match the Deno hook template at
+ *   supabase/functions/send-email-hook/templates/password-reset.tsx.
+ * The hook-rendered (Deno) email and baked-fallback (Node) email must look identical.
  */
+import { Hr, Link, Text } from "@react-email/components";
+
+import { EmailButton, EmailHeading, EmailLayout, EmailText } from "@/lib/email/components";
 import {
-  Body,
-  Button,
-  Container,
-  Head,
-  Heading,
-  Hr,
-  Html,
-  Link,
-  Preview,
-  Text,
-} from "@react-email/components";
+  COLOR_BORDER,
+  COLOR_TEXT_MUTED,
+  COLOR_TEXT_SECONDARY,
+  FONT_SIZE_SMALL,
+} from "@/lib/email/styles";
 
 export type PasswordResetEmailProps = {
+  /** Brand name shown in copy and preview text. */
   appName: string;
-  resetUrl: string;
-  expiresInMinutes?: number;
+  /**
+   * CTA href. In production build-auth-templates.sh passes the literal string
+   * "{{ .ConfirmationURL }}" here so GoTrue injects the real link at send time.
+   * In preview / tests, pass a real URL.
+   */
+  confirmUrl: string;
+  /** Optional brand logo URL. When absent, EmailLayout renders the appName wordmark. */
+  logoUrl?: string;
   supportEmail?: string;
-};
-
-const main: React.CSSProperties = {
-  backgroundColor: "#f6f9fc",
-  fontFamily:
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, sans-serif',
-};
-
-const container: React.CSSProperties = {
-  backgroundColor: "#ffffff",
-  margin: "0 auto",
-  padding: "40px 24px",
-  borderRadius: "8px",
-  maxWidth: "600px",
-};
-
-const heading: React.CSSProperties = {
-  fontSize: "24px",
-  fontWeight: "bold" as const,
-  color: "#1a1a1a",
-  margin: "0 0 16px",
-};
-
-const paragraph: React.CSSProperties = {
-  fontSize: "16px",
-  lineHeight: "26px",
-  color: "#4a4a4a",
-  margin: "0 0 16px",
-};
-
-const button: React.CSSProperties = {
-  backgroundColor: "#171717",
-  borderRadius: "6px",
-  color: "#ffffff",
-  fontSize: "16px",
-  fontWeight: "bold" as const,
-  textDecoration: "none",
-  textAlign: "center" as const,
-  display: "block",
-  padding: "12px 24px",
-  boxSizing: "border-box" as const,
-};
-
-const hr: React.CSSProperties = {
-  borderColor: "#e6e6e6",
-  margin: "24px 0",
-};
-
-const footer: React.CSSProperties = {
-  fontSize: "12px",
-  lineHeight: "20px",
-  color: "#8c8c8c",
-  margin: "0",
+  /** Physical mailing address for CAN-SPAM compliance. */
+  postalAddress?: string;
 };
 
 export function PasswordResetEmail({
   appName,
-  resetUrl,
-  expiresInMinutes = 60,
+  confirmUrl,
+  logoUrl,
   supportEmail,
+  postalAddress,
 }: PasswordResetEmailProps) {
   return (
-    <Html lang="en">
-      <Head />
-      <Preview>Reset your {appName} password</Preview>
-      <Body style={main}>
-        <Container style={container}>
-          <Heading style={heading}>Reset Your Password</Heading>
-          <Text style={paragraph}>
-            We received a request to reset your {appName} password. Click the button below to choose
-            a new one.
-          </Text>
-          <Button href={resetUrl} style={button}>
-            Reset password
-          </Button>
-          <Text style={paragraph}>
-            This link expires in {expiresInMinutes} minutes. If you did not request a password
-            reset, you can safely ignore this email.
-          </Text>
-          <Hr style={hr} />
-          <Text style={footer}>
-            If the button does not work, copy and paste this URL into your browser:{" "}
-            <Link href={resetUrl} style={{ color: "#8c8c8c" }}>
-              {resetUrl}
-            </Link>
-            {supportEmail ? (
-              <>
-                {" "}
-                Need help? <Link href={`mailto:${supportEmail}`}>{supportEmail}</Link>
-              </>
-            ) : null}
-          </Text>
-        </Container>
-      </Body>
-    </Html>
+    <EmailLayout
+      appName={appName}
+      logoUrl={logoUrl}
+      supportEmail={supportEmail}
+      postalAddress={postalAddress}
+      previewText={`We received a password reset request for your ${appName} account.`}
+    >
+      <EmailHeading>Reset your password</EmailHeading>
+      <EmailText>
+        We received a request to reset your {appName} account password. Click the button below to
+        choose a new password.
+      </EmailText>
+      <EmailText>
+        {/*
+         * Anti-enumeration copy (L2-07): preserve exactly.
+         * The phrase "If you did not request a password reset"
+         * must not be made more specific (e.g., mentioning
+         * whether an account exists) to prevent user enumeration.
+         */}
+        This link expires in 1 hour. If you did not request a password reset, you can safely ignore
+        this email. Your password will not change.
+      </EmailText>
+      <EmailButton href={confirmUrl}>Reset password</EmailButton>
+
+      <Hr style={{ borderColor: COLOR_BORDER, margin: "24px 0" }} />
+
+      <Text
+        style={{
+          margin: 0,
+          fontSize: FONT_SIZE_SMALL,
+          lineHeight: "20px",
+          color: COLOR_TEXT_MUTED,
+        }}
+      >
+        If the button above does not work, copy and paste this URL into your browser:
+        <br />
+        <Link href={confirmUrl} style={{ color: COLOR_TEXT_SECONDARY, wordBreak: "break-all" }}>
+          {confirmUrl}
+        </Link>
+      </Text>
+      {supportEmail ? (
+        <Text
+          style={{
+            margin: "8px 0 0",
+            fontSize: FONT_SIZE_SMALL,
+            lineHeight: "20px",
+            color: COLOR_TEXT_MUTED,
+          }}
+        >
+          Need help? Contact us at{" "}
+          <Link href={`mailto:${supportEmail}`} style={{ color: COLOR_TEXT_MUTED }}>
+            {supportEmail}
+          </Link>
+        </Text>
+      ) : null}
+    </EmailLayout>
   );
 }
 
 PasswordResetEmail.PreviewProps = {
-  appName: "Pareto",
-  resetUrl: "https://example.com/update-password?token=abc123",
-  expiresInMinutes: 60,
+  appName: "Acme",
+  confirmUrl: "https://example.com/update-password?token=abc123",
+  logoUrl: undefined,
   supportEmail: "support@example.com",
+  postalAddress: undefined,
 } satisfies PasswordResetEmailProps;

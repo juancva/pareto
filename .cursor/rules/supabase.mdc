@@ -4,7 +4,6 @@ globs: "{src/**/*.ts,src/**/*.tsx,apps/web/**/*.ts,apps/web/**/*.tsx,supabase/**
 alwaysApply: false
 ---
 
-
 # Supabase Standards
 
 ## Query Access (MANDATORY)

@@ -4,7 +4,6 @@ globs: "**"
 alwaysApply: false
 ---
 
-
 # Pareto README Sync
 
 When working in the Pareto project and a capability changes, remind to update README.md.

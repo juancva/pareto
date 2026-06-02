@@ -4,7 +4,6 @@ globs: "{src/**/*.ts,src/**/*.tsx,supabase/functions/**/*}"
 alwaysApply: false
 ---
 
-
 # Security Standards
 
 ## CRITICAL: Never Trust the Frontend

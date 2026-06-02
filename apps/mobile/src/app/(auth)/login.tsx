@@ -101,7 +101,7 @@ export default function LoginScreen() {
             </View>
 
             <View className="flex flex-col gap-4">
-              <FormField label="Email">
+              <FormField label="Email" required>
                 <FormInput
                   value={email}
                   onChangeText={setEmail}
@@ -117,7 +117,7 @@ export default function LoginScreen() {
                 <FormError message={fieldErrors.email} />
               </FormField>
 
-              <FormField label="Password">
+              <FormField label="Password" required>
                 <FormInput
                   value={password}
                   onChangeText={setPassword}

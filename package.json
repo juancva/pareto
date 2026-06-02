@@ -16,6 +16,7 @@
     "test:pr": "turbo run test:pr",
     "test:ci": "turbo run test:ci",
     "test:all": "turbo run test:all",
+    "test:functions": "deno test --allow-env --allow-net --allow-read supabase/functions/",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "supabase:status": "supabase status",
@@ -31,10 +32,15 @@
     "typecheck:mobile": "turbo run typecheck --filter=@pareto/mobile",
     "test:mobile": "turbo run test --filter=@pareto/mobile",
     "sync-env:mobile": "node scripts/sync-mobile-env.mjs",
+    "depcruise": "depcruise --config .dependency-cruiser.cjs",
+    "depcruise:check": "depcruise --config .dependency-cruiser.cjs --output-type err apps/web packages",
+    "depcruise:metrics": "bash scripts/depcruise-run.sh",
     "prepare": "husky"
   },
   "devDependencies": {
+    "dependency-cruiser": "^17.4.3",
     "husky": "^9.1.7",
+    "tsx": "^4.19.2",
     "turbo": "latest",
     "typescript": "^5"
   },

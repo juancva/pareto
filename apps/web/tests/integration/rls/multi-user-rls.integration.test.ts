@@ -32,10 +32,11 @@
  * For staging/preview: override all 3 env vars before running.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
-const RUN = process.env.SUPABASE_INTEGRATION === "1";
+const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 // Local Supabase publishable (anon) key. Stable across `supabase start` runs unless
@@ -93,7 +94,6 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
 
   // Fixture row IDs we insert via service-role; cleaned up in afterAll.
   const notificationIds: string[] = [];
-  const legalPageSlugs: string[] = [];
   const auditLogIds: string[] = [];
 
   beforeAll(async () => {
@@ -110,16 +110,6 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
         .from("notifications")
         .delete()
         .in("id", notificationIds)
-        .then(
-          () => undefined,
-          () => undefined,
-        );
-    }
-    if (legalPageSlugs.length > 0) {
-      await admin
-        .from("legal_pages")
-        .delete()
-        .in("slug", legalPageSlugs)
         .then(
           () => undefined,
           () => undefined,
@@ -233,37 +223,43 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
   });
 
   describe("legal_pages SELECT (public when published)", () => {
+    // Schema reality (ADR-0068): legal_pages.slug has CHECK (slug IN ('terms','privacy'))
+    // + UNIQUE, and seed.sql ships BOTH rows is_published=true. We cannot INSERT arbitrary
+    // fixture slugs, so we toggle the seeded 'privacy' row to unpublished to get one row of
+    // each state, assert the RLS filter, then restore. 'terms' is the published control.
+    // Restore runs in afterEach (not afterAll) so the seeded invariant is repaired even if
+    // the assertion throws mid-test. Tension with test-data-management (shared-row mutation)
+    // is accepted here: INSERT is blocked by the CHECK; the canonical per-policy proof would
+    // be a separate pgTAP layer (global/testing-strategy two-layer RLS).
+    afterEach(async () => {
+      await admin
+        .from("legal_pages")
+        .update({ is_published: true, published_at: new Date().toISOString() })
+        .eq("slug", "privacy")
+        .then(
+          () => undefined,
+          () => undefined,
+        );
+    });
+
     it("Authenticated users see published rows and not unpublished ones", async () => {
-      const publishedSlug = `rls-pub-${RUN_ID}`;
-      const unpublishedSlug = `rls-draft-${RUN_ID}`;
+      // Toggle the seeded 'privacy' row to unpublished via service-role (bypasses RLS).
+      const { error: draftErr } = await admin
+        .from("legal_pages")
+        .update({ is_published: false })
+        .eq("slug", "privacy");
+      expect(draftErr).toBeNull();
 
-      const { error: pubErr } = await admin.from("legal_pages").insert([
-        {
-          slug: publishedSlug,
-          title: "RLS published fixture",
-          content_html: "<p>visible</p>",
-          is_published: true,
-          published_at: new Date().toISOString(),
-        },
-        {
-          slug: unpublishedSlug,
-          title: "RLS draft fixture",
-          content_html: "<p>hidden</p>",
-          is_published: false,
-        },
-      ]);
-      expect(pubErr).toBeNull();
-      legalPageSlugs.push(publishedSlug, unpublishedSlug);
-
-      // User B (and any other authed user) sees the published row only.
+      // User B (any authed user) sees only the published row ('terms'), not the unpublished
+      // one ('privacy'). RLS policy: is_published = true AND deleted_at IS NULL.
       const { data, error } = await userB.client
         .from("legal_pages")
         .select("slug, is_published")
-        .in("slug", [publishedSlug, unpublishedSlug]);
+        .in("slug", ["terms", "privacy"]);
 
       expect(error).toBeNull();
       const slugs = (data ?? []).map((r) => r.slug).sort();
-      expect(slugs).toEqual([publishedSlug]);
+      expect(slugs).toEqual(["terms"]);
     });
   });
 

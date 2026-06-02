@@ -26,9 +26,10 @@ Create `app/(auth)/callback/route.ts` that exchanges the OAuth code for a sessio
 
 Add the OAuth button to `components/login-form.tsx` and `components/sign-up-form.tsx`.
 
-### 4. Update proxy routes
+### 4. Verify public route (already done in base template)
 
-Add `/callback` to the `PUBLIC_ROUTES` array in `lib/supabase/proxy.ts`.
+`/callback` is already included in `PUBLIC_AUTH_ROUTES` in `lib/auth/routes.ts`, which
+`isPublicRoute()` in `proxy.ts` checks. No manual update needed.
 
 ### 5. Configure Supabase
 

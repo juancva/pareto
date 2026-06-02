@@ -136,6 +136,29 @@ return theme === 'dark' ? <DarkLogo /> : <LightLogo />;
 <img src="/logo-dark.svg" className="hidden dark:block" />
 ```
 
+## Mounted gate (the valid escape hatch)
+
+CSS `dark:` classes are the default and cover most cases. But two cases genuinely need a client-side mount gate, NOT a conditional theme render and NOT `suppressHydrationWarning` alone:
+
+1. A component that must READ `useTheme()` to render its markup (not just swap colors via CSS), e.g. a switcher showing the current theme name.
+2. A client component inside a streamed `<Suspense>` boundary where the prefetched cache does not reliably reach the SSR render, so server and client first-render differ.
+
+For these, render nothing (or a skeleton) until mounted. `useState(false)` + `useEffect(() => setMounted(true), [])` makes the server and client first render identical, then reveals the real UI on the client.
+
+```tsx
+"use client";
+const [mounted, setMounted] = useState(false);
+// eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot mount flag for SSR hydration
+useEffect(() => setMounted(true), []);
+
+if (!mounted) return <Skeleton className="h-9 w-9" />; // server + client agree
+return <ThemeAwareUI />; // client-only, no mismatch
+```
+
+Reference uses: `apps/web/components/theme-switcher.tsx`, `apps/web/components/account/appearance-settings.tsx` (theme-read), `apps/web/components/account/profile-form.tsx` (streamed Suspense).
+
+This is the ONLY sanctioned use of `setState` in an effect for this purpose. It is not a license to conditionally render by theme everywhere: reach for `dark:` classes first; use the gate only for the two cases above.
+
 ## Images That Adapt
 
 ```tsx

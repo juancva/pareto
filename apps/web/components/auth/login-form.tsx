@@ -122,7 +122,13 @@ export function LoginForm({
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input type="email" autoFocus autoComplete="email" {...field} />
+                    <Input
+                      type="email"
+                      autoFocus
+                      autoComplete="email"
+                      aria-required="true"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -137,13 +143,17 @@ export function LoginForm({
                     <FormLabel>Password</FormLabel>
                     <Link
                       href={forgotPasswordHref}
-                      className="text-muted-foreground hover:text-foreground ml-auto inline-block text-sm underline-offset-4 hover:underline"
+                      className="text-foreground ml-auto inline-block text-sm underline-offset-4 hover:underline"
                     >
                       Forgot your password?
                     </Link>
                   </div>
                   <FormControl>
-                    <PasswordInput autoComplete="current-password" {...field} />
+                    <PasswordInput
+                      autoComplete="current-password"
+                      aria-required="true"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

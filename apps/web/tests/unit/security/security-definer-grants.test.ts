@@ -88,6 +88,15 @@ const AUTHENTICATED_ALLOW_LIST = new Set<string>([
   "update_my_profile",
   "update_user_app_role",
   "upsert_app_setting",
+
+  // admin RPC: callable by authenticated, but gated internally by is_admin()
+  // (RAISE EXCEPTION 'forbidden' / 42501 for non-admins). Safe to expose to
+  // authenticated; the gate is the guard, not the grant.
+  "admin_update_user_profile",
+  // user-facing fire-and-forget: updates only the CALLING user's last_active_at
+  // (throttled). SECURITY DEFINER bypasses user_activity RLS for the caller's own
+  // row only. Called from proxy.ts middleware + useActivityHeartbeat hook.
+  "touch_user_activity",
 ]);
 
 /**

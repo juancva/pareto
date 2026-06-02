@@ -126,7 +126,7 @@ Then confirm: "Capability '{name}' documented at {tier} tier."
 
 ## What to Capture (Reference Catalog)
 
-This is the comprehensive checklist. Use it to detect capabilities that AI tends to miss.
+Use this to detect capabilities that AI tends to miss.
 
 ### P0 Core (always capture)
 

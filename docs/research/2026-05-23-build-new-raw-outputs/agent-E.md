@@ -2,7 +2,7 @@
 
 ## Resumen ejecutivo
 
-Audit de 48 hallazgos crudos vs 195 standards Pareto + 16 user-level. **Propuestas: 12 CREATE nuevo + 6 EDIT existente + 2 KEEP (ya cubierto) + 1 MERGE candidates**. 
+Audit de 48 hallazgos crudos vs 195 standards Pareto + 16 user-level. **Propuestas: 12 CREATE nuevo + 6 EDIT existente + 2 KEEP (ya cubierto) + 1 MERGE candidates**.
 
 Hallazgos aplicables (must-adopt + should-adopt + high-value buckets):
 - **ST-01 (llms.txt):** YA cubierto por `frontend/ai-seo-aeo-basics.md`. Estado: KEEP (sin acción).
@@ -66,7 +66,7 @@ Hallazgos aplicables (must-adopt + should-adopt + high-value buckets):
 
 ### Cluster 1: SEO/Discovery Triada (ST-01 + ST-02 + CP-04)
 - **llms.txt** + **mandatory metadata** + **SSR smoke test** son interconectados.
-- Una persona en Pareto: crear /public/llms.txt + metadata lint rule + SSR smoke test. 
+- Una persona en Pareto: crear /public/llms.txt + metadata lint rule + SSR smoke test.
 - Puede ser 1 issue "SEO/AEO de facto" o 3 issues con label `seo-core`.
 
 ### Cluster 2: Logging & Security (CP-03 + SE-02)

@@ -64,10 +64,6 @@ export function ErrorBoundary(
   return <ErrorBoundaryScreen {...props} boundary="(app)" />;
 }
 
-// ---------------------------------------------------------------------------
-// Deep-link handler hook
-// ---------------------------------------------------------------------------
-
 function useNotificationDeepLink(): void {
   const router = useRouter();
   const routerRef = useRef(router);
@@ -92,10 +88,6 @@ function useNotificationDeepLink(): void {
     // captures the latest router without re-subscribing the listener.
   }, []);
 }
-
-// ---------------------------------------------------------------------------
-// Layout
-// ---------------------------------------------------------------------------
 
 export default function AppLayout() {
   usePushRegistration();

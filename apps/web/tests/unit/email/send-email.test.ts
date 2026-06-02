@@ -73,7 +73,7 @@ describe("sendEmail: dev fallback (no RESEND_API_KEY)", () => {
     expect(result.data?.id).toMatch(/^dev_\d+$/);
   });
 
-  it("does not call logIntegration in dev mode", async () => {
+  it("mirrors dev fallback to integration_logs so E2E suites can assert", async () => {
     const MockTemplate = () => null;
     await sendEmail({
       to: "dev@localhost.test",
@@ -81,7 +81,15 @@ describe("sendEmail: dev fallback (no RESEND_API_KEY)", () => {
       react: MockTemplate as never,
     });
 
-    expect(mockLogIntegration).not.toHaveBeenCalled();
+    expect(mockLogIntegration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        service: "resend-dev",
+        direction: "outbound",
+        statusCode: 200,
+        requestSummary: expect.stringContaining("dev@localhost.test"),
+        responseSummary: expect.stringMatching(/^id=dev_\d+$/),
+      }),
+    );
   });
 });
 

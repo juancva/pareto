@@ -6,11 +6,19 @@ import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 
 export const metadata: Metadata = { title: "Reset password" };
 
-export default function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
+  // Capture the recovery signal server-side, where the URL is intact. On the
+  // client, @supabase/ssr strips ?code= during detectSessionInUrl before the
+  // form can read it, and a recovery arrival is otherwise indistinguishable from
+  // an already-logged-in user (both emit INITIAL_SESSION-with-session). This prop
+  // is the only reliable way to tell "arrived to reset" from "already signed in".
+  const { code } = await searchParams;
+  const cameViaRecovery = Boolean(code);
+
   return (
     <AuthSplitLayout>
       <Suspense fallback={<AuthFormSkeleton />}>
-        <UpdatePasswordForm />
+        <UpdatePasswordForm cameViaRecovery={cameViaRecovery} />
       </Suspense>
     </AuthSplitLayout>
   );

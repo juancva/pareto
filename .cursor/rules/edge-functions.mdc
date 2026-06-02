@@ -4,7 +4,6 @@ globs: "supabase/functions/**"
 alwaysApply: false
 ---
 
-
 # Edge Function Standards
 
 ## Error Tracking (MANDATORY)

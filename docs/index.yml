@@ -495,6 +495,96 @@ files:
     priority: high
     status: active
     tech: [supabase, vercel, resend]
+  - path: decisions/0108-testsprite-discovery-layer.md
+    context: "Load when working with TestSprite, the /testsprite skill, autonomous E2E test generation, or the test-coverage-matrix SSoT. ADR-0108: TestSprite is a discovery layer (generate + first-run), own runners are the execution layer; interactive bootstrap is driven autonomously via POST /api/commit."
+    priority: high
+    status: active
+    tech: [testsprite, nextjs, supabase]
+  - path: decisions/0109-email-link-e2e-testing-strategy.md
+    context: "Load when testing email-dependent auth flows (signup confirmation, password recovery, magic link, OTP) or when a test is blocked because it cannot obtain an email link. ADR-0109: Mailpit (bundled in supabase start) primary for the REAL email in local+CI, Resend API optional staging smoke, generateLink demoted to unit-tests-only, disposable inboxes rejected (forker cost), never real webmail. No-simulation constraint."
+    priority: high
+    status: active
+    tech: [supabase, nextjs, testsprite, playwright]
+  - path: decisions/0111-email-activation-and-dry-strategy.md
+    context: "Load when working on transactional email, AUTH email delivery, welcome email idempotency, branded email templates, Resend webhook, or email_events tracking. ADR-0111: locks 8 decisions covering three-track architecture (Route Handler + Auth SMTP + optional webhook), DRY trigger via packages/utils, append-only email_logs + email_events design, and getBrand() two-adapters pattern."
+    priority: high
+    status: active
+    tech: [resend, supabase, nextjs, expo]
+  - path: decisions/0110-email-link-auth-flow.md
+    context: "Load when working on signup confirmation, password recovery, or consent recording for email-confirmed users. ADR-0110: emailRedirectTo routes through /callback for PKCE exchange; update-password form reads searchParams.code server-side (cameViaRecovery prop) to gate recovery correctly; /callback records consent after confirmation via consent=1 tag on the link."
+    priority: high
+    status: active
+    tech: [supabase, nextjs]
+  - path: decisions/0113-canonical-data-fetching.md
+    context: "Load when fetching data in a page or hook, creating an entity query, choosing RSC-only vs RSC-prefetch+hydration vs client-only, writing a queryOptions factory in packages/hooks/src/queries/, prefetching with HydrationBoundary, or matching a server prefetch queryKey to a client useQuery. ADR-0113: one server-safe queryOptions factory per entity shared by RSC prefetch and the thin browser hook; param defaults inside the factory so queryKeys match; shared nuqs param SSoT; use-client wall; HydrationBoundary over initialData. Standard: global/data-fetching-strategy."
+    priority: high
+    status: active
+    tech: [nextjs, react-query, supabase]
+  - path: decisions/0114-clarity-triad-quality-lens.md
+    context: "Load when reviewing or writing code for clarity/complexity, judging whether a module/hook/RPC/component is clear enough, choosing how to measure indirection objectively, or extending a reviewer with the junior test. ADR-0114: clarity is one principle with three payoffs (maintainer, newcomer human, AI reader) measured by 7 binary pass/fail proxies, not a fuzzy judgment; the junior test complements the deletion test; dependency-cruiser (not graphify) is the indirection tool. SSoT: software-fundamentals F3."
+    priority: high
+    status: active
+    tech: [global, nextjs, supabase]
+  - path: decisions/0115-area-relative-navigation.md
+    context: "Load when adding nav links, building new portal or admin routes, working on useNavState, or resolving account/dashboard URLs. ADR-0115: Account and Dashboard have admin/portal twin routes sharing one component; a single useNavState(role) hook resolves all nav state (current area wins, fall back to home area by role on neutral pages); switcher links stay static; permanent redirects are a footgun for routes that may later need a page. Breadcrumb rendering partially superseded by ADR-0116."
+    priority: high
+    status: active
+    tech: [nextjs]
+  - path: decisions/0116-breadcrumb-omits-area-root.md
+    context: "Load when working on buildCrumbs, AppBreadcrumbs, the header breadcrumb, or adding a route under (app). ADR-0116: the breadcrumb omits the leading portal/admin segment and shows location WITHIN the area (/admin/account -> Account); the sidebar shell conveys the area, and keeping the area crumb produced a self-link on the dashboard. Deep paths keep the trail (Users > 123 > Sessions). Standard: frontend/navigation-patterns Breadcrumb trail policy."
+    priority: medium
+    status: active
+    tech: [nextjs]
+  - path: decisions/0117-account-tabs-as-route-segments.md
+    context: "Load when working on Account settings routing, adding a new Account tab, or deciding URL strategy for a settings-style page. ADR-0117: Account tabs moved from ?tab= (nuqs) to URL sub-routes (/account/profile, /account/security, /account/appearance) using [[...tab]] catch-all; bare /account redirects to /profile; breadcrumb shows Account > Profile. Known inconsistency: /admin/settings stays on ?tab= (migration deferred). Standard: frontend/navigation-patterns Pattern 1 URL routing."
+    priority: medium
+    status: active
+    tech: [nextjs]
+  - path: decisions/0118-single-org-default-multi-org-opt-in.md
+    context: "Load when discussing the user-to-org membership model (single-org vs multi-org per user), whether to refactor org_role into an organization_members junction table, org switching, or role values/naming. ADR-0118: single-org-per-user is the template default (org_role on profiles, no schema change); multi-org is an explicit fork-time opt-in surfaced in fork-guide and backed by docs/specs/multi-org-readiness.md (which must be re-planned with the frontier model at execution time). Role values/naming (owner/admin/member, admin/standard) confirmed correct vs industry; no is_owner/is_app_owner boolean, no member->standard rename. Complements ADR-0028."
+    priority: high
+    status: active
+    tech: [supabase, domain]
+  - path: decisions/0119-test-identity-conventions.md
+    context: "Load when working with seed data, test users, E2E fixtures, env vars for test credentials, or any file that creates/references test email addresses. ADR-0119: seed migrated from @test.com (real ICANN domain, causes hard bounces) to @example.com (RFC 2606-reserved, IANA-controlled, zero bounce risk). Canonical password Password123!, env var TEST_USER_EMAIL/TEST_USER_PASSWORD. Plus-addressing grammar for Type B accounts. Mailpit (port 54324) for local mail capture. Typed registry apps/web/tests/fixtures/test-users.ts. AI resolution rule ~/.claude/rules/test-identity-resolution.md."
+    priority: medium
+    status: active
+    tech: [supabase, global]
+  - path: decisions/0120-form-field-persistence-model.md
+    context: "Load when working on forms with file/avatar inputs, AvatarUploader, the profile/edit-user/account forms, or any 'persist on select vs. persist on Save' decision. ADR-0120: stage file/avatar edits in local state until the parent form's Save handler runs (no eager Storage upload or DB write on select/remove); the Save button is dirty-gated and shows a busy state during the upload window. AvatarUploader is a staged widget (onFileStaged/onAvatarRemoved props, local object-URL preview, no upload itself). Standard: frontend/form-patterns."
+    priority: high
+    status: active
+    tech: [nextjs, supabase]
+  - path: decisions/0121-email-design-system.md
+    context: "Load when working on email templates, the EmailLayout component, apps/web/lib/email/styles.ts, the build-auth-templates.sh script, or any GoTrue SMTP template. ADR-0121: one React Email component tree feeds both the welcome email (Node runtime) and the GoTrue auth HTML (baked at build time); token SSoT in lib/email/styles.ts; the hero is an optional slot, not a required element. Two-destination render (Node + build-time bake)."
+    priority: medium
+    status: active
+    tech: [nextjs, resend, deno, supabase]
+  - path: decisions/0122-log-retention-and-purge.md
+    context: "Load when working on log tables (system_logs, analytics_events, integration_logs, email_logs, email_events), the enforce_append_only trigger + its txn-local purge bypass (app.purge_context), the purge_* SECURITY DEFINER fns + pg_cron jobs, or any retention window question. ADR-0122: retention per table (system/integration 90d, analytics/email/email_events 180d) with audit_logs + user_consents KEEP-forever; the purge bypass is whitelisted to the 5 purgeable tables only (KEEP tables always 42501 on UPDATE/DELETE even under the GUC). Verified by scripts/verify-append-only-keep-tables.sql."
+    priority: high
+    status: active
+    tech: [supabase, postgres]
+  - path: decisions/0123-full-email-fidelity-in-audit-trail.md
+    context: "Load when working on email-change auditing, the audit_logs before/after payload, the logAudit exemptEmail option / AuditEventPayload.unsafeAuditFullEmail flag, or the account-deletion / GDPR-erasure flow. ADR-0123: changeUserEmailAction (and only it) stores full old+new email in KEEP-forever audit_logs (deliberate exception to the email-redaction default) for forensic completeness; this creates a right-to-be-forgotten obligation tracked as a DEBT item (account-deletion must anonymize audit_logs email fields)."
+    priority: high
+    status: active
+    tech: [supabase, nextjs, postgres]
+  - path: decisions/0124-fork-backend-checkpoint.md
+    context: "Load when extending /start-here, adding real support for a non-Supabase backend (GCP/Convex), or asked why fork onboarding chooses the backend at scaffold time instead of a runtime adapter. ADR-0124: /start-here records the backend choice in .pareto/setup-state.json; non-Supabase paths leave the working base in place + warn + /handoff (no strip in v1)."
+    priority: high
+    status: active
+    tech: [supabase, nextjs]
+  - path: decisions/0125-integration-e2e-ci-gates.md
+    context: "Load when editing web-ci.yml test jobs, the test:integration / test:e2e turbo tasks, the requireSuiteEnv guard, or asked why integration blocks a PR but E2E does not. ADR-0125: integration tests run as a BLOCKING CI job (local Supabase on ubuntu); E2E runs NON-BLOCKING (continue-on-error, post-merge per ci-test-gates); requireSuiteEnv throws in CI when a suite's flag is unset (kills the silent-skip illusory-green); local keys captured from `supabase status -o env`, not secrets."
+    priority: high
+    status: active
+    tech: [supabase, nextjs]
+  - path: operations-sop/testing-testsprite-setup.md
+    context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
+    priority: medium
+    status: active
+    tech: [testsprite, nextjs, supabase]
   # ── Feature Registry ────────────────────────────────────────────────────────
   # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
@@ -535,16 +625,6 @@ files:
   - path: qa/testing-strategy.md
     context: "Cross-cutting testing strategy. P0/P1/P2 tier definitions, command-to-tier mapping, how to add a feature to the right gate, and known P0 gaps (BUG-003/004/005, DEBT-016). Feature overviews link here instead of duplicating tier definitions."
     priority: high
-    status: active
-    tech: [domain, nextjs, supabase]
-  - path: qa/2026-05-23-worktree-rescue-inventory.md
-    context: "Load when investigating the 2026-05-19 orphan worktrees incident or understanding how the worktree radar/session-end guardrails were designed. Forensic inventory: 13 worktrees, 27 unmerged commits, triage P0-P3, recovery decisions."
-    priority: low
-    status: active
-    tech: [domain]
-  - path: qa/pattern-audit/2026-05-19-exit-report.md
-    context: "Load when reviewing the methodology and decisions from the 2026-05-19 code-as-context pattern audit. Most recommendations were superseded by slices 1-8 but the architectural proposals section contains deferred decisions."
-    priority: low
     status: active
     tech: [domain, nextjs, supabase]
   - path: architecture/technical-inventory/triggers.md
@@ -632,6 +712,16 @@ files:
     priority: high
     status: active
     tech: [nextjs]
+  - path: architecture/patterns/canonical-module-patterns.md
+    context: "Load BEFORE building a new data module (list/table, cursor feed, search, form/CRUD, detail view). Curated reference library: the BEST existing module per category to build BY ANALOGY (Admin Users = offset table, Admin Audit Logs = cursor feed, Profile Form = self-edit, Edit User Dialog = admin CRUD, Audit Log Detail Sheet = detail). Examples not mandates; dashboard is a gap (ask the human). Suggestion layer above the rigid foundations-axis."
+    priority: high
+    status: active
+    tech: [nextjs, supabase, react-query]
+  - path: architecture/patterns/branding-dependency-map.md
+    context: "Load when changing the app name/logo, building admin-managed branding, or forking. Maps the two branding layers: runtime (app_settings.app_name, live via app-settings-updates realtime broadcast to all authenticated sessions) vs build-time (pareto-logo.tsx SVG, favicon, OG, FALLBACK_APP_NAME). Includes rebrand checklist + the planned admin-managed logo direction."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
   # ── Design System ──────────────────────────────────────────────────────────
   - path: design-system/README.md
     context: "Load when working on UI, components, theming, or design system decisions. Entry point for all design system docs."
@@ -1021,10 +1111,10 @@ files:
     status: stub
     tech: [supabase, nextjs]
   - path: features/email/README.md
-    context: "Load when building email templates or transactional email flows."
+    context: "Load when building email templates or transactional email flows. Three-track architecture: Track A (Route Handler + Resend SDK for transactional), Track B (Supabase Auth SMTP for auth emails), Track C (Resend webhook for delivery tracking, optional). Unified React Email design-system (EmailLayout + 6 primitives, token SSoT in styles.ts) as of ADR-0121. Compose entry: /email-design skill; review entry: /email-review skill. ADR-0111 locks the DRY strategy."
     priority: medium
-    status: stub
-    tech: [resend, nextjs]
+    status: active
+    tech: [resend, nextjs, supabase]
   - path: features/email/marketing/README.md
     context: "Load when implementing Marketing Email."
     priority: medium
@@ -1056,30 +1146,35 @@ files:
     status: stub
     tech: [resend, nextjs]
   - path: features/email/templates/react-email.md
-    context: "Load when implementing React Email Components."
+    context: "Load when implementing or debugging email templates, EmailLayout, the GoTrue HTML bake process, or token values in styles.ts. Documents the unified React Email design-system: 6 primitives, token SSoT, welcome (runtime) vs GoTrue (baked) split, bake flow, and Subjects SSoT table. ADR-0121."
     priority: medium
-    status: stub
-    tech: [resend, nextjs]
+    status: active
+    tech: [resend, nextjs, supabase]
   - path: features/email/transactional/README.md
-    context: "Load when implementing Transactional Email."
+    context: "Load when implementing a new Track A transactional email (Route Handler + Resend SDK). Lists shipped templates and the composition pattern using the React Email design-system."
     priority: medium
-    status: stub
+    status: active
     tech: [resend, nextjs]
   - path: features/email/transactional/confirmation.md
-    context: "Load when implementing Confirmation Email."
+    context: "Load when working on email confirmation flow. AUTH-delegated: Supabase Auth generates the link and delivers via Resend SMTP (Track B). No custom Route Handler needed. Branded HTML template in supabase/templates/confirmation.html."
     priority: medium
-    status: stub
-    tech: [resend, nextjs]
+    status: active
+    tech: [supabase, resend, nextjs]
   - path: features/email/transactional/password-reset.md
     context: "Load when implementing Password Reset Email."
     priority: medium
     status: stub
     tech: [resend, nextjs]
   - path: features/email/transactional/welcome.md
-    context: "Load when implementing Welcome Email."
+    context: "Load when working on the welcome email flow (Track A). Triggered by triggerWelcomeEmail() in packages/utils (DRY: shared by web + mobile). Three-layer idempotency: has_welcome_email() pre-check + partial unique index + 23505 catch. Fire-and-forget; does not block signup. Tests: pending P6."
     priority: medium
-    status: stub
-    tech: [resend, nextjs]
+    status: active
+    tech: [resend, nextjs, supabase]
+  - path: features/email/auth/README.md
+    context: "Load when working on AUTH email flows (Track B): confirmation, password reset, email change. Delivered by Supabase Auth via Resend SMTP. Branded HTML templates in supabase/templates/ built via scripts/build-auth-templates.sh. Mailpit intercepts locally at port 54324. AUTH emails NOT tracked in email_logs or email_events."
+    priority: medium
+    status: active
+    tech: [supabase, resend, nextjs]
   - path: features/error-logging/README.md
     context: "Load when implementing error tracking, system_logs, or observability."
     priority: high
@@ -1581,10 +1676,25 @@ files:
     status: stub
     tech: [resend, nextjs]
   - path: infrastructure/email-provider/resend/README.md
-    context: "Load when implementing Resend."
+    context: "Load when setting up or reviewing the Resend integration. Two surfaces: Track A (Resend SDK for transactional emails via send-email Edge Function) and Track B (Resend SMTP for Supabase Auth emails via supabase/config.toml). Links to smtp-config.md, events-model.md, webhook.md."
     priority: medium
-    status: stub
-    tech: [resend, nextjs]
+    status: active
+    tech: [resend, nextjs, supabase]
+  - path: infrastructure/email-provider/resend/smtp-config.md
+    context: "Load when configuring Resend SMTP for Supabase Auth emails or reviewing environment matrix (local/CI/staging/prod). Covers supabase/config.toml SMTP block, RESEND_SMTP_PASSWORD, and all 6 email env vars."
+    priority: medium
+    status: active
+    tech: [resend, supabase]
+  - path: infrastructure/email-provider/resend/events-model.md
+    context: "Load when working on email delivery tracking (Track C). email_events table design: append-only, status derived via get_email_delivery_status() with precedence order, record_email_event() deduplication via svix_id UNIQUE. email_logs.status is immutable after insert -- never mutated."
+    priority: medium
+    status: active
+    tech: [resend, supabase]
+  - path: infrastructure/email-provider/resend/webhook.md
+    context: "Load when setting up or debugging the Resend delivery webhook (Track C, optional). resend-webhook Edge Function: Svix HMAC-SHA256 verification, 300s replay window, verify_jwt=false, response-first 200 before DB writes, dedup via svix_id."
+    priority: medium
+    status: active
+    tech: [resend, supabase]
   - path: infrastructure/email-provider/sendgrid/README.md
     context: "Load when implementing SendGrid."
     priority: medium
@@ -1646,10 +1756,15 @@ files:
     status: stub
     tech: [stripe, supabase]
   - path: integrations/README.md
-    context: "Load when connecting to third-party APIs or external systems."
-    priority: low
-    status: stub
+    context: "Inventory of third-party providers this template ships pre-wired (Supabase, Resend, Vercel). Load to discover integration SSoT docs."
+    priority: high
+    status: active
     tech: [domain]
+  - path: integrations/email-resend.md
+    context: "Load when working on email flows, debugging deliverability, planning Resend setup at fork-time, writing or running automated email tests, or coaching a human through manual email testing. Contains source-cited Resend limits, domain-verification restrictions, CLI/MCP availability, and the AI-automatable vs human-only action map."
+    priority: high
+    status: active
+    tech: [resend, supabase]
   - path: integrations/setup-providers.md
     context: "Load when wiring a fresh fork to real provider accounts (Supabase remote, Vercel, Resend) via /setup-providers, or when debugging .pareto/setup-state.json."
     priority: high

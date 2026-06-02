@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
-import { useQueryState, parseAsStringLiteral } from "nuqs";
+import { useRef, useState } from "react";
+import Link from "next/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,51 +10,44 @@ import { ChangePasswordDialog } from "@/components/account/change-password-dialo
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
 import { AppearanceSettings } from "@/components/account/appearance-settings";
 import { useHorizontalOverflow } from "@/hooks/use-horizontal-overflow";
-
-const ACCOUNT_TABS = ["profile", "security", "appearance"] as const;
+import { ACCOUNT_TABS, ACCOUNT_TAB_LABELS, type AccountTab } from "@/lib/routes";
 
 type SecurityDialog = "password" | "email" | null;
 
 interface AccountTabsProps {
   email: string;
+  /** Active tab derived from the URL segment (e.g. "profile"). */
+  activeTab: AccountTab;
+  /**
+   * Base path without trailing slash (e.g. "/admin/account" or "/portal/account").
+   * Tab triggers link to `${basePath}/${tab}` so the URL drives tab state.
+   */
+  basePath: string;
 }
 
-export function AccountTabs({ email }: AccountTabsProps) {
-  const [tab, setTab] = useQueryState(
-    "tab",
-    parseAsStringLiteral(ACCOUNT_TABS).withDefault("profile").withOptions({ history: "replace" }),
-  );
+export function AccountTabs({ email, activeTab, basePath }: AccountTabsProps) {
   const [openDialog, setOpenDialog] = useState<SecurityDialog>(null);
-
-  const handleTabChange = useCallback(
-    (value: string) => {
-      if ((ACCOUNT_TABS as readonly string[]).includes(value)) {
-        void setTab(value as (typeof ACCOUNT_TABS)[number]);
-      }
-    },
-    [setTab],
-  );
 
   const tabsListRef = useRef<HTMLDivElement>(null);
   const hasOverflow = useHorizontalOverflow(tabsListRef, true);
 
   return (
-    <Tabs className="w-full min-w-0 gap-6" value={tab} onValueChange={handleTabChange}>
+    // activationMode="manual": arrow keys do not navigate (only Enter/click follows the Link).
+    // value is controlled by the URL via activeTab prop — no onValueChange needed.
+    <Tabs value={activeTab} activationMode="manual" className="w-full min-w-0 gap-6">
       <div className="relative">
         <TabsList
           ref={tabsListRef}
           className="no-scrollbar max-w-full justify-start overflow-x-auto overflow-y-hidden"
           aria-label="Account settings"
         >
-          <TabsTrigger className="flex-none" value="profile">
-            Profile
-          </TabsTrigger>
-          <TabsTrigger className="flex-none" value="security">
-            Security
-          </TabsTrigger>
-          <TabsTrigger className="flex-none" value="appearance">
-            Appearance
-          </TabsTrigger>
+          {ACCOUNT_TABS.map((tab) => (
+            <TabsTrigger key={tab} className="flex-none" value={tab} asChild>
+              <Link href={`${basePath}/${tab}`} prefetch>
+                {ACCOUNT_TAB_LABELS[tab]}
+              </Link>
+            </TabsTrigger>
+          ))}
         </TabsList>
         {hasOverflow && (
           <div
@@ -91,6 +84,7 @@ export function AccountTabs({ email }: AccountTabsProps) {
                 size="sm"
                 onClick={() => setOpenDialog("password")}
                 aria-haspopup="dialog"
+                data-testid="change-password-trigger"
               >
                 Change
               </Button>
@@ -115,6 +109,7 @@ export function AccountTabs({ email }: AccountTabsProps) {
                 size="sm"
                 onClick={() => setOpenDialog("email")}
                 aria-haspopup="dialog"
+                data-testid="change-email-trigger"
               >
                 Change
               </Button>

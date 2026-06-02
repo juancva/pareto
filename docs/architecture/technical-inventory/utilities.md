@@ -74,7 +74,8 @@ Cross-platform upload module. Web + mobile import from `@pareto/storage`. Server
 
 | Export                                                       | File            | Description                                                                                                                                                                                                                          |
 | ------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ADMIN_ROUTES`, `PORTAL_ROUTES`, `ADMIN_BREADCRUMB_SEGMENTS`, `isUnderAdmin()`, `isUnderPortal()` | `lib/routes.ts` | Canonical `/admin/*` and `/portal/dashboard` path strings; breadcrumb segment keys; `isUnderAdmin(pathname)` / `isUnderPortal(pathname)` helpers return boolean for routing logic. Used by sidebar, `next.config` redirects, `SiteHeader`, `DEFAULT_AUTHENTICATED_ROUTE`. Standard: `global/naming-conventions`. |
+| `ADMIN_ROUTES`, `PORTAL_ROUTES`, `ACCOUNT_ROUTE`, `ACCOUNT_TABS`, `DEFAULT_ACCOUNT_TAB`, `ADMIN_BREADCRUMB_SEGMENTS`, `isUnderAdmin()`, `isUnderPortal()` | `lib/routes.ts` | Canonical path strings + navigation constants. `ACCOUNT_TABS = ["profile","security","appearance"]` and `DEFAULT_ACCOUNT_TAB = "profile"` are the SSoT for account tab routing (ADR-0117). `isUnderAdmin/isUnderPortal`: boolean helpers for area detection. ADR-0115. |
+| `buildCrumbs(pathname)` | `lib/navigation/breadcrumbs.ts` | Pure function: absolute pathname string → `Crumb[]` array (`{ label, href }`). Omits the leading portal/admin area-root segment; remaining segments link to their own path prefix. `SEGMENT_LABELS` covers dashboard, account, users, audit-logs, settings, profile, security, appearance (updated for account tab routes). `/admin/account/profile` → `[Account, Profile]`. ADR-0115, ADR-0116, ADR-0117. |
 
 ## General Utilities
 
@@ -194,9 +195,12 @@ Server Actions in `apps/web/lib/admin/server-actions.ts`. All gated by `requireA
 
 ## Email Utilities
 
-| Function             | File                 | Description                                                                                                                                                                                                                                       |
-| -------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sendEmail(options)` | `lib/email/index.ts` | Sends an email via Resend SDK; logs every attempt to `integration_logs`; dev fallback logs to console when `RESEND_API_KEY` is not set. Server-only (`import "server-only"`). Accepts `{ to, subject, react, tags? }`. Returns `{ data, error }`. |
+| Function / Export | File | Description |
+| --- | --- | --- |
+| `sendEmail(options)` | `apps/web/lib/email/index.ts` | Sends an email via Resend SDK; logs every attempt to `integration_logs`; dev fallback logs to console when `RESEND_API_KEY` is not set. Server-only (`import "server-only"`). Accepts `{ to, subject, react, tags? }`. Returns `{ data, error }`. |
+| `getBrand()` | `apps/web/lib/email/get-brand.ts` | Server-only, React `cache()`-wrapped. Reads `app_name`, `support_email`, `logo_url`, and `postal_address` from `get_public_app_settings()` RPC. Returns `Brand`: `{ appName, supportEmail, dashboardUrl, logoUrl?, postalAddress? }`. `logoUrl` and `postalAddress` return `undefined` (never `""`) when the row is absent or empty, preventing `EmailLayout` from rendering a broken `<Img src="">`. Node adapter; Deno mirror at `supabase/functions/_shared/get-brand.ts` must stay in sync (ADR-0080). |
+| `welcomeSubject(appName)` | `apps/web/lib/email/templates/welcome.tsx` | Returns the welcome email subject string (`"Welcome to {appName}"`). Named export so the Route Handler imports it without duplicating the string. |
+| `EmailLayout` + 5 primitives | `apps/web/lib/email/components/` | React Email design-system components. Barrel at `components/index.ts`. Exports: `EmailLayout`, `EmailButton`, `EmailHeading`, `EmailText`, `EmailFooter`, `EmailDivider`. Token SSoT: `apps/web/lib/email/styles.ts`. Full doc: `docs/features/email/templates/react-email.md`. Standard: `agent-os/standards/frontend/transactional-email-templates.md`. |
 
 ## Notification Utilities
 
@@ -237,7 +241,6 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 ## File Management
 
 File management operations migrated from Server Actions to Edge Functions in ADR-0090. The three Server Actions (`createUploadUrl`, `confirmFileUpload`, `deleteFile`) at `lib/storage/file-actions.ts` were deleted. Cross-platform replacements live in `@pareto/storage` (`uploadFile`, `linkFile`, `deleteFile`) and call Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). See `docs/architecture/technical-inventory/edge-functions.md` (storage section) for the Edge Function specs and `db-functions.md` for the underlying RPCs.
-
 
 ## Observability Utilities
 
@@ -298,7 +301,8 @@ Mobile-only utilities. Platform: `[expo]`.
 | ----------------- | ---- | ----------- |
 | `reportError(error, context?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed observability shim. Calls `console.error`. Phase 6+ will swap for `posthog-react-native` without changing callers. |
 | `trackEvent(name, properties?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed event tracking shim. Calls `console.log`. |
-| `pickAndUploadAvatar(userId, accessToken)` | `apps/mobile/src/lib/storage/avatar.native.ts` | Prompts the user to pick an image via `expo-image-picker`, validates MIME type (JPEG/PNG/WebP) and 5 MB cap, then uploads to `avatars/{userId}/avatar.{ext}` via Supabase Storage REST API with `FormData {uri, name, type}` (Hermes-compatible — do NOT use `.upload()` or `blob()`). `upsert: true` with stable filename per extension prevents orphaned objects. Returns storage path (not full URL); caller bumps `avatarVersion` key to force image re-fetch without persisting a cache-buster query string. Handles 401 with session-expired message. Never throws — all paths return `AvatarPickResult`. |
+| `pickAvatar()` | `apps/mobile/src/lib/storage/avatar.native.ts` | Pick-only: prompts the user to pick an image via `expo-image-picker`, validates MIME type (JPEG/PNG/WebP) and 5 MB cap. Returns the picked asset for the caller to stage; does NOT upload. Used by the account screen to implement staged-until-save behavior (ADR-0120). Never throws. |
+| `pickAndUploadAvatar(userId, accessToken)` | `apps/mobile/src/lib/storage/avatar.native.ts` | Pick + upload in one call (kept for backward-compat use cases). Calls `pickAvatar()` then uploads to `avatars/{userId}/avatar.{ext}` via Supabase Storage REST API with `FormData {uri, name, type}` (Hermes-compatible). `upsert: true`, stable filename per extension. Returns storage path. Handles 401 with session-expired message. Never throws. |
 | ~~`resolveAvatarUrl(path)`~~ | ~~`apps/mobile/src/lib/storage/resolve-avatar-url.ts`~~ | **Deleted (Phase 0, 2026-05-19).** Was a no-op shim; `useProfile` already composes the avatar URL via `getPublicStorageUrl` (`@pareto/db/storage`) in the hook mapper. |
 | ~~`friendlyAuthError(error)`~~ | ~~`apps/mobile/src/lib/auth/error-messages.ts`~~ | **Deleted (Phase 1, 2026-05-19).** Replaced by the canonical `handleAuthError` from `@pareto/db/errors` — all four mobile auth screens now use the shared error handler instead of the mobile-only duplicate. |
 

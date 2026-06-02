@@ -49,6 +49,17 @@ state_write() {
   local key_path="$1"
   local value="$2"
 
+  # SECURITY: cap value length. Defense-in-depth against payloads large enough
+  # to evade the regex below or to balloon the state file. State file is
+  # metadata-only; legitimate values (project_ref, url, ISO timestamp) are
+  # all well under 4096 chars.
+  if [ "${#value}" -gt 4096 ]; then
+    echo "[REFUSED] state.sh refuses value over 4096 chars (got ${#value})." >&2
+    echo "  key_path: $key_path" >&2
+    echo "  hint:     state file is metadata-only. Large payloads belong elsewhere." >&2
+    return 1
+  fi
+
   # SECURITY: refuse secrets. Coverage:
   #  - JWTs (eyJ...)
   #  - Anthropic/OpenAI/generic: sk-..., pk-..., rk-...

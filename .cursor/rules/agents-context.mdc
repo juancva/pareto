@@ -14,9 +14,11 @@ Distilled from `CLAUDE.md`. Full details there.
 
 4 pillars every change must pass: (1) Performance, (2) Security, (3) Modularity, (4) Scalability.
 
+**Clarity Triad:** code clear enough that a junior dev or no-coder reads the interface without the implementation, and the AI codes correctly by analogy; 7 binary clarity proxies in `agent-os/standards/global/software-fundamentals.md` F3.
+
 ## Stack
 
-- Next.js 16 (App Router) + Expo SDK 53 (React Native) + Supabase + React 19
+- Next.js 16 (App Router) + Expo SDK 55 (React Native) + Supabase + React 19
 - Tailwind + shadcn/ui (web) | NativeWind + react-native-reusables (mobile)
 - TypeScript strict | pnpm (lockfile enforced) | Turborepo monorepo (in progress)
 
@@ -94,6 +96,7 @@ DB-first. Always: `logError()` in every try/catch. Recommended: `logAudit()` for
 Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Custom (last resort).
 Install via CLI only. 8px spacing grid. `PageShell` for page wrappers. Gap over space-y.
 A11y minimum: WCAG 2.1 AA. Touch targets: 44x44px min.
+UI/UX standards: read `agent-os/standards/index.yml` (frontend) before new UI; edit-time checks in `design-system-enforcement`; spacing tree in `ui-ux-standards-gateway`.
 
 ## Commit Convention
 

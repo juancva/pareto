@@ -1,9 +1,8 @@
 ---
 description: proxy.ts: PUBLIC_FILES vs PUBLIC_ROUTES
-globs: "supabase/session-proxy-pattern"
+globs: "{apps/web/lib/supabase/proxy.ts,apps/web/lib/supabase/proxy*.ts}"
 alwaysApply: false
 ---
-
 
 # proxy.ts: PUBLIC_FILES vs PUBLIC_ROUTES
 

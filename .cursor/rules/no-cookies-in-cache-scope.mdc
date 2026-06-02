@@ -1,8 +1,8 @@
 ---
 description: No cookies() Inside Cache Scope
-alwaysApply: true
+globs: "{apps/web/**/*.ts,apps/web/**/*.tsx,lib/**/*.ts,lib/**/*.tsx}"
+alwaysApply: false
 ---
-
 
 # No cookies() Inside Cache Scope
 

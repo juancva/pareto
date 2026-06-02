@@ -1,9 +1,8 @@
 ---
 description: Entity-Hook SSoT (Edit-Time Enforcement)
-globs: "{apps/web/**,apps/mobile/**,global/entity-hook-ssot}"
+globs: "{apps/web/**,apps/mobile/**}"
 alwaysApply: false
 ---
-
 
 # Entity-Hook SSoT (Edit-Time Enforcement)
 
@@ -52,6 +51,27 @@ Server-side exception allowed with:
 // entity-hook-ssot: bypass — {reason} — authorized by {name} on {YYYY-MM-DD}
 ```
 
+## Trigger B: raw DTO cast in a Server Component (should-fix)
+
+Server Components are exempt from Trigger A (they can call `supabase.rpc` for prefetch), but they MUST NOT cast a raw RPC response straight to a DTO type. The snake_case raw shape is not the camelCase DTO; the cast compiles and renders blank fields at runtime.
+
+Flag when ALL of these are true:
+
+1. Editing a `.ts`/`.tsx` file under `apps/web/**` with NO `"use client"` directive (a Server Component / server module)
+2. The diff contains a cast `as {Entity}` or `as {Entity}[]` where `{Entity}` is a DTO exported from `@pareto/hooks` (`AdminUser`, `AuditLogEntry`, `LegalPage`, `Profile`, etc.)
+3. The file does NOT import the canonical mapper (`to{Entity}`) or call `{entity}QueryOptions(...)` from `@pareto/hooks`
+
+```
+[entity-hook-ssot: should-fix] {file}:{line} casts a raw RPC row to `{Entity}` without the canonical mapper.
+The raw shape is snake_case; the DTO is camelCase. This compiles, then renders undefined fields.
+Use `to{Entity}(raw, client)` from `@pareto/hooks`, or prefetch via `{entity}QueryOptions(serverClient, params)`
++ HydrationBoundary so the mapped shape is seeded into the cache the client hook reads.
+```
+
+## Note: the "use client" wall
+
+Factory modules (`packages/hooks/src/queries/<entity>.ts`) MUST NOT carry `"use client"` and MUST NOT import `next/headers` or a cookie-bound server client. If you add `"use client"` there, Server Component prefetch breaks. `"use client"` belongs only on the thin `use-<entity>.ts` hook. (This rule's `paths:` is `apps/**`, so it does not fire inside `packages/`; the standard `global/data-fetching-strategy` is the enforcement surface, checked at review.)
+
 ## Reference
 
-Standard: `agent-os/standards/global/entity-hook-ssot.md`
+Standard: `agent-os/standards/global/entity-hook-ssot.md`, `agent-os/standards/global/data-fetching-strategy.md`

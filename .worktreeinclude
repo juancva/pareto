@@ -1,1 +1,8 @@
 apps/web/.env.local
+# Generated GoTrue email templates (gitignored, built from the tracked *.html.tmpl).
+# A fresh worktree has the .tmpl but not the .html, so `supabase start` fails until
+# these are present. Copy them so native `claude --worktree` worktrees boot Supabase.
+supabase/templates/confirmation.html
+supabase/templates/email_change.html
+supabase/templates/magic_link.html
+supabase/templates/recovery.html

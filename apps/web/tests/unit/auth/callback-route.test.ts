@@ -25,6 +25,18 @@ vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
 }));
 
+// The callback route transitively imports lib/env (via observability), whose createEnv
+// throws at module load when NEXT_PUBLIC_* are absent in the test runner. Mock it so the
+// suite loads. Mirrors tests/unit/admin/admin-user-actions.test.ts.
+vi.mock("@/lib/env", () => ({
+  env: {
+    NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "test-anon-key",
+    NEXT_PUBLIC_SITE_URL: "https://example.test",
+    NEXT_PUBLIC_OBSERVABILITY_ENABLED: false,
+  },
+}));
+
 import { GET } from "@/app/(auth)/callback/route";
 
 const mockRedirect = vi.mocked(redirect);

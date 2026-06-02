@@ -100,8 +100,9 @@ openai_api_key = "env(OPENAI_API_KEY)"
 enabled = true
 # Port to use for the email testing server web interface.
 port = 54324
-# Uncomment to expose additional ports for testing user applications that send emails.
-# smtp_port = 54325
+# Exposed so the send-email-hook Edge Function delivers to Mailpit SMTP in local dev
+# when LOCAL_EMAIL_CAPTURE=true (ADR-0126). Reached via host.docker.internal:54325.
+smtp_port = 54325
 # pop3_port = 54326
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
@@ -200,11 +201,12 @@ password_requirements = "lower_upper_letters_digits"
 # `supabase db push` (or the dashboard Auth -> Rate limits panel).
 #
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-# WARNING: 2/h is the Supabase-bundled SMTP cap; legit users will be locked out on
-# the 3rd email (signup confirm + magic-link retry + password reset = >2). Forks
-# MUST configure custom SMTP (Resend/Postmark) BEFORE going live and raise this
-# to a production limit (e.g., 30-60/h).
-email_sent = 2
+# Set to 30/h: the previous value of 2/h locked legit users out on their 3rd email
+# (signup confirm + magic-link retry + password reset = >2) and made E2E email tests
+# impossible to run more than twice per hour. 30/h is a prod-reasonable baseline.
+# Forks on the Supabase-bundled SMTP (2/h hard cap) MUST configure custom SMTP
+# (Resend/Postmark) for this to take effect. See agent-os/standards rate-limits.
+email_sent = 30
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
 # Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -240,12 +242,16 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = false
 # If enabled, users need to confirm their email address before signing in.
-# Default ships TRUE (prod-safe): a fork running `supabase db push` without
-# editing this file gets verified-signup mode. For local dev, Mailpit at
-# http://127.0.0.1:54324 captures all confirmation emails so the flow works
-# offline. To run un-confirmed local sign-ups, flip to false in your own
-# .gitignored config override (not in this committed file).
-enable_confirmations = true
+# Ships FALSE (zero-friction signup, 2026-05-26 decision): signUp returns an
+# active session immediately and the user lands in the app. A welcome email is
+# still sent and is validatable (Mailpit at http://127.0.0.1:54324 locally,
+# Resend in prod once RESEND_API_KEY + the [auth.email.smtp] section are set).
+# The welcome email fires from the sign-up form's `if (data.session)` branch
+# (components/auth/sign-up-form.tsx); the /callback welcome=1 path only runs
+# under confirmation-ON. Supersedes the prior prod-safe verified-signup default.
+# Forks that REQUIRE verified email before first login: flip back to true (then
+# the signup-confirmation E2E and the /sign-up-success route become active again).
+enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
@@ -270,6 +276,43 @@ otp_expiry = 3600
 # pass = "env(RESEND_API_KEY)"
 # admin_email = "no-reply@mail.example.com"  # FORK: replace with your verified Resend domain (e.g. no-reply@mail.yourdomain.com). Must match a domain you have verified DNS for in Resend, or sends will silently fail.
 # sender_name = "Pareto"
+
+# protect-prebuilt-code: authorized — branded auth email templates, email-activation v5
+# Baked .html outputs are produced by build-auth-templates.sh (gitignored).
+# Source .html.tmpl files are tracked in git under supabase/templates/.
+# Local dev: Mailpit (http://127.0.0.1:54324) captures all emails — no SMTP config needed.
+# Staging/prod SMTP: configured against the linked project via the Resend<->Supabase
+# native integration or Management API at install. NOT configured here (ADR-0109).
+
+# ADR-0126: the send-email-hook Edge Function now renders + sends ALL auth emails
+# (React Email in Deno, dynamic sender + logo, Mailpit-vs-Resend routing). GoTrue
+# ignores these template blocks while the hook is enabled. They are kept (commented)
+# as the fallback path: if [auth.hook.send_email] is disabled, uncomment these and run
+# build-auth-templates.sh to restore the baked-HTML pipeline.
+# [auth.email.template.confirmation]
+# subject = "Confirm your email"
+# content_path = "./supabase/templates/confirmation.html"
+#
+# [auth.email.template.recovery]
+# subject = "Reset your password"
+# content_path = "./supabase/templates/recovery.html"
+#
+# [auth.email.template.email_change]
+# subject = "Confirm your new email"
+# content_path = "./supabase/templates/email_change.html"
+#
+# [auth.email.template.magic_link]
+# subject = "Your sign-in link"
+# content_path = "./supabase/templates/magic_link.html"
+
+# ADR-0126: Send Email Hook. GoTrue POSTs every auth email to this Edge Function,
+# which verifies the Standard Webhooks signature, renders the React Email template,
+# and routes to Mailpit (LOCAL_EMAIL_CAPTURE=true) or Resend. Secret lives in
+# supabase/functions/.env locally; `supabase secrets set` in prod.
+[auth.hook.send_email]
+enabled = true
+uri = "http://host.docker.internal:54321/functions/v1/send-email-hook"
+secrets = "env(SEND_EMAIL_HOOK_SECRET)"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]
@@ -426,6 +469,20 @@ deno_version = 2
 
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
+
+# Resend delivery webhook. verify_jwt = false because webhooks are not
+# JWT-authenticated: Resend POSTs unauthenticated and authenticity is proven by
+# the Svix HMAC signature inside the function, not a bearer token. With JWT
+# verification on, the platform would reject every Resend delivery before the
+# signature check runs. The signing secret lives in `supabase secrets`
+# (RESEND_WEBHOOK_SECRET), never in .env.local.
+[functions.resend-webhook]
+verify_jwt = false
+
+# ADR-0126: GoTrue calls the Send Email Hook server-to-server (no user JWT). The
+# Standard Webhooks signature is the sole auth; the function fails closed on a bad sig.
+[functions.send-email-hook]
+verify_jwt = false
 
 [analytics]
 enabled = true

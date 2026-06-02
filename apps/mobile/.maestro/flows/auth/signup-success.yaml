@@ -1,5 +1,12 @@
 # Sign up with a new email and verify navigation.
 # Uses timestamp to avoid duplicate-email conflicts.
+#
+# Welcome email note:
+# After successful signup the app fires triggerWelcomeEmail() fire-and-forget.
+# Maestro cannot assert DB rows directly; the email_logs row is verified by the
+# web integration test (P6 / packages/utils/trigger-welcome-email.test.ts and
+# apps/web/__tests__/auth/post-signup-email.test.ts). This flow covers the UI
+# success path only: user reaches the (app) home screen.
 appId: com.pareto.mobile
 ---
 - launchApp
@@ -9,7 +16,7 @@ appId: com.pareto.mobile
 - tapOn:
     text: "you@example.com"
     index: 0
-- inputText: "e2e-${Date.now()}@pareto.dev"
+- inputText: "e2e-${Date.now()}@example.com"
 - tapOn: "At least 8 characters"
 - inputText: "Test1234!"
 - tapOn: "Re-enter your password"
@@ -18,3 +25,5 @@ appId: com.pareto.mobile
 - assertVisible:
     text: "Account"
     timeout: 10000
+# UI success path verified: user navigated to (app) home screen.
+# triggerWelcomeEmail() ran fire-and-forget after signup; no UI change expected.

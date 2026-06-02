@@ -316,10 +316,7 @@ it("should not double-charge when cart has duplicates (fix: #123)", () => {
 
 ## SSR Smoke Test
 
-Validates that Next.js pages render correctly server-side and that metadata actually
-reaches the HTML output. This catches SSR drift: cases where `export const metadata`
-exists in the source but the rendered HTML is missing the tags (rare but possible with
-misconfigured layouts or Suspense boundaries wrapping metadata).
+Validates that pages render SSR-correctly and metadata reaches the HTML output. Catches SSR drift: cases where `export const metadata` exists in the source but the rendered HTML is missing the tags (possible with misconfigured layouts or Suspense boundaries wrapping metadata).
 
 Source: synthesis.md CP-04 (build-new reverse engineering, 2026-05-23).
 
@@ -475,9 +472,9 @@ appId: ${MAESTRO_APP_ID:-com.pareto.mobile}
 - launchApp
 - assertVisible: "Welcome back"
 - tapOn: "you@example.com"
-- inputText: ${MAESTRO_TEST_EMAIL:-admin@test.com}
+- inputText: ${MAESTRO_TEST_EMAIL:-admin@example.com}
 - tapOn: "Your password"
-- inputText: ${MAESTRO_TEST_PASSWORD:-testpass123}
+- inputText: ${MAESTRO_TEST_PASSWORD:-Password123!}
 - tapOn: "Sign in"
 - assertVisible:
     text: "Dashboard"

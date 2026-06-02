@@ -18,6 +18,37 @@ For each domain entity, the canonical hook is the sole owner of:
 4. **Realtime subscription** — via `useRealtimeProfile`, `useRealtimeChannel`, or inline `supabase.channel(...)` per the Realtime-by-Default standard
 5. **Cache invalidation** — `queryClient.invalidateQueries` in mutation hooks after writes
 
+## Implementation: factory module + thin hook
+
+The hook's ownership is implemented as a **two-file split** so the same logic feeds both the browser hook and any Server Component prefetch:
+
+- `packages/hooks/src/queries/<entity>.ts` (NO `"use client"`): raw + DTO types, `mapper(raw, client)`, and `xQueryOptions(client, params?)`. The client is passed in as an argument (`ParetoClient`), never imported.
+- `packages/hooks/src/use-<entity>.ts` (`"use client"`): the thin hook = `useRealtimeChannel(...)` + `useQuery(xQueryOptions(createClient(), params))`.
+
+This is the mechanism; the full HOW/WHERE decision tree lives in `global/data-fetching-strategy`.
+
+### The "use client" wall (MANDATORY)
+
+The factory module (`queries/<entity>.ts`) MUST NOT carry `"use client"` and MUST NOT import `next/headers` or a cookie-bound server client. A Server Component imports it for prefetch; a `"use client"` directive there breaks that import. `"use client"` belongs only on the thin hook file.
+
+### No raw DTO casts (MANDATORY)
+
+A Server Component (or any caller) that needs the DTO shape MUST import the `mapper` from the factory module. NEVER cast the raw RPC response straight to the DTO type:
+
+```ts
+// BAD: raw snake_case cast to camelCase DTO — fields are silently undefined
+const users = rawRows as AdminUser[];
+
+// GOOD: import and apply the canonical mapper
+const users = rawRows.map((r) => toAdminUser(r, client));
+```
+
+A raw `as <Entity>` cast in an RSC is the exact snake_case/camelCase drift this standard exists to prevent: it compiles, then renders blank fields at runtime.
+
+### Seeding initial data: HydrationBoundary, not initialData
+
+When a Server Component pre-loads an entity for first paint, seed it via `prefetchQuery(xQueryOptions(serverClient, params))` + `dehydrate` + `HydrationBoundary`. Do NOT thread an `initialData` prop down the tree: that re-scatters the raw payload and risks shape drift. See `global/data-fetching-strategy` (HydrationBoundary over initialData).
+
 ## Current canonical hooks (READ-path)
 
 | Entity | Hook | Location |
@@ -73,17 +104,19 @@ This silences both the edit-time rule and the review check.
 
 ## Adding a new entity
 
-1. Create `packages/hooks/src/use-{entity}.ts` following the pattern in `use-profile.ts`:
-   - `useQuery` wrapping `supabase.rpc("get_{entity}")`
-   - DTO mapper function (raw → typed)
-   - `getPublicStorageUrl(...)` for any storage paths
-   - `useRealtimeChannel` or inline channel for realtime (per `supabase/realtime-by-default` standard)
-2. Export from `packages/hooks/src/index.ts`
-3. Add row to the canonical hooks table above
-4. For mutations, create `packages/hooks/src/use-update-{entity}.ts` (or `apps/web/lib/hooks/` if web-only)
+1. Create `packages/hooks/src/queries/{entity}.ts` (NO `"use client"`) following `queries/legal.ts` or `queries/admin-users.ts`:
+   - raw + DTO types
+   - `to{Entity}(raw, client)` mapper, using `getPublicStorageUrl(...)` for any storage paths
+   - `{entity}QueryOptions(client, params?)` built with `queryOptions({ queryKey, staleTime, queryFn })`; param defaults INSIDE the factory
+2. Create `packages/hooks/src/use-{entity}.ts` (`"use client"`) as a thin hook: `useRealtimeChannel(...)` (per `supabase/realtime-by-default`) + `return useQuery({entity}QueryOptions(createClient(), params))`
+3. Export both from `packages/hooks/src/index.ts` (factory first, then hook)
+4. Add row to the canonical hooks table above
+5. If the entity is shown on a Hybrid page, prefetch with the SAME factory + a shared nuqs param SSoT (see `global/data-fetching-strategy`)
+6. For mutations, create `packages/hooks/src/use-update-{entity}.ts` (or `apps/web/lib/hooks/` if web-only)
 
 ## Cross-references
 
+- Fetch strategy (HOW/WHERE, factory split, prefetch): `agent-os/standards/global/data-fetching-strategy.md`
 - Realtime subscription: `agent-os/standards/supabase/realtime-by-default.md`
 - RPC-first access: `agent-os/standards/global/backend-layer-selection.md`
 - Storage URL cache-bust: `packages/db/src/storage.ts::getPublicStorageUrl`

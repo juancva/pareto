@@ -8,10 +8,6 @@ import { useNotifications, useMarkRead, useMarkAllRead } from "@pareto/hooks";
 import type { Notification, NotificationType } from "@pareto/hooks";
 import { cn, formatRelativeTime } from "@pareto/utils";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const TYPE_ICONS: Record<NotificationType, typeof Info> = {
   info: Info,
   success: CheckCircle2,
@@ -27,10 +23,6 @@ const TYPE_COLORS: Record<NotificationType, string> = {
   error: "text-destructive",
   system: "text-muted-foreground",
 };
-
-// ---------------------------------------------------------------------------
-// Sub-components
-// ---------------------------------------------------------------------------
 
 function NotificationItem({
   notification,
@@ -94,10 +86,6 @@ function LoadingSkeleton() {
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
 
 export function NotificationList() {
   const { data, isLoading, isError, refetch } = useNotifications();

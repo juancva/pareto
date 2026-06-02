@@ -1,9 +1,8 @@
 ---
 description: Cross-Platform Parity (Edit-Time Enforcement)
-globs: "{apps/web/**,apps/mobile/**,packages/**,global/cross-platform-development,global/entity-hook-ssot}"
+globs: "{apps/web/**,apps/mobile/**,packages/**}"
 alwaysApply: false
 ---
-
 
 # Cross-Platform Parity (Edit-Time Enforcement)
 

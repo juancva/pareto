@@ -4,7 +4,6 @@ import { useCallback, useRef } from "react";
 import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useHorizontalOverflow } from "@/hooks/use-horizontal-overflow";
-import type { LegalPage } from "@pareto/hooks";
 import { GeneralTabContent } from "@/components/admin/settings-tabs/general-tab";
 import { NotificationsTabContent } from "@/components/admin/settings-tabs/notifications-tab";
 import { LegalTabContent } from "@/components/admin/settings-tabs/legal-tab";
@@ -12,11 +11,10 @@ import { LegalTabContent } from "@/components/admin/settings-tabs/legal-tab";
 const ADMIN_SETTINGS_TABS = ["general", "notifications", "legal"] as const;
 
 interface AdminSettingsTabsProps {
-  initialLegalPages: LegalPage[];
   initialAppName: string;
 }
 
-export function AdminSettingsTabs({ initialLegalPages, initialAppName }: AdminSettingsTabsProps) {
+export function AdminSettingsTabs({ initialAppName }: AdminSettingsTabsProps) {
   const [tab, setTab] = useQueryState(
     "tab",
     parseAsStringLiteral(ADMIN_SETTINGS_TABS)
@@ -70,7 +68,7 @@ export function AdminSettingsTabs({ initialLegalPages, initialAppName }: AdminSe
         <NotificationsTabContent />
       </TabsContent>
 
-      <LegalTabContent initialLegalPages={initialLegalPages} />
+      <LegalTabContent />
     </Tabs>
   );
 }

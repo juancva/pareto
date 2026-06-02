@@ -1,8 +1,8 @@
 ---
 description: Monorepo Import Guard
-alwaysApply: true
+globs: "{packages/**/*.ts,packages/**/*.tsx}"
+alwaysApply: false
 ---
-
 
 # Monorepo Import Guard
 

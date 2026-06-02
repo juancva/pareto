@@ -1,5 +1,112 @@
 # Template Polish Progress
 
+## Iteration 6
+
+last_run: 2026-05-31
+worktree: trees/polish-fork-readiness-iter-6
+branch: feat/polish-fork-readiness-iter-6
+operator: /polish-template --docs (fork-readiness focus before real-user testing)
+duration_minutes: ~25
+status: closed — 3 Tier 1 commits, no Tier 2/3 pending
+
+### Signal
+
+User will test template forks with real users this afternoon. `feat/polish-nav-redirections`
+merged to dev today (area-relative navigation, breadcrumbs, role-based redirects).
+Explicit request: "todo debe estar perfecto".
+
+### Scope
+
+Docs-only mode (--docs implied). No code changes. Targets fork-facing documentation
+that new users encounter first: README, CLAUDE.md, CHANGELOG, QA session logs.
+
+### Tier 1 (auto-applied, 3 commits)
+
+- [x] `docs(readme)`: fix standards/ADR count drift (206 standards, 93 ADRs)
+  - README had 3 inconsistent counts: hero (205/92), Why AI-native (205/105), comparison table (92/205).
+  - CLAUDE.md had stale "187 conventions" (predates recent standards additions).
+  - Source-verified: `find agent-os/standards -name "*.md" ! -name index.yml | wc -l = 206`; `ls docs/decisions/*.md | wc -l = 93`.
+  - Commit `77e44365`.
+- [x] `docs(qa)`: archive 12 dev-session logs to docs/archive/dev-sessions/
+  - 9 dated QA session reports (2026-05-17 to 2026-05-31): smoke tests, worktree inventory, pre-test-gate logs.
+  - `phase-1-definer-audit-2026-05-23.md`, `pattern-audit/` dir (closed phase), `skills-upgrade-2026-05/` dir.
+  - `docs/index.yml`: removed 2 entries pointing to now-archived paths.
+  - Commit `7df76ac5`.
+- [x] `docs(changelog)`: slim [Unreleased] to fork-facing summary, archive dev history
+  - 486 → 75 lines. Archived the detailed content to `docs/archive/dev-history/changelog-dev-history.md`.
+  - New [Unreleased]: structured by Security / Fixed / Added / Changed / Removed.
+  - Added area-relative navigation entry (feat/polish-nav-redirections, merged today).
+  - Commit `39ed0450`.
+
+### Tier 2/3
+
+None identified this iter.
+
+### Files NOT checked this iter (explicit scope limit)
+
+- Code files (--docs mode, code unchanged)
+- ADR content audit (94 ADRs, would need dedicated pass)
+- template-capabilities.md detailed drift check (numeric counts, path resolution — deferred)
+
+---
+
+## Iteration 5
+
+last_run: 2026-05-31
+worktree: trees/polish-admin-metadata (reused, rebased onto dev)
+branch: feat/polish-admin-metadata
+operator: /polish-template (UI/frontend scope: avatar, sidebar, pages, admin portal, nav-user group)
+duration_minutes: ~30
+status: open — Tier 1 applied, Tier 2/3 pending user decision
+
+### Scope (user-specified)
+
+UI/frontend components: `UserAvatar`, `NavUser` (sidebar footer dropdown), `NavUserMenu` (site header dropdown), `NavUserMobile` (mobile accordion), `AppSidebar`, admin portal pages (users table, audit logs, settings), `PageShell`.
+
+### Signal
+
+User explicit request (UI polish iter). Last iter was iter-4 (auth/security, 2026-05-31). No prior UI/frontend-scoped iter.
+
+### Tier 1 (auto-applied, 3 commits)
+
+- [x] `fix(metadata)`: complete admin settings and users page metadata
+  - `admin/settings/page.tsx`: only had `title`. Added `description` + `openGraph` (audit-logs/page.tsx = exemplar).
+  - `admin/users/page.tsx`: had title + description. Added missing `openGraph`.
+- [x] `fix(admin)`: align active-now tooltip with isActiveNow 2-minute window
+  - `app/(app)/admin/users/columns.tsx:48`: tooltip said "Active in the last 5 minutes" but `isActiveNow` checks `< 2 * 60_000` (2 min). Text/logic drift; wrong CaC signal for fork devs.
+- [x] `fix(nav)`: add null guard on usePathname in NavUser sidebar footer
+  - `components/nav-user.tsx:45`: `usePathname()` → `usePathname() ?? ""`. `isUnderAdmin/isUnderPortal` expect `string`; null throws during transition states. `nav-user-menu.tsx` already had this guard.
+
+### Tier 2 (RESOLVED 2026-05-31)
+
+- T2.1: RESOLVED via removal (not re-comment). The `useEffect` cleanup in `admin-users-table.tsx` set `dialog/editTarget/resetPwdTarget` to null on unmount. The original comment cited a React 17 portal `removeChild` crash; the project runs React 19.2.0, where the "setState-after-unmount" warning no longer exists and setState in unmount cleanup is a no-op (state is destroyed with the component). `decide-for-me` + code review confirmed the effect was dead code, not just mis-commented. **Both the effect AND the `useEffect` import were removed.** Sibling drift caught (T2.1b below). Commit `5bb76f3d`.
+
+- T2.1b (sibling drift, caught by code review SF-3): `admin-audit-log-table.tsx` had the same dead cleanup effect (resetting `sheetOpen` on unmount, commented "Sheet cleanup to prevent removeChild crash"). Removed in the same commit `5bb76f3d`. The `useEffect` import stays there because two real effects remain (cursor reset on filter change, totalCount cache).
+
+- T2.2: RESOLVED. Added a 2-line comment in `nav-user.tsx` explaining the intentional `showPortalLink` asymmetry with `nav-user-menu.tsx` (sidebar: admins see Portal to switch views; header: standard users see Portal, admins use Admin Portal). Zero behavior change, pure CaC signal. Commit `34a6d813`.
+
+### Review loop (2026-05-31)
+
+Two-pass review loop closed PASS:
+- Pass 1 (`code-reviewer`): found SF-1 (branch stale: `getClientIp` hardening from dev appeared reverted in the diff), SF-2 (T2.1 re-comment was still factually false for React 19), SF-3 (sibling drift in audit-log-table). All three corrected.
+- Pass 2 (`frontend-reviewer` + `code-reviewer` re-validation): PASS / PASS. Confirmed the `getClientIp` hardening (per-source validation + IPv6 zone-id rejection) survived the `dev` merge, both dead effects removed cleanly with no orphan imports or broken Sheet/dialog behavior, no tests broken, no merge conflicts.
+
+Merged to dev: commit `9f0a730c`.
+
+### Tier 3 (architectural — handoff)
+
+- T3.1: `admin-users-table.tsx` is 290+ lines mixing: (a) search/filter URL state, (b) dialog state machine (deactivate/reactivate + edit + reset-password), (c) column injection for the actions cell, (d) pagination + sorting bridge. Deletion test: if you removed this file, callers would need to re-implement all 4 concerns. Candidate for splitting into `AdminUsersToolbar` + `AdminUsersDialogManager` + a slimmer `AdminUsersTable`. Requires `/grill-me --with-docs` before refactoring (interface design, not cleanup). Handoff to `/improve-codebase-architecture` after grill.
+
+### Files NOT checked this iter (explicit exclusions)
+
+- `components/ui/avatar.tsx` (shadcn primitive — read-only)
+- `components/ui/sidebar.tsx` (shadcn primitive — read-only)
+- `components/admin/admin-audit-log-table.tsx` (cursor-feed exemplar; reviewed, no issues found)
+- `components/admin/admin-settings-tabs.tsx` (clean; no issues)
+- Mobile equivalents (out of scope for web-scoped iter)
+
+---
+
 ## Iteration 1
 
 last_run: 2026-05-14
@@ -756,7 +863,6 @@ agent-os/specs/ → docs/archive/project-specs/
   - Phase 5: 0 broken paths in docs/index.yml; docs/decisions/README.md got category index for 88 ADRs.
   - Final state: docs/archive/ has 4 dirs (2026-05, dev-history, features-backlog, project-specs).
 
-
 ---
 
 ## Iteration 10 (rigorous catch-up after iter-8 incomplete)
@@ -856,7 +962,6 @@ Cherry-pick committed in Phase 0 (security-findings archive, `5932684`).
 2. **Type seams hide in shallow wrappers.** The `client(): ParetoClient` wrapper was flagged as a shallow module by code-reviewer, but removing it broke type inference under un-built worktrees. Lesson: "shallow" is only safe to drop when the type chain has a typed terminus elsewhere; otherwise the wrapper is doing double duty as a typed seam.
 3. **Squashed baseline is a clean canvas; defense-in-depth wins should go on TOP, not into the squash.** REVOKE FROM anon, composite indexes, the realtime publication membership — all of these are fork-safe additions that can land in iter-11 as a single "storage hardening" migration without contaminating the baseline.
 4. **The handoff format works.** Iter-8 left 13 documented failures; iter-10 avoided all 13. Per-handoff failure list is a high-leverage anti-pattern.
-
 
 ## Iteration 11
 
@@ -1022,4 +1127,186 @@ Plus Wave F (separate user commit 13402f01): NQU engineering principles harveste
 ### Severity floor
 
 NOT reached. All 5 waves produced real P0-level and should-fix findings. Iter-13 is warranted only if new signal arrives (another `/full-review-loop`, new feature wave, or fork user report). Not scheduled proactively.
+
+---
+
+## Iteration 2 (2026-05-30)
+
+last_run: 2026-05-30
+iter_number: 2
+worktree: trees/polish-template-iter-1
+branch: feat/polish-template-iter-1
+operator: /polish-template
+signal: 10+ non-polish merges since iter-1 (foundations-axis, clarity-census, canonical-module-patterns, etc.)
+
+### Baseline score (Phase A)
+template_readiness: 9/11 PASS, 2 WARN (up from 6/11; gains from session docs/standards work)
+
+### Tier 1 queue (auto-apply)
+- [ ] T1-01: Uncomment RESEND_API_KEY + RESEND_FROM_EMAIL in apps/web/.env.example
+- [ ] T1-02: Replace hardcoded github.com/juancva/pareto.git in README.md
+- [ ] T1-03: Delete orphan logout-button.tsx (0 importers)
+- [ ] T1-04: Remove commented RPC call in apps/web/app/api/ai/chat/route.ts:195
+- [ ] T1-05: Remove slop comments in auth-modal.tsx:20-22
+- [ ] T1-06: Delete tailwind-wordmark-dark.svg (0 refs)
+- [ ] T1-07: Delete supabase-wordmark-dark.svg (0 refs)
+- [ ] T1-08: Fix stale refs in .claude/rules/ (agent-browser-freshness, fieldset-legend-flex-gap, log-sanitization-strategy cross-refs)
+- [ ] T1-09: Fix stale footgun-pedagogy ref in CLAUDE.md
+- [ ] T1-10: Delete 14 ADRs (10 planning memos + 4 agent-OS internal)
+- [ ] T1-11: Add missing ADRs to docs/index.yml (15+)
+- [ ] T1-12: Add fork-checklist-brand.md + prd-testsprite.md to docs/index.yml
+
+### Tier 2 queue (surface to user after Tier 1)
+- reports/ dir (3 iter-8 review reports)
+- chart.tsx / recharts (keep as template battery or remove)
+- _examples/server-action-form.tsx commented block
+- .mcp.json ref in CLAUDE.md
+- pareto-icon.svg ambiguity
+- 4 ADRs with inconsistent Status format
+
+### Tier 3
+- PKO refs in archive docs (deliberate trade-off, no action)
+
+### Iter 2 CLOSE (2026-05-30)
+status: closed
+tier1_applied: 9 commits (8 in worktree + 1 reports archive on dev)
+  - archive root dev artifacts (codification-queue, implementation-notes)
+  - .env.example RESEND uncommented
+  - README fork-agnostic clone URL
+  - removed orphan logout-button.tsx
+  - removed dead commented RPC in chat route
+  - fixed stale memory refs (log-sanitization, CLAUDE.md footgun)
+  - deleted 14 planning/agent-OS ADRs (96 -> 82)
+  - cursor mirror sync
+  - archived reports/ iter-8 reviews to docs/archive/project-specs/reports/
+template_readiness: 9/11 PASS, 2 WARN (was 6/11, +3)
+tier2_decided:
+  - reports/ -> ARCHIVED
+  - chart.tsx/recharts -> KEEP (battery included)
+  - _examples/server-action-form -> KEEP (intentional scaffold)
+  - .mcp.json CLAUDE.md ref -> KEEP (likely gitignored by design)
+  - 4 ADRs inconsistent Status -> SKIP (cosmetic, valid ADRs)
+reflection: converged. Remaining WARNs (2) are env.example optional-keys nuance
+  and archive PKO refs (deliberate trade-off). Next iter only on new signal.
+
+## Iteration 3 (email-scoped)
+
+last_run: 2026-05-31
+branch: chore/polish-email-iter-2
+worktree: none (--no-worktree, 2 files, trivially reversible, approved in plan)
+operator: /polish-template "email logic: code/frontend/backend/db" (scoped)
+signal: uncommitted SMTP block in supabase/config.toml (enabled=true, external domain
+  no-reply@mail.findmyhome.dev) with self-comment "REVERT before committing"
+duration_minutes: ~15
+
+### Audit scope
+Full email surface mapped via 3 parallel Explore agents:
+- backend: lib/email (Resend wrapper, templates, get-brand), post-signup Route Handler,
+  send-email + resend-webhook Edge Functions, _shared email primitives. ~1785 LOC, CLEAN.
+- db: 3 migrations (email_logs, welcome idempotency, email_events), 6 RPCs (log_email,
+  has_welcome_email, record_email_event, get_email_delivery_status, log_integration_event,
+  log_event), append-only triggers, RLS. CLEAN.
+- frontend: account email-change dialog, notification bell/list (web+mobile), admin
+  notification flags tab, hooks, config.toml auth.email section. CLEAN.
+
+Finding: email codebase is high quality. No slop, no dead code, no security debt.
+
+### Tier 1 (applied)
+- T1-A: revert supabase/config.toml SMTP block to committed (commented) default.
+  No commit produced (working-tree revert; file now == HEAD). The local-test SMTP
+  was never committed, so `git checkout --` restored the template default.
+- T1-B: fix 2 stale claims in docs/features/email/README.md (commit 84920603):
+  - Track C "optional" -> "configurable: off by default for forks"
+  - "Tests pending P6" -> cite 3 shipped unit test files (verified to exist)
+
+### Tier 2/3
+none. (email_logs<->email_events lacks FK by design: webhook may receive events for
+emails sent outside the app. Documented, not actionable.)
+
+### Standards injected
+review-foundations-axis, software-fundamentals, dev-principles, security-first,
+change-burden-of-proof (always-on) + rate-limits (ADR-0109), transactional-email
+(disparados). Gaps: none. Note: dev-vs-prod-config-split.md is referenced by 2
+artifacts but the file does NOT exist (separate nice-to-have, out of scope).
+
+status: closed
+commits: 1 (T1-A produced no commit)
+reflection: converged. Email surface is clean; the only real finding was the
+uncommitted local-test SMTP leak (now reverted) + 2 doc claims. No further email
+iters without new signal.
+
+---
+
+## Iteration 4 (2026-05-31, auth scope)
+
+last_run: 2026-05-31
+iter_number: 4
+worktree: trees/polish-template-iter-3-auth
+branch: feat/polish-template-iter-3-auth
+operator: /polish-template (auth-scoped)
+signal: 17+ non-polish merges since iter-2 (post-squash security hardening, foundations-axis, clarity-census, anon-grant audit)
+
+### Audit scope
+Auth domain only: (auth) pages, lib/auth/, proxy.ts, supabase functions/send-email, supabase migrations (auth-related)
+
+### Audit summary
+- Tier 1: 7 findings (5 applied, 1 downgraded to T2, 1 skipped — logout.ts JSDoc is good CaC)
+- Tier 2: 6 findings (5 original + 1 downgraded from T1.1)
+- Tier 3: 3 findings (architectural)
+- Security: 1 should-fix (S2: IP validation before inet cast at consent boundary)
+
+### Tier 1 (auto-applied, 5 commits)
+- [x] T1.4: fix(auth): add missing oauth-failed error message in error/page.tsx
+- [x] T1.2: refactor(auth): hoist VALID_OTP_TYPES to module scope in confirm/route.ts
+- [x] T1.3: docs(auth): fix social-auth README step 4 — /callback already public
+- [x] T1.5: style(auth): trim JSDoc in loading.tsx to single-line comment
+- [x] T1.7: docs(edge-fn): document send-email TEMPLATES as intentional stub
+- SKIP T1.6: logout.ts JSDoc is valuable CaC (explains security tradeoff for fork devs)
+- SKIP→T2 T1.1: LoginToggleSkeleton visual structure doesn't match AuthFormSkeleton
+
+### Tier 2 (pending user decision)
+- T2.0 (ex-T1.1): LoginToggleSkeleton in login/page.tsx duplicates AuthFormSkeleton,
+  but AuthFormSkeleton renders Card by default and noCard variant has different field count.
+  Fix: replace with <AuthFormSkeleton noCard /> + remove local function + remove Skeleton import.
+  Trade-off: skeleton appearance changes slightly (no label skeletons, 3 inputs vs 2+button).
+- T2.1: callback/route.ts:67-104 has recordSignupConsent duplicating recordConsent in server-actions.ts.
+  Constraint is real (session-cookie not readable in same request). Could extract IP logic only.
+- T2.2: guards.ts forensic logging (cookies+getClaims on error path). If the investigation
+  (admin mutation silent logout) is resolved by migration 20260525221021, remove this block.
+  QUESTION: Is this investigation closed?
+- T2.3: error/page.tsx uses its own layout (centered card) while all other auth pages use AuthSplitLayout.
+  Intentional design choice or oversight? A comment would help future forks.
+- T2.4: redirect-by-role.ts race pattern — clearTimeout pattern is correct but fragile.
+  Could use AbortController for cleaner cancellation.
+- T2.5: action-guards.ts double cast `as unknown as UserProfile` hides type mismatch.
+  Fix: use mapper function instead.
+
+### Tier 3 (architectural — requires grill)
+- T3.1: IP extraction (x-forwarded-for logic) duplicated in 4 files without shared getClientIp().
+  One divergence already exists (ai/chat/route.ts has different header priority).
+  Candidate for lib/auth/utils.ts when next auth work is planned.
+- T3.2: Parallel guard naming (guards.ts vs action-guards.ts) encodes return type
+  only via "Action" suffix. Junior/AI reading can't distinguish redirect vs error-return from name.
+  Could rename requireAuth → requireAuthAction, requireActiveUser → requireAuth (rename plan needed).
+- T3.3: send-email Edge Function has no README. Forks need a 3-line doc explaining its lifecycle
+  and status as an infrastructure stub. (Partially addressed by T1.7 inline comment.)
+
+### Security (should-fix, not auto-applied)
+- S2: IP address passed to Postgres inet column (record_consent RPC) without inet validation.
+  x-forwarded-for can be spoofed with non-IP value; Postgres inet cast fails; consent recording
+  is silently skipped (login still works). Fix: validate IP format before passing to RPC.
+  Affected files: apps/web/app/(auth)/callback/route.ts:72-74 and lib/auth/server-actions.ts:80-83.
+  Also touches T3.1 centralization decision.
+
+### User decisions + execution (2026-05-31)
+- S2 (security): CONFIRMED. Created `lib/security/client-ip.ts` (getClientIp, node:net
+  validated), wired into callback + server-actions consent paths. Consolidated logout +
+  ai/chat onto it (T3.1 partial: 4 copies -> 1). Unit test (8 cases, verified via node).
+- T2.2: user confirmed investigation CLOSED -> removed forensic logging from guards.ts.
+- T2.3: added comment explaining intentional error-page layout divergence.
+- T2.0, T2.4, T2.5: DESCARTADO (no signal, burden of proof).
+- T3.2 (guard naming): handoff to /grill-me + /improve-codebase-architecture (not this iter).
+- T3.3 (send-email README): covered by T1.7 inline comment; separate README is over-doc.
+
+status: closed (merged dev in to reconcile parallel email iter-3; renumbered auth to iter-4)
 

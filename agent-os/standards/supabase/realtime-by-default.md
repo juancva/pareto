@@ -3,6 +3,8 @@
 MANDATORY policy: every UI component that displays mutable data MUST use Supabase Realtime.
 Skipping requires a valid reason from the approved list AND explicit human authorization.
 
+**Stack scope:** this policy is Supabase-app-scoped. For a non-Supabase fork, it is N/A; substitute the stack's realtime equivalent or skip (matches `review-foundations-axis` Section 4).
+
 This standard defines the POLICY (what and why). For cleanup patterns, channel naming, and
 broadcast triggers, see `supabase/realtime-cleanup.md`. For implementation skill: `/supabase-realtime`.
 

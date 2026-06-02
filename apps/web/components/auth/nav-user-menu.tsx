@@ -1,29 +1,20 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import type { AppRole } from "@pareto/types";
 import { cn } from "@pareto/utils";
-import { ACCOUNT_ROUTE, ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
-import {
-  LayoutDashboardIcon,
-  LogOutIcon,
-  ShieldIcon,
-  UserIcon,
-  ChevronDownIcon,
-} from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/user-avatar";
 import { NavUserBase, NavUserProfile, getDisplayName } from "@/components/auth/nav-user-profile";
+import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
+import { NavUserDropdownItems } from "@/components/auth/nav-user-dropdown-items";
 
 export interface NavUserMenuProps {
   user: NavUserBase;
@@ -33,17 +24,7 @@ export interface NavUserMenuProps {
 }
 
 export function NavUserMenu({ user, role, className, compact = false }: NavUserMenuProps) {
-  // null guard: usePathname() can be null during certain transition states
-  const pathname = usePathname() ?? "";
-
-  // Use segment-boundary check to avoid false positives on future routes
-  // e.g. "/administrator" or "/portal-settings" should not match
-  const isOnAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-  const isOnPortal = pathname === "/portal" || pathname.startsWith("/portal/");
-  const showAdminLink = role === "admin" && !isOnAdmin;
-  // Standard users can navigate to the portal; admins use Admin Portal instead
-  const showPortalLink = role !== "admin" && !isOnPortal;
-
+  const sections = useNavMenuItems(role);
   const displayName = getDisplayName(user);
 
   return (
@@ -85,43 +66,7 @@ export function NavUserMenu({ user, role, className, compact = false }: NavUserM
             <NavUserProfile user={user} className="px-1 py-1.5" />
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {showAdminLink || showPortalLink ? (
-            <DropdownMenuGroup>
-              {showAdminLink ? (
-                <DropdownMenuItem asChild>
-                  <Link href={ADMIN_ROUTES.users}>
-                    <ShieldIcon aria-hidden="true" />
-                    Admin Portal
-                  </Link>
-                </DropdownMenuItem>
-              ) : null}
-              {showPortalLink ? (
-                <DropdownMenuItem asChild>
-                  <Link href={PORTAL_ROUTES.dashboard}>
-                    <LayoutDashboardIcon aria-hidden="true" />
-                    Portal
-                  </Link>
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuGroup>
-          ) : null}
-          {showAdminLink || showPortalLink ? <DropdownMenuSeparator /> : null}
-          <DropdownMenuItem asChild>
-            <Link href={ACCOUNT_ROUTE}>
-              <UserIcon aria-hidden="true" />
-              Account
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            asChild
-            className="text-popover-foreground focus:text-accent-foreground [&_svg]:text-current"
-          >
-            <Link href={AUTH_ROUTES.logout}>
-              <LogOutIcon aria-hidden="true" />
-              Log out
-            </Link>
-          </DropdownMenuItem>
+          <NavUserDropdownItems sections={sections} />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

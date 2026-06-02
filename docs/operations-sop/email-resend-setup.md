@@ -174,6 +174,78 @@ After this, auth emails will route through Resend instead of Supabase's default 
 
 ---
 
+## Local email routing (Send Email Hook active)
+
+As of ADR-0126, all email (GoTrue auth emails AND the welcome email) is controlled by the `LOCAL_EMAIL_CAPTURE` env var.
+
+### How the Send Email Hook routes email
+
+The `send-email-hook` Deno Edge Function intercepts every GoTrue auth email (signup confirmation, magic link, password reset, email change, reauthentication) before delivery. Both it and the app-side welcome email (Route Handler) respect the same `LOCAL_EMAIL_CAPTURE` switch:
+
+| `LOCAL_EMAIL_CAPTURE` | GoTrue auth emails | Welcome email |
+|---|---|---|
+| `true` | Mailpit at `http://127.0.0.1:54324` (captured, viewable in browser) | Mailpit (or dev-console fallback if `RESEND_API_KEY` unset) |
+| unset / `false` | Resend (real delivery) | Resend (real delivery) |
+
+**Human developer (real inbox):** set `LOCAL_EMAIL_CAPTURE=false` (or leave unset) in `.env.local` and `supabase/functions/.env` with a valid `RESEND_API_KEY`.
+
+**AI agent / automated test:** set `LOCAL_EMAIL_CAPTURE=true`; all email is captured at `http://127.0.0.1:54324` via the Mailpit API (`GET /api/v1/messages`). Zero real email quota consumed.
+
+### Setting the hook secret
+
+`supabase/functions/.env` must include `SEND_EMAIL_HOOK_SECRET=v1,whsec_<base64>`. This is the shared HMAC secret between GoTrue and the hook function. Generate with:
+
+```bash
+echo "v1,whsec_$(openssl rand -base64 32)"
+```
+
+`supabase/config.toml` references it as `secrets = "env(SEND_EMAIL_HOOK_SECRET)"` under `[auth.hook.send_email]`.
+
+### Env sourcing (important)
+
+The Supabase bundled edge runtime reads function env from the **shell at `supabase start` time**. `scripts/dev-start.sh` sources `supabase/functions/.env` before calling `supabase start`. If you change `supabase/functions/.env` manually, run `supabase stop && supabase start` (not just `docker restart`) to pick up the new values.
+
+See `docs/operations-sop/auth-rate-limits.md` for the full `LOCAL_EMAIL_CAPTURE` switch behavior and cross-references.
+See `docs/decisions/0126-send-email-hook-migration.md` for the full architecture and production rollout steps.
+
+---
+
+## Limits, restrictions & troubleshooting
+
+The exhaustive, source-cited reference lives in [`../integrations/email-resend.md`](../integrations/email-resend.md). Shortlist most relevant to setup/operations:
+
+- **Free plan:** 100 emails/day, 3,000/month, 1 verified domain, 30-day log retention ([resend.com/pricing](https://resend.com/pricing)).
+- **API rate limit:** 5 req/s per team. Over the limit returns HTTP 429 with `rate_limit_exceeded` + `retry-after` headers ([api-reference/rate-limit](https://resend.com/docs/api-reference/rate-limit.md)).
+- **Domain not verified yet?** You can only send to the Resend account-owner's email until DNS is verified. Sends to other addresses return 200 and go nowhere visible ([llms-full](https://resend.com/docs/llms-full.txt)). Resend does NOT call this "sandbox" or "test mode"; do not search for those terms.
+- **Default sender for the first smoke:** `onboarding@resend.dev` works without any domain setup, but only to the account-owner address.
+- **Test addresses (for automated bounce/complaint scenarios):** `delivered@resend.dev`, `bounced@resend.dev`, `complained@resend.dev`, `suppressed@resend.dev` ([send-test-emails](https://resend.com/docs/dashboard/emails/send-test-emails.md)).
+- **Supabase rate limit (independent of Resend):** `max_frequency` in `supabase/config.toml` (default 60s between auth emails to the SAME address). The second request inside the window returns HTTP 200 but sends no email.
+- **First email to a new inbox usually lands in spam** (the sending domain is new to the recipient's mail server). Mark "Not spam" once.
+- **Dashboard for delivery status:** [resend.com/emails](https://resend.com/emails). Free-plan log retention is 30 days.
+
+---
+
+## Welcome email: production delivery gap (deferred follow-up)
+
+The welcome-email flow is COMPLETE and robust as of 2026-05-26. It is NOT new code work; the only remaining step is production env configuration.
+
+**What is already done (do NOT rebuild):**
+
+- `POST /api/auth/post-signup-email` (the welcome trigger) does: auth via `getUser`, idempotency (`has_welcome_email` pre-check + a unique index + the `log_email` 23505 guard), rate limiting, CORS, and honors the dynamic admin toggle `get_notification_flag('email_welcome_enabled')` (fail-open).
+- `lib/email/index.ts` routes through Resend when `RESEND_API_KEY` is set, otherwise the dev-fallback logs to the console.
+- Fired client-side from `sign-up-form.tsx` (the `if (data.session)` branch) under the zero-friction default.
+- E2E coverage asserts the welcome row via the `has_welcome_email` RPC (`signup-direct-entry.spec.ts`). Note: locally the welcome does NOT reach Mailpit because the dev-fallback (console) is used while `RESEND_API_KEY` is unset.
+
+**The ONLY gap (production):**
+
+1. Set `RESEND_API_KEY` + `RESEND_FROM_EMAIL` in the production environment (Vercel project env vars).
+2. Enable the `[auth.email.smtp]` section / Supabase Dashboard Custom SMTP per the section above (so GoTrue auth emails also use Resend in prod).
+3. Smoke-test real delivery: sign up a throwaway address and confirm the welcome email arrives via Resend.
+
+This is config + a delivery smoke test, not code. Deferred to the project owner (needs the production Resend secrets).
+
+---
+
 ## References
 
 - Resend docs: https://resend.com/docs

@@ -142,6 +142,36 @@ export type Database = {
         }
         Relationships: []
       }
+      email_events: {
+        Row: {
+          created_at: string
+          email_id: string
+          event_type: string
+          id: number
+          occurred_at: string
+          payload: Json
+          svix_id: string
+        }
+        Insert: {
+          created_at?: string
+          email_id: string
+          event_type: string
+          id?: never
+          occurred_at: string
+          payload?: Json
+          svix_id: string
+        }
+        Update: {
+          created_at?: string
+          email_id?: string
+          event_type?: string
+          id?: never
+          occurred_at?: string
+          payload?: Json
+          svix_id?: string
+        }
+        Relationships: []
+      }
       email_logs: {
         Row: {
           created_at: string
@@ -155,6 +185,7 @@ export type Database = {
           subject: string
           template: string
           to_email: string
+          user_id: string | null
         }
         Insert: {
           created_at?: string
@@ -168,6 +199,7 @@ export type Database = {
           subject: string
           template: string
           to_email: string
+          user_id?: string | null
         }
         Update: {
           created_at?: string
@@ -181,6 +213,7 @@ export type Database = {
           subject?: string
           template?: string
           to_email?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -638,6 +671,12 @@ export type Database = {
         Args: { p_document_type: string; p_document_version: string }
         Returns: boolean
       }
+      cleanup_orphan_user_files: {
+        Args: never
+        Returns: {
+          deleted_count: number
+        }[]
+      }
       confirm_user_file: {
         Args: { p_entity_id: string; p_entity_type: string; p_file_id: string }
         Returns: Json
@@ -703,6 +742,10 @@ export type Database = {
           value_type: string
         }[]
       }
+      get_email_delivery_status: {
+        Args: { p_email_id: string }
+        Returns: string
+      }
       get_legal_page: { Args: { p_slug: string }; Returns: Json }
       get_my_notifications: {
         Args: { p_page?: number; p_page_size?: number }
@@ -743,6 +786,7 @@ export type Database = {
         }[]
       }
       get_unread_notification_count: { Args: never; Returns: number }
+      has_welcome_email: { Args: { p_user_id: string }; Returns: boolean }
       hypopg: { Args: never; Returns: Record<string, unknown>[] }
       hypopg_create_index: {
         Args: { sql_order: string }
@@ -808,6 +852,7 @@ export type Database = {
           p_subject: string
           p_template: string
           p_to_email: string
+          p_user_id?: string
         }
         Returns: undefined
       }
@@ -836,6 +881,11 @@ export type Database = {
         Args: { p_notification_id: number }
         Returns: Json
       }
+      purge_analytics_events: { Args: never; Returns: number }
+      purge_email_events: { Args: never; Returns: number }
+      purge_email_logs: { Args: never; Returns: number }
+      purge_integration_logs: { Args: never; Returns: number }
+      purge_system_logs: { Args: never; Returns: number }
       reactivate_user: { Args: { p_user_id: string }; Returns: Json }
       record_consent: {
         Args: {
@@ -845,6 +895,16 @@ export type Database = {
           p_user_agent?: string
         }
         Returns: undefined
+      }
+      record_email_event: {
+        Args: {
+          p_email_id: string
+          p_event_type: string
+          p_occurred_at: string
+          p_payload?: Json
+          p_svix_id: string
+        }
+        Returns: boolean
       }
       register_push_token: {
         Args: { p_device_id?: string; p_platform: string; p_token: string }

@@ -1,13 +1,10 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Project Purpose
 
-**Quality bar: Staff-grade Pareto.** Staff Engineer floor + Pareto effort (80% of cases with 20% of effort, but that 20% excellent). Never enterprise, never junior.
+**Quality bar: Staff-grade Pareto.** Staff Engineer floor + Pareto effort (80% of cases with 20% of effort, but that 20% excellent). Never enterprise, never junior. **Clarity Triad:** code clear enough that a junior dev or no-coder reads the interface without the implementation, and the AI codes correctly by analogy; 7 binary clarity proxies in `agent-os/standards/global/software-fundamentals.md` F3. Audit the whole codebase with `/clarity-census` (ADR-0114). **Foundations axis (review + build + plan):** every reviewer, builder, and plan task applies `review-foundations-axis` (code-shape core + realtime), judging code as Code-as-Context for the FUTURE (understand/maintain/build-on-top), NOT conformity to current code (pre-existing bad patterns are CaC-debt, never the target).
 
 Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current state: Auth + Account + Storage + Email + Notifications + Admin + Legal CMS + Marketing + AI chat. Roadmap: `docs/product/roadmap-ideas.md`.
-
 **Target apps:** SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM/ERP, e-commerce, fintech.
 
 ## Backend Layer Selection
@@ -42,11 +39,8 @@ pnpm test:ci        # P0 + key P1 (auth, rpcs, logging) - CI
 pnpm test:all       # Full suite including integration/E2E
 ```
 
-**Post-fork:** `/setup-providers` (orchestrates Supabase remote + Vercel + Resend). See `docs/integrations/setup-providers.md`.
-
-**First time developing locally?** Run `pnpm dev:start`. See `scripts/dev-start.sh`.
-
-Package manager is **pnpm** (lockfile enforced).
+**Start a fork:** `/start-here` (run from this template: backend choice + orchestrates create-project.sh -> dev:start -> verify -> setup-providers). **Post-fork:** `/setup-providers` (orchestrates Supabase remote + Vercel + Resend). See `docs/integrations/setup-providers.md`.
+Package manager is **pnpm** (lockfile enforced). First local run: `pnpm dev:start` (see `scripts/dev-start.sh`).
 
 ### Monorepo + Mobile Commands
 
@@ -61,7 +55,6 @@ eas update --channel preview --message "msg"
 ```
 
 Mobile env vars use `EXPO_PUBLIC_*` (not `NEXT_PUBLIC_*`). After changing `apps/web/.env.local`, run `pnpm sync-env:mobile` (ADR-0061).
-
 **Mobile standards:** see `agent-os/standards/` (auth, tokens, layout, React Query, push, offline, observability, errors, testing). ADR-0060: `packages/ui` stub intentional (web=shadcn, mobile=reusables, SSoT=`packages/config/tailwind/tokens.ts`).
 
 ## Development Workflow
@@ -115,7 +108,6 @@ Auth forms: client (`useState` + browser `createClient()`). Server components: `
 ## Design System
 
 Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. Install via CLI only. Pipeline: `/ux-patterns` > `/find-ui-components` > `/frontend-review` > `/visual-qa`. Full design system docs: `docs/design-system/README.md`.
-
 **Marketing performance:** first above-the-fold `<Image>` in any marketing route MUST set `priority`. Standard: `~/.claude/agent-os/standards/frontend/nextjs-image-priority.md`.
 
 ## Key Conventions
@@ -137,7 +129,7 @@ Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. 
 - **RLS INSERT/UPDATE parity:** business logic on INSERT policy MUST also be on UPDATE. Missing = privilege escalation.
 - **Least privilege:** RLS restrictive by default; expand only with explicit justification.
 - **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `lib/supabase/proxy.ts`. Everything else needs auth.
-- **Never trust frontend:** business logic in Edge Functions or RPC, never client-side. [Known footgun pattern: docs in `MEMORY.md > footgun-pedagogy`]
+- **Never trust frontend:** business logic in Edge Functions or RPC, never client-side.
 - **Never commit secrets:** `.env` gitignored; never hardcode keys.
 - **Redirect validation:** use `validateRedirectUrl()` from `lib/auth/redirect.ts`. Canonical param: `return-url`. Standard: `global/redirect-security`. ADRs 0041, 0043.
 
@@ -147,7 +139,7 @@ DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) op
 
 ## Standards & Documentation
 
-- **agent-os standards** (`agent-os/standards/index.yml`): 187 conventions. Full discovery via index; load-bearing ones tabulated below.
+- **agent-os standards** (`agent-os/standards/index.yml`): 206 conventions. Full discovery via index; load-bearing ones tabulated below.
 - **DAC docs** (`docs/index.yml`): technical inventory (DRY guard), domain rules, features, SOPs. Check master map first.
 - **Technical inventory** (`docs/architecture/technical-inventory/`): check before creating components/hooks/functions.
 
@@ -155,7 +147,7 @@ DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) op
 
 | Role | Standards (path under `agent-os/standards/`) |
 |------|----------------------------------------------|
-| **Foundation** | global/software-fundamentals, global/dev-principles, global/staff-grade-pareto, global/worktree-safety |
+| **Foundation** | global/review-foundations-axis, global/software-fundamentals, global/dev-principles, global/outhouse-principle, global/staff-grade-pareto, global/worktree-safety |
 | **Backend** | global/backend-layer-selection, global/entity-hook-ssot, global/cross-platform-development, supabase/response-envelope, supabase/rpc-first, supabase/rls-pragmatic, supabase/session-proxy-pattern |
 | **Queries** | database/search-progressive-upgrade, database/accent-insensitive-search, database/cursor-pagination, database/migration-safety |
 | **Frontend** | frontend/design-first-workflow, frontend/modal-sheet-drawer-patterns, frontend/form-patterns, frontend/spacing-scale, frontend/pagination, frontend/accessibility-baseline, frontend/admin-ui-patterns |
@@ -170,27 +162,27 @@ DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) op
 | **Architecture & Monorepo** | 0059 (monorepo structure), 0060 (packages/ui stub), 0061 (sync-env mobile), 0062 (backend layer), 0088 (entity-hook SSoT), 0089 (cross-platform parity) |
 | **Auth & Security** | 0034 (column allowlist), 0041 (redirect security), 0043 (return-url canonical), 0072 (RLS silent failures) |
 | **UI & Design** | 0026 (UI-first), 0049 (pagination patterns), 0053 (overlay patterns), 0065 (route group index convention), 0070 (marketing navbar sticky), 0076 (Base UI intent), 0084 (mobile drawer Sheet) |
-| **Recent foundation** | 0080 (two-adapters drift), 0090 (error mapper allowlist), 0091 (fork-time index filter), 0095 (DB dump strategy) |
+| **Recent foundation** | 0080 (two-adapters drift), 0090 (error mapper allowlist), 0091 (fork-time index filter), 0095 (DB dump strategy), 0113 (canonical data-fetching) |
 
 DAC sync: small (1-2 docs) -> `/update-docs` main thread; large (3+ files or architectural) -> `doc-manager` agent. Verbal business rule/threshold -> `/capture-knowledge`.
-
 Standards injection: `/agent-os:inject-standards` runs main thread only. Sub-agents need explicit list in prompt.
 
 ## Pattern SSoT (code-as-context)
 
 Highest-traffic patterns; consult BEFORE writing equivalents. AI tends to re-derive them otherwise.
 
+- **Build a new data module by analogy (START HERE):** before building a list/table, cursor feed, search, form/CRUD, or detail view, open `docs/architecture/patterns/canonical-module-patterns.md`: the curated reference library naming the BEST existing module per category (Admin Users = offset table, Admin Audit Logs = cursor feed, etc.). Examples not mandates: build by analogy, and if a case has no exemplar (e.g. dashboard) suggest or ask. Suggestion layer above the rigid foundations-axis.
 - **Search (RPC + UI):** debounce + minLength=3 + `placeholderData: (prev) => prev` on the backing hook (prevents SearchInput focus loss). Standard: `agent-os/standards/database/search-progressive-upgrade.md`.
 - **Accent-insensitive search:** `immutable_unaccent()` wrapper + functional GIN indexes; default for any RPC over user-entered text. Standard: `agent-os/standards/database/accent-insensitive-search.md`.
 - **Pagination:** offset (`DataTablePagination`, bounded "Page X of Y") vs cursor (`CursorPagination`, append-only, keyset on `created_at DESC, id DESC`). Standards: `agent-os/standards/frontend/pagination.md` + `agent-os/standards/database/cursor-pagination.md`. Decision: `docs/architecture/patterns/admin-table-pagination.md`.
 - **Response envelopes (MANDATORY):** RPC flat snake_case: `{data, total, page, page_size, total_pages}` (offset) or `{data, has_more, next_cursor}` (cursor). Edge Functions: `{data, error}` + HTTP status. SSoT: `agent-os/standards/supabase/response-envelope.md`.
+- **Data fetching (canonical):** every entity has ONE server-safe `queryOptions` factory in `packages/hooks/src/queries/<entity>.ts` (NO `"use client"`) shared by the RSC prefetch AND the thin browser hook; param defaults live inside the factory so server+client queryKeys match. 3-tier choice (RSC-only / Hybrid prefetch+hydration / Client-only). Hybrid pages read the SAME nuqs params via a shared `search-params.ts` SSoT or the prefetch is wasted (skeleton flash). Prefer HydrationBoundary over `initialData`. Standard: `agent-os/standards/global/data-fetching-strategy.md`. ADR-0113. SSoT for WHO: `global/entity-hook-ssot`.
 - **DRY / DB functions:** check `docs/architecture/technical-inventory/db-functions.md` (RPC registry) and `docs/architecture/technical-inventory/` (full inventory) before creating new logic.
 - **Performance defaults:** cache tiers via `packages/hooks/src/query-config.ts` (`CACHE_TIERS`: STATIC/SLOW/NORMAL/FAST/REALTIME). React Query: `retry: 1`, `placeholderData` for perceived speed.
 
 ## Lifecycle Documentation
 
 Present: `docs/product/app-snapshot.md`. Past: `docs/decisions/` (ADRs, immutable). Future: `docs/product/roadmap-ideas.md`. Timeline: `CHANGELOG.md`.
-
 After code: `/update-docs`. Feature complete: `/ship-feature`. Decision: `/record-decision`. Never re-debate recorded ADRs.
 
 ## Planning Pipeline
