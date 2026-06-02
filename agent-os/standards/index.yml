@@ -58,7 +58,7 @@ frontend:
   feature-flag-lifecycle:
     description: "Flag lifecycle: create → dev-only → scheduled → active → deprecated → removed"
   form-handler-guard:
-    description: "if (isLoading) return as first line in async form handlers — disabled button is UX, handler guard is protection"
+    description: "if (isLoading) return as first line in async form handlers — disabled button is UX, handler guard is protection. React state batching gap: pair a useRef(false) mirror (synchronous, reset in finally) for re-entrant-capable handlers; the isLoading state check alone is stale before paint."
   form-patterns:
     description: "Forms SSoT: react-hook-form (3+ fields) + useActionState (1-2 fields, React 19) + useFormStatus + useOptimistic. Zod shared schema, client+server validation flow, error display, submit states, multi-step, async validation, shadcn FieldGroup/Field, validation modes. Field persistence model: all edits (including file/avatar) staged until Save; client checks UX-only; bytes + DB deferred atomically (ADR-0120)"
   graceful-degradation:
@@ -98,7 +98,7 @@ frontend:
   tailwind-design-tokens:
     description: "Semantic CSS variable tokens (bg-background, text-foreground), dark mode, adding colors"
   theme-dark-mode:
-    description: "CSS variables + next-themes + shadcn — theme switching without hydration mismatch"
+    description: "CSS variables + next-themes + shadcn — theme switching without hydration mismatch. Mounted gate (useState(false)+useEffect setMounted) is the sanctioned escape hatch for two cases: components that must read useTheme() to render, and client components under streamed Suspense where prefetch does not reach SSR."
   toast-notification-system:
     description: "One toast system, global provider, consistent patterns for success/error/info"
   content-area-layout:
@@ -214,7 +214,7 @@ global:
   cross-platform-development:
     description: "Shared vs platform-specific rules: decision matrix, Metro resolution, package exports, UI separation, web-first parity flow (DB to UI ordered steps), anti-patterns, enforcement"
   code-quality:
-    description: "KISS > YAGNI > DRY, guard clauses, RORO pattern, comment policy, anti-AI-slop checklist"
+    description: "Code-craft details not in dev-principles: RORO pattern, comment policy (WHY not WHAT), TODO conventions, anti-AI-slop checklist. KISS/YAGNI/DRY/guard-clauses axis lives in dev-principles (canonical)."
   dev-principles:
     description: "Sister of software-fundamentals. KISS > YAGNI > DRY priority order, measurable-cost rule for reviewers, composition over inheritance, guard clauses. Anti-spam guardrail: only flag violations that cost something measurable."
   change-burden-of-proof:
@@ -240,9 +240,7 @@ global:
   entity-hook-ssot:
     description: "Every domain entity has ONE canonical hook in packages/hooks/src/ — DTO mapping, URL derivation, realtime, cache-bust included. No direct supabase.from() from components. always-on"
   env-management:
-    description: "t3-env + Zod build-time validation, NEXT_PUBLIC_ rules, .env.example, secrets rotation"
-  env-validation:
-    description: "Validate env vars at startup with Zod — fail fast, type-safe, single source of truth"
+    description: "Complete SSoT for env var validation: t3-env + Zod build-time (web) and plain Zod safeParse + startup throw (Expo mobile), NEXT_PUBLIC_/EXPO_PUBLIC_ rules, .env.example, secrets rotation, observability gating. Absorbed former env-validation standard."
   error-sanitization:
     description: "Never log PII, secrets, or account IDs — sanitize errors at API boundaries"
   error-taxonomy:

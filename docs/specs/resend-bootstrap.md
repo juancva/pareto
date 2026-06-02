@@ -12,7 +12,6 @@ DEPENDENCIES:
   - agent-os/standards/supabase/cors-shared-module.md
   - agent-os/standards/frontend/transactional-email-templates.md
   - agent-os/standards/global/env-management.md
-  - agent-os/standards/global/env-validation.md
   - agent-os/standards/global/redirect-security.md
   - agent-os/standards/global/error-sanitization.md
   - ~/.claude/skills/resend/send-email/references/supabase-edge-functions.md (source-of-truth code reference)
