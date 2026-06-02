@@ -3,7 +3,8 @@ TITLE: Auth Rate Limits Inventory
 AI_CONTEXT: Load when debugging rate-limit errors, configuring GoTrue limits, or evaluating email deliverability constraints.
 DEPENDENCIES:
   - ../../supabase/config.toml
-  - ../integrations/email-resend-setup.md
+  - ../operations-sop/email-resend-setup.md
+  - ../decisions/0126-send-email-hook-migration.md
 TECH: [supabase, auth, email]
 ---
 
@@ -58,12 +59,26 @@ In-memory sliding-window limiter used by Route Handlers. Single-instance only (r
 
 Standard reference: `agent-os/standards/supabase/rate-limiting-tiers.md`.
 
-## 5. `LOCAL_EMAIL_CAPTURE` switch (Phase B, not yet implemented)
+## 5. `LOCAL_EMAIL_CAPTURE` switch (ADR-0126, shipped)
 
-Once the Send Email Hook is implemented (Phase B of the email design system), setting `LOCAL_EMAIL_CAPTURE=true` in `.env.local` will route all GoTrue-triggered emails to Mailpit (`http://127.0.0.1:54324`) instead of the real SMTP provider.
+The Send Email Hook (`supabase/functions/send-email-hook/`) is active as of ADR-0126. `LOCAL_EMAIL_CAPTURE` controls routing for ALL email in the system.
 
-- **Before Phase B:** GoTrue emails always go to Mailpit in local dev because SMTP is disabled in `config.toml` by default. No env var needed.
-- **After Phase B:** `LOCAL_EMAIL_CAPTURE=true` routes app-side emails (welcome, etc.) to Mailpit too, consuming zero real email rate limits during local development.
+| Value | GoTrue auth emails | Welcome email (app-side) |
+|---|---|---|
+| `true` | Captured at Mailpit `http://127.0.0.1:54324` (raw SMTP via `host.docker.internal:54325`) | Captured at Mailpit (or dev-console fallback when `RESEND_API_KEY` unset) |
+| unset / `false` | Sent via Resend (real delivery) | Sent via Resend (real delivery) |
+
+**Where to set it:**
+- `apps/web/.env.local` (controls the welcome email Node path)
+- `supabase/functions/.env` (controls the hook Deno path)
+
+Both must be in sync for consistent behavior. `scripts/dev-start.sh` sources `supabase/functions/.env` before `supabase start` so the hook inherits the value.
+
+**CRITICAL:** `LOCAL_EMAIL_CAPTURE=true` MUST NEVER be set in production secrets. The Mailpit transport uses `Deno.connect` (raw TCP), which production Supabase edge runtimes block for outbound connections. Setting it in prod would cause all auth emails to fail silently.
+
+**AI/automated test pattern:** set `LOCAL_EMAIL_CAPTURE=true` in the test environment; read captured emails via the Mailpit API `GET http://127.0.0.1:54324/api/v1/messages`. Zero real email quota consumed. This is the mechanism enabling E2E tests that verify real email flows without triggering Resend delivery.
+
+See `docs/decisions/0126-send-email-hook-migration.md` for the full architecture.
 
 ## 6. Cross-references
 

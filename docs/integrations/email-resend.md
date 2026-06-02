@@ -1,18 +1,24 @@
 ---
 TITLE: Email integration (Resend)
-AI_CONTEXT: Load when working on email flows, debugging deliverability, planning Resend setup at fork-time, writing or running automated email tests, or guiding a human through manual email testing. Contains the verified limits, restrictions, and AI/human action map.
+AI_CONTEXT: Load when working on email flows, debugging deliverability, planning Resend setup at fork-time, writing or running automated email tests, or guiding a human through manual email testing. Contains the verified limits, restrictions, AI/human action map, and the Send Email Hook architecture.
 DEPENDENCIES:
   - ./setup-providers.md
   - ../operations-sop/email-resend-setup.md
+  - ../decisions/0126-send-email-hook-migration.md
   - ../../apps/web/lib/email/index.ts
+  - ../../supabase/functions/send-email-hook/index.ts
   - ../../supabase/config.toml
-TECH: [resend, supabase]
+TECH: [resend, supabase, deno]
 STATUS: implemented
 ---
 
 # Email integration (Resend)
 
-This template ships with Resend as the email provider for the welcome email (sent by `apps/web/lib/email`) and, optionally, for GoTrue auth emails (recovery / signup confirmation / email change) when `[auth.email.smtp]` is enabled in `supabase/config.toml`.
+This template ships with Resend as the email provider. As of ADR-0126, ALL email (GoTrue auth emails AND the welcome email) flows through a unified architecture:
+
+- **GoTrue auth emails** (signup confirmation, password recovery, magic link, email change, reauthentication): rendered and routed by the `send-email-hook` Deno Edge Function.
+- **Welcome email** (app-side, post-signup): sent by `apps/web/lib/email/index.ts` via the Resend SDK.
+- **Routing switch** (`LOCAL_EMAIL_CAPTURE`): one env var routes both paths to Mailpit (local capture) or Resend (real delivery).
 
 This doc is the SSoT for what AI agents must know when (a) automating fork-time setup, (b) writing or running automated email tests, or (c) coaching a human through a manual email test. **Every claim below cites an official Resend source.** Anything not on resend.com is excluded on purpose; assumed limits cause silent test failures.
 
@@ -105,11 +111,50 @@ Based ONLY on what is officially documented at the URLs above:
 - The Resend dashboard ([resend.com/emails](https://resend.com/emails)) is the SSoT for delivery status during testing. Free-plan log retention is 30 days; older traces disappear ([pricing](https://resend.com/pricing)).
 - Supabase auth has its own rate limit independent of Resend: `max_frequency` in `supabase/config.toml` (default 60s between auth emails to the SAME address). The second request inside the window returns HTTP 200 but sends no email.
 
+## Send Email Hook — how GoTrue auth emails flow (ADR-0126)
+
+The `supabase/functions/send-email-hook/` Edge Function intercepts every GoTrue auth email before delivery. GoTrue POSTs the payload to the function; the function renders a branded React Email template and routes the result.
+
+**Flow:**
+```
+GoTrue event (signup/recovery/magiclink/email_change/reauthentication)
+  -> send-email-hook (Deno Edge Function)
+     1. Verify Standard Webhooks HMAC-SHA256 signature (verify_jwt=false)
+     2. Validate payload + body-cap (32 KB)
+     3. Idempotency: dedup on token_hash + action
+     4. Build /confirm URL using NEXT_PUBLIC_SITE_URL (NOT email_data.site_url)
+     5. getBrand() -> appName, logoUrl (relative /path resolved to absolute)
+     6. Select React Email template by action type, render to HTML
+     7. sendViaTransport():
+        LOCAL_EMAIL_CAPTURE=true  -> Mailpit raw SMTP (Deno.connect, local only)
+        otherwise                 -> Resend via _shared/email.ts
+```
+
+**Key architecture points:**
+
+| Point | Detail |
+|---|---|
+| URL base | `NEXT_PUBLIC_SITE_URL` (the app, e.g. `localhost:3000`), never `email_data.site_url` (the GoTrue API origin, e.g. `:54321`) |
+| Auth | Standard Webhooks signature only; `verify_jwt=false` in `[functions.send-email-hook]` |
+| `reauthentication` type | Maps to `type=magiclink` in `/confirm` (VALID_OTP_TYPES does not include `reauthentication`) |
+| Logo | Seed stores relative `/email-logo.png`; `getBrand()` resolves to absolute at runtime via `NEXT_PUBLIC_SITE_URL` |
+| Sender | `"${appName} <address>"` built from `getBrand().appName` + `RESEND_FROM_EMAIL` |
+| Error policy | Any failure returns 5xx (GoTrue retries); NEVER returns 200 on failure |
+
+**Mailpit transport (local only):** Standard Deno SMTP libs refuse plaintext/no-TLS sockets. The function uses `rawSmtpSend()` (bare `Deno.connect` SMTP conversation). macOS: `host.docker.internal:54325`. Linux: override with `MAILPIT_HOST` env var.
+
+**Env sourcing gotcha:** The bundled edge runtime reads env from the shell at `supabase start`, NOT from `supabase/functions/.env`. `scripts/dev-start.sh` sources `supabase/functions/.env` before calling `supabase start`. A `docker restart` of the edge container reloads code but NOT env; use `supabase stop && supabase start` for env changes.
+
+**Production activation (not automatic):** `config.toml` wires the hook for local dev only. For a hosted project: (1) `supabase functions deploy send-email-hook`, (2) `supabase secrets set SEND_EMAIL_HOOK_SECRET=v1,whsec_...`, (3) enable the hook in Dashboard > Authentication > Hooks > Send Email. See ADR-0126 for the full checklist.
+
+Full architecture, URL reconstruction table, and alternative decisions: `docs/decisions/0126-send-email-hook-migration.md`.
+
 ## Project-side configuration
 
-- `apps/web/.env.local` (gitignored): `RESEND_API_KEY=re_...` and `RESEND_FROM_EMAIL=no-reply@<verified-domain>`.
-- `apps/web/lib/email/index.ts` reads both. When `RESEND_API_KEY` is unset, it logs to the dev console (zero-config local dev) instead of calling Resend.
-- `supabase/config.toml` `[auth.email.smtp]`: ships DISABLED. Enable locally OR in prod to route GoTrue emails (signup/recovery/email-change) through Resend. The block uses `pass = "env(RESEND_API_KEY)"`, so the same key powers both `lib/email` and GoTrue.
+- `apps/web/.env.local` (gitignored): `RESEND_API_KEY=re_...`, `RESEND_FROM_EMAIL=no-reply@<verified-domain>`, and `LOCAL_EMAIL_CAPTURE=false` (or `true` to route all email to Mailpit).
+- `supabase/functions/.env` (gitignored): `SEND_EMAIL_HOOK_SECRET=v1,whsec_...`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `LOCAL_EMAIL_CAPTURE`, `NEXT_PUBLIC_SITE_URL`.
+- `apps/web/lib/email/index.ts` reads `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. When `RESEND_API_KEY` is unset, it logs to the dev console (zero-config local dev) instead of calling Resend.
+- `supabase/config.toml` `[auth.email.smtp]`: ships DISABLED for local dev (the hook handles all auth email). Enable for production fork-time custom SMTP if not using the hook.
 - `apps/web/lib/env.ts` declares `RESEND_API_KEY` and `RESEND_FROM_EMAIL` as optional, so missing values do not crash the app.
 
 ## Keeping this doc current
@@ -118,6 +163,8 @@ Edit-time rule `.claude/rules/email-integration-sync.md` fires when `apps/web/li
 
 ## See also
 
+- Send Email Hook architecture: `../decisions/0126-send-email-hook-migration.md`
 - Setup walkthrough (DNS, verification, env): `../operations-sop/email-resend-setup.md`
+- Auth rate limits and LOCAL_EMAIL_CAPTURE switch: `../operations-sop/auth-rate-limits.md`
 - Fork-time provider orchestration: `./setup-providers.md`
 - Authoritative Resend docs index: [resend.com/docs](https://resend.com/docs)

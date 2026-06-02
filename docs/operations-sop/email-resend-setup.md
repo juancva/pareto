@@ -174,29 +174,39 @@ After this, auth emails will route through Resend instead of Supabase's default 
 
 ---
 
-## Local email routing (pre-Send-Email-Hook)
+## Local email routing (Send Email Hook active)
 
-In local dev, two distinct email paths exist with different routing:
+As of ADR-0126, all email (GoTrue auth emails AND the welcome email) is controlled by the `LOCAL_EMAIL_CAPTURE` env var.
 
-### GoTrue native emails (confirmation, magic link, password reset, email change)
+### How the Send Email Hook routes email
 
-GoTrue is the Supabase auth server. Its emails (signup confirmation, magic links, password resets, email-change notifications) route to **Mailpit** at `http://127.0.0.1:54324`.
+The `send-email-hook` Deno Edge Function intercepts every GoTrue auth email (signup confirmation, magic link, password reset, email change, reauthentication) before delivery. Both it and the app-side welcome email (Route Handler) respect the same `LOCAL_EMAIL_CAPTURE` switch:
 
-This happens because SMTP is intentionally disabled in `supabase/config.toml` for local dev (the `[auth.email.smtp]` section is commented out). GoTrue falls back to the local inbucket service, which Mailpit serves. No extra configuration needed.
+| `LOCAL_EMAIL_CAPTURE` | GoTrue auth emails | Welcome email |
+|---|---|---|
+| `true` | Mailpit at `http://127.0.0.1:54324` (captured, viewable in browser) | Mailpit (or dev-console fallback if `RESEND_API_KEY` unset) |
+| unset / `false` | Resend (real delivery) | Resend (real delivery) |
 
-### Welcome email (app-side via Resend SDK)
+**Human developer (real inbox):** set `LOCAL_EMAIL_CAPTURE=false` (or leave unset) in `.env.local` and `supabase/functions/.env` with a valid `RESEND_API_KEY`.
 
-The welcome email is sent by the Next.js app, not by GoTrue. It is triggered by a Route Handler that calls the Resend SDK directly after a user signs up.
+**AI agent / automated test:** set `LOCAL_EMAIL_CAPTURE=true`; all email is captured at `http://127.0.0.1:54324` via the Mailpit API (`GET /api/v1/messages`). Zero real email quota consumed.
 
-Because it uses the Resend SDK (not GoTrue), it **bypasses Mailpit** and goes to the **real inbox**, even in local dev, as long as `RESEND_API_KEY` is set in `.env.local`.
+### Setting the hook secret
 
-During local development, either leave `RESEND_API_KEY` unset (the welcome email call will fail silently or error) or use a Resend test key pointing at a personal inbox.
+`supabase/functions/.env` must include `SEND_EMAIL_HOOK_SECRET=v1,whsec_<base64>`. This is the shared HMAC secret between GoTrue and the hook function. Generate with:
 
-### After Phase B (Send Email Hook)
+```bash
+echo "v1,whsec_$(openssl rand -base64 32)"
+```
 
-The Send Email Hook will intercept GoTrue email sends at the Postgres level and route them through a unified handler. The env var `LOCAL_EMAIL_CAPTURE=true` will route all emails (GoTrue and app-side) to Mailpit, consuming zero real Resend quota during local development.
+`supabase/config.toml` references it as `secrets = "env(SEND_EMAIL_HOOK_SECRET)"` under `[auth.hook.send_email]`.
 
-See `docs/operations-sop/auth-rate-limits.md` §5 for the full `LOCAL_EMAIL_CAPTURE` switch behavior.
+### Env sourcing (important)
+
+The Supabase bundled edge runtime reads function env from the **shell at `supabase start` time**. `scripts/dev-start.sh` sources `supabase/functions/.env` before calling `supabase start`. If you change `supabase/functions/.env` manually, run `supabase stop && supabase start` (not just `docker restart`) to pick up the new values.
+
+See `docs/operations-sop/auth-rate-limits.md` for the full `LOCAL_EMAIL_CAPTURE` switch behavior and cross-references.
+See `docs/decisions/0126-send-email-hook-migration.md` for the full architecture and production rollout steps.
 
 ---
 
