@@ -12,10 +12,8 @@
  *   - logoUrl is an OPTIONAL prop; when absent, a text wordmark is shown instead of an image.
  *     Never render <Img src=""> — that breaks in most clients and causes spam flags.
  */
-// react-email version pinned to 0.0.33 (not ^1.0.10 like the Node templates).
-// 1.0.10 accesses process.env at import time, which fails in the Deno edge sandbox.
-// Visual output is equivalent for all components this project uses.
-// Upgrade when react-email ships a Deno-safe version. See ADR-0126 §Known version gap.
+// react-email pinned to 1.0.10 — SAME major as the Node templates (apps/web ^1.0.10)
+// for ADR-0080 render parity. Verified rendering in the Supabase edge runtime (Deno).
 import {
   Body,
   Button,
@@ -29,7 +27,7 @@ import {
   Preview,
   Section,
   Text,
-} from "npm:@react-email/components@0.0.33";
+} from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19";
 
 import { styles } from "../../_shared/email-styles.ts";

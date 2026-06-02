@@ -166,14 +166,12 @@ Without these four steps, the production project ignores the hook and GoTrue use
 
 **Denomailer or x/smtp for Mailpit transport.** Rejected during implementation: both refuse to operate over a no-TLS socket (Mailpit dev SMTP is plaintext). `rawSmtpSend()` over `Deno.connect` is the only approach that works without TLS.
 
-## Known version gap: react-email Deno vs Node (C6)
+## react-email version parity (C6 / DEBT-018): RESOLVED 2026-06-02
 
-**Node templates** (`apps/web/lib/email/templates/`) use `@react-email/components@^1.0.10`.
+**Both adapters now pin `@react-email/components@1.0.10`** — Node templates (`apps/web/lib/email/templates/`, `^1.0.10`) and Deno templates (`supabase/functions/send-email-hook/templates/` + the hook's `render` import). ADR-0080 render parity holds: same major version on both paths.
 
-**Deno templates** (`supabase/functions/send-email-hook/templates/`) pin `@react-email/components@0.0.33`.
+**What the original wont-fix claim got wrong:** a first pass concluded `1.0.10` "accesses `process.env` at import time and fails in the Deno edge sandbox". That was a misdiagnosis — the symptom was actually a slow/hung first-time npm download of `react@19` + `@react-email/components@1.0.10`, not an import crash. Once the packages are cached, `1.0.10` imports (66 exports) AND renders the full component tree (`Img`, `Heading`, `Text`, `Button`, `Hr`) to valid table-based HTML in the Supabase edge runtime. Verified 2026-06-02 via a live recovery E2E through the hook: HTTP 200, dynamic sender, logo `<img>`, and a correct `/confirm` button URL.
 
-**Why the gap exists:** `@react-email/components@1.0.10` accesses `process.env` at import time via internal React machinery. Deno's Node-compat layer throws "TypeError: Cannot read properties of undefined (reading 'env')" when the package is loaded without `--node-modules-dir=auto` AND run with the restrictive edge runtime sandbox. Tested on 2026-06-02: the import fails at the `process.env` access in `react/index.js`.
+**Local tooling note:** running `deno test` on the hook needs `--node-modules-dir=auto` (npm specifiers); `deno check` uses `--node-modules-dir=none`. The first run after a clean cache downloads ~the react-email + react graph (can take a minute); subsequent runs are instant.
 
-**Risk:** Visual parity between the Node (baked HTML) and Deno (live hook) paths must be verified manually on each react-email upgrade. The CSS rendering is identical in practice because both versions produce the same inline-style output for the components this project uses (`Body`, `Button`, `Container`, `Heading`, `Hr`, `Html`, `Img`, `Link`, `Preview`, `Section`, `Text`).
-
-**Resolution path:** When `@react-email/components` ships a version that works in the Deno edge runtime sandbox (no unconditional `process.env` at module load), align both adapters in the same review cycle per ADR-0080. Track as `DEBT-018`.
+DEBT-018 is closed.

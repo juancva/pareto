@@ -32,8 +32,8 @@
  *   global/error-sanitization, global/security-first.
  */
 // render is re-exported from @react-email/components; pin the SAME version the
-// templates use (0.0.33) so the dependency graph has a single react-email copy.
-import { render } from "npm:@react-email/components@0.0.33";
+// templates AND the Node adapter (apps/web ^1.0.10) use, for ADR-0080 render parity.
+import { render } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19";
 
 import { logger } from "../_shared/logger.ts";

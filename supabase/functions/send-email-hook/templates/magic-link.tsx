@@ -24,7 +24,7 @@ import {
   Preview,
   Section,
   Text,
-} from "npm:@react-email/components@0.0.33";
+} from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19";
 
 import { styles } from "../../_shared/email-styles.ts";
