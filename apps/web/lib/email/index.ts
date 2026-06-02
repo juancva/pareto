@@ -7,6 +7,11 @@
  * (supabase/functions/_shared/email.ts) MUST keep the same caller-facing
  * semantics. Any change to recipient handling, error codes, or guards must
  * land in both files in the same review cycle.
+ *
+ * Transport priority (controlled by env vars, not build flags):
+ *   1. LOCAL_EMAIL_CAPTURE=true  → Mailpit SMTP (127.0.0.1:54325, dev only)
+ *   2. RESEND_API_KEY set         → Resend (production path)
+ *   3. neither                   → console fallback (CI / bare local)
  */
 import "server-only";
 
@@ -20,6 +25,10 @@ export type SendEmailOptions = {
   to: string | string[];
   subject: string;
   react: ReactElement;
+  /** Override the sender address. Format: "Name <addr@domain>" or bare "addr@domain".
+   *  When omitted, falls back to RESEND_FROM_EMAIL env var.
+   *  ADR-0080: same optional param exists in the Deno adapter. */
+  from?: string;
   tags?: Array<{ name: string; value: string }>;
 };
 
@@ -29,17 +38,17 @@ export type SendEmailResult = {
 };
 
 /**
- * Sends an email via Resend. Logs every attempt to integration_logs.
- * When RESEND_API_KEY is not set, logs email content to console and returns success (dev fallback).
+ * Sends an email. Transport selected by env vars (priority order in file header).
+ * Logs every attempt to integration_logs.
  */
 export async function sendEmail({
   to,
   subject,
   react,
+  from: fromOverride,
   tags,
 }: SendEmailOptions): Promise<SendEmailResult> {
-  const apiKey = env.RESEND_API_KEY;
-  const from = env.RESEND_FROM_EMAIL ?? "Pareto <noreply@example.com>";
+  const from = fromOverride ?? env.RESEND_FROM_EMAIL ?? "Pareto <noreply@example.com>";
   const recipients = (Array.isArray(to) ? to : [to]).filter(
     (r) => typeof r === "string" && r.trim().length > 0,
   );
@@ -52,7 +61,56 @@ export async function sendEmail({
     };
   }
 
-  // Dev fallback: log to console when no API key
+  // ── Transport 1: Mailpit (local dev / AI agents / automated tests) ──────────
+  // LOCAL_EMAIL_CAPTURE=true routes ALL emails to Mailpit SMTP on port 54325.
+  // Next.js runs on the host (not in Docker) so 127.0.0.1 is correct here;
+  // host.docker.internal would only apply to services inside a Docker network.
+  if (env.LOCAL_EMAIL_CAPTURE === "true") {
+    const devId = `mailpit_${Date.now()}`;
+    try {
+      const { renderToStaticMarkup } = await import("react-dom/server");
+      const htmlBody = renderToStaticMarkup(react);
+
+      const nodemailer = await import("nodemailer");
+      const transporter = nodemailer.default.createTransport({
+        host: "127.0.0.1",
+        port: 54325,
+        secure: false,
+        auth: undefined,
+        // Mailpit dev server has no auth and no TLS
+      });
+
+      await transporter.sendMail({
+        from,
+        to: recipients,
+        subject,
+        html: htmlBody,
+      });
+
+      void logIntegration({
+        service: "mailpit",
+        direction: "outbound",
+        statusCode: 200,
+        requestSummary: `Send email to ${recipients.join(", ")}: ${subject}`,
+        responseSummary: `id=${devId}`,
+        durationMs: 0,
+      });
+
+      return { data: { id: devId }, error: null };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      void logError("email", `Mailpit send failed: ${msg}`, { to: recipients, subject });
+      return {
+        data: null,
+        error: { code: "EMAIL_002", message: "Email service temporarily unavailable." },
+      };
+    }
+  }
+
+  // ── Transport 2: Resend ──────────────────────────────────────────────────────
+  const apiKey = env.RESEND_API_KEY;
+
+  // Transport 3: console fallback (no API key configured)
   if (!apiKey) {
     const devId = `dev_${Date.now()}`;
     console.info("[email] Dev fallback (no RESEND_API_KEY):", {
