@@ -96,6 +96,7 @@ DB-first. Always: `logError()` in every try/catch. Recommended: `logAudit()` for
 Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Custom (last resort).
 Install via CLI only. 8px spacing grid. `PageShell` for page wrappers. Gap over space-y.
 A11y minimum: WCAG 2.1 AA. Touch targets: 44x44px min.
+UI/UX standards: read `agent-os/standards/index.yml` (frontend) before new UI; edit-time checks in `design-system-enforcement`; spacing tree in `ui-ux-standards-gateway`.
 
 ## Commit Convention
 
