@@ -213,6 +213,15 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
+          # `next start` runs in NODE_ENV=production, so server-side routes need these at
+          # runtime. POST /api/auth/post-signup-email calls createServiceClient() (throws
+          # without SUPABASE_SERVICE_ROLE_KEY) and sendEmail() (throws without RESEND_FROM_EMAIL
+          # in production). RESEND_API_KEY is intentionally left unset: the dev-fallback in
+          # lib/email returns success and logs to console (designed for E2E, no live Resend).
+          # Without these, the welcome-email row is never written and signup-direct-entry's
+          # has_welcome_email poll times out.
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          RESEND_FROM_EMAIL: "Pareto CI <noreply@localhost>"
         run: |
           pnpm --filter @pareto/web start &
           for i in $(seq 1 30); do
