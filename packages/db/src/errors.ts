@@ -67,7 +67,7 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   // Forks that enable email confirmations MUST audit sign-up flows before
   // surfacing this string from a catch-AuthError handler.
   user_already_exists: "An account with this email already exists.",
-  over_email_send_rate_limit: "Too many emails sent. Please try again in a few minutes.",
+  over_email_send_rate_limit: "We just sent you an email. Please wait about a minute before requesting another.",
 };
 
 export const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
