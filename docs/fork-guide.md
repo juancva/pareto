@@ -17,6 +17,26 @@ have to sequence them by hand.
 The rest of this guide is the manual reference: `/start-here` runs these steps for you, and they are
 documented here for when you prefer to run them by hand or the skill is unavailable.
 
+## Using a different backend (GCP / Convex / other)
+
+Pareto is Supabase-first. Supabase is the only backend with a supported fork path today; GCP, Convex,
+and anything else are **not implemented**. This is a deliberate v1 scope, not an oversight: the data
+layer (auth, RLS, migrations, hooks, the typed client) is too coupled to abstract behind a cheap
+runtime adapter, so the backend is chosen at scaffold time rather than swapped at runtime (ADR-0124).
+
+What `/start-here` does if you pick a non-Supabase backend:
+
+- Gives an honest "not implemented yet" message (no silent half-setup).
+- Scaffolds the full working base anyway: monorepo, design system, UI, tooling, tests. The Supabase
+  data layer is left **in place**, not stripped (stripping is a larger, separate effort, deferred).
+- Records the choice in `.pareto/setup-state.json` (`.backend`) and opens a `/handoff` planning thread
+  to design that backend.
+
+Swapping the data layer to a different backend is a project you design in that handoff thread, not a
+flag this template ships. First-class support for a specific non-Supabase backend would be a new ADR
+that supersedes ADR-0124 (see its Revisit triggers). Until a real fork needs it, building the swap
+ahead of time is speculative scaffolding the template deliberately avoids.
+
 ## Choosing a Fork Profile
 
 Pareto ships two fork profiles. Pick one based on how much template history you want to inherit.
