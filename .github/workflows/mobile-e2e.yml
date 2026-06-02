@@ -19,6 +19,10 @@ jobs:
       MAESTRO_TEST_EMAIL: admin@test.com
       MAESTRO_TEST_PASSWORD: testpass123
       MAESTRO_APP_ID: com.pareto.mobile
+      # GoTrue's send_email hook (config.toml) refuses to boot without this. CI sends no
+      # real email, so a fixed public placeholder in the required v1,whsec_ format passes
+      # config validation at `supabase start` (same rationale as web-ci.yml). ADR-0126.
+      SEND_EMAIL_HOOK_SECRET: 'v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=='
 
     steps:
       - uses: actions/checkout@v6

@@ -49,6 +49,15 @@ concurrency:
   group: web-ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # GoTrue's send_email hook (config.toml [auth.hook.send_email]) refuses to boot
+  # unless this secret is set in the format "v1,whsec_<base64 >= 32 chars>". CI sends
+  # no real email (the hook EF is never invoked), so a fixed public placeholder is
+  # enough to pass config validation at `supabase start`. Same rationale as the demo
+  # Supabase keys below: public, not a real secret. Locally, dev-start.sh sources the
+  # real value from supabase/functions/.env (ADR-0126).
+  SEND_EMAIL_HOOK_SECRET: 'v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=='
+
 jobs:
   ci:
     name: Lint, Typecheck, Test, Build
