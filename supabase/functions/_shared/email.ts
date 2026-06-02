@@ -21,6 +21,10 @@ export type SendEmailParams = {
    * ADR-0080: text? parity with Node adapter (apps/web/lib/email/index.ts).
    */
   text?: string;
+  /** Override the sender address. Format: "Name <addr@domain>" or bare "addr@domain".
+   *  When omitted, falls back to RESEND_FROM_EMAIL env var.
+   *  ADR-0080: same optional param exists in the Node adapter (apps/web/lib/email/index.ts). */
+  from?: string;
   tags?: Array<{ name: string; value: string }>;
 };
 
@@ -39,14 +43,17 @@ export async function sendEmail({
   subject,
   html,
   text,
+  from: fromOverride,
   tags,
 }: SendEmailParams): Promise<SendEmailResult> {
   const apiKey = Deno.env.get("RESEND_API_KEY");
+  // fromOverride (from caller, e.g. the hook passing "AppName <addr>") takes precedence;
+  // else require RESEND_FROM_EMAIL. ADR-0080: same precedence rule as the Node adapter.
   const fromEnv = Deno.env.get("RESEND_FROM_EMAIL");
-  if (!fromEnv) {
+  if (!fromOverride && !fromEnv) {
     throw new Error("RESEND_FROM_EMAIL is required. Set it via `supabase secrets set`.");
   }
-  const from = fromEnv;
+  const from = fromOverride ?? fromEnv!;
   const recipients = (Array.isArray(to) ? to : [to]).filter((r) => r && r.trim().length > 0);
 
   if (recipients.length === 0) {
