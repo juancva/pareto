@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@pareto/types";
+import type { Database } from "@repo/types";
 import { env } from "@/lib/env";
 
 /**

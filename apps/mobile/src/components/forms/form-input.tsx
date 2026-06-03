@@ -14,7 +14,7 @@ import React from "react";
 
 import { useFormFieldContext } from "@/components/forms/form-field";
 import { Input } from "@/components/ui/input";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 type FormInputProps = React.ComponentProps<typeof Input> & {
   invalid?: boolean;

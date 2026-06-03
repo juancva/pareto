@@ -5,7 +5,7 @@ const path = require("path");
 
 const config = getDefaultConfig(__dirname);
 
-// Enable package.json "exports" field resolution (required for @pareto/db platform split)
+// Enable package.json "exports" field resolution (required for @repo/db platform split)
 config.resolver.unstable_enablePackageExports = true;
 
 // Monorepo: watch all files in the workspace root

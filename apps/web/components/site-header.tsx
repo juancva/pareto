@@ -9,7 +9,7 @@ import { NavUserMenu } from "@/components/auth/nav-user-menu";
 import { NavUserMobile } from "@/components/auth/nav-user-mobile";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
 import type { NavUserBase } from "@/components/auth/nav-user-profile";
-import type { AppRole } from "@pareto/types";
+import type { AppRole } from "@repo/types";
 
 interface NavUserSlotProps {
   user: NavUserBase;

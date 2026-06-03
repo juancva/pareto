@@ -6,7 +6,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
-import type { AuditLogEntry } from "@pareto/hooks";
+import type { AuditLogEntry } from "@repo/hooks";
 import { getActionVariant } from "@/lib/admin/utils";
 
 /* ------------------------------------------------------------------ */

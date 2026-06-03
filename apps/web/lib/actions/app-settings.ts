@@ -3,7 +3,7 @@
 import { z } from "zod/v4";
 import { revalidateTag } from "next/cache";
 import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
-import type { Database } from "@pareto/types";
+import type { Database } from "@repo/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { logAudit } from "@/lib/logging";

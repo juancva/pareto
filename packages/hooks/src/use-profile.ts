@@ -1,9 +1,9 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@pareto/db";
-import { toAppError } from "@pareto/db/errors";
-import type { ThemePreference } from "@pareto/types/auth";
+import { createClient } from "@repo/db";
+import { toAppError } from "@repo/db/errors";
+import type { ThemePreference } from "@repo/types/auth";
 
 import { profileKeys } from "./query-keys/profile";
 import { useRealtimeProfile } from "./use-realtime-profile";

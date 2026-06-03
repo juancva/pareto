@@ -8,7 +8,7 @@
  * open a second channel), SIGNED_OUT teardown, TOKEN_REFRESHED + SIGNED_IN
  * rebuild, last-consumer-unmount cleanup, and invalidate on a postgres change.
  *
- * Mock strategy mirrors use-realtime-profile.test.ts: mock @pareto/db to capture
+ * Mock strategy mirrors use-realtime-profile.test.ts: mock @repo/db to capture
  * the onAuthStateChange listener (fired via __fireAuthEvent) and the postgres_changes
  * handler (fired via __firePostgresChange).
  */
@@ -45,7 +45,7 @@ const { mockRemoveChannel, mockChannel, mockSubscribe, mockOnAuthStateChange, mo
     return { mockRemoveChannel, mockChannel, mockSubscribe, mockOnAuthStateChange, mockGetClaims };
   });
 
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     channel: mockChannel,
     removeChannel: mockRemoveChannel,
@@ -54,7 +54,7 @@ vi.mock("@pareto/db", () => ({
   })),
 }));
 
-vi.mock("@pareto/db/errors", () => ({ toAppError: vi.fn((e) => e) }));
+vi.mock("@repo/db/errors", () => ({ toAppError: vi.fn((e) => e) }));
 
 import { useRealtimeNotifications } from "../src/use-notifications";
 import { notificationKeys } from "../src/query-keys/notifications";

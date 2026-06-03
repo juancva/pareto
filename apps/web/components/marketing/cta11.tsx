@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 interface Cta11Button {
   text: string;

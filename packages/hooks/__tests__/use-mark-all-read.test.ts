@@ -6,7 +6,7 @@
  * Covers: optimistic mark-all (already-read rows untouched), unreadCount -> 0,
  * rollback of both lists and count on RPC error, and invalidation on settle.
  *
- * Mock strategy: mock @pareto/db so createClient() returns a client with a
+ * Mock strategy: mock @repo/db so createClient() returns a client with a
  * controllable rpc(); seed the QueryClient cache with a list + unread count, then
  * mutate and assert the cache transitions.
  */
@@ -18,7 +18,7 @@ import React from "react";
 
 const { mockRpc } = vi.hoisted(() => ({ mockRpc: vi.fn() }));
 
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
     // The module under test also defines a ref-counted realtime hook at import
@@ -32,7 +32,7 @@ vi.mock("@pareto/db", () => ({
   })),
 }));
 
-vi.mock("@pareto/db/errors", () => ({
+vi.mock("@repo/db/errors", () => ({
   toAppError: vi.fn((e) => (e instanceof Error ? e : new Error(String(e?.message ?? e)))),
 }));
 

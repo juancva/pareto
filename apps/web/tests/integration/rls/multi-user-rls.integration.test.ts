@@ -22,7 +22,7 @@
  *   the app uses in production.
  *
  * Gate via env var so default `pnpm test` stays clean (no Supabase prerequisite):
- *   SUPABASE_INTEGRATION=1 pnpm --filter @pareto/web test -- tests/integration/rls
+ *   SUPABASE_INTEGRATION=1 pnpm --filter @repo/web test -- tests/integration/rls
  *
  * Env vars (all optional, with local defaults):
  *   SUPABASE_URL                http://127.0.0.1:54321

@@ -12,14 +12,14 @@ const { mockRpc } = vi.hoisted(() => ({
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
 }));
 
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
   })),
 }));
 
 // Import after mock is registered
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 
 describe("deactivate_user RPC contract", () => {
   beforeEach(() => {

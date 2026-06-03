@@ -19,7 +19,7 @@
  * A mock cannot prove the index fires.
  *
  * Gate via env so default `pnpm test` stays clean:
- *   SUPABASE_INTEGRATION=1 pnpm --filter @pareto/web test -- tests/integration/auth
+ *   SUPABASE_INTEGRATION=1 pnpm --filter @repo/web test -- tests/integration/auth
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

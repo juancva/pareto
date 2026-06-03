@@ -1,5 +1,5 @@
 /**
- * Public barrel for @pareto/db.
+ * Public barrel for @repo/db.
  *
  * Bundlers resolve `createClient` via the package.json exports conditions
  * (react-native -> client.native.ts, browser/default -> client.web.ts).

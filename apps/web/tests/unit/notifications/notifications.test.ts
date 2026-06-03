@@ -14,7 +14,7 @@ const { mockRpc } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
 }));
 
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
     auth: {
@@ -33,7 +33,7 @@ vi.mock("@pareto/db", () => ({
   })),
 }));
 
-vi.mock("@pareto/db/errors", () => ({
+vi.mock("@repo/db/errors", () => ({
   toAppError: vi.fn((err: unknown) => new Error(String(err))),
   FALLBACK_MESSAGE: "Something went wrong.",
 }));
@@ -43,9 +43,9 @@ vi.mock("@/lib/observability", () => ({
 }));
 
 // Import after mocks are registered
-import { notificationKeys } from "@pareto/hooks";
-import { useNotifications, useUnreadCount, useMarkRead } from "@pareto/hooks";
-import { CACHE_TIERS } from "@pareto/hooks";
+import { notificationKeys } from "@repo/hooks";
+import { useNotifications, useUnreadCount, useMarkRead } from "@repo/hooks";
+import { CACHE_TIERS } from "@repo/hooks";
 
 // ─── Test wrapper ──────────────────────────────────────────────────────────
 

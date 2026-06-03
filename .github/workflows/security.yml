@@ -113,7 +113,7 @@ jobs:
       #
       # If a transitive false positive blocks CI, the escalation path is:
       # 1. Verify the CVE actually affects production (read advisory)
-      # 2. If false positive: scope with pnpm --filter @pareto/web... audit
+      # 2. If false positive: scope with pnpm --filter @repo/web... audit
       #    or wait for upstream fix
       # 3. Document the decision in PR description before bypassing
       - name: Run pnpm audit (production deps)

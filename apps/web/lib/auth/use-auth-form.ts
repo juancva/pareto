@@ -11,7 +11,7 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ZodType } from "zod/v4";
 
-import { handleAuthError } from "@pareto/db/errors";
+import { handleAuthError } from "@repo/db/errors";
 
 interface UseAuthFormOptions<T extends FieldValues> {
   schema: ZodType<T>;

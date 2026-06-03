@@ -11,7 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { PostgrestError, AuthError } from "@supabase/supabase-js";
 
-// errors.ts (now in @pareto/db) uses console.error as a portable fallback instead of posthog
+// errors.ts (now in @repo/db) uses console.error as a portable fallback instead of posthog
 const mockConsoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
 const { mockIsAuthError } = vi.hoisted(() => ({
@@ -27,7 +27,7 @@ vi.mock("@supabase/supabase-js", async (importOriginal) => {
   };
 });
 
-import { toAppError, toAuthError, handleAuthError, FALLBACK_MESSAGE } from "@pareto/db/errors";
+import { toAppError, toAuthError, handleAuthError, FALLBACK_MESSAGE } from "@repo/db/errors";
 
 function makePostgrestError(code: string): PostgrestError {
   return {
@@ -119,7 +119,7 @@ describe("toAuthError", () => {
     ["user_not_found", "Invalid email or password."],
     ["email_exists", "An account with this email already exists."],
     ["user_already_exists", "An account with this email already exists."],
-    // SSoT for password policy lives in @pareto/validators (validate-password.ts /
+    // SSoT for password policy lives in @repo/validators (validate-password.ts /
     // PASSWORD_RULES). The mapping in packages/db/src/errors.ts cites the same
     // standard and was hardened from the legacy 6-character policy at iter-7.
     [

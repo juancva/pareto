@@ -1,6 +1,6 @@
 /**
- * Public error constants for @pareto/storage.
- * Consumers import from "@pareto/storage", not from internal paths.
+ * Public error constants for @repo/storage.
+ * Consumers import from "@repo/storage", not from internal paths.
  */
 
 /**

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 import type { AuthChangeEvent } from "@supabase/supabase-js";
 
 /**

@@ -7,7 +7,7 @@ import {
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
-import { formatNumber } from "@pareto/utils";
+import { formatNumber } from "@repo/utils";
 
 /**
  * Cursor pagination has no total page count from the API. Use a **virtual** page count so the

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Switch as SwitchPrimitive } from "radix-ui";
 
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 function Switch({
   className,

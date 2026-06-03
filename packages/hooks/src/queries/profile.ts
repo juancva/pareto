@@ -1,16 +1,16 @@
 // Server-safe module (no "use client"): types + mapper + queryOptions factory.
 // Imported by both the client hook (use-profile.ts) and any RSC prefetch.
 import { queryOptions } from "@tanstack/react-query";
-import type { ParetoClient } from "@pareto/db/types";
-import { toAppError, FALLBACK_MESSAGE } from "@pareto/db/errors";
-import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
+import type { ParetoClient } from "@repo/db/types";
+import { toAppError, FALLBACK_MESSAGE } from "@repo/db/errors";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import {
   isThemePreference,
   type AppRole,
   type OrgRole,
   type ThemePreference,
   type UserProfile as ProfileRaw,
-} from "@pareto/types/auth";
+} from "@repo/types/auth";
 
 import { profileKeys } from "../query-keys/profile";
 import { CACHE_TIERS } from "../query-config";

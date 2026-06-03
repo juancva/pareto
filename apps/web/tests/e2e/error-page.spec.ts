@@ -6,7 +6,7 @@
  * @gate process.env.E2E === "1"
  * @pre-req `pnpm dev` (Next.js on http://localhost:3000)
  *
- * Run: E2E=1 pnpm --filter @pareto/web test:e2e
+ * Run: E2E=1 pnpm --filter @repo/web test:e2e
  *
  * The /error page (apps/web/app/(auth)/error/page.tsx) reads the `reason` search
  * param and renders a friendly message from ERROR_MESSAGES, falling back to a

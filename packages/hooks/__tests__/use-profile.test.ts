@@ -1,9 +1,9 @@
 /**
  * Unit tests for useProfile, useUpdateProfile, useUpdateOrganizationName
- * from @pareto/hooks.
+ * from @repo/hooks.
  * P1 — profile hooks are on the critical path for every authenticated page.
  *
- * @pareto/db and @pareto/db/errors are mocked; no real Supabase connection needed.
+ * @repo/db and @repo/db/errors are mocked; no real Supabase connection needed.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -18,13 +18,13 @@ const { mockRpc, mockToAppError } = vi.hoisted(() => ({
   mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
   })),
 }));
 
-vi.mock("@pareto/db/errors", () => ({
+vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
   FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));
@@ -32,7 +32,7 @@ vi.mock("@pareto/db/errors", () => ({
 // getPublicStorageUrl needs a real supabase.storage namespace; the rpc-only
 // mock above does not provide one. Stub it to a deterministic URL so the
 // profile mapper can build the avatar URL without touching the SDK.
-vi.mock("@pareto/db/storage", () => ({
+vi.mock("@repo/db/storage", () => ({
   getPublicStorageUrl: vi.fn(
     (_client: unknown, _bucket: string, path: string) => `mock://avatars/${path}`,
   ),

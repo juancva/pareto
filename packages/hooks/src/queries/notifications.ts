@@ -1,8 +1,8 @@
 // Server-safe module (no "use client"): types + mapper + queryOptions factories.
 import { queryOptions } from "@tanstack/react-query";
-import type { ParetoClient } from "@pareto/db/types";
-import { toAppError } from "@pareto/db/errors";
-import type { Json, PaginatedOffsetEnvelope } from "@pareto/types";
+import type { ParetoClient } from "@repo/db/types";
+import { toAppError } from "@repo/db/errors";
+import type { Json, PaginatedOffsetEnvelope } from "@repo/types";
 
 import { notificationKeys } from "../query-keys/notifications";
 import { CACHE_TIERS } from "../query-config";

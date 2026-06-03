@@ -4,7 +4,7 @@ import {
   formatUpdatedAtPhrase,
   type FormatUpdatedAtPhraseOptions,
   type UpdatedAtPhraseLayout,
-} from "@pareto/utils";
+} from "@repo/utils";
 
 export type LastUpdatedCaptionProps = {
   updatedAt: string | null;
@@ -22,7 +22,7 @@ export type LastUpdatedCaptionProps = {
 
 /**
  * Muted caption with optional history icon: "Last updated …" or "Not yet saved."
- * Copy and formatting come from `@pareto/utils` `formatUpdatedAtPhrase`.
+ * Copy and formatting come from `@repo/utils` `formatUpdatedAtPhrase`.
  */
 export function LastUpdatedCaption({
   updatedAt,

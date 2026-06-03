@@ -6,16 +6,16 @@
  * - Upload avatar to Supabase Storage
  * - Sign out
  *
- * Uses @pareto/hooks useProfile + useUpdateProfile which talk to the
+ * Uses @repo/hooks useProfile + useUpdateProfile which talk to the
  * same get_my_profile / update_my_profile RPCs the web app uses.
  *
  * Staged avatar model (ADR-0120): tapping "Change photo" stages the image
  * locally. The upload + DB write happen atomically when the user taps
  * "Save changes". This mirrors the web AvatarUploader behaviour.
  */
-import { useProfile, useUpdateProfile } from "@pareto/hooks";
-import { uploadAvatar } from "@pareto/storage";
-import { firstGlyph } from "@pareto/utils";
+import { useProfile, useUpdateProfile } from "@repo/hooks";
+import { uploadAvatar } from "@repo/storage";
+import { firstGlyph } from "@repo/utils";
 import { useRouter } from "expo-router";
 import { LayoutDashboard, ScrollText, Settings, Shield } from "lucide-react-native";
 import { Image } from "expo-image";

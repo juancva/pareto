@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 export interface LinkEditorProps extends React.ComponentProps<"div"> {
   defaultUrl?: string;

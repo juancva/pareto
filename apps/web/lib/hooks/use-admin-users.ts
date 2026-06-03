@@ -1,16 +1,16 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@pareto/db";
-import { toAppError } from "@pareto/db/errors";
+import { createClient } from "@repo/db";
+import { toAppError } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
-import { adminUsersKeys } from "@pareto/hooks";
+import { adminUsersKeys } from "@repo/hooks";
 import { logAdminAction, sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 // Re-export query hook and types so existing web imports keep working.
-export { useAdminUsers, type AdminUser, type AdminUsersParams } from "@pareto/hooks";
-import type { AdminUsersResponse } from "@pareto/hooks";
+export { useAdminUsers, type AdminUser, type AdminUsersParams } from "@repo/hooks";
+import type { AdminUsersResponse } from "@repo/hooks";
 
 /* ------------------------------------------------------------------ */
 /*  Web-only mutations (call Server Actions — cannot move to packages) */

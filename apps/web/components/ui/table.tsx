@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { HorizontalOverflowHint } from "@/components/horizontal-overflow-hint";
 import { useHorizontalOverflow } from "@/hooks/use-horizontal-overflow";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 function Table({
   className,

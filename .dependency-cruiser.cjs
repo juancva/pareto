@@ -76,9 +76,9 @@ module.exports = {
     /* ---- TypeScript ---- */
     tsConfig: {
       // Flat tsconfig (no workspace-package extends) at repo root.
-      // Inlines all @pareto/* paths and the @/ alias.
+      // Inlines all @repo/* paths and the @/ alias.
       // apps/web/tsconfig.json was NOT used directly because it extends
-      // "@pareto/config/typescript/nextjs" (a workspace package that depcruise
+      // "@repo/config/typescript/nextjs" (a workspace package that depcruise
       // cannot resolve via TS compiler when running at the repo root).
       fileName: "tsconfig.depcruise.json",
     },

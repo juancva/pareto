@@ -16,7 +16,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 /* ------------------------------------------------------------------ */
 /*  Props                                                              */

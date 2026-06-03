@@ -8,7 +8,7 @@ import React from "react";
 
 const mockPush = jest.fn();
 
-jest.mock("@pareto/hooks", () => ({
+jest.mock("@repo/hooks", () => ({
   useUnreadCount: jest.fn(() => ({ data: 5 })),
 }));
 
@@ -31,7 +31,7 @@ describe("NotificationBell", () => {
   });
 
   it("caps badge at 99+", () => {
-    const { useUnreadCount } = require("@pareto/hooks");
+    const { useUnreadCount } = require("@repo/hooks");
     (useUnreadCount as jest.Mock).mockReturnValueOnce({ data: 150 });
 
     render(<NotificationBell />);
@@ -39,7 +39,7 @@ describe("NotificationBell", () => {
   });
 
   it("hides badge when count is 0", () => {
-    const { useUnreadCount } = require("@pareto/hooks");
+    const { useUnreadCount } = require("@repo/hooks");
     (useUnreadCount as jest.Mock).mockReturnValueOnce({ data: 0 });
 
     render(<NotificationBell />);
@@ -48,7 +48,7 @@ describe("NotificationBell", () => {
   });
 
   it("hides badge when count is undefined (loading/error)", () => {
-    const { useUnreadCount } = require("@pareto/hooks");
+    const { useUnreadCount } = require("@repo/hooks");
     (useUnreadCount as jest.Mock).mockReturnValueOnce({ data: undefined });
 
     render(<NotificationBell />);

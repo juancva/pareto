@@ -14,7 +14,7 @@ import type {
   JwtClaims,
   RequireRoleOptions,
   UserProfile,
-} from "@pareto/types/auth";
+} from "@repo/types/auth";
 
 /**
  * Verifies the user is authenticated via JWT claims (no DB call).

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 import { Button } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
 

@@ -1,7 +1,7 @@
 /**
  * Storage allowlists shared across storage-* Edge Functions.
  *
- * Why this lives in _shared (not @pareto/storage):
+ * Why this lives in _shared (not @repo/storage):
  * Deno EFs cannot import from the monorepo's TS packages. The same
  * allowlist is mirrored in:
  *  - packages/storage/src/_internal/constants.ts (TS, client + future native)

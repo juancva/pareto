@@ -7,8 +7,8 @@
  * any cookie-bound server client (monorepo-import-guard).
  */
 import { queryOptions } from "@tanstack/react-query";
-import type { ParetoClient } from "@pareto/db/types";
-import { toAppError } from "@pareto/db/errors";
+import type { ParetoClient } from "@repo/db/types";
+import { toAppError } from "@repo/db/errors";
 import type { PostgrestError } from "@supabase/supabase-js";
 
 import { legalKeys } from "../query-keys/legal";
@@ -77,7 +77,7 @@ export function mapLegalPages(rawPages: LegalPageRaw[]): LegalPage[] {
  *
  * Accepts a ParetoClient so callers decide the client type:
  *  - Server Component (RSC):  pass the cookie-bound server client for prefetch.
- *  - Browser hook:            pass createClient() from @pareto/db.
+ *  - Browser hook:            pass createClient() from @repo/db.
  *
  * staleTime: CACHE_TIERS.STANDARD (60s) — keeps a Realtime failsafe: if the
  * broadcast is missed, a focus/remount within 60s still triggers a fresh fetch.

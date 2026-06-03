@@ -1,6 +1,6 @@
 "use client";
 
-import type { AppRole } from "@pareto/types";
+import type { AppRole } from "@repo/types";
 import { EllipsisVerticalIcon } from "lucide-react";
 
 import {

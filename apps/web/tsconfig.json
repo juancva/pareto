@@ -1,5 +1,5 @@
 {
-  "extends": "@pareto/config/typescript/nextjs",
+  "extends": "@repo/config/typescript/nextjs",
   "compilerOptions": {
     "plugins": [
       {

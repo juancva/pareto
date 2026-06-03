@@ -13,7 +13,7 @@
  *   - A test user with credentials (admin@example.com / Password123! by default for local)
  *
  * Gate via env var to keep `pnpm test` clean:
- *   SUPABASE_INTEGRATION=1 pnpm --filter @pareto/storage test edge-functions.integration
+ *   SUPABASE_INTEGRATION=1 pnpm --filter @repo/storage test edge-functions.integration
  *
  * Env vars (all optional, with local defaults):
  *   SUPABASE_URL              http://127.0.0.1:54321

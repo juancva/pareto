@@ -1,5 +1,5 @@
 /**
- * Unit tests for validatePassword() in @pareto/validators.
+ * Unit tests for validatePassword() in @repo/validators.
  * P0 — used server-side and client-side before any profile mutation.
  *
  * validatePassword returns null on success, an error string on failure.

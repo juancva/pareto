@@ -1,5 +1,5 @@
 /**
- * @pareto/storage: cross-platform storage adapters with two intentional shapes.
+ * @repo/storage: cross-platform storage adapters with two intentional shapes.
  *
  * ┌─────────────────────────┬──────────────────────────────────────────────────┐
  * │ uploadAvatar            │ uploadFile / linkFile / deleteFile                │

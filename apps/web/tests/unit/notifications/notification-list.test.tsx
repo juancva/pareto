@@ -19,7 +19,7 @@ const { mockUseNotifications, mockUseMarkRead, mockUseMarkAllRead } = vi.hoisted
   mockUseMarkAllRead: vi.fn(),
 }));
 
-vi.mock("@pareto/hooks", () => ({
+vi.mock("@repo/hooks", () => ({
   useNotifications: mockUseNotifications,
   useMarkRead: mockUseMarkRead,
   useMarkAllRead: mockUseMarkAllRead,

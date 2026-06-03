@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * React state wrapper around @pareto/storage's uploadFile.
+ * React state wrapper around @repo/storage's uploadFile.
  * Owns: isUploading, progress, error, retry, reset.
  * Delegates: signed-URL flow, compression, validation, timeouts -> uploadFile().
  *
@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { uploadFile } from "@pareto/storage";
+import { uploadFile } from "@repo/storage";
 import { reportError } from "@/lib/observability";
 import {
   FILES_BUCKET,
@@ -86,7 +86,7 @@ export function useFileUpload(options?: UseFileUploadOptions): UseFileUploadRetu
   }, []);
 
   // Stable identity: deps array is empty. Inputs flow via optsRef.
-  // uploadFile() in @pareto/storage already validates MIME + size and throws
+  // uploadFile() in @repo/storage already validates MIME + size and throws
   // user-friendly messages via toUploadUserMessage; the catch below maps the
   // throw to the hook's null-return contract.
   const upload = useCallback(async (file: File): Promise<UploadResult | null> => {

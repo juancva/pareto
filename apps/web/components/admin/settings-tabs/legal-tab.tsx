@@ -4,7 +4,7 @@ import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
-import { useLegalPages, LegalPageConflictError, legalKeys } from "@pareto/hooks";
+import { useLegalPages, LegalPageConflictError, legalKeys } from "@repo/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
 

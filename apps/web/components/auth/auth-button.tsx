@@ -1,8 +1,8 @@
 import { cache } from "react";
 import Link from "next/link";
-import type { UserProfile } from "@pareto/types";
-import type { AppRole } from "@pareto/types";
-import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
+import type { UserProfile } from "@repo/types";
+import type { AppRole } from "@repo/types";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";

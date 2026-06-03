@@ -10,7 +10,7 @@
  * - Deep-link routing when user taps a notification
  * - NotificationBell in the header right slot
  */
-import { tokens } from "@pareto/config/tailwind/tokens";
+import { tokens } from "@repo/config/tailwind/tokens";
 import { Tabs, useRouter } from "expo-router";
 import { House, User } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";

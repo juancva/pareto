@@ -12,7 +12,7 @@
  * Output: { data: { token, path, fileId }, error: null }
  *
  * Cross-platform: callable from web (supabase.functions.invoke) and mobile
- * (@pareto/db supabase.functions.invoke). Both auto-attach the session token.
+ * (@repo/db supabase.functions.invoke). Both auto-attach the session token.
  * ADR-0062, ADR-0089, ADR-0090.
  */
 

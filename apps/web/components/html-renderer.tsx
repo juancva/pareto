@@ -1,7 +1,7 @@
 "use client";
 
 import { sanitizeHtml } from "@/lib/sanitize-html";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 type HtmlRendererProps = {
   html: string;

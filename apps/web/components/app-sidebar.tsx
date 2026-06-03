@@ -20,7 +20,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NavUser, type NavUserProps } from "@/components/nav-user";
-import type { AppRole } from "@pareto/types/auth";
+import type { AppRole } from "@repo/types/auth";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { ADMIN_ROUTES } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";

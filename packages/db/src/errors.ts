@@ -52,7 +52,7 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   user_not_found: "Invalid email or password.",
   email_exists: "An account with this email already exists.",
   // This message surfaces Supabase's weak_password auth error. Client-side
-  // policy enforcement lives in @pareto/validators (PASSWORD_RULES + validatePassword).
+  // policy enforcement lives in @repo/validators (PASSWORD_RULES + validatePassword).
   weak_password:
     "Password must be at least 8 characters and include uppercase, lowercase, and a number.",
   over_request_rate_limit: "Too many attempts. Please wait a moment and try again.",

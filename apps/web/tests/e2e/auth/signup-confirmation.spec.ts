@@ -12,7 +12,7 @@
  *   4. `enable_confirmations = true` in supabase/config.toml (line 248 -- already set)
  *
  * Run:
- *   E2E=1 pnpm --filter @pareto/web test:e2e
+ *   E2E=1 pnpm --filter @repo/web test:e2e
  *
  * What this covers:
  *   - The sign-up form submits and GoTrue sends a real confirmation email.

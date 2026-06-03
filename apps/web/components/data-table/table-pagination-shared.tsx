@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 
-import { cn } from "@pareto/utils";
-import { formatNumber } from "@pareto/utils";
+import { cn } from "@repo/utils";
+import { formatNumber } from "@repo/utils";
 import {
   PaginationContent,
   PaginationEllipsis,

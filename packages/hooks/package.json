@@ -1,5 +1,5 @@
 {
-  "name": "@pareto/hooks",
+  "name": "@repo/hooks",
   "version": "0.0.0",
   "private": true,
   "exports": {
@@ -24,9 +24,9 @@
     "vitest": "^4.1.0"
   },
   "dependencies": {
-    "@pareto/db": "workspace:*",
-    "@pareto/types": "workspace:*",
-    "@pareto/utils": "workspace:*",
+    "@repo/db": "workspace:*",
+    "@repo/types": "workspace:*",
+    "@repo/utils": "workspace:*",
     "@tanstack/react-query": "^5.100.9"
   }
 }

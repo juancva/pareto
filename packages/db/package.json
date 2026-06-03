@@ -1,5 +1,5 @@
 {
-  "name": "@pareto/db",
+  "name": "@repo/db",
   "version": "0.0.0",
   "private": true,
   "exports": {
@@ -14,7 +14,7 @@
     "./index": "./src/index.ts"
   },
   "dependencies": {
-    "@pareto/types": "workspace:*"
+    "@repo/types": "workspace:*"
   },
   "peerDependencies": {
     "@supabase/supabase-js": ">=2.0.0",

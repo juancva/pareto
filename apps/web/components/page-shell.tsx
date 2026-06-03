@@ -1,4 +1,4 @@
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 import { Separator } from "@/components/ui/separator";
 
 interface PageShellProps {

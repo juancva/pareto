@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/react";
 import type { FormatAction } from "../../types";
 import type { VariantProps } from "class-variance-authority";
 import type { toggleVariants } from "@/components/ui/toggle";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 import { CaretDownIcon, LetterCaseCapitalizeIcon } from "@radix-ui/react-icons";
 import {
   DropdownMenu,

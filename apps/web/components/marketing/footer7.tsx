@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 interface Footer7Props {
   className?: string;

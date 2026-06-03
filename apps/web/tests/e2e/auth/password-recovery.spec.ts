@@ -11,7 +11,7 @@
  *   3. `agent-browser` CLI on PATH (v0.22+)
  *
  * Run:
- *   E2E=1 pnpm --filter @pareto/web test:e2e
+ *   E2E=1 pnpm --filter @repo/web test:e2e
  *
  * What this covers:
  *   - A confirmed user triggers forgot-password via the UI.

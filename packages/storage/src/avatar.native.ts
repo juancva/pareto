@@ -6,7 +6,7 @@
  * payload as JSON (0-byte uploads). We use fetch + FormData { uri, name, type }
  * which RN's fetch handles as a real multipart upload with actual file bytes.
  * The exported interface matches avatar.ts (web) exactly so callers import from
- * @pareto/storage without any platform branching.
+ * @repo/storage without any platform branching.
  *
  * Magic-byte validation is skipped here: RN assets are identified by URI, not
  * byte stream. Picker-side MIME filtering (expo-image-picker) is the equivalent
@@ -22,7 +22,7 @@
  *     instead of an inline fetch in apps/mobile.
  */
 
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 import {
   AVATARS_BUCKET,
   UPSERT_CACHE_CONTROL,

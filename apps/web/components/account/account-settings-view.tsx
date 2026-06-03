@@ -3,7 +3,7 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
-import { profileQueryOptions } from "@pareto/hooks";
+import { profileQueryOptions } from "@repo/hooks";
 import { AccountPageSkeleton } from "@/components/account/account-page-skeleton";
 import { AccountTabs } from "@/components/account/account-tabs";
 import { PageShell } from "@/components/page-shell";

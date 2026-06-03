@@ -36,8 +36,8 @@ import { useAdminUpdateProfile, useAdminUpdateEmail } from "@/lib/hooks/use-admi
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
 import { uploadAvatar } from "@/lib/storage/avatars";
 import { reportError } from "@/lib/observability";
-import { adminEditUserSchema } from "@pareto/validators";
-import type { AdminUser } from "@pareto/hooks";
+import { adminEditUserSchema } from "@repo/validators";
+import type { AdminUser } from "@repo/hooks";
 
 interface EditUserDialogProps {
   user: AdminUser | null;

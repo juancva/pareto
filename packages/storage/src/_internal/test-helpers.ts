@@ -1,5 +1,5 @@
 /**
- * Shared test helpers for @pareto/storage tests.
+ * Shared test helpers for @repo/storage tests.
  *
  * Internal to the package (not exported from index.ts). Used by avatar.test.ts
  * and file.test.ts so magic-byte validation can run against real byte payloads

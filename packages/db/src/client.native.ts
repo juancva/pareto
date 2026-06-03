@@ -10,7 +10,7 @@
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
-import type { Database } from "@pareto/types/database";
+import type { Database } from "@repo/types/database";
 import { reportError } from "./errors";
 
 const ExpoSecureStoreAdapter = {

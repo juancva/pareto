@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
 import { env } from "@/lib/env";
-import type { Database } from "@pareto/types";
+import type { Database } from "@repo/types";
 
 /**
  * Anon Supabase client for server-side use without cookies.

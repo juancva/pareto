@@ -1,6 +1,6 @@
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
 
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 interface HorizontalOverflowHintProps {
   id?: string;

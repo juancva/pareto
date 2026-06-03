@@ -2,7 +2,7 @@
 // the client table (useQueryStates), so the prefetch and client queryKeys match.
 // Per agent-os/standards/global/data-fetching-strategy.md (shape-match).
 import { parseAsString, parseAsInteger, type inferParserType } from "nuqs/server";
-import { ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE, type AuditLogParams } from "@pareto/hooks";
+import { ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE, type AuditLogParams } from "@repo/hooks";
 
 export const adminAuditLogsSearchParams = {
   search: parseAsString,

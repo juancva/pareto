@@ -2,7 +2,7 @@
  * Unit tests for packages/storage/src/file.ts
  * P2 — storage utility coverage.
  *
- * Mocks only external seams: @pareto/db (supabase client) and
+ * Mocks only external seams: @repo/db (supabase client) and
  * browser-image-compression (the npm dependency). Internal _internal/
  * modules run with real implementations; image tests use real magic bytes
  * so validateImageMagicBytes exercises actual byte-inspection logic.
@@ -20,7 +20,7 @@ const mockStorageFrom = vi.fn().mockReturnValue({
   uploadToSignedUrl: mockUploadToSignedUrl,
 });
 
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: () => ({
     functions: { invoke: mockInvoke },
     storage: { from: mockStorageFrom },

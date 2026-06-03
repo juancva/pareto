@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 function Card({
   className,
