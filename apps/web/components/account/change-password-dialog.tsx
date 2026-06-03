@@ -125,7 +125,7 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
             {form.formState.errors.root && (
               <Alert variant="destructive" role="alert">
                 <AlertCircle className="h-4 w-4" aria-hidden="true" />
