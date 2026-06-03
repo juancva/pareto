@@ -35,6 +35,16 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ type, token_hash });
   if (!error) {
+    // Recovery: verifyOtp put the session in the cookie server-side, so the client
+    // sees INITIAL_SESSION-with-session (NOT PASSWORD_RECOVERY). Without an explicit
+    // signal the update-password form cannot tell "arrived to reset" from "already
+    // signed in" and shows "Link expired". Append recovery=1 (informational only;
+    // the session was already verified above) so the form unlocks. next is already
+    // validated by validateRedirectUrl; the flag is ours, not user input.
+    if (type === "recovery") {
+      const sep = next.includes("?") ? "&" : "?";
+      redirect(`${next}${sep}recovery=1`);
+    }
     redirect(next);
   }
   void logError("auth/confirm", error.message, { type });
