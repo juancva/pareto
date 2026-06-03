@@ -23,6 +23,7 @@ For positioning and quick start, see [README.md](README.md).
 - [Detailed setup](#detailed-setup)
 - [Monorepo structure](#monorepo-structure)
 - [Shared packages](#shared-packages)
+- [Workspace scope (`@repo/*`)](#workspace-scope-repo)
 - [Current state & roadmap](#current-state--roadmap)
 - [Deploy to Vercel](#deploy-to-vercel)
 - [Claude Code (local config)](#claude-code-local-config)
@@ -268,6 +269,16 @@ pareto/
 | `@repo/validators` | Zod validation schemas                        | web, mobile                |
 
 Platform resolution: `@repo/db` exports `.web.ts` (SSR cookies via `@supabase/ssr`) for Next.js and `.native.ts` (expo-secure-store) for Expo. Metro and Next.js resolve the correct file automatically.
+
+## Workspace scope (`@repo/*`)
+
+The internal workspace scope is **`@repo/*`** by design — it is brand-neutral so forks do not need to rename it.
+
+**Do NOT rename `@repo/` when forking.** This scope is an internal monorepo convention (invisible to end users). Renaming it adds churn and failure surface on every fork. The fork script does not rename it.
+
+If you see `@repo/hooks`, `@repo/db`, `@repo/web`, etc. in imports: that is intentional. It is the scope of _this template's_ shared packages, and it carries to your product repo as-is.
+
+> If you strongly prefer a product-branded scope: do the rename manually after the fork is stable, as one committed find-replace. The CI check in `.github/workflows/web-ci.yml` (`Scope regression check` step) will then need to be updated or removed.
 
 ## Current state & roadmap
 
