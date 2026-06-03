@@ -90,6 +90,11 @@ async function createTestUser(label: string): Promise<TestUser> {
 describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
   let userA: TestUser;
   let userB: TestUser;
+  // adminUser is a third real user promoted to app_role='admin' via service-role.
+  // is_admin() (squashed_baseline.sql:1716) reads app_role from the profiles table at
+  // query time, so the promotion takes effect for adminUser's existing session without
+  // re-minting the JWT. This gives us the admin-POSITIVE half of audit_logs RLS.
+  let adminUser: TestUser;
   let admin: SupabaseClient;
 
   // Fixture row IDs we insert via service-role; cleaned up in afterAll.
@@ -100,7 +105,19 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
     admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    [userA, userB] = await Promise.all([createTestUser("a"), createTestUser("b")]);
+    [userA, userB, adminUser] = await Promise.all([
+      createTestUser("a"),
+      createTestUser("b"),
+      createTestUser("admin"),
+    ]);
+    // Promote the third user to admin via service-role (bypasses RLS on profiles).
+    const { error: promoteErr } = await admin
+      .from("profiles")
+      .update({ app_role: "admin" })
+      .eq("id", adminUser.userId);
+    if (promoteErr) {
+      throw new Error(`failed to promote admin test user: ${promoteErr.message}`);
+    }
   });
 
   afterAll(async () => {
@@ -126,7 +143,7 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
         );
     }
     // Delete the auth.users we created. Cascades to profiles.
-    for (const u of [userA, userB]) {
+    for (const u of [userA, userB, adminUser]) {
       if (u?.userId) {
         await admin.auth.admin.deleteUser(u.userId).catch(() => undefined);
       }
@@ -219,6 +236,33 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
       expect(bErr).toBeNull();
       expect(aRows).toEqual([]);
       expect(bRows).toEqual([]);
+    });
+
+    it("An admin user CAN read audit_logs rows (admin-positive case)", async () => {
+      // Seed a sentinel via service-role so there is at least one row to read.
+      const { data: seeded, error: seedErr } = await admin
+        .from("audit_logs")
+        .insert({
+          user_id: adminUser.userId,
+          action: "rls.admin-positive",
+          entity_type: "profile",
+          entity_id: adminUser.userId,
+        })
+        .select("id")
+        .single();
+      expect(seedErr).toBeNull();
+      if (seeded?.id) auditLogIds.push(seeded.id);
+
+      // The promoted admin passes the audit_logs_select_admin policy (is_admin() = true)
+      // and reads rows. This is the positive complement to the standard-user 0-rows case
+      // above: without it, a policy that silently denied admins too would pass undetected.
+      const { data: adminRows, error: adminErr } = await adminUser.client
+        .from("audit_logs")
+        .select("id")
+        .limit(5);
+
+      expect(adminErr).toBeNull();
+      expect(adminRows?.length ?? 0).toBeGreaterThanOrEqual(1);
     });
   });
 

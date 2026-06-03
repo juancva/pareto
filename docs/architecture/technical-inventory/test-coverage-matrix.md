@@ -98,30 +98,30 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 | 3 | sign-up-success | Auth | P0 | tested | 2026-05-25 |
 | 4 | forgot-password | Auth | P0 | tested | 2026-05-25 |
 | 5 | update-password | Auth | P0 | tested | 2026-05-25 |
-| 6 | oauth-callback | Auth | P0 | not-tested | - |
-| 7 | otp-confirm | Auth | P0 | not-tested | - |
-| 8 | auth-error | Auth | P1 | not-tested | - |
+| 6 | oauth-callback | Auth | P0 | tested | 2026-06-03 |
+| 7 | otp-confirm | Auth | P0 | tested | 2026-06-03 |
+| 8 | auth-error | Auth | P1 | tested | 2026-06-03 |
 | 9 | logout | Auth | P0 | tested | 2026-05-25 |
 | 10 | landing | Public/Marketing | P1 | tested | 2026-05-25 |
 | 11 | legal-index | Public/Marketing | P2 | tested | 2026-05-25 |
 | 12 | legal-detail | Public/Marketing | P2 | tested | 2026-05-25 |
 | 13 | legal-privacy-terms-variants | Public/Marketing | P2 | tested | 2026-05-25 |
 | 14 | account-settings | Account | P1 | partial | 2026-05-25 |
-| 15 | portal-root-redirect | Portal | P1 | not-tested | - |
-| 16 | portal-dashboard | Portal | P1 | not-tested | - |
-| 17 | admin-root-redirect | Admin | P1 | not-tested | - |
+| 15 | portal-root-redirect | Portal | P1 | tested | 2026-06-03 |
+| 16 | portal-dashboard | Portal | P1 | tested | 2026-06-03 |
+| 17 | admin-root-redirect | Admin | P1 | tested | 2026-06-03 |
 | 18 | admin-dashboard | Admin | P1 | not-tested | - |
 | 19 | admin-users | Admin | P1 | tested | 2026-05-25 |
 | 20 | admin-audit-logs | Admin | P1 | tested | 2026-05-25 |
 | 21 | admin-settings | Admin | P1 | tested | 2026-05-25 |
-| 22 | api-ai-chat | API | P1 | not-tested | - |
-| 23 | api-auth-logout | API | P0 | not-tested | - |
-| 24 | api-oauth-otp-callbacks | API | P0 | not-tested | - |
-| 25 | rls-app-role-enforcement | Cross-cutting | P0 | not-tested | - |
+| 22 | api-ai-chat | API | P1 | partial | 2026-06-03 |
+| 23 | api-auth-logout | API | P0 | tested | 2026-06-03 |
+| 24 | api-oauth-otp-callbacks | API | P0 | tested | 2026-06-03 |
+| 25 | rls-app-role-enforcement | Cross-cutting | P0 | tested | 2026-06-03 |
 | 26 | session-proxy-refresh | Cross-cutting | P0 | partial | 2026-05-25 |
-| 27 | realtime-subscribers | Cross-cutting | P1 | not-tested | - |
-| 28 | storage-upload | Cross-cutting | P1 | not-tested | - |
-| 29 | email-send-tracking | Cross-cutting | P1 | not-tested | - |
+| 27 | realtime-subscribers | Cross-cutting | P1 | tested | 2026-06-03 |
+| 28 | storage-upload | Cross-cutting | P1 | partial | 2026-06-03 |
+| 29 | email-send-tracking | Cross-cutting | P1 | partial | 2026-06-03 |
 | 30 | logging-observability-gates | Cross-cutting | P1 | not-tested | - |
 | 31 | email-change | Account | P0 | tested | 2026-05-26 |
 
@@ -413,6 +413,26 @@ Re-ran the 9 BLOCKED/inconclusive flows isolated (`supabase stop && start` to cl
 **Lesson (audit-role bug class):** any admin-facing SECURITY DEFINER RPC that writes its audit row via `log_audit_event` will fail for real authenticated admins (the helper's `assert_internal_role` gate rejects role=`authenticated`). The correct pattern for admin RPCs is a direct INSERT into `audit_logs` (the RPC's `is_admin()` guard + postgres ownership is the real authorization). The long-term fix is at the helper layer (an admin-context audit helper), tracked as DRY debt — this is now the 3rd RPC repeating the direct-INSERT workaround.
 
 **Lesson (TestSprite stateful false-negatives):** never trust a single TestSprite FAIL/BLOCKED on a stateful flow without verifying against DB ground truth. Its browser agent retries/double-submits, which produces spurious failures after the first successful mutation. Run stateful admin flows isolated and confirm the DB state.
+
+## Fase 3 coverage additions (audit-cert, 2026-06-03)
+
+Closed the 13 coverage gaps from `docs/qa/2026-06-02-audit-cert-findings.md`. New test files:
+
+| Layer | File | Covers |
+|---|---|---|
+| Unit P0 | `apps/web/tests/unit/lib/sanitize-html.test.ts` | DOMPurify XSS guard (legal whitelist + render pass), 15 cases |
+| Unit P0 | `apps/web/tests/unit/auth/logout-route.test.ts` | POST /api/auth/logout (CSRF gate, audit, fail-safe), 8 cases |
+| Unit P1 | `packages/hooks/__tests__/use-mark-all-read.test.ts` | optimistic mark-all + rollback, 3 cases |
+| Unit P1 | `packages/hooks/__tests__/use-realtime-notifications.test.ts` | ref-count + SIGNED_OUT/TOKEN_REFRESHED/SIGNED_IN lifecycle, 7 cases |
+| Unit (added) | `tests/unit/errors/supabase-errors.test.ts` | +40001 concurrent_modification mapping (EC1) |
+| Integration P0 | `apps/web/tests/integration/rls/multi-user-rls.integration.test.ts` | +admin-positive audit_logs read (was restrictive-only) |
+| Edge (Deno) P1 | `supabase/functions/{send-email,send-push,storage-create-upload-url,storage-confirm-file,storage-delete-file}/index.test.ts` | guard-order (method, auth, rate-limit, body cap, validation), 24 cases |
+| E2E P1 | `apps/web/tests/e2e/redirects.spec.ts` | /portal->dashboard, /admin->users |
+| E2E P2 | `apps/web/tests/e2e/error-page.spec.ts` | /error reason->message render |
+| E2E P0 | `apps/web/tests/e2e/auth/otp-confirm.spec.ts` | /confirm negatives + real-token positive |
+| E2E P2 | `apps/web/tests/e2e/api-ai-chat.spec.ts` | auth 401 + 503 degradation (+ AI_CHAT_LIVE=1 streaming) |
+
+**EF Deno runner (known limitation):** `pnpm test:functions` runs with `--node-modules-dir=auto --no-check`. The `auto` flag is required because pnpm's symlinked `node_modules` is not followed by Deno's `npm:` resolution; `--no-check` is required because that flag then exposes pnpm's `@types/react`, which conflicts with `send-email-hook`'s React Email render type-check. Net: EF tests validate guard-order at RUNTIME; per-file type-checking is still available via `deno check <file>`. send-email-hook's react import is pinned to the exact lockfile version so the runner does not clobber `node_modules/react`.
 
 ## Priority Levels
 

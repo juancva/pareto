@@ -34,7 +34,11 @@
 // render is re-exported from @react-email/components; pin the SAME version the
 // templates AND the Node adapter (apps/web ^1.0.10) use, for ADR-0080 render parity.
 import { render } from "npm:@react-email/components@1.0.10";
-import React from "npm:react@19";
+// Pin the EXACT version in the repo lockfile (not the floating `@19`). Under
+// `pnpm test:functions` (--node-modules-dir=auto), a floating `@19` resolves to the
+// latest 19.x and rewrites node_modules/react, breaking apps/web's react/react-dom
+// parity until `pnpm install --frozen-lockfile`. The exact pin avoids that clobber.
+import React from "npm:react@19.2.0";
 
 import { logger } from "../_shared/logger.ts";
 import { getBrand } from "../_shared/get-brand.ts";
