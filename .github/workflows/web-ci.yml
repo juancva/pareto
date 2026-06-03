@@ -106,6 +106,8 @@ jobs:
             | grep -v 'pnpm-lock.yaml' \
             | grep -vE 'docs/(decisions|archive|research|qa|security)/' \
             | grep -vE 'trees/' \
+            | grep -vE '\.github/workflows/web-ci\.yml' \
+            | grep -vE '\.c(ursor|laude)/rules/workspace-scope-neutral\.(mdc|md)' \
             | head -10)
           if [ -n "$FOUND" ]; then
             echo "ERROR: @pareto/ scope found in non-historical files:"
