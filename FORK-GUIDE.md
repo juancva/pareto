@@ -232,6 +232,16 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 
 Local Supabase Studio: [http://127.0.0.1:54323](http://127.0.0.1:54323). Inbucket (email testing): [http://127.0.0.1:54324](http://127.0.0.1:54324).
 
+**Email delivery mode (Mailpit vs Resend).** Auth and welcome emails route to Mailpit (local capture, the test-safe default) or to Resend (real inboxes). Switch with:
+
+```bash
+pnpm email:status     # show the current mode
+pnpm email:resend     # send real mail via Resend (needs RESEND_API_KEY in apps/web/.env.local)
+pnpm email:mailpit    # capture in Mailpit (required before pnpm test:e2e)
+```
+
+`pnpm test:e2e` fails fast if you are not in Mailpit mode (its email-link specs poll Mailpit), so you cannot forget to switch back.
+
 ## Monorepo structure
 
 ```
