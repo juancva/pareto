@@ -276,4 +276,13 @@ function useMarkAllRead() {
   });
 }
 
-export { useNotifications, useUnreadCount, useMarkRead, useMarkAllRead };
+export {
+  useNotifications,
+  useUnreadCount,
+  useMarkRead,
+  useMarkAllRead,
+  // Exported for unit testing the ref-counted realtime lifecycle (mount/ref-count,
+  // SIGNED_OUT teardown, TOKEN_REFRESHED/SIGNED_IN rebuild). Not intended for app use:
+  // useNotifications and useUnreadCount call it internally.
+  useRealtimeNotifications,
+};
