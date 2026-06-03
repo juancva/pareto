@@ -17,7 +17,7 @@ import {
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { CursorPagination } from "@/components/data-table/cursor-pagination";
 import { columns } from "@/app/(app)/admin/audit-logs/columns";
-import { useAdminAuditLogs, type AuditLogEntry } from "@pareto/hooks";
+import { useAdminAuditLogs, type AuditLogEntry } from "@repo/hooks";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { AuditLogFilters } from "@/components/admin/audit-log/filters";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";

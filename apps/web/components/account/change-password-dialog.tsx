@@ -4,13 +4,13 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { isAuthError } from "@supabase/supabase-js";
-import { createClient } from "@pareto/db";
-import { handleAuthError } from "@pareto/db/errors";
+import { createClient } from "@repo/db";
+import { handleAuthError } from "@repo/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import {
   changePasswordWithCurrentSchema,
   type ChangePasswordWithCurrentValues,
-} from "@pareto/validators";
+} from "@repo/validators";
 import { AlertCircle } from "lucide-react";
 // S5-SF01: use wrapper with dedup guards (300ms window); never import toast
 // directly from "sonner".

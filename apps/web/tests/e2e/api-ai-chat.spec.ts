@@ -9,7 +9,7 @@
  *   OPENROUTER_API_KEY (skipped when absent, as it is on the local stack).
  * @pre-req `pnpm dev` + `pnpm supabase:start`.
  *
- * Run: E2E=1 pnpm --filter @pareto/web test:e2e
+ * Run: E2E=1 pnpm --filter @repo/web test:e2e
  *
  * What this covers (apps/web/app/api/ai/chat/route.ts):
  *   - unauthenticated POST -> 401 (the auth guard, no key needed)

@@ -3,8 +3,8 @@
 import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { createClient } from "@pareto/db";
-import { toAppError } from "@pareto/db/errors";
+import { createClient } from "@repo/db";
+import { toAppError } from "@repo/db/errors";
 import type { AuthChangeEvent } from "@supabase/supabase-js";
 
 import { notificationKeys } from "./query-keys/notifications";

@@ -2,7 +2,7 @@
 
 import { ShieldIcon, LayoutDashboardIcon, UserIcon, LogOutIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { AppRole } from "@pareto/types";
+import type { AppRole } from "@repo/types";
 import { ADMIN_ROUTES, AUTH_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";
 

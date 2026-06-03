@@ -1,5 +1,5 @@
 import { UserAvatar } from "@/components/user-avatar";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 export interface NavUserBase {
   firstName: string | null;

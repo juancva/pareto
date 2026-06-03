@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 import { getShortcutKey } from "../utils";
 
 export interface ShortcutKeyProps extends React.ComponentProps<"span"> {

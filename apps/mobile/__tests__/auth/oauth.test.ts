@@ -3,7 +3,7 @@
  * @domain auth
  * @covers OAuth PKCE flow: browser open, code extraction, session exchange, cancel, browser throw, missing code
  */
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 import * as WebBrowser from "expo-web-browser";
 
 import { signInWithOAuth } from "@/lib/auth/oauth";

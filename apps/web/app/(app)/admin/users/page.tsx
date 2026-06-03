@@ -6,7 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
-import { adminUsersQueryOptions } from "@pareto/hooks";
+import { adminUsersQueryOptions } from "@repo/hooks";
 import { adminUsersSearchParams, toAdminUsersParams } from "./search-params";
 
 export const metadata: Metadata = {

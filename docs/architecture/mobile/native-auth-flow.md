@@ -11,7 +11,7 @@ Authentication on native uses Supabase JS client (not @supabase/ssr) with secure
 
 ## Token Storage
 
-`expo-secure-store` stores the Supabase refresh token and access token in the device keychain (iOS Keychain, Android Keystore). The custom storage adapter lives in `@pareto/db/client.native.ts` and implements Supabase's `SupportedStorage` interface.
+`expo-secure-store` stores the Supabase refresh token and access token in the device keychain (iOS Keychain, Android Keystore). The custom storage adapter lives in `@repo/db/client.native.ts` and implements Supabase's `SupportedStorage` interface.
 
 ```
 createClient(url, key, {
@@ -57,4 +57,4 @@ For Google/Apple sign-in, configure universal links so the OAuth callback return
 
 ## Password Auth
 
-Email/password flows reuse `@pareto/validators` (password-schemas.ts) for client-side validation. The Supabase calls (`signInWithPassword`, `signUp`, `resetPasswordForEmail`) are identical to web since they use the same JS client.
+Email/password flows reuse `@repo/validators` (password-schemas.ts) for client-side validation. The Supabase calls (`signInWithPassword`, `signUp`, `resetPasswordForEmail`) are identical to web since they use the same JS client.

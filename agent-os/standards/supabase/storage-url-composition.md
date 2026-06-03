@@ -13,7 +13,7 @@ TECH: [supabase, react-query, frontend]
 
 DTO fields that surface a storage object MUST contain a full URL ready for `<img src>`, never the raw storage path. The conversion happens **once**, in the hook's mapper function (same place where snake_case becomes camelCase). UI consumers never see paths.
 
-For **public buckets**: compose via `getPublicStorageUrl(supabase, bucket, path)` from `@pareto/db/storage`.
+For **public buckets**: compose via `getPublicStorageUrl(supabase, bucket, path)` from `@repo/db/storage`.
 For **private buckets**: compose via `supabase.storage.from(bucket).createSignedUrl(path, expiresIn)` and return the signed URL (still inside the mapper). Caller may need to invalidate the cache before the URL expires.
 
 ## Why
@@ -26,9 +26,9 @@ Composing in each consumer creates N copies of the same conversion. Forgetting i
 
 ```ts
 // packages/hooks/src/use-admin-users.ts
-import { createClient } from "@pareto/db";
-import type { ParetoClient } from "@pareto/db/types";
-import { getPublicStorageUrl } from "@pareto/db/storage";
+import { createClient } from "@repo/db";
+import type { ParetoClient } from "@repo/db/types";
+import { getPublicStorageUrl } from "@repo/db/storage";
 
 const AVATARS_BUCKET = "avatars";
 

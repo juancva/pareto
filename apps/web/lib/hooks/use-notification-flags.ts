@@ -5,11 +5,11 @@ import {
   NOTIFICATION_FLAGS_QUERY_KEY,
   type NotificationFlagKey,
   type NotificationFlags,
-} from "@pareto/hooks";
+} from "@repo/hooks";
 import { reportError } from "@/lib/observability";
 import { updateNotificationFlagAction } from "@/lib/actions/notification-flags";
 
-// Read-path hook moved to @pareto/hooks (useNotificationFlags).
+// Read-path hook moved to @repo/hooks (useNotificationFlags).
 // Only the web-only mutation wrapper lives here until mobile needs it.
 
 const DEFAULT_FLAGS: NotificationFlags = {

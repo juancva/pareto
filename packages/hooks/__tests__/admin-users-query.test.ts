@@ -8,7 +8,7 @@
  * @type Unit
  * @critical-path No
  *
- * @pareto/db, errors, and storage are mocked; no real Supabase connection.
+ * @repo/db, errors, and storage are mocked; no real Supabase connection.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -18,12 +18,12 @@ const { mockRpc, mockToAppError } = vi.hoisted(() => ({
   mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
-vi.mock("@pareto/db", () => ({ createClient: vi.fn(() => ({ rpc: mockRpc })) }));
-vi.mock("@pareto/db/errors", () => ({
+vi.mock("@repo/db", () => ({ createClient: vi.fn(() => ({ rpc: mockRpc })) }));
+vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
   FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));
-vi.mock("@pareto/db/storage", () => ({
+vi.mock("@repo/db/storage", () => ({
   getPublicStorageUrl: vi.fn(() => "https://example.test/avatar.png"),
   STORAGE_BUCKETS: { AVATARS: "avatars" },
 }));

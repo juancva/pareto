@@ -3,12 +3,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { cn, triggerWelcomeEmail } from "@pareto/utils";
+import { cn, triggerWelcomeEmail } from "@repo/utils";
 import { env } from "@/lib/env";
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 import { reportError } from "@/lib/observability";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
-import { signUpSchema, type SignUpValues } from "@pareto/validators";
+import { signUpSchema, type SignUpValues } from "@repo/validators";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { logAuthEvent, recordConsent } from "@/lib/auth/server-actions";

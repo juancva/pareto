@@ -4,7 +4,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createAnonServerClient } from "@/lib/supabase/anon";
 import { logError } from "@/lib/logging";
-import type { Database } from "@pareto/types";
+import type { Database } from "@repo/types";
 
 export const PUBLIC_APP_SETTINGS_TAG = "public-app-settings";
 

@@ -8,7 +8,7 @@ import {
   isUnderAdmin,
   isUnderPortal,
 } from "@/lib/routes";
-import type { AppRole } from "@pareto/types";
+import type { AppRole } from "@repo/types";
 
 export interface NavState {
   isOnAdmin: boolean;

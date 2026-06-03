@@ -7,7 +7,7 @@ import { render, screen, fireEvent } from "@testing-library/react-native";
 import React from "react";
 
 // Mock hooks BEFORE importing the screen
-jest.mock("@pareto/hooks", () => ({
+jest.mock("@repo/hooks", () => ({
   useAdminUsers: jest.fn(() => ({
     data: {
       users: [
@@ -45,7 +45,7 @@ beforeEach(() => {
 
 describe("AdminUsersScreen", () => {
   it("renders loading state", () => {
-    const { useAdminUsers } = require("@pareto/hooks");
+    const { useAdminUsers } = require("@repo/hooks");
     (useAdminUsers as jest.Mock).mockReturnValueOnce({
       data: null,
       isLoading: true,
@@ -60,7 +60,7 @@ describe("AdminUsersScreen", () => {
 
   it("renders error state with retry button", () => {
     const mockRefetch = jest.fn();
-    const { useAdminUsers } = require("@pareto/hooks");
+    const { useAdminUsers } = require("@repo/hooks");
     (useAdminUsers as jest.Mock).mockReturnValueOnce({
       data: null,
       isLoading: false,
@@ -75,7 +75,7 @@ describe("AdminUsersScreen", () => {
   });
 
   it("renders empty state when no users", () => {
-    const { useAdminUsers } = require("@pareto/hooks");
+    const { useAdminUsers } = require("@repo/hooks");
     (useAdminUsers as jest.Mock).mockReturnValueOnce({
       data: { users: [], total: 0, page: 1, pageSize: 20, totalPages: 0 },
       isLoading: false,
@@ -103,7 +103,7 @@ describe("AdminUsersScreen", () => {
   });
 
   it("renders avatar initial from email when firstName is absent", () => {
-    const { useAdminUsers } = require("@pareto/hooks");
+    const { useAdminUsers } = require("@repo/hooks");
     (useAdminUsers as jest.Mock).mockReturnValueOnce({
       data: {
         users: [

@@ -8,8 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "@/components/ui/sonner";
-import { useNotificationFlags } from "@pareto/hooks";
-import type { NotificationFlagKey } from "@pareto/hooks";
+import { useNotificationFlags } from "@repo/hooks";
+import type { NotificationFlagKey } from "@repo/hooks";
 import { useToggleNotificationFlag } from "@/lib/hooks/use-notification-flags";
 
 interface NotificationToggleItem {

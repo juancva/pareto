@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useTheme } from "next-themes";
-import { useProfile } from "@pareto/hooks";
+import { useProfile } from "@repo/hooks";
 
 /**
  * Bridges the server-of-record theme preference (profiles.theme_preference)

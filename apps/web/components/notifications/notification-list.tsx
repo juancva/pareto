@@ -4,9 +4,9 @@ import { Info, CheckCircle2, AlertTriangle, XCircle, Settings, Bell } from "luci
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useNotifications, useMarkRead, useMarkAllRead } from "@pareto/hooks";
-import type { Notification, NotificationType } from "@pareto/hooks";
-import { cn, formatRelativeTime } from "@pareto/utils";
+import { useNotifications, useMarkRead, useMarkAllRead } from "@repo/hooks";
+import type { Notification, NotificationType } from "@repo/hooks";
+import { cn, formatRelativeTime } from "@repo/utils";
 
 const TYPE_ICONS: Record<NotificationType, typeof Info> = {
   info: Info,

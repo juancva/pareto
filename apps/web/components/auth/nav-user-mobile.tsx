@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { Fragment } from "react";
-import type { AppRole } from "@pareto/types";
-import { cn } from "@pareto/utils";
+import type { AppRole } from "@repo/types";
+import { cn } from "@repo/utils";
 import { NavUserBase, NavUserProfile } from "@/components/auth/nav-user-profile";
 import {
   Accordion,

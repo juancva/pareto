@@ -30,7 +30,7 @@ const { mockRpc, mockLogAdminAction, mockToAppError, mockReportError, mockChanne
 );
 
 // auth mock needed for use-realtime-admin-users.ts (onAuthStateChange TOKEN_REFRESHED guard)
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
     channel: mockChannel,
@@ -41,7 +41,7 @@ vi.mock("@pareto/db", () => ({
   })),
 }));
 
-vi.mock("@pareto/db/errors", () => ({
+vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
 }));
 
@@ -59,7 +59,7 @@ import {
   useDeactivateUser,
   useReactivateUser,
 } from "@/lib/hooks/use-admin-users";
-import { adminUsersKeys } from "@pareto/hooks";
+import { adminUsersKeys } from "@repo/hooks";
 
 function makeWrapper() {
   const queryClient = new QueryClient({

@@ -11,7 +11,7 @@ Strict dependency rules for monorepo packages. Prevents platform-specific code f
 | `packages/validators` | `zod` (import from `zod/v4`)                                                     | Platform-specific deps |
 | `packages/utils`      | `clsx`, `tailwind-merge`                                                         | Platform-specific deps |
 | `packages/db`         | `@supabase/supabase-js` (direct)                                                 | `next`, `react-native` |
-| `packages/hooks`      | `@tanstack/react-query`, `@pareto/db`, `@pareto/types`, `@pareto/utils` | `next`, `react-native` |
+| `packages/hooks`      | `@tanstack/react-query`, `@repo/db`, `@repo/types`, `@repo/utils` | `next`, `react-native` |
 
 ## Platform-Specific Deps via Peer Dependencies
 
@@ -67,7 +67,7 @@ These dependencies must NEVER appear in `packages/*/package.json`:
 - **packages/validators:** Zod schemas shared across web and mobile. Import from `zod/v4` only.
 - **packages/utils:** Platform-agnostic utilities. Only `clsx` and `tailwind-merge` as deps.
 - **packages/db:** Supabase client factory with platform resolution (.web.ts / .native.ts). Direct dep on `@supabase/supabase-js`, peer deps for platform adapters.
-- **packages/hooks:** TanStack Query hooks consuming `@pareto/db`. No platform imports.
+- **packages/hooks:** TanStack Query hooks consuming `@repo/db`. No platform imports.
 
 ## peerDependenciesMeta: Avoiding Phantom Peer Warnings
 

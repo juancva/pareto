@@ -4,7 +4,7 @@ import { reportError } from "@/lib/observability";
 import { getClientIp } from "@/lib/security/client-ip";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
-import { triggerWelcomeEmail } from "@pareto/utils";
+import { triggerWelcomeEmail } from "@repo/utils";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 

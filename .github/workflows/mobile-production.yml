@@ -71,7 +71,7 @@ jobs:
 
       # Runs unconditionally: typecheck does not require EXPO_TOKEN and gives forks immediate TS signal.
       - name: Type-check mobile app and its package dependencies
-        run: pnpm turbo typecheck --filter=@pareto/mobile...
+        run: pnpm turbo typecheck --filter=@repo/mobile...
 
       - name: Build production (iOS + Android)
         if: steps.expo_token.outputs.skip != 'true'

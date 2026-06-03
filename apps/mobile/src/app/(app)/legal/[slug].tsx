@@ -2,12 +2,12 @@
  * Legal page screen (terms, privacy) -- mobile parity with
  * apps/web/app/legal/[slug]/page.tsx.
  *
- * Uses the canonical useLegalPages hook from @pareto/hooks (entity-hook
+ * Uses the canonical useLegalPages hook from @repo/hooks (entity-hook
  * SSoT) which fetches via get_all_legal_pages RPC and subscribes to
  * realtime broadcasts. We pick the requested slug client-side from the
  * cached list, so navigating between pages is instant after first load.
  */
-import { useLegalPages } from "@pareto/hooks";
+import { useLegalPages } from "@repo/hooks";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { FileText } from "lucide-react-native";
 import React, { useMemo } from "react";

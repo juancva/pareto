@@ -4,8 +4,8 @@ import { FileText } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { HtmlRenderer } from "@/components/html-renderer";
 import { LastUpdatedCaption } from "@/components/last-updated-caption";
-import { toLegalPage } from "@pareto/hooks";
-import type { LegalPageRaw } from "@pareto/hooks";
+import { toLegalPage } from "@repo/hooks";
+import type { LegalPageRaw } from "@repo/hooks";
 
 const VALID_SLUGS = ["terms", "privacy"] as const;
 type LegalSlug = (typeof VALID_SLUGS)[number];

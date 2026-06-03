@@ -34,7 +34,7 @@
  * See: agent-os/standards/supabase/storage-rls-exception.md
  */
 
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 import {
   FILES_BUCKET,
   FILE_UPLOAD_MAX_SIZE_BYTES,

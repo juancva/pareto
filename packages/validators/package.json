@@ -1,5 +1,5 @@
 {
-  "name": "@pareto/validators",
+  "name": "@repo/validators",
   "version": "0.0.0",
   "private": true,
   "exports": {
@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "zod": "^4.3.6",
-    "@pareto/types": "workspace:*"
+    "@repo/types": "workspace:*"
   },
   "devDependencies": {
     "vitest": "^4.1.0"

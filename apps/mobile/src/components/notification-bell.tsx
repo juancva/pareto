@@ -6,7 +6,7 @@
  *
  * Badge caps at 99+. Hidden when count is 0 or loading.
  */
-import { useUnreadCount } from "@pareto/hooks";
+import { useUnreadCount } from "@repo/hooks";
 import { useRouter } from "expo-router";
 import { Bell } from "lucide-react-native";
 import React from "react";

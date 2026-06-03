@@ -7,10 +7,10 @@
  * any cookie-bound server client (monorepo-import-guard).
  */
 import { queryOptions } from "@tanstack/react-query";
-import type { ParetoClient } from "@pareto/db/types";
-import { toAppError } from "@pareto/db/errors";
-import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
-import type { PaginatedOffsetEnvelope } from "@pareto/types";
+import type { ParetoClient } from "@repo/db/types";
+import { toAppError } from "@repo/db/errors";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
+import type { PaginatedOffsetEnvelope } from "@repo/types";
 
 import { adminUsersKeys } from "../query-keys/admin";
 import { CACHE_TIERS } from "../query-config";
@@ -100,7 +100,7 @@ export function toAdminUser(raw: AdminUserRaw, client: ParetoClient): AdminUser 
  *
  * Accepts a ParetoClient so callers decide the client type:
  *  - Server Component (RSC):  pass the cookie-bound server client for prefetch.
- *  - Browser hook:            pass createClient() from @pareto/db.
+ *  - Browser hook:            pass createClient() from @repo/db.
  *
  * Param normalization (defaults) lives HERE so the queryKey produced for the
  * server prefetch is identical to the one the browser useQuery produces. If the

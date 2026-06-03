@@ -444,8 +444,8 @@ Use `@testing-library/react-native` with `jest-expo/ios` preset. Same philosophy
 pnpm add -D jest-expo @testing-library/react-native react-test-renderer @types/jest
 
 # Run
-pnpm --filter @pareto/mobile test        # All tests
-pnpm --filter @pareto/mobile test:ci     # CI mode with coverage
+pnpm --filter @repo/mobile test        # All tests
+pnpm --filter @repo/mobile test:ci     # CI mode with coverage
 ```
 
 **Test location:** `apps/mobile/__tests__/{feature}/` (folder-per-feature tree). Drop-in scalable: add new features as new folders.
@@ -503,4 +503,4 @@ Packages in `packages/` (hooks, validators, utils) are tested with Vitest, same 
 
 - **Unit/component tests:** Run in `mobile-e2e.yml` as first step (fast fail before Maestro)
 - **Maestro E2E:** Nightly + manual dispatch (expensive: macOS runner + iOS simulator build)
-- **Turbo caching:** `@pareto/mobile#test` has explicit inputs/outputs for cache correctness
+- **Turbo caching:** `@repo/mobile#test` has explicit inputs/outputs for cache correctness

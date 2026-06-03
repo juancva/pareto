@@ -2,11 +2,11 @@
  * Login screen (Pareto mobile).
  *
  * Parity with web: email/password flow via supabase.auth.signInWithPassword.
- * Uses @pareto/validators loginSchema for client-side validation.
+ * Uses @repo/validators loginSchema for client-side validation.
  * Never uses @supabase/ssr or next/headers (mobile-auth-pattern rule).
  */
-import { createClient } from "@pareto/db";
-import { loginSchema, type LoginInput } from "@pareto/validators";
+import { createClient } from "@repo/db";
+import { loginSchema, type LoginInput } from "@repo/validators";
 import { Link } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, View } from "react-native";
@@ -17,7 +17,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { handleAuthError } from "@pareto/db/errors";
+import { handleAuthError } from "@repo/db/errors";
 import { signInWithOAuth, type OAuthProvider } from "@/lib/auth/oauth";
 import { reportError, trackEvent } from "@/lib/observability";
 

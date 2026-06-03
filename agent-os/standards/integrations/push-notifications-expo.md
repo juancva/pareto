@@ -59,7 +59,7 @@ Service role inserts/revokes tokens on behalf of users when triggered by webhook
 import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 
 async function registerPushToken(userId: string) {
   if (!Device.isDevice) return; // skip in simulator

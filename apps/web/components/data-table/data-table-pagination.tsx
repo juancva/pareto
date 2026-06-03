@@ -21,7 +21,7 @@ import {
 } from "@/components/data-table/table-pagination-shared";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
-import { formatNumber } from "@pareto/utils";
+import { formatNumber } from "@repo/utils";
 
 /* --------------------------------------------------------------------------
  * PARETO_PAGINATION_RANGE_COPY — offset footer left (total / empty state)

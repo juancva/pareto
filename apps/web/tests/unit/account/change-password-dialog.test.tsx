@@ -14,8 +14,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { render } from "@testing-library/react";
 
-vi.mock("@pareto/db", () => ({ createClient: vi.fn(() => ({ auth: {} })) }));
-vi.mock("@pareto/db/errors", () => ({ handleAuthError: vi.fn(() => "error") }));
+vi.mock("@repo/db", () => ({ createClient: vi.fn(() => ({ auth: {} })) }));
+vi.mock("@repo/db/errors", () => ({ handleAuthError: vi.fn(() => "error") }));
 vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

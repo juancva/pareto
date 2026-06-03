@@ -1,7 +1,7 @@
 "use client";
 
-import type { AppRole } from "@pareto/types";
-import { cn } from "@pareto/utils";
+import type { AppRole } from "@repo/types";
+import { cn } from "@repo/utils";
 import { ChevronDownIcon } from "lucide-react";
 
 import {

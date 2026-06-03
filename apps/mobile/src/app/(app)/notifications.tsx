@@ -9,7 +9,7 @@ import {
   useMarkAllRead,
   useMarkRead,
   useNotifications,
-} from "@pareto/hooks";
+} from "@repo/hooks";
 import { useNavigation, useRouter } from "expo-router";
 import { Bell } from "lucide-react-native";
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
@@ -22,7 +22,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import type { Notification } from "@pareto/hooks";
+import type { Notification } from "@repo/hooks";
 
 import { Text } from "@/components/ui/text";
 import { safeRouteFromPayload } from "@/lib/notifications/route-allowlist";

@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Eye, FileText, Lock, Palette, Shield, UserCog } from "lucide-react";
 
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 interface Feature {
   id: string;

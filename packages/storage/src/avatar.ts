@@ -15,8 +15,8 @@
  * baseline migration for the bucket policies).
  */
 
-import { createClient } from "@pareto/db";
-import type { ParetoClient } from "@pareto/db/types";
+import { createClient } from "@repo/db";
+import type { ParetoClient } from "@repo/db/types";
 import {
   AVATARS_BUCKET,
   UPSERT_CACHE_CONTROL,

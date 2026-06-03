@@ -18,7 +18,7 @@ const { mockHandleAuthError } = vi.hoisted(() => ({
   mockHandleAuthError: vi.fn((err) => `mapped: ${(err as Error).message}`),
 }));
 
-vi.mock("@pareto/db/errors", () => ({
+vi.mock("@repo/db/errors", () => ({
   handleAuthError: mockHandleAuthError,
 }));
 

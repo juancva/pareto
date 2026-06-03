@@ -139,7 +139,7 @@ Deno.serve(async (req: Request) => {
 // ---------------------------------------------------------------------------
 // How to call from mobile (Expo)
 // ---------------------------------------------------------------------------
-// import { supabase } from '@pareto/db'  // resolves to client.native.ts
+// import { supabase } from '@repo/db'  // resolves to client.native.ts
 //
 // const { data, error } = await supabase.functions.invoke('business-logic', {
 //   body: { exampleParam: 'value' },

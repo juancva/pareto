@@ -23,6 +23,7 @@ For positioning and quick start, see [README.md](README.md).
 - [Detailed setup](#detailed-setup)
 - [Monorepo structure](#monorepo-structure)
 - [Shared packages](#shared-packages)
+- [Workspace scope (`@repo/*`)](#workspace-scope-repo)
 - [Current state & roadmap](#current-state--roadmap)
 - [Deploy to Vercel](#deploy-to-vercel)
 - [Claude Code (local config)](#claude-code-local-config)
@@ -118,7 +119,7 @@ Tests that actually run, not just a testing framework installed.
 
 The same auth flows work on web and on iOS/Android. No separate mobile auth system to maintain.
 
-- **Email/password auth on mobile:** login, sign-up, forgot password, and update-password screens. Zod validation from `@pareto/validators` (shared with web). `friendlyAuthError()` maps Supabase error codes to user-readable messages.
+- **Email/password auth on mobile:** login, sign-up, forgot password, and update-password screens. Zod validation from `@repo/validators` (shared with web). `friendlyAuthError()` maps Supabase error codes to user-readable messages.
 - **OAuth PKCE (Apple + GitHub) on mobile:** `supabase-js` owns the PKCE verifier. `openAuthSessionAsync` + `exchangeCodeForSession` complete the flow without manual crypto. Never logs token, code, or verifier.
 - **Profile management on mobile:** same `get_my_profile` / `update_my_profile` RPCs and `useProfile` / `useUpdateProfile` hooks as the web app. Avatar upload via `expo-image-picker` to the shared `avatars` Supabase Storage bucket.
 - **Deep-link routing:** `pareto://update-password` and `pareto://auth/callback` handle email deep-links and OAuth callbacks.
@@ -164,8 +165,8 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 | Framework       | Next.js 16 (App Router)                                 | Expo SDK 55 (Expo Router)                   |
 | Database & auth | Supabase (PostgreSQL, Auth, Storage, Realtime)          | Same (shared)                               |
 | UI              | React 19 + Tailwind v4 + shadcn/ui (radix-vega, OKLCH)  | React Native + NativeWind + RN Reusables    |
-| Data fetching   | TanStack React Query v5                                 | Same (shared via `@pareto/hooks`)           |
-| Forms           | react-hook-form + Zod                                   | Zod (shared via `@pareto/validators`)       |
+| Data fetching   | TanStack React Query v5                                 | Same (shared via `@repo/hooks`)           |
+| Forms           | react-hook-form + Zod                                   | Zod (shared via `@repo/validators`)       |
 | Observability   | PostHog (client + server)                               | PostHog React Native                        |
 | Testing         | Vitest + React Testing Library                          | Vitest (shared packages)                    |
 | Language        | TypeScript (strict mode)                                | Same                                        |
@@ -260,14 +261,24 @@ pareto/
 
 | Package              | Purpose                                       | Consumed by                |
 | -------------------- | --------------------------------------------- | -------------------------- |
-| `@pareto/config`     | Tailwind design tokens, TypeScript configs    | web, mobile                |
-| `@pareto/db`         | Supabase clients with platform resolution     | web, mobile                |
-| `@pareto/hooks`      | TanStack Query hooks (useProfile, etc.)       | web, mobile                |
-| `@pareto/types`      | Database types, auth types, DTOs              | web, mobile, all packages  |
-| `@pareto/utils`      | `cn()`, formatters, helpers                   | web, mobile                |
-| `@pareto/validators` | Zod validation schemas                        | web, mobile                |
+| `@repo/config`     | Tailwind design tokens, TypeScript configs    | web, mobile                |
+| `@repo/db`         | Supabase clients with platform resolution     | web, mobile                |
+| `@repo/hooks`      | TanStack Query hooks (useProfile, etc.)       | web, mobile                |
+| `@repo/types`      | Database types, auth types, DTOs              | web, mobile, all packages  |
+| `@repo/utils`      | `cn()`, formatters, helpers                   | web, mobile                |
+| `@repo/validators` | Zod validation schemas                        | web, mobile                |
 
-Platform resolution: `@pareto/db` exports `.web.ts` (SSR cookies via `@supabase/ssr`) for Next.js and `.native.ts` (expo-secure-store) for Expo. Metro and Next.js resolve the correct file automatically.
+Platform resolution: `@repo/db` exports `.web.ts` (SSR cookies via `@supabase/ssr`) for Next.js and `.native.ts` (expo-secure-store) for Expo. Metro and Next.js resolve the correct file automatically.
+
+## Workspace scope (`@repo/*`)
+
+The internal workspace scope is **`@repo/*`** by design — it is brand-neutral so forks do not need to rename it.
+
+**Do NOT rename `@repo/` when forking.** This scope is an internal monorepo convention (invisible to end users). Renaming it adds churn and failure surface on every fork. The fork script does not rename it.
+
+If you see `@repo/hooks`, `@repo/db`, `@repo/web`, etc. in imports: that is intentional. It is the scope of _this template's_ shared packages, and it carries to your product repo as-is.
+
+> If you strongly prefer a product-branded scope: do the rename manually after the fork is stable, as one committed find-replace. The CI check in `.github/workflows/web-ci.yml` (`Scope regression check` step) will then need to be updated or removed.
 
 ## Current state & roadmap
 

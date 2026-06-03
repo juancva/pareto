@@ -14,7 +14,7 @@ const { mockUpload, mockGetPublicUrl, mockGetSession } = vi.hoisted(() => ({
   }),
 }));
 
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     auth: { getSession: mockGetSession },
     storage: {

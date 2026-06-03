@@ -1,5 +1,5 @@
 /**
- * Unit tests for Zod password schemas in @pareto/validators.
+ * Unit tests for Zod password schemas in @repo/validators.
  * P0 — schema validation guards auth RPCs; failures here mean bad data reaches the server.
  *
  * Zod v4 is used (import from "zod/v4" in source).

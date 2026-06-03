@@ -6,15 +6,15 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import React from "react";
 
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 
 import SignUpScreen from "@/app/(auth)/sign-up";
 
-// Mock @pareto/utils so triggerWelcomeEmail is a controllable spy.
-// This mirrors how @pareto/db is mocked: jest auto-mock at module level.
+// Mock @repo/utils so triggerWelcomeEmail is a controllable spy.
+// This mirrors how @repo/db is mocked: jest auto-mock at module level.
 const mockTriggerWelcomeEmail = jest.fn().mockResolvedValue({ ok: true });
-jest.mock("@pareto/utils", () => ({
-  ...jest.requireActual("@pareto/utils"),
+jest.mock("@repo/utils", () => ({
+  ...jest.requireActual("@repo/utils"),
   triggerWelcomeEmail: (...args: unknown[]) => mockTriggerWelcomeEmail(...args),
 }));
 

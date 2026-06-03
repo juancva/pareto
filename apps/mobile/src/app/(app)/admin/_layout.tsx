@@ -1,4 +1,4 @@
-import { useProfile } from "@pareto/hooks";
+import { useProfile } from "@repo/hooks";
 import { Stack, useRouter } from "expo-router";
 import React, { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";

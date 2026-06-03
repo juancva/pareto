@@ -106,10 +106,10 @@ Colocation rule: unit tests live in `__tests__/` adjacent to source; E2E flows i
 ```yaml
 # .github/workflows/mobile-test.yml (excerpt)
 - name: P0 unit tests (EAS build gate)
-  run: pnpm --filter @pareto/mobile test:critical
+  run: pnpm --filter @repo/mobile test:critical
 
 - name: P1 unit tests (PR gate)
-  run: pnpm --filter @pareto/mobile test:pr
+  run: pnpm --filter @repo/mobile test:pr
 
 # P2 flows run in weekly scheduled job via Maestro Cloud or local runner
 ```
@@ -125,7 +125,7 @@ Colocation rule: unit tests live in `__tests__/` adjacent to source; E2E flows i
 
 ## Mocking Strategy
 
-- **Supabase:** mock `@pareto/db` module — return fixture data, never hit real DB
+- **Supabase:** mock `@repo/db` module — return fixture data, never hit real DB
 - **RevenueCat SDK:** mock `react-native-purchases` — use sandbox entitlement fixtures
 - **Expo modules:** mock via `jest.mock('expo-secure-store')` etc.
 - **Navigation:** wrap with `NavigationContainer` in tests; use `jest-expo` preset

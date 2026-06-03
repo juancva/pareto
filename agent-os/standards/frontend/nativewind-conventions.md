@@ -85,7 +85,7 @@ Import shared tokens from the config package. Never hardcode color hex values.
 
 ```ts
 // tailwind.config.ts in apps/mobile
-import { colors, spacing } from "@pareto/config/tailwind/tokens";
+import { colors, spacing } from "@repo/config/tailwind/tokens";
 
 export default {
   content: [
@@ -191,7 +191,7 @@ This is the most common error when porting web components to React Native.
 - **className** for all styling, never `StyleSheet.create` or inline style objects
 - **Platform prefixes** (`ios:`, `android:`) only when platforms need different values
 - **dark:** prefix for dark mode, prefer semantic tokens when available
-- **Design tokens** from `@pareto/config/tailwind/tokens`, never hardcoded hex values
+- **Design tokens** from `@repo/config/tailwind/tokens`, never hardcoded hex values
 - **NativeWind preset** required in every `tailwind.config.ts`
 - **Content paths** must include all directories and consumed packages using className
 - **global.css** with Tailwind directives is mandatory

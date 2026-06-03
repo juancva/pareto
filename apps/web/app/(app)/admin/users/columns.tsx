@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { formatRelativeTime } from "@pareto/utils";
+import { formatRelativeTime } from "@repo/utils";
 import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -17,7 +17,7 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
 });
 
-// S5-S03: formatRelativeTime now imported from @pareto/utils (canonical).
+// S5-S03: formatRelativeTime now imported from @repo/utils (canonical).
 // Previously this file duplicated the 13-line implementation. Notification-list
 // already used the shared version; this file was the drift.
 

@@ -29,7 +29,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 const isInternalHref = (href: string) => href.startsWith("/") && !href.startsWith("//");
 

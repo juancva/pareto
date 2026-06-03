@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useUnreadCount } from "@pareto/hooks";
+import { useUnreadCount } from "@repo/hooks";
 import { NotificationList } from "@/components/notifications/notification-list";
 
 export function NotificationBell() {

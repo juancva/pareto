@@ -14,7 +14,7 @@ import type {
   IntegrationLogPayload,
   LogLevel,
   Database,
-} from "@pareto/types";
+} from "@repo/types";
 
 // Typed RPC name: the compiler now catches typos in function names (e.g. the
 // prior log_error->log_event regression that shipped to production). Using

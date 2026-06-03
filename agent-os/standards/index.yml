@@ -343,7 +343,7 @@ integrations:
 
 react-query:
   mobile-query-client:
-    description: "React Query config for React Native: refetchOnWindowFocus must be false, focusManager via AppState, onlineManager via NetInfo, longer stale times for battery. CACHE_TIERS from @pareto/hooks."
+    description: "React Query config for React Native: refetchOnWindowFocus must be false, focusManager via AppState, onlineManager via NetInfo, longer stale times for battery. CACHE_TIERS from @repo/hooks."
   mutation-validation:
     description: "Validate mutation inputs with Zod at system boundary — 80/20 rule for validation"
   optimistic-updates:

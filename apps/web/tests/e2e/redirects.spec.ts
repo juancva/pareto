@@ -9,7 +9,7 @@
  *   2. `pnpm dev` (Next.js on http://localhost:3000)
  *   3. `agent-browser` CLI on PATH
  *
- * Run: E2E=1 pnpm --filter @pareto/web test:e2e
+ * Run: E2E=1 pnpm --filter @repo/web test:e2e
  *
  * What this covers (the two index redirects from CLAUDE.md Route Structure):
  *   - /portal -> /portal/dashboard (page-level redirect, apps/web/app/(app)/portal/page.tsx)

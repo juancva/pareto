@@ -1,7 +1,7 @@
 "use client";
 
-import { cn } from "@pareto/utils";
-import { getInitials } from "@pareto/utils";
+import { cn } from "@repo/utils";
+import { getInitials } from "@repo/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const SIZE_CLASSES = {

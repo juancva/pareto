@@ -16,7 +16,7 @@ import React, {
 } from "react";
 import { Alert, AppState } from "react-native";
 
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 
 import { clearPersistedCache } from "./query-client";
 

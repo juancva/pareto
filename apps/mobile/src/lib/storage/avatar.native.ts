@@ -1,7 +1,7 @@
 /**
  * Mobile avatar picker — picker logic only.
  *
- * Upload is delegated to @pareto/storage/avatar.native.ts, which handles
+ * Upload is delegated to @repo/storage/avatar.native.ts, which handles
  * retry, timeout, compression (stub for now; DEBT-013), and session token
  * management internally. This file owns:
  *   - Media library permission request
@@ -18,12 +18,12 @@
  *
  * Removed in this refactor (2026-05-19 DEBT-014):
  *   - Direct fetch to Supabase Storage REST API
- *   - accessToken parameter (session managed by @pareto/storage internally)
- *   - Inline retry / timeout logic (owned by @pareto/storage)
+ *   - accessToken parameter (session managed by @repo/storage internally)
+ *   - Inline retry / timeout logic (owned by @repo/storage)
  */
 import * as ImagePicker from "expo-image-picker";
 
-import { uploadAvatar } from "@pareto/storage";
+import { uploadAvatar } from "@repo/storage";
 import { reportError } from "@/lib/observability";
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -110,7 +110,7 @@ export async function pickAvatar(): Promise<AvatarPickResult> {
     const ext = extFor(mime);
     const filename = `avatar.${ext}`;
 
-    // Construct a File-like object that @pareto/storage/avatar.native.ts
+    // Construct a File-like object that @repo/storage/avatar.native.ts
     // accepts. The native adapter reads the `uri` field to build the FormData
     // multipart; `name` and `type` satisfy the File interface for TypeScript.
     const fileForUpload = {

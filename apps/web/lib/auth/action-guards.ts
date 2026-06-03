@@ -12,8 +12,8 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
 import { actionFail, type ActionError } from "@/lib/actions/types";
-import type { AppRole, UserProfile } from "@pareto/types/auth";
-import type { Database } from "@pareto/types";
+import type { AppRole, UserProfile } from "@repo/types/auth";
+import type { Database } from "@repo/types";
 
 type SupabaseServerClient = SupabaseClient<Database>;
 

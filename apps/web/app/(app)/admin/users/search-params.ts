@@ -2,7 +2,7 @@
 // the client table (useQueryStates), so the prefetch and client queryKeys match.
 // Per agent-os/standards/global/data-fetching-strategy.md (shape-match).
 import { parseAsString, parseAsInteger, type inferParserType } from "nuqs/server";
-import type { AdminUsersParams } from "@pareto/hooks";
+import type { AdminUsersParams } from "@repo/hooks";
 
 export const adminUsersSearchParams = {
   search: parseAsString.withDefault(""),

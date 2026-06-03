@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Label as LabelPrimitive } from "radix-ui";
 
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 // extends shadcn Label per agent-os/standards/frontend/form-patterns.md (required-field indicators)
 function Label({

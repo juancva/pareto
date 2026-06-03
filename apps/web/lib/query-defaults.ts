@@ -10,7 +10,7 @@
  * after hydration).
  */
 import type { DefaultOptions } from "@tanstack/react-query";
-import { CACHE_TIERS } from "@pareto/hooks";
+import { CACHE_TIERS } from "@repo/hooks";
 
 export const defaultQueryOptions: DefaultOptions = {
   queries: {

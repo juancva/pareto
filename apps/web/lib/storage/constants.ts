@@ -2,7 +2,7 @@
  * Web storage constants.
  *
  * Previously this file was a re-export shim pointing to
- * @pareto/storage/internal/constants (a package-internal file exposed via a
+ * @repo/storage/internal/constants (a package-internal file exposed via a
  * public export entry). That pattern leaked package internals over a public
  * subpath. Now the constants live here directly; packages/storage internal
  * modules continue to use their own copy in src/_internal/constants.ts.

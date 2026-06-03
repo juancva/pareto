@@ -18,7 +18,7 @@
  *   layer that reproduces the bug. Fix: migration 20260525221021 (direct audit INSERT).
  *
  * Gate via env var so default `pnpm test` stays clean (no Supabase prerequisite):
- *   SUPABASE_INTEGRATION=1 pnpm --filter @pareto/web test -- tests/integration/admin
+ *   SUPABASE_INTEGRATION=1 pnpm --filter @repo/web test -- tests/integration/admin
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

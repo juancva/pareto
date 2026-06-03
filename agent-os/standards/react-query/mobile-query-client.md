@@ -31,7 +31,7 @@ export const queryClient = new QueryClient({
 ```ts
 // apps/mobile/src/lib/query-client.ts
 import { QueryClient } from "@tanstack/react-query";
-import { CACHE_TIERS } from "@pareto/hooks";
+import { CACHE_TIERS } from "@repo/hooks";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -165,7 +165,7 @@ NetInfo.addEventListener((state) => {
 
 `=== true` treats `null` as offline, blocking all queries during the cold-start window. `!== false` is the correct idiom: only treat explicitly `false` as offline; unknown state defaults to online.
 
-## CACHE_TIERS from @pareto/hooks
+## CACHE_TIERS from @repo/hooks
 
 The `CACHE_TIERS` constant is defined in `packages/hooks` and shared between web and mobile:
 

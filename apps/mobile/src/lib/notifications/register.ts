@@ -17,7 +17,7 @@ import * as SecureStore from "expo-secure-store";
 import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 
 import { useAuth } from "@/lib/auth-context";
 import { reportError } from "@/lib/observability";

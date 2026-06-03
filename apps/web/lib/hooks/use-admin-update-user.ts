@@ -1,9 +1,9 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@pareto/db";
-import { toAppError } from "@pareto/db/errors";
-import { adminUsersKeys } from "@pareto/hooks";
+import { createClient } from "@repo/db";
+import { toAppError } from "@repo/db/errors";
+import { adminUsersKeys } from "@repo/hooks";
 import { reportError } from "@/lib/observability";
 import { changeUserEmailAction } from "@/lib/admin/server-actions";
 import { adminActionErrorMessage } from "@/lib/admin/errors";

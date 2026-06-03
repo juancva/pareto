@@ -3,11 +3,11 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
-import { cn } from "@pareto/utils";
-import { createClient } from "@pareto/db";
+import { cn } from "@repo/utils";
+import { createClient } from "@repo/db";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
-import { loginSchema, type LoginValues } from "@pareto/validators";
+import { loginSchema, type LoginValues } from "@repo/validators";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { resolveRedirectByRole } from "@/lib/auth/redirect-by-role";
 import { Button } from "@/components/ui/button";

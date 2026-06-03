@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
-import { useProfile, useUpdateProfile, useServerSyncedField } from "@pareto/hooks";
-import { handleError } from "@pareto/db/errors";
+import { useProfile, useUpdateProfile, useServerSyncedField } from "@repo/hooks";
+import { handleError } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
 import { uploadAvatar } from "@/lib/storage/avatars";
 

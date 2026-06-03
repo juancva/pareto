@@ -24,10 +24,10 @@ root/
 
 ## Rules
 
-- **Scope naming:** All workspace packages use `@pareto/*` scope. Forks rename the scope to match their project.
+- **Scope naming:** All workspace packages use `@repo/*` scope. Forks rename the scope to match their project.
 - **Workspace declaration:** `pnpm-workspace.yaml` declares `apps/*` and `packages/*`.
 - **Root package.json:** devDependencies only (turbo, typescript, eslint). No app-level deps at root.
-- **Workspace protocol:** Packages reference each other via `"@pareto/types": "workspace:*"` in package.json. Never use file paths or version numbers for internal packages.
+- **Workspace protocol:** Packages reference each other via `"@repo/types": "workspace:*"` in package.json. Never use file paths or version numbers for internal packages.
 - **Supabase directory:** Stays at repo root. Shared by all apps, never duplicated inside an app.
 - **Type generation:** `supabase gen types` outputs to `packages/types/database.types.ts` (single source of truth).
 
@@ -60,9 +60,9 @@ root/
 App-specific commands use the `--filter` flag:
 
 ```bash
-pnpm --filter @pareto/web dev
-pnpm --filter @pareto/mobile start
-pnpm --filter @pareto/validators test
+pnpm --filter @repo/web dev
+pnpm --filter @repo/mobile start
+pnpm --filter @repo/validators test
 ```
 
 Never `cd` into an app directory to run commands. Always run from root with `--filter`.
@@ -74,7 +74,7 @@ Every package needs three files:
 ```jsonc
 // package.json
 {
-  "name": "@pareto/types",
+  "name": "@repo/types",
   "version": "0.0.0",
   "exports": { ".": "./index.ts" },
 }
@@ -83,7 +83,7 @@ Every package needs three files:
 ```jsonc
 // tsconfig.json — extends shared config
 {
-  "extends": "@pareto/config/tsconfig.base.json",
+  "extends": "@repo/config/tsconfig.base.json",
 }
 ```
 

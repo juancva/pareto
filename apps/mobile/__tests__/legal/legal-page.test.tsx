@@ -26,7 +26,7 @@ jest.mock("lucide-react-native", () => ({
 }));
 
 const mockUseLegalPages = jest.fn();
-jest.mock("@pareto/hooks", () => ({
+jest.mock("@repo/hooks", () => ({
   useLegalPages: () => mockUseLegalPages(),
 }));
 
