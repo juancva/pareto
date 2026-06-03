@@ -17,6 +17,11 @@ export default defineConfig({
     // unaffected (E2E unset).
     fileParallelism: process.env.E2E === "1" ? false : true,
     globalSetup: process.env.E2E === "1" ? ["./tests/e2e/global-setup.ts"] : [],
+    // E2E teardown (afterEach) issues agent-browser commands that themselves
+    // time out at 15s. Vitest's default 10s hookTimeout fires first and fails
+    // the spec on teardown even though the test body passed. Give E2E hooks +
+    // test bodies a generous window; unit runs keep vitest defaults (E2E unset).
+    ...(process.env.E2E === "1" ? { hookTimeout: 40000, testTimeout: 60000 } : {}),
   },
   resolve: {
     alias: {
