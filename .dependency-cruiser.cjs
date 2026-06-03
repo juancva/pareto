@@ -55,6 +55,18 @@ module.exports = {
         ],
       },
     },
+    {
+      // Deps point INWARD: shared packages/* must never import app code.
+      // A packages/* file reaching into apps/* inverts the dependency direction
+      // and breaks the cross-platform contract (web + mobile both consume
+      // packages/, so an apps/web import would not resolve on mobile). This was
+      // implicit before; declared here as a living doc (AR-n1).
+      name: "packages-no-apps",
+      severity: "error",
+      comment: "packages/* must not import from apps/* — dependencies point inward.",
+      from: { path: "^packages/" },
+      to: { path: "^apps/" },
+    },
   ],
 
   options: {
