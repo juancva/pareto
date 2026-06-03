@@ -230,13 +230,15 @@ export async function handler(req: Request): Promise<Response> {
     return jsonResponse(400, { error: "Invalid payload" });
   }
 
-  // Recipient + token are action-aware: email_change targets the NEW address with
-  // its dedicated token_hash_new; every other action uses the user's own address
-  // and token_hash. The fallbacks never fire post-validation (email_change has
-  // new_email by the guard above); they only satisfy the optional payload types.
+  // Recipient + token are action-aware. email_change targets the NEW address (proves
+  // control of the new mailbox). For the token, GoTrue populates token_hash_new ONLY
+  // when double_confirm_changes=true (the two-email flow); under single-confirm it
+  // sends one operative token in token_hash and leaves token_hash_new EMPTY (""), so
+  // prefer token_hash_new only when non-empty (?? would keep "" and break the link).
+  // The new_email fallback never fires post-validation (the guard above ensures it).
   const recipient = actionType === "email_change" ? user.new_email ?? user.email : user.email;
-  const linkToken = actionType === "email_change"
-    ? email_data.token_hash_new ?? email_data.token_hash
+  const linkToken = actionType === "email_change" && email_data.token_hash_new?.trim()
+    ? email_data.token_hash_new
     : email_data.token_hash;
   const maskedTo = maskEmail(recipient);
 
