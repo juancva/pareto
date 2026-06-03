@@ -1,6 +1,6 @@
 # Workspace Scope Neutral
 
-The workspace package scope is `@repo/*` by design (ADR-NNNN, cross-ref ADR-0051, ADR-0059).
+The workspace package scope is `@repo/*` by design (ADR-0127, cross-ref ADR-0051, ADR-0059).
 
 ## Policy
 
