@@ -28,7 +28,7 @@ const Cta11 = ({
         <div className="bg-accent flex w-full flex-col gap-10 overflow-hidden rounded-lg p-8 md:rounded-xl lg:flex-row lg:items-center lg:p-12">
           <div className="flex-1">
             <h2 className="mb-3 text-2xl font-semibold md:mb-4 md:text-4xl lg:mb-6">{heading}</h2>
-            <p className="text-muted-foreground max-w-xl lg:text-lg">{description}</p>
+            <p className="text-accent-foreground max-w-xl lg:text-lg">{description}</p>
           </div>
           {buttons.length > 0 && (
             <div className="shrink-0">

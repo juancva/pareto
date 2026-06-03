@@ -110,10 +110,10 @@ const Navbar = ({
           <div className="flex items-center gap-2">
             {authActions ?? (
               <>
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="outline" size="sm" className="min-h-11">
                   <Link href={auth.login.url}>{auth.login.title}</Link>
                 </Button>
-                <Button asChild size="sm">
+                <Button asChild size="sm" className="min-h-11">
                   <Link href={auth.signup.url}>{auth.signup.title}</Link>
                 </Button>
               </>

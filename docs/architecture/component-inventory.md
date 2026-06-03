@@ -22,7 +22,7 @@ Pages that came with the Supabase starter template.
 | File | Purpose | Classification | Modified? | Uses shadcn? | Semantic tokens? | Verdict |
 |------|---------|---------------|-----------|-------------|-----------------|---------|
 | `app/page.tsx` | Minimal landing page placeholder | Clean placeholder | Rewritten | No | Yes | Keep (minimal, fork-ready) |
-| `app/protected/page.tsx` | Minimal authenticated dashboard placeholder | Clean placeholder | Rewritten (metadata: "Dashboard") | No | Yes (bg-accent, text-foreground) | Keep (minimal, fork-ready) |
+| `app/(app)/portal/dashboard/page.tsx` | Minimal authenticated dashboard placeholder | Clean placeholder | Rewritten (metadata: "Dashboard") | No | Yes (bg-accent, text-foreground) | Keep (minimal, fork-ready) |
 | `app/layout.tsx` | Root layout: font, theme, providers | Layout | Yes (Toaster richColors closeButton position="bottom-right" added) | No | Yes (bg-background via globals.css) | Keep |
 | `app/(auth)/login/page.tsx` | Thin wrapper for LoginForm | Auth core | No | No | Yes | Keep as-is |
 | `app/(auth)/sign-up/page.tsx` | Thin wrapper for SignUpForm | Auth core | No | No | Yes | Keep as-is |
@@ -46,7 +46,7 @@ Pages that came with the Supabase starter template.
 |------|---------|---------------|-------------|-----------------|-----------|---------|
 | `components/auth-button.tsx` | Server component: login/signup links or logout | Auth core | Button | Yes | Yes (extracted LogoutButton) | Keep; compliant UI change |
 | `components/logout-button.tsx` | Client component: signOut + redirect | Auth core | Button | Yes | New (not in template) | Keep |
-| `components/login-form.tsx` | Email/password login | Auth form | Card, Button, Input, Label | Yes | Yes (OAuth row removed per ADR-0027) | Keep |
+| `components/auth/login-form.tsx` | Email/password login | Auth form | Card, Button, Input, Label | Yes | Yes (OAuth row removed per ADR-0027) | Keep |
 | `components/sign-up-form.tsx` | Email/password signup + validation | Auth form | Card, Button, Input, Label | Yes | Yes (OAuth row removed per ADR-0027) | Keep |
 | `components/forgot-password-form.tsx` | Password reset request with success state | Auth form | Card, Button, Input, Label | Yes | Minimal | Keep |
 | `components/update-password-form.tsx` | New password with session detection | Auth form | Card, Button, Input, Label | Yes | Yes (rewritten with validation) | Keep; see section 6 |
@@ -157,10 +157,10 @@ Rule: `.claude/rules/protect-prebuilt-code.md`
 | File | What changed | Classification | Verdict |
 |------|-------------|---------------|---------|
 | `app/layout.tsx` | Added PostHogProvider, QueryProvider, Geist font, Toaster (richColors, closeButton, position="bottom-right") | Extension (providers) + Config | **Compliant** |
-| `app/protected/page.tsx` | getClaims() replaces getUser() | Logic (auth call) | **Compliant** (follows Supabase guidance for Fluid compute) |
+| `app/(app)/portal/dashboard/page.tsx` | getClaims() replaces getUser() | Logic (auth call) | **Compliant** (follows Supabase guidance for Fluid compute) |
 | `lib/supabase/proxy.ts` | Added returnUrl preservation on redirect | Logic extension | **Compliant** (core pattern untouched) |
 | `components/auth-button.tsx` | Extracted signOut to LogoutButton client component | UI restructure | **Compliant** (auth logic unchanged) |
-| `components/login-form.tsx` | Redirect to /protected; OAuth row removed (ADR-0027) | UI extension + config | **Compliant** |
+| `components/auth/login-form.tsx` | Redirect to /protected; OAuth row removed (ADR-0027) | UI extension + config | **Compliant** |
 | `components/sign-up-form.tsx` | Password confirm + redirect to /account; OAuth row removed (ADR-0027) | UI extension + validation | **Compliant** (password validation is extension, not core auth change) |
 | `components/update-password-form.tsx` | Rewritten: onAuthStateChange session detection, strength meter, expired link handling. Skeleton component added, aria-invalid/aria-describedby added to inputs. | Compliant | Auth calls (`updateUser`) unchanged. |
 

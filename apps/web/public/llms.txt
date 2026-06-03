@@ -1,0 +1,20 @@
+# Pareto
+
+> Production-ready Next.js + Supabase starter template where best practices (auth, RLS, admin, email, notifications, legal CMS, marketing, AI chat) are baked in, not bolted on. Fork it and ship without gluing the foundations from scratch.
+
+This is a forkable boilerplate. Replace this file's content with your product's description, key pages, and resource links when you fork. Keep the H1 (product name), the blockquote (one-line summary), and the link sections below so AI crawlers (Claude, GPT, Perplexity) can discover and cite your site accurately.
+
+## Pages
+
+- [Home](/): Product overview and primary call to action.
+- [Login](/login): Account sign-in.
+- [Sign up](/sign-up): Account creation.
+
+## Legal
+
+- [Terms of Service](/legal/terms): Usage terms for the service.
+- [Privacy Policy](/legal/privacy): How user data is collected and handled.
+
+## Notes
+
+- Authenticated areas (`/admin/*`, `/portal/*`) and API routes (`/api/*`) are private and excluded from crawling (see `/robots.txt`).

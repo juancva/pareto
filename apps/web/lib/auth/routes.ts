@@ -43,7 +43,12 @@ export const PUBLIC_AUTH_ROUTES: readonly string[] = [
  */
 export const PUBLIC_ROUTES: readonly string[] = ["/", "/legal", ...MARKETING_PUBLIC_PREFIXES];
 
-export const PUBLIC_FILES: readonly string[] = ["/robots.txt", "/sitemap.xml", "/manifest.json"];
+export const PUBLIC_FILES: readonly string[] = [
+  "/robots.txt",
+  "/sitemap.xml",
+  "/manifest.json",
+  "/llms.txt",
+];
 
 // Module-level Sets for O(1) exact-match lookups on every request.
 // PUBLIC_ROUTES uses .some() (prefix iteration) — a Set cannot express prefix

@@ -136,10 +136,10 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
       const raw = data as unknown as PaginatedOffsetEnvelope<AdminUserRaw>;
       return {
         users: (raw.data ?? []).map((r: AdminUserRaw) => toAdminUser(r, client)),
-        total: raw.total,
-        page: raw.page,
-        pageSize: raw.page_size,
-        totalPages: raw.total_pages,
+        total: raw.total ?? 0,
+        page: raw.page ?? 0,
+        pageSize: raw.page_size ?? 0,
+        totalPages: raw.total_pages ?? 0,
       };
     },
     // S4-S01: FRESH tier (30s), not REALTIME (0ms). The Realtime broadcast in the

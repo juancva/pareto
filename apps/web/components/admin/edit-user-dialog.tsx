@@ -256,7 +256,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
           </DialogHeader>
 
           {/* gap-4 is correct in dialog context (gap-6 is for full-page forms) */}
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
             <AvatarUploader
               currentAvatarUrl={user.avatarUrl}
               firstName={firstName || (user.firstName ?? "")}

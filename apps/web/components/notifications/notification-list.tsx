@@ -37,6 +37,9 @@ function NotificationItem({
   return (
     <button
       type="button"
+      aria-label={`${notification.title}${notification.body ? `. ${notification.body}` : ""} (${
+        notification.isRead ? "read" : "unread, click to mark as read"
+      })`}
       className={cn(
         "border-border hover:bg-accent flex w-full gap-3 border-b px-4 py-3 text-left transition-colors",
         !notification.isRead && "bg-accent/50",
@@ -101,7 +104,7 @@ export function NotificationList() {
           <Button
             variant="ghost"
             size="sm"
-            className="h-auto px-2 py-1 text-xs"
+            className="min-h-11 text-xs"
             onClick={() => markAllRead.mutate()}
             disabled={markAllRead.isPending}
           >

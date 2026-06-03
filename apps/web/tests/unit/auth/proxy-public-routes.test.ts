@@ -58,4 +58,12 @@ describe("isPublicRoute — auth route exact-match (C03 regression)", () => {
     expect(isPublicRoute("/portal/dashboard")).toBe(false);
     expect(isPublicRoute("/admin/users")).toBe(false);
   });
+
+  it("public crawler files are public (WQ4: llms.txt + robots/sitemap/manifest)", () => {
+    // llms.txt must be reachable by AI crawlers; without this it 307s to /login.
+    expect(isPublicRoute("/llms.txt")).toBe(true);
+    expect(isPublicRoute("/robots.txt")).toBe(true);
+    expect(isPublicRoute("/sitemap.xml")).toBe(true);
+    expect(isPublicRoute("/manifest.json")).toBe(true);
+  });
 });
