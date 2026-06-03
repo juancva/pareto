@@ -75,7 +75,6 @@ function useUpdateOrganizationName() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
     },
-    onError: (err) => console.error("[pareto/hooks] useUpdateOrganizationName mutation error", err),
   });
 }
 

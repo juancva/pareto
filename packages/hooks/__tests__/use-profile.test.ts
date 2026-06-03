@@ -305,20 +305,12 @@ describe("useUpdateOrganizationName", () => {
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
-  it("calls console.error on mutation error", async () => {
-    mockRpc.mockResolvedValue({
-      data: null,
-      error: { code: "42501", message: "denied", details: "", hint: "" },
-    });
-    const { Wrapper } = makeWrapper();
-    mockConsoleError.mockClear();
-
-    const { result } = renderHook(() => useUpdateOrganizationName(), { wrapper: Wrapper });
-    result.current.mutate("Error Corp");
-
-    await waitFor(() => result.current.isError);
-    expect(mockConsoleError).toHaveBeenCalled();
-  });
+  // C3 (audit-cert): useUpdateOrganizationName no longer carries an onError
+  // console.error (aligned with useUpdateProfile — neither logs; the calling
+  // component surfaces the thrown error). The prior "calls console.error on
+  // mutation error" test was removed with the hook change. The RPC-error path
+  // is still covered by "maps RPC error via toAppError" above (toAppError call +
+  // isError state); only the now-absent logging assertion was dropped.
 
   it("invalidates profileKeys.mine() on successful mutation", async () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
