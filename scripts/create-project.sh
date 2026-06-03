@@ -216,7 +216,7 @@ sedi -e "s|127.0.0.1:3000|127.0.0.1:${DEV_PORT}|g" \
 
 # Update DEV_PORT default and package filter in dev-start.sh
 sedi "s/DEV_PORT:-3000/DEV_PORT:-${DEV_PORT}/" "$TARGET_DIR/scripts/dev-start.sh"
-sedi "s/@pareto\/web/@${PROJECT_NAME}\/web/g" "$TARGET_DIR/scripts/dev-start.sh"
+# Note: @repo/ is the neutral workspace scope — no rename needed on fork.
 
 # Update .env.local.example with correct ports
 if [ -f "$TARGET_DIR/.env.local.example" ]; then
