@@ -14,15 +14,15 @@ TECH: [nextjs, expo]
 ```
 pareto/
   apps/
-    web/          @pareto/web      Next.js 16 (App Router)
-    mobile/       @pareto/mobile   Expo SDK 55 (Expo Router)
+    web/          @repo/web      Next.js 16 (App Router)
+    mobile/       @repo/mobile   Expo SDK 55 (Expo Router)
   packages/
-    config/       @pareto/config   Tailwind tokens, TS base configs
-    db/           @pareto/db       Supabase clients (platform-split)
-    hooks/        @pareto/hooks    TanStack Query hooks (universal)
-    types/        @pareto/types    Database types, auth types, DTOs
-    utils/        @pareto/utils    cn(), formatters (universal)
-    validators/   @pareto/validators  Zod v4 schemas (universal)
+    config/       @repo/config   Tailwind tokens, TS base configs
+    db/           @repo/db       Supabase clients (platform-split)
+    hooks/        @repo/hooks    TanStack Query hooks (universal)
+    types/        @repo/types    Database types, auth types, DTOs
+    utils/        @repo/utils    cn(), formatters (universal)
+    validators/   @repo/validators  Zod v4 schemas (universal)
   supabase/       Migrations, edge functions, seed (shared infra, at root)
   pnpm-workspace.yaml
   turbo.json
@@ -36,47 +36,47 @@ pnpm-workspace.yaml patterns: `apps/*` and `packages/*`. Node linker: hoisted.
 
 | Package | Purpose | Platform | Consumers |
 |---|---|---|---|
-| `@pareto/config` | Tailwind preset, shared TS configs (`tsconfig.base.json`) | Any | All packages and apps |
-| `@pareto/types` | `database.types.ts` (Supabase gen), auth types, DTO interfaces | Any | `@pareto/db`, `@pareto/hooks`, both apps |
-| `@pareto/db` | Supabase client factory; platform-split via `.web.ts`/`.native.ts` | Web + Native (split) | `@pareto/hooks`, `apps/web`, `apps/mobile` |
-| `@pareto/hooks` | TanStack Query hooks wrapping RPC calls; universal, no renderer deps | Any | Both apps |
-| `@pareto/utils` | `cn()`, `initials()`, date/string formatters | Any | Both apps, other packages |
-| `@pareto/validators` | Zod schemas for shared validation (forms, RPC params) | Any | Both apps, `@pareto/hooks` |
-| `@pareto/ui` | UI component strategy stub. Web uses shadcn/ui, mobile uses react-native-reusables; shared design tokens flow via `@pareto/config`. No exports yet. | Any (stub) | — |
+| `@repo/config` | Tailwind preset, shared TS configs (`tsconfig.base.json`) | Any | All packages and apps |
+| `@repo/types` | `database.types.ts` (Supabase gen), auth types, DTO interfaces | Any | `@repo/db`, `@repo/hooks`, both apps |
+| `@repo/db` | Supabase client factory; platform-split via `.web.ts`/`.native.ts` | Web + Native (split) | `@repo/hooks`, `apps/web`, `apps/mobile` |
+| `@repo/hooks` | TanStack Query hooks wrapping RPC calls; universal, no renderer deps | Any | Both apps |
+| `@repo/utils` | `cn()`, `initials()`, date/string formatters | Any | Both apps, other packages |
+| `@repo/validators` | Zod schemas for shared validation (forms, RPC params) | Any | Both apps, `@repo/hooks` |
+| `@repo/ui` | UI component strategy stub. Web uses shadcn/ui, mobile uses react-native-reusables; shared design tokens flow via `@repo/config`. No exports yet. | Any (stub) | — |
 
 ---
 
 ## Dependency Graph
 
 ```
-@pareto/config
+@repo/config
   (no internal deps — base layer)
 
-@pareto/types
+@repo/types
   (no internal deps — depends only on @supabase/supabase-js types)
 
-@pareto/utils
+@repo/utils
   (no internal deps)
 
-@pareto/validators
+@repo/validators
   (no internal deps — only zod)
 
-@pareto/db
-  depends on: @pareto/types
+@repo/db
+  depends on: @repo/types
 
-@pareto/hooks
-  depends on: @pareto/db, @pareto/types, @pareto/validators
+@repo/hooks
+  depends on: @repo/db, @repo/types, @repo/validators
 
-apps/web  (@pareto/web)
-  depends on: @pareto/hooks, @pareto/db, @pareto/types,
-              @pareto/utils, @pareto/validators, @pareto/config
+apps/web  (@repo/web)
+  depends on: @repo/hooks, @repo/db, @repo/types,
+              @repo/utils, @repo/validators, @repo/config
 
-apps/mobile  (@pareto/mobile)
-  depends on: @pareto/hooks, @pareto/db, @pareto/types,
-              @pareto/utils, @pareto/validators, @pareto/config
+apps/mobile  (@repo/mobile)
+  depends on: @repo/hooks, @repo/db, @repo/types,
+              @repo/utils, @repo/validators, @repo/config
 ```
 
-Dependencies flow inward only. No package imports from `apps/`. `@pareto/hooks` is the thickest shared layer; apps mostly consume hooks, not raw db clients directly.
+Dependencies flow inward only. No package imports from `apps/`. `@repo/hooks` is the thickest shared layer; apps mostly consume hooks, not raw db clients directly.
 
 ---
 
@@ -86,7 +86,7 @@ Dependencies flow inward only. No package imports from `apps/`. `@pareto/hooks` 
 
 | File | Used by | What it does |
 |---|---|---|
-| `src/client.ts` | Type consumers (`@pareto/db/types`) | Shared TypeScript interfaces only |
+| `src/client.ts` | Type consumers (`@repo/db/types`) | Shared TypeScript interfaces only |
 | `src/client.web.ts` | Next.js, browsers | `createBrowserClient` / `createServerClient` via `@supabase/ssr` (cookie-based) |
 | `src/client.native.ts` | Expo / React Native | Supabase client with `expo-secure-store` adapter (no cookies) |
 | `src/errors.ts` | All consumers | Shared error helpers |
@@ -119,7 +119,7 @@ Rule: never import `@supabase/ssr` directly from `packages/**`. Only `packages/d
 
 | Path | Why frozen |
 |---|---|
-| `apps/web/` | Next.js app; Turbo pipeline target `@pareto/web` |
+| `apps/web/` | Next.js app; Turbo pipeline target `@repo/web` |
 | `apps/mobile/` | Expo app; EAS build expects this path |
 | `packages/{config,db,hooks,types,utils,validators}/` | All six packages are imported by name in both apps; renaming breaks consumers |
 | `supabase/` at repo root | Supabase CLI expects migrations here; not inside any app |
@@ -138,10 +138,10 @@ Rule: never import `@supabase/ssr` directly from `packages/**`. Only `packages/d
 ## Adding a New Package
 
 1. Create `packages/<name>/` directory.
-2. Add `package.json` with scope name `@pareto/<name>`, `"private": true`, and explicit `exports` field.
-3. Add `tsconfig.json` extending `@pareto/config/tsconfig.base.json`.
+2. Add `package.json` with scope name `@repo/<name>`, `"private": true`, and explicit `exports` field.
+3. Add `tsconfig.json` extending `@repo/config/tsconfig.base.json`.
 4. If the package needs platform-split: create `.web.ts` and `.native.ts` source files; declare both in `exports` with `react-native` condition first.
-5. Register in any consuming app's `package.json` dependencies as `"@pareto/<name>": "workspace:*"`.
+5. Register in any consuming app's `package.json` dependencies as `"@repo/<name>": "workspace:*"`.
 6. Run `pnpm install` from repo root to link the workspace.
 7. Add a `build` script if the package needs compilation; register it in `turbo.json` pipeline.
 
@@ -151,9 +151,9 @@ Forbidden imports inside `packages/**`: `next`, `next/headers`, `next/navigation
 
 ## Adding a New App
 
-1. Create `apps/<name>/` directory with its own `package.json` (name `@pareto/<name>`).
+1. Create `apps/<name>/` directory with its own `package.json` (name `@repo/<name>`).
 2. It is automatically included by `apps/*` in `pnpm-workspace.yaml` — no workspace file edit needed.
 3. Add to `turbo.json` pipeline if it needs Turbo caching.
 4. Env vars: use `NEXT_PUBLIC_*` for Next.js apps, `EXPO_PUBLIC_*` for Expo apps.
-5. Apps may import any `@pareto/*` package; packages must never import from apps.
+5. Apps may import any `@repo/*` package; packages must never import from apps.
 6. Run `pnpm install` from repo root.

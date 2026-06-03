@@ -22,7 +22,7 @@ Every entity has ONE server-safe module `packages/hooks/src/queries/<entity>.ts`
 ```ts
 // packages/hooks/src/queries/admin-users.ts  (NO "use client")
 import { queryOptions } from "@tanstack/react-query";
-import type { ParetoClient } from "@pareto/db/types";
+import type { ParetoClient } from "@repo/db/types";
 
 export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsersParams) {
   // Param defaults live HERE so the queryKey is identical on server and client.
@@ -87,7 +87,7 @@ export function adminUsersQueryOptions(/* ... */) { /* ... */ }
 ```
 
 - The `queries/<entity>.ts` factory module MUST NOT carry `"use client"`: Server Components import it for prefetch.
-- It MUST NOT import `next/headers` or a cookie-bound server client. The Supabase client is always passed in as an argument (`ParetoClient` from `@pareto/db/types`).
+- It MUST NOT import `next/headers` or a cookie-bound server client. The Supabase client is always passed in as an argument (`ParetoClient` from `@repo/db/types`).
 - `"use client"` belongs ONLY on the thin hook file (`use-<entity>.ts`).
 
 ## HydrationBoundary over initialData

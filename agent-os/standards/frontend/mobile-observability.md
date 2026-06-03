@@ -21,7 +21,7 @@ Never import `posthog-react-native` directly in components or hooks. Always go t
 Install in `apps/mobile` only (not in packages):
 
 ```bash
-pnpm --filter @pareto/mobile add posthog-react-native
+pnpm --filter @repo/mobile add posthog-react-native
 ```
 
 Initialize in the root layout before any navigation:

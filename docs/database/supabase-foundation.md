@@ -592,13 +592,13 @@ Admin override added in migration `20260510214510`: admins can manage any user's
 
 #### URL composition (ADR-0087)
 
-DB column `profiles.avatar_url` stores the **path** (`{userId}/avatar.webp`), not a URL. Hook mappers (`useProfile`, `useAdminUsers`, `useAdminAuditLogs`) convert path -> public URL via `getPublicStorageUrl(client, "avatars", path)` from `@pareto/db/storage`. UI consumers receive a ready-to-render `avatarUrl: string | null`. Standard: `agent-os/standards/supabase/storage-url-composition.md`.
+DB column `profiles.avatar_url` stores the **path** (`{userId}/avatar.webp`), not a URL. Hook mappers (`useProfile`, `useAdminUsers`, `useAdminAuditLogs`) convert path -> public URL via `getPublicStorageUrl(client, "avatars", path)` from `@repo/db/storage`. UI consumers receive a ready-to-render `avatarUrl: string | null`. Standard: `agent-os/standards/supabase/storage-url-composition.md`.
 
 #### Client utilities
 
 - `lib/storage/avatars.ts` (client): `uploadAvatar()`, `getPublicAvatarUrl()`
 - `lib/storage/constants.ts`: shared `AVATARS_BUCKET`
-- `@pareto/db/storage`: shared `getPublicStorageUrl(client, bucket, path)` helper used by hook mappers
+- `@repo/db/storage`: shared `getPublicStorageUrl(client, bucket, path)` helper used by hook mappers
 
 ### 9.2 App Assets Bucket
 
@@ -638,7 +638,7 @@ Bucket naming follows entity-based convention (name describes content, not acces
 
 ### 9.4 Upload Edge Functions
 
-Storage upload, confirm, and delete operations run as Deno Edge Functions, not Server Actions (ADR-0090, supersedes ADR-0064 Decision 2). Cross-platform: same EF serves web (`@pareto/storage` package) and mobile (`@pareto/storage` consumed via Expo).
+Storage upload, confirm, and delete operations run as Deno Edge Functions, not Server Actions (ADR-0090, supersedes ADR-0064 Decision 2). Cross-platform: same EF serves web (`@repo/storage` package) and mobile (`@repo/storage` consumed via Expo).
 
 | Edge Function | Purpose | Rate Limit |
 | --- | --- | --- |

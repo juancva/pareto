@@ -84,7 +84,7 @@ When code under `apps/web/**` or `apps/mobile/**` calls `supabase.rpc("get_<enti
 
 ```
 [entity-hook-ssot: should-fix] {file}:{line} bypasses canonical hook `{useX}`.
-Use `{useX}()` from `@pareto/hooks` instead.
+Use `{useX}()` from `@repo/hooks` instead.
 Server-side exception: add authorized-skip comment if intentional.
 ```
 

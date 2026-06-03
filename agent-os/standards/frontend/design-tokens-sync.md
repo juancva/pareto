@@ -88,7 +88,7 @@ card: {
 ## Source reference
 
 - Tokens file: `packages/config/tailwind/tokens.ts` (OKLCH strings)
-- Mobile config: `apps/mobile/tailwind.config.ts` (imports `@pareto/config/tailwind/tokens`)
+- Mobile config: `apps/mobile/tailwind.config.ts` (imports `@repo/config/tailwind/tokens`)
 - Web globals: `apps/web/app/globals.css`
 
 ## When NOT to apply

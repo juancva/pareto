@@ -12,7 +12,7 @@ STATUS: active
 
 # React Hooks Inventory
 
-All hooks are client-only (`"use client"`). Each creates a fresh `createClient()` inside `queryFn`/`mutationFn` — never stored in module scope (Fluid compute requirement). Error handling goes through `toAppError()` (`@pareto/db/errors`), which maps PostgREST codes to user-friendly messages and reports raw errors via `reportError()`.
+All hooks are client-only (`"use client"`). Each creates a fresh `createClient()` inside `queryFn`/`mutationFn` — never stored in module scope (Fluid compute requirement). Error handling goes through `toAppError()` (`@repo/db/errors`), which maps PostgREST codes to user-friendly messages and reports raw errors via `reportError()`.
 
 `QueryProvider` sets default `gcTime: CACHE_TIERS.GC` (10 min) so inactive queries stay in memory for navigations. ReactQueryDevtools loaded lazily via `next/dynamic` (`ssr: false`) to keep the dev bundle lean.
 
@@ -41,13 +41,13 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 
 ## Hooks — Universal (`packages/hooks/src/`)
 
-These hooks are platform-agnostic and exported from `@pareto/hooks`. Safe to use in both `apps/web` and `apps/mobile`.
+These hooks are platform-agnostic and exported from `@repo/hooks`. Safe to use in both `apps/web` and `apps/mobile`.
 
 ### P0 — Shipped
 
 | Hook                                 | Type     | Calls                                    | Description                                                                                                                                                                                                                                                                                                  | File                                     |
 | ------------------------------------ | -------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `useProfile()`                       | query    | `get_my_profile`                         | Fetches current user profile + org name + org role; explicit `staleTime: CACHE_TIERS.STABLE`; runtime shape guard (`isProfileRaw`) reports unexpected shapes via `reportError()` + throws `FALLBACK_MESSAGE`; transforms snake_case RPC response to camelCase `Profile` type (adds `organizationName` field); mapper composes `avatarUrl` as a permanent public URL via `getPublicStorageUrl` (`@pareto/db/storage`) — no signed URL, no async round-trip. ADR-0087. | `packages/hooks/src/use-profile.ts`               |
+| `useProfile()`                       | query    | `get_my_profile`                         | Fetches current user profile + org name + org role; explicit `staleTime: CACHE_TIERS.STABLE`; runtime shape guard (`isProfileRaw`) reports unexpected shapes via `reportError()` + throws `FALLBACK_MESSAGE`; transforms snake_case RPC response to camelCase `Profile` type (adds `organizationName` field); mapper composes `avatarUrl` as a permanent public URL via `getPublicStorageUrl` (`@repo/db/storage`) — no signed URL, no async round-trip. ADR-0087. | `packages/hooks/src/use-profile.ts`               |
 | `useUpdateProfile()`                 | mutation | `update_my_profile`                      | Updates `firstName`, `lastName`, `avatarUrl`, `timezone`; pass `null` to clear a field (maps to `p_clear_*` RPC params); invalidates profile cache on success                                                                                                                                                | `packages/hooks/src/use-profile.ts`               |
 | `useUpdateOrganizationName()`        | mutation | `update_my_organization_name`            | Sets organization name and locks auto-naming permanently (`is_name_custom = true`); invalidates profile cache on success; reports errors via `reportError()`                                                                                                                                                 | `packages/hooks/src/use-profile.ts`               |
 | `useNotifications(page?, pageSize?)` | query    | `get_my_notifications`                   | Fetches paginated notifications for the current user; `CACHE_TIERS.FRESH` stale time; parses JSON envelope (`data` to `notifications`, `total` to `totalCount`, `total_pages` to `totalPages`)                                                                                                               | `packages/hooks/src/use-notifications.ts`         |
@@ -139,7 +139,7 @@ Canonical pattern (ADR-0113, standard `global/data-fetching-strategy`): each ent
 
 ## Hooks — Web-only (`apps/web/lib/hooks/`)
 
-These hooks depend on Next.js APIs, the web observability layer, or browser-only behavior. They are NOT exported from `@pareto/hooks` and must not be used in `apps/mobile`.
+These hooks depend on Next.js APIs, the web observability layer, or browser-only behavior. They are NOT exported from `@repo/hooks` and must not be used in `apps/mobile`.
 
 ### Data Hooks (Web-only)
 

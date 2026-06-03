@@ -32,8 +32,8 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
-| `getPublicStorageUrl(bucket, path)` | `packages/db/src/storage.ts` | Composes a permanent public URL for a Supabase Storage object using only the project URL and bucket/path. No async call, no client instance required. Platform-agnostic (web + mobile). Exported as `@pareto/db/storage`. Use in hook mappers to compose avatar and asset URLs at the data layer. Replaces signed-URL generation for public buckets. ADR-0087. |
-| `toAppError(error)` | `packages/db/src/errors.ts` | Maps a `PostgrestError` to a user-friendly `Error` via the `ERROR_MESSAGES` lookup (covers PG codes `23505`, `23503`, `42501`, `42883`, `22023`, `28000`, `P0002`, `PGRST116`, `PGRST301`). Falls back to `FALLBACK_MESSAGE` and logs the original via `reportError` for unmapped codes. Exported as `@pareto/db/errors`. |
+| `getPublicStorageUrl(bucket, path)` | `packages/db/src/storage.ts` | Composes a permanent public URL for a Supabase Storage object using only the project URL and bucket/path. No async call, no client instance required. Platform-agnostic (web + mobile). Exported as `@repo/db/storage`. Use in hook mappers to compose avatar and asset URLs at the data layer. Replaces signed-URL generation for public buckets. ADR-0087. |
+| `toAppError(error)` | `packages/db/src/errors.ts` | Maps a `PostgrestError` to a user-friendly `Error` via the `ERROR_MESSAGES` lookup (covers PG codes `23505`, `23503`, `42501`, `42883`, `22023`, `28000`, `P0002`, `PGRST116`, `PGRST301`). Falls back to `FALLBACK_MESSAGE` and logs the original via `reportError` for unmapped codes. Exported as `@repo/db/errors`. |
 | `toAuthError(error)` | `packages/db/src/errors.ts` | Maps a Supabase `AuthError` to a user-friendly `Error` via the `AUTH_ERROR_MESSAGES` lookup (covers `invalid_credentials`, `email_not_confirmed`, `user_not_found`, `email_exists`, `weak_password`, `over_request_rate_limit`, `same_password`, `otp_expired`, `session_not_found`, `flow_state_*`, `user_already_exists`, `over_email_send_rate_limit`). **`AUTH_ERROR_MESSAGES` is now exported** (was internal) — consumers can reference the map directly. |
 | `handleAuthError(err)` | `packages/db/src/errors.ts` | Catch-block helper for auth flows. Returns `toAuthError(err).message` if `isAuthError(err)`; otherwise reports and returns `FALLBACK_MESSAGE`. Used by all four mobile auth screens (login, sign-up, forgot-password, update-password) and web auth forms. |
 | `handleError(err)` | `packages/db/src/errors.ts` | Unified catch-block helper for forms that hit both auth and PostgREST surfaces (e.g., `ProfileForm`). Routes `AuthError` to `toAuthError`; for plain `Error`, returns `err.message` ONLY if it appears in `USER_FACING_MESSAGES` (allowlist derived from `ERROR_MESSAGES` + `AUTH_ERROR_MESSAGES` + `FALLBACK_MESSAGE`); unmapped messages are replaced with `FALLBACK_MESSAGE` and reported. Defense-in-depth against info-disclosure regressions in future hooks. ADR-0093. |
@@ -41,7 +41,7 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 
 ## Shared storage package (`packages/storage/src/`)
 
-Cross-platform upload module. Web + mobile import from `@pareto/storage`. Server-side calls go through three Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). ADR-0090.
+Cross-platform upload module. Web + mobile import from `@repo/storage`. Server-side calls go through three Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). ADR-0090.
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
@@ -122,7 +122,7 @@ Central configuration toggles for fork customization. Import from here — never
 
 ## Shared Validators Package (`packages/validators/src/`)
 
-Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mobile/`). Consumed via `@pareto/validators` workspace import.
+Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mobile/`). Consumed via `@repo/validators` workspace import.
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
@@ -231,7 +231,7 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 | `SIGNED_URL_EXPIRY_SECONDS`  | `lib/storage/constants.ts`      | Shared constant: signed URL TTL in seconds (300). SSoT for both client and server URL generation.                                                                                                |
 | `uploadAvatar(file, userId)` | `lib/storage/avatars.ts`        | Validates MIME type via magic bytes (JPEG, PNG, WebP, GIF), compresses via `browser-image-compression` (1 MB, 400px, WebP), upserts to `avatars/{userId}/avatar.webp` bucket path. Browser-only. |
 | `removeAvatar(_userId)`      | `lib/storage/avatars.ts`        | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal.                                    |
-| `getPublicAvatarUrl(userId)` | `lib/storage/avatars.ts`        | Composes a permanent public URL for a user's avatar by delegating to `getPublicStorageUrl` from `@pareto/db/storage`. No async call required. Browser-safe. Replaces the deprecated `getClientSignedUrl`. |
+| `getPublicAvatarUrl(userId)` | `lib/storage/avatars.ts`        | Composes a permanent public URL for a user's avatar by delegating to `getPublicStorageUrl` from `@repo/db/storage`. No async call required. Browser-safe. Replaces the deprecated `getClientSignedUrl`. |
 | `getClientSignedUrl(userId)` | `lib/storage/avatars.ts`        | **Deprecated.** Generates a signed URL for the caller's avatar via the Supabase browser client. Replaced by `getPublicAvatarUrl` following the `avatars` bucket becoming public (ADR-0087). |
 | `FILES_BUCKET`               | `lib/storage/constants.ts`      | Shared constant: bucket name `"files"`. Import from here — never hardcode.                                                                                                                       |
 | `TEMP_BUCKET`                | `lib/storage/constants.ts`      | Shared constant: bucket name `"temp"`. Import from here — never hardcode.                                                                                                                        |
@@ -240,7 +240,7 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 
 ## File Management
 
-File management operations migrated from Server Actions to Edge Functions in ADR-0090. The three Server Actions (`createUploadUrl`, `confirmFileUpload`, `deleteFile`) at `lib/storage/file-actions.ts` were deleted. Cross-platform replacements live in `@pareto/storage` (`uploadFile`, `linkFile`, `deleteFile`) and call Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). See `docs/architecture/technical-inventory/edge-functions.md` (storage section) for the Edge Function specs and `db-functions.md` for the underlying RPCs.
+File management operations migrated from Server Actions to Edge Functions in ADR-0090. The three Server Actions (`createUploadUrl`, `confirmFileUpload`, `deleteFile`) at `lib/storage/file-actions.ts` were deleted. Cross-platform replacements live in `@repo/storage` (`uploadFile`, `linkFile`, `deleteFile`) and call Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). See `docs/architecture/technical-inventory/edge-functions.md` (storage section) for the Edge Function specs and `db-functions.md` for the underlying RPCs.
 
 ## Observability Utilities
 
@@ -303,8 +303,8 @@ Mobile-only utilities. Platform: `[expo]`.
 | `trackEvent(name, properties?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed event tracking shim. Calls `console.log`. |
 | `pickAvatar()` | `apps/mobile/src/lib/storage/avatar.native.ts` | Pick-only: prompts the user to pick an image via `expo-image-picker`, validates MIME type (JPEG/PNG/WebP) and 5 MB cap. Returns the picked asset for the caller to stage; does NOT upload. Used by the account screen to implement staged-until-save behavior (ADR-0120). Never throws. |
 | `pickAndUploadAvatar(userId, accessToken)` | `apps/mobile/src/lib/storage/avatar.native.ts` | Pick + upload in one call (kept for backward-compat use cases). Calls `pickAvatar()` then uploads to `avatars/{userId}/avatar.{ext}` via Supabase Storage REST API with `FormData {uri, name, type}` (Hermes-compatible). `upsert: true`, stable filename per extension. Returns storage path. Handles 401 with session-expired message. Never throws. |
-| ~~`resolveAvatarUrl(path)`~~ | ~~`apps/mobile/src/lib/storage/resolve-avatar-url.ts`~~ | **Deleted (Phase 0, 2026-05-19).** Was a no-op shim; `useProfile` already composes the avatar URL via `getPublicStorageUrl` (`@pareto/db/storage`) in the hook mapper. |
-| ~~`friendlyAuthError(error)`~~ | ~~`apps/mobile/src/lib/auth/error-messages.ts`~~ | **Deleted (Phase 1, 2026-05-19).** Replaced by the canonical `handleAuthError` from `@pareto/db/errors` — all four mobile auth screens now use the shared error handler instead of the mobile-only duplicate. |
+| ~~`resolveAvatarUrl(path)`~~ | ~~`apps/mobile/src/lib/storage/resolve-avatar-url.ts`~~ | **Deleted (Phase 0, 2026-05-19).** Was a no-op shim; `useProfile` already composes the avatar URL via `getPublicStorageUrl` (`@repo/db/storage`) in the hook mapper. |
+| ~~`friendlyAuthError(error)`~~ | ~~`apps/mobile/src/lib/auth/error-messages.ts`~~ | **Deleted (Phase 1, 2026-05-19).** Replaced by the canonical `handleAuthError` from `@repo/db/errors` — all four mobile auth screens now use the shared error handler instead of the mobile-only duplicate. |
 
 ## Related Standards
 

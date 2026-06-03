@@ -48,7 +48,7 @@ NativeWind brings Tailwind CSS to React Native via the `className` prop.
 
 - **Requires Tailwind CSS v3** (not v4 — NativeWind is incompatible with v4)
 - Base styles declared in `src/global.css`
-- Design tokens shared via `@pareto/config/tailwind/tokens` (SSoT)
+- Design tokens shared via `@repo/config/tailwind/tokens` (SSoT)
 - Use `className` on any React Native core component; NativeWind compiles it at build time
 
 ```tsx
@@ -64,11 +64,11 @@ Web uses Tailwind v4 (`apps/web`). Mobile uses Tailwind v3 (`apps/mobile`). Thes
 
 | Package | What it provides | Mobile resolution |
 |---------|-----------------|-------------------|
-| `@pareto/db` | Supabase client | `client.native.ts` via Metro platform resolution — uses expo-secure-store for token persistence |
-| `@pareto/hooks` | TanStack Query hooks | Universal — works on both platforms without changes |
-| `@pareto/validators` | Zod schemas | Universal — no platform-specific APIs |
-| `@pareto/types` | TypeScript types | Universal — type-only, no runtime |
-| `@pareto/utils` | `cn()`, format helpers | Works with NativeWind className strings |
+| `@repo/db` | Supabase client | `client.native.ts` via Metro platform resolution — uses expo-secure-store for token persistence |
+| `@repo/hooks` | TanStack Query hooks | Universal — works on both platforms without changes |
+| `@repo/validators` | Zod schemas | Universal — no platform-specific APIs |
+| `@repo/types` | TypeScript types | Universal — type-only, no runtime |
+| `@repo/utils` | `cn()`, format helpers | Works with NativeWind className strings |
 
 Metro resolves `.native.ts` files over `.ts` automatically. No manual switching required.
 
@@ -81,13 +81,13 @@ Does the feature require native modules?
 (RevenueCat, push notifications, custom secure-store config, camera, biometrics)
 
   NO  → Expo Go
-          pnpm --filter @pareto/mobile start
+          pnpm --filter @repo/mobile start
           Scan QR with Expo Go app. Zero native setup.
           Use for: all JS/TS logic, UI iteration, NativeWind, navigation.
 
   YES → Dev Client
           eas build --platform ios --profile preview  (first time)
-          pnpm --filter @pareto/mobile start
+          pnpm --filter @repo/mobile start
           Open with the installed dev client build.
           Use for: custom native code, bridged native modules.
 ```
@@ -109,7 +109,7 @@ Defined in `eas.json`. These are stubs — no real Expo account is configured fo
 | Concern | Web (`apps/web`) | Mobile (`apps/mobile`) |
 |---------|-----------------|----------------------|
 | Session management | `proxy.ts` + HTTP cookies | `onAuthStateChange()` context provider |
-| Token storage | Supabase SSR cookie adapter | expo-secure-store via `@pareto/db` |
+| Token storage | Supabase SSR cookie adapter | expo-secure-store via `@repo/db` |
 | Server APIs | `cookies()`, `headers()`, Server Actions | Not available — no server runtime |
 | Server Components | Yes | No — all components are client components |
 | Env prefix | `NEXT_PUBLIC_*` | `EXPO_PUBLIC_*` |
@@ -128,4 +128,4 @@ After updating web keys, run **`pnpm sync-env:mobile`** at the repo root to rewr
 **Local API on a physical device:** `http://127.0.0.1:54321` does not reach the host from a phone. Use the computer’s **LAN IP** in both env files for device testing, or use hosted Supabase. Simulators on the same machine can keep `127.0.0.1`.
 
 ❌ Never import `next/headers`, `next/cookies`, or `"use server"` in `apps/mobile/` or `packages/`.
-❌ Never use `localStorage` — use expo-secure-store via `@pareto/db`.
+❌ Never use `localStorage` — use expo-secure-store via `@repo/db`.

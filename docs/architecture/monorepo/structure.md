@@ -42,7 +42,7 @@ supabase/           -- Migrations, seed, edge functions (shared, at root)
 
 1. Tests live with code: `packages/{pkg}/__tests__/` or `apps/{app}/tests/unit/`, never both.
 2. `.env.example` in `apps/{app}/`, never root.
-3. Every tsconfig MUST extend `@pareto/config/typescript/*`.
+3. Every tsconfig MUST extend `@repo/config/typescript/*`.
 4. No empty dirs (delete, don't placeholder).
 5. Root clean: only `apps/`, `packages/`, `supabase/`, `scripts/`, `docs/`, config. No ghost `.next/`, no legacy artifacts.
 

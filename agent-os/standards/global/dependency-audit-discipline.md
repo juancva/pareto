@@ -79,8 +79,8 @@ grep -E '"@?(supabase|stripe|bcrypt|argon2|jose|next|react|expo|resend)' apps/*/
   && { echo "FAIL: Tier 1 dep with caret/tilde pinning"; exit 1; }
 
 # Cross-app version drift check
-pnpm list --depth 0 --filter '@pareto/web' | grep '@supabase/supabase-js' > /tmp/web-supabase.txt
-pnpm list --depth 0 --filter '@pareto/mobile' | grep '@supabase/supabase-js' > /tmp/mobile-supabase.txt
+pnpm list --depth 0 --filter '@repo/web' | grep '@supabase/supabase-js' > /tmp/web-supabase.txt
+pnpm list --depth 0 --filter '@repo/mobile' | grep '@supabase/supabase-js' > /tmp/mobile-supabase.txt
 diff /tmp/web-supabase.txt /tmp/mobile-supabase.txt \
   && echo "OK: web/mobile supabase-js aligned" \
   || { echo "FAIL: web/mobile supabase-js drift"; exit 1; }

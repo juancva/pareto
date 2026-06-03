@@ -77,7 +77,7 @@ Shared fixtures and utilities imported by test files. Not counted as test files 
 
 ### Execution Layer Tests (agent-browser)
 
-Framework: **agent-browser CLI** (not Playwright). Run: `pnpm --filter @pareto/web test:e2e`. Gate: `process.env.E2E === "1"`. Requires live local dev server + Supabase running.
+Framework: **agent-browser CLI** (not Playwright). Run: `pnpm --filter @repo/web test:e2e`. Gate: `process.env.E2E === "1"`. Requires live local dev server + Supabase running.
 
 | Test File | What It Tests | Priority | Status | File |
 |---|---|---|---|---|

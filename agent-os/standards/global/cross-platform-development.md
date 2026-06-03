@@ -9,7 +9,7 @@ Rules for deciding when code is shared and when it needs platform-specific varia
 | Category      | Shared (default)                                              | Platform split (.web.ts / .native.ts)            |
 | ------------- | ------------------------------------------------------------- | ------------------------------------------------ |
 | Logic         | Zod schemas, TS types, utility functions                      | Never                                            |
-| Data          | TanStack Query hooks (if client import is from @pareto/db) | Supabase client (cookies vs AsyncStorage)        |
+| Data          | TanStack Query hooks (if client import is from @repo/db) | Supabase client (cookies vs AsyncStorage)        |
 | Analytics     | Event names, property shapes                                  | PostHog SDK (posthog-js vs posthog-react-native) |
 | File handling | Validation logic, size limits                                 | Upload UI (react-dropzone vs expo-image-picker)  |
 | Storage       | Key names, serialization                                      | Secure storage (cookies vs expo-secure-store)    |
@@ -131,9 +131,9 @@ Writing the hook inside `apps/web/hooks/` first pays step 4 twice (once in web, 
 Before claiming the feature shipped on both surfaces:
 
 ```bash
-pnpm --filter @pareto/web typecheck && pnpm --filter @pareto/web test
-pnpm --filter @pareto/mobile typecheck && pnpm --filter @pareto/mobile test
-pnpm --filter @pareto/hooks test   # if hook test exists
+pnpm --filter @repo/web typecheck && pnpm --filter @repo/web test
+pnpm --filter @repo/mobile typecheck && pnpm --filter @repo/mobile test
+pnpm --filter @repo/hooks test   # if hook test exists
 ```
 
 ## Anti-Patterns (flag on review)

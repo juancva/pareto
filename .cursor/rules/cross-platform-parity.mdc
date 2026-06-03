@@ -41,7 +41,7 @@ Severity `should-fix` for new code in apps/* that should have been in packages/*
 
 Fix path:
 1. Create the symbol in packages/{layer}/src/
-2. Re-export from the corresponding apps/{platform}/ file (or import directly via @pareto/{layer})
+2. Re-export from the corresponding apps/{platform}/ file (or import directly via @repo/{layer})
 3. Both web and mobile consume from the same source
 
 Allowed exceptions (require comment):
@@ -55,7 +55,7 @@ Severity `critical` when the change creates a fork of an EXISTING packages/ symb
 ```
 [cross-platform-parity: critical] {file} re-defines {symbol} which already exists in packages/{layer}/. This will silently diverge.
 
-Stop. Delete the local copy and import from @pareto/{layer}.
+Stop. Delete the local copy and import from @repo/{layer}.
 ```
 
 ## Do NOT flag

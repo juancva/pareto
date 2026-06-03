@@ -45,8 +45,8 @@ Package manager is **pnpm** (lockfile enforced). First local run: `pnpm dev:star
 ### Monorepo + Mobile Commands
 
 ```bash
-pnpm --filter @pareto/web dev           # Next.js
-pnpm --filter @pareto/mobile start      # Expo dev client
+pnpm --filter @repo/web dev           # Next.js
+pnpm --filter @repo/mobile start      # Expo dev client
 pnpm supabase:gen:types                 # → packages/types/database.types.ts
 
 # EAS
@@ -87,7 +87,7 @@ Squash-to-main: `supabase migration squash` then `supabase db reset` then `git m
 
 ### Monorepo Structure
 
-Layout, structure contract (ADR-0059), and intentional patterns: `docs/architecture/monorepo/structure.md`. Top 5 most-violated contract rules: (1) tests live with code, (2) `.env.example` in `apps/{app}/` not root, (3) every tsconfig extends `@pareto/config/typescript/*`, (4) no empty dirs, (5) root clean (no ghost `.next/`).
+Layout, structure contract (ADR-0059), and intentional patterns: `docs/architecture/monorepo/structure.md`. Top 5 most-violated contract rules: (1) tests live with code, (2) `.env.example` in `apps/{app}/` not root, (3) every tsconfig extends `@repo/config/typescript/*`, (4) no empty dirs, (5) root clean (no ghost `.next/`).
 
 ### Route Structure
 
