@@ -39,6 +39,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   "42883": "This operation is not available. Please try again later.",
   "22023": "Invalid input. Please check your data and try again.",
   "28000": "Your session has expired. Please log in again.",
+  "40001": "This record was changed by someone else. Reload and try again.",
   P0002: "The requested record was not found.",
   PGRST116: "The requested record was not found.",
   PGRST301: "Connection to the database timed out. Please try again.",
