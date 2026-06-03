@@ -34,27 +34,6 @@ importers:
 
   apps/mobile:
     dependencies:
-      '@pareto/config':
-        specifier: workspace:*
-        version: link:../../packages/config
-      '@pareto/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@pareto/hooks':
-        specifier: workspace:*
-        version: link:../../packages/hooks
-      '@pareto/storage':
-        specifier: workspace:*
-        version: link:../../packages/storage
-      '@pareto/types':
-        specifier: workspace:*
-        version: link:../../packages/types
-      '@pareto/utils':
-        specifier: workspace:*
-        version: link:../../packages/utils
-      '@pareto/validators':
-        specifier: workspace:*
-        version: link:../../packages/validators
       '@react-native-async-storage/async-storage':
         specifier: ^3.0.2
         version: 3.0.2(react-native@0.83.4(@babel/core@7.29.0)(@react-native/metro-config@0.85.3(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.0))(react@19.2.0)
@@ -70,6 +49,27 @@ importers:
       '@react-navigation/native':
         specifier: ^7.1.33
         version: 7.2.3(react-native@0.83.4(@babel/core@7.29.0)(@react-native/metro-config@0.85.3(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.0))(react@19.2.0)
+      '@repo/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@repo/hooks':
+        specifier: workspace:*
+        version: link:../../packages/hooks
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
+      '@repo/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+      '@repo/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
+      '@repo/validators':
+        specifier: workspace:*
+        version: link:../../packages/validators
       '@rn-primitives/avatar':
         specifier: ^1.4.0
         version: 1.4.0(react-native-web@0.21.2(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(react-native@0.83.4(@babel/core@7.29.0)(@react-native/metro-config@0.85.3(@babel/core@7.29.0))(@types/react@19.2.14)(react@19.2.0))(react@19.2.0)
@@ -230,27 +230,6 @@ importers:
       '@openrouter/ai-sdk-provider':
         specifier: ^2.5.1
         version: 2.9.0(ai@6.0.175(zod@4.4.3))(zod@4.4.3)
-      '@pareto/config':
-        specifier: workspace:*
-        version: link:../../packages/config
-      '@pareto/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@pareto/hooks':
-        specifier: workspace:*
-        version: link:../../packages/hooks
-      '@pareto/storage':
-        specifier: workspace:*
-        version: link:../../packages/storage
-      '@pareto/types':
-        specifier: workspace:*
-        version: link:../../packages/types
-      '@pareto/utils':
-        specifier: workspace:*
-        version: link:../../packages/utils
-      '@pareto/validators':
-        specifier: workspace:*
-        version: link:../../packages/validators
       '@posthog/react':
         specifier: ^1.8.2
         version: 1.9.0(@types/react@19.2.14)(posthog-js@1.372.9)(react@19.2.0)
@@ -260,6 +239,27 @@ importers:
       '@react-email/components':
         specifier: ^1.0.10
         version: 1.0.12(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+      '@repo/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@repo/hooks':
+        specifier: workspace:*
+        version: link:../../packages/hooks
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
+      '@repo/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+      '@repo/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
+      '@repo/validators':
+        specifier: workspace:*
+        version: link:../../packages/validators
       '@supabase/ssr':
         specifier: ^0.10.2
         version: 0.10.3(@supabase/supabase-js@2.105.4)
@@ -479,7 +479,7 @@ importers:
 
   packages/db:
     dependencies:
-      '@pareto/types':
+      '@repo/types':
         specifier: workspace:*
         version: link:../types
       expo-secure-store:
@@ -501,13 +501,13 @@ importers:
 
   packages/hooks:
     dependencies:
-      '@pareto/db':
+      '@repo/db':
         specifier: workspace:*
         version: link:../db
-      '@pareto/types':
+      '@repo/types':
         specifier: workspace:*
         version: link:../types
-      '@pareto/utils':
+      '@repo/utils':
         specifier: workspace:*
         version: link:../utils
       '@tanstack/react-query':
@@ -541,7 +541,7 @@ importers:
 
   packages/storage:
     dependencies:
-      '@pareto/db':
+      '@repo/db':
         specifier: workspace:*
         version: link:../db
       expo-file-system:
@@ -587,7 +587,7 @@ importers:
 
   packages/validators:
     dependencies:
-      '@pareto/types':
+      '@repo/types':
         specifier: workspace:*
         version: link:../types
       zod:
