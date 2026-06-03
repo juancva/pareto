@@ -17,7 +17,7 @@
     "test:critical": "vitest run tests/unit/auth/ tests/unit/security/",
     "test:pr": "vitest run tests/unit/",
     "test:ci": "vitest run tests/unit/auth/ tests/unit/rpcs/ tests/unit/logging/",
-    "test:e2e": "for f in $(find tests/e2e -name '*.spec.ts' | sort); do printf '\\n=== %s ===\\n' \"$f\"; E2E=1 vitest run \"$f\" || exit 1; done",
+    "test:e2e": "bash ../../scripts/assert-email-mode.sh && for f in $(find tests/e2e -name '*.spec.ts' | sort); do printf '\\n=== %s ===\\n' \"$f\"; E2E=1 vitest run \"$f\" || exit 1; done",
     "test:all": "vitest run"
   },
   "dependencies": {
