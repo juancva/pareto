@@ -12,6 +12,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Vers
 Capabilities developed since the [1.0.0] baseline. All items below are included in
 the template when you fork.
 
+### Changed
+- **Workspace scope neutral `@repo/*`** (ADR-0127): renamed the internal monorepo package scope from `@pareto/*` to `@repo/*` (Turborepo convention). The scope is brand-neutral so forks never need to rename it: nothing to rename, nothing to break. Removed the broken partial-rename line in `create-project.sh` (it renamed `@pareto/web` only in `dev-start.sh`, leaving the rest pointing at a non-existent package). Added a CI regression guard (`web-ci.yml` step `Scope regression check`) that fails if `@pareto/` reappears outside historical docs, a `.claude/rules/workspace-scope-neutral.md` rule, and a `FORK-GUIDE.md` section. Historical docs (ADRs, archive, research, qa, security) intentionally keep `@pareto/` as immutable records.
+
 ### Added
 - **Send Email Hook** (ADR-0126): Deno Edge Function `send-email-hook` intercepts ALL GoTrue auth emails (signup confirmation, password recovery, magic link, email change, reauthentication) and renders them with branded React Email templates at runtime. Dynamic sender name (`${appName} <address>`) and logo (`logo_url` resolved from relative path via `NEXT_PUBLIC_SITE_URL`) in every auth email. `LOCAL_EMAIL_CAPTURE=true` routes all email (GoTrue + welcome) to Mailpit; unset routes to Resend. Standard Webhooks HMAC-SHA256 signature verification; fail-loud 5xx on any failure so GoTrue retries. `_shared/send-email-transport.ts` (Mailpit/Resend router) and `_shared/get-brand.ts` (Deno ADR-0080 mirror) added as shared utilities.
 
