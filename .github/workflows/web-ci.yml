@@ -96,6 +96,25 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Scope regression check
+        run: |
+          FOUND=$(grep -rln '@pareto/' . \
+            --include='*.ts' --include='*.tsx' --include='*.json' \
+            --include='*.yml' --include='*.yaml' --include='*.js' \
+            --include='*.cjs' --include='*.sh' --include='*.md' \
+            | grep -v node_modules | grep -v '\.git/' \
+            | grep -v 'pnpm-lock.yaml' \
+            | grep -vE 'docs/(decisions|archive|research|qa|security)/' \
+            | grep -vE 'trees/' \
+            | head -10)
+          if [ -n "$FOUND" ]; then
+            echo "ERROR: @pareto/ scope found in non-historical files:"
+            echo "$FOUND"
+            echo "The workspace scope must be @repo/*. See .claude/rules/workspace-scope-neutral.md"
+            exit 1
+          fi
+          echo "✓ Scope check passed: no @pareto/ references outside historical docs"
+
       - name: Lint
         run: pnpm turbo lint --filter=@repo/web...
 
