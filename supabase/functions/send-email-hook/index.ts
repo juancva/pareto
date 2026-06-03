@@ -218,13 +218,33 @@ export async function handler(req: Request): Promise<Response> {
   }
   const { user, email_data } = validated.payload;
   const actionType = email_data.email_action_type as EmailActionType;
-  const maskedTo = maskEmail(user.email);
 
-  // 5. Idempotency: token_hash + action. Replay within TTL -> 200 without resend.
+  // email_change: the confirm link must reach the NEW mailbox to prove the user
+  // controls it (double_confirm_changes=false => only the new address confirms).
+  // Fail-closed if GoTrue omitted new_email rather than silently mailing the OLD
+  // address (DEBT-018). 400 (not 5xx): a malformed payload won't change on retry.
+  if (actionType === "email_change" && (!user.new_email || user.new_email.trim() === "")) {
+    logger.error("send-email-hook", "email_change payload missing new_email", {
+      action: actionType,
+    });
+    return jsonResponse(400, { error: "Invalid payload" });
+  }
+
+  // Recipient + token are action-aware: email_change targets the NEW address with
+  // its dedicated token_hash_new; every other action uses the user's own address
+  // and token_hash. The fallbacks never fire post-validation (email_change has
+  // new_email by the guard above); they only satisfy the optional payload types.
+  const recipient = actionType === "email_change" ? user.new_email ?? user.email : user.email;
+  const linkToken = actionType === "email_change"
+    ? email_data.token_hash_new ?? email_data.token_hash
+    : email_data.token_hash;
+  const maskedTo = maskEmail(recipient);
+
+  // 5. Idempotency: link token + action. Replay within TTL -> 200 without resend.
   const now = Date.now();
   // Gate prune on size to avoid O(n) scan on every request when the store is small.
   if (dedupStore.size > 256) pruneExpired(dedupStore, now, DEDUP_TTL_MS);
-  const dedupKey = `${email_data.token_hash}:${actionType}`;
+  const dedupKey = `${linkToken}:${actionType}`;
   if (shouldSuppress(dedupStore, dedupKey, now, DEDUP_TTL_MS)) {
     logger.info("send-email-hook", "duplicate suppressed", {
       action: actionType,
@@ -244,7 +264,7 @@ export async function handler(req: Request): Promise<Response> {
     const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? email_data.site_url ?? "";
     const actionUrl = buildActionUrl(
       actionType,
-      email_data.token_hash,
+      linkToken,
       siteUrl,
       email_data.redirect_to,
     );
@@ -268,7 +288,7 @@ export async function handler(req: Request): Promise<Response> {
     const html = await render(element);
     const text = await render(element, { plainText: true });
 
-    const result = await sendViaTransport({ to: user.email, subject, html, text, from });
+    const result = await sendViaTransport({ to: recipient, subject, html, text, from });
     if (result.error) {
       // Transport already logged details; surface a 5xx so GoTrue retries.
       logger.error("send-email-hook", "transport reported failure", {
