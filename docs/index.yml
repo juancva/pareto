@@ -578,7 +578,7 @@ files:
   - path: decisions/0125-integration-e2e-ci-gates.md
     context: "Load when editing web-ci.yml test jobs, the test:integration / test:e2e turbo tasks, the requireSuiteEnv guard, or asked why integration blocks a PR but E2E does not. ADR-0125: integration tests run as a BLOCKING CI job (local Supabase on ubuntu); E2E runs NON-BLOCKING (continue-on-error, post-merge per ci-test-gates); requireSuiteEnv throws in CI when a suite's flag is unset (kills the silent-skip illusory-green); local keys captured from `supabase status -o env`, not secrets."
   - path: decisions/0127-workspace-scope-neutral-repo.md
-    context: "Load when working with the monorepo package scope, editing create-project.sh fork tooling, or asked why packages are named @repo/* and whether to rename on fork. ADR-0127: the workspace scope is neutral @repo/* by design (Turborepo convention) so forks never rename it; the old @pareto/* scope was renamed once; a CI guard (web-ci.yml Scope regression check) + .claude/rules/workspace-scope-neutral.md prevent regression; historical docs keep @pareto/ as immutable records."
+    context: "Load when working with the monorepo package scope, editing create-project.sh fork tooling, or asked why packages are named @repo/* and whether to rename on fork. ADR-0127: the workspace scope is neutral @repo/* by design (Turborepo convention) so forks never rename it; the old template-branded scope was renamed once; a CI guard (web-ci.yml Scope regression check) + .claude/rules/workspace-scope-neutral.md prevent regression; historical docs keep the old scope literal as immutable records."
     tech: [nextjs, domain]
     priority: high
     status: active
