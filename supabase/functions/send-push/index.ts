@@ -119,7 +119,8 @@ async function logError(
   await logSystemEvent(serviceClient, "error", source, message, context);
 }
 
-Deno.serve(async (req) => {
+// Core handler (exported for tests; no top-level Deno.serve when under test).
+export async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") {
     return envelopeError("VAL_001", "Method not allowed", 405);
   }
@@ -388,4 +389,8 @@ Deno.serve(async (req) => {
     recipient_count: user_ids.length,
     sent_count: totalSent,
   });
-});
+}
+
+if (!Deno.env.get("SEND_PUSH_TEST")) {
+  Deno.serve(handler);
+}
