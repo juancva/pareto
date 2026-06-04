@@ -27,7 +27,7 @@ A deep module (simple interface over rich implementation) pays off three ways at
 2. **Indirection <= 3** -- file hops to follow a flow end to end; > 3 is a signal (objective via dependency-cruiser where available).
 3. **Gray-box test** -- usable from name + signature + types without reading the body.
 4. **Ubiquitous language** -- names match CONTEXT.md domain terms, no mental translation.
-5. **Easy-to-test = easy-to-understand** -- needs 4+ mocks / heavy setup => interface is wrong, deepen first.
+5. **Easy-to-test = easy-to-understand** -- needs 4+ mocks / heavy setup => interface is wrong, deepen first. Two exits: internal tangle => deepen; one genuinely external collaborator (clock, network, DB, payment) => add a *test seam* (Feathers), an injection point with a production default so a test can substitute a double without editing in-place. A module testable only by reaching into internals (no seam) is a should-fix defect, not a license to write a fragile test.
 6. **WHY present, WHAT absent** -- comments explain non-obvious why; names say the what.
 7. **Single canonical pattern** -- exactly one correct way per concern (response envelope, entity-hook SSoT, backend-layer); two ways = doubt.
 
