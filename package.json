@@ -17,6 +17,7 @@
     "test:ci": "turbo run test:ci",
     "test:all": "turbo run test:all",
     "test:functions": "deno test --allow-env --allow-net --allow-read --node-modules-dir=auto --no-check supabase/functions/",
+    "restore": "pnpm install --frozen-lockfile",
     "email:status": "bash scripts/email-mode.sh status",
     "email:mailpit": "bash scripts/email-mode.sh mailpit",
     "email:resend": "bash scripts/email-mode.sh resend",
