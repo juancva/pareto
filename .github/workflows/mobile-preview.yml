@@ -13,6 +13,12 @@ on:
       - 'packages/types/**'
       - 'packages/utils/**'
       - 'packages/validators/**'
+      # Root lockfile / manifest: a dependency bump can change mobile's resolved
+      # tree (e.g. a transitive dedup) and break the build without touching any
+      # apps/mobile or packages file. web-ci.yml already gates on these; mobile
+      # must too, else a lock-only fix never re-validates the mobile build.
+      - 'pnpm-lock.yaml'
+      - 'package.json'
       - '.github/workflows/mobile-preview.yml'
 
 permissions:

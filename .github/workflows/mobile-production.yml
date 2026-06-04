@@ -15,6 +15,11 @@ on:
       - 'packages/types/**'
       - 'packages/utils/**'
       - 'packages/validators/**'
+      # Root lockfile / manifest: a dependency bump can change mobile's resolved
+      # tree and break the build without touching any apps/mobile or packages
+      # file. Mirror the preview workflow so production releases gate on it too.
+      - 'pnpm-lock.yaml'
+      - 'package.json'
       - '.github/workflows/mobile-production.yml'
 
 permissions:
