@@ -180,15 +180,19 @@ jobs:
         run: pnpm turbo test:integration --filter=@repo/web
 
   # E2E tests (agent-browser headless) against a built web server + local Supabase.
-  # NON-BLOCKING (continue-on-error): per agent-os/standards/global/ci-test-gates, E2E
-  # runs post-merge, not as a PR gate. agent-browser headless on ubuntu is the de-risk
-  # point validated on first real run; until stable it reports but does not block merges.
-  # Promote to blocking (remove continue-on-error) once it proves stable across runs.
+  # GATE POLICY (per agent-os/standards/global/ci-test-gates): E2E is a STAGING gate,
+  # not a PR gate. It blocks on push-to-dev (the post-merge state that feeds the
+  # squash-to-main production release) but stays non-blocking on pull_request so PR
+  # feedback stays fast (unit + integration are the PR gate). Implemented via a
+  # conditional continue-on-error keyed on the event.
+  # Stability: proven green across 8 consecutive Linux runs since the CI-Linux email
+  # delivery fixes landed (functions/.env + inbucket container-name networking +
+  # SEND_EMAIL_HOOK_SECRET placeholder). DEBT-018 closed 2026-06-04.
   e2e:
-    name: E2E tests (agent-browser, non-blocking)
+    name: E2E tests (agent-browser, blocking on push-to-dev)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: true
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
 
     steps:
       - name: Checkout repository
