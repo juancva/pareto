@@ -83,7 +83,7 @@ describe("GET /confirm", () => {
         // NEXT_REDIRECT
       }
 
-      expect(mockRedirect).toHaveBeenCalledWith("/update-password");
+      expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
     });
 
     it("falls back to /update-password when next is an external URL and type is recovery", async () => {
@@ -102,14 +102,14 @@ describe("GET /confirm", () => {
       }
 
       // Open-redirect blocked; falls back to defaultNext for recovery = /update-password
-      expect(mockRedirect).toHaveBeenCalledWith("/update-password");
+      expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
     });
 
     it("handles all valid OTP types without error", async () => {
       // recovery → /update-password; all others → DEFAULT_AUTHENTICATED_ROUTE (/portal/dashboard)
       const cases: [string, string][] = [
         ["signup", "/portal/dashboard"],
-        ["recovery", "/update-password"],
+        ["recovery", "/update-password?recovery=1"],
         ["invite", "/portal/dashboard"],
         ["magiclink", "/portal/dashboard"],
         ["email_change", "/portal/dashboard"],
