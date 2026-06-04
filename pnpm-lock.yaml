@@ -122,8 +122,8 @@ importers:
         specifier: ~55.0.8
         version: 55.0.11(expo@55.0.26)(react-native-web@0.21.2(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(react-native@0.85.3(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.2.16)(react@19.2.0))(react@19.2.0)
       expo-image-manipulator:
-        specifier: ~14.0.7
-        version: 14.0.8(expo@55.0.26)
+        specifier: ~56.0.16
+        version: 56.0.16(expo@55.0.26)
       expo-image-picker:
         specifier: ~55.0.17
         version: 55.0.20(expo@55.0.26)
@@ -358,7 +358,7 @@ importers:
         version: 1.379.3
       posthog-node:
         specifier: ^5.28.0
-        version: 5.35.15
+        version: 5.36.0
       radix-ui:
         specifier: ^1.4.3
         version: 1.4.3(@types/react-dom@19.2.3(@types/react@19.2.16))(@types/react@19.2.16)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
@@ -549,7 +549,7 @@ importers:
         version: 19.0.23(expo@55.0.26)(react-native@0.85.3(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.2.16)(react@19.2.7))
       expo-image-manipulator:
         specifier: '>=13.0.0'
-        version: 14.0.8(expo@55.0.26)
+        version: 56.0.16(expo@55.0.26)
     devDependencies:
       '@vitejs/plugin-react':
         specifier: ^4.0.0
@@ -5811,13 +5811,13 @@ packages:
     peerDependencies:
       expo: '*'
 
-  expo-image-loader@6.0.0:
-    resolution: {integrity: sha512-nKs/xnOGw6ACb4g26xceBD57FKLFkSwEUTDXEDF3Gtcu3MqF3ZIYd3YM+sSb1/z9AKV1dYT7rMSGVNgsveXLIQ==}
+  expo-image-loader@56.0.3:
+    resolution: {integrity: sha512-JgUo4fUeU1ZC+z8iBFj8v7yoGQnZrLbOVPyNE+DWVrld55F2F6R1ck+rmdm/8TNWLz1LhNQfD7c3XYP1ZikxXA==}
     peerDependencies:
       expo: '*'
 
-  expo-image-manipulator@14.0.8:
-    resolution: {integrity: sha512-sXsXjm7rIxLWZe0j2A41J/Ph53PpFJRdyzJ3EQ/qetxLUvS2m3K1sP5xy37px43qCf0l79N/i6XgFgenFV36/Q==}
+  expo-image-manipulator@56.0.16:
+    resolution: {integrity: sha512-uI4UzJNT1+KX7MCnoKlMaO3FhWksUzqoCDQOKQDdp7SWXBMPXodieDlzql66GVVdjYQd327NeIc/I6MZG08dVg==}
     peerDependencies:
       expo: '*'
 
@@ -7944,8 +7944,8 @@ packages:
   posthog-js@1.379.3:
     resolution: {integrity: sha512-Ej0Z6ZdaG8c0NoHtY0k1xiV/ws2WooX44Yr1GcuPU82uee+r6EuWf6fBsp9EDc5F/6MHe0RRpZG0YbLqM3TLTg==}
 
-  posthog-node@5.35.15:
-    resolution: {integrity: sha512-1WN6SteQJ9t8BDXEXwxotFLKEHf1tIVVJVn6SG6woFsZa8wxfDucz4EVOuFrSgOCLBDW2tdz+kxGbW33yAVkgw==}
+  posthog-node@5.36.0:
+    resolution: {integrity: sha512-l7NQY9SggkyFZQJzWVeE3aPbo6CBVftfs5ZRjUP4yMUKPPxXaYst2aaNjSUlMYs2+oZIA0suVfrKFt4DuZpu5A==}
     engines: {node: ^20.20.0 || >=22.22.0}
     peerDependencies:
       rxjs: ^7.0.0
@@ -13240,7 +13240,9 @@ snapshots:
       metro-runtime: 0.84.4
     transitivePeerDependencies:
       - '@babel/core'
+      - bufferutil
       - supports-color
+      - utf-8-validate
     optional: true
 
   '@react-native/normalize-colors@0.74.89': {}
@@ -16339,14 +16341,14 @@ snapshots:
     dependencies:
       expo: 55.0.26(@babel/core@7.29.7)(@expo/dom-webview@55.0.6)(@expo/metro-runtime@55.0.11)(expo-router@55.0.16)(react-dom@19.2.0(react@19.2.0))(react-native@0.85.3(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.2.16)(react@19.2.0))(react@19.2.0)(typescript@5.9.3)
 
-  expo-image-loader@6.0.0(expo@55.0.26):
+  expo-image-loader@56.0.3(expo@55.0.26):
     dependencies:
       expo: 55.0.26(@babel/core@7.29.7)(@expo/dom-webview@55.0.6)(@expo/metro-runtime@55.0.11)(expo-router@55.0.16)(react-dom@19.2.0(react@19.2.0))(react-native@0.85.3(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.2.16)(react@19.2.0))(react@19.2.0)(typescript@5.9.3)
 
-  expo-image-manipulator@14.0.8(expo@55.0.26):
+  expo-image-manipulator@56.0.16(expo@55.0.26):
     dependencies:
       expo: 55.0.26(@babel/core@7.29.7)(@expo/dom-webview@55.0.6)(@expo/metro-runtime@55.0.11)(expo-router@55.0.16)(react-dom@19.2.0(react@19.2.0))(react-native@0.85.3(@babel/core@7.29.7)(@react-native/metro-config@0.85.3(@babel/core@7.29.7))(@types/react@19.2.16)(react@19.2.0))(react@19.2.0)(typescript@5.9.3)
-      expo-image-loader: 6.0.0(expo@55.0.26)
+      expo-image-loader: 56.0.3(expo@55.0.26)
 
   expo-image-picker@55.0.20(expo@55.0.26):
     dependencies:
@@ -19123,7 +19125,7 @@ snapshots:
       query-selector-shadow-dom: 1.0.1
       web-vitals: 5.2.0
 
-  posthog-node@5.35.15:
+  posthog-node@5.36.0:
     dependencies:
       '@posthog/core': 1.30.6
 
