@@ -3,7 +3,7 @@
  * P0 — schema validation guards auth RPCs; failures here mean bad data reaches the server.
  *
  * Zod v4 is used (import from "zod/v4" in source).
- * passwordSchema enforces: min 8 chars, uppercase, lowercase, digit, max 128.
+ * passwordSchema enforces: min 8 chars, uppercase, lowercase, digit, max 72 (bcrypt limit).
  * signUpSchema and updatePasswordSchema add cross-field confirmPassword matching.
  * emailSchema is tested via loginSchema and signUpSchema (both include it).
  */
@@ -22,6 +22,12 @@ import {
 
 const VALID_PASSWORD = "Secure1Pass";
 const VALID_EMAIL = "maria.garcia@example.com";
+
+/** First validation message Zod reports for a password input, or undefined if it passes. */
+function firstPasswordMessage(input: string): string | undefined {
+  const r = passwordSchema.safeParse(input);
+  return r.success ? undefined : r.error.issues[0]?.message;
+}
 
 // ─── emailSchema ─────────────────────────────────────────────────────────────
 
@@ -108,6 +114,30 @@ describe("passwordSchema", () => {
 
   it("accepts a password with special characters alongside required chars", () => {
     expect(passwordSchema.safeParse("Secure1P@ss!").success).toBe(true);
+  });
+
+  // ── Message contract (regression: short passwords showed a misleading "whitespace" error) ──
+
+  it("reports 'Password is required' for an empty string", () => {
+    expect(firstPasswordMessage("")).toBe("Password is required");
+  });
+
+  it("reports a length message (not whitespace) for a short numeric password", () => {
+    expect(firstPasswordMessage("12")).toBe("Password must be at least 8 characters");
+  });
+
+  it("reports a length message for a 6-char password that meets character rules", () => {
+    expect(firstPasswordMessage("Ab1cDe")).toBe("Password must be at least 8 characters");
+  });
+
+  it("never surfaces the word 'whitespace' in any password error", () => {
+    for (const input of ["12", "Ab1cDe", "        ", ""]) {
+      expect(firstPasswordMessage(input) ?? "").not.toContain("whitespace");
+    }
+  });
+
+  it("reports the generic rules message for an all-whitespace password of valid length", () => {
+    expect(firstPasswordMessage("        ")).toBe("Password does not meet all requirements");
   });
 });
 
