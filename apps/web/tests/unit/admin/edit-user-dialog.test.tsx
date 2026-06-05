@@ -24,7 +24,7 @@ vi.mock("@/lib/hooks/use-admin-update-user", () => ({
 vi.mock("@/lib/hooks/use-admin-users", () => ({
   useUpdateUserRole: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("@/lib/storage/avatars", () => ({ uploadAvatar: vi.fn() }));
+vi.mock("@repo/storage", () => ({ uploadAvatar: vi.fn() }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";

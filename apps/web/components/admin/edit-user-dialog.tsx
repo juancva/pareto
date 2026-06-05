@@ -34,7 +34,7 @@ import {
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useAdminUpdateProfile, useAdminUpdateEmail } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
-import { uploadAvatar } from "@/lib/storage/avatars";
+import { uploadAvatar } from "@repo/storage";
 import { reportError } from "@/lib/observability";
 import { adminEditUserSchema } from "@repo/validators";
 import type { AdminUser } from "@repo/hooks";
