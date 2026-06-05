@@ -11,8 +11,9 @@ export const emailSchema = z
 export const passwordSchema = z
   .string()
   .min(1, "Password is required")
-  // Minimum length surfaced as its own message; complexity lives in the PASSWORD_RULES refine.
-  .min(8, "Password must be at least 8 characters")
+  // No explicit .min(8): the 8-char minimum is enforced by PASSWORD_RULES (.{8,}) and surfaced
+  // live by the requirements checklist. A separate min(8) message would duplicate that checklist
+  // row, so length failures fall through to the generic "does not meet all requirements" below.
   // S1-S13: bcrypt silently truncates at 72 bytes; cap here to prevent false-sense of
   // entropy on long passwords and to surface the limit as a clear validation error.
   .max(72, "Password must be 72 characters or fewer")

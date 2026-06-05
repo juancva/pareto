@@ -117,17 +117,24 @@ describe("passwordSchema", () => {
   });
 
   // ── Message contract (regression: short passwords showed a misleading "whitespace" error) ──
+  // The live requirements checklist owns complexity feedback; the schema deliberately has NO
+  // explicit min(8) message. Empty -> "required"; any other failure -> generic "does not meet
+  // all requirements" (which the UI renders as a header above the checklist). Never "whitespace".
 
   it("reports 'Password is required' for an empty string", () => {
     expect(firstPasswordMessage("")).toBe("Password is required");
   });
 
-  it("reports a length message (not whitespace) for a short numeric password", () => {
-    expect(firstPasswordMessage("12")).toBe("Password must be at least 8 characters");
+  it("reports the generic requirements message for a short numeric password", () => {
+    expect(firstPasswordMessage("12")).toBe("Password does not meet all requirements");
   });
 
-  it("reports a length message for a 6-char password that meets character rules", () => {
-    expect(firstPasswordMessage("Ab1cDe")).toBe("Password must be at least 8 characters");
+  it("reports the generic requirements message for a 6-char password that meets character rules", () => {
+    expect(firstPasswordMessage("Ab1cDe")).toBe("Password does not meet all requirements");
+  });
+
+  it("reports the generic requirements message for an all-whitespace password", () => {
+    expect(firstPasswordMessage("        ")).toBe("Password does not meet all requirements");
   });
 
   it("never surfaces the word 'whitespace' in any password error", () => {
@@ -136,8 +143,10 @@ describe("passwordSchema", () => {
     }
   });
 
-  it("reports the generic rules message for an all-whitespace password of valid length", () => {
-    expect(firstPasswordMessage("        ")).toBe("Password does not meet all requirements");
+  it("never surfaces a standalone length message (checklist owns the 8-char rule)", () => {
+    for (const input of ["12", "Ab1cDe"]) {
+      expect(firstPasswordMessage(input)).not.toContain("at least 8");
+    }
   });
 });
 
