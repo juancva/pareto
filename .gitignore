@@ -15,6 +15,10 @@
 /dogfood-output
 /visual-qa-pagination
 
+# /explain artifacts written to repo root (scratch, read-once; not for forks).
+# Root-anchored so nested docs explainers (docs/features/*.html) stay tracked.
+/explain-*.html
+
 # next.js
 /.next/
 **/.next/
