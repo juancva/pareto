@@ -1039,9 +1039,9 @@ files:
     status: active
     tech: [supabase, nextjs]
   - path: features/auth/session/realtime-kick-out.md
-    context: "Load when implementing Realtime Kick-Out."
+    context: "Load when working on account deactivation, DeactivationGuard, or real-time kick-out flows. Documents the component, subscription reuse pattern, and redirect behavior."
     priority: critical
-    status: stub
+    status: active
     tech: [supabase]
   - path: features/auth/session/refresh-strategy.md
     context: "Load when implementing Session Refresh Strategy."
