@@ -321,6 +321,26 @@ This optimization is safe because `auth.uid()` returns the same value throughout
 
 The multi-tenant-in-P0 decision is documented in `docs/decisions/0003-multi-tenant-in-phase-one.md`.
 
+### Data API grants (aligned with Supabase's new default)
+
+Migration `20260607120000_data_api_grant_alignment.sql` (ADR-0128) matches Supabase's new
+default: `public` objects are NOT auto-exposed to the Data API. The `FOR ROLE postgres`
+default privileges in `public` grant nothing to `anon`/`authenticated`/`service_role`, so
+every new table/function needs an explicit GRANT (missing grant = `42501`).
+
+Current table ACLs:
+- **anon:** `SELECT` only on `app_settings` and `legal_pages` (the two tables with an
+  anon-facing policy); no grant on any other table.
+- **authenticated:** CRUD on user-data tables (`profiles`, `organizations`, `notifications`,
+  `push_tokens`, `user_files`, `user_consents`, `app_settings`, `legal_pages`); `SELECT` only
+  on read-only / append-only tables (`user_activity` + the log tables).
+- **service_role:** tuned per-table by the logging-hardening migrations (broader DML floor on
+  log tables for the retention purge); not altered by the alignment migration.
+
+New tables/functions: grant explicitly (see `agent-os/standards/database/migration-safety.md`
+"New Object Grants" + the path-scoped rule `.claude/rules/data-api-grant-alignment.md`). RLS
+remains mandatory and independent: grant without RLS exposes all rows; RLS without grant = `42501`.
+
 ---
 
 ## 6. Logging Architecture
