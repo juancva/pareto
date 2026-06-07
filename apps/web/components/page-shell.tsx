@@ -4,16 +4,16 @@ import { Separator } from "@/components/ui/separator";
 interface PageShellProps {
   title: string;
   description?: string;
-  maxWidth?: "2xl" | "5xl";
+  maxWidth?: "2xl" | "7xl";
   children: React.ReactNode;
 }
 
-export function PageShell({ title, description, maxWidth = "5xl", children }: PageShellProps) {
+export function PageShell({ title, description, maxWidth = "7xl", children }: PageShellProps) {
   return (
     <div
       className={cn(
-        "mx-auto flex w-full min-w-0 flex-1 flex-col gap-6 px-4 py-6 lg:px-6 lg:py-8",
-        maxWidth === "2xl" ? "max-w-2xl" : "max-w-5xl",
+        "flex w-full min-w-0 flex-1 flex-col gap-6 px-4 py-6 lg:px-8 lg:py-8",
+        maxWidth === "2xl" ? "max-w-2xl" : "max-w-7xl",
       )}
     >
       <div>

@@ -3,7 +3,7 @@
 import { useCallback, type ComponentProps } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon, UserCircleIcon } from "lucide-react";
+import { HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
 import { ParetoLogo } from "@/components/pareto-logo";
 
 import {
@@ -39,7 +39,7 @@ interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
 
 export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps) {
   const pathname = usePathname();
-  const { isOnAdmin, dashboardUrl, accountUrl } = useNavState(appRole);
+  const { isOnAdmin, dashboardUrl } = useNavState(appRole);
   const showAdminSection = appRole === "admin" && isOnAdmin;
   const { setOpenMobile } = useSidebar();
 
@@ -76,19 +76,6 @@ export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps
                   <Link href={dashboardUrl} onClick={closeMobileSidebar}>
                     <HomeIcon />
                     <span>Dashboard</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname.startsWith(accountUrl)}
-                  aria-current={pathname.startsWith(accountUrl) ? "page" : undefined}
-                  tooltip="Account"
-                >
-                  <Link href={accountUrl} onClick={closeMobileSidebar}>
-                    <UserCircleIcon />
-                    <span>Account</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
