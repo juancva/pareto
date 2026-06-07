@@ -322,8 +322,8 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 aria-invalid={!!fieldErrors.email}
                 aria-describedby="edit-email-hint edit-email-error"
               />
-              <p id="edit-email-hint" className="text-muted-foreground text-xs">
-                Changes take effect immediately. The user is not notified.
+              <p id="edit-email-hint" className="text-muted-foreground text-xs leading-none">
+                Sign-in email updates instantly. User isn&apos;t notified.
               </p>
               <p
                 id="edit-email-error"
@@ -343,7 +343,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                   aria-required="true"
                   aria-invalid={!!fieldErrors.appRole}
                   aria-describedby="edit-role-error"
-                  className="w-40"
+                  className="w-full"
                 >
                   <SelectValue />
                 </SelectTrigger>

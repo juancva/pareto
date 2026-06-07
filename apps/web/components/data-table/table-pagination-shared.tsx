@@ -42,7 +42,7 @@ export const FIXED_ADMIN_TABLE_PAGE_SIZE = 10 as const;
  * from `lg` up). **Search:** `TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS`
  */
 export const TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS =
-  "box-border min-h-11 min-w-11 shrink-0 lg:h-9 lg:min-h-9 lg:w-auto lg:min-w-0 [&_span]:block";
+  "box-border min-h-11 min-w-28 shrink-0 justify-center lg:h-9 lg:min-h-9 lg:w-auto lg:min-w-0 lg:justify-start [&_span]:block";
 
 /**
  * Left-column summary for admin table pagination (totals, selection count, cursor counts).
@@ -143,7 +143,7 @@ export function TablePaginationNumberedRail({
   getPageLinkAriaLabel?: (pageIndexZeroBased: number) => string;
 }) {
   return (
-    <PaginationContent className="w-auto max-w-none flex-nowrap justify-end gap-1">
+    <PaginationContent className="w-full max-w-none flex-nowrap justify-between gap-1 lg:w-auto lg:justify-end">
       <PaginationItem className="list-none">
         <PaginationPreviousButton
           className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
@@ -191,7 +191,7 @@ export function TablePaginationShell({
       className="flex max-w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2 sm:gap-x-4"
     >
       <div className="min-w-0 basis-full pr-1 lg:flex-1 lg:basis-0">{summary}</div>
-      <div className="flex max-w-full flex-nowrap items-center justify-end gap-2 sm:shrink-0 sm:gap-4 md:gap-6 lg:gap-8">
+      <div className="flex max-w-full basis-full flex-nowrap items-center justify-between gap-2 sm:gap-4 md:gap-6 lg:shrink-0 lg:basis-auto lg:justify-end lg:gap-8">
         {controls}
       </div>
     </nav>
@@ -254,7 +254,7 @@ export function TablePaginationPrevNext({
   onNext: () => void;
 }) {
   return (
-    <PaginationContent className="w-auto max-w-none flex-wrap justify-end gap-1">
+    <PaginationContent className="w-full max-w-none flex-nowrap justify-between gap-1 lg:w-auto lg:justify-end">
       <PaginationItem className="list-none">
         <PaginationPreviousButton
           className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
