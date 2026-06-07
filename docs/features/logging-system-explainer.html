@@ -328,6 +328,16 @@
     <strong>Por qué son invisibles (y por qué normalmente está bien):</strong> estas tablas son de <span class="term">solo-escritura</span> y <span class="term">append-only</span>. Significa que la app puede meter registros pero nadie (ni siquiera un admin desde la app) puede editarlos ni borrarlos: un <span class="term">trigger</span> bloquea cualquier UPDATE o DELETE. Esto es un diseño de seguridad deliberado: una bitácora que se puede borrar no sirve como evidencia. La pregunta para ti no es "¿hay un bug?" sino "¿quieres pantallas de admin para leer estas tablas?".
   </div>
 
+  <div class="note sec">
+    <strong>Retención: qué se guarda para siempre y qué se borra solo (ADR-0122).</strong> No todas crecen sin control. Una purga automática (<code>pg_cron</code>, cada noche) borra los logs viejos:
+    <ul style="margin:8px 0 0;padding-left:20px;">
+      <li><strong>90 días:</strong> <code>system_logs</code>, <code>integration_logs</code>.</li>
+      <li><strong>180 días:</strong> <code>analytics_events</code>, <code>email_logs</code>, <code>email_events</code>.</li>
+      <li><strong>Para siempre (KEEP):</strong> <code>audit_logs</code> y <code>user_consents</code> nunca se purgan: son el registro forense y el de consentimiento GDPR.</li>
+    </ul>
+    El "permiso de purga" (un flag interno <code>app.purge_context</code>) está restringido por <em>whitelist</em> a las 5 tablas purgables; <code>audit_logs</code> y <code>user_consents</code> rechazan UPDATE/DELETE <strong>incluso bajo ese flag</strong> (lanzan error <code>42501</code>). La purga la corren 5 funciones <code>purge_*</code> (solo <code>service_role</code>). Verificado por <code>scripts/verify-append-only-keep-tables.sql</code>. Pendiente (DEBT-017): el email completo queda para siempre en <code>audit_logs</code>, así que el borrado de cuenta debe anonimizar esos campos para cumplir GDPR.
+  </div>
+
   <!-- ============================================================ -->
   <h2>4. Las funciones que escriben (API de la app)</h2>
   <p class="lead">Esto es lo que un desarrollador llama desde el código. La columna "uso" indica si la regla del proyecto la exige o solo la recomienda.</p>
@@ -551,17 +561,19 @@
   </div>
 
   <!-- ============================================================ -->
-  <h2>7. Lo que queda en evidencia (para la fase de revisión)</h2>
-  <p class="lead">Esto NO son bugs confirmados todavía. Son las preguntas que vale la pena revisar a fondo en el <code>/full-review-loop</code>.</p>
+  <h2>7. Estado tras el hardening (ADR-0122 / ADR-0123)</h2>
+  <p class="lead">El <code>/full-review-loop</code> sobre el subsistema de logging ya corrió y el hardening shippeó a <code>dev</code>. Esto es qué se resolvió y qué queda pendiente.</p>
   <table>
-    <thead><tr><th>#</th><th>Hallazgo</th><th>Tipo</th></tr></thead>
+    <thead><tr><th>#</th><th>Punto</th><th>Estado</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>5 tablas de logs (<code>system_logs</code>, <code>integration_logs</code>, <code>analytics_events</code>, <code>email_logs</code>, <code>email_events</code>) no tienen ninguna pantalla de admin. ¿Decisión de producto o falta una pantalla "Logs del sistema"?</td><td>Producto / gap</td></tr>
-      <tr><td>2</td><td><code>logWarn/logInfo/logDebug</code> tienen 0 llamadas en producción. ¿Código sin uso?</td><td>Calidad / dead code</td></tr>
-      <tr><td>3</td><td><code>user_consents</code> no tiene política de lectura para admin (las demás sí). ¿Inconsistencia intencional?</td><td>Seguridad / consistencia</td></tr>
-      <tr><td>4</td><td><code>get_email_delivery_status</code> existe pero ninguna pantalla lo usa. ¿Función huérfana?</td><td>Calidad / dead code</td></tr>
-      <tr><td>5</td><td><code>system_logs</code> menciona "purgar >90 días con job programado". ¿Existe ese job o crece sin control?</td><td>Escalabilidad</td></tr>
-      <tr><td>6</td><td><code>analytics_events</code> y PostHog se solapan. ¿Vale la pena mantener los dos?</td><td>Arquitectura</td></tr>
+      <tr><td>1</td><td>6 tablas (<code>system_logs</code>, <code>integration_logs</code>, <code>analytics_events</code>, <code>email_logs</code>, <code>email_events</code>, <code>user_consents</code>) no tienen pantalla de admin ni RPC de listado.</td><td><span class="tag reco">PENDIENTE · planeado (hay handoff)</span></td></tr>
+      <tr><td>2</td><td><code>logWarn/logInfo/logDebug</code> con 0 llamadas en producción.</td><td><span class="tag visible">RESUELTO · API de template intencional (S8)</span></td></tr>
+      <tr><td>3</td><td><code>user_consents</code> sin RPC de lectura admin/DPO (los usuarios leen las suyas).</td><td><span class="tag reco">PENDIENTE · decisión (RPC admin para GDPR)</span></td></tr>
+      <tr><td>4</td><td><code>get_email_delivery_status</code> sin pantalla que lo use.</td><td><span class="tag reco">PENDIENTE · lo usará la vista de email_logs</span></td></tr>
+      <tr><td>5</td><td>Purga de logs viejos: ¿existe el job o crecen sin control?</td><td><span class="tag visible">RESUELTO · 5 funciones purge_* + pg_cron (ADR-0122)</span></td></tr>
+      <tr><td>6</td><td><code>analytics_events</code> y PostHog se solapan.</td><td><span class="tag never">DECISIÓN ABIERTA · DB = propia/SQL, PostHog = replay/embudos</span></td></tr>
+      <tr><td>7</td><td>Garantía KEEP-forever de <code>audit_logs</code> / <code>user_consents</code> bajo el flag de purga.</td><td><span class="tag visible">RESUELTO · bypass por whitelist (P3-2), test dedicado</span></td></tr>
+      <tr><td>8</td><td>Email completo en <code>audit_logs</code> para siempre (ADR-0123).</td><td><span class="tag mand">DEBT-017 · borrado de cuenta debe anonimizar (GDPR)</span></td></tr>
     </tbody>
   </table>
 
