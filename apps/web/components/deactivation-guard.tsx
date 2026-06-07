@@ -22,8 +22,10 @@ import { reportError } from "@/lib/observability";
  */
 export function DeactivationGuard() {
   const { data: profile } = useProfile();
-  // Fire-once guard: the redirect navigation + signOut can race with a final
-  // cache update; without this the effect could fire twice (double toast).
+  // Guards re-runs WITHIN this mount (a late cache update re-firing the effect
+  // before navigation tears the page down). It is per-mount, so it does not
+  // latch across a remount; the cross-mount case is handled by the hard
+  // navigation below, which destroys the page on the first fire.
   const kicked = useRef(false);
 
   useEffect(() => {
@@ -40,7 +42,9 @@ export function DeactivationGuard() {
     // signOut clears the client session; SIGNED_OUT then tears down the
     // realtime channel in useRealtimeProfile. We do a full navigation (not
     // router.replace) to drop any stale client cache and land on the public
-    // login route with a clean slate.
+    // login route with a clean slate. The redirect runs even if signOut fails
+    // (network): the server boundary (requireActiveUser + RLS) already denies
+    // the deactivated user, so a failed client sign-out is not a security gap.
     void supabase.auth
       .signOut()
       .catch((err: unknown) => {
