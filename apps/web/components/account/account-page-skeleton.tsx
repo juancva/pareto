@@ -17,7 +17,9 @@ function AccountPageSkeleton() {
       </div>
 
       {/* matches Card > CardHeader > CardContent chrome so border-radius/spacing track the design system */}
-      <Card>
+      {/* max-w-2xl mirrors the real profile card cap (see content-area-layout Content Width Tiers): */}
+      {/* the skeleton must not escape the content width the real panel uses. */}
+      <Card className="max-w-2xl">
         <CardHeader>
           <Skeleton className="h-5 w-40" />
           <Skeleton className="h-4 w-64" />

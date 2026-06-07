@@ -34,6 +34,7 @@ Rules:
 - Never narrow the frame to fit the content (do NOT pass a narrow `maxWidth` to `PageShell`). Narrowing is the content's job.
 - The cap values are scale tokens (`max-w-2xl/3xl`), compliant with `design-system-enforcement.md` Check 26 (no arbitrary `max-w-[Npx]`).
 - A page that is ONLY a wide table or editor needs no content cap (the frame `7xl` is the content width).
+- **Skeletons inherit the cap.** A `Suspense` fallback (or any loading skeleton) rendered OUTSIDE the capped panel (e.g. as a fallback at `PageShell` level) must carry the SAME `max-w-*` as the content it replaces, or it visibly escapes the content width while loading. Cap the skeleton's card/panel to match. Canonical: `apps/web/components/account/account-page-skeleton.tsx` (`<Card className="max-w-2xl">` mirrors the profile tab). Skeletons rendered INSIDE the capped panel already inherit it; no extra cap needed.
 - Canonical: `apps/web/components/account/account-tabs.tsx` (2xl forms) and `apps/web/components/admin/admin-settings-tabs.tsx` (2xl general, 3xl notifications, full legal).
 
 ## 2. Tab Panel Anatomy
