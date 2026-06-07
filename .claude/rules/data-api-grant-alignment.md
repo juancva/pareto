@@ -1,5 +1,5 @@
 ---
-description: "Every new public table/function in a migration needs an explicit GRANT (Supabase no longer auto-exposes to the Data API). Missing GRANT = 42501 / invisible to supabase-js."
+description: "Every new public table/function in a migration needs an explicit GRANT (Supabase no longer auto-exposes to the Data API). Missing GRANT = invisible to the Data API (404 / 42501)."
 paths:
   - "supabase/migrations/**"
 standards:
@@ -11,8 +11,9 @@ standards:
 
 Since Supabase's 2026 default change (new projects 2026-05-30, all projects 2026-10-30),
 tables/sequences/functions in `public` are NOT auto-exposed to the Data API (PostgREST /
-supabase-js / GraphQL). A new object without an explicit GRANT returns `42501` and is
-invisible to client libraries. This template ships the aligned default (migration
+supabase-js / GraphQL). A new object without an explicit GRANT is invisible to the Data API
+(typically a 404 "relation does not exist in schema cache"; a partial grant yields `42501`).
+This template ships the aligned default (migration
 `*_data_api_grant_alignment.sql` revokes the auto-grant default privileges), so every new
 Data-API-reachable object MUST be granted explicitly. Forks inherit this rule.
 
@@ -49,7 +50,7 @@ When a migration adds a `CREATE TABLE public.X` with no `GRANT ... ON TABLE publ
 
 ```
 [data-api-grant: should-fix] New table public.X has no explicit GRANT.
-Since Supabase's new default, it will be invisible to the Data API (42501).
+Since Supabase's new default, it will be invisible to the Data API (404 / 42501).
 Add GRANT per role (authenticated CRUD, service_role CRUD, anon SELECT only if public)
 and ENABLE RLS + at least one policy. See agent-os/standards/database/migration-safety.md.
 ```
@@ -79,7 +80,7 @@ Default EXECUTE is no longer auto-granted. REVOKE from PUBLIC + GRANT to the rol
 
 The old Supabase default (`ALTER DEFAULT PRIVILEGES ... GRANT ALL TO anon, authenticated`)
 made Data API access invisible and automatic. With that default removed, the failure mode
-flips: a missing GRANT is silent at migration time and only surfaces as `42501` when a client
+flips: a missing GRANT is silent at migration time and only surfaces as a 404 / `42501` when a client
 hits the table. A path-scoped rule at edit time is the cheapest place to catch it, before the
 migration ships into a fork.
 

@@ -67,7 +67,8 @@ WHERE qual::text ~* 'old_function_name'
 
 Since Supabase's 2026 default change, tables/sequences/functions in `public` are NOT
 auto-exposed to the Data API (PostgREST / supabase-js / GraphQL). A new object without
-an explicit GRANT returns `42501` and is invisible to client libraries. This template
+an explicit GRANT is invisible to the Data API (typically a 404 "relation does not exist
+in schema cache"; a partial grant yields `42501 insufficient_privilege`). This template
 ships the aligned default (see migration `*_data_api_grant_alignment.sql`): no auto-grant
 to `anon` / `authenticated` / `service_role`. Therefore EVERY migration that creates a
 Data-API-reachable object MUST grant access explicitly, least-privilege.
@@ -101,12 +102,12 @@ Guidance:
 - **`service_role` = CRUD by default.** Broaden (e.g. `ALL` for TRUNCATE) only with a comment
   explaining why.
 - RLS is still mandatory and independent of grants: a grant without RLS exposes all rows; RLS
-  without a grant returns `42501`. You need both.
+  without a grant leaves the object unreachable by the Data API (404 / `42501`). You need both.
 
 ## Rules
 
 - Always test migrations on dev/staging first
-- **GRANT explicitly on every new table/function** — Data API access is no longer auto-granted (see "New Object Grants" above); missing GRANT = `42501` / invisible to supabase-js
+- **GRANT explicitly on every new table/function** — Data API access is no longer auto-granted (see "New Object Grants" above); missing GRANT = invisible to the Data API (404 / `42501`)
 - **No `GRANT ... TO anon`** unless the table has a matching anon-facing policy (least privilege)
 - Include both UP and DOWN migration scripts
 - DESTRUCTIVE operations require explicit human approval
