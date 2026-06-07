@@ -4,6 +4,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeSync } from "@/components/theme-sync";
 import { ActivityHeartbeat } from "@/components/activity-heartbeat";
+import { DeactivationGuard } from "@/components/deactivation-guard";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 
@@ -24,6 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <TooltipProvider>
       <ThemeSync />
       <ActivityHeartbeat />
+      <DeactivationGuard />
       <SidebarProvider className="h-svh !min-h-0 overflow-hidden">
         <AppSidebar user={navUser} appRole={profile.app_role} appName={appName} />
         <SidebarInset className="overflow-hidden">
