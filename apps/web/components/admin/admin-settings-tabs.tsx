@@ -60,11 +60,11 @@ export function AdminSettingsTabs({ initialAppName }: AdminSettingsTabsProps) {
         )}
       </div>
 
-      <TabsContent value="general" className="flex flex-col gap-6">
+      <TabsContent value="general" className="flex max-w-2xl flex-col gap-6">
         <GeneralTabContent initialAppName={initialAppName} />
       </TabsContent>
 
-      <TabsContent value="notifications" className="flex flex-col gap-6">
+      <TabsContent value="notifications" className="flex max-w-3xl flex-col gap-6">
         <NotificationsTabContent />
       </TabsContent>
 

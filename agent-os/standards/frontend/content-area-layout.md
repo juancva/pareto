@@ -9,6 +9,33 @@ Spacing and composition rules for every content container in the app: tabs, form
 - **Gap over space-y.** Prefer `flex flex-col gap-*` over `space-y-*` for composition wrappers. `space-y-*` is acceptable inside simple linear lists (e.g., CardContent field groups) but not for top-level content layout. SSoT for this rule: `spacing-scale.md`.
 - **One padding layer.** Either the container or the content controls padding, never both. See `spacing-scale.md` Anti-Patterns.
 
+## 1b. Content Width Tiers (frame constant, content content-driven)
+
+**The frame width is constant; the readable width lives in the content, keyed by content type.** The page frame (title + description + tabs + page padding, via `PageShell`) spans the SAME width on every page (`max-w-7xl`) so headers and tab bars align identically as the user navigates. The `max-width` that makes content readable is applied on the content panel/card, NOT on the frame.
+
+Why the cap belongs to the content, not the frame: a settings page can hold multiple tabs under ONE header (e.g. App Settings = General form + Notifications toggles + Legal editor). If the cap lived on the frame, switching tabs would make the header jump width. So the cap must vary per panel.
+
+| Content type | Cap | Examples |
+|---|---|---|
+| Form (text inputs, fields) | `max-w-2xl` | Account Profile/Security/Appearance, App Settings General |
+| Toggle / setting-row lists (label + control) | `max-w-3xl` | App Settings Notifications |
+| Editor, rich text, data tables | no cap (full `max-w-7xl`) | App Settings Legal, Users table, Audit logs |
+
+Apply the cap on the panel wrapper (the `TabsContent`, or the section's outer container), which leaves the card left-aligned to the same edge as the title:
+
+```tsx
+// frame stays 7xl (PageShell default); content capped per tab
+<TabsContent value="profile" className="flex max-w-2xl flex-col gap-6">...</TabsContent>
+<TabsContent value="notifications" className="flex max-w-3xl flex-col gap-6">...</TabsContent>
+<TabsContent value="legal" className="flex flex-col gap-6">...</TabsContent>  {/* full width */}
+```
+
+Rules:
+- Never narrow the frame to fit the content (do NOT pass a narrow `maxWidth` to `PageShell`). Narrowing is the content's job.
+- The cap values are scale tokens (`max-w-2xl/3xl`), compliant with `design-system-enforcement.md` Check 26 (no arbitrary `max-w-[Npx]`).
+- A page that is ONLY a wide table or editor needs no content cap (the frame `7xl` is the content width).
+- Canonical: `apps/web/components/account/account-tabs.tsx` (2xl forms) and `apps/web/components/admin/admin-settings-tabs.tsx` (2xl general, 3xl notifications, full legal).
+
 ## 2. Tab Panel Anatomy
 
 `<TabsContent>` has no intrinsic padding. Content structure is the composition layer's responsibility.
@@ -38,6 +65,10 @@ Always apply these classes for horizontal scroll safety on narrow viewports:
 | -------------- | ---------------------- | -------------------------------------------------------------------------------- | --------------------------------- |
 | Settings panel | Forms, cards, sections | `flex flex-col gap-6` (no Separators) or `flex flex-col gap-8` (with Separators) | admin-settings-tabs, account-tabs |
 | Data panel     | Tables with toolbar    | `flex flex-col gap-4` (toolbar + table + pagination)                             | Future: tabbed data views         |
+
+### Grouped rows inside a Card
+
+When a single Card holds setting/toggle rows split into semantic groups (e.g. configurable vs always-on notifications), divide the groups with one `<Separator />` and use `flex flex-col gap-6` on the `CardContent` (stack rhythm), keeping `gap-4` *within* each row. This is the within-card analog of the multi-section dialog pattern (`frontend/modal-sheet-drawer-patterns`), not the panel-level `gap-8`. The separator must carry meaning (a real group boundary), never decorate between every row. Canonical: `apps/web/components/admin/settings-tabs/notifications-tab.tsx`.
 
 ### Tab bar (tabbed settings pages)
 

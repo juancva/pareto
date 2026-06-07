@@ -57,7 +57,7 @@ export function AccountTabs({ email, activeTab, basePath }: AccountTabsProps) {
         )}
       </div>
 
-      <TabsContent value="profile" className="flex flex-col gap-6">
+      <TabsContent value="profile" className="flex max-w-2xl flex-col gap-6">
         <Card>
           <CardHeader>
             <CardTitle>Personal information</CardTitle>
@@ -69,7 +69,7 @@ export function AccountTabs({ email, activeTab, basePath }: AccountTabsProps) {
         </Card>
       </TabsContent>
 
-      <TabsContent value="security" className="flex flex-col gap-6">
+      <TabsContent value="security" className="flex max-w-2xl flex-col gap-6">
         <Card>
           <CardHeader>
             <div className="flex items-start justify-between gap-4">
@@ -128,7 +128,7 @@ export function AccountTabs({ email, activeTab, basePath }: AccountTabsProps) {
         </Card>
       </TabsContent>
 
-      <TabsContent value="appearance" className="flex flex-col gap-6">
+      <TabsContent value="appearance" className="flex max-w-2xl flex-col gap-6">
         <AppearanceSettings />
       </TabsContent>
     </Tabs>
