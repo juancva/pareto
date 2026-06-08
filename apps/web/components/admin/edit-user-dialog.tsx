@@ -34,7 +34,7 @@ import {
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useAdminUpdateProfile, useAdminUpdateEmail } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
-import { uploadAvatar } from "@repo/storage";
+import { getUploadErrorMessage, uploadAvatar } from "@repo/storage";
 import { reportError } from "@/lib/observability";
 import { adminEditUserSchema } from "@repo/validators";
 import type { AdminUser } from "@repo/hooks";
@@ -161,7 +161,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
           source: "edit-user-dialog",
           userId: user.id,
         });
-        setSubmitError("Could not upload avatar. Please try again.");
+        setSubmitError(getUploadErrorMessage(err, "Could not upload avatar. Please try again."));
         return;
       } finally {
         setIsUploadingAvatar(false);

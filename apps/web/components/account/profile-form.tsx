@@ -11,7 +11,7 @@ import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useProfile, useUpdateProfile, useServerSyncedField } from "@repo/hooks";
 import { handleError } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
-import { uploadAvatar } from "@repo/storage";
+import { getUploadErrorMessage, uploadAvatar } from "@repo/storage";
 
 const profileSchema = z.object({
   firstName: z
@@ -153,7 +153,7 @@ export function ProfileForm() {
         reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {
           source: "profile-form",
         });
-        setSubmitError(handleError(err));
+        setSubmitError(getUploadErrorMessage(err));
         return; // abort — don't save names either; user needs to retry the whole form
       } finally {
         setIsSavingAvatar(false);
