@@ -137,7 +137,7 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 
 | Component | File | Type | Description |
 | --------- | ---- | ---- | ----------- |
-| `AvatarUploader` | `components/admin/avatar-uploader.tsx` | Client | Staged avatar widget. Props: `onFileStaged(file: File)` (called when user picks a new image), `onAvatarRemoved()` (called when user clears the avatar). Removed props (breaking): `userId`, `onAvatarChange`, `onUploadStateChange`. Holds a local object-URL preview; does NOT upload. The parent (`ProfileForm`, `EditUserDialog`) uploads via `uploadAvatar` inside its Save handler, atomically with other field mutations. Revokes the object URL via `ref` on unmount. ADR-0120. |
+| `AvatarUploader` | `components/admin/avatar-uploader.tsx` | Client | Staged avatar widget. Props: `onFileStaged(file: File)` (called when user picks a new image), `onAvatarRemoved()` (called when user clears the avatar). Removed props (breaking): `userId`, `onAvatarChange`, `onUploadStateChange`. Holds a local object-URL preview; does NOT upload. The parent (`ProfileForm`, `EditUserDialog`) uploads via `uploadAvatar` inside its Save handler, atomically with other field mutations. Revokes the object URL via `ref` on unmount. Accepted file types gated to `image/*` + explicit MIME list (`image/jpeg,image/png,image/webp,image/gif`). Hover overlay shows a pencil edit icon (clickable avatar shares the hidden file input with the "Change" button). ADR-0120. |
 
 ## Admin Sub-components (god-component splits, 2026-05-19)
 
