@@ -2,7 +2,7 @@
 
 ## Project Purpose
 
-**Quality bar: Staff-grade Pareto.** Staff Engineer floor + Pareto effort (80% of cases with 20% of effort, but that 20% excellent). Never enterprise, never junior. **Clarity Triad:** code clear enough that a junior dev or no-coder reads the interface without the implementation, and the AI codes correctly by analogy; 7 binary clarity proxies in `agent-os/standards/global/software-fundamentals.md` F3. Audit the whole codebase with `/clarity-census` (ADR-0114). **Foundations axis (review + build + plan):** every reviewer, builder, and plan task applies `review-foundations-axis` (code-shape core + realtime), judging code as Code-as-Context for the FUTURE (understand/maintain/build-on-top), NOT conformity to current code (pre-existing bad patterns are CaC-debt, never the target).
+**Quality bar: Staff-grade Pareto** (defined in `agent-os/standards/global/staff-grade-pareto.md`). **Clarity Triad:** interface readable without the implementation; AI codes correctly by analogy; 7 binary proxies in `agent-os/standards/global/software-fundamentals.md` F3, audit via `/clarity-census` (ADR-0114). **Foundations axis:** every reviewer/builder/plan task applies `review-foundations-axis` (code-shape + realtime), judging code as Code-as-Context for the FUTURE, not conformity to current code (pre-existing bad patterns are CaC-debt, never the target).
 
 Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current state: Auth + Account + Storage + Email + Notifications + Admin + Legal CMS + Marketing + AI chat. Roadmap: `docs/product/roadmap-ideas.md`.
 **Target apps:** SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM/ERP, e-commerce, fintech.
@@ -11,7 +11,7 @@ Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current sta
 
 Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Full matrix, code patterns, ADR: `agent-os/standards/global/backend-layer-selection.md`. ADR: `docs/decisions/0062-backend-layer-selection.md`.
 
-**NEVER:** put webhooks in `apps/web/app/api/` if mobile exists (Vercel rollback kills billing). NEVER put SQL-pure logic in Route Handlers or Server Actions (loses RLS enforcement). Server Actions require >=95% certainty of web-only for 2 years.
+**NEVER:** put webhooks in `apps/web/app/api/` if mobile exists (Vercel rollback kills billing). NEVER put SQL-pure logic in Route Handlers/Server Actions (loses RLS enforcement).
 
 Rule (path-scoped): `.claude/rules/backend-layer-selection.md`.
 
@@ -126,12 +126,10 @@ Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. 
 
 ## Security Rules (CRITICAL, inviolable)
 
-- **RLS INSERT/UPDATE parity:** business logic on INSERT policy MUST also be on UPDATE. Missing = privilege escalation.
-- **Least privilege:** RLS restrictive by default; expand only with explicit justification.
+Generic inviolable rules (RLS INSERT/UPDATE parity, least privilege, never trust frontend, never commit secrets) live in `agent-os/standards/supabase/rls-pragmatic`. Project-specific:
+
 - **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `lib/supabase/proxy.ts`. Everything else needs auth.
-- **Never trust frontend:** business logic in Edge Functions or RPC, never client-side.
-- **Never commit secrets:** `.env` gitignored; never hardcode keys.
-- **Redirect validation:** use `validateRedirectUrl()` from `lib/auth/redirect.ts`. Canonical param: `return-url`. Standard: `global/redirect-security`. ADRs 0041, 0043.
+- **Redirect validation:** `validateRedirectUrl()` from `lib/auth/redirect.ts`. Canonical param: `return-url`. Standard: `global/redirect-security`. ADRs 0041, 0043.
 
 ## Logging Strategy
 
@@ -184,10 +182,6 @@ Highest-traffic patterns; consult BEFORE writing equivalents. AI tends to re-der
 
 Present: `docs/product/app-snapshot.md`. Past: `docs/decisions/` (ADRs, immutable). Future: `docs/product/roadmap-ideas.md`. Timeline: `CHANGELOG.md`.
 After code: `/update-docs`. Feature complete: `/ship-feature`. Decision: `/record-decision`. Never re-debate recorded ADRs.
-
-## Planning Pipeline
-
-Full pipeline and decision tree in global CLAUDE.md. Docs: `~/.claude/docs/planning-pipeline.md`, `~/.claude/docs/ai-build-loop.md`.
 
 ## PM Tool
 
