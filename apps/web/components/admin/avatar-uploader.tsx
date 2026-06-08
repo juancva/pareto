@@ -130,20 +130,14 @@ export function AvatarUploader({
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="min-h-11 min-w-32"
+            size="default"
+            className="min-w-32"
             onClick={() => fileInputRef.current?.click()}
           >
             {hasAvatar ? "Change photo" : "Upload photo"}
           </Button>
           {hasAvatar && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-11"
-              onClick={handleRemove}
-            >
+            <Button type="button" variant="ghost" size="default" onClick={handleRemove}>
               Remove
             </Button>
           )}
