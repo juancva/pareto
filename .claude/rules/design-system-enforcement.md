@@ -167,7 +167,7 @@ Standard: `frontend/form-patterns` (Required field indicators).
 
 All under `agent-os/standards/frontend/`: `tailwind-design-tokens`, `platform-first-ui`, `typography-spacing-system`, `spacing-scale`, `content-area-layout`, `modal-sheet-drawer-patterns`, `ai-design-system-gotchas`, `accessibility-baseline`, `async-ui-states`, `table-filter-patterns`, `modular-layout`, `toast-notification-system`, `inline-clear-pattern`, `marketing-layout-rhythm`, `data-table-interactivity`, `useEffect-discipline`, `component-patterns`, `form-patterns`.
 
-Gateway (when to read vs edit-time): `.claude/rules/ui-ux-standards-gateway.md`.
+Routing + spacing decision tree (when to read vs edit-time): `agent-os/standards/frontend/spacing-scale.md` and the `frontend/*` index in `agent-os/standards/index.yml`.
 
 ## Related rules
 

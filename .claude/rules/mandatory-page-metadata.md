@@ -1,3 +1,10 @@
+---
+description: "Every page.tsx under apps/*/app/ MUST export metadata (title, description, openGraph). Missing metadata is a silent SEO gap CI does not catch."
+paths: ["apps/*/app/**/page.tsx"]
+standards:
+  - frontend/mandatory-page-metadata
+---
+
 # Mandatory Page Metadata
 
 Every `page.tsx` under `apps/*/app/` MUST export a `metadata` object (or `generateMetadata` function). Missing metadata causes silent SEO gaps that CI does not catch unless this rule is active.

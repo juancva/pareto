@@ -1,3 +1,10 @@
+---
+description: "Sanitize PII/secrets before logError/logAudit/logIntegration/logAnalytics calls. PII in logs is a silent compliance risk not visible until audit."
+paths: ["apps/web/**/*.ts", "apps/web/**/*.tsx", "apps/mobile/**/*.ts", "apps/mobile/**/*.tsx", "packages/**/*.ts"]
+standards:
+  - global/logging-parameter-sanitizer
+---
+
 # Log Sanitization
 
 When writing code that calls `logError`, `logAudit`, `logIntegration`, or `logAnalytics` with arguments that may contain user-supplied input, apply field-level sanitization before logging. PII and secrets in logs are a silent security incident: they are not visible until a log audit and cannot be deleted from most log sinks.
