@@ -1,7 +1,7 @@
 ---
 name: resend-setup
-aliases: [resendsetup, email-setup, emailsetup, setup-resend, configureemail]
-description: Use when setting up Resend email for a project fork: registers domain, generates DNS records, verifies, configures Supabase SMTP. Triggers on: /resend-setup. Also discoverable as: resendsetup, email-setup, emailsetup, setup-resend, configureemail.
+aliases: [resendsetup, resend-dns, configureemail]
+description: Use when setting up Resend email for a project fork: registers domain, generates DNS records, verifies, configures Supabase SMTP. Triggers on: /resend-setup. Also discoverable as: resendsetup, resend-dns, configureemail.
 model: sonnet
 category: 4
 ---
