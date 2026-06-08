@@ -38,8 +38,17 @@ export const UPLOAD_USER_FACING_MESSAGES: readonly string[] = [
 
 /**
  * Maps uploadAvatar (and related) errors to UI copy. Unlike handleError from
- * @repo/db, this trusts upload-layer messages — they are already sanitized by
- * toUploadUserMessage or thrown explicitly in the adapter.
+ * @repo/db, this trusts upload-layer messages — but ONLY those on the allowlist
+ * (UPLOAD_USER_FACING_MESSAGES) or matching a known validation prefix
+ * (VALIDATION_ERROR_PREFIXES). Everything else returns the generic fallback.
+ *
+ * Invariant: this function NEVER surfaces an arbitrary error message based on
+ * its length. A raw SDK / Postgrest error (e.g. "new row violates row-level
+ * security policy") must not leak to the UI just because it is short. Upstream
+ * adapters (uploadAvatar -> toUploadUserMessage) map raw errors onto the
+ * allowlist BEFORE they reach this function. The allowlist is the single source
+ * of truth for what is user-facing; do not re-introduce a length-based
+ * passthrough (ADR-0090 error-sanitization).
  */
 export function getUploadErrorMessage(
   err: unknown,
@@ -49,6 +58,5 @@ export function getUploadErrorMessage(
   const msg = err.message;
   if ((UPLOAD_USER_FACING_MESSAGES as readonly string[]).includes(msg)) return msg;
   if (VALIDATION_ERROR_PREFIXES.some((prefix) => msg.startsWith(prefix))) return msg;
-  if (msg.length > 0 && msg.length <= 200) return msg;
   return fallback;
 }
