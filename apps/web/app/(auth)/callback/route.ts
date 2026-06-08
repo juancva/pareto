@@ -3,6 +3,7 @@ import { logError } from "@/lib/logging";
 import { reportError } from "@/lib/observability";
 import { getClientIp } from "@/lib/security/client-ip";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { triggerWelcomeEmail } from "@repo/utils";
 import { redirect } from "next/navigation";
@@ -51,7 +52,11 @@ export async function GET(request: NextRequest) {
         void logError("auth/callback", "Welcome email trigger returned not-ok", {});
       }
     }
-    redirect(next);
+    // ADR-0129: route OAuth logins by app_role too (was: always redirect(next)).
+    // resolveDestination respects an explicit non-default `next`, and otherwise
+    // resolves by the JWT claim (DB fallback when absent).
+    const role = await getAppRoleClaim(supabase);
+    redirect(await resolveDestination({ role, returnUrl: next, supabase }));
   }
 
   void logError("auth/callback", error.message, { errorCode: error.code ?? "unknown" });

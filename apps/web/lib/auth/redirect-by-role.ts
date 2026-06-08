@@ -3,9 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ADMIN_ROUTES } from "@/lib/routes";
 
 /**
- * Resolves the post-login redirect URL based on the user's role.
- * app_role lives in public.profiles only (no custom claims hook populates
- * it into the JWT), so this RPC round-trip is required for role-based redirect.
+ * Resolves the post-login redirect URL based on the user's role via a DB round-trip.
+ *
+ * ADR-0129: this is the FALLBACK path. The happy path reads `app_role` from the JWT
+ * claim (resolveDestination + getAppRoleClaim, zero round-trip). This RPC lookup runs
+ * only when the claim is absent or stale (a fork without the custom access token hook
+ * enabled), keeping role routing correct as an optimization-not-dependency.
  *
  * Returns the admin route if user is admin, otherwise the provided fallback.
  * Never throws: returns fallback on any error or timeout.
