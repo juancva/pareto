@@ -582,7 +582,7 @@ Supabase Storage provides S3-compatible file storage managed via `storage.bucket
 
 ### 9.1 Avatars Bucket
 
-Migrations: `supabase/migrations/20260316045508_avatar_storage.sql`, `supabase/migrations/20260329014601_storage_architecture.sql`, `supabase/migrations/20260510214510_admin_update_user_profile_and_avatar_storage_rls.sql`, `supabase/migrations/20260511043402_create_avatars_bucket.sql`, `supabase/migrations/20260511044515_avatars_bucket_public.sql`
+Migrations: `supabase/migrations/20260316045508_avatar_storage.sql`, `supabase/migrations/20260329014601_storage_architecture.sql`, `supabase/migrations/20260510214510_admin_update_user_profile_and_avatar_storage_rls.sql`, `supabase/migrations/20260511043402_create_avatars_bucket.sql`, `supabase/migrations/20260511044515_avatars_bucket_public.sql`, `supabase/migrations/20260608010633_restore_admin_avatar_storage_rls.sql` (restores the `OR public.is_admin()` write clause dropped by the regression in `20260531011802` Section C)
 
 | Setting            | Value                                                             |
 | ------------------ | ----------------------------------------------------------------- |

@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+// Mirror the file input's `accept` list. `image/*` would also let through SVG
+// (an XSS-adjacent format) and other unsupported types; gate on the exact set.
+const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export interface AvatarUploaderProps {
   /** Server-persisted URL; used as preview fallback before Save. */
@@ -90,8 +93,8 @@ export function AvatarUploader({
       return;
     }
 
-    if (!file.type.startsWith("image/")) {
-      setValidationError("Only image files are allowed.");
+    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+      setValidationError("Accepted formats: JPEG, PNG, WebP, GIF.");
       return;
     }
 
