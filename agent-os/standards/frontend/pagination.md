@@ -31,6 +31,19 @@ For offset admin tables, the shared bar keeps **optional rows per page** (when `
 
 **Visual hierarchy:** Summary lines use **`text-muted-foreground`**; “Rows per page” and “Page X of Y” use **`text-foreground`** + **`font-medium`**. No accent color on counts. Full table: `frontend/admin-ui-patterns` → **Pagination color and typography (Pareto)**.
 
+### Responsive bar layout (mobile vs desktop)
+
+The pagination bar wraps below `lg` (summary on its own line, controls below). When the controls drop to their own line, **spread them full-width**, do not leave them left-aligned with dead space on the right:
+
+- **Controls cluster:** `basis-full justify-between` below `lg`, `lg:basis-auto lg:justify-end` from `lg` up. Mobile = Previous hugs the left edge, Next hugs the right edge (both in the thumb-reachable bottom corners), page rail centered between them. Desktop = compact, right-aligned (no thumb concern with a mouse).
+- **Previous / Next buttons:** equal `min-w-28` below `lg` so the pair is symmetric (the labels differ in length — "Previous" vs "Next" — so without a shared min-width they render uneven). Reset with `lg:min-w-0` so desktop stays content-width. Use a **scale value** (`min-w-28` = 112px), never an arbitrary `min-w-[120px]` (design-system Check 26).
+
+SSoT for these classes: `TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS` + `TablePaginationShell` in `components/data-table/table-pagination-shared.tsx`.
+
+### Stacked action buttons align right (general)
+
+Any action cluster that drops below its content on narrow viewports (pagination controls, cookie-consent banner, dialog footers) **right-aligns** the buttons (`justify-end`), keeping the primary CTA in the bottom-right corner. This matches the desktop position (where the primary action is rightmost) and the thumb-reachable corner on mobile. Left-aligned stacked actions read as unfinished. Example: `components/cookie-consent-banner.tsx`.
+
 ## Backend Strategy by Feature
 
 | Feature                      | Backend pattern          | Frontend hook                              |
