@@ -19,9 +19,11 @@ VALUES
   ('app_name',      '"Pareto"'::jsonb,          'Application display name',  'string', true),
   ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', true),
   ('alert_email',   '"alerts@example.com"'::jsonb, 'Internal recipient for pipeline/system alerts (replace on fork)', 'string', false),
-  -- Relative path resolved to absolute by getBrand via NEXT_PUBLIC_SITE_URL.
-  -- Fork: replace with an absolute CDN URL (https://...) to host logo externally.
-  ('logo_url',       '"/email-logo.png"'::jsonb, 'Hosted brand logo URL for emails. Relative paths resolved by getBrand via NEXT_PUBLIC_SITE_URL. Empty = wordmark fallback.',  'string', true),
+  -- NOTE: no logo_url row by design. The email logo is a CONSTANT served from Supabase
+  -- Storage (app-assets/branding/email-logo.png); getBrand derives its absolute URL from
+  -- SUPABASE_URL. It is NOT a runtime setting (single-brand apps ship a fixed logo).
+  -- To rebrand, replace the PNG in supabase/storage/app-assets/branding/ (docs/fork-guide.md).
+  -- See ADR-0130.
   ('postal_address', '""'::jsonb, 'Physical mailing address for email footers (CAN-SPAM compliance). Empty = omit footer address.',               'string', true)
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description;
 

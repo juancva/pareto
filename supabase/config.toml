@@ -130,6 +130,20 @@ public = true
 file_size_limit = "5MiB"
 allowed_mime_types = ["image/jpeg", "image/png", "image/webp", "image/gif"]
 
+[storage.buckets.app-assets]
+# Brand assets that must resolve from a public, frontend-independent URL.
+# The email logo lives here (object key: branding/email-logo.png) because
+# transactional emails render an <img src> the recipient's mail client must reach;
+# it cannot point at the (possibly undeployed) frontend. getBrand derives the
+# absolute URL from SUPABASE_URL so it auto-adjusts per environment (local Mailpit,
+# remote Gmail). The squashed baseline already grants public SELECT + admin write on
+# this bucket; this block just declares it so it exists after `db reset`. objects_path
+# seeds the directory contents into the bucket reproducibly on start/reset.
+public = true
+file_size_limit = "5MiB"
+allowed_mime_types = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"]
+objects_path = "./storage/app-assets"
+
 # Allow connections via S3 compatible clients
 [storage.s3_protocol]
 enabled = true
