@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AlertCircle, Lock } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -73,7 +74,7 @@ export function NotificationsTabContent() {
           sessions in real time.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="flex flex-col gap-6">
         {isLoading ? (
           <NotificationsLoading />
         ) : isError ? (
@@ -117,6 +118,8 @@ export function NotificationsTabContent() {
             );
           })
         )}
+
+        {!isLoading && !isError && <Separator />}
 
         {!isLoading &&
           !isError &&
