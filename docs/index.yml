@@ -582,6 +582,11 @@ files:
     tech: [nextjs, domain]
     priority: high
     status: active
+  - path: decisions/0130-email-logo-storage-constant.md
+    context: "Load when editing getBrand (Deno or Node), the email logo, the app-assets Storage bucket, or asked why logo_url was removed from app_settings. ADR-0130: the email logo is a CONSTANT served from the public app-assets Storage bucket, its URL derived at runtime from SUPABASE_URL (template-safe, no project-ref) — NOT an app_setting (single-brand apps ship a fixed logo). resolveLogoUrl + the logo_url DB read are deleted; empty base URL falls back to the wordmark; local kong:8000 is rewritten to 127.0.0.1:54321 for Mailpit previews. Branding SSoT (3 fixed assets) in docs/fork-guide.md."
+    tech: [supabase, nextjs]
+    priority: high
+    status: active
     tech: [supabase, nextjs]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
