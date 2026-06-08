@@ -41,6 +41,11 @@
 -- least-privilege hygiene + default-config alignment, not an incident fix.
 --
 -- Re-running is safe: REVOKE of an absent privilege is a no-op; GRANT is idempotent.
+--
+-- No DOWN script (the standard asks for one): Supabase's linear migration model never
+-- auto-runs a down, and this is grant-only + idempotent, so the "rollback" is simply
+-- re-applying the old GRANT ALL block. Documented here per migration-safety so the omission
+-- is intentional, not an oversight.
 
 -- ============================================================================
 -- Section 1: align default privileges to the new Supabase default.
@@ -66,6 +71,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE ALL PRIVILEGES ON FUNCTIONS FROM anon, authenticated, service_role;
 
+-- This line is the load-bearing one. Postgres grants every newly created function an
+-- IMPLICIT `EXECUTE TO PUBLIC` that ALTER DEFAULT PRIVILEGES on the named roles does not
+-- touch. This default-privilege REVOKE strips that implicit PUBLIC-execute from future
+-- functions, closing the exact gap that migration 20260531032538 had to remediate by hand.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE ALL PRIVILEGES ON FUNCTIONS FROM PUBLIC;
 
@@ -101,6 +110,16 @@ GRANT SELECT ON TABLE public.app_settings, public.legal_pages TO anon;
 -- Section 3: authenticated table ACLs on USER-DATA tables (ALL -> CRUD).
 -- Log / append-only tables are intentionally excluded (hardening migrations left
 -- authenticated with SELECT only there; not loosened). RLS still gates rows.
+--
+-- INTENTIONAL uniform CRUD (not per-policy-verb): some of these tables have narrower
+-- policy coverage than the grant (e.g. notifications/organizations have only SELECT+UPDATE
+-- policies; user_consents only SELECT+INSERT; profiles' INSERT policy is CHECK(false)).
+-- The extra INSERT/DELETE/UPDATE verbs are INERT: RLS denies the row when no policy permits
+-- it, so an authenticated DELETE on organizations affects zero rows. We keep uniform CRUD
+-- on purpose: it is the Supabase-documented per-table pattern, and it means a fork that LATER
+-- adds (say) a notifications INSERT policy does not also have to remember to re-GRANT. The
+-- grant caps the verb; RLS gates the row; you need both. user_activity below is the one
+-- exception (kept SELECT-only) because it is admin-read-only with no write path at all.
 -- ============================================================================
 REVOKE ALL ON TABLE
   public.profiles,
