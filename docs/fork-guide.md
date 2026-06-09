@@ -121,6 +121,21 @@ refactor against the live code. The default needs no action.
 | `package.json`                               | Description (name already set by script)                               |
 | `supabase/config.toml`                       | Verify project_id (already set by script)                              |
 
+### Branding assets (logo, favicon, email logo)
+
+Pareto apps are **single-brand**: the brand lives in fixed assets, not a runtime setting. There are
+exactly three brand assets, each in a known place. Replace these three files and your brand is set
+across app, browser tab, and emails (ADR-0130).
+
+| Asset | File to change | Format | Notes |
+| ----- | -------------- | ------ | ----- |
+| App logo (sidebar, auth, marketing) | `apps/web/components/pareto-logo.tsx` | SVG (inline) | One component, shared by all four web surfaces — edit the SVG and every surface updates. Stays fixed in code (not DB-driven). |
+| Favicon (browser tab) | `apps/web/app/icon.*` / `apps/web/app/favicon.ico` | square PNG/ICO | Static file; Next.js serves it cached. |
+| Email logo | `supabase/storage/app-assets/branding/email-logo.png` | **horizontal PNG** | Email clients do not render SVG, so this is a PNG. Served from Supabase Storage; `getBrand` derives the public URL from `SUPABASE_URL`. After replacing it, run `supabase db reset` (local) so the bucket re-seeds; on remote it uploads on the next `db push`/deploy. |
+
+The email logo is intentionally NOT in `app_settings` (a fixed logo is a constant, not a setting).
+If you ever go white-label (per-tenant logos), re-introduce a setting then — see ADR-0130.
+
 ### Do NOT modify
 
 | Path                    | Why                                              |

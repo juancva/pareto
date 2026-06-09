@@ -582,6 +582,11 @@ files:
     tech: [nextjs, domain]
     priority: high
     status: active
+  - path: decisions/0130-email-logo-storage-constant.md
+    context: "Load when editing getBrand (Deno or Node), the email logo, the app-assets Storage bucket, or asked why logo_url was removed from app_settings. ADR-0130: the email logo is a CONSTANT served from the public app-assets Storage bucket, its URL derived at runtime from SUPABASE_URL (template-safe, no project-ref) — NOT an app_setting (single-brand apps ship a fixed logo). resolveLogoUrl + the logo_url DB read are deleted; empty base URL falls back to the wordmark; local kong:8000 is rewritten to 127.0.0.1:54321 for Mailpit previews. Branding SSoT (3 fixed assets) in docs/fork-guide.md."
+    tech: [supabase, nextjs]
+    priority: high
+    status: active
     tech: [supabase, nextjs]
   - path: decisions/0129-role-in-jwt-claim-routing.md
     context: "Load when working on post-login redirect, role-based routing, proxy role-gating, the custom access token hook, or admin/portal area resolution. ADR-0129: app_role is injected into the JWT via a Supabase Custom Access Token Hook so the proxy can role-gate at the edge and all login paths redirect role-aware instantly; the claim is an OPTIMIZATION never a hard dependency (absent/stale claim degrades to server-side requireRole + resolveRedirectByRole round-trip); staleness closed by realtime-triggered refreshSession (~2s online); requireRole + RLS remain the correctness floor."
