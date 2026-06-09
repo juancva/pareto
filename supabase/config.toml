@@ -141,7 +141,8 @@ allowed_mime_types = ["image/jpeg", "image/png", "image/webp", "image/gif"]
 # seeds the directory contents into the bucket reproducibly on start/reset.
 public = true
 file_size_limit = "5MiB"
-allowed_mime_types = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"]
+# No SVG: email clients do not render it; the email logo MUST be a raster (ADR-0130).
+allowed_mime_types = ["image/png", "image/jpeg", "image/webp"]
 objects_path = "./storage/app-assets"
 
 # Allow connections via S3 compatible clients
