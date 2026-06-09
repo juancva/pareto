@@ -1,7 +1,9 @@
 ---
 description: Log Sanitization
-alwaysApply: true
+globs: "{apps/web/**/*.ts,apps/web/**/*.tsx,apps/mobile/**/*.ts,apps/mobile/**/*.tsx,packages/**/*.ts}"
+alwaysApply: false
 ---
+
 
 # Log Sanitization
 

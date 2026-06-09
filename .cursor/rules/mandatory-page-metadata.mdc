@@ -1,7 +1,9 @@
 ---
 description: Mandatory Page Metadata
-alwaysApply: true
+globs: "apps/*/app/**/page.tsx"
+alwaysApply: false
 ---
+
 
 # Mandatory Page Metadata
 
