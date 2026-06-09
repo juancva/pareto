@@ -41,6 +41,8 @@ const EMAIL_LOGO_PATH = "app-assets/branding/email-logo.png";
  * resolve, so the logo would break in the Mailpit preview. Rewrite that one internal
  * host to the host-mapped address (127.0.0.1:54321, the default local API port) so
  * local previews load the logo. Remote URLs (https://<ref>.supabase.co) are untouched.
+ * 54321 is the slot-0 [api].port from supabase/config.toml; a fork that changes that
+ * port must update this rewrite (impact: the local Mailpit preview logo only).
  * (The Node adapter never sees kong:8000 — NEXT_PUBLIC_SUPABASE_URL is host-mapped —
  * so this rewrite is a no-op here; it lives in the shared helper to keep the twins
  * byte-identical per ADR-0080.)
