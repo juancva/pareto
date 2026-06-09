@@ -4,10 +4,17 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { profileKeys } from "./query-keys/profile";
+import { profileQueryOptions } from "./queries/profile";
 
 /**
  * Subscribes to Realtime broadcast on the current user's profile changes
  * and invalidates the React Query cache. Side-effect only (returns void).
+ *
+ * Role-claim staleness fix (ADR-0129): on each profile_updated event the hook
+ * also compares the fresh `app_role` against the `app_role` JWT claim and calls
+ * refreshSession() ONLY when they differ, minting a token with the new role
+ * (~1-2s online window). Non-role edits (avatar, name) find role == claim and
+ * never refresh (anti-loop).
  *
  * TOKEN_REFRESHED handling: supabase-js does not auto-rejoin broadcast channels
  * after a token refresh. We listen for the event and fire the async setup
@@ -27,6 +34,31 @@ function useRealtimeProfile(): void {
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let cancelled = false;
     let signedOut = false;
+
+    // ADR-0129 staleness fix. The broadcast payload is deliberately stripped to
+    // the event marker (see broadcast_profile_change), so the fresh role comes
+    // from the canonical profile query; fetchQuery dedupes with the refetch the
+    // invalidation already triggers. refreshSession() fires ONLY when the fresh
+    // role differs from the claim: a non-role edit is a no-op (anti-loop), and
+    // the TOKEN_REFRESHED it emits re-subscribes this channel without producing
+    // another broadcast, so there is no feedback loop. An absent claim (fork
+    // without the hook enabled, or a pre-hook token) also counts as "differs":
+    // at worst one bounded refresh per profile edit, and it heals the
+    // just-enabled-hook case.
+    const syncRoleClaim = async () => {
+      try {
+        const profile = await queryClient.fetchQuery(profileQueryOptions(supabase));
+        if (!profile || cancelled || signedOut) return;
+        const { data } = await supabase.auth.getClaims();
+        const claimRole = (data?.claims as { app_role?: string } | undefined)?.app_role ?? null;
+        if (profile.appRole !== claimRole) {
+          await supabase.auth.refreshSession();
+        }
+      } catch {
+        // The claim is an optimization (ADR-0129): on failure the token simply
+        // stays stale until expiry; the server-side requireRole floor holds.
+      }
+    };
 
     const setup = async () => {
       const { data } = await supabase.auth.getClaims();
@@ -50,6 +82,8 @@ function useRealtimeProfile(): void {
         .channel(`user:${userId}:profile`, { config: { private: true } })
         .on("broadcast", { event: "profile_updated" }, () => {
           queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
+          // Fire-and-forget: the broadcast callback stays synchronous.
+          void syncRoleClaim();
         })
         .subscribe();
 
