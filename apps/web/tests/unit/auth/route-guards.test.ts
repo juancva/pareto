@@ -231,4 +231,34 @@ describe("requireRole", () => {
 
     expect(mockRedirect).toHaveBeenCalledWith("/login?reason=deactivated");
   });
+
+  // ADR-0129: the app_role JWT claim is an optimization for the proxy edge-gate,
+  // never a hard dependency. requireRole reads the role from the DB (get_my_profile),
+  // so it is the correctness floor regardless of what the claim says. These two
+  // tests lock that the floor is claim-independent: the default mockGetClaims here
+  // returns null claims (simulating an absent/stale claim, e.g. a fork without the
+  // hook enabled), yet the guard still admits a real admin and bounces a non-admin.
+  it("admits an admin via the DB profile even when the JWT app_role claim is absent (claim is optimization only)", async () => {
+    mockRpc.mockResolvedValueOnce({ data: ADMIN_PROFILE, error: null });
+
+    const result = await requireRole("admin");
+
+    expect(result.profile.app_role).toBe("admin");
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("bounces a non-admin via the DB profile even when the JWT app_role claim is absent/stale (server floor survives)", async () => {
+    makeRedirectThrow();
+    // Claim absent (default null) but the DB says 'standard' — the floor catches it
+    // independently of the proxy edge-gate.
+    mockRpc.mockResolvedValueOnce({ data: ACTIVE_PROFILE, error: null });
+
+    try {
+      await requireRole("admin");
+    } catch {
+      // NEXT_REDIRECT
+    }
+
+    expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+  });
 });
