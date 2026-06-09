@@ -123,7 +123,7 @@ GoTrue event (signup/recovery/magiclink/email_change/reauthentication)
      2. Validate payload + body-cap (32 KB)
      3. Idempotency: dedup on token_hash + action
      4. Build /confirm URL using NEXT_PUBLIC_SITE_URL (NOT email_data.site_url)
-     5. getBrand() -> appName, logoUrl (relative /path resolved to absolute)
+     5. getBrand() -> appName, logoUrl (constant app-assets Storage URL derived from SUPABASE_URL)
      6. Select React Email template by action type, render to HTML
      7. sendViaTransport():
         LOCAL_EMAIL_CAPTURE=true  -> Mailpit raw SMTP (Deno.connect, local only)
@@ -137,7 +137,7 @@ GoTrue event (signup/recovery/magiclink/email_change/reauthentication)
 | URL base | `NEXT_PUBLIC_SITE_URL` (the app, e.g. `localhost:3000`), never `email_data.site_url` (the GoTrue API origin, e.g. `:54321`) |
 | Auth | Standard Webhooks signature only; `verify_jwt=false` in `[functions.send-email-hook]` |
 | `reauthentication` type | Maps to `type=magiclink` in `/confirm` (VALID_OTP_TYPES does not include `reauthentication`) |
-| Logo | Seed stores relative `/email-logo.png`; `getBrand()` resolves to absolute at runtime via `NEXT_PUBLIC_SITE_URL` |
+| Logo | Constant Storage object `app-assets/branding/email-logo.png`; `getBrand()` derives the absolute URL from `SUPABASE_URL` at runtime (ADR-0130) |
 | Sender | `"${appName} <address>"` built from `getBrand().appName` + `RESEND_FROM_EMAIL` |
 | Error policy | Any failure returns 5xx (GoTrue retries); NEVER returns 200 on failure |
 
