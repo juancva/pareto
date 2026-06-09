@@ -57,3 +57,23 @@ Done. commit e1c93782. Editing-scratchpad worktree (`trees/role-jwt-p3`) used fo
 
 ### Verified
 `tsc --noEmit` clean. `pnpm --filter @repo/web test:ci` = 190 pass (was 188; +2 route-guards; the 5 edge-gate tests live under tests/unit/supabase/, covered by test:pr/test:all and by a targeted vitest run = 66 pass). lint 0 errors (1 pre-existing warning in ai-chat.test.ts, unrelated). Live claim re-confirmed this session: admin -> app_role='admin', bulk-00001 -> app_role='standard', reserved role='authenticated' preserved — so the proxy WILL bounce a real standard user and pass a real admin. A full HTTP smoke against a running dev server with a session cookie was NOT run; the updateSession unit tests cover every claim branch and the live token decode covers the input.
+
+## Phase 4 - Staleness fix: realtime -> refreshSession (2026-06-09)
+
+Done. commit 86590e6a on `feat/role-jwt-staleness` (worktree `trees/role-jwt-staleness`, branched from dev post Phase 1-3 merge).
+
+### Design decision: fresh role comes from the canonical profile query, not the broadcast payload
+The plan said "read the new app_role" from the profile_updated event, but `broadcast_profile_change` deliberately strips the payload to the event marker (security hardening: a topic-policy regression cannot leak fields). So `syncRoleClaim` reads the fresh role via `queryClient.fetchQuery(profileQueryOptions(supabase))`, which dedupes with the refetch the existing invalidation already triggers (one RPC serves both cache refresh and claim comparison). Then compares `profile.appRole` vs the `app_role` claim (`getClaims`, same cast idiom as `getAppRoleClaim`) and calls `refreshSession()` only on mismatch.
+
+### Anti-loop reasoning
+- Non-role edit (avatar/name): fresh role == claim -> no refresh. Unit-tested.
+- refreshSession emits TOKEN_REFRESHED -> setup() re-subscribes the channel but produces NO broadcast -> no feedback loop.
+- Absent claim (fork without the hook, pre-hook token) counts as "differs": bounded to ONE refresh per profile edit (no recursion possible) and heals the just-enabled-hook case. Unit-tested and documented in the hook comment.
+- Failure path: try/catch swallows fetch/refresh errors (claim is an optimization per ADR-0129; the requireRole floor holds). Unit-tested.
+
+### Files
+- `packages/hooks/src/use-realtime-profile.ts`: `syncRoleClaim` closure inside the effect (shares `cancelled`/`signedOut` guards); fired fire-and-forget from the sync broadcast callback.
+- `packages/hooks/__tests__/use-realtime-profile.test.ts`: mock now exposes `mockOn` (broadcast handler capture) + `rpc` + `refreshSession`; new describe with 4 tests (non-role no-op, role-diff exactly one refresh, absent-claim heal, RPC-failure skip).
+
+### Verified
+`pnpm --filter @repo/web test:ci` = 190 pass. `pnpm --filter @repo/hooks test:critical` = 29 pass (7 in this file). `tsc --noEmit` clean in packages/hooks + apps/web (run INSIDE the worktree after `pnpm install --prefer-offline`, 18s; deviates from the Phase 1-3 run-from-main pattern, chosen for isolation). eslint clean on both touched files. `@repo/mobile test:ci` still fails on the PRE-EXISTING `@react-native/jest-preset` drift (unrelated). Manual live-demote smoke (~1-2s refresh) NOT run this session.
