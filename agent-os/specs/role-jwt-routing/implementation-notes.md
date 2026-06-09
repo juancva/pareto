@@ -42,3 +42,18 @@ NEW Phase 5 gotchas (env recovery, hard-won this session):
 2. **Hook env loads only on `supabase start`, not `docker restart`**: `docker restart supabase_auth_pareto` fixes the GoTrue stale-after-reset DB-connection error but does NOT inject `GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_*`, so the claim stays absent (login works, app_role=None). To activate the hook you need a real `supabase start`.
 3. **Working recovery sequence** (orphans killed first): `db reset` (applies migrations + seeds 10003 users), then `supabase stop && supabase start` (GoTrue boots WITH the hook env against the seeded volume — the volume persists across stop/start once no orphan reset is racing it). After this, the claim injects correctly.
 The migration file is provably correct (function + GRANT EXECUTE + GRANT SELECT + REVOKE + RLS policy + fail-open EXCEPTION) and the design is fail-safe (absent claim -> resolveRedirectByRole DB fallback -> admin still routes to /admin, unit-tested).
+
+## Phase 3 - Proxy edge-gate (fail-safe) (2026-06-09)
+
+Done. commit e1c93782. Editing-scratchpad worktree (`trees/role-jwt-p3`) used for the auth-risk `proxy.ts` (+ `route-guards.test.ts`, also an auth-risk path); files copied back to the main checkout, compiled/tested from main, scratchpad removed.
+
+### Files
+- `apps/web/lib/supabase/proxy.ts`: after the no-session redirect block and before `touch_user_activity`, gate `isUnderAdmin(path) && app_role !== "admin"` -> redirect to `DEFAULT_AUTHENTICATED_ROUTE` (search cleared). Reads `app_role` straight off the already-fetched `user` claim (no second getClaims, no DB). Comment cites ADR-0129 (fast-path UX, not the boundary) + ADR-0032 (JWT-only). New imports: `isUnderAdmin` from `@/lib/routes`, `DEFAULT_AUTHENTICATED_ROUTE` from `@/lib/auth/redirect` (both client-safe, no server-only pull).
+- `apps/web/app/(app)/admin/layout.tsx`: UNTOUCHED — `requireRole("admin")` stays as the correctness floor (3.2 confirmed).
+
+### Tests
+- `tests/unit/supabase/proxy.test.ts` (canonical `updateSession` test, already had the @supabase/ssr + NextRequest mock infra): new describe "admin edge-gate (ADR-0129)" — admin claim passes; non-admin claim bounced to default; ABSENT claim bounced (fail-safe); query string dropped on bounce; non-admin route untouched. DRIFT FIX: the pre-existing "does not redirect an authenticated request to a protected route" test used `/admin/users` with a claimless `{sub}` token — that no longer holds under the gate, so its route was moved to `/portal/dashboard` (its intent was "authenticated passes through", route-agnostic).
+- `tests/unit/auth/route-guards.test.ts`: two tests proving `requireRole` is claim-independent (default mockGetClaims = null claims = absent claim) — admits a real admin, bounces a non-admin, purely off the DB profile. Locks 3.2: the server floor survives a stale/absent claim.
+
+### Verified
+`tsc --noEmit` clean. `pnpm --filter @repo/web test:ci` = 190 pass (was 188; +2 route-guards; the 5 edge-gate tests live under tests/unit/supabase/, covered by test:pr/test:all and by a targeted vitest run = 66 pass). lint 0 errors (1 pre-existing warning in ai-chat.test.ts, unrelated). Live claim re-confirmed this session: admin -> app_role='admin', bulk-00001 -> app_role='standard', reserved role='authenticated' preserved — so the proxy WILL bounce a real standard user and pass a real admin. A full HTTP smoke against a running dev server with a session cookie was NOT run; the updateSession unit tests cover every claim branch and the live token decode covers the input.
