@@ -583,6 +583,11 @@ files:
     priority: high
     status: active
     tech: [supabase, nextjs]
+  - path: decisions/0129-role-in-jwt-claim-routing.md
+    context: "Load when working on post-login redirect, role-based routing, proxy role-gating, the custom access token hook, or admin/portal area resolution. ADR-0129: app_role is injected into the JWT via a Supabase Custom Access Token Hook so the proxy can role-gate at the edge and all login paths redirect role-aware instantly; the claim is an OPTIMIZATION never a hard dependency (absent/stale claim degrades to server-side requireRole + resolveRedirectByRole round-trip); staleness closed by realtime-triggered refreshSession (~2s online); requireRole + RLS remain the correctness floor."
+    priority: high
+    status: active
+    tech: [supabase, nextjs]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium

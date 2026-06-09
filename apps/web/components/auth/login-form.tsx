@@ -9,7 +9,7 @@ import { logAuthEvent } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { loginSchema, type LoginValues } from "@repo/validators";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import { resolveRedirectByRole } from "@/lib/auth/redirect-by-role";
+import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -41,7 +41,6 @@ export function LoginForm({
   // Legacy fallback: remove after all callers migrate to "return-url"
   const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
   const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
-  const hasExplicitReturn = rawReturn !== null;
 
   const reason = searchParams.get("reason");
   const reasonData = reason ? (REASON_MESSAGES[reason] ?? null) : null;
@@ -59,9 +58,12 @@ export function LoginForm({
       if (error) throw error;
       logAuthEvent("login").catch(() => {});
 
-      const destination = hasExplicitReturn
-        ? returnUrl
-        : await resolveRedirectByRole(supabase, returnUrl);
+      // ADR-0129: route by the app_role JWT claim (zero round-trip) when present;
+      // resolveDestination falls back to the DB lookup if the claim is absent, and
+      // resolves by role even when the proxy injected the default route as return-url
+      // (the bug that previously sent admins to /portal/dashboard).
+      const role = await getAppRoleClaim(supabase);
+      const destination = await resolveDestination({ role, returnUrl, supabase });
       router.push(destination);
     },
   });

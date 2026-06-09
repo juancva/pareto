@@ -170,7 +170,7 @@ Highest-traffic patterns; consult BEFORE writing equivalents.
 ## Lifecycle Documentation
 
 Present: `docs/product/app-snapshot.md`. Past: `docs/decisions/` (ADRs, immutable). Future: `docs/product/roadmap-ideas.md`. Timeline: `CHANGELOG.md`.
-After code: `/update-docs`. Feature complete: `/ship-feature`. Decision: `/record-decision`.
+After code: `/update-docs`. Feature complete: `/ship-feature`. Decision: `/record-decision`. Never re-debate recorded ADRs.
 
 ## PM Tool
 

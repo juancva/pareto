@@ -1,3 +1,14 @@
+---
+description: "Workspace package scope is @repo/* by design (ADR-0127). Never reintroduce @pareto/ or a product-branded scope; never propose renaming @repo/* when forking."
+paths:
+  - "package.json"
+  - "packages/**"
+  - "apps/**/package.json"
+  - "turbo.json"
+  - "tsconfig*.json"
+  - ".github/workflows/**"
+---
+
 # Workspace Scope Neutral
 
 The workspace package scope is `@repo/*` by design (ADR-0127, cross-ref ADR-0051, ADR-0059).
@@ -7,18 +18,6 @@ The workspace package scope is `@repo/*` by design (ADR-0127, cross-ref ADR-0051
 - **NEVER introduce `@pareto/`** in any new file, dependency, or example. It was the old scope; the rename is intentional.
 - **NEVER introduce a product-branded scope** (`@cvs/`, `@myapp/`, etc.) in the template itself. Forks inherit `@repo/*` and may rename _after_ forking if they choose.
 - **NEVER propose renaming `@repo/*` when helping fork this template.** There is nothing to rename. The neutral scope is the answer to that question.
-
-## Paths
-
-```
-paths:
-  - "package.json"
-  - "packages/**"
-  - "apps/**/package.json"
-  - "turbo.json"
-  - "tsconfig*.json"
-  - ".github/workflows/**"
-```
 
 ## Why
 

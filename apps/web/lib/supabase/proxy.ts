@@ -15,6 +15,8 @@ export {
   isApiRoute,
 } from "@/lib/auth/routes";
 import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
+import { isUnderAdmin } from "@/lib/routes";
+import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -62,6 +64,24 @@ export async function updateSession(request: NextRequest) {
     url.pathname = "/login";
     const returnPath = request.nextUrl.pathname + request.nextUrl.search;
     url.searchParams.set("return-url", returnPath);
+    return NextResponse.redirect(url);
+  }
+
+  // Edge-gate /admin/* via the app_role JWT claim (ADR-0129). This is a
+  // fast-path UX optimization, NOT the security boundary: requireRole("admin")
+  // in app/(app)/admin/layout.tsx plus RLS remain the correctness floor. Per
+  // ADR-0032 the proxy stays JWT-only — no DB round-trip here. Fail-safe: an
+  // absent or unknown claim (a fork without the hook enabled, or a stale token)
+  // is treated as NON-admin, so it bounces here and the server guard catches
+  // the rest. The claim never grants access it could not already prove server-side.
+  if (
+    user &&
+    isUnderAdmin(request.nextUrl.pathname) &&
+    (user as { app_role?: string }).app_role !== "admin"
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = DEFAULT_AUTHENTICATED_ROUTE;
+    url.search = "";
     return NextResponse.redirect(url);
   }
 

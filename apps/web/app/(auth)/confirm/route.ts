@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
 import { type EmailOtpType } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
@@ -45,7 +46,10 @@ export async function GET(request: NextRequest) {
       const sep = next.includes("?") ? "&" : "?";
       redirect(`${next}${sep}recovery=1`);
     }
-    redirect(next);
+    // ADR-0129: route non-recovery OTP confirmations by app_role too (was: always
+    // redirect(next)). Recovery is exempt above — it must reach /update-password.
+    const role = await getAppRoleClaim(supabase);
+    redirect(await resolveDestination({ role, returnUrl: next, supabase }));
   }
   void logError("auth/confirm", error.message, { type });
   redirect("/error?reason=otp-failed");
