@@ -145,3 +145,6 @@ docs-local/
 
 # Claude Code scheduled tasks runtime lock
 .claude/scheduled_tasks.lock
+
+# Local archive from ecosystem trim 2026-06-08 (pre-symlink AGENTS.md + old .cursor rules; recoverable from git history)
+_archived/
