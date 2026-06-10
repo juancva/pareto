@@ -11,18 +11,26 @@ type AuthMethod = "password" | "magic-link";
 
 interface LoginToggleProps {
   supportEmail: string;
+  /**
+   * Admin flag (app_settings.auth_magic_link_enabled). When false, the
+   * passwordless option is hidden. Live: an admin flip broadcasts
+   * settings_changed -> AppSettingsRealtimeListener (root layout) calls
+   * router.refresh() -> this prop re-renders with the new value, bouncing
+   * a user mid-magic-link-form back to the password form.
+   */
+  magicLinkEnabled: boolean;
 }
 
 // Owns the password/magic-link toggle state for the login page.
 // Kept as a separate client component so the parent page.tsx can remain
 // a Server Component and export metadata.
-export function LoginToggle({ supportEmail }: LoginToggleProps) {
+export function LoginToggle({ supportEmail, magicLinkEnabled }: LoginToggleProps) {
   const [authMethod, setAuthMethod] = useState<AuthMethod>("password");
   const searchParams = useSearchParams();
   const reason = searchParams.get("reason");
   const isBlocking = reason ? BLOCKING_REASONS.has(reason) : false;
 
-  if (authMethod === "magic-link") {
+  if (authMethod === "magic-link" && magicLinkEnabled) {
     return (
       <Suspense fallback={<AuthFormSkeleton noCard />}>
         <MagicLinkForm onSwitchToPassword={() => setAuthMethod("password")} />
@@ -35,7 +43,7 @@ export function LoginToggle({ supportEmail }: LoginToggleProps) {
       <Suspense fallback={<AuthFormSkeleton noCard />}>
         <LoginForm supportEmail={supportEmail} />
       </Suspense>
-      {!isBlocking && (
+      {!isBlocking && magicLinkEnabled && (
         <div className="mt-4 text-center text-sm">
           <button
             type="button"
