@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createAnonServerClient } from "@/lib/supabase/anon";
+import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 import { logError } from "@/lib/logging";
 import type { Database } from "@repo/types";
 
@@ -55,10 +56,9 @@ export const getPublicAppSettings = cache(async (): Promise<PublicAppSettings> =
   const supportEmail =
     (raw.find((s) => s.key === "support_email")?.value as string | undefined) ??
     FALLBACK_SUPPORT_EMAIL;
-  // Fail open: a missing or malformed row keeps magic link available (the
-  // template default) instead of silently removing a sign-in method.
-  const magicLinkValue = raw.find((s) => s.key === "auth_magic_link_enabled")?.value;
-  const magicLinkEnabled = typeof magicLinkValue === "boolean" ? magicLinkValue : true;
+  const magicLinkEnabled = parseBooleanSetting(
+    raw.find((s) => s.key === AUTH_MAGIC_LINK_KEY)?.value,
+  );
 
   return { appName, supportEmail, magicLinkEnabled, raw };
 });

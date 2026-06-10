@@ -19,8 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/sonner";
 import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
-
-const MAGIC_LINK_KEY = "auth_magic_link_enabled";
+import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 
 /**
  * Admin toggle for magic-link availability as a LOGIN METHOD (distinct from
@@ -41,13 +40,13 @@ export function SignInMethodsCard() {
   const upsert = useUpsertAppSetting();
   const [confirmingDisable, setConfirmingDisable] = useState(false);
 
-  const rawValue = data?.find((setting) => setting.key === MAGIC_LINK_KEY)?.value;
-  // Fail open like the login page: missing/malformed row = enabled.
-  const enabled = typeof rawValue === "boolean" ? rawValue : true;
+  const enabled = parseBooleanSetting(
+    data?.find((setting) => setting.key === AUTH_MAGIC_LINK_KEY)?.value,
+  );
 
   const setFlag = (value: boolean) => {
     upsert.mutate(
-      { key: MAGIC_LINK_KEY, value, valueType: "boolean", isPublic: true },
+      { key: AUTH_MAGIC_LINK_KEY, value, valueType: "boolean", isPublic: true },
       {
         onSuccess: () => {
           toast.success(value ? "Magic-link sign-in enabled." : "Magic-link sign-in disabled.");
@@ -81,7 +80,7 @@ export function SignInMethodsCard() {
         ) : (
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
-              <Label htmlFor={MAGIC_LINK_KEY}>Magic link (passwordless)</Label>
+              <Label htmlFor={AUTH_MAGIC_LINK_KEY}>Magic link (passwordless)</Label>
               <p className="text-muted-foreground text-sm">
                 Show the &ldquo;Sign in without password&rdquo; option on the login page. Links
                 already sent keep working.
@@ -89,7 +88,7 @@ export function SignInMethodsCard() {
             </div>
             <Switch
               className="shrink-0"
-              id={MAGIC_LINK_KEY}
+              id={AUTH_MAGIC_LINK_KEY}
               checked={enabled}
               disabled={upsert.isPending}
               onCheckedChange={(value) => {

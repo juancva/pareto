@@ -30,6 +30,16 @@ export function LoginToggle({ supportEmail, magicLinkEnabled }: LoginToggleProps
   const reason = searchParams.get("reason");
   const isBlocking = reason ? BLOCKING_REASONS.has(reason) : false;
 
+  // Reset the selection when the admin disables magic link mid-session.
+  // Without this, the stale "magic-link" state would silently restore the
+  // magic-link view if the admin re-enables the flag later. Render-time
+  // adjustment per React's "adjusting state when a prop changes" pattern.
+  const [prevMagicLinkEnabled, setPrevMagicLinkEnabled] = useState(magicLinkEnabled);
+  if (prevMagicLinkEnabled !== magicLinkEnabled) {
+    setPrevMagicLinkEnabled(magicLinkEnabled);
+    if (!magicLinkEnabled && authMethod === "magic-link") setAuthMethod("password");
+  }
+
   if (authMethod === "magic-link" && magicLinkEnabled) {
     return (
       <Suspense fallback={<AuthFormSkeleton noCard />}>
