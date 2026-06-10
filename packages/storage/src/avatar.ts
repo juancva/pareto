@@ -29,6 +29,7 @@ import { compressImage } from "./_internal/compress-image";
 import { toUploadUserMessage } from "./_internal/error-messages";
 import { withUploadTimeout } from "./_internal/timeout";
 import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
+import { logStorageOperation, extractStatusCode } from "./_internal/log-storage-operation";
 
 const AVATAR_MAX_DIMENSION = 400;
 
@@ -67,25 +68,47 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   // Mirrors file.ts retry policy: transient network/5xx/408/429 errors
   // get a second and third chance; auth/validation errors surface immediately.
   // Required for parity (ADR-0080 two-adapters rule).
-  const { error } = await withRetry(
-    () =>
-      withUploadTimeout(
-        // supabase-js does not expose AbortSignal yet; signal unused here.
-        (_signal) =>
-          client().storage.from(AVATARS_BUCKET).upload(path, compressed, {
-            upsert: true,
-            contentType: "image/webp",
-            // L2 cache-control: see UPSERT_CACHE_CONTROL constant for rationale.
-            cacheControl: UPSERT_CACHE_CONTROL,
-          }),
-        UPLOAD_TIMEOUT_MIN_MS,
-      ),
-    {
-      maxAttempts: UPLOAD_MAX_RETRIES + 1,
-      delaysMs: UPLOAD_RETRY_DELAYS_MS,
-      shouldRetry: defaultShouldRetryUpload,
-    },
-  );
+  // startedAt covers the full retry window: integration_logs.duration_ms is
+  // "what the user waited on Storage", not per-attempt latency.
+  const startedAt = Date.now();
+  let uploadResult: { error: unknown };
+  try {
+    uploadResult = await withRetry(
+      () =>
+        withUploadTimeout(
+          // supabase-js does not expose AbortSignal yet; signal unused here.
+          (_signal) =>
+            client().storage.from(AVATARS_BUCKET).upload(path, compressed, {
+              upsert: true,
+              contentType: "image/webp",
+              // L2 cache-control: see UPSERT_CACHE_CONTROL constant for rationale.
+              cacheControl: UPSERT_CACHE_CONTROL,
+            }),
+          UPLOAD_TIMEOUT_MIN_MS,
+        ),
+      {
+        maxAttempts: UPLOAD_MAX_RETRIES + 1,
+        delaysMs: UPLOAD_RETRY_DELAYS_MS,
+        shouldRetry: defaultShouldRetryUpload,
+      },
+    );
+  } catch (err) {
+    // Thrown path (timeout / exhausted retries): log, then rethrow unchanged
+    // so the caller-side error mapping (getUploadErrorMessage) keeps working.
+    logStorageOperation(client(), "avatar_upload", {
+      success: false,
+      statusCode: extractStatusCode(err),
+      durationMs: Date.now() - startedAt,
+    });
+    throw err;
+  }
+
+  const { error } = uploadResult;
+  logStorageOperation(client(), "avatar_upload", {
+    success: !error,
+    statusCode: extractStatusCode(error),
+    durationMs: Date.now() - startedAt,
+  });
 
   if (error) {
     throw new Error(toUploadUserMessage(error));
