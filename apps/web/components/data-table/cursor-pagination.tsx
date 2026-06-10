@@ -38,6 +38,21 @@ export function canActivateCursorPageIndex(
   );
 }
 
+/**
+ * Trust gate for the server-provided total. totalCount can be a stale planner
+ * estimate (e.g. reltuples = 0 right after a reset) while the page carries real
+ * rows. A total below the rows on screen would corrupt both the summary
+ * ("No results" under a full table) and the numbered rail (0 pages), so it is
+ * dropped and the estimate-free rendering paths take over.
+ */
+export function getTrustedCursorTotalCount(
+  currentCount: number | undefined,
+  totalCount: number | undefined,
+): number | undefined {
+  if (totalCount === undefined || currentCount === undefined) return totalCount;
+  return totalCount < currentCount ? undefined : totalCount;
+}
+
 /* PARETO_PAGINATION_RANGE_COPY — cursor footer left (current page count only)
  * Default: `No results` | `1 result` | `{n} results`
  * Set `true` for: `Showing N result(s)` prefix. **Search:** `PARETO_PAGINATION_RANGE_COPY` */
@@ -45,7 +60,9 @@ export function canActivateCursorPageIndex(
 const USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX = true;
 
 function cursorPaginationSummaryText(currentCount: number, totalCount?: number): string {
-  if (totalCount === 0 || (totalCount === undefined && currentCount === 0)) return "No results";
+  // Emptiness is judged by the rows actually rendered, never by totalCount:
+  // a zero/absent total with rows on screen is a stale estimate, not an empty set.
+  if (currentCount === 0) return "No results";
   if (USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX) {
     if (totalCount !== undefined) {
       return `Showing ${formatNumber(currentCount)} of ${formatNumber(totalCount)} ${totalCount === 1 ? "result" : "results"}`;
@@ -91,10 +108,12 @@ export function CursorPagination({
 }: CursorPaginationProps) {
   const showPageSize = pageSize !== undefined && onPageSizeChange !== undefined;
 
+  const trustedTotalCount = getTrustedCursorTotalCount(currentCount, totalCount);
+
   const pageIndex = pageDepth;
   const knownPageCount =
-    totalCount !== undefined && pageSize !== undefined && pageSize > 0
-      ? Math.ceil(totalCount / pageSize)
+    trustedTotalCount !== undefined && pageSize !== undefined && pageSize > 0
+      ? Math.ceil(trustedTotalCount / pageSize)
       : undefined;
   const virtualPageCount = knownPageCount ?? getCursorVirtualPageCount(pageIndex, hasNext);
   const pageItems = getOffsetPaginationItems(pageIndex, virtualPageCount);
@@ -118,7 +137,7 @@ export function CursorPagination({
       summary={
         currentCount !== undefined ? (
           <TablePaginationSummaryText>
-            {cursorPaginationSummaryText(currentCount, totalCount)}
+            {cursorPaginationSummaryText(currentCount, trustedTotalCount)}
           </TablePaginationSummaryText>
         ) : null
       }
