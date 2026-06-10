@@ -703,6 +703,7 @@ export type Database = {
         }
         Returns: Json
       }
+      custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       deactivate_user: { Args: { p_user_id: string }; Returns: Json }
       delete_stale_push_tokens: { Args: { p_pairs: Json }; Returns: number }
       get_admin_audit_logs: {
@@ -873,6 +874,15 @@ export type Database = {
           p_response_summary?: string
           p_service: string
           p_status_code?: number
+        }
+        Returns: undefined
+      }
+      log_storage_integration: {
+        Args: {
+          p_duration_ms?: number
+          p_operation: string
+          p_status_code?: number
+          p_success: boolean
         }
         Returns: undefined
       }

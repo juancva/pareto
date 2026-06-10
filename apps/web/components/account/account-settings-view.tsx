@@ -36,7 +36,7 @@ async function AccountContent({ activeTab, basePath }: AccountSettingsViewProps)
 export async function AccountSettingsView({ activeTab, basePath }: AccountSettingsViewProps) {
   return (
     <PageShell title="Account" description="Manage your profile, security, and account settings.">
-      <Suspense fallback={<AccountPageSkeleton />}>
+      <Suspense fallback={<AccountPageSkeleton activeTab={activeTab} />}>
         <AccountContent activeTab={activeTab} basePath={basePath} />
       </Suspense>
     </PageShell>

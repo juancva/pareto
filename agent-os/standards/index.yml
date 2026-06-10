@@ -103,6 +103,8 @@ frontend:
     description: "One toast system, global provider, consistent patterns for success/error/info"
   content-area-layout:
     description: "Spacing and composition rules for every content container: tabs, forms, cards, overlays (dialog/sheet/drawer), feedback (alert/toast/banner/empty), menus, and skeletons. Density zones, Card ownership, gap over space-y."
+  loading-skeleton-patterns:
+    description: "Generic vs custom skeleton decision (shared chrome = parameterized generic; different shape = per-surface custom; multi-state boundary = one component with per-state bodies). Construction: mirror real layout classes + final dimensions (CLS guard), aria-busy, derive structure from the same SSoT as the real UI, share fragments across loading states. Exemplar: AccountPageSkeleton({ activeTab })."
   spacing-scale:
     description: "8px-grid spacing scale, page layout tokens, PageShell, toolbar layout. Overlay/Modal: dialog single-section gap-4, multi-section Separator gap-6 + group gap-4. Anti-patterns: double-padding, arbitrary values, py-4 on pagination nav (use pt-4), inline pagination nav (use CursorPagination/DataTablePagination)."
   marketing-layout-rhythm:

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createServiceClient } from "@/lib/supabase/service";
-import { logError } from "@/lib/logging";
+import { logAnalytics, logError } from "@/lib/logging";
 
 interface CreateNotificationParams {
   userId: string;
@@ -44,6 +44,16 @@ async function createNotification({
         title,
         type,
         code: error.code,
+      });
+    } else {
+      // Lifecycle analytics. The read-side events (notification.read /
+      // notification.read_all) are emitted inside the mark-read RPCs, which
+      // are the only server-side seam for client-hook mutations; created has
+      // a server seam right here. Dotted entity.verb naming (lib/audit/types.ts).
+      void logAnalytics({
+        eventName: "notification.created",
+        userId,
+        properties: { type },
       });
     }
   } catch (err) {
