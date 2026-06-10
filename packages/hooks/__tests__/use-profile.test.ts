@@ -181,6 +181,37 @@ describe("useProfile", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(queryClient.getQueryData(profileKeys.mine())).toBeDefined();
   });
+
+  it("re-fetches on the poll interval when pollIntervalMs is provided", async () => {
+    mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useProfile({ pollIntervalMs: 50 }), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const callsAfterFirstFetch = mockRpc.mock.calls.length;
+
+    // The interval (50ms) must trigger at least one more fetch. Real timers:
+    // fake timers fight React Query's internal scheduling in jsdom.
+    await waitFor(() => expect(mockRpc.mock.calls.length).toBeGreaterThan(callsAfterFirstFetch), {
+      timeout: 2000,
+    });
+  });
+
+  it("does not poll by default (no pollIntervalMs)", async () => {
+    mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const callsAfterFirstFetch = mockRpc.mock.calls.length;
+
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(mockRpc.mock.calls.length).toBe(callsAfterFirstFetch);
+  });
 });
 
 // ─── useUpdateProfile ────────────────────────────────────────────────────────

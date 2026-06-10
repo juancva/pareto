@@ -18,10 +18,17 @@ import { reportError } from "@/lib/observability";
  * (entity-hook-ssot). This component is the web-specific KICK (toast + signOut
  * + hard redirect); mobile gets its own equivalent.
  *
+ * Realtime can miss the is_active flip if the tab is offline or asleep at that
+ * exact moment, so the hook also polls while the tab is focused and always
+ * refetches on refocus (pollIntervalMs). Server-side requireActiveUser + RLS
+ * remain the true boundary; this whole component is a UX accelerator.
+ *
  * Mounts once in (app)/layout. Renders nothing.
  */
+const DEACTIVATION_POLL_MS = 10_000;
+
 export function DeactivationGuard() {
-  const { data: profile } = useProfile();
+  const { data: profile } = useProfile({ pollIntervalMs: DEACTIVATION_POLL_MS });
   // Guards re-runs WITHIN this mount (a late cache update re-firing the effect
   // before navigation tears the page down). It is per-mount, so it does not
   // latch across a remount; the cross-mount case is handled by the hard
