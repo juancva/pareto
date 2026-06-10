@@ -7,6 +7,7 @@ import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
 import { NavUserMobile } from "@/components/auth/nav-user-mobile";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
 import type { NavUserBase } from "@/components/auth/nav-user-profile";
 import type { AppRole } from "@repo/types";
@@ -19,17 +20,13 @@ interface NavUserSlotProps {
 
 function NavUserSlot({ user, role, compact = false }: NavUserSlotProps) {
   if (compact) {
-    return (
-      <div className="ml-auto flex shrink-0 items-center">
-        <NavUserMenu user={user} role={role} compact />
-      </div>
-    );
+    return <NavUserMenu user={user} role={role} compact />;
   }
   return (
-    <div className="ml-auto flex shrink-0 items-center">
+    <>
       <NavUserMenu user={user} role={role} className="hidden lg:flex" />
       <NavUserMobile user={user} role={role} className="lg:hidden" />
-    </div>
+    </>
   );
 }
 
@@ -54,7 +51,12 @@ function SiteHeaderWithSidebar({ user, role }: Pick<SiteHeaderProps, "user" | "r
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
         <SidebarTrigger className="-ml-1 min-h-11 min-w-11" />
         <AppBreadcrumbs pathname={pathname} />
-        {showNavUser && <NavUserSlot user={user} role={role} compact />}
+        {user !== null && role !== null && (
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <NotificationBell />
+            {showNavUser && <NavUserSlot user={user} role={role} compact />}
+          </div>
+        )}
       </div>
     </header>
   );
@@ -77,7 +79,12 @@ function SiteHeaderStandalone({
             {appName?.trim() || MARKETING_LOGO.title}
           </span>
         </Link>
-        {user !== null && role !== null && <NavUserSlot user={user} role={role} compact />}
+        {user !== null && role !== null && (
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <NotificationBell />
+            <NavUserSlot user={user} role={role} compact />
+          </div>
+        )}
       </div>
     </header>
   );
