@@ -588,6 +588,9 @@ Two inviolable contracts (breaking either is a security incident):
 
 The claim is an **optimization, never a hard dependency** (ADR-0129): absent/stale claim degrades
 to the server-side `requireRole` + RLS floor and the `resolveRedirectByRole` DB round-trip.
+One deliberate exception: the proxy edge-gate is fail-safe (absent claim = non-admin), so with the
+hook disabled it bounces real admins off `/admin` — admin access REQUIRES the hook to be enabled
+in that environment (the `smoke_app_role_claim` check exists to catch exactly this).
 Consumers: `apps/web/lib/supabase/proxy.ts` (edge-gate) and `apps/web/lib/auth/resolve-destination.ts` (redirect).
 
 - **Local:** enabled via `[auth.hook.custom_access_token]` in `config.toml`. GoTrue loads the hook env only on `supabase start` (`db reset` / `docker restart` do NOT reload it: run `supabase stop && supabase start` after changes).

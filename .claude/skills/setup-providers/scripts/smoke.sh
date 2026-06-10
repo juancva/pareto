@@ -292,7 +292,8 @@ jwt_payload_json() {
 
 # smoke_app_role_claim
 smoke_app_role_claim() {
-  echo "[smoke_app_role_claim] target=${SUPABASE_API_URL}"
+  local api_url="${SUPABASE_API_URL%/}"
+  echo "[smoke_app_role_claim] target=${api_url}"
 
   local key access_token app_role
   key="$(local_publishable_key)"
@@ -304,7 +305,7 @@ smoke_app_role_claim() {
   # Password-grant login. The token is held in a variable and decoded locally;
   # it is NEVER printed (redaction policy of this file).
   access_token="$(curl -s --max-time 15 \
-    -X POST "${SUPABASE_API_URL}/auth/v1/token?grant_type=password" \
+    -X POST "${api_url}/auth/v1/token?grant_type=password" \
     -H "apikey: ${key}" -H 'Content-Type: application/json' \
     -d "{\"email\":\"${SMOKE_CLAIM_EMAIL}\",\"password\":\"${SMOKE_CLAIM_PASSWORD}\"}" \
     | jq -r '.access_token // empty' 2>/dev/null || true)"

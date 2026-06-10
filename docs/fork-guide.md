@@ -234,9 +234,11 @@ hook is a separate, per-environment step**:
 - **Local:** `supabase/config.toml` enables it (`[auth.hook.custom_access_token]`). Nothing to do.
 - **Remote (staging/prod):** `config.toml` does NOT apply. Enable it manually in
   Dashboard > Authentication > Hooks > "Customize Access Token (JWT) Claims" and point it at
-  `public.custom_access_token_hook`. Skipping this does not break anything (the claim is an
-  optimization per ADR-0129: gating degrades to the server-side `requireRole` floor and redirect
-  to a DB round-trip), but you silently lose the edge fast-path.
+  `public.custom_access_token_hook`. **Skipping this locks admins out of `/admin`:** the proxy
+  edge-gate is fail-safe (absent claim = non-admin, ADR-0129), so without the claim it bounces
+  every user — including real admins — to the portal. Standard users and login redirects keep
+  working (redirect degrades to a DB round-trip), which makes the breakage easy to miss until
+  an admin complains. That is why the smoke below fails loudly.
 
 Local gotchas (both produce a login that works but a JWT with NO `app_role`):
 
