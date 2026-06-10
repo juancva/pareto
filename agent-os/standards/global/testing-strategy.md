@@ -474,7 +474,7 @@ appId: ${MAESTRO_APP_ID:-com.pareto.mobile}
 - tapOn: "you@example.com"
 - inputText: ${MAESTRO_TEST_EMAIL:-admin@example.com}
 - tapOn: "Your password"
-- inputText: ${MAESTRO_TEST_PASSWORD:-Password123!}
+- inputText: ${MAESTRO_TEST_PASSWORD:-Ab12345678.}
 - tapOn: "Sign in"
 - assertVisible:
     text: "Dashboard"

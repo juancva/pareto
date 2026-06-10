@@ -112,7 +112,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
     "confirms account via real email link and lands on dashboard",
     async () => {
       const email = `confirm-e2e-${RUN_ID}@example.com`;
-      const password = "ConfirmE2E!2026";
+      const password = "Ab12345678.";
       const startedAt = new Date();
 
       // Step 1: fill the sign-up form via agent-browser native commands.

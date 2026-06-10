@@ -30,7 +30,7 @@ const FLOW = 'admin-users';
 const TS = Date.now();
 const TARGET_EMAIL = `qa-admin-target-${TS}@example.com`;
 const ADMIN_EMAIL = 'admin@test.com';
-const PASSWORD = 'Password123!';
+const PASSWORD = 'Ab12345678.';
 const BASE_URL = 'http://localhost:3000';
 const RUN_DIR = resolve(`docs/qa/2026-05-09-overnight-autonomous-qa/runs/${FLOW}-iter1`);
 

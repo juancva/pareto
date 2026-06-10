@@ -34,10 +34,10 @@ Canonical set mapped to `supabase/seed.sql`. UUIDs are stable; test assertions c
 
 | Email (target) | Password | UUID | app_role | org_role | Org |
 |---|---|---|---|---|---|
-| `admin@example.com` | `Password123!` | `...0010` | admin | owner | Northwind |
-| `owner@example.com` | `Password123!` | `...0011` | standard | owner | Acme |
-| `member@example.com` | `Password123!` | `...0012` | standard | member | Northwind |
-| `bulk-NNNNN@example.com` | `Password123!` | random | admin (first 100) / standard | varies | Northwind or Acme |
+| `admin@example.com` | `Ab12345678.` | `...0010` | admin | owner | Northwind |
+| `owner@example.com` | `Ab12345678.` | `...0011` | standard | owner | Acme |
+| `member@example.com` | `Ab12345678.` | `...0012` | standard | member | Northwind |
+| `bulk-NNNNN@example.com` | `Ab12345678.` | random | admin (first 100) / standard | varies | Northwind or Acme |
 
 These personas live in `seed.sql` as `@example.com` (migrated 2026-05-31). Forks cloned before that date: see migration SQL below.
 
@@ -46,7 +46,7 @@ These personas live in `seed.sql` as `@example.com` (migrated 2026-05-31). Forks
 1. **Lowercase only.** Seed SQL MUST use lowercase emails. GoTrue normalizes on the JS client side but NOT at SQL-insertion time; mixed-case seeds cause login failures on direct DB inserts.
 2. **`email_confirmed_at = now()`** on every seed row. Without confirmation, local logins fail silently with "Email not confirmed".
 3. **Canonical env var:** `TEST_USER_EMAIL` / `TEST_USER_PASSWORD`. Aliases (`SMOKE_TEST_EMAIL`, `QA_ADMIN_EMAIL`, `MAESTRO_TEST_EMAIL`) MUST map to the same values; document in `.env.example` and validate with t3-env.
-4. **Password complexity:** `Password123!` satisfies uppercase + lowercase + digit + special, aligning with Supabase's default `password_min_length`. If a fork raises complexity requirements in `config.toml`, update this constant and the seed.
+4. **Password complexity:** `Ab12345678.` satisfies uppercase + lowercase + digit + special, aligning with Supabase's default `password_min_length`. If a fork raises complexity requirements in `config.toml`, update this constant and the seed.
 5. **Never commit Type C or Type B addresses.** Those belong in `.claude/test-identity.local.yml` (gitignored).
 
 ## Type B grammar (AI-generated realistic)

@@ -24,7 +24,7 @@ export interface TestUser {
 export const TEST_USERS = {
   admin: {
     email: "admin@example.com",
-    password: "Password123!",
+    password: "Ab12345678.",
     uuid: "00000000-0000-0000-0000-000000000010",
     appRole: "admin",
     orgRole: "owner",
@@ -35,7 +35,7 @@ export const TEST_USERS = {
 
   owner: {
     email: "owner@example.com",
-    password: "Password123!",
+    password: "Ab12345678.",
     uuid: "00000000-0000-0000-0000-000000000011",
     appRole: "standard",
     orgRole: "owner",
@@ -46,7 +46,7 @@ export const TEST_USERS = {
 
   member: {
     email: "member@example.com",
-    password: "Password123!",
+    password: "Ab12345678.",
     uuid: "00000000-0000-0000-0000-000000000012",
     appRole: "standard",
     orgRole: "member",

@@ -37,7 +37,7 @@ const FLOW = 'account-change-email';
 const TS = Date.now();
 const EMAIL_OLD = `qa-${FLOW}-${TS}@example.com`;
 const EMAIL_NEW = `qa-${FLOW}-new-${TS}@example.com`;
-const PASSWORD = 'Password123!';
+const PASSWORD = 'Ab12345678.';
 const BASE = 'http://localhost:3000';
 const RUN_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),

@@ -83,7 +83,7 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
     async () => {
       const admin = createAdminClient();
       const email = `otp-confirm-${RUN_ID}@example.com`;
-      const password = "Password123!";
+      const password = "Ab12345678.";
       // generateLink mints a real, GoTrue-signed token_hash for the signup OTP.
       const { data, error } = await admin.auth.admin.generateLink({
         type: "signup",

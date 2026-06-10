@@ -101,7 +101,7 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
     "signs up, lands on dashboard immediately, and fires the welcome email",
     async () => {
       const email = `direct-e2e-${RUN_ID}@example.com`;
-      const password = "DirectE2E!2026";
+      const password = "Ab12345678.";
 
       // Step 1: fill the sign-up form via agent-browser native commands.
       // waitForSelector absorbs the Next.js dev-mode lazy-compile delay on first hit.

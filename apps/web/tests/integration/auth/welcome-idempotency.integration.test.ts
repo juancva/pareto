@@ -50,7 +50,7 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
     // email_logs.user_id FK can reference (regardless of enable_confirmations).
     const { data, error } = await admin.auth.admin.createUser({
       email,
-      password: "Password123!",
+      password: "Ab12345678.",
       email_confirm: true,
     });
     if (error || !data.user) {

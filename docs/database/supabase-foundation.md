@@ -713,7 +713,7 @@ Steps to get a project forked from this pareto running end-to-end:
    - Hosted: `supabase link --project-ref <ref>`
 4. Env files: copy `apps/web/.env.example` to **`apps/web/.env.local`** and fill URL + keys from `pnpm supabase:status`. For Expo, copy `apps/mobile/.env.example` to **`apps/mobile/.env.local`** with the same URL and anon (publishable) key (`EXPO_PUBLIC_*`).
 5. Reset DB with migrations + seed: `pnpm supabase:reset`
-6. Test users are auto-seeded (3 users): `admin@example.com` / `Password123!` (app_role: admin, org_role: owner, Northwind), `owner@example.com` / `Password123!` (app_role: standard, org_role: owner, Acme), `member@example.com` / `Password123!` (app_role: standard, org_role: member, Northwind). Seed also inserts ~1000 `audit_logs` rows (`entity_id` prefix `seed-audit-bulk-`) for local admin audit log pagination and filter QA.
+6. Test users are auto-seeded (3 users): `admin@example.com` / `Ab12345678.` (app_role: admin, org_role: owner, Northwind), `owner@example.com` / `Ab12345678.` (app_role: standard, org_role: owner, Acme), `member@example.com` / `Ab12345678.` (app_role: standard, org_role: member, Northwind). Seed also inserts ~1000 `audit_logs` rows (`entity_id` prefix `seed-audit-bulk-`) for local admin audit log pagination and filter QA.
 7. Generate TypeScript types: `pnpm supabase:gen:types` (writes `packages/types/src/database.types.ts`)
 8. Configure auth URLs in Supabase dashboard: Site URL + Redirect URLs for your env
 9. _(Optional)_ Configure PostHog: add `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` to **`apps/web/.env.local`**. Not required to run the app; DB logging works without it. See [ADR-0022](../decisions/0022-posthog-optional-db-logging-default.md).

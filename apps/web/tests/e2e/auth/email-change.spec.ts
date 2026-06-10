@@ -67,7 +67,7 @@ const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 const E2E_TEST_TIMEOUT_MS = 120_000;
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-const FIXTURE_PASSWORD = "EmailChange!2026";
+const FIXTURE_PASSWORD = "Ab12345678.";
 
 async function assertAppReachable(): Promise<void> {
   try {

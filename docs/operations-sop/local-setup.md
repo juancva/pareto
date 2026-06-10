@@ -126,9 +126,9 @@ pnpm supabase:gen:types
 
 | Email              | Password     | app_role | org_role | Organization |
 | ------------------ | ------------ | -------- | -------- | ------------ |
-| admin@example.com  | Password123! | admin    | owner    | Northwind    |
-| owner@example.com  | Password123! | standard | owner    | Acme         |
-| member@example.com | Password123! | standard | member   | Northwind    |
+| admin@example.com  | Ab12345678. | admin    | owner    | Northwind    |
+| owner@example.com  | Ab12345678. | standard | owner    | Acme         |
+| member@example.com | Ab12345678. | standard | member   | Northwind    |
 
 No manual setup needed. Data persists across `supabase stop` / `supabase start` cycles (volumes are preserved). Only `supabase db reset` recreates from scratch.
 

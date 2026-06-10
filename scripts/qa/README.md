@@ -5,8 +5,8 @@ Used by overnight QA runs. Each script is a self-contained `.mjs` that orchestra
 ## Conventions
 
 - **Naming:** `<area>-<flow>.mjs` (e.g., `auth-signup.mjs`, `account-change-email.mjs`).
-- **Test data namespace:** every test user uses `qa-<flow>-<timestamp>@example.com` to avoid run-to-run collisions. Test password: `Password123!` (matches seed).
-- **Existing seed users:** `admin@test.com` (admin role), `owner@test.com` (standard, org owner), `member@test.com` (standard, member). Password `Password123!` for all.
+- **Test data namespace:** every test user uses `qa-<flow>-<timestamp>@example.com` to avoid run-to-run collisions. Test password: `Ab12345678.` (matches seed).
+- **Existing seed users:** `admin@test.com` (admin role), `owner@test.com` (standard, org owner), `member@test.com` (standard, member). Password `Ab12345678.` for all.
 - **Base URL:** `http://localhost:3000`.
 - **Browser session:** use `--session-name qa-<flow>` so flows do not pollute each other.
 
@@ -42,8 +42,8 @@ await runFlow({ flow: FLOW, runDir: RUN_DIR }, async ({ step }) => {
 
   await step('fill form', () => {
     ab(['fill', 'input[name="email"]', EMAIL]);
-    ab(['fill', 'input[name="password"]', 'Password123!']);
-    ab(['fill', 'input[name="repeat-password"]', 'Password123!']);
+    ab(['fill', 'input[name="password"]', 'Ab12345678.']);
+    ab(['fill', 'input[name="repeat-password"]', 'Ab12345678.']);
     shot(RUN_DIR, '02-filled');
   });
 

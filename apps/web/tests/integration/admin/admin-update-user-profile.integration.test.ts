@@ -39,7 +39,7 @@ const SERVICE_ROLE_KEY =
 
 // Seeded fixtures from supabase/seed.sql.
 const ADMIN_EMAIL = "admin@example.com";
-const ADMIN_PASSWORD = "Password123!";
+const ADMIN_PASSWORD = "Ab12345678.";
 // owner@example.com: a non-admin target the admin is allowed to edit.
 const TARGET_ID = "00000000-0000-0000-0000-000000000011";
 

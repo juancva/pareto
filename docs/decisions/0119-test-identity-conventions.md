@@ -37,7 +37,7 @@ committed code or held only in the developer's head.
    never resolve, and never produce bounces. Faker.js `internet.exampleEmail()` and Supabase's
    own docs use this convention. Revert to `@test.com` is explicitly prohibited (see standard).
 
-2. **Canonical password for all seed users: `Password123!`.** This value satisfies uppercase +
+2. **Canonical password for all seed users: `Ab12345678.`.** This value satisfies uppercase +
    lowercase + digit + special character, surviving Supabase's default `password_min_length`
    rules and most fork-level complexity requirements. It replaces inconsistent variants.
 
@@ -107,3 +107,10 @@ for developers new to the codebase.
 
 **Keep `@test.com`:** Real domain. Causes hard bounces. Flagged on spam blocklists. Silently
 damages sender reputation of every fork that connects a production email provider.
+
+## Amendments
+
+- **2026-06-09:** Canonical password changed from `Password123!` to `Ab12345678.` across seed
+  SQL, fixtures, QA scripts, E2E ephemeral users, and all test surfaces. Rationale and grammar
+  constraints (uppercase + lowercase + digit + special) are unchanged; only the literal value
+  was rotated. Decision #2 and the standard table now reflect `Ab12345678.`.

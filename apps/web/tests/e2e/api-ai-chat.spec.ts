@@ -50,7 +50,7 @@ describe.skipIf(!RUN)("AI chat route E2E (/api/ai/chat)", () => {
     // Mint a real authenticated session for the authed cases.
     const admin = createAdminClient();
     const email = `ai-chat-${RUN_ID}@example.com`;
-    const password = "Password123!";
+    const password = "Ab12345678.";
     const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
     if (created.error || !created.data.user) {
       throw new Error(`createUser failed: ${created.error?.message ?? "no user"}`);

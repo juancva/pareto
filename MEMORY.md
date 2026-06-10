@@ -8,9 +8,9 @@ Seed users (from `supabase/seed.sql`; loaded on `pnpm supabase:reset`):
 
 | Key | Email | Password | App Role | Org Role | Org | UUIDs |
 |---|---|---|---|---|---|---|
-| admin | admin@example.com | Password123! | admin | owner | Northwind | ...0010 |
-| owner | owner@example.com | Password123! | standard | owner | Acme | ...0011 |
-| member | member@example.com | Password123! | standard | member | Northwind | ...0012 |
+| admin | admin@example.com | Ab12345678. | admin | owner | Northwind | ...0010 |
+| owner | owner@example.com | Ab12345678. | standard | owner | Acme | ...0011 |
+| member | member@example.com | Ab12345678. | standard | member | Northwind | ...0012 |
 
 Typed registry: `apps/web/tests/fixtures/test-users.ts` — includes `relatedTables` per persona.
 Convention + grammar: `agent-os/standards/global/test-user-conventions.md`.
