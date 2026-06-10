@@ -63,4 +63,31 @@ describe("performLogout", () => {
 
     await expect(performLogout()).resolves.toBeUndefined();
   });
+
+  it("dedupes concurrent calls into one POST (Strict Mode double-effect)", async () => {
+    // Regression: React Strict Mode double-invokes the /logout page effect in
+    // dev (mount -> cleanup -> remount); the cleanup cannot abort the fetch, so
+    // a single user logout wrote TWO audit rows ~5ms apart. Concurrent calls
+    // must share one in-flight request.
+    let resolveFetch!: (value: { ok: boolean }) => void;
+    fetchMock.mockImplementation(
+      () => new Promise<{ ok: boolean }>((resolve) => (resolveFetch = resolve)),
+    );
+
+    const first = performLogout();
+    const second = performLogout();
+    resolveFetch({ ok: true });
+    await Promise.all([first, second]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows a fresh POST after the previous logout settles", async () => {
+    // The dedupe window is in-flight only: a user who logs out, logs back in,
+    // and logs out again must produce a second real request (and audit row).
+    await performLogout();
+    await performLogout();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });
