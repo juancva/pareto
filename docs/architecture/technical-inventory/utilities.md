@@ -166,6 +166,7 @@ Cached helpers for reading app settings from Server Components and Server Action
 | ------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `getPublicAppSettings()`  | `lib/settings/get-public-app-settings.ts` | Server-only. Fetches `app_settings` rows where `is_public = true` via `get_public_app_settings` RPC. Wrapped in `unstable_cache` with tag `"public-app-settings"` and a 5-minute TTL. Safe to call in unauthenticated Server Components (login page, marketing). |
 | `PUBLIC_APP_SETTINGS_TAG` | `lib/settings/get-public-app-settings.ts` | Exported cache tag constant (`"public-app-settings"`). Pass to `revalidateTag()` wherever `app_settings` with `is_public = true` are mutated (e.g., `upsertAppSettingAction`).                                                                                   |
+| `AUTH_MAGIC_LINK_KEY` / `parseBooleanSetting()` | `lib/settings/flags.ts` | SSoT for public boolean app_settings flag keys (TS side) + shared fail-open parser (missing/malformed row = enabled). Imported by `getPublicAppSettings`, `SignInMethodsCard`, and the `upsertAppSettingAction` zod variant so server read, admin UI, and schema can never disagree on key or fallback. |
 
 ## Shared Action Types
 

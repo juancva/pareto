@@ -167,4 +167,58 @@ describe("getPublicAppSettings", () => {
       expect(mockRpc).toHaveBeenCalledWith("get_public_app_settings");
     });
   });
+
+  describe("magicLinkEnabled extraction", () => {
+    it("extracts a false flag from the settings array", async () => {
+      mockRpc.mockResolvedValue({
+        data: [{ key: "auth_magic_link_enabled", value: false, is_public: true }],
+        error: null,
+      });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.magicLinkEnabled).toBe(false);
+    });
+
+    it("extracts a true flag from the settings array", async () => {
+      mockRpc.mockResolvedValue({
+        data: [{ key: "auth_magic_link_enabled", value: true, is_public: true }],
+        error: null,
+      });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.magicLinkEnabled).toBe(true);
+    });
+
+    it("fails open (true) when the row is absent", async () => {
+      mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.magicLinkEnabled).toBe(true);
+    });
+
+    it("fails open (true) when the value is malformed (non-boolean)", async () => {
+      mockRpc.mockResolvedValue({
+        data: [{ key: "auth_magic_link_enabled", value: "off", is_public: true }],
+        error: null,
+      });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.magicLinkEnabled).toBe(true);
+    });
+
+    it("fails open (true) on RPC error", async () => {
+      mockRpc.mockResolvedValue({
+        data: null,
+        error: { message: "RLS denied", code: "PGRST301" },
+      });
+
+      const result = await getPublicAppSettings();
+
+      expect(result.magicLinkEnabled).toBe(true);
+    });
+  });
 });

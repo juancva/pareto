@@ -32,12 +32,26 @@ export function AppSettingsRealtimeListener() {
   useEffect(() => {
     const supabase = createClient();
 
+    // The broadcast fires from a DB trigger at UPDATE commit, BEFORE the
+    // server action reaches its revalidateTag() call. An immediate refresh
+    // can win that race and re-serve the stale unstable_cache entry (verified
+    // live 2026-06-09: the /login magic-link flag kept rendering the old
+    // value until the NEXT broadcast). Deferring + debouncing the refresh
+    // lets revalidateTag land first; 1s of extra latency is invisible for a
+    // cross-session settings ping.
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        routerRef.current.refresh();
+      }, 1000);
+    };
+
     const subscribe = () =>
       supabase
         .channel("app-settings-updates", { config: { private: true } })
-        .on("broadcast", { event: "settings_changed" }, () => {
-          routerRef.current.refresh();
-        })
+        .on("broadcast", { event: "settings_changed" }, scheduleRefresh)
         .subscribe();
 
     let activeChannel: ReturnType<typeof supabase.channel> | null = subscribe();
@@ -58,6 +72,7 @@ export function AppSettingsRealtimeListener() {
     });
 
     return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
       authSubscription.unsubscribe();
       if (activeChannel) supabase.removeChannel(activeChannel);
     };

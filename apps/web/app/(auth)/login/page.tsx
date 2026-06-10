@@ -26,12 +26,12 @@ function LoginToggleSkeleton() {
 }
 
 export default async function Page() {
-  const { supportEmail } = await getPublicAppSettings();
+  const { supportEmail, magicLinkEnabled } = await getPublicAppSettings();
 
   return (
     <AuthSplitLayout>
       <Suspense fallback={<LoginToggleSkeleton />}>
-        <LoginToggle supportEmail={supportEmail} />
+        <LoginToggle supportEmail={supportEmail} magicLinkEnabled={magicLinkEnabled} />
       </Suspense>
     </AuthSplitLayout>
   );

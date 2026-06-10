@@ -144,20 +144,24 @@ BEGIN
   END LOOP;
 
   -- ----- Class B: realtime.messages topic ACL policies -----
-  -- Assert the three NAMED policies exist (not just a count >= 3): a future
-  -- squash could drop "Admin realtime topics" yet leave three unrelated policies
+  -- Assert the four NAMED policies exist (not just a count >= 4): a future
+  -- squash could drop "Admin realtime topics" yet leave four unrelated policies
   -- and pass a bare count. Mirrors the by-name check used for Class C.
+  -- "App settings topic anon" comes from 20260609120000_magic_link_login_toggle
+  -- (login page subscribes as anon); the other three from the post-squash
+  -- hardening migration. All four must survive a squash.
   SELECT count(*) INTO realtime_policy_count
   FROM pg_policies
   WHERE schemaname = 'realtime' AND tablename = 'messages'
     AND policyname IN (
       'Admin realtime topics',
       'App settings topic all authenticated',
+      'App settings topic anon',
       'Profile topic owner only'
     );
-  IF realtime_policy_count < 3 THEN
+  IF realtime_policy_count < 4 THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class B): realtime.messages is missing one of the 3 named topic policies (Admin realtime topics, App settings topic all authenticated, Profile topic owner only); found % of 3. Private broadcasts are silently dropped.', realtime_policy_count;
+      'POST-SQUASH HARDENING REGRESSED (Class B): realtime.messages is missing one of the 4 named topic policies (Admin realtime topics, App settings topic all authenticated, App settings topic anon, Profile topic owner only); found % of 4. Private broadcasts are silently dropped.', realtime_policy_count;
   END IF;
 
   -- ----- Class C: avatar storage policies must be role-scoped, not {public} -----

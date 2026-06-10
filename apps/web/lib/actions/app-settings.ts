@@ -3,6 +3,7 @@
 import { z } from "zod/v4";
 import { revalidateTag } from "next/cache";
 import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
+import { AUTH_MAGIC_LINK_KEY } from "@/lib/settings/flags";
 import type { Database } from "@repo/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
@@ -49,10 +50,23 @@ const alertEmailVariant = z.object({
   ...stringValueShared,
 });
 
+// Login-method availability flag. Pinned public + boolean via defaults so a
+// caller cannot accidentally hide the row from get_public_app_settings (the
+// login page reads it as anon; isPublic=false would silently re-enable the
+// fallback default instead of the stored value).
+const magicLinkEnabledVariant = z.object({
+  key: z.literal(AUTH_MAGIC_LINK_KEY),
+  value: z.boolean(),
+  valueType: z.literal("boolean").default("boolean"),
+  description: z.string().max(500).optional(),
+  isPublic: z.literal(true).default(true),
+});
+
 const upsertAppSettingSchema = z.discriminatedUnion("key", [
   appNameVariant,
   supportEmailVariant,
   alertEmailVariant,
+  magicLinkEnabledVariant,
 ]);
 
 /**
