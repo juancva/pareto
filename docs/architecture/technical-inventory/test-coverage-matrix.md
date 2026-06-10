@@ -41,7 +41,6 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `core-rpcs.test.ts`            | Core RPC response shape and error handling — `get_my_profile`, `get_app_settings` hook integration at module boundary                                                 | P1       | pass   | `tests/unit/rpcs/core-rpcs.test.ts`                    |
 | `avatars.test.ts`              | Storage utilities — `uploadAvatar()` compression + upsert, `removeAvatar()` no-op behavior, `getAvatarPublicUrl()` path construction; 7 tests                         | P1       | pass   | `tests/unit/storage/avatars.test.ts`                   |
 | `send-email.test.ts`           | Email infrastructure — `sendEmail()` dev fallback (no API key), successful send via Resend mock, error handling and integration_logs logging                          | P1       | pass   | `tests/unit/email/send-email.test.ts`                  |
-| `notifications.test.ts`        | Notification utilities — `createNotification()` service_role RPC call, fire-and-forget error swallowing, param mapping                                                | P1       | pass   | `tests/unit/notifications/notifications.test.ts`       |
 | `consent.test.ts`              | `lib/consent/` — `getConsentStatus`, `setConsentStatus`, `subscribeToConsentChanges`; localStorage-backed, cross-tab sync, GDPR gate; 17 tests                        | P1       | pass   | `tests/unit/consent/consent.test.ts`                   |
 | `supabase-errors.test.ts`      | `toAppError()` — PostgrestError code-to-message mapping, user-friendly fallback, `isAuthError()` classification; 12 tests                                             | P1       | pass   | `tests/unit/errors/supabase-errors.test.ts`            |
 | `use-admin-audit-logs.test.ts` | `useAdminAuditLogs` hook — cursor pagination params, 5 filter params passed correctly to `get_admin_audit_logs` RPC; 7 tests                                          | P1       | pass   | `tests/unit/hooks/use-admin-audit-logs.test.ts`        |
@@ -49,7 +48,6 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `use-app-settings.test.ts`     | `useAppSettings`, `usePublicAppSettings`, `useUpsertAppSetting` — RPC names, query keys, mutation behavior; 11 tests                                                  | P1       | pass   | `tests/unit/hooks/use-app-settings.test.ts`            |
 | `use-profile.test.ts`          | `useProfile` hook — `get_my_profile` RPC call, shape guard, snake_case→camelCase transform, `pollIntervalMs` poll opt-in/default-off; 17 tests                        | P1       | pass   | `packages/hooks/__tests__/use-profile.test.ts`         |
 | `deactivation-guard.test.tsx`  | `DeactivationGuard` — once-only kick (toast + signOut + redirect), no kick while loading/active, redirect on signOut failure, 10s poll wired into `useProfile`; 5 tests | P1       | pass   | `tests/unit/components/deactivation-guard.test.tsx`    |
-| `create-notification.test.ts`  | `createNotification()` — service_role client usage, error logging via `logError()`, never throws; 6 tests                                                             | P1       | pass   | `tests/unit/notifications/create-notification.test.ts` |
 | `observability.test.ts`        | `lib/observability/` facade — `reportError`, `trackEvent`, `identifyUser`, `resetUser` gate correctly on env var; 8 tests                                             | P1       | pass   | `tests/unit/observability/observability.test.ts`       |
 | `avatars-server.test.ts`       | `getSignedAvatarUrl()` — signed URL generation, expiry param, storage error handling; 2 tests                                                                         | P1       | pass   | `tests/unit/storage/avatars-server.test.ts`            |
 | `file-actions.test.ts`         | `lib/storage/file-actions.ts` Server Actions — auth guard, MIME/size validation, signed URL creation, file row tracking, deletion order (storage before DB); 21 tests | P1       | pass   | `tests/unit/storage/file-actions.test.ts`              |
@@ -367,7 +365,7 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Priority: P1
 - Status: not-tested
 - Last Run: -
-- Notes: Covers notification bell, legal pages, and profile Realtime subscriptions. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Notes: Covers legal pages and profile Realtime subscriptions. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
 
 ### Flow: storage-upload
 - Source: `packages/storage/src/avatar.ts`
@@ -424,11 +422,9 @@ Closed the 13 coverage gaps from `docs/qa/2026-06-02-audit-cert-findings.md`. Ne
 |---|---|---|
 | Unit P0 | `apps/web/tests/unit/lib/sanitize-html.test.ts` | DOMPurify XSS guard (legal whitelist + render pass), 15 cases |
 | Unit P0 | `apps/web/tests/unit/auth/logout-route.test.ts` | POST /api/auth/logout (CSRF gate, audit, fail-safe), 8 cases |
-| Unit P1 | `packages/hooks/__tests__/use-mark-all-read.test.ts` | optimistic mark-all + rollback, 3 cases |
-| Unit P1 | `packages/hooks/__tests__/use-realtime-notifications.test.ts` | ref-count + SIGNED_OUT/TOKEN_REFRESHED/SIGNED_IN lifecycle, 7 cases |
 | Unit (added) | `tests/unit/errors/supabase-errors.test.ts` | +40001 concurrent_modification mapping (EC1) |
 | Integration P0 | `apps/web/tests/integration/rls/multi-user-rls.integration.test.ts` | +admin-positive audit_logs read (was restrictive-only) |
-| Edge (Deno) P1 | `supabase/functions/{send-email,send-push,storage-create-upload-url,storage-confirm-file,storage-delete-file}/index.test.ts` | guard-order (method, auth, rate-limit, body cap, validation), 24 cases |
+| Edge (Deno) P1 | `supabase/functions/{send-email,storage-create-upload-url,storage-confirm-file,storage-delete-file}/index.test.ts` | guard-order (method, auth, rate-limit, body cap, validation) |
 | E2E P1 | `apps/web/tests/e2e/redirects.spec.ts` | /portal->dashboard, /admin->users |
 | E2E P2 | `apps/web/tests/e2e/error-page.spec.ts` | /error reason->message render |
 | E2E P0 | `apps/web/tests/e2e/auth/otp-confirm.spec.ts` | /confirm negatives + real-token positive |
