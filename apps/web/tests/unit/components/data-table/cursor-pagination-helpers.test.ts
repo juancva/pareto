@@ -11,7 +11,29 @@ import { describe, expect, it } from "vitest";
 import {
   canActivateCursorPageIndex,
   getCursorVirtualPageCount,
+  getTrustedCursorTotalCount,
 } from "@/components/data-table/cursor-pagination";
+
+describe("getTrustedCursorTotalCount", () => {
+  it("drops a total below the rows on screen (stale planner estimate)", () => {
+    // Regression: reltuples = 0 after a reset made the RPC report total 0 while
+    // the page rendered real rows, so the footer said "No results" under a full
+    // table and the numbered rail computed 0 pages.
+    expect(getTrustedCursorTotalCount(10, 0)).toBeUndefined();
+    expect(getTrustedCursorTotalCount(10, 7)).toBeUndefined();
+  });
+
+  it("keeps a total consistent with the rendered rows", () => {
+    expect(getTrustedCursorTotalCount(10, 10)).toBe(10);
+    expect(getTrustedCursorTotalCount(10, 42)).toBe(42);
+    expect(getTrustedCursorTotalCount(0, 0)).toBe(0);
+  });
+
+  it("passes through when either side is unknown", () => {
+    expect(getTrustedCursorTotalCount(undefined, 42)).toBe(42);
+    expect(getTrustedCursorTotalCount(10, undefined)).toBeUndefined();
+  });
+});
 
 describe("getCursorVirtualPageCount", () => {
   it("counts current slice plus optional next slot when hasMore", () => {
