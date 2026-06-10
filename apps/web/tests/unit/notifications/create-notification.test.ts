@@ -8,9 +8,10 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRpc, mockLogError } = vi.hoisted(() => ({
+const { mockRpc, mockLogError, mockLogAnalytics } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
   mockLogError: vi.fn().mockResolvedValue(undefined),
+  mockLogAnalytics: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/lib/supabase/service", () => ({
@@ -21,6 +22,7 @@ vi.mock("@/lib/supabase/service", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
+  logAnalytics: mockLogAnalytics,
 }));
 
 // server-only guard must be mocked in test environment
@@ -122,5 +124,27 @@ describe("createNotification", () => {
     const result = await createNotification({ userId: "user-mno", title: "Hello" });
 
     expect(result).toBeUndefined();
+  });
+
+  // Lifecycle analytics (notification.created). Read-side events live in the
+  // mark-read RPCs (see migration notification_analytics_events).
+  it("emits notification.created analytics on success", async () => {
+    mockRpc.mockResolvedValue({ error: null });
+
+    await createNotification({ userId: "user-abc", title: "Welcome", type: "success" });
+
+    expect(mockLogAnalytics).toHaveBeenCalledWith({
+      eventName: "notification.created",
+      userId: "user-abc",
+      properties: { type: "success" },
+    });
+  });
+
+  it("does NOT emit notification.created when the RPC returns an error", async () => {
+    mockRpc.mockResolvedValue({ error: { code: "42501", message: "permission denied" } });
+
+    await createNotification({ userId: "user-def", title: "Blocked" });
+
+    expect(mockLogAnalytics).not.toHaveBeenCalled();
   });
 });
