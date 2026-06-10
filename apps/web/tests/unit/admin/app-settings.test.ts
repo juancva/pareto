@@ -129,6 +129,54 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
   });
 });
 
+describe("upsertAppSettingAction — auth_magic_link_enabled variant", () => {
+  it("accepts a boolean value and pins is_public=true + value_type=boolean via defaults", async () => {
+    const result = await upsertAppSettingAction({
+      key: "auth_magic_link_enabled",
+      value: false,
+    });
+    expect(result.error).toBeNull();
+    expect(mockRpc).toHaveBeenCalledWith(
+      "upsert_app_setting",
+      expect.objectContaining({
+        p_key: "auth_magic_link_enabled",
+        p_value: false,
+        p_value_type: "boolean",
+        p_is_public: true,
+      }),
+    );
+  });
+
+  it("rejects a non-boolean value", async () => {
+    const result = await upsertAppSettingAction({
+      key: "auth_magic_link_enabled",
+      value: "false",
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe("invalid_input");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("rejects isPublic=false (the login page reads this flag as anon)", async () => {
+    const result = await upsertAppSettingAction({
+      key: "auth_magic_link_enabled",
+      value: true,
+      isPublic: false,
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe("invalid_input");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("invalidates the public settings cache tag after a successful update", async () => {
+    await upsertAppSettingAction({
+      key: "auth_magic_link_enabled",
+      value: false,
+    });
+    expect(mockRevalidateTag).toHaveBeenCalledWith("public-app-settings", "default");
+  });
+});
+
 describe("upsertAppSettingAction — audit trail", () => {
   it("writes a fire-and-forget audit entry post-rpc with the key as entityId", async () => {
     await upsertAppSettingAction({

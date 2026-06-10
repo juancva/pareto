@@ -49,10 +49,23 @@ const alertEmailVariant = z.object({
   ...stringValueShared,
 });
 
+// Login-method availability flag. Pinned public + boolean via defaults so a
+// caller cannot accidentally hide the row from get_public_app_settings (the
+// login page reads it as anon; isPublic=false would silently re-enable the
+// fallback default instead of the stored value).
+const magicLinkEnabledVariant = z.object({
+  key: z.literal("auth_magic_link_enabled"),
+  value: z.boolean(),
+  valueType: z.literal("boolean").default("boolean"),
+  description: z.string().max(500).optional(),
+  isPublic: z.literal(true).default(true),
+});
+
 const upsertAppSettingSchema = z.discriminatedUnion("key", [
   appNameVariant,
   supportEmailVariant,
   alertEmailVariant,
+  magicLinkEnabledVariant,
 ]);
 
 /**

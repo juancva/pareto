@@ -14,6 +14,8 @@ export type PublicAppSetting =
 export interface PublicAppSettings {
   appName: string;
   supportEmail: string;
+  /** Whether the login page offers magic-link (passwordless) sign-in. */
+  magicLinkEnabled: boolean;
   raw: PublicAppSetting[];
 }
 
@@ -53,6 +55,10 @@ export const getPublicAppSettings = cache(async (): Promise<PublicAppSettings> =
   const supportEmail =
     (raw.find((s) => s.key === "support_email")?.value as string | undefined) ??
     FALLBACK_SUPPORT_EMAIL;
+  // Fail open: a missing or malformed row keeps magic link available (the
+  // template default) instead of silently removing a sign-in method.
+  const magicLinkValue = raw.find((s) => s.key === "auth_magic_link_enabled")?.value;
+  const magicLinkEnabled = typeof magicLinkValue === "boolean" ? magicLinkValue : true;
 
-  return { appName, supportEmail, raw };
+  return { appName, supportEmail, magicLinkEnabled, raw };
 });
