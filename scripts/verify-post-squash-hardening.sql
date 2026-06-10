@@ -205,15 +205,66 @@ BEGIN
   -- ----- Class F: log tables must NOT be write-able by anon OR authenticated -----
   -- TRUNCATE is the load-bearing one: RLS and the append-only trigger do not gate it,
   -- so a regressed GRANT ALL leaves a silent path to wipe an audit table.
+  -- EXCEPTION user_consents (ADR-0128, migration 20260607120000): it is user-data AND
+  -- append-only. authenticated legitimately holds uniform CRUD verbs there (INSERT is
+  -- live via the users_insert_own_consents policy; UPDATE/DELETE are inert: no policy
+  -- permits the row and the append_only trigger raises). So for user_consents we assert
+  -- only what neither RLS nor the trigger gates: TRUNCATE must stay denied for
+  -- authenticated, anon must stay fully write-locked, and the append-only trigger
+  -- must exist (without it the inert UPDATE/DELETE grants stop being inert).
   FOREACH tbl IN ARRAY f_no_anon_no_auth_write_tables LOOP
     FOREACH write_priv IN ARRAY ARRAY['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] LOOP
-      IF has_table_privilege('anon', tbl, write_priv)
-         OR has_table_privilege('authenticated', tbl, write_priv) THEN
+      IF has_table_privilege('anon', tbl, write_priv) THEN
         RAISE EXCEPTION
-          'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F): % is %-able by anon/authenticated. Re-apply 20260531213337_logging_audit_hardening.', tbl, write_priv;
+          'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F): % is %-able by anon. Re-apply 20260531213337_logging_audit_hardening.', tbl, write_priv;
+      END IF;
+      IF tbl <> 'public.user_consents' OR write_priv = 'TRUNCATE' THEN
+        IF has_table_privilege('authenticated', tbl, write_priv) THEN
+          RAISE EXCEPTION
+            'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F): % is %-able by authenticated. Re-apply 20260531213337_logging_audit_hardening (user_consents CRUD exception: ADR-0128).', tbl, write_priv;
+        END IF;
       END IF;
     END LOOP;
   END LOOP;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid = 'public.user_consents'::regclass
+      AND tgname = 'append_only_user_consents' AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class F): append_only_user_consents trigger missing. The authenticated UPDATE/DELETE grants on user_consents (ADR-0128 uniform CRUD) are only safe while this trigger exists.';
+  END IF;
+
+  -- ----- Class G: custom access token hook primitives (ADR-0129) -----
+  -- The hook runs as supabase_auth_admin during token issuance. Three primitives
+  -- must survive a squash, each with a distinct failure mode:
+  --   EXECUTE grant lost  -> GoTrue cannot run the hook: ALL logins brick.
+  --   SELECT grant lost   -> hook raises, fails open: claim silently absent,
+  --                          admins bounced off /admin by the proxy edge-gate.
+  --   RLS policy lost     -> FORCE RLS returns 0 rows: everyone silently
+  --                          defaults to 'standard', admins bounced off /admin.
+  -- Plus least privilege: end users must never EXECUTE the hook.
+  IF NOT has_function_privilege('supabase_auth_admin', 'public.custom_access_token_hook(jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost EXECUTE on custom_access_token_hook. ALL logins will brick once GoTrue invokes the hook. Re-apply 20260607130000_custom_access_token_hook.';
+  END IF;
+  IF NOT has_table_privilege('supabase_auth_admin', 'public.profiles', 'SELECT') THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost SELECT on profiles. The hook fails open: app_role claim silently absent, admins bounced off /admin. Re-apply 20260607130000_custom_access_token_hook.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'profiles'
+      AND policyname = 'profiles_select_auth_admin'
+  ) THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class G): profiles_select_auth_admin policy missing. Under FORCE RLS the hook reads 0 rows and defaults everyone to standard: admins lose the claim and get bounced off /admin. Re-apply 20260607130000_custom_access_token_hook.';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.custom_access_token_hook(jsonb)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.custom_access_token_hook(jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class G): custom_access_token_hook is EXECUTE-able by anon/authenticated. Least privilege: only supabase_auth_admin may run it. Re-apply 20260607130000_custom_access_token_hook.';
+  END IF;
 
   -- ----- Class F/PUBLIC: log tables must NOT grant write to PUBLIC -----
   -- PUBLIC is the implicit all-roles grant. anon/authenticated inheritance is already
@@ -233,6 +284,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (anon/auth + PUBLIC, %).',
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (anon/auth + PUBLIC, %), Class G access-token-hook primitives intact.',
     realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1), array_length(f_no_anon_no_auth_write_tables, 1);
 END $$;
