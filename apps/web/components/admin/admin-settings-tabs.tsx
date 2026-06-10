@@ -5,6 +5,7 @@ import { useQueryState, parseAsStringLiteral } from "nuqs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useHorizontalOverflow } from "@/hooks/use-horizontal-overflow";
 import { GeneralTabContent } from "@/components/admin/settings-tabs/general-tab";
+import { SignInMethodsCard } from "@/components/admin/settings-tabs/sign-in-methods-card";
 import { NotificationsTabContent } from "@/components/admin/settings-tabs/notifications-tab";
 import { LegalTabContent } from "@/components/admin/settings-tabs/legal-tab";
 
@@ -62,6 +63,7 @@ export function AdminSettingsTabs({ initialAppName }: AdminSettingsTabsProps) {
 
       <TabsContent value="general" className="flex max-w-2xl flex-col gap-6">
         <GeneralTabContent initialAppName={initialAppName} />
+        <SignInMethodsCard />
       </TabsContent>
 
       <TabsContent value="notifications" className="flex max-w-3xl flex-col gap-6">
