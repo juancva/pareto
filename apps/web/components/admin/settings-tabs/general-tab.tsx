@@ -42,7 +42,7 @@ export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
       // Refresh server components so the admin sees the new app_name
       // immediately in their own sidebar/title without waiting for the
       // Realtime broadcast roundtrip. Other tabs/sessions are covered by
-      // <AppSettingsRealtimeListener /> mounted in the root layout.
+      // the app-settings <RealtimeRefreshListener /> mounted in the root layout.
       router.refresh();
       toast.success("App name updated.");
     });
