@@ -56,6 +56,16 @@ Standard: `agent-os/standards/database/accent-insensitive-search.md`.
 
 ---
 
+## Auth hook functions (internal — invoked by GoTrue at token issuance, never client-callable)
+
+**Tier: P0** for any fork that keeps role-based routing (removal is safe-degrade, not breakage: gating falls back to the server-side `requireRole` + RLS floor and redirect to the `resolveRedirectByRole` DB round-trip, per ADR-0129 — but you silently lose the edge fast-path, so treat the hook + its grants as core).
+
+| Function                          | Returns | Type         | Auth                                                                                                              | Description                                                                                                                                                                                                                                                                                                                          | File                                                          |
+| --------------------------------- | ------- | ------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `custom_access_token_hook(event)` | `jsonb` | STABLE plain | `supabase_auth_admin` only (GRANT EXECUTE + GRANT SELECT on profiles + `profiles_select_auth_admin` RLS policy; REVOKE from authenticated/anon/PUBLIC) | Injects `app_role` into the JWT claims at token issuance (ADR-0129); reads `profiles.app_role` for the event's user (soft-deleted profiles fall through to `'standard'`); preserves the full claims object and NEVER touches the reserved `role` claim; fails open (`EXCEPTION WHEN OTHERS` returns the event untouched) so a hook error can never brick logins. Enabled per environment: `config.toml` local, manual dashboard step in prod (`docs/fork-guide.md`). Consumers: `proxy.ts` edge-gate, `resolve-destination.ts` redirect. | `supabase/migrations/20260607130000_custom_access_token_hook.sql` |
+
+---
+
 ## RPC functions — Tier P0 (core fork)
 
 Authenticated profile, org tenancy, global settings, org role management, consent, self-deactivation (with last-admin guard), and **service_role** logging. Removing any row here breaks the baseline app or server logging contracts unless you replace it.

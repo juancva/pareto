@@ -567,6 +567,33 @@ Pareto ships with explicit session lifetime constraints to align with security b
 - **`inactivity_timeout`**: session expires if the user has not made an authenticated request within 8h.
 - **Production:** Apply via Dashboard → Authentication → Settings → Sessions or Management API. These are applied automatically on local dev via `config.toml`.
 
+### Custom Access Token Hook — `app_role` JWT claim (ADR-0129)
+
+`public.custom_access_token_hook(event jsonb)` injects `app_role` into every JWT at token
+issuance, so the proxy can role-gate `/admin` at the edge with zero DB and all login paths
+resolve the role instantly. Migration: `supabase/migrations/20260607130000_custom_access_token_hook.sql`.
+
+| Property | Value |
+| -------- | ----- |
+| Runs as | `supabase_auth_admin` (invoked by GoTrue, never client-callable) |
+| Volatility | STABLE, plain (NOT SECURITY DEFINER: official Supabase pattern, explicit GRANTs) |
+| Failure mode | **Fails open**: `EXCEPTION WHEN OTHERS` returns the event untouched, so token issuance never breaks |
+| Grants | `GRANT EXECUTE` + `GRANT SELECT ON profiles` to `supabase_auth_admin`; `REVOKE` from authenticated/anon/PUBLIC |
+| RLS | `profiles_select_auth_admin` policy (SELECT, `supabase_auth_admin` only) — required because `profiles` has FORCE RLS and the auth admin is not BYPASSRLS |
+
+Two inviolable contracts (breaking either is a security incident):
+
+1. The claim is named exactly `app_role`, NEVER `role` (`role` is the reserved Postgres-role claim; overwriting it breaks all RLS).
+2. The function returns the FULL event object, never a bare `{app_role}` (dropping base claims invalidates the token).
+
+The claim is an **optimization, never a hard dependency** (ADR-0129): absent/stale claim degrades
+to the server-side `requireRole` + RLS floor and the `resolveRedirectByRole` DB round-trip.
+Consumers: `apps/web/lib/supabase/proxy.ts` (edge-gate) and `apps/web/lib/auth/resolve-destination.ts` (redirect).
+
+- **Local:** enabled via `[auth.hook.custom_access_token]` in `config.toml`. GoTrue loads the hook env only on `supabase start` (`db reset` / `docker restart` do NOT reload it: run `supabase stop && supabase start` after changes).
+- **Production:** MUST be enabled manually in Dashboard > Authentication > Hooks (`config.toml` covers local only). See `docs/fork-guide.md` ("`app_role` JWT claim").
+- **Verify:** `bash .claude/skills/setup-providers/scripts/smoke.sh smoke_app_role_claim` (fails loudly when the claim is missing).
+
 ### Leaked Password Protection (HaveIBeenPwned)
 
 - **Not enabled by default** — requires Supabase Pro plan.
