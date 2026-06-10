@@ -165,6 +165,22 @@ Local GoTrue reload gotcha: `supabase db reset` does NOT reload GoTrue's `config
 
 **4. Deploy.** `supabase functions deploy send-email --project-ref <ref>` always; `resend-webhook` only if Track C was enabled above.
 
+### Step 4c: Auth hook enable (remote, manual)
+
+The `app_role` JWT claim hook (`public.custom_access_token_hook`, ADR-0129) ships enabled for
+local in `config.toml`, but **remote projects need a manual dashboard step** (the Management API
+exposes no stable toggle for it as of 2026-06):
+
+1. Dashboard > Authentication > Hooks > "Customize Access Token (JWT) Claims" > select
+   `public.custom_access_token_hook` > Enable. The migration already created the function + grants.
+2. Verify: `SUPABASE_API_URL=https://<ref>.supabase.co SMOKE_CLAIM_EMAIL=<real-user> SMOKE_CLAIM_PASSWORD=<pwd> bash scripts/smoke.sh smoke_app_role_claim` (defaults target local with seed creds).
+
+If skipped, **admins are locked out of `/admin`**: the proxy edge-gate is fail-safe (absent
+claim = non-admin, ADR-0129), so it bounces real admins to the portal until the hook is enabled.
+Standard users and login redirects keep working (`requireRole` + `resolveRedirectByRole` remain
+the floor), which hides the breakage. ALWAYS surface this step in the final summary as a
+`next action` when it cannot be verified.
+
 ### Step 5: Final summary
 
 Print a 3-row table: provider, status, next action (if any). Surface unresolved items (e.g., `resend: pending_dns: re-run with --only=resend after DNS propagation`). Cite the state file path so the user can inspect.
@@ -191,6 +207,9 @@ After full run:
 Email smoke (after Step 4b):
 - Local: `bash scripts/smoke.sh smoke_email local` -> signs up a throwaway address, asserts the baked brand string lands in Mailpit (`:54324`). Proves templates + local transport.
 - Staging (opt-in, sends real mail): `RESEND_API_KEY=... RESEND_FROM_EMAIL=... bash scripts/smoke.sh smoke_email staging` -> sends a branded test to `delivered@resend.dev` via the Resend CLI and reads it back. Proves the remote transport.
+
+JWT claim smoke (after Step 4c, or anytime locally):
+- `bash scripts/smoke.sh smoke_app_role_claim` -> logs in (seed creds by default) and FAILS LOUDLY when the JWT lacks the `app_role` claim, with the exact remediation per environment (local: `supabase stop && supabase start`; remote: manual dashboard enable). See `references/gotchas.md` G6.
 
 Dry-run smoke: `/setup-providers --dry-run` prints 3 providers with status `pending`, lists planned steps, does NOT touch `.env.local`, `.vercel/`, or `.pareto/`.
 

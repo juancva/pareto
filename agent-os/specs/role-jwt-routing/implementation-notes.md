@@ -77,3 +77,18 @@ The plan said "read the new app_role" from the profile_updated event, but `broad
 
 ### Verified
 `pnpm --filter @repo/web test:ci` = 190 pass. `pnpm --filter @repo/hooks test:critical` = 29 pass (7 in this file). `tsc --noEmit` clean in packages/hooks + apps/web (run INSIDE the worktree after `pnpm install --prefer-offline`, 18s; deviates from the Phase 1-3 run-from-main pattern, chosen for isolation). eslint clean on both touched files. `@repo/mobile test:ci` still fails on the PRE-EXISTING `@react-native/jest-preset` drift (unrelated). Manual live-demote smoke (~1-2s refresh) NOT run this session.
+
+## Phase 5 - Fork/ops hardening + docs sync (2026-06-09)
+
+Done. Worktree `trees/role-jwt-phase5` (branch `feat/role-jwt-phase5`, from dev post Phase 4 merge). 3 commits, one per task.
+
+### Files
+- **5.1** `docs/fork-guide.md`: new section "`app_role` JWT claim (auth hook): manual enable on remote" (per-environment enable + the two env gotchas from Phase 1/2 verification: hook env loads only on `supabase start`; orphan `db reset` races the schema). `setup-providers/SKILL.md`: Step 4c (manual dashboard enable + verify command) + JWT claim smoke in the Smoke section. `references/gotchas.md`: G6 (claim silently absent: local env-reload vs remote not-enabled).
+- **5.2** `setup-providers/scripts/smoke.sh`: `smoke_app_role_claim` (+ `jwt_payload_json` helper + dispatcher entry). Password-grant login (seed creds default; `SMOKE_CLAIM_EMAIL`/`SMOKE_CLAIM_PASSWORD`/`SUPABASE_API_URL` overrides for remote), decodes the JWT locally (token never printed, file redaction policy preserved), FAILS LOUDLY with per-environment remediation when `app_role` is absent.
+- **5.3** `docs/database/supabase-foundation.md` (new §9 subsection: hook properties, two inviolable contracts, per-env enable), `docs/architecture/technical-inventory/db-functions.md` (new "Auth hook functions" section, P0 with safe-degrade note), `CHANGELOG.md` (whole-feature entry under Unreleased).
+
+### Verified
+Smoke PASS against the live local stack (`app_role='standard'` for bulk-00001); login-failure branch exits 1 with loud message; claim-absent decode path returns empty (fabricated-JWT check). `pnpm lint` 0 errors (1 pre-existing ai-chat.test.ts warning, unrelated). No TS files changed this phase (docs + bash only).
+
+### Note: handoff skill drift (ecosystem reset 2026-06-09)
+`/deslop`, `/full-review-loop`, `/update-docs` referenced by the closeout were archived in the ecosystem reset. Equivalents used: manual slop pass + `/code-review` (high effort, whole-feature retroactive scope) + manual DAC sync.
