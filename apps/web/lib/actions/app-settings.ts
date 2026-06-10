@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod/v4";
-import { revalidateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
 import { AUTH_MAGIC_LINK_KEY } from "@/lib/settings/flags";
 import type { Database } from "@repo/types";
@@ -111,8 +111,13 @@ export async function upsertAppSettingAction(raw: unknown) {
     });
 
     // Invalidate server-side cache so /login and other auth pages see the new value.
+    // updateTag (hard expire, read-your-writes), NOT revalidateTag: SWR semantics
+    // would serve the OLD entry to the first post-invalidation request. Here that
+    // was masked because the admin tab's own router.refresh() consumed the stale
+    // hit before the anon listener's debounced refresh; legal pages hit the bug
+    // for real (see upsert-legal-page.ts, verified live 2026-06-10).
     if (input.isPublic) {
-      revalidateTag(PUBLIC_APP_SETTINGS_TAG, "default");
+      updateTag(PUBLIC_APP_SETTINGS_TAG);
     }
 
     return null;

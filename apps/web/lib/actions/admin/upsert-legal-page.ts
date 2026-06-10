@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod/v4";
-import { revalidateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
@@ -104,10 +104,14 @@ export async function upsertLegalPageAction(raw: unknown) {
       if (error) throw error;
       const row = data as unknown as UpsertLegalPageRpcRow;
 
-      // Bust the tag-cached public legal pages (lib/legal/get-legal-page.ts)
-      // so fresh loads serve the new content; already-open tabs get the
-      // broadcast-driven refresh (mirror of app-settings.ts).
-      revalidateTag(LEGAL_PAGES_TAG, "default");
+      // Bust the tag-cached public legal pages (lib/legal/get-legal-page.ts).
+      // MUST be updateTag (hard expire, read-your-writes), NOT revalidateTag:
+      // in Next 16 revalidateTag is stale-while-revalidate, so the FIRST
+      // request after it (the anon tab's debounced router.refresh, ~1s later)
+      // would be served the OLD entry and no further refresh would follow
+      // (verified live 2026-06-10). updateTag guarantees that refresh
+      // recomputes; already-open tabs get the broadcast-driven refresh.
+      updateTag(LEGAL_PAGES_TAG);
 
       // Compliance-grade audit: legal pages (terms, privacy) are the kind of
       // content forks must be able to prove "who changed it and when". Fire-
