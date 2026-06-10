@@ -163,9 +163,14 @@ Standard: `frontend/inline-clear-pattern`.
 Form control whose Zod schema field is NOT `.optional()` (i.e. required) but the rendered input lacks `aria-required="true"` (or the HTML `required` attribute). The programmatic signal is MANDATORY on every required control, regardless of visual treatment, so screen readers announce "required" before submit (not only as a post-submit error). Separately, apply the visual MARK-THE-MINORITY rule: all-required/short forms (login, signup) get NO per-field asterisk; mixed forms mark the minority (asterisk the required ones via the `required` prop on `FormLabel`/`Label`, or label the optional ones "(optional)"). Derive required from the schema, never by hand. Skip: non-form inputs, search boxes, filters, read-only fields.
 Standard: `frontend/form-patterns` (Required field indicators).
 
+### 33. Suspense fallback shape mismatch (should-fix)
+
+A `*Skeleton` component used as the fallback of a boundary that covers multiple structurally different states (a `[[...tab]]`/`[[...step]]` route segment, tabs, wizard steps, view modes) WITHOUT receiving the prop that selects the state: every state flashes one shape (usually the first tab's) and mismatched content lands. Also flag: a skeleton hardcoding item counts (tab triggers, columns, rows) that the real UI derives from a constant or prop (`ACCOUNT_TABS`, `columnCount`); and inline `animate-pulse` divs where the `Skeleton` primitive + shared fragment should be reused. Fix: one skeleton component whose body switches on the same prop that drives the real UI (exemplar: `account-page-skeleton.tsx`, `activeTab`). Skip when the covered states genuinely share chrome (same Card/header/table shape: a parameterized generic is correct).
+Standard: `frontend/loading-skeleton-patterns`.
+
 ## Standards referenced
 
-All under `agent-os/standards/frontend/`: `tailwind-design-tokens`, `platform-first-ui`, `typography-spacing-system`, `spacing-scale`, `content-area-layout`, `modal-sheet-drawer-patterns`, `ai-design-system-gotchas`, `accessibility-baseline`, `async-ui-states`, `table-filter-patterns`, `modular-layout`, `toast-notification-system`, `inline-clear-pattern`, `marketing-layout-rhythm`, `data-table-interactivity`, `useEffect-discipline`, `component-patterns`, `form-patterns`.
+All under `agent-os/standards/frontend/`: `tailwind-design-tokens`, `platform-first-ui`, `typography-spacing-system`, `spacing-scale`, `content-area-layout`, `modal-sheet-drawer-patterns`, `ai-design-system-gotchas`, `accessibility-baseline`, `async-ui-states`, `table-filter-patterns`, `modular-layout`, `toast-notification-system`, `inline-clear-pattern`, `marketing-layout-rhythm`, `data-table-interactivity`, `useEffect-discipline`, `component-patterns`, `form-patterns`, `loading-skeleton-patterns`.
 
 Routing + spacing decision tree (when to read vs edit-time): `agent-os/standards/frontend/spacing-scale.md` and the `frontend/*` index in `agent-os/standards/index.yml`.
 

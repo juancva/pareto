@@ -27,7 +27,7 @@ function ResourceList() {
 
 ## Rules
 
-- Use skeleton loaders (not spinners) for initial page loads
+- Use skeleton loaders (not spinners) for initial page loads. The skeleton must mirror the SHAPE of the content that lands, per state/tab (one generic skeleton across structurally different screens is the bug, not a shortcut): decision policy + construction rules in `loading-skeleton-patterns`
 - Use inline spinners for button actions (submit, add to cart)
 - Error states always include a retry action
 - Empty states include a call-to-action when the user can create content
