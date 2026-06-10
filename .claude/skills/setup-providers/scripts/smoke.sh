@@ -266,6 +266,69 @@ smoke_email() {
   esac
 }
 
+# ── app_role JWT claim smoke (ADR-0129) ──────────────────────────────────────
+# Logs in and asserts the JWT carries the app_role claim injected by
+# public.custom_access_token_hook. The claim is an OPTIMIZATION (ADR-0129):
+# when it is missing the app still works but edge role-gating and instant
+# role-aware redirect silently degrade to DB round-trips — so this check
+# FAILS LOUDLY instead of letting the degradation pass unnoticed.
+# Defaults target the LOCAL stack with seed credentials; override all three
+# vars to verify a remote project (use a real account there, never seed creds).
+SMOKE_CLAIM_EMAIL="${SMOKE_CLAIM_EMAIL:-bulk-00001@example.com}"
+SMOKE_CLAIM_PASSWORD="${SMOKE_CLAIM_PASSWORD:-Password123!}"
+
+# jwt_payload_json <jwt>
+# Prints the decoded payload (second segment, base64url) as JSON. Internal:
+# callers must never echo the token itself.
+jwt_payload_json() {
+  local seg pad
+  seg="$(printf '%s' "$1" | cut -d. -f2 | tr '_-' '/+')"
+  pad=$(( (4 - ${#seg} % 4) % 4 ))
+  if [ "$pad" -gt 0 ]; then
+    seg="${seg}$(printf '=%.0s' $(seq 1 "$pad"))"
+  fi
+  printf '%s' "$seg" | base64 -d 2>/dev/null || true
+}
+
+# smoke_app_role_claim
+smoke_app_role_claim() {
+  echo "[smoke_app_role_claim] target=${SUPABASE_API_URL}"
+
+  local key access_token app_role
+  key="$(local_publishable_key)"
+  if [ -z "$key" ]; then
+    echo "[smoke_app_role_claim] FAIL: no publishable key (.env.local NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY or 'supabase status')."
+    return 1
+  fi
+
+  # Password-grant login. The token is held in a variable and decoded locally;
+  # it is NEVER printed (redaction policy of this file).
+  access_token="$(curl -s --max-time 15 \
+    -X POST "${SUPABASE_API_URL}/auth/v1/token?grant_type=password" \
+    -H "apikey: ${key}" -H 'Content-Type: application/json' \
+    -d "{\"email\":\"${SMOKE_CLAIM_EMAIL}\",\"password\":\"${SMOKE_CLAIM_PASSWORD}\"}" \
+    | jq -r '.access_token // empty' 2>/dev/null || true)"
+  if [ -z "$access_token" ]; then
+    echo "[smoke_app_role_claim] FAIL: login failed for ${SMOKE_CLAIM_EMAIL}."
+    echo "  Local: stack must be running and seeded (pnpm dev:start / supabase db reset)."
+    echo "  Remote: override SUPABASE_API_URL + SMOKE_CLAIM_EMAIL + SMOKE_CLAIM_PASSWORD with a real account."
+    return 1
+  fi
+
+  app_role="$(jwt_payload_json "$access_token" | jq -r '.app_role // empty' 2>/dev/null || true)"
+  if [ -n "$app_role" ]; then
+    echo "[smoke_app_role_claim] PASS: JWT carries app_role='${app_role}'."
+    return 0
+  fi
+
+  echo "[smoke_app_role_claim] FAIL: login OK but the JWT has NO app_role claim — custom_access_token hook not active."
+  echo "  Local:  GoTrue loads the hook env ONLY on 'supabase stop && supabase start' (NOT 'db reset' / 'docker restart')."
+  echo "          Orphan reset? 'pkill -f \"supabase db reset\"' before re-checking."
+  echo "  Remote: enable manually in Dashboard > Authentication > Hooks (config.toml covers local only)."
+  echo "  Detail: docs/fork-guide.md ('app_role JWT claim') + ADR-0129."
+  return 1
+}
+
 # CLI dispatcher.
 if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
   cmd="${1:-}"
@@ -277,7 +340,8 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
     check_existing_config) check_existing_config ;;
     log_redacted)          log_redacted "$@" ;;
     smoke_email)           smoke_email "$@" ;;
-    "")                    echo "usage: smoke.sh {check_env_var|curl_endpoint|parse_supabase_status|check_existing_config|log_redacted|smoke_email} [args]" >&2; exit 2 ;;
+    smoke_app_role_claim)  smoke_app_role_claim "$@" ;;
+    "")                    echo "usage: smoke.sh {check_env_var|curl_endpoint|parse_supabase_status|check_existing_config|log_redacted|smoke_email|smoke_app_role_claim} [args]" >&2; exit 2 ;;
     *)                     echo "[ERROR] unknown command: $cmd" >&2; exit 2 ;;
   esac
 fi
