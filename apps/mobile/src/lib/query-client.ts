@@ -103,7 +103,6 @@ export function clearPersistedCache(): void {
  * Excluded (contain PII or sensitive data):
  *   - auth: session tokens managed by expo-secure-store
  *   - profile: user email, name, avatar URL
- *   - notifications: user-scoped notification preferences and history
  *   - admin-users: full user list with emails (admin only)
  *   - admin-audit-logs: action audit trail with user identifiers
  *

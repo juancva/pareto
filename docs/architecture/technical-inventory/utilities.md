@@ -205,12 +205,6 @@ Server Actions in `apps/web/lib/admin/server-actions.ts`. All gated by `requireA
 | `welcomeSubject(appName)` | `apps/web/lib/email/templates/welcome.tsx` | Returns the welcome email subject string (`"Welcome to {appName}"`). Named export so the Route Handler imports it without duplicating the string. |
 | `EmailLayout` + 5 primitives | `apps/web/lib/email/components/` | React Email design-system components. Barrel at `components/index.ts`. Exports: `EmailLayout`, `EmailButton`, `EmailHeading`, `EmailText`, `EmailFooter`, `EmailDivider`. Token SSoT: `apps/web/lib/email/styles.ts`. Full doc: `docs/features/email/templates/react-email.md`. Standard: `agent-os/standards/frontend/transactional-email-templates.md`. |
 
-## Notification Utilities
-
-| Function                     | File                         | Description                                                                                                                                                              |
-| ---------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `createNotification(params)` | `lib/notifications/index.ts` | Creates a notification for a user via `create_notification` RPC (service_role only); fire-and-forget (never throws); logs errors silently via `logError()`. Server-only. |
-
 ## Auth Guards (Server-Side)
 
 Server-side guards for protected pages and role-gated routes. Never call from `proxy.ts` (proxy stays JWT-only via `getClaims()`). Each guard beyond `requireAuth` makes a DB round-trip.

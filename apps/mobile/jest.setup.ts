@@ -4,12 +4,10 @@
 
 jest.mock("@repo/db");
 jest.mock("expo-secure-store");
-jest.mock("expo-notifications");
 jest.mock("expo-auth-session");
 jest.mock("expo-web-browser");
 jest.mock("expo-linking");
 jest.mock("expo-constants");
-jest.mock("expo-device");
 jest.mock("expo-router");
 jest.mock("@/lib/observability", () => ({
   reportError: jest.fn(),

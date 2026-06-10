@@ -16,11 +16,9 @@ pnpm --filter @repo/mobile test:ci       # CI with coverage
 __tests__/
   auth/           # Login, sign-up, forgot-password, OAuth
   account/        # Profile edit
-  notifications/  # Push registration, notification bell
 __mocks__/
   @repo/db.ts      # Supabase client mock
   expo-secure-store.ts  # In-memory key-value store
-  expo-notifications.ts # Permission and token stubs
   expo-router.ts        # Navigation mocks
   ...                   # Other native module mocks
 ```
@@ -45,6 +43,6 @@ mockAuth.signInWithPassword.mockResolvedValueOnce({ data: {...}, error: null });
 
 | Tier | What | Gate |
 |------|------|------|
-| P0 | Auth flows, push registration | Deploy gate |
+| P0 | Auth flows | Deploy gate |
 | P1 | Account, business logic | PR gate |
 | P2 | UI states, edge cases | Periodic |
