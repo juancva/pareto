@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
 import { HtmlRenderer } from "@/components/html-renderer";
 import { LastUpdatedCaption } from "@/components/last-updated-caption";
-import { toLegalPage } from "@repo/hooks";
-import type { LegalPageRaw } from "@repo/hooks";
+import { getLegalPage } from "@/lib/legal/get-legal-page";
 
 const VALID_SLUGS = ["terms", "privacy"] as const;
 type LegalSlug = (typeof VALID_SLUGS)[number];
@@ -52,12 +50,10 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   if (!isValidSlug(slug)) notFound();
 
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("get_legal_page", { p_slug: slug });
-
   // Pure RSC — no HydrationBoundary needed (static via generateStaticParams).
-  // entity-hook-ssot: bypass — RSC static fetch; mobile uses useLegalPages() hook.
-  const page = data ? toLegalPage(data as LegalPageRaw) : null;
+  // Live path (Mechanism B): tag-cached anon fetch + revalidateTag on admin
+  // upsert + RealtimeRefreshListener in the legal layout pushing the refresh.
+  const page = await getLegalPage(slug);
 
   if (!page) {
     return (

@@ -1,12 +1,14 @@
 "use server";
 
 import { z } from "zod/v4";
+import { revalidateTag } from "next/cache";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
 import { createServiceClient } from "@/lib/supabase/service";
 import { logAudit } from "@/lib/logging";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
+import { LEGAL_PAGES_TAG } from "@/lib/legal/get-legal-page";
 
 const upsertLegalPageSchema = z.object({
   slug: z.enum(["terms", "privacy"]),
@@ -101,6 +103,11 @@ export async function upsertLegalPageAction(raw: unknown) {
       const { data, error } = await service.rpc("upsert_legal_page", rpcArgs);
       if (error) throw error;
       const row = data as unknown as UpsertLegalPageRpcRow;
+
+      // Bust the tag-cached public legal pages (lib/legal/get-legal-page.ts)
+      // so fresh loads serve the new content; already-open tabs get the
+      // broadcast-driven refresh (mirror of app-settings.ts).
+      revalidateTag(LEGAL_PAGES_TAG, "default");
 
       // Compliance-grade audit: legal pages (terms, privacy) are the kind of
       // content forks must be able to prove "who changed it and when". Fire-
