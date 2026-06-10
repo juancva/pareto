@@ -10,6 +10,7 @@ import { NavUserMobile } from "@/components/auth/nav-user-mobile";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
 import type { NavUserBase } from "@/components/auth/nav-user-profile";
+import { useProfile } from "@repo/hooks";
 import type { AppRole } from "@repo/types";
 
 interface NavUserSlotProps {
@@ -31,13 +32,16 @@ function NavUserSlot({ user, role, compact = false }: NavUserSlotProps) {
 }
 
 interface SiteHeaderProps {
-  user: NavUserBase | null;
-  role: AppRole | null;
   hasSidebar: boolean;
   appName?: string;
 }
 
-function SiteHeaderWithSidebar({ user, role }: Pick<SiteHeaderProps, "user" | "role">) {
+interface SiteHeaderVariantProps {
+  user: NavUserBase | null;
+  role: AppRole | null;
+}
+
+function SiteHeaderWithSidebar({ user, role }: SiteHeaderVariantProps) {
   const pathname = usePathname();
   const { state, isMobile } = useSidebar();
 
@@ -66,7 +70,7 @@ function SiteHeaderStandalone({
   user,
   role,
   appName,
-}: Pick<SiteHeaderProps, "user" | "role" | "appName">) {
+}: SiteHeaderVariantProps & Pick<SiteHeaderProps, "appName">) {
   return (
     <header aria-label="Page header" className="flex h-14 shrink-0 items-center gap-2 border-b">
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
@@ -90,7 +94,26 @@ function SiteHeaderStandalone({
   );
 }
 
-export function SiteHeader({ user, role, hasSidebar, appName }: SiteHeaderProps) {
+/**
+ * Live Query consumer (Mechanism A): the user slot derives from useProfile()
+ * instead of static RSC props, so profile edits broadcast from any tab render
+ * here live. While the cache is unseeded (data == null) both variants fall back
+ * to their existing null render (header without user slot); the layouts seed
+ * the cache server-side, so that frame is not visible in practice.
+ */
+export function SiteHeader({ hasSidebar, appName }: SiteHeaderProps) {
+  const { data: profile } = useProfile();
+
+  const user: NavUserBase | null = profile
+    ? {
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        email: profile.email,
+        avatarUrl: profile.avatarUrl,
+      }
+    : null;
+  const role: AppRole | null = profile?.appRole ?? null;
+
   if (hasSidebar) {
     return <SiteHeaderWithSidebar user={user} role={role} />;
   }

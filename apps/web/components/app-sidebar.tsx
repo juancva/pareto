@@ -19,8 +19,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { NavUser, type NavUserProps } from "@/components/nav-user";
-import type { AppRole } from "@repo/types/auth";
+import { NavUser } from "@/components/nav-user";
+import { useProfile } from "@repo/hooks";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { ADMIN_ROUTES } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";
@@ -32,15 +32,20 @@ const adminItems = [
 ];
 
 interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
-  user: NavUserProps["user"];
-  appRole: AppRole;
   appName: string;
 }
 
-export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps) {
+/**
+ * Live Query consumer (Mechanism A): app_role is mutable data, so the admin
+ * section derives from useProfile() instead of a static RSC prop. The layout
+ * seeds the cache; "standard" only covers the unseeded frame (hides admin UI,
+ * the safe default).
+ */
+export function AppSidebar({ appName, ...props }: AppSidebarProps) {
   const pathname = usePathname();
-  const { isOnAdmin, dashboardUrl } = useNavState(appRole);
-  const showAdminSection = appRole === "admin" && isOnAdmin;
+  const { data: profile } = useProfile();
+  const { isOnAdmin, dashboardUrl } = useNavState(profile?.appRole ?? "standard");
+  const showAdminSection = profile?.appRole === "admin" && isOnAdmin;
   const { setOpenMobile } = useSidebar();
 
   const closeMobileSidebar = useCallback(() => {
@@ -108,7 +113,7 @@ export function AppSidebar({ user, appRole, appName, ...props }: AppSidebarProps
         )}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={user} appRole={appRole} />
+        <NavUser />
       </SidebarFooter>
     </Sidebar>
   );

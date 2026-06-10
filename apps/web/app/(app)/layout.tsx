@@ -26,13 +26,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const queryClient = getQueryClient();
   queryClient.setQueryData(profileKeys.mine(), toProfile(profile, supabase));
 
-  const navUser = {
-    firstName: profile.first_name,
-    lastName: profile.last_name,
-    email: profile.email,
-    avatarUrl: profile.avatar_url,
-  };
-
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
       <TooltipProvider>
@@ -40,9 +33,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <ActivityHeartbeat />
         <DeactivationGuard />
         <SidebarProvider className="h-svh !min-h-0 overflow-hidden">
-          <AppSidebar user={navUser} appRole={profile.app_role} appName={appName} />
+          <AppSidebar appName={appName} />
           <SidebarInset className="overflow-hidden">
-            <SiteHeader user={navUser} role={profile.app_role} hasSidebar={true} />
+            <SiteHeader hasSidebar={true} />
             <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
               {children}
             </main>
