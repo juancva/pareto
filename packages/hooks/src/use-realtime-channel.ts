@@ -99,8 +99,8 @@ export function useRealtimeChannel({
       // S4-C01: SIGNED_IN rebuild branch. supabase-js fires SIGNED_IN (not
       // TOKEN_REFRESHED) on initial sign-in. Without this branch, a cross-tab
       // sign-in after sign-out would leave the channel torn down until full
-      // page reload. Sister fix in app-settings-listener.tsx already had
-      // this; client hooks were drifting.
+      // page reload. Sister fix in realtime-refresh-listener.tsx (apps/web)
+      // already had this; client hooks were drifting.
       if (authEvent === "TOKEN_REFRESHED" || authEvent === "SIGNED_IN") {
         if (activeChannel) supabase.removeChannel(activeChannel);
         activeChannel = subscribe();
