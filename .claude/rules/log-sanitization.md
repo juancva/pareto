@@ -61,16 +61,7 @@ Use sanitize() from @/lib/logging/sanitizer or manually redact before logging.
 
 ## Reference implementation
 
-Brian Casel's `build-new` uses Rails `filter_parameters`:
-
-```ruby
-Rails.application.config.filter_parameters += [
-  :passw, :email, :secret, :token, :_key,
-  :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc
-]
-```
-
-Pareto equivalent: `apps/web/lib/logging/sanitizer.ts` (to be created per standard `agent-os/standards/global/logging-parameter-sanitizer.md`).
+Pareto equivalent: `apps/web/lib/logging/sanitizer.ts`. Full HOW: the `project-standards` skill (`observability-logging`).
 
 ## Skip when
 
@@ -80,7 +71,7 @@ Pareto equivalent: `apps/web/lib/logging/sanitizer.ts` (to be created per standa
 
 ## SSoT standard
 
-`agent-os/standards/global/logging-parameter-sanitizer.md`
+The `project-standards` skill (`observability-logging`).
 
 ## Cross-refs
 

@@ -81,7 +81,7 @@ Exception: pages under `(auth)` group (login, sign-up, callback, confirm, error)
 
 ## SSoT standard
 
-`agent-os/standards/frontend/mandatory-page-metadata.md`
+The `project-standards` skill (`frontend-ui`).
 
 ## Why this matters
 

@@ -9,13 +9,13 @@ paths:
 
 Trigger: writing or editing `.tsx`, `.jsx`, `.css`. Apply to NEW code in diff only; ignore untouched legacy. Surface as `[improvement: <severity>]` bundled at end of response. Non-blocking.
 
-Sub-agent dispatch (mandatory): when dispatching builder/ui-builder agents that create UI, include this in the prompt: "All colors must use semantic tokens from `app/globals.css`. If a needed color has no token, create the CSS variable in `globals.css` (`:root` + `.dark` + `@theme inline`) FIRST, then use it. Never hardcode palette colors like `bg-amber-500`."
+Sub-agent dispatch (mandatory): when dispatching builder/ui-builder agents that create UI, include this in the prompt: "All colors must use semantic tokens from `apps/web/app/globals.css`. If a needed color has no token, create the CSS variable in `globals.css` (`:root` + `.dark` + `@theme inline`) FIRST, then use it. Never hardcode palette colors like `bg-amber-500`."
 
 ## Checks
 
 ### 1. No hardcoded colors (critical)
 
-Flag hex (`#fff`), `rgb(`, `rgba(`, `hsl(`, or palette classes (`bg-blue-500`, `text-red-600`, `bg-amber-500`, etc.). Allowed: semantic tokens only (see `app/globals.css` `@theme inline` for the live list). Need a color with no token? Create the CSS variable first (both themes + `@theme inline`), then use it. No exceptions.
+Flag hex (`#fff`), `rgb(`, `rgba(`, `hsl(`, or palette classes (`bg-blue-500`, `text-red-600`, `bg-amber-500`, etc.). Allowed: semantic tokens only (see `apps/web/app/globals.css` `@theme inline` for the live list). Need a color with no token? Create the CSS variable first (both themes + `@theme inline`), then use it. No exceptions.
 Standard: `frontend/tailwind-design-tokens`.
 
 ### 2. No arbitrary Tailwind values (should-fix)
@@ -151,7 +151,7 @@ Standard: `frontend/marketing-layout-rhythm`.
 ### 30. Fieldset/legend inside flex/grid container (should-fix)
 
 `<fieldset className="flex|grid">` containing `<legend>` child. `<legend>` does NOT participate in flex/grid `gap` (HTML4 legacy), causing missing spacing. Replace with `<div>` + `<Label>` and add `role="group"` + `aria-labelledby` for a11y.
-Rule: `~/.claude/rules/fieldset-legend-flex-gap.md`.
+See Related rules below for the fix detail.
 
 ### 31. External clear/reset button on combobox or select (should-fix)
 
@@ -170,11 +170,10 @@ Standard: `frontend/loading-skeleton-patterns`.
 
 ## Standards referenced
 
-All under `agent-os/standards/frontend/`: `tailwind-design-tokens`, `platform-first-ui`, `typography-spacing-system`, `spacing-scale`, `content-area-layout`, `modal-sheet-drawer-patterns`, `ai-design-system-gotchas`, `accessibility-baseline`, `async-ui-states`, `table-filter-patterns`, `modular-layout`, `toast-notification-system`, `inline-clear-pattern`, `marketing-layout-rhythm`, `data-table-interactivity`, `useEffect-discipline`, `component-patterns`, `form-patterns`, `loading-skeleton-patterns`.
+Full HOW: the `project-standards` skill (`frontend-ui`).
 
-Routing + spacing decision tree (when to read vs edit-time): `agent-os/standards/frontend/spacing-scale.md` and the `frontend/*` index in `agent-os/standards/index.yml`.
+Routing + spacing decision tree (when to read vs edit-time): the `project-standards` skill (`frontend-ui`).
 
 ## Related rules
 
-- `~/.claude/rules/component-install-adaptation.md`: post-install checklist for shadcn/shadcnblocks blocks (vendor code deliberately skipped here).
-- `~/.claude/rules/fieldset-legend-flex-gap.md`: deeper fix detail for Check 30.
+- Check 30 fieldset/legend fix: replace `<fieldset className="flex|grid">` + `<legend>` with `<div>` + `<Label>` + `role="group"` + `aria-labelledby` (flex/grid gap does not apply to `<legend>` per HTML4 legacy).

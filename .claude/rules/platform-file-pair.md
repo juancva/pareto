@@ -4,38 +4,6 @@ paths: ["packages/**/*.native.ts", "packages/**/*.native.tsx", "packages/**/*.we
 
 # Platform File Pair
 
-When creating a `.native.ts(x)` or `.web.ts(x)` file in `packages/` or `lib/`, ensure the counterpart exists.
+Creating a `.native.ts(x)` or `.web.ts(x)` requires a counterpart + shared base types. Full HOW: the `project-standards` skill (`monorepo-conventions`).
 
-## Trigger
-
-You just created or are about to create a file matching:
-
-- `packages/**/*.native.ts(x)`
-- `packages/**/*.web.ts(x)`
-- `apps/*/lib/**/*.native.ts(x)`
-- `apps/*/lib/**/*.web.ts(x)`
-
-## Check
-
-1. Does the counterpart file exist? (`.web.ts` needs `.native.ts` and vice versa)
-2. Does a base `.ts` file exist with shared TypeScript interfaces?
-3. Does the `package.json` `exports` field reference both platform files?
-
-If any is missing, flag:
-
-```
-[improvement: should-fix] Platform file {name}.{platform}.ts created without counterpart.
-Missing: {name}.{other_platform}.ts and/or {name}.ts (shared types).
-Want me to create the pair?
-```
-
-## Does NOT apply to
-
-- `components/` directories (each app owns its UI independently)
-- Test files
-- Config files
-- Files that are intentionally single-platform (document with a comment)
-
-## Reference
-
-`agent-os/standards/global/cross-platform-development.md`
+**Inviolable:** every `.native.ts(x)` needs a `.web.ts(x)` counterpart (and vice versa) or a documented single-platform comment.

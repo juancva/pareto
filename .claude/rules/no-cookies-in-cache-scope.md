@@ -1,5 +1,5 @@
 ---
-paths: ["apps/web/**/*.ts", "apps/web/**/*.tsx", "lib/**/*.ts", "lib/**/*.tsx"]
+paths: ["apps/web/**/*.ts", "apps/web/**/*.tsx", "apps/web/lib/**/*.ts", "apps/web/lib/**/*.tsx"]
 ---
 
 # No cookies() Inside Cache Scope
@@ -48,7 +48,7 @@ On 2026-04-06, the login page broke after `getPublicAppSettings()` called `creat
 
 ## Related standard
 
-`agent-os/standards/supabase/client-selection.md` -- documents the 6 client variants:
+Full HOW: the `project-standards` skill (`supabase-rpc-rls`) -- documents the 6 client variants:
 
 1. browser (`@/lib/supabase/client`)
 2. server with cookies (`@/lib/supabase/server`)
