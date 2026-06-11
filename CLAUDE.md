@@ -4,7 +4,7 @@
 
 Staff-grade Pareto quality bar (defined in global CLAUDE.md). **Clarity Triad:** code clear enough that a junior or no-coder reads the interface without the implementation, and AI codes correctly by analogy; 7 binary proxies in `agent-os/standards/global/software-fundamentals.md` F3, audit via `/clarity-census` (ADR-0114). **Foundations axis:** every reviewer, builder, and plan task applies `review-foundations-axis` (code-shape + realtime), judging code as Code-as-Context for the FUTURE (understand/maintain/build-on), NOT conformity to current code (pre-existing bad patterns are CaC-debt).
 
-Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current state: Auth + Account + Storage + Email + Notifications + Admin + Legal CMS + Marketing + AI chat. Roadmap: `docs/product/roadmap-ideas.md`.
+Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current state: Auth + Account + Storage + Email + Admin + Legal CMS + Marketing + AI chat. Roadmap: `docs/product/roadmap-ideas.md`.
 **Target apps:** SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM/ERP, e-commerce, fintech.
 
 ## Backend Layer Selection

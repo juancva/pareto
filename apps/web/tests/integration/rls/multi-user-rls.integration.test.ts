@@ -10,10 +10,9 @@
  *
  * What this validates (end-to-end against a real PostgREST + Postgres):
  *   1. profiles      - User B cannot SELECT User A's profile row (own-row isolation)
- *   2. notifications - User B cannot SELECT User A's notifications (per-user RLS)
- *   3. audit_logs    - Non-admin users cannot SELECT audit_logs at all (admin-only)
- *   4. legal_pages   - Public read filtered by is_published (published visible, unpublished hidden)
- *   5. profiles UPD  - User B UPDATE on User A's row silently returns 0 rows (RLS UPDATE pattern, ADR-0072)
+ *   2. audit_logs    - Non-admin users cannot SELECT audit_logs at all (admin-only)
+ *   3. legal_pages   - Public read filtered by is_published (published visible, unpublished hidden)
+ *   4. profiles UPD  - User B UPDATE on User A's row silently returns 0 rows (RLS UPDATE pattern, ADR-0072)
  *
  * Why this exists (BUG-004):
  *   The unit-tested RLS layer uses SQL fixtures and mocks. A policy regression can ship green
@@ -43,8 +42,8 @@ const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 // the local project changes its anon JWT. If overridden via env var, pass yours.
 const PUBLISHABLE_KEY =
   process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
-// Local Supabase service-role key. Required to seed cross-user fixtures (notifications,
-// audit_logs, legal_pages) that authenticated callers cannot insert under RLS.
+// Local Supabase service-role key. Required to seed cross-user fixtures (audit_logs,
+// legal_pages) that authenticated callers cannot insert under RLS.
 // Default is the well-known local key emitted by `supabase start`; override for any
 // non-local target.
 const SERVICE_ROLE_KEY =
@@ -98,7 +97,6 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
   let admin: SupabaseClient;
 
   // Fixture row IDs we insert via service-role; cleaned up in afterAll.
-  const notificationIds: string[] = [];
   const auditLogIds: string[] = [];
 
   beforeAll(async () => {
@@ -122,16 +120,6 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
 
   afterAll(async () => {
     // Best-effort cleanup. We use service-role to bypass RLS on the tables we seeded.
-    if (notificationIds.length > 0) {
-      await admin
-        .from("notifications")
-        .delete()
-        .in("id", notificationIds)
-        .then(
-          () => undefined,
-          () => undefined,
-        );
-    }
     if (auditLogIds.length > 0) {
       await admin
         .from("audit_logs")
@@ -171,42 +159,6 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
 
       expect(error).toBeNull();
       expect(data).toEqual([]);
-    });
-  });
-
-  describe("notifications SELECT", () => {
-    it("User B cannot see notifications owned by User A", async () => {
-      // Seed via service-role (notifications has no client INSERT policy; only
-      // `bulk_insert_notifications` RPC writes, gated to service_role).
-      const { data: seeded, error: seedErr } = await admin
-        .from("notifications")
-        .insert({
-          user_id: userA.userId,
-          title: "User A only",
-          body: "RLS isolation fixture",
-          type: "system",
-        })
-        .select("id")
-        .single();
-
-      expect(seedErr).toBeNull();
-      if (seeded?.id) notificationIds.push(seeded.id);
-
-      // User A sees the row.
-      const { data: aRows, error: aErr } = await userA.client
-        .from("notifications")
-        .select("id, user_id")
-        .eq("user_id", userA.userId);
-      expect(aErr).toBeNull();
-      expect(aRows?.length ?? 0).toBeGreaterThanOrEqual(1);
-
-      // User B does not.
-      const { data: bRows, error: bErr } = await userB.client
-        .from("notifications")
-        .select("id, user_id")
-        .eq("user_id", userA.userId);
-      expect(bErr).toBeNull();
-      expect(bRows).toEqual([]);
     });
   });
 

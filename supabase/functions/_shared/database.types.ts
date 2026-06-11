@@ -295,51 +295,6 @@ export type Database = {
         }
         Relationships: []
       }
-      notifications: {
-        Row: {
-          body: string | null
-          created_at: string
-          created_by: string | null
-          id: number
-          is_read: boolean
-          metadata: Json | null
-          read_at: string | null
-          title: string
-          type: string
-          updated_at: string
-          updated_by: string | null
-          user_id: string
-        }
-        Insert: {
-          body?: string | null
-          created_at?: string
-          created_by?: string | null
-          id?: never
-          is_read?: boolean
-          metadata?: Json | null
-          read_at?: string | null
-          title: string
-          type?: string
-          updated_at?: string
-          updated_by?: string | null
-          user_id: string
-        }
-        Update: {
-          body?: string | null
-          created_at?: string
-          created_by?: string | null
-          id?: never
-          is_read?: boolean
-          metadata?: Json | null
-          read_at?: string | null
-          title?: string
-          type?: string
-          updated_at?: string
-          updated_by?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
       organizations: {
         Row: {
           created_at: string
@@ -455,39 +410,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      push_tokens: {
-        Row: {
-          created_at: string
-          device_id: string | null
-          id: string
-          last_seen_at: string
-          platform: string
-          token: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          device_id?: string | null
-          id?: string
-          last_seen_at?: string
-          platform: string
-          token: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          device_id?: string | null
-          id?: string
-          last_seen_at?: string
-          platform?: string
-          token?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
       }
       system_logs: {
         Row: {
@@ -666,7 +588,6 @@ export type Database = {
         Args: { p_allow_direct?: boolean }
         Returns: undefined
       }
-      bulk_insert_notifications: { Args: { p_rows: Json }; Returns: Json }
       check_user_consent: {
         Args: { p_document_type: string; p_document_version: string }
         Returns: boolean
@@ -681,17 +602,6 @@ export type Database = {
         Args: { p_entity_id: string; p_entity_type: string; p_file_id: string }
         Returns: Json
       }
-      create_notification: {
-        Args: {
-          p_body?: string
-          p_created_by?: string
-          p_metadata?: Json
-          p_title: string
-          p_type?: string
-          p_user_id: string
-        }
-        Returns: undefined
-      }
       create_user_file: {
         Args: {
           p_bucket: string
@@ -705,7 +615,6 @@ export type Database = {
       }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       deactivate_user: { Args: { p_user_id: string }; Returns: Json }
-      delete_stale_push_tokens: { Args: { p_pairs: Json }; Returns: number }
       get_admin_audit_logs: {
         Args: {
           p_action?: string
@@ -748,10 +657,6 @@ export type Database = {
         Returns: string
       }
       get_legal_page: { Args: { p_slug: string }; Returns: Json }
-      get_my_notifications: {
-        Args: { p_page?: number; p_page_size?: number }
-        Returns: Json
-      }
       get_my_organization_id: { Args: never; Returns: string }
       get_my_profile: { Args: never; Returns: Json }
       get_notification_flag: { Args: { p_key: string }; Returns: boolean }
@@ -775,10 +680,6 @@ export type Database = {
           value_type: string
         }[]
       }
-      get_push_tokens_for_users: {
-        Args: { p_user_ids: string[] }
-        Returns: Json
-      }
       get_security_definer_grants: {
         Args: never
         Returns: {
@@ -786,7 +687,6 @@ export type Database = {
           grantee: string
         }[]
       }
-      get_unread_notification_count: { Args: never; Returns: number }
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean }
       hypopg: { Args: never; Returns: Record<string, unknown>[] }
       hypopg_create_index: {
@@ -886,11 +786,6 @@ export type Database = {
         }
         Returns: undefined
       }
-      mark_all_notifications_read: { Args: never; Returns: Json }
-      mark_notification_read: {
-        Args: { p_notification_id: number }
-        Returns: Json
-      }
       purge_analytics_events: { Args: never; Returns: number }
       purge_email_events: { Args: never; Returns: number }
       purge_email_logs: { Args: never; Returns: number }
@@ -915,10 +810,6 @@ export type Database = {
           p_svix_id: string
         }
         Returns: boolean
-      }
-      register_push_token: {
-        Args: { p_device_id?: string; p_platform: string; p_token: string }
-        Returns: Json
       }
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json }
       touch_user_activity: { Args: never; Returns: undefined }

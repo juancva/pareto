@@ -6,11 +6,11 @@
  *
  * WHY THIS TEST EXISTS:
  *   The Phase 1.5 hardening migration (20260504015505) revoked EXECUTE on
- *   bulk_insert_notifications and delete_stale_push_tokens (P0-1, P0-2).
- *   After squash-to-main (supabase migration squash), the corrective REVOKE
- *   could be silently lost if the squash output keeps only the base grants.
- *   This test is the regression gate: if any function outside the allow-list
- *   gains anon/authenticated EXECUTE, the deploy is blocked.
+ *   service-role-only RPCs (P0-1, P0-2). After squash-to-main (supabase
+ *   migration squash), a corrective REVOKE could be silently lost if the
+ *   squash output keeps only the base grants. This test is the regression
+ *   gate: if any function outside the allow-list gains anon/authenticated
+ *   EXECUTE, the deploy is blocked.
  *
  * HOW IT WORKS:
  *   Calls public.get_security_definer_grants() (service_role RPC added in
@@ -55,7 +55,6 @@ const AUTHENTICATED_ALLOW_LIST = new Set<string>([
 
   // User-facing RPCs: users must be authenticated to call these.
   "check_user_consent",
-  "create_notification",
   "create_user_file",
   "confirm_user_file",
   "deactivate_user",
@@ -63,12 +62,9 @@ const AUTHENTICATED_ALLOW_LIST = new Set<string>([
   "get_admin_users",
   "get_alert_email",
   "get_all_legal_pages",
-  "get_my_notifications",
   "get_notification_flags",
   "get_my_organization_id",
   "get_organization_members",
-  "get_push_tokens_for_users", // called by send-push Edge Fn; has internal role gate
-  "get_unread_notification_count",
   "is_admin",
   "is_last_active_admin",
   "is_org_admin",
@@ -76,11 +72,8 @@ const AUTHENTICATED_ALLOW_LIST = new Set<string>([
   "log_audit_event",
   "log_analytics_event",
   "log_integration_event",
-  "mark_all_notifications_read",
-  "mark_notification_read",
   "reactivate_user",
   "record_consent",
-  "register_push_token",
   "soft_delete_user_file",
   "update_member_role",
   "update_notification_flag",
@@ -163,32 +156,6 @@ describe("SECURITY DEFINER grants regression (P1-1)", () => {
       return;
     }
     grants = (data ?? []) as GrantRow[];
-  });
-
-  it("bulk_insert_notifications has no anon/authenticated EXECUTE grant (P0-1 regression)", () => {
-    if (!available) {
-      console.log("Skipped: Supabase not running locally.");
-      return;
-    }
-    const found = grants.filter((r) => r.function_name === "bulk_insert_notifications");
-    expect(
-      found,
-      "bulk_insert_notifications must not have anon/authenticated EXECUTE. " +
-        "Run migration 20260504015505 or check if squash-to-main dropped the REVOKE.",
-    ).toHaveLength(0);
-  });
-
-  it("delete_stale_push_tokens has no anon/authenticated EXECUTE grant (P0-2 regression)", () => {
-    if (!available) {
-      console.log("Skipped: Supabase not running locally.");
-      return;
-    }
-    const found = grants.filter((r) => r.function_name === "delete_stale_push_tokens");
-    expect(
-      found,
-      "delete_stale_push_tokens must not have anon/authenticated EXECUTE. " +
-        "Run migration 20260504015505 or check if squash-to-main dropped the REVOKE.",
-    ).toHaveLength(0);
   });
 
   it("auto_create_profile has no anon/authenticated EXECUTE grant (P1-1 regression)", () => {

@@ -6,7 +6,7 @@
  */
 import { useProfile } from "@repo/hooks";
 import { useRouter } from "expo-router";
-import { Bell, PenLine, Users } from "lucide-react-native";
+import { PenLine, Users } from "lucide-react-native";
 import React from "react";
 import {
   ActivityIndicator,
@@ -74,7 +74,6 @@ export default function DashboardScreen() {
 
           {/* Stats row */}
           <View className="flex flex-row gap-3">
-            <DashboardStatCard title="Notifications" value="0" icon={Bell} />
             <DashboardStatCard title="Team" value="1" icon={Users} />
           </View>
 
@@ -88,11 +87,6 @@ export default function DashboardScreen() {
                 label="Edit profile"
                 icon={PenLine}
                 onPress={() => router.push("/(app)/account")}
-              />
-              <QuickAction
-                label="View notifications"
-                icon={Bell}
-                onPress={() => router.push("/(app)/notifications")}
               />
             </View>
           </View>
@@ -108,7 +102,7 @@ function QuickAction({
   onPress,
 }: {
   label: string;
-  icon: typeof Bell;
+  icon: typeof PenLine;
   onPress: () => void;
 }) {
   return (

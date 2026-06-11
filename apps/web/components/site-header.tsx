@@ -7,7 +7,6 @@ import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
 import { NavUserMobile } from "@/components/auth/nav-user-mobile";
-import { NotificationBell } from "@/components/notifications/notification-bell";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
 import type { NavUserBase } from "@/components/auth/nav-user-profile";
 import { useProfile } from "@repo/hooks";
@@ -55,10 +54,9 @@ function SiteHeaderWithSidebar({ user, role }: SiteHeaderVariantProps) {
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
         <SidebarTrigger className="-ml-1 min-h-11 min-w-11" />
         <AppBreadcrumbs pathname={pathname} />
-        {user !== null && role !== null && (
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <NotificationBell />
-            {showNavUser && <NavUserSlot user={user} role={role} compact />}
+        {showNavUser && (
+          <div className="ml-auto flex shrink-0 items-center">
+            <NavUserSlot user={user} role={role} compact />
           </div>
         )}
       </div>
@@ -84,8 +82,7 @@ function SiteHeaderStandalone({
           </span>
         </Link>
         {user !== null && role !== null && (
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <NotificationBell />
+          <div className="ml-auto flex shrink-0 items-center">
             <NavUserSlot user={user} role={role} compact />
           </div>
         )}

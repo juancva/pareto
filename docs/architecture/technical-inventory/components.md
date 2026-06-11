@@ -126,13 +126,6 @@ Reusable DataTable built on `@tanstack/react-table`. All features opt-in via pro
 | ChangePasswordDialog | `components/account/change-password-dialog.tsx` | Client | Password change modal (centered `Dialog`). Re-authenticates via `signInWithPassword` before `updateUser({ password })`; revokes other sessions on success (OWASP). Layout: currentPassword → `<Separator />` → grouped new + confirm (`form gap-6`, section `gap-4`). Logs `password_reauth_failed` / `password_changed`. Plain `Dialog` (not `ResponsiveDialog`) — account security on desktop-like surfaces. |
 | ChangeEmailDialog   | `components/account/change-email-dialog.tsx`   | Client | Email change modal (centered `Dialog`). Re-authenticates via `signInWithPassword` before `updateUser({ email })`; shows pending confirmation banner inside dialog on success. Layout: verify block (read-only current address + currentPassword, autoFocus) → `<Separator />` → new email group (`form gap-6`, section `gap-4`). Logs `email_reauth_failed` / `email_change_requested`. Plain `Dialog` (same reason as `ChangePasswordDialog`). |
 
-## Notification Components
-
-| Component        | File                                             | Type   | Description                                                                                                                                                                                       |
-| ---------------- | ------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| NotificationBell | `components/notifications/notification-bell.tsx` | Client | Bell icon button showing unread count badge; opens NotificationList in a dropdown Popover; calls `useUnreadCount()` and `useMarkAllRead()`; subscribes to Realtime via `useRealtimeNotifications` |
-| NotificationList | `components/notifications/notification-list.tsx` | Client | Scrollable list of notification items rendered inside NotificationBell dropdown; calls `useNotifications()` and `useMarkRead()`; shows skeleton while loading, empty state when no notifications  |
-
 ## Admin Avatar Components
 
 | Component | File | Type | Description |
@@ -239,7 +232,6 @@ React Native components used only in the mobile app. Platform: `[expo]`.
 
 | Component | File | Description |
 | --------- | ---- | ----------- |
-| `NotificationBell` | `apps/mobile/src/components/notification-bell.tsx` | Bell icon with unread badge in the tab header. Wired to `useUnreadCount()`. Tap navigates to `/(app)/notifications`. WCAG 2.5.8: 44dp touch target. |
 | `LegalHtmlRenderer` | `apps/mobile/src/components/legal-html-renderer.tsx` | Renders sanitized HTML content (terms/privacy) in a React Native WebView. Accepts an `html` string prop. Applies minimal inline CSS for legibility on small screens. Used by the LegalPages screen in the mobile auth flow. Mobile equivalent of web `HtmlRenderer`. |
 
 ## shadcnblocks Reference Blocks

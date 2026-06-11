@@ -14,7 +14,7 @@
  * Date.now), so vitest can import and exercise it under jsdom unchanged.
  *
  * The rate limiter is a security primitive consumed by /api/ai/chat (Node)
- * and supabase/functions/{send-email,send-push} (Deno). Regressions here are
+ * and supabase/functions/send-email (Deno). Regressions here are
  * silent and exploitable, so we test the contract on both adapters.
  */
 
