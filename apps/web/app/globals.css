@@ -107,6 +107,18 @@
   }
 
   /*
+   * Tailwind v4 preflight removed the v3 `button { cursor: pointer }`
+   * default, so shadcn <Button> (and every native <button>) shows the
+   * arrow cursor while <a> links keep the hand. Restore the v3 behavior
+   * globally; do NOT re-add cursor-pointer per component.
+   * Standard: `frontend/interactive-states` (Cursor affordance).
+   */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /*
    * Semantic HTML base styles (DS-01 / ST-07, standard
    * `frontend/semantic-html-base-styling`). Auto-style headings, naked
    * anchors, lists, blockquotes, and labels so content-heavy pages

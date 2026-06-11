@@ -64,7 +64,7 @@ frontend:
   graceful-degradation:
     description: "When something breaks, show something useful — fallbacks for every failure mode"
   interactive-states:
-    description: "Hover, focus, active, disabled states for all interactive elements"
+    description: "Hover, focus, active, disabled states for all interactive elements. Cursor affordance: Tailwind v4 dropped button cursor:pointer; restore via ONE globals.css base rule, never per-component"
   modal-sheet-drawer-patterns:
     description: "7-row overlay matrix (Dialog, AlertDialog, Sheet, Drawer, ResponsiveDialog). Multi-section form dialogs: Separator + form gap-6, section groups gap-4 (change-password-dialog). Backdrop, fade timing, optical center, internal spacing."
   navigation-patterns:

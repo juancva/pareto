@@ -11,6 +11,24 @@ For async data states (loading, error, empty, success), see `async-ui-states`.
 | Error | Red border/text + error message |
 | Mobile touch | **44px minimum** touch target |
 | Keyboard nav | `focus-visible` (not `focus`) for keyboard-only focus rings; tab order + Enter/Space activation |
+| Cursor affordance | Every clickable element shows `cursor: pointer` on hover. Comes from the global base layer (see below), NOT per-component classes |
+
+## Cursor Affordance (Tailwind v4 gotcha)
+
+Tailwind v4 preflight removed the v3 default `button { cursor: pointer }`, and shadcn/ui followed (its `Button` has no `cursor-pointer`). Links (`<a>`) keep the hand cursor from the browser; buttons silently lose it. The fix is ONE global rule in `globals.css` `@layer base`:
+
+```css
+button:not(:disabled),
+[role="button"]:not(:disabled) {
+  cursor: pointer;
+}
+```
+
+Rules:
+
+- NEVER add `cursor-pointer` per component to patch a missing hand cursor; if a clickable element shows the arrow, the real bug is its markup (a `<div onClick>` instead of `<button>`/`<a>`, see `accessibility-baseline`) or a missing base-layer rule in the fork.
+- Clickable non-button elements must be real `<button>`/`<a>` or carry `role="button"` (which the base rule also covers).
+- Disabled buttons are excluded on purpose: shadcn applies `pointer-events-none` via the `disabled:` variant, and the arrow cursor is the correct affordance there.
 
 ## Dialog Accessibility Rule
 
