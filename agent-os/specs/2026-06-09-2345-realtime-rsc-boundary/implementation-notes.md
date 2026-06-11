@@ -21,11 +21,11 @@ pages silently no-opd: the listener received the broadcast and ran the debounced
 probes + `serverHtml FRESH / dom STALE` differential. Fix: `updateTag(tag)` (hard expire,
 read-your-writes) in `upsert-legal-page.ts` AND `app-settings.ts` (same defect there, masked
 by the admin tab's own `router.refresh()` consuming the stale hit first). Codified in
-ADR-0131 + `supabase/realtime-by-default` §"RSC boundary".
+ADR-0132 + `supabase/realtime-by-default` §"RSC boundary".
 
 ## Deviations from plan
 
 - `(account)/layout.tsx` also seeded + dropped static props (plan only named the `(app)` layout; SiteHeader's interface change forced both call sites).
-- `/create-agentos-standard` and `/record-decision` skills are archived (ecosystem reset 2026-06-09): standard edit and ADR-0131 were authored manually following existing file conventions.
+- `/create-agentos-standard` and `/record-decision` skills are archived (ecosystem reset 2026-06-09): standard edit and ADR-0132 were authored manually following existing file conventions.
 - `sync-foundations-axis.sh` ran: 0 mirrors synced (all 14 skill dirs archived; no drift surface remains).
 - Test-data cleanup: profile name, app_name, and terms content all reverted (markers stripped via SQL after the e2e passes).

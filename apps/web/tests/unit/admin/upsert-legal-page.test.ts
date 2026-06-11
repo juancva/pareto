@@ -183,7 +183,7 @@ describe("upsertLegalPageAction — audit trail", () => {
       }),
     );
     // updateTag (hard expire), NOT revalidateTag (SWR serves stale to the
-    // listener's debounced refresh; ADR-0131).
+    // listener's debounced refresh; ADR-0132).
     expect(mockUpdateTag).toHaveBeenCalledWith("legal-pages");
   });
 

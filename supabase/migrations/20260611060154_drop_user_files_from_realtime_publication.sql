@@ -1,7 +1,7 @@
 -- Remove user_files from the supabase_realtime publication: no consumer exists
 -- (postgres_changes is only used by notifications; the file-management UI reads
 -- user_files via RPCs with no live subscription). Dead config reads as "a live
--- files feature exists" when it does not (realtime-rsc-boundary census, ADR-0131,
+-- files feature exists" when it does not (realtime-rsc-boundary census, ADR-0132,
 -- decided with the user 2026-06-11). Re-adding when a real consumer lands is one
 -- line: ALTER PUBLICATION supabase_realtime ADD TABLE ONLY public.user_files;
 --

@@ -172,7 +172,7 @@ describe("upsertAppSettingAction — auth_magic_link_enabled variant", () => {
       key: "auth_magic_link_enabled",
       value: false,
     });
-    // updateTag (hard expire, read-your-writes), not SWR revalidateTag (ADR-0131).
+    // updateTag (hard expire, read-your-writes), not SWR revalidateTag (ADR-0132).
     expect(mockUpdateTag).toHaveBeenCalledWith("public-app-settings");
   });
 });

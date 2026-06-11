@@ -1,4 +1,4 @@
-# ADR-0131: Realtime RSC boundary: two-primitive system (Live Query / Live Refresh)
+# ADR-0132: Realtime RSC boundary: two-primitive system (Live Query / Live Refresh)
 
 **Status:** Accepted
 **Date:** 2026-06-10
