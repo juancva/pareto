@@ -597,6 +597,26 @@ files:
     priority: medium
     status: active
     tech: [supabase, nextjs, expo]
+  - path: decisions/0132-standards-skill-system.md
+    context: "Load when working on the agent-os to skills migration (standards/project-standards skills), deciding the fate of .claude/rules, or launching Phase A/B of the steering migration. ADR-0132: self-contained plan + executed cold audit + BINDING decision log D1-D18 (16 edit-time guard rules survive as paths: rules; 1-line policy anchors stay in CLAUDE.md while HOW migrates; runbooks route to docs/operations-sop/; only LIVE agent-os cross-refs get rewritten; PK = id uuid + optional prefixed public_id; AI = Vercel AI SDK + OpenRouter + latest Claude)."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0134-load-my-profile-core-defer-check-access.md
+    context: "Load when editing lib/auth/guards.ts, action-guards.ts, redirect-by-role.ts, or proposing to unify auth guard ladders. ADR-0134: a client-safe loadMyProfile() core (discriminated ok/rpc_failed/no_profile result, no logging inside, timeout and is_active policy stay in adapters) is the single get_my_profile loader; a checkAccess() ladder unification was DEFERRED until real policy drift between guards.ts and action-guards.ts is demonstrated. Do not re-suggest it without that signal."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
+  - path: decisions/0135-telemetry-dual-api-alert-escalation.md
+    context: "Load when editing lib/logging, lib/observability, lib/sanitization, or proposing a unified telemetry module. ADR-0135: logError/reportError stay the canonical dual API; alertable server errors declare logError(..., { alert: true }) (never manual logError+reportError double calls); the two scrub walkers merge into one scrub(value, policy) core with DB_POLICY (keeps UUIDs) vs POSTHOG_POLICY (redacts them) and a cross-sink parity test. A new telemetry module with sinks was REJECTED: a universal interface hides the physics that client errors never reach system_logs."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
+  - path: decisions/0136-single-runtime-email-dispatch.md
+    context: "Load when editing send-email-hook, send-email EF, post-signup-email route, lib/email, getBrand, or proposing email refactors. ADR-0136: ONE email dispatch core in Deno _shared (idempotency backed by email_logs, gate as declared policy per email class, email_logs ALWAYS including auth emails); the three send doors become adapters; the welcome flow re-platforms to the EF layer; NO cross-runtime mirroring or shared-package machinery (the Node getBrand copy dissolves); getBrand never throws (fallback + alertable error). Mirrored dispatch pairs were REJECTED as two coordinated shallow modules."
+    priority: medium
+    status: active
+    tech: [supabase, nextjs]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium

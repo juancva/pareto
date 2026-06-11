@@ -21,6 +21,9 @@ Dominio: configuracion de plataforma y gestion de usuarios, NO un dominio de neg
 | **App Settings** | Configuracion global de la plataforma (`app_settings` tabla). Solo Admin puede escribir. | docs/context/data-dictionary/core-tables/app-settings.md |
 | **Legal Page** | Pagina de contenido legal (TOS, Privacy) gestionada por Admin (`legal_pages` tabla). | - |
 | **User Consent** | Registro de aceptacion de terminos legales por un User (`user_consents` tabla). | - |
+| **Re-login candidate** | Auth route que vuelve a pedir credenciales (`/login`, `/sign-up`...). Prohibida como return-url: produciria un redirect loop. Opuesto: **Terminal auth route** (`/error`, `/sign-up-success`...), pagina final inofensiva, segura como return-url. Clasificacion en `apps/web/lib/auth/routes.ts`. | - |
+| **Alertable error** | Error de servidor que ademas de escribirse en System Log debe pagear observability (PostHog) para ser alertable por un humano (ej. fallo de GDPR consent). Se declara con `logError(..., { alert: true })`; nunca con doble llamada manual logError+reportError. | - |
+| **Email dispatch core** | Unica puerta de salida de email de la plataforma (Deno, `supabase/functions/_shared/`). Aplica la politica uniforme: idempotencia respaldada en `email_logs`, gate por clase de email (security = always_send), registro en `email_logs` SIEMPRE (auth incluido). Toda puerta nueva de envio es un adapter de este core; nunca un sender paralelo. | - |
 
 _Avoid_: "member" para referirse a Profile en general (usar "Profile" o "User"); "member" es
 un Org Role especifico. "client" o "customer" son terminos de negocio, no de esta plantilla.
