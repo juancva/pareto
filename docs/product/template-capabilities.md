@@ -422,6 +422,7 @@ Established patterns used across the template.
 - **4 query key factories** (`packages/hooks/src/query-keys/`): `profileKeys`, `appSettingsKeys`, `adminKeys`, `legalKeys`. No raw string keys anywhere in `useQuery` calls. Verify: `packages/hooks/src/query-keys/*.ts`
 - **Path aliases:** always `@/` (never relative `../`)
 - **Named exports:** all components use named exports (no `export default`)
+- **Public ID pattern `[Roadmap]`:** dual-identifier convention (ADR-0132 D18): internal PK stays `id uuid` (FKs, joins, RLS); client-facing entities add a Stripe-style prefixed `public_id` (`user_8f3k2j`, UNIQUE indexed) used in URLs, DTOs, and API payloads (non-enumerable, human-readable type in logs/support). RPCs accept `public_id` at the boundary and resolve to `id` once. Implementation plan: `roadmap-ideas.md` Infrastructure row "Public ID pattern".
 - Files: `apps/web/lib/hooks/`, `apps/web/lib/auth/`, `packages/hooks/`
 
 ## 18. Configuration & Infrastructure `[Shipped]`
