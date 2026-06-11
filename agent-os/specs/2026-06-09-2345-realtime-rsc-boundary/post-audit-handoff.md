@@ -14,8 +14,8 @@
 
 ## Pendientes inmediatos
 
-1. **Decisión del usuario (1 bullet):** añadir a `.claude/rules/entity-hook-ssot.md` §"Do NOT flag" la exención de seeding Live Query (`setQueryData`/`prefetchQuery` + `dehydrate` en layouts/`lib/auth/profile-cache.ts`, cross-ref `realtime-rsc-boundary.md` ADR-0132). La edición fue bloqueada por permisos (modificar `.claude/` requiere aprobación). Es cross-ref de claridad, NO bug: el trigger del rule no dispara sobre seeds hoy.
-2. **Merge `feat/realtime-rsc-boundary` -> `dev` sigue PENDIENTE:** `dev` está checked out en el checkout principal (`~/code/pareto`, posible sesión paralela). No tocar ese working tree; `git push` requiere autorización explícita.
+1. ~~Bullet entity-hook-ssot~~ HECHO: aplicado y commiteado (`874b3558` + mirror Cursor `96d80e80`) tras aprobación explícita del usuario (2026-06-11).
+2. **Merge `feat/realtime-rsc-boundary` -> `dev` (30 commits) + PUSH: AUTORIZADOS por el usuario (2026-06-11), pendientes SOLO de que se libere el checkout principal** (`~/code/pareto`; estado de sesión paralela incierto al cierre de este thread). Secuencia para la próxima sesión, desde el checkout principal ya libre: (a) renumerar el draft untracked `docs/decisions/0132-standards-skill-system.md` a `0133-*` (colisiona con el 0132 commiteado de esta branch, cross-referenciado en standards/rules/CONTEXT.md: el draft es el barato de mover), (b) `git merge feat/realtime-rsc-boundary` en `dev`, (c) `git push` (autorización ya otorgada, no re-preguntar), (d) borrar el worktree `trees/realtime-rsc-boundary`.
 3. CI radar pre-existente (ajeno a la branch): e2e `/admin redirect` rojo en `dev`.
 
 ## ROADMAP (pedido por el usuario 2026-06-11, INICIO del próximo plan de ecosistema)
