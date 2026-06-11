@@ -8,10 +8,11 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRequireAdmin, mockRpc, mockLogAudit } = vi.hoisted(() => ({
+const { mockRequireAdmin, mockRpc, mockLogAudit, mockUpdateTag } = vi.hoisted(() => ({
   mockRequireAdmin: vi.fn(),
   mockRpc: vi.fn(),
   mockLogAudit: vi.fn(),
+  mockUpdateTag: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/action-guards", () => ({
@@ -38,6 +39,13 @@ vi.mock("@/lib/logging", () => ({
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
+  updateTag: mockUpdateTag,
+}));
+
+// Avoid loading lib/legal/get-legal-page -> lib/supabase/anon -> lib/env,
+// which fails without env vars in tests. Only the tag constant is needed.
+vi.mock("@/lib/legal/get-legal-page", () => ({
+  LEGAL_PAGES_TAG: "legal-pages",
 }));
 
 const FAKE_CTX = {
@@ -174,6 +182,9 @@ describe("upsertLegalPageAction — audit trail", () => {
         }),
       }),
     );
+    // updateTag (hard expire), NOT revalidateTag (SWR serves stale to the
+    // listener's debounced refresh; ADR-0131).
+    expect(mockUpdateTag).toHaveBeenCalledWith("legal-pages");
   });
 
   it("does not write an audit entry when the RPC fails", async () => {

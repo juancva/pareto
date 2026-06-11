@@ -8,15 +8,13 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRequireAdmin, mockLogError, mockLogAudit, mockRpc, mockRevalidateTag } = vi.hoisted(
-  () => ({
-    mockRequireAdmin: vi.fn(),
-    mockLogError: vi.fn(),
-    mockLogAudit: vi.fn(),
-    mockRpc: vi.fn(),
-    mockRevalidateTag: vi.fn(),
-  }),
-);
+const { mockRequireAdmin, mockLogError, mockLogAudit, mockRpc, mockUpdateTag } = vi.hoisted(() => ({
+  mockRequireAdmin: vi.fn(),
+  mockLogError: vi.fn(),
+  mockLogAudit: vi.fn(),
+  mockRpc: vi.fn(),
+  mockUpdateTag: vi.fn(),
+}));
 
 vi.mock("@/lib/auth/action-guards", () => ({
   requireAuthAction: vi.fn(),
@@ -31,7 +29,8 @@ vi.mock("@/lib/logging", () => ({
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
-  revalidateTag: mockRevalidateTag,
+  revalidateTag: vi.fn(),
+  updateTag: mockUpdateTag,
 }));
 
 // Avoid loading lib/supabase/anon -> lib/env which fails without env vars in tests.
@@ -173,7 +172,8 @@ describe("upsertAppSettingAction — auth_magic_link_enabled variant", () => {
       key: "auth_magic_link_enabled",
       value: false,
     });
-    expect(mockRevalidateTag).toHaveBeenCalledWith("public-app-settings", "default");
+    // updateTag (hard expire, read-your-writes), not SWR revalidateTag (ADR-0131).
+    expect(mockUpdateTag).toHaveBeenCalledWith("public-app-settings");
   });
 });
 
