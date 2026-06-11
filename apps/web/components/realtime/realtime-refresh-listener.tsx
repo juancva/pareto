@@ -5,20 +5,38 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@repo/db";
 import type { AuthChangeEvent } from "@supabase/supabase-js";
 
+interface RealtimeRefreshListenerProps {
+  /** Realtime topic to join, e.g. "app-settings-updates". */
+  channel: string;
+  /** Broadcast event name to listen for, e.g. "settings_changed". */
+  event: string;
+  /** Deferred-refresh window; see the race comment below before lowering it. */
+  debounceMs?: number;
+}
+
 /**
- * Subscribes once (per browser tab) to the `app-settings-updates` Realtime
- * channel and calls `router.refresh()` whenever the broadcast event fires.
+ * Live Refresh primitive (Mechanism B): subscribes once (per browser tab) to a
+ * Realtime broadcast channel and calls `router.refresh()` (debounced) whenever
+ * the event fires.
  *
- * Why: `getPublicAppSettings()` is a server fetch wrapped in `unstable_cache`
- * with `revalidateTag`. The mutation invalidates the tag, but already-rendered
- * server layouts (sidebar, marketing navbar/footer, legal navbar/footer, root
- * <title>) will only re-execute on full navigation. Other tabs would never
- * see the change without a hard reload. This listener triggers a server
- * refresh so every server-rendered consumer picks up the new value live.
+ * Why: RSC-pure surfaces (server fetches wrapped in `unstable_cache` +
+ * `revalidateTag`: app settings in sidebar/navbar/footer/<title>, legal pages)
+ * only re-execute on full navigation. Other tabs would never see a change
+ * without a hard reload. This listener triggers a server refresh so every
+ * server-rendered consumer of the channel's entity picks up the new value live.
  *
- * Mounted once in the root layout. Renders nothing.
+ * Use ONLY for RSC-pure/anon surfaces. Client components reading mutable data
+ * use the canonical entity hook instead (Live Query, Mechanism A); never both
+ * mechanisms for the same UI. Standard: `supabase/realtime-by-default`.
+ *
+ * Mount once per channel in the closest layout that covers the consumers
+ * (root layout for app-settings, legal layout for legal pages). Renders nothing.
  */
-export function AppSettingsRealtimeListener() {
+export function RealtimeRefreshListener({
+  channel,
+  event,
+  debounceMs = 1000,
+}: RealtimeRefreshListenerProps) {
   const router = useRouter();
   // Keep router in a ref so the subscribe effect can run exactly once for the
   // lifetime of the tab. `useRouter()` returns a stable identity in App Router
@@ -45,13 +63,13 @@ export function AppSettingsRealtimeListener() {
       refreshTimer = setTimeout(() => {
         refreshTimer = null;
         routerRef.current.refresh();
-      }, 1000);
+      }, debounceMs);
     };
 
     const subscribe = () =>
       supabase
-        .channel("app-settings-updates", { config: { private: true } })
-        .on("broadcast", { event: "settings_changed" }, scheduleRefresh)
+        .channel(channel, { config: { private: true } })
+        .on("broadcast", { event }, scheduleRefresh)
         .subscribe();
 
     let activeChannel: ReturnType<typeof supabase.channel> | null = subscribe();
@@ -61,8 +79,8 @@ export function AppSettingsRealtimeListener() {
     } = supabase.auth.onAuthStateChange((authEvent: AuthChangeEvent) => {
       if (authEvent === "TOKEN_REFRESHED" || authEvent === "SIGNED_IN") {
         // Rebuild on token refresh AND on initial session restore so that
-        // private=true broadcasts (when a fork enables them) inherit the
-        // freshly-restored JWT instead of an anonymous one captured at mount.
+        // private=true broadcasts inherit the freshly-restored JWT instead of
+        // an anonymous one captured at mount.
         if (activeChannel) supabase.removeChannel(activeChannel);
         activeChannel = subscribe();
       } else if (authEvent === "SIGNED_OUT") {
@@ -76,7 +94,7 @@ export function AppSettingsRealtimeListener() {
       authSubscription.unsubscribe();
       if (activeChannel) supabase.removeChannel(activeChannel);
     };
-  }, []);
+  }, [channel, event, debounceMs]);
 
   return null;
 }

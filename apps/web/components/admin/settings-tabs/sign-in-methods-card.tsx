@@ -30,7 +30,7 @@ import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
  * Disabling is confirmed via AlertDialog because it changes what every
  * visitor sees on /login. Propagation is live: the app_settings UPDATE
  * broadcasts settings_changed; the login page (anon) re-renders via
- * AppSettingsRealtimeListener, other admin sessions via useAppSettings.
+ * RealtimeRefreshListener, other admin sessions via useAppSettings.
  *
  * UI-availability only: GoTrue's OTP endpoint stays enabled, so links
  * already sent keep working.

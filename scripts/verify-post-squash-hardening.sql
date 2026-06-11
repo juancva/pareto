@@ -28,9 +28,6 @@ DECLARE
     'public.log_event(text, text, text, jsonb)',
     'public.log_integration_event(text, text, integer, text, text, integer)',
     'public.log_analytics_event(uuid, text, jsonb, text)',
-    'public.bulk_insert_notifications(jsonb)',
-    'public.create_notification(uuid, text, text, text, jsonb, uuid)',
-    'public.get_push_tokens_for_users(uuid[])',
     'public.upsert_legal_page(text, text, text, boolean, timestamp with time zone, uuid)'
   ];
   -- Class D1: anon-grant least privilege -- functions that must NOT be EXECUTE-able
@@ -55,7 +52,6 @@ DECLARE
     'public.is_valid_entity_type(text)',
     'public.has_welcome_email(uuid)',
     'public.get_security_definer_grants()',
-    'public.delete_stale_push_tokens(jsonb)',
     'public.record_email_event(text, text, text, timestamp with time zone, jsonb)',
     'public.cleanup_orphan_user_files()',
     'public.get_alert_email()',
@@ -92,12 +88,7 @@ DECLARE
     'public.touch_user_activity()',
     'public.record_consent(text, text, inet, text)',
     'public.check_user_consent(text, text)',
-    'public.register_push_token(text, text, text)',
-    'public.get_my_notifications(integer, integer)',
     'public.get_notification_flags()',
-    'public.get_unread_notification_count()',
-    'public.mark_notification_read(bigint)',
-    'public.mark_all_notifications_read()',
     'public.create_user_file(text, text, text, bigint, text, text)',
     'public.confirm_user_file(uuid, text, uuid)',
     'public.soft_delete_user_file(uuid)'
@@ -144,12 +135,13 @@ BEGIN
   END LOOP;
 
   -- ----- Class B: realtime.messages topic ACL policies -----
-  -- Assert the four NAMED policies exist (not just a count >= 4): a future
-  -- squash could drop "Admin realtime topics" yet leave four unrelated policies
+  -- Assert the five NAMED policies exist (not just a count >= 5): a future
+  -- squash could drop "Admin realtime topics" yet leave five unrelated policies
   -- and pass a bare count. Mirrors the by-name check used for Class C.
   -- "App settings topic anon" comes from 20260609120000_magic_link_login_toggle
-  -- (login page subscribes as anon); the other three from the post-squash
-  -- hardening migration. All four must survive a squash.
+  -- (login page subscribes as anon); "Legal pages topic public" from
+  -- 20260610045429_legal_pages_realtime_anon (/legal/* Live Refresh); the other
+  -- three from the post-squash hardening migration. All five must survive a squash.
   SELECT count(*) INTO realtime_policy_count
   FROM pg_policies
   WHERE schemaname = 'realtime' AND tablename = 'messages'
@@ -157,11 +149,12 @@ BEGIN
       'Admin realtime topics',
       'App settings topic all authenticated',
       'App settings topic anon',
+      'Legal pages topic public',
       'Profile topic owner only'
     );
-  IF realtime_policy_count < 4 THEN
+  IF realtime_policy_count < 5 THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class B): realtime.messages is missing one of the 4 named topic policies (Admin realtime topics, App settings topic all authenticated, App settings topic anon, Profile topic owner only); found % of 4. Private broadcasts are silently dropped.', realtime_policy_count;
+      'POST-SQUASH HARDENING REGRESSED (Class B): realtime.messages is missing one of the 5 named topic policies (Admin realtime topics, App settings topic all authenticated, App settings topic anon, Legal pages topic public, Profile topic owner only); found % of 5. Private broadcasts are silently dropped.', realtime_policy_count;
   END IF;
 
   -- ----- Class C: avatar storage policies must be role-scoped, not {public} -----

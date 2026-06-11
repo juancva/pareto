@@ -1,11 +1,23 @@
 import { UserAvatar } from "@/components/user-avatar";
 import { cn } from "@repo/utils";
+import type { Profile } from "@repo/hooks";
 
 export interface NavUserBase {
   firstName: string | null;
   lastName: string | null;
   email: string;
   avatarUrl: string | null;
+}
+
+/** Single projection from the Profile DTO to the nav surfaces' base shape
+ *  (NavUser, SiteHeader). Keeps the field mapping in one place. */
+export function profileToNavUserBase(profile: Profile): NavUserBase {
+  return {
+    firstName: profile.firstName,
+    lastName: profile.lastName,
+    email: profile.email,
+    avatarUrl: profile.avatarUrl,
+  };
 }
 
 export function getDisplayName(user: NavUserBase) {

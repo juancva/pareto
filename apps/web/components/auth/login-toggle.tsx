@@ -14,7 +14,7 @@ interface LoginToggleProps {
   /**
    * Admin flag (app_settings.auth_magic_link_enabled). When false, the
    * passwordless option is hidden. Live: an admin flip broadcasts
-   * settings_changed -> AppSettingsRealtimeListener (root layout) calls
+   * settings_changed -> RealtimeRefreshListener (root layout) calls
    * router.refresh() -> this prop re-renders with the new value, bouncing
    * a user mid-magic-link-form back to the password form.
    */

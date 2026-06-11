@@ -597,6 +597,11 @@ files:
     priority: medium
     status: active
     tech: [supabase, nextjs, expo]
+  - path: decisions/0132-realtime-rsc-boundary-two-primitives.md
+    context: "Load when a server component fetches a mutable entity, when wiring realtime past the hook layer, or when choosing between hook consumption and router.refresh. ADR-0132: two named primitives -- Live Query (default: client component reads the canonical hook, RSC seeds via queryOptions factory + HydrationBoundary; mutable data NEVER travels as a static RSC prop) and Live Refresh (RSC-pure/anon surfaces: generic RealtimeRefreshListener + debounced router.refresh + tag-cached fetch + updateTag in the action; Next 16 revalidateTag is SWR and silently serves stale to the first refresh). Never both on the same UI. Exemplars: NavUser (A), legal pages (B)."
+    tech: [supabase, nextjs]
+    priority: high
+    status: active
   - path: decisions/0133-standards-skill-system.md
     context: "Load when working on the agent-os to skills migration (standards/project-standards skills), deciding the fate of .claude/rules, or launching Phase A/B of the steering migration. ADR-0133: self-contained plan + executed cold audit + BINDING decision log D1-D18 (16 edit-time guard rules survive as paths: rules; 1-line policy anchors stay in CLAUDE.md while HOW migrates; runbooks route to docs/operations-sop/; only LIVE agent-os cross-refs get rewritten; PK = id uuid + optional prefixed public_id; AI = Vercel AI SDK + OpenRouter + latest Claude)."
     priority: medium

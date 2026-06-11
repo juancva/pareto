@@ -125,15 +125,68 @@ For user-scoped data, use `private: true` on the broadcast trigger (requires JWT
 
 Channel authorization uses Supabase RLS on the `realtime` schema. No additional config needed when `postgres_changes` is used (RLS on the source table is the auth layer).
 
-### Server-rendered consumers (Next.js App Router)
+### RSC boundary: the two-primitive system (Next.js App Router)
 
-When the consumer is a server component reading data via `unstable_cache`/`'use cache'` (typical for SEO-critical layouts: sidebar, navbar, footer, root `<title>`), do NOT convert each consumer to a client component with `usePublicAppSettings`. That breaks SSR, multiplies subscriptions, and adds hydration flicker.
+Realtime coverage MUST NOT stop at the React Query hook layer. When a server
+component fetches a mutable entity, pick ONE of two named mechanisms
+(ubiquitous language, defined in root `CONTEXT.md`):
 
-Canonical pattern: mount ONE small client `<{Entity}RealtimeListener />` in the root layout. The listener subscribes to the broadcast channel and calls `router.refresh()` on event. Server fetches re-execute, every server-rendered consumer (current and future) picks up the new value live, no per-consumer wiring.
+**Golden rule: mutable data NEVER travels as a static RSC prop into a client
+component.** A static prop freezes the value at request time; the entity's
+realtime subscription keeps updating the hook cache while the prop silently
+rots. Either the client component reads the canonical hook (Mechanism A) or
+the surface is RSC-pure and a listener refreshes it (Mechanism B).
 
-Reference implementation: `apps/web/components/realtime/app-settings-listener.tsx` (covers `app_settings` for sidebar, marketing/legal navbar+footer, root title, and any future server consumer).
+Decision tree:
 
-Pair with `router.refresh()` inside the mutation success handler so the user who triggered the change sees their own update instantly, without waiting for the broadcast roundtrip.
+```
+Server component fetches a mutable entity. Who renders it?
+├── A client component renders it (sidebar user, header avatar, any
+│   interactive surface)
+│   └── Mechanism A "Live Query" (universal DEFAULT)
+│       Client component consumes the canonical entity hook (realtime
+│       included). The RSC seeds the cache: prefetchQuery / setQueryData
+│       with the SAME queryOptions factory + HydrationBoundary (ADR-0113).
+│       If the RSC already fetched the row (auth guard), seed with
+│       setQueryData(keys, mapper(raw, client)) -- zero extra fetch.
+│       Exemplar: NavUser (apps/web/app/(app)/layout.tsx +
+│       apps/web/components/nav-user.tsx).
+├── Only server components render it (RSC-pure, often anon: legal pages,
+│   marketing navbar/footer, root <title>)
+│   └── Mechanism B "Live Refresh"
+│       Mount ONE <RealtimeRefreshListener channel event /> in the CLOSEST
+│       layout covering the consumers. Broadcast ping -> debounced (1s)
+│       router.refresh() -> server fetches re-execute. Pair with a
+│       tag-cached fetch helper (React.cache + unstable_cache + tag) and
+│       updateTag() in the mutating server action.
+│       Exemplars: app-settings (root layout) and legal pages
+│       (apps/web/app/legal/layout.tsx + lib/legal/get-legal-page.ts).
+└── NEVER both mechanisms for the same UI (redundant, double cost).
+```
+
+Mechanism B hard-won details (all verified live, do not relax):
+
+- **`updateTag()`, not `revalidateTag()`, in the mutating server action.**
+  Next 16 `revalidateTag(tag, profile)` is stale-while-revalidate: the FIRST
+  request after invalidation (the listener's debounced refresh) is served the
+  OLD entry and no later refresh follows -- the live push silently no-ops.
+  `updateTag` hard-expires the tag (read-your-writes).
+- **Keep the 1s deferred/debounced refresh.** The DB trigger broadcasts at
+  UPDATE commit, BEFORE the server action reaches its cache invalidation; an
+  immediate refresh wins that race and re-serves the stale entry.
+- **Anon surfaces need a `realtime.messages` SELECT policy** for the topic
+  (`FOR SELECT TO anon, authenticated USING (realtime.topic() = '...')`),
+  plus the SQUASH NOTE convention (pg_dump drops realtime policies).
+- Generic listener: `apps/web/components/realtime/realtime-refresh-listener.tsx`
+  (inherits the 4-event auth lifecycle, `supabase/realtime-auth-event-lifecycle`).
+
+Pair Mechanism B with `router.refresh()` inside the mutation success handler so
+the user who triggered the change sees their own update instantly, without
+waiting for the broadcast roundtrip.
+
+Do NOT convert each server consumer to a client component with a hook just to
+get realtime: that breaks SSR, multiplies subscriptions, and adds hydration
+flicker. That is what Mechanism B exists for.
 
 ### Cleanup (MANDATORY)
 
@@ -164,6 +217,9 @@ Every `supabase.channel()` call MUST have a corresponding `supabase.removeChanne
 ## Related
 
 - `supabase/realtime-cleanup.md`: channel naming, cleanup patterns, broadcast triggers, hydration
+- `global/data-fetching-strategy.md`: queryOptions factory + HydrationBoundary (Mechanism A seeding)
 - `/supabase-realtime` skill: implementation walkthrough
 - `~/.claude/rules/realtime-by-default.md`: edit-time enforcement rule (flags missing subscriptions)
+- `.claude/rules/realtime-rsc-boundary.md`: edit-time enforcement of the RSC boundary (project)
 - CLAUDE.md "Realtime by default" section: project-level policy declaration
+- ADR "Realtime RSC boundary: two-primitive system (Live Query / Live Refresh)"
