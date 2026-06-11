@@ -28,9 +28,6 @@ DECLARE
     'public.log_event(text, text, text, jsonb)',
     'public.log_integration_event(text, text, integer, text, text, integer)',
     'public.log_analytics_event(uuid, text, jsonb, text)',
-    'public.bulk_insert_notifications(jsonb)',
-    'public.create_notification(uuid, text, text, text, jsonb, uuid)',
-    'public.get_push_tokens_for_users(uuid[])',
     'public.upsert_legal_page(text, text, text, boolean, timestamp with time zone, uuid)'
   ];
   -- Class D1: anon-grant least privilege -- functions that must NOT be EXECUTE-able
@@ -55,7 +52,6 @@ DECLARE
     'public.is_valid_entity_type(text)',
     'public.has_welcome_email(uuid)',
     'public.get_security_definer_grants()',
-    'public.delete_stale_push_tokens(jsonb)',
     'public.record_email_event(text, text, text, timestamp with time zone, jsonb)',
     'public.cleanup_orphan_user_files()',
     'public.get_alert_email()',
@@ -92,12 +88,7 @@ DECLARE
     'public.touch_user_activity()',
     'public.record_consent(text, text, inet, text)',
     'public.check_user_consent(text, text)',
-    'public.register_push_token(text, text, text)',
-    'public.get_my_notifications(integer, integer)',
     'public.get_notification_flags()',
-    'public.get_unread_notification_count()',
-    'public.mark_notification_read(bigint)',
-    'public.mark_all_notifications_read()',
     'public.create_user_file(text, text, text, bigint, text, text)',
     'public.confirm_user_file(uuid, text, uuid)',
     'public.soft_delete_user_file(uuid)'
