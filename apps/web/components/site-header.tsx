@@ -8,7 +8,7 @@ import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
 import { NavUserMobile } from "@/components/auth/nav-user-mobile";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
-import type { NavUserBase } from "@/components/auth/nav-user-profile";
+import { profileToNavUserBase, type NavUserBase } from "@/components/auth/nav-user-profile";
 import { useProfile } from "@repo/hooks";
 import type { AppRole } from "@repo/types";
 
@@ -101,14 +101,7 @@ function SiteHeaderStandalone({
 export function SiteHeader({ hasSidebar, appName }: SiteHeaderProps) {
   const { data: profile } = useProfile();
 
-  const user: NavUserBase | null = profile
-    ? {
-        firstName: profile.firstName,
-        lastName: profile.lastName,
-        email: profile.email,
-        avatarUrl: profile.avatarUrl,
-      }
-    : null;
+  const user: NavUserBase | null = profile ? profileToNavUserBase(profile) : null;
   const role: AppRole | null = profile?.appRole ?? null;
 
   if (hasSidebar) {

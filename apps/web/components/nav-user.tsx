@@ -17,7 +17,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { NavUserProfile } from "@/components/auth/nav-user-profile";
+import { NavUserProfile, profileToNavUserBase } from "@/components/auth/nav-user-profile";
 import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
 import { NavUserDropdownItems } from "@/components/auth/nav-user-dropdown-items";
 
@@ -50,12 +50,7 @@ export function NavUser() {
     );
   }
 
-  const user = {
-    firstName: profile.firstName,
-    lastName: profile.lastName,
-    email: profile.email,
-    avatarUrl: profile.avatarUrl,
-  };
+  const user = profileToNavUserBase(profile);
 
   return (
     <SidebarMenu>

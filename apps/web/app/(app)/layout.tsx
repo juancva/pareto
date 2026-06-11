@@ -1,5 +1,4 @@
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { profileKeys, toProfile } from "@repo/hooks";
+import { HydrationBoundary } from "@tanstack/react-query";
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -10,8 +9,7 @@ import { ActivityHeartbeat } from "@/components/activity-heartbeat";
 import { DeactivationGuard } from "@/components/deactivation-guard";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
-import { createClient } from "@/lib/supabase/server";
-import { getQueryClient } from "@/lib/get-query-client";
+import { dehydratedProfileState } from "@/lib/auth/profile-cache";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [{ profile }, { appName }] = await Promise.all([
@@ -19,15 +17,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getPublicAppSettings(),
   ]);
 
-  // Live Query seed (Mechanism A): reuse the row requireActiveUser already fetched
-  // to populate the cache slot useProfile() reads — zero extra fetch. The client is
-  // only needed by toProfile to derive the public avatar URL.
-  const supabase = await createClient();
-  const queryClient = getQueryClient();
-  queryClient.setQueryData(profileKeys.mine(), toProfile(profile, supabase));
-
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
+    <HydrationBoundary state={await dehydratedProfileState(profile)}>
       <TooltipProvider>
         <ThemeSync />
         <ActivityHeartbeat />

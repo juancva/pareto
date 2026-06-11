@@ -33,9 +33,10 @@ const fetchLegalPage = unstable_cache(
 
 /**
  * Returns a published legal page (anon-safe), cached server-side.
- * Cache invalidates via `revalidateTag(LEGAL_PAGES_TAG)` after admin upserts,
- * and the legal layout's RealtimeRefreshListener pushes the change live to
- * already-open tabs (Mechanism B "Live Refresh").
+ * Cache invalidates via `updateTag(LEGAL_PAGES_TAG)` after admin upserts
+ * (hard expire; NOT SWR `revalidateTag`, see ADR-0132), and the legal layout's
+ * RealtimeRefreshListener pushes the change live to already-open tabs
+ * (Mechanism B "Live Refresh").
  *
  * React.cache() deduplicates calls within the same RSC request;
  * unstable_cache() handles cross-request caching (5-minute TTL).
