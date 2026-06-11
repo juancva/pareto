@@ -26,8 +26,10 @@ button:not(:disabled),
 
 Rules:
 
-- NEVER add `cursor-pointer` per component to patch a missing hand cursor; if a clickable element shows the arrow, the real bug is its markup (a `<div onClick>` instead of `<button>`/`<a>`, see `accessibility-baseline`) or a missing base-layer rule in the fork.
+- NEVER add `cursor-pointer` per component to patch a missing hand cursor on a `<button>`/`<a>`; if one shows the arrow, the real bug is a missing base-layer rule in the fork, or the markup is a `<div onClick>` (see `accessibility-baseline`).
 - Clickable non-button elements must be real `<button>`/`<a>` or carry `role="button"` (which the base rule also covers).
+- ALLOWED exception: explicit `cursor-pointer` on interactive elements that semantically CANNOT be a button: a clickable `<TableRow>` (keeps table semantics; pair with `tabIndex={0}` + `onKeyDown`, exemplar `admin-audit-log-table.tsx`) and a `<Label>` wrapping a hidden radio/checkbox (exemplar `appearance-settings.tsx` theme cards).
+- Explicit `cursor-default` is for one case: suppressing the text I-beam on non-selectable metadata (e.g., a `TooltipTrigger` span). NEVER pair it with `pointer-events-none`: an unhoverable element never renders its own cursor, so the class is dead code.
 - Disabled buttons are excluded on purpose: shadcn applies `pointer-events-none` via the `disabled:` variant, and the arrow cursor is the correct affordance there.
 
 ## Dialog Accessibility Rule

@@ -86,7 +86,7 @@ export const columns: ColumnDef<AdminUser>[] = [
       return (
         <Badge
           variant={getRoleBadgeVariant(role)}
-          className="pointer-events-none max-w-full cursor-default truncate capitalize"
+          className="pointer-events-none max-w-full truncate capitalize"
         >
           {role}
         </Badge>
@@ -101,10 +101,7 @@ export const columns: ColumnDef<AdminUser>[] = [
     cell: ({ row }) => {
       const active = row.original.isActive;
       return (
-        <Badge
-          variant={getStatusBadgeVariant(active)}
-          className="pointer-events-none cursor-default"
-        >
+        <Badge variant={getStatusBadgeVariant(active)} className="pointer-events-none">
           {active ? "Active" : "Deactivated"}
         </Badge>
       );
