@@ -29,3 +29,39 @@ ADR-0132 + `supabase/realtime-by-default` §"RSC boundary".
 - `/create-agentos-standard` and `/record-decision` skills are archived (ecosystem reset 2026-06-09): standard edit and ADR-0132 were authored manually following existing file conventions.
 - `sync-foundations-axis.sh` ran: 0 mirrors synced (all 14 skill dirs archived; no drift surface remains).
 - Test-data cleanup: profile name, app_name, and terms content all reverted (markers stripped via SQL after the e2e passes).
+
+## Post-implementation architecture audit (2026-06-11, /improve-codebase-architecture)
+
+Scope: deepening + DRY + pattern consistency over the 23-commit surface. Full report:
+`/tmp/architecture-review-20260611-090246.html` (ephemeral).
+
+**Deepening candidates evaluated and REJECTED (do not re-propose without the reopen condition):**
+
+1. **Generic refcount in `useRealtimeChannel`.** One real adapter only (profile channel:
+   user-scoped, 4 simultaneous consumers, costly `syncRoleClaim` per broadcast). All
+   `useRealtimeChannel` consumers mount once per page on low-traffic app-wide topics, and
+   `use-realtime-profile` cannot use the generic hook anyway (channel name requires async
+   `getClaims()`). One adapter = hypothetical seam. Reopen when a second hook multi-mounts
+   the SAME channel on one page, or prod telemetry shows join saturation.
+2. **`cachedAnonFetch(tag, fn)` factory for `get-legal-page.ts` / `get-public-app-settings.ts`.**
+   Shared skeleton is ~12 lines; the variation (slug-keyed + mapper vs no-arg + projection)
+   exceeds it. A generic factory's interface would be as complex as writing the module
+   (shallow). Repo rule: extract at 3+, flag at 2 — the flag already exists ("Mirror of ..."
+   docstrings). Reopen at the THIRD tag-cached anon RSC fetch surface.
+
+**Drift fixed (commits `019d80a8`, `74d1e10b`, `cfb90130`):** stale comment in
+`use-realtime-channel.ts` (cited deleted app-settings-listener.tsx); inventory rows citing
+deleted `legal-realtime-watcher.tsx` and four nonexistent hook paths; supabase-foundation.md
+realtime section (2 -> 5 SELECT policies, wrong hardening migration filename, "visitors do
+NOT subscribe" claim now false, missing migrations, new "publication empty by design"
+subsection).
+
+**DRY sweep: clean.** No manual NavUserBase construction outside `profileToNavUserBase`; no
+duplicated channel/event strings; `dehydratedProfileState` used in exactly the 2 layouts.
+
+**Refuted agent finding:** "data-fetching-strategy.md never mentions realtime" is false
+(lines 11/12/15/43/152/168, incl. a critical-severity check). No change applied.
+
+**Pending user decision:** add a Live Query seeding exemption bullet to
+`.claude/rules/entity-hook-ssot.md` "Do NOT flag" (edit blocked by permissions; the rule's
+trigger never fires on seeds today, so this is a clarity cross-ref, not a contradiction fix).
