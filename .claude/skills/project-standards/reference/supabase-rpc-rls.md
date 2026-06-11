@@ -1,0 +1,380 @@
+# Supabase RPC / RLS
+
+Canonical home for: RPC-first patterns, RLS policy rules, response envelopes,
+realtime auth-event contract, session/proxy.ts pattern, `getUser` vs `getClaims`,
+and type-safe codegen.
+
+Cross-refs: [database.md](database.md) DDL/function-security/search_path;
+[observability-logging.md](observability-logging.md) error taxonomy/code prefixes;
+[backend-layers.md](backend-layers.md) RPC vs Edge vs Route Handler decision.
+
+---
+
+## 1. RPC-First Data Access
+
+| Context | Method | Why |
+|---|---|---|
+| Public catalog, search | `supabase.rpc()` | Encapsulates logic, hides schema |
+| User purchases, cart | `supabase.rpc()` | Server validates ownership |
+| Admin CRUD | `supabase.from()` | RLS enforces admin role |
+| Realtime subscriptions | `supabase.channel()` | Requires table access |
+
+```ts
+// ✅ RPC for public/user-facing data
+const { data, error } = await supabase.rpc("get_published_products", {
+  p_search: search, p_page: page, p_page_size: pageSize,
+});
+
+// ❌ Direct table for public data — exposes schema, leaks column names
+const { data } = await supabase.from("products").select("*, categories(*)");
+```
+
+**Naming:** `verb_noun` functions, `p_` params. Default `SECURITY INVOKER`; use
+`SECURITY DEFINER` only when deliberately bypassing RLS.
+
+**Documented exceptions:** `supabase.storage.from()` (no RPC equivalent);
+`user_files` table (owner-only CRUD, no joins, RLS sufficient).
+
+---
+
+## 2. RLS Policy Rules
+
+### One policy per operation
+
+Multiple policies for the same operation are OR-ed (security risk).
+
+```sql
+-- ❌ BAD: two SELECT policies OR-ed; each branch passes independently
+CREATE POLICY "authors_see_own" ON posts FOR SELECT USING (author_id = auth.uid());
+CREATE POLICY "users_see_published" ON posts FOR SELECT USING (status = 'published');
+
+-- ✅ GOOD: one combined policy
+CREATE POLICY "post_select" ON posts FOR SELECT USING (
+  author_id = auth.uid()
+  OR (status = 'published' AND deleted_at IS NULL)
+);
+```
+
+### Performance: cache auth.uid() per statement
+
+```sql
+-- ❌ SLOW: auth.uid() called once per row
+USING (user_id = auth.uid())
+-- ✅ FAST: cached per statement (99%+ speedup at scale)
+USING (user_id = (SELECT auth.uid()))
+```
+
+Index every RLS column. Composite for membership: `(user_id, account_id)`.
+Partial for soft-delete: `WHERE deleted_at IS NULL`.
+
+### INSERT/UPDATE parity (inviolable)
+
+Business logic on `UPDATE` MUST be mirrored on `INSERT`. Missing parity = privilege
+escalation: a user who loses access can INSERT rows with escalated values that UPDATE
+later refuses to change.
+
+```sql
+-- ❌ BAD: UPDATE locks app_role; INSERT has no policy (implicit deny is fragile)
+CREATE POLICY profiles_update ON profiles FOR UPDATE TO authenticated
+  USING (id = auth.uid())
+  WITH CHECK (id = auth.uid() AND app_role = (SELECT app_role FROM profiles WHERE id = auth.uid()));
+
+-- ✅ GOOD: explicit INSERT block documents the intent
+CREATE POLICY profiles_insert ON profiles FOR INSERT WITH CHECK (false);
+COMMENT ON POLICY profiles_insert ON profiles IS
+  'Explicit block: profiles created only by auto_create_profile() trigger.';
+```
+
+Parity verification SQL (run after every policy migration; expected: 0 rows):
+
+```sql
+SELECT t.relname, COUNT(*) FILTER (WHERE p.cmd='UPDATE') upd,
+       COUNT(*) FILTER (WHERE p.cmd='INSERT') ins
+FROM pg_class t JOIN pg_policy p ON p.polrelid=t.oid
+WHERE t.relkind='r' AND t.relnamespace='public'::regnamespace
+GROUP BY t.relname
+HAVING COUNT(*) FILTER (WHERE p.cmd='UPDATE')>0
+   AND COUNT(*) FILTER (WHERE p.cmd='INSERT')=0;
+```
+
+### FORCE ROW LEVEL SECURITY on sensitive tables
+
+```sql
+-- ✅ postgres superuser must also pass policies on audit/financial tables
+ALTER TABLE public.system_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.system_logs FORCE ROW LEVEL SECURITY;
+```
+
+### NULL / three-valued logic
+
+`NULL = anything` is `NULL` (deny). Leaks through `OR`, negation, `WITH CHECK`.
+Default lifecycle/permission columns `NOT NULL`. Use `COALESCE(nullable_flag, false)`.
+
+### Helper functions over complex policies
+
+```sql
+CREATE FUNCTION is_account_member(p_account_id uuid)
+RETURNS boolean SECURITY DEFINER SET search_path = pg_temp, pg_catalog, public
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM account_members
+    WHERE user_id=(SELECT auth.uid()) AND account_id=p_account_id AND deleted_at IS NULL);
+$$;
+```
+
+`search_path` requirements for all functions: see [database.md](database.md).
+
+---
+
+## 3. Response Envelopes (canonical SSoT)
+
+```ts
+{ data: {...}, error: null }                          // success
+{ data: null, error: {code:"VAL_001", message:"…"} } // error (Edge/HTTP only; RPC throws)
+```
+
+Error code format: `DOMAIN_NNN`. Full error taxonomy and code-prefix registry
+(AUTHZ/BIZ/SYS etc.): [observability-logging.md](observability-logging.md).
+
+### Offset pagination (admin tables, `?page=`)
+
+Flat sibling keys — no nested `pagination` object:
+
+```json
+{"data":[…],"total":142,"page":2,"page_size":20,"total_pages":8}
+```
+
+`total_pages = ceil(total/page_size)`; use `1` when `total` is 0.
+`total` = filtered count (entire result set, not just this page).
+
+### Cursor pagination (feeds, large streams)
+
+```json
+{"data":[…],"has_more":true,"next_cursor":"ZXlK…","prev_cursor":null}
+```
+
+Omit `total`/`page`/`total_pages` unless you accept `COUNT` cost and document it.
+
+### Batch operations
+
+```ts
+// HTTP 200 even if some items failed (the request succeeded; individual items did not)
+{data:{succeeded:[{id,status}],failed:[{id,error:{code,message}}]},error:null}
+```
+
+**Rules:**
+- Supabase RPC: no `{data,error}` wrapper — applies to Edge Functions and HTTP handlers only.
+- Frontend: check `error` first, then read `data`. Map `total`->`totalCount` etc. in hooks.
+- No nested `pagination` object for new RPCs; prefer `data` as the list key.
+
+### HTTP status codes
+
+| Code | When |
+|---|---|
+| 200 | Success | 201 | Created | 204 | No content (delete) |
+| 400 | Validation error | 401 | Not authenticated | 403 | Not authorized |
+| 404 | Not found | 409 | Conflict | 429 | Rate limited (include `Retry-After`) | 500 | Server error |
+
+---
+
+## 4. getUser() vs getClaims() (canonical SSoT)
+
+`getClaims()` reads the JWT locally — no network call. Cannot detect banned,
+soft-deleted, deactivated, or session-revoked users until token expires (up to 1h).
+
+| Situation | Use |
+|---|---|
+| `proxy.ts` (every request) | `getClaims()` — performance |
+| Server Component, read-only | `getClaims()` — sufficient for display gating |
+| Server Action with mutation | `getUser()` — catches banned/deleted in real time |
+| Role change, admin op, destructive action | `getUser()` — freshness required |
+
+```ts
+// ❌ WRONG for mutations: banned user can still write for up to 1h
+const { data } = await supabase.auth.getClaims();
+
+// ✅ CORRECT for mutations: validates with Supabase Auth server
+const { data: { user } } = await supabase.auth.getUser();
+if (!user) return { error: "Unauthorized" };
+
+// ✅ CORRECT in proxy.ts
+const { data } = await supabase.auth.getClaims();
+if (!data?.claims && !isPublicRoute(pathname)) redirect("/login");
+```
+
+Siblings `user-state-verification.md` and `server-actions-security.md` cross-ref here.
+
+---
+
+## 5. Session / proxy.ts Pattern
+
+`proxy.ts` (root) replaces `middleware.ts`. One new client per request — never global.
+
+**Critical rules:**
+- No code between `createServerClient(...)` and `getClaims()` — causes random logouts
+- Return `supabaseResponse` as-is; copy its cookies before creating any new response
+- Never `getUser()` in `proxy.ts` (network call on every request)
+
+### PUBLIC_ROUTES vs PUBLIC_FILES
+
+```ts
+// PREFIX-match (pages + API routes)
+const PUBLIC_ROUTES = ["/","/login","/sign-up","/forgot-password",
+  "/update-password","/sign-up-success","/error","/callback","/confirm"];
+
+// EXACT-match (Next.js file-convention outputs: app/robots.ts -> /robots.txt)
+const PUBLIC_FILES = ["/robots.txt","/sitemap.xml","/manifest.json","/favicon.ico"];
+
+function isPublicRoute(pathname: string): boolean {
+  if (PUBLIC_FILES.includes(pathname)) return true;
+  return PUBLIC_ROUTES.some(r => pathname === r || pathname.startsWith(`${r}/`));
+}
+```
+
+`PUBLIC_FILES` checked before `PUBLIC_ROUTES`. Missing it: `/robots.txt` returns 307,
+Lighthouse SEO < 100, broken Google Search Console.
+
+Route groups: auth pages in `apps/web/app/(auth)/` (URLs at root: `/login`, not `/auth/login`).
+Protected routes in `apps/web/app/(app)/` (prefix `/portal/` and `/admin/`).
+There is no `/protected` route in this project.
+
+---
+
+## 6. Realtime Channels Mechanism
+
+Policy anchor (D7) stays in CLAUDE.md. This section is the mechanism.
+
+### Auth-event contract (SSoT — consolidated from 3 source files, FLAG §B #12)
+
+Every hook owning a Realtime channel MUST handle the 4-event lifecycle:
+
+| Event | Action |
+|---|---|
+| `TOKEN_REFRESHED` | Re-subscribe (broadcast channels do NOT auto-rejoin) |
+| `SIGNED_IN` | Re-subscribe (initial sign-in fires SIGNED_IN, not TOKEN_REFRESHED) |
+| `SIGNED_OUT` | Tear down channel + clear refs |
+| `USER_UPDATED` | Refresh if hook depends on profile data; no-op if only user.id |
+
+Race guard: for async setup, maintain `signedOut` flag. Check before AND after `.subscribe()`.
+`onAuthStateChange` callback MUST be sync; fire-and-forget async via `void setup()`.
+
+```ts
+useEffect(() => {
+  const supabase = createClient();
+  let channel: ReturnType<typeof supabase.channel> | null = null;
+  let cancelled = false, signedOut = false;
+
+  const setup = async () => {
+    const { data } = await supabase.auth.getClaims();
+    const userId = data?.claims?.sub;
+    if (!userId || cancelled || signedOut) return;             // pre-await gate
+    if (channel) supabase.removeChannel(channel);
+    const ch = supabase.channel(`user:${userId}:topic`, { config: { private: true } })
+      .on("broadcast", { event: "x" }, handler).subscribe();
+    if (cancelled || signedOut) { supabase.removeChannel(ch); return; } // post-subscribe gate
+    channel = ch;
+  };
+  void setup();
+
+  const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+    if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") { signedOut = false; void setup(); }
+    else if (event === "SIGNED_OUT") {
+      signedOut = true;
+      if (channel) { supabase.removeChannel(channel); channel = null; }
+    }
+    // USER_UPDATED: handle only if hook depends on profile data beyond user.id
+  });
+
+  return () => {
+    cancelled = true;
+    if (channel) supabase.removeChannel(channel);
+    subscription.unsubscribe();
+  };
+}, []);
+```
+
+Skip when using `useRealtimeChannel` factory (already implements all guards).
+
+### RSC boundary: two-primitive system
+
+Mutable data NEVER travels as a static RSC prop into a client component (freezes at
+request time while realtime updates the hook cache).
+
+```
+Server component fetches a mutable entity — who renders it?
+├── Client component (sidebar, header, interactive surface)
+│   └── Mechanism A "Live Query" (DEFAULT): client reads canonical entity hook (realtime
+│       included). RSC seeds cache via HydrationBoundary + same queryOptions factory (ADR-0113).
+│       Exemplar: NavUser (apps/web/app/(app)/layout.tsx + components/nav-user.tsx)
+└── RSC-pure surface (legal pages, marketing navbar, root <title>)
+    └── Mechanism B "Live Refresh": mount ONE <RealtimeRefreshListener> in closest layout.
+        Broadcast ping -> debounced 1s router.refresh(). Use updateTag() NOT revalidateTag()
+        in mutating server action (revalidateTag is stale-while-revalidate; silent no-op).
+        Anon surfaces need realtime.messages SELECT policy for the topic.
+        Exemplar: legal (apps/web/app/legal/layout.tsx + lib/legal/get-legal-page.ts)
+```
+
+Full cleanup patterns and broadcast trigger DDL: `supabase/realtime-cleanup.md`.
+
+---
+
+## 7. Type Generation + Type-Safe RPC (canonical SSoT — deduped, FLAG §B #13)
+
+Without codegen, `supabase.rpc()` returns `any`. Canonical output path:
+`packages/types/database.types.ts`.
+
+```bash
+pnpm supabase:gen:types          # local (default target)
+# supabase gen types typescript --local > packages/types/database.types.ts
+
+npx supabase gen types typescript --project-id "$SUPABASE_PROJECT_REF" \
+  > packages/types/database.types.ts   # remote (always use --project-id)
+```
+
+Regenerate after every migration. Commit `database.types.ts` alongside the migration.
+Never edit the generated file manually.
+
+```ts
+import type { Database } from "@repo/types";
+export function createClient() {
+  return createBrowserClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+  );
+}
+
+// Derive row types — never write manual interfaces for DB tables
+type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+type NewProfile = Database["public"]["Tables"]["profiles"]["Insert"];
+```
+
+### DTO transformation at the hook boundary
+
+```ts
+// ❌ BAD: raw DB columns leak to UI (created_at, deleted_at, seller_id...)
+// ✅ GOOD: transform in hook select, never in UI components
+function useProducts() {
+  return useQuery({
+    queryKey: productKeys.list(),
+    queryFn: async () => { const { data } = await supabase.rpc("get_products"); return data; },
+    select: (data) => data?.map(toProductDTO),
+  });
+}
+```
+
+---
+
+## Anti-patterns (consolidated)
+
+| Anti-pattern | Fix |
+|---|---|
+| Multiple SELECT policies on same table | Merge into one combined `USING` |
+| `FOR ALL` policy | Explicit SELECT/INSERT/UPDATE/DELETE |
+| No index on RLS columns | Add index; composite for membership |
+| `auth.uid()` per-row (no subquery) | `(SELECT auth.uid())` per-statement |
+| UPDATE has business logic, INSERT missing | Explicit `FOR INSERT WITH CHECK (false)` |
+| `getClaims()` in a mutation or Server Action | Switch to `getUser()` |
+| Global Supabase client on server | New client per request |
+| Static RSC prop for mutable data to client component | Mechanism A or B |
+| `setInterval` / `refetchInterval` polling | Replace with Realtime subscription |
+| Channel without cleanup | `return () => supabase.removeChannel(channel)` |
+| `gen types` output to `src/types/` | Correct target: `packages/types/database.types.ts` |
