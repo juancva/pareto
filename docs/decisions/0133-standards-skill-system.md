@@ -1,4 +1,4 @@
-# ADR-0132: `standards` skill system (kill agent-os, migrate to progressive-disclosure skills)
+# ADR-0133: `standards` skill system (kill agent-os, migrate to progressive-disclosure skills)
 
 - **Status:** PROPOSED + AUDITED (cold audit of §10 executed 2026-06-11; all gaps resolved into this doc; Phase A approved to launch once §0 prerequisites are done)
 - **Date:** 2026-06-11 (drafted and audited/amended same day)
@@ -16,8 +16,9 @@
 
 1. **Merge worktree `trees/realtime-rsc-boundary` into `dev` FIRST** (13 commits, verified
    genuinely unmerged). It rewrites realtime standards/patterns that Phase A will classify
-   (`realtime-by-default.md`, canonical-module-patterns, foundations axis). Renumber its ADR
-   from 0131 to **0133** on merge (0131 is taken by remove-notifications; 0132 is this doc).
+   (`realtime-by-default.md`, canonical-module-patterns, foundations axis). Numbering resolved
+   at merge (2026-06-11): the realtime ADR keeps **0132** (cross-referenced in its branch's
+   standards/rules/CONTEXT.md); this doc was renumbered from 0132 to **0133** (the cheap move).
 2. **Roadmap rows created** (done 2026-06-11, `docs/product/roadmap-ideas.md` Meta section):
    "ADR corpus audit (post agent-os migration)" and "Portable `/standards-migration` skill".
 3. **Run `/doctor`** and check the skill-description budget (see §2 risk note) before tuning

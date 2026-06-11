@@ -597,8 +597,8 @@ files:
     priority: medium
     status: active
     tech: [supabase, nextjs, expo]
-  - path: decisions/0132-standards-skill-system.md
-    context: "Load when working on the agent-os to skills migration (standards/project-standards skills), deciding the fate of .claude/rules, or launching Phase A/B of the steering migration. ADR-0132: self-contained plan + executed cold audit + BINDING decision log D1-D18 (16 edit-time guard rules survive as paths: rules; 1-line policy anchors stay in CLAUDE.md while HOW migrates; runbooks route to docs/operations-sop/; only LIVE agent-os cross-refs get rewritten; PK = id uuid + optional prefixed public_id; AI = Vercel AI SDK + OpenRouter + latest Claude)."
+  - path: decisions/0133-standards-skill-system.md
+    context: "Load when working on the agent-os to skills migration (standards/project-standards skills), deciding the fate of .claude/rules, or launching Phase A/B of the steering migration. ADR-0133: self-contained plan + executed cold audit + BINDING decision log D1-D18 (16 edit-time guard rules survive as paths: rules; 1-line policy anchors stay in CLAUDE.md while HOW migrates; runbooks route to docs/operations-sop/; only LIVE agent-os cross-refs get rewritten; PK = id uuid + optional prefixed public_id; AI = Vercel AI SDK + OpenRouter + latest Claude)."
     priority: medium
     status: active
     tech: [domain]
