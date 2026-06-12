@@ -13,7 +13,7 @@ New unstyled primitives: **`@base-ui/react`** (ADR-0076). Existing Radix stays. 
 ```tsx
 // ✅ variant  /  ❌ wrapper
 <Button variant="destructive">Delete</Button>   // GOOD
-<DeleteButton>Delete</DeleteButton>             // BAD — wrapper proliferation
+<DeleteButton>Delete</DeleteButton>             // BAD, wrapper proliferation
 ```
 
 ---
@@ -39,7 +39,7 @@ Tailwind v4 token add (3 files must be atomic): define in `:root`/`.dark`, regis
 
 **Extensible signature:** `React.ComponentPropsWithoutRef<"div">` + `cn()`. Never template literals for className merging.
 
-**Split threshold (RESOLVED FLAG §B #15 — `component-patterns.md` is authoritative; `component-composition.md` duplicate superseded):**
+**Split threshold (RESOLVED FLAG §B #15, `component-patterns.md` is authoritative; `component-composition.md` duplicate superseded):**
 
 | Signal | Action |
 |---|---|
@@ -67,7 +67,7 @@ Sidebar containment: `h-svh overflow-hidden` on sidebar wrapper (not `min-h-svh`
 
 Tailwind v4 container: explicit `@utility container` in `globals.css` required (v4 dropped v3 built-in).
 
-Marketing layout: `flex min-h-svh flex-col` + `main flex-1`. Never `py-*` on `<main>` — split `pt-8 pb-16` per section. Footer `py` = navbar `py` when divider present (1:1 default); ratio table (≤1:3) is no-divider case only. Do not refactor vendor marketing layout without a stated reason.
+Marketing layout: `flex min-h-svh flex-col` + `main flex-1`. Never `py-*` on `<main>`, split `pt-8 pb-16` per section. Footer `py` = navbar `py` when divider present (1:1 default); ratio table (≤1:3) is no-divider case only. Do not refactor vendor marketing layout without a stated reason.
 
 ---
 
@@ -78,14 +78,14 @@ Required states per element: disabled (grayed + `cursor-not-allowed` + tooltip W
 **Cursor affordance (Tailwind v4 gotcha):** ONE global rule only:
 
 ```css
-/* apps/web/app/globals.css — @layer base */
+/* apps/web/app/globals.css, @layer base */
 button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
 ```
 
 - ❌ Never `cursor-pointer` per-component on `<button>` or `<a>`.
 - ✅ Allowed: `cursor-pointer` on clickable `<TableRow>` (+ `tabIndex={0}` + `onKeyDown`) and `<Label>` over hidden radio/checkbox.
 - `cursor-default` = suppress I-beam on non-selectable metadata only.
-- **NEVER pair `cursor-default` with `pointer-events-none`** — unhoverable element never renders its own cursor; class is dead code. (Confirmed removed commit `6478f3ef`; FLAG #25 RESOLVED: trust shipped code.)
+- **NEVER pair `cursor-default` with `pointer-events-none`**, unhoverable element never renders its own cursor; class is dead code. (Confirmed removed commit `6478f3ef`; FLAG #25 RESOLVED: trust shipped code.)
 
 ---
 
@@ -155,7 +155,7 @@ Badge helpers in `apps/web/lib/admin/utils.ts`:
 
 Settings tabs: `?tab=` via nuqs from day one, never `useState`. Values kebab-case. Each tab = separate component.
 
-⚠️ **FLAG #26 RESOLVED:** `?tab=` query param is canonical for settings tabs. `/admin/settings` uses it. Account's route-segment pattern is legacy — do NOT use as reference. (ADR-0117.)
+⚠️ **FLAG #26 RESOLVED:** `?tab=` query param is canonical for settings tabs. `/admin/settings` uses it. Account's route-segment pattern is legacy, do NOT use as reference. (ADR-0117.)
 
 Destructive actions: `AlertDialog` only (title + email/name + consequences + `isPending` confirm). Never `window.confirm()`.
 
@@ -167,7 +167,7 @@ Audit log client → server: `Client → logAdminAction (Server Action) → logA
 
 `use-nav-state.ts` resolver for area-relative twin routes (admin/portal render one shared component). User-menu in `useNavMenuItems`. Breadcrumbs drop leading area segment (ADR-0116). Mobile: `useSidebar().setOpenMobile(false)` on navigation.
 
-Tabs overflow: `TabsList` — `max-w-full justify-start overflow-x-auto overflow-y-hidden no-scrollbar`; triggers `flex-none`. Default `justify-center flex-1` hides first tab at narrow widths.
+Tabs overflow: `TabsList`, `max-w-full justify-start overflow-x-auto overflow-y-hidden no-scrollbar`; triggers `flex-none`. Default `justify-center flex-1` hides first tab at narrow widths.
 
 URL state: **nuqs**. `history:'replace'` for filters; `shallow:false` when server reads `searchParams`; `debounce(300)` search. Param keys kebab-case. Never tokens/PII/session IDs in URLs.
 
@@ -193,7 +193,7 @@ First above-the-fold `<Image>` in every marketing route MUST set `priority` + `s
 
 ```tsx
 // ✅  <Image src={hero} priority sizes="(max-width:768px) 100vw, 50vw" alt="..." />
-// ❌  <Image src={hero} alt="..." />   — missing priority on LCP image
+// ❌  <Image src={hero} alt="..." />, missing priority on LCP image
 ```
 
 ---
@@ -201,9 +201,9 @@ First above-the-fold `<Image>` in every marketing route MUST set `priority` + `s
 ## 15. Miscellaneous Pareto gems
 
 - **SVG + dark mode:** inline React SVG `fill="currentColor"` for theme-adaptive logos; `next/image` for photos. Decorative `aria-hidden`; meaningful `aria-label` on parent.
-- **Semantic HTML `@layer base`:** element defaults in `apps/web/app/globals.css`. Do NOT base-style `<p>` — Radix `TooltipContent` uses naked `<p>` (dark, `text-xs`); opt into prose via `.prose`.
+- **Semantic HTML `@layer base`:** element defaults in `apps/web/app/globals.css`. Do NOT base-style `<p>`, Radix `TooltipContent` uses naked `<p>` (dark, `text-xs`); opt into prose via `.prose`.
 - **Transactional emails:** every email wraps `EmailLayout`; tokens from `apps/web/lib/email/styles.ts`; one `EmailButton`; ship HTML + plain text; subject ≤ 60 chars. GoTrue: never edit baked `.html`; preserve `{{ .ConfirmationURL }}` verbatim.
-- **Toast (sonner):** one `<Toaster>` root, `top-right` always (bottom blocked by mobile nav). Toast = action confirmation only — not form validation or page-load errors. Destructive: soft delete + 6 s undo.
+- **Toast (sonner):** one `<Toaster>` root, `top-right` always (bottom blocked by mobile nav). Toast = action confirmation only, not form validation or page-load errors. Destructive: soft delete + 6 s undo.
 - **`Button asChild` + `Link` in RSC** renders empty HTML (Slot.Root); add `"use client"`.
 - **`browser-image-compression` hangs on SVG:** early-return `if (file.type === 'image/svg+xml')`.
 - **`sessionStorage` persists across auth:** clear filters on logout.

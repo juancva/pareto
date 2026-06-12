@@ -1,4 +1,4 @@
-# apps/mobile — CLAUDE.md
+# apps/mobile CLAUDE.md
 
 **Purpose:** the Expo (React Native) mobile surface of the monorepo. Consumes the same `packages/*` (DB/RPC, hooks, validators, types, tokens) as web; UI is mobile-native.
 

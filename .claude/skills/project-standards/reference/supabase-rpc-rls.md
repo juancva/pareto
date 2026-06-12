@@ -25,7 +25,7 @@ const { data, error } = await supabase.rpc("get_published_products", {
   p_search: search, p_page: page, p_page_size: pageSize,
 });
 
-// ❌ Direct table for public data — exposes schema, leaks column names
+// ❌ Direct table for public data, exposes schema, leaks column names
 const { data } = await supabase.from("products").select("*, categories(*)");
 ```
 
@@ -137,7 +137,7 @@ Error code format: `DOMAIN_NNN`. Full error taxonomy and code-prefix registry
 
 ### Offset pagination (admin tables, `?page=`)
 
-Flat sibling keys — no nested `pagination` object:
+Flat sibling keys, no nested `pagination` object:
 
 ```json
 {"data":[…],"total":142,"page":2,"page_size":20,"total_pages":8}
@@ -162,7 +162,7 @@ Omit `total`/`page`/`total_pages` unless you accept `COUNT` cost and document it
 ```
 
 **Rules:**
-- Supabase RPC: no `{data,error}` wrapper — applies to Edge Functions and HTTP handlers only.
+- Supabase RPC: no `{data,error}` wrapper, applies to Edge Functions and HTTP handlers only.
 - Frontend: check `error` first, then read `data`. Map `total`->`totalCount` etc. in hooks.
 - No nested `pagination` object for new RPCs; prefer `data` as the list key.
 
@@ -178,15 +178,15 @@ Omit `total`/`page`/`total_pages` unless you accept `COUNT` cost and document it
 
 ## 4. getUser() vs getClaims() (canonical SSoT)
 
-`getClaims()` reads the JWT locally — no network call. Cannot detect banned,
+`getClaims()` reads the JWT locally, no network call. Cannot detect banned,
 soft-deleted, deactivated, or session-revoked users until token expires (up to 1h).
 
 | Situation | Use |
 |---|---|
-| `proxy.ts` (every request) | `getClaims()` — performance |
-| Server Component, read-only | `getClaims()` — sufficient for display gating |
-| Server Action with mutation | `getUser()` — catches banned/deleted in real time |
-| Role change, admin op, destructive action | `getUser()` — freshness required |
+| `proxy.ts` (every request) | `getClaims()`, performance |
+| Server Component, read-only | `getClaims()`, sufficient for display gating |
+| Server Action with mutation | `getUser()`, catches banned/deleted in real time |
+| Role change, admin op, destructive action | `getUser()`, freshness required |
 
 ```ts
 // ❌ WRONG for mutations: banned user can still write for up to 1h
@@ -207,10 +207,10 @@ Siblings `user-state-verification.md` and `server-actions-security.md` cross-ref
 
 ## 5. Session / proxy.ts Pattern
 
-`proxy.ts` (root) replaces `middleware.ts`. One new client per request — never global.
+`proxy.ts` (root) replaces `middleware.ts`. One new client per request, never global.
 
 **Critical rules:**
-- No code between `createServerClient(...)` and `getClaims()` — causes random logouts
+- No code between `createServerClient(...)` and `getClaims()`, causes random logouts
 - Return `supabaseResponse` as-is; copy its cookies before creating any new response
 - Never `getUser()` in `proxy.ts` (network call on every request)
 
@@ -243,7 +243,7 @@ There is no `/protected` route in this project.
 
 Policy anchor (D7) stays in CLAUDE.md. This section is the mechanism.
 
-### Auth-event contract (SSoT — consolidated from 3 source files, FLAG §B #12)
+### Auth-event contract (SSoT, consolidated from 3 source files, FLAG §B #12)
 
 Every hook owning a Realtime channel MUST handle the 4-event lifecycle:
 
@@ -300,7 +300,7 @@ Mutable data NEVER travels as a static RSC prop into a client component (freezes
 request time while realtime updates the hook cache).
 
 ```
-Server component fetches a mutable entity — who renders it?
+Server component fetches a mutable entity, who renders it?
 ├── Client component (sidebar, header, interactive surface)
 │   └── Mechanism A "Live Query" (DEFAULT): client reads canonical entity hook (realtime
 │       included). RSC seeds cache via HydrationBoundary + same queryOptions factory (ADR-0113).
@@ -317,7 +317,7 @@ Full cleanup patterns and broadcast trigger DDL: `supabase/realtime-cleanup.md`.
 
 ---
 
-## 7. Type Generation + Type-Safe RPC (canonical SSoT — deduped, FLAG §B #13)
+## 7. Type Generation + Type-Safe RPC (canonical SSoT, deduped, FLAG §B #13)
 
 Without codegen, `supabase.rpc()` returns `any`. Canonical output path:
 `packages/types/database.types.ts`.
@@ -342,7 +342,7 @@ export function createClient() {
   );
 }
 
-// Derive row types — never write manual interfaces for DB tables
+// Derive row types, never write manual interfaces for DB tables
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 type NewProfile = Database["public"]["Tables"]["profiles"]["Insert"];
 ```

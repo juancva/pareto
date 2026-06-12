@@ -68,9 +68,9 @@ The matrix above answers "which layer." This table answers "which layer + which 
 
 | Mutation reach | Audit need | Layer | Location | Audit mechanism |
 |---|---|---|---|---|
-| Web-only (passes 2-year test) | Strict (compliance, fintech, role changes) | **Server Action** | `apps/web/lib/actions/**` | `logAudit()` post-`rpc()`, atomic — ADR-0077 |
+| Web-only (passes 2-year test) | Strict (compliance, fintech, role changes) | **Server Action** | `apps/web/lib/actions/**` | `logAudit()` post-`rpc()`, atomic, ADR-0077 |
 | Cross-platform, SQL-pure | Strict | **Edge Function** | `supabase/functions/{name}/index.ts` | `logAudit` RPC inside function, atomic |
-| Cross-platform, SQL-pure | Best-effort | **RPC from hook** | `packages/hooks/src/` — ADR-0081 | Fire-and-forget thin SA in `onSuccess`; document tradeoff in hook comment |
+| Cross-platform, SQL-pure | Best-effort | **RPC from hook** | `packages/hooks/src/`, ADR-0081 | Fire-and-forget thin SA in `onSuccess`; document tradeoff in hook comment |
 | Cross-platform, not SQL-pure | Best-effort | **Edge Function** | same | same |
 | Cross-platform | None (intentional) | **RPC from hook** | `packages/hooks/src/` | Document gap as a deferred ADR (ADR-0082 pattern) |
 
@@ -107,7 +107,7 @@ Return 200 **before** non-critical work. Critical path must complete before the 
 Deno.serve(async (req) => {
   const event = await verifySignature(req);
   await updatePurchase(event);     // critical
-  await sendBuyerEmail(event);    // 2-3s — provider already retrying
+  await sendBuyerEmail(event);    // 2-3s, provider already retrying
   await sendSellerEmails(event);  // 2-3s per seller
   return new Response('ok', { status: 200 });
 });
@@ -138,7 +138,7 @@ Deno.serve(async (req) => {
 | Event deduplication | Cart / session cleanup |
 | Amount / currency verification | Email notifications |
 | Status update (DB write) | Analytics, audit enrichment |
-| Access grant / revoke | — |
+| Access grant / revoke |, |
 
 Cold-start mitigation: declare Stripe and Supabase clients at **module scope** (singleton), not inside `Deno.serve`. Lazy-init optional SDKs (Sentry, analytics) on first use.
 

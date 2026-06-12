@@ -18,6 +18,8 @@ Step-by-step operational procedures. One file per procedure. Load the specific f
 | `observability-workflow.md` | PostHog instrumentation checklist across BUILD, REVIEW, post-deploy VERIFY, MONITOR, and DEBUG phases |
 | `template-polish.md` | Two-artifact polish procedure for forkable boilerplate iterations |
 | `worktree-merge-lifecycle.md` | Create, merge, and clean up git worktrees for multi-phase feature waves |
+| `post-squash-hardening.md` | Verify the three security primitives pg_dump drops on every squash-to-main |
+| `design-first-process-shell.md` | The design-alignment gate to run before coding any non-trivial change |
 
 ## Existing runbooks (pre-ADR-0133)
 

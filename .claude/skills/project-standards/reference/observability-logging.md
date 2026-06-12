@@ -43,7 +43,7 @@ posthog.capture('error', { message: error.message });
 | `logIntegration(provider, context?)` | Recommended | external API calls |
 | `logAnalytics(userId, eventName, props?)` | Recommended | key business events |
 
-Skipping `logError()` in a server catch block is a defect. The other three are best-effort — instrument them whenever possible.
+Skipping `logError()` in a server catch block is a defect. The other three are best-effort, instrument them whenever possible.
 
 ---
 
@@ -66,10 +66,10 @@ Track userId (UUID) only. **Never track PII** (email, phone, name) in events.
 
 ---
 
-## 4. Parameter sanitizer — mandatory before any persist
+## 4. Parameter sanitizer, mandatory before any persist
 
 Every `context` argument passed to `logError`/`logAudit`/`logIntegration` MUST go through `sanitize()`.
-The logging functions in `apps/web/lib/logging/index.ts` already wrap `context` — call them, don't bypass.
+The logging functions in `apps/web/lib/logging/index.ts` already wrap `context`, call them, don't bypass.
 
 ```ts
 import { sanitize } from '@/lib/logging/sanitizer';
@@ -108,13 +108,13 @@ NNN    = sequential within domain (3 digits)
 
 | Prefix | Domain | HTTP status | Example |
 |--------|--------|-------------|---------|
-| `AUTH` | Authentication | 401 | `AUTH_001` — Invalid credentials |
-| `AUTHZ` | Authorization | 403 | `AUTHZ_001` — Insufficient permissions |
-| `VAL` | Validation | 400 | `VAL_001` — Invalid input format |
-| `BIZ` | Business logic | 409/422 | `BIZ_001` — Insufficient balance |
-| `PAY` | Payments | 402/422 | `PAY_001` — Payment failed |
-| `RATE` | Rate limiting | 429 | `RATE_001` — Too many requests |
-| `SYS` | System/internal | 500 | `SYS_001` — Service unavailable |
+| `AUTH` | Authentication | 401 | `AUTH_001`, Invalid credentials |
+| `AUTHZ` | Authorization | 403 | `AUTHZ_001`, Insufficient permissions |
+| `VAL` | Validation | 400 | `VAL_001`, Invalid input format |
+| `BIZ` | Business logic | 409/422 | `BIZ_001`, Insufficient balance |
+| `PAY` | Payments | 402/422 | `PAY_001`, Payment failed |
+| `RATE` | Rate limiting | 429 | `RATE_001`, Too many requests |
+| `SYS` | System/internal | 500 | `SYS_001`, Service unavailable |
 
 ### HTTP status decision guide
 
@@ -171,7 +171,7 @@ const requestId = req.headers.get('x-request-id') ?? crypto.randomUUID();
 await supabase.from('system_logs').insert({ ..., request_id: requestId });
 ```
 
-⚠️ Never log `request_id` alongside PII — it's a trace token, not a user identifier.
+⚠️ Never log `request_id` alongside PII, it's a trace token, not a user identifier.
 
 ---
 

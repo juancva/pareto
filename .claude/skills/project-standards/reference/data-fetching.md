@@ -1,7 +1,6 @@
 # Data fetching (canonical, ADR-0113)
 
-Two standards — `global/data-fetching-strategy` (HOW/WHERE) and `global/entity-hook-ssot` (WHO) —
-describe two layers of the same pattern. They are not competing rules:
+Two standards, `global/data-fetching-strategy` (HOW/WHERE) and `global/entity-hook-ssot` (WHO), describe two layers of the same pattern. They are not competing rules:
 
 - **Factory** (`packages/hooks/src/queries/<entity>.ts`): server-safe core. Owns query key, RPC call, DTO mapping, and param defaults. Shared by RSC prefetch and the browser hook.
 - **Thin hook** (`packages/hooks/src/use-<entity>.ts`): client wrapper. Adds `"use client"`, browser Supabase client, realtime subscription, and cache invalidation.
@@ -47,8 +46,8 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
 
 **Inviolable factory constraints:**
 
-- ❌ `"use client"` in `packages/hooks/src/queries/*.ts` — breaks RSC import (critical).
-- ❌ `import` from `next/headers` or any cookie-bound server client — same reason (critical).
+- ❌ `"use client"` in `packages/hooks/src/queries/*.ts`, breaks RSC import (critical).
+- ❌ `import` from `next/headers` or any cookie-bound server client, same reason (critical).
 - ✅ Client is always passed in as `ParetoClient` argument, never imported.
 - ✅ Param defaults (page, pageSize, etc.) live INSIDE the factory. If they live in the page, the server and client build different `queryKey`s, the prefetch is wasted, and the user sees a skeleton flash.
 
@@ -101,7 +100,7 @@ return (
 
 If the RSC page reads different URL params than the client component, they build different `queryKey`s. The prefetch is wasted; the browser cache-misses and shows a skeleton.
 
-**Fix:** extract a shared nuqs param map with NO `"use client"` at `apps/web/app/(app)/{route}/search-params.ts`. Export a const of nuqs parsers and a `toXParams(state)` mapper. Server reads via `createLoader(params)(searchParams)`; client reads via `useQueryStates(params)`. Both call `toXParams(state)` and pass the result into the same factory — keys match byte for byte.
+**Fix:** extract a shared nuqs param map with NO `"use client"` at `apps/web/app/(app)/{route}/search-params.ts`. Export a const of nuqs parsers and a `toXParams(state)` mapper. Server reads via `createLoader(params)(searchParams)`; client reads via `useQueryStates(params)`. Both call `toXParams(state)` and pass the result into the same factory, keys match byte for byte.
 
 ---
 
@@ -145,7 +144,7 @@ Assignment guide:
 
 | Data type | Tier |
 |-----------|------|
-| Realtime-subscribed | `REALTIME` (0) — channel handles updates |
+| Realtime-subscribed | `REALTIME` (0), channel handles updates |
 | Admin lists, active sessions | `FRESH` |
 | Search results, user data | `STANDARD` |
 | Settings, feature flags, lookups | `STABLE` |
@@ -174,8 +173,8 @@ const { data } = useQuery({
 
 ## DTO mapping: no raw casts in RSC
 
-❌ `const users = rawRows as AdminUser[]` — snake_case/camelCase drift, fields silently `undefined`.
-✅ `const users = rawRows.map((r) => toAdminUser(r, client))` — import the mapper from the factory.
+❌ `const users = rawRows as AdminUser[]`, snake_case/camelCase drift, fields silently `undefined`.
+✅ `const users = rawRows.map((r) => toAdminUser(r, client))`, import the mapper from the factory.
 
 Never duplicate mapping logic in the page.
 
@@ -189,8 +188,8 @@ Never duplicate mapping logic in the page.
 
 ## Adding a new entity (checklist)
 
-1. `packages/hooks/src/queries/{entity}.ts` — factory: raw+DTO types, `to{Entity}(raw, client)` mapper, `{entity}QueryOptions(client, params?)` with `queryOptions(...)`.
-2. `packages/hooks/src/use-{entity}.ts` — thin hook: `useRealtimeChannel(...)` + `useQuery({entity}QueryOptions(createClient(), params))`.
+1. `packages/hooks/src/queries/{entity}.ts`, factory: raw+DTO types, `to{Entity}(raw, client)` mapper, `{entity}QueryOptions(client, params?)` with `queryOptions(...)`.
+2. `packages/hooks/src/use-{entity}.ts`, thin hook: `useRealtimeChannel(...)` + `useQuery({entity}QueryOptions(createClient(), params))`.
 3. Export both from `packages/hooks/src/index.ts`.
 4. For Hybrid pages: add `search-params.ts` SSoT; prefetch with the same factory.
 5. For mutations: `packages/hooks/src/use-update-{entity}.ts` (or `apps/web/lib/hooks/` if web-only until mobile needs it).
@@ -213,7 +212,7 @@ Never duplicate mapping logic in the page.
 
 ## Skip / authorized bypass
 
-RSC-only (no factory): marketing/static pages, one-shot Server Action reads, test fixtures. Authorized RSC bypass: `// entity-hook-ssot: bypass — {reason} — authorized by {name} on {YYYY-MM-DD}`.
+RSC-only (no factory): marketing/static pages, one-shot Server Action reads, test fixtures. Authorized RSC bypass: `// entity-hook-ssot: bypass, {reason}, authorized by {name} on {YYYY-MM-DD}`.
 
 ---
 

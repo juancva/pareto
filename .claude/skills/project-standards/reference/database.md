@@ -8,7 +8,7 @@ Cross-links: `./supabase-rpc-rls.md` (RLS, RPC bodies, response envelopes) | `./
 
 Tables plural `snake_case`. Columns `snake_case`. Booleans `is_`/`has_` prefix. Timestamps `_at` (datetime) / `_on` (date-only). Enum values lowercase `snake_case`. Functions `verb_noun` snake_case, params `p_snake_case`.
 
-**PK column** (D18 resolved): PK is always `id` (bare). `{entity}_id` is for foreign keys only. `naming-data-model.md` rule "PK = `{entity}_id`" is stale — correct it here.
+**PK column** (D18 resolved): PK is always `id` (bare). `{entity}_id` is for foreign keys only. `naming-data-model.md` rule "PK = `{entity}_id`" is stale, correct it here.
 
 ```sql
 -- ✅ PK bare id; FK uses {entity}_id
@@ -16,7 +16,7 @@ CREATE TABLE invoices (
   id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   client_id uuid NOT NULL REFERENCES clients(id), ...
 );
--- ❌ invoice_id as PK — stale convention, ambiguous in JOINs
+-- ❌ invoice_id as PK, stale convention, ambiguous in JOINs
 ```
 
 **Optional `public_id`:** for URL/API-exposed entities, add a Stripe-style prefixed column (`inv_abc123`). Internal `id` (uuid) is never shown to clients.
@@ -31,11 +31,11 @@ CREATE TABLE invoices (
 -- ✅ Default for all business / API-exposed tables
 id uuid PRIMARY KEY DEFAULT gen_random_uuid()
 
--- ✅ Exception: bigint IDENTITY — only when ALL three hold:
+-- ✅ Exception: bigint IDENTITY, only when ALL three hold:
 --   (1) never API/URL-exposed  (2) no FK references  (3) high-volume append-only
 id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY
 
--- ❌ serial / bigserial — use GENERATED ALWAYS AS IDENTITY
+-- ❌ serial / bigserial, use GENERATED ALWAYS AS IDENTITY
 ```
 
 ---
@@ -45,7 +45,7 @@ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY
 Seven semantic groups; audit always last:
 `PK` | `Identity` (name/title) | `Relationships + context` (FKs + domain fields together) | `Status / flags` | `Optional` | `Lifecycle timestamps` | `Audit`
 
-FKs are NOT a separate group. `ALTER ADD COLUMN` always appends in Postgres — fix order in `CREATE TABLE` during dev, accept append in prod.
+FKs are NOT a separate group. `ALTER ADD COLUMN` always appends in Postgres, fix order in `CREATE TABLE` during dev, accept append in prod.
 
 ---
 
@@ -69,7 +69,7 @@ RETURNS TRIGGER AS $$ BEGIN NEW.updated_at = now(); RETURN NEW; END; $$ LANGUAGE
 CREATE TRIGGER set_orders_updated_at BEFORE UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 ```
 
-⚠️ **Trigger gotcha — `profiles` from `auth.users`:** omitting `created_by`/`updated_by` in the INSERT causes silent "Database error creating new user". Always include them, set to `NEW.id`.
+⚠️ **Trigger gotcha, `profiles` from `auth.users`:** omitting `created_by`/`updated_by` in the INSERT causes silent "Database error creating new user". Always include them, set to `NEW.id`.
 
 ⚠️ **Sync trigger gotcha:** use `WHERE user_id = NEW.id` (FK), not `WHERE id = NEW.id` (profiles PK).
 
@@ -94,9 +94,9 @@ price_cents INTEGER NOT NULL DEFAULT 0
 -- ❌ FLOAT: 0.1 + 0.2 ≠ 0.3
 ```
 
-Financial records are **append-only** — never UPDATE amounts; INSERT corrections referencing the original.
+Financial records are **append-only**, never UPDATE amounts; INSERT corrections referencing the original.
 
-**Status transitions — one owner per change:**
+**Status transitions, one owner per change:**
 ```sql
 -- ✅ Guard allowed-from in WHERE; 0 rows = illegal transition
 UPDATE invoices SET status = 'paid', paid_at = now()
@@ -133,13 +133,13 @@ Every FK requires explicit `ON DELETE`. Document reasoning in the migration.
 | Financial records | RESTRICT |
 | Audit `_by` columns | SET NULL |
 
-⚠️ PostgreSQL CASCADE fires on hard DELETE only — soft-delete cascades require explicit AFTER UPDATE triggers.
+⚠️ PostgreSQL CASCADE fires on hard DELETE only, soft-delete cascades require explicit AFTER UPDATE triggers.
 
 ---
 
 ## Function Security
 
-**ALL functions MUST have `SET search_path`** — without it, unqualified names are hijack-able.
+**ALL functions MUST have `SET search_path`**, without it, unqualified names are hijack-able.
 
 ```sql
 -- ✅ SECURITY INVOKER (preferred, runs as caller, inherits RLS)
@@ -147,15 +147,15 @@ LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public
 
 -- ✅ SECURITY DEFINER (bypass RLS): empty path, fully qualify all refs (ADR-0101)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
--- body: public.table, pg_catalog.now(), auth.uid() — no unqualified refs
+-- body: public.table, pg_catalog.now(), auth.uid(), no unqualified refs
 
 REVOKE ALL ON FUNCTION public.my_fn() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.my_fn() TO service_role;
 ```
 
-⚠️ `REVOKE FROM authenticated` alone is insufficient — `authenticated` inherits grants on `PUBLIC`. Always revoke `PUBLIC` first.
+⚠️ `REVOKE FROM authenticated` alone is insufficient, `authenticated` inherits grants on `PUBLIC`. Always revoke `PUBLIC` first.
 
-**Altering a function safely** (D18/FLAG §B #14 — canonical home):
+**Altering a function safely** (D18/FLAG §B #14, canonical home):
 ```sql
 -- ✅ Return-type or signature change: DROP old signature, recreate, re-GRANT
 DROP FUNCTION IF EXISTS public.my_fn(uuid, text);  -- exact OLD signature
@@ -165,7 +165,7 @@ GRANT EXECUTE ON FUNCTION public.my_fn(...) TO authenticated;
 -- ❌ CREATE OR REPLACE with different return type: errors; must DROP first
 ```
 
-DROP removes all grants — always re-GRANT after. Use `RETURNS TABLE(...)` over `RETURNS SETOF` to prevent future column leaks.
+DROP removes all grants, always re-GRANT after. Use `RETURNS TABLE(...)` over `RETURNS SETOF` to prevent future column leaks.
 
 ---
 
@@ -204,7 +204,7 @@ WHERE qual::text ~* 'fn_name' OR with_check::text ~* 'fn_name';
 
 ## Indexes
 
-**Mandatory (no measure-first):** every column in RLS `USING` / `WITH CHECK`. RLS runs per-row on every query — missing index = seq scan on every request.
+**Mandatory (no measure-first):** every column in RLS `USING` / `WITH CHECK`. RLS runs per-row on every query, missing index = seq scan on every request.
 
 ```sql
 -- ✅ RLS column + soft-delete partial composite
@@ -220,14 +220,14 @@ All other indexes: `EXPLAIN ANALYZE` first; add on Seq Scan >10K rows. Composite
 **Canonical home** (FLAG §B #7 resolved: uuid-ILIKE and UNION-split live here; count-strategies only cross-refs).
 
 ```sql
--- ❌ uuid::text ILIKE in OR — no GIN index on runtime cast; poisons all OR branches (Seq Scan)
+-- ❌ uuid::text ILIKE in OR, no GIN index on runtime cast; poisons all OR branches (Seq Scan)
 WHERE al.id::text ILIKE '%jones%' OR al.action ILIKE '%jones%'
 
 -- ✅ UUID pattern detection + exact equality
 v_is_uuid := p_search ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 WHERE (v_is_uuid AND al.id = p_search::uuid) OR al.action ILIKE '%' || v_search || '%'
 
--- ❌ Multi-table ILIKE OR via JOIN — planner abandons GIN on both (~2085ms at 1M rows)
+-- ❌ Multi-table ILIKE OR via JOIN, planner abandons GIN on both (~2085ms at 1M rows)
 -- ✅ UNION split: each branch uses its own GIN indexes (~210ms, 10x faster)
 SELECT al.id FROM audit_logs al WHERE al.action ILIKE '%jones%' UNION
 SELECT al.id FROM audit_logs al JOIN profiles p ON al.user_id = p.id WHERE p.first_name ILIKE '%jones%'
@@ -250,11 +250,11 @@ if (error || !updated) throw new Error('Update failed or blocked by RLS');
 
 | Scenario | Strategy |
 |---|---|
-| Offset pagination | `COUNT(*) OVER()` — single query |
+| Offset pagination | `COUNT(*) OVER()`, single query |
 | Cursor first page + filters | Separate `COUNT(*)`, cache in frontend, reset on filter change |
 | Cursor first page, no filters | `pg_class.reltuples` (instant); fallback `COUNT(*)` if result `< 0` (unANALYZEd) |
 | Cursor subsequent pages | Skip; return `null` |
-| Existence check | `SELECT 1 ... LIMIT 1` — never `COUNT(*)` |
+| Existence check | `SELECT 1 ... LIMIT 1`, never `COUNT(*)` |
 
 ---
 
@@ -356,7 +356,7 @@ Start with ILIKE; upgrade when query time > 200ms.
 
 `< 10K rows` → `ILIKE` | `10K–100K` → `tsvector` + GIN (title=A, desc=B) | `100K+ / fuzzy` → `pg_trgm` GIN
 
-Enforce `minLength >= 3` for pg_trgm inputs. `immutable_unaccent()` is orthogonal — apply at any tier.
+Enforce `minLength >= 3` for pg_trgm inputs. `immutable_unaccent()` is orthogonal, apply at any tier.
 
 ---
 

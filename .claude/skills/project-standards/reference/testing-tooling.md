@@ -23,9 +23,9 @@ Async Server Components (`await` in RSC) are Playwright-only; the jsdom environm
 ## Test scripts (CLAUDE.md canonical names)
 
 ```bash
-pnpm test:critical   # P0 only (auth, money, perms) — deploy gate
-pnpm test:pr         # All unit + integration — PR gate
-pnpm test:ci         # P0 + key P1 (auth, RPCs, logging) — CI pipeline
+pnpm test:critical   # P0 only (auth, money, perms), deploy gate
+pnpm test:pr         # All unit + integration, PR gate
+pnpm test:ci         # P0 + key P1 (auth, RPCs, logging), CI pipeline
 pnpm test:all        # Full suite incl. integration + E2E
 ```
 
@@ -43,7 +43,7 @@ pnpm test:all        # Full suite incl. integration + E2E
 | Pre-production | PR to `main` | Full suite + visual regression | Production release |
 
 Rules:
-- `retries: 2` in Playwright only. Never in Vitest — a flaky unit test is a broken test.
+- `retries: 2` in Playwright only. Never in Vitest, a flaky unit test is a broken test.
 - Flaky after 2 fix attempts: `test.skip` + ticket. Delete if skipped >2 weeks.
 - Coverage floor: 70% lines/functions baseline; 90% for business logic + utilities. Coverage % is a floor, not a goal.
 
@@ -200,16 +200,16 @@ Tests colocate with source; the only exception is multi-file integration flows.
 apps/web/
 ├── app/(app)/dashboard/
 │   ├── page.tsx
-│   └── page.test.tsx              # unit — next to source
+│   └── page.test.tsx              # unit, next to source
 ├── app/(auth)/
 │   └── __tests__/
-│       └── auth-flow.test.ts      # integration — multi-file flow
+│       └── auth-flow.test.ts      # integration, multi-file flow
 ├── lib/utils.ts
 └── lib/utils.test.ts
 
 tests/
 ├── e2e/
-│   ├── auth.spec.ts               # Playwright — .spec.ts
+│   ├── auth.spec.ts               # Playwright, .spec.ts
 │   └── fixtures/auth.fixture.ts
 ├── integration/
 │   └── ssr-metadata.test.ts       # SSR smoke test
@@ -232,7 +232,7 @@ supabase/tests/
 | Factory | `.factory.ts` | `tests/factories/` |
 | pgTAP | `.test.sql` | `supabase/tests/` |
 
-✅ `.test.ts` for Vitest, `.spec.ts` for Playwright — never mix.
+✅ `.test.ts` for Vitest, `.spec.ts` for Playwright, never mix.
 ❌ Never dump tests in a mirror `tests/components/` tree separate from source.
 
 ---
@@ -246,7 +246,7 @@ import { faker } from "@faker-js/faker";
 export function createTestUser(overrides?: Partial<User>): User {
   return {
     id: faker.string.uuid(),
-    email: faker.internet.exampleEmail(), // @example.com — never @test.com
+    email: faker.internet.exampleEmail(), // @example.com, never @test.com
     name: faker.person.fullName(),
     role: "user",
     created_at: new Date().toISOString(),
@@ -259,7 +259,7 @@ const admin = createTestUser({ role: "admin" });
 ```
 
 Rules:
-- `beforeEach` for fresh data — never share mutable state between tests.
+- `beforeEach` for fresh data, never share mutable state between tests.
 - DB seeding via `supabase.auth.admin.createUser()` (service_role); cleanup after E2E suite.
 - Never test against production data; always use local or dedicated test project.
 - `faker.seed(123)` for reproducible deterministic tests when needed.
@@ -269,7 +269,7 @@ Rules:
 ## Test user conventions
 
 ✅ **Always `@example.com`.** RFC 2606 + RFC 6761: permanently IANA-reserved, never bounces.
-❌ **Never `@test.com`.** Real ICANN-registered domain. No MX records but triggers hard bounces logged by Resend/Postmark — damages sender reputation.
+❌ **Never `@test.com`.** Real ICANN-registered domain. No MX records but triggers hard bounces logged by Resend/Postmark, damages sender reputation.
 
 | Type | Pattern | Where |
 |---|---|---|
@@ -295,7 +295,7 @@ The when-to-invest decision tree lives in the user skill `testing-philosophy.md`
 export default defineConfig({
   expect: {
     toHaveScreenshot: {
-      maxDiffPixelRatio: 0.01,  // 1% tolerance — never 0 (unrealistic)
+      maxDiffPixelRatio: 0.01,  // 1% tolerance, never 0 (unrealistic)
       animations: "disabled",   // freeze CSS/JS animations
       caret: "hide",
     },
@@ -322,12 +322,12 @@ test("dashboard layout matches baseline", async ({ page }) => {
 });
 ```
 
-CI workflow triggers on `app/**`, `components/**`, `styles/**`, `tailwind.config.*`. Runs `ubuntu-latest` — baselines committed from CI OS, never local Mac (OS font rendering differs). Upload `test-results/` as artifact on failure.
+CI workflow triggers on `app/**`, `components/**`, `styles/**`, `tailwind.config.*`. Runs `ubuntu-latest`, baselines committed from CI OS, never local Mac (OS font rendering differs). Upload `test-results/` as artifact on failure.
 
 Common gotchas:
 - OS rendering variance is #1 cause of flaky visual tests. Generate baselines on `ubuntu-latest`.
 - Web fonts: `waitForLoadState('networkidle')` before screenshot.
-- Mask timestamps, avatars, user-generated content — static layout is what you protect.
+- Mask timestamps, avatars, user-generated content, static layout is what you protect.
 - `--update-snapshots` is a conscious decision, not a flakiness fix.
 
 ---
@@ -424,11 +424,11 @@ appId: ${MAESTRO_APP_ID:-com.pareto.mobile}
     timeout: 10000
 ```
 
-Shared packages (`packages/hooks`, `packages/validators`, `packages/utils`) use Vitest — same as web.
+Shared packages (`packages/hooks`, `packages/validators`, `packages/utils`) use Vitest, same as web.
 
 ---
 
 ## Cross-references
 
-- `testing-philosophy.md` (user skill) — Pareto 80/20, TDD-for-critical, what-NOT-to-test, visual regression when-to-invest
-- `./supabase-rpc-rls.md` — RLS policy design + two-layer RLS test patterns
+- `testing-philosophy.md` (user skill), Pareto 80/20, TDD-for-critical, what-NOT-to-test, visual regression when-to-invest
+- `./supabase-rpc-rls.md`, RLS policy design + two-layer RLS test patterns

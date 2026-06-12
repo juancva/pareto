@@ -9,13 +9,13 @@
 All mobile source lives under `apps/mobile/src/`. Three configs must be aligned:
 
 ```ts
-// tsconfig.json — paths
+// tsconfig.json, paths
 "@/*": ["./src/*"],  "@/assets/*": ["./assets/*"]
 
-// tailwind.config.ts — content glob must cover src/
+// tailwind.config.ts, content glob must cover src/
 content: ["./src/**/*.{ts,tsx}"]  // BAD: ./app/**/* misses src/components/
 
-// metro.config.js — NativeWind CSS entry
+// metro.config.js, NativeWind CSS entry
 withNativeWind(config, { input: "./src/global.css" })
 ```
 
@@ -57,9 +57,9 @@ supabase.auth
   .catch(() => setSession(null))
   .finally(() => setIsLoading(false));
 
-// Part 2: live listener — SYNC ONLY, never async inside
+// Part 2: live listener, SYNC ONLY, never async inside
 const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
-  setSession(s); // sync only — no await, no fetch
+  setSession(s); // sync only, no await, no fetch
 });
 // cleanup: return () => subscription.unsubscribe()
 
@@ -170,9 +170,9 @@ Web-first order. Skipping steps creates drift.
 Platform-split files require a shared base interface:
 
 ```ts
-// packages/db/client.ts — base interface
+// packages/db/client.ts, base interface
 export interface SupabaseClientFactory { createClient(): SupabaseClient }
-// packages/db/client.web.ts + client.native.ts — implementations
+// packages/db/client.web.ts + client.native.ts, implementations
 ```
 
 Split files live in `packages/` or `lib/`; never in `components/` directories.
@@ -208,7 +208,7 @@ Platform adapters go as optional `peerDependencies` (`@supabase/ssr` web-only, `
 ## Offline sync
 
 ```ts
-// apps/mobile/src/lib/query-client.ts — wire ONCE at app startup
+// apps/mobile/src/lib/query-client.ts, wire ONCE at app startup
 NetInfo.addEventListener((state) => {
   onlineManager.setOnline(state.isConnected ?? true);
 });

@@ -1,4 +1,4 @@
-# apps/web — CLAUDE.md
+# apps/web CLAUDE.md
 
 **Purpose:** the Next.js (App Router) web surface of the monorepo. Public marketing + landing, `(auth)` flows, and the `(app)` portal/admin sidebar layout.
 

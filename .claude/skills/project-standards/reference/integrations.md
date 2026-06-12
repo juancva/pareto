@@ -35,8 +35,8 @@ await supabase.from('stripe_events').insert({ stripe_event_id: event.id })
 ### Amount validation (server-side)
 
 ```ts
-// BAD -- client-supplied priceId is forgeable
-// GOOD -- load from DB, never accept amount from request body
+// BAD, client-supplied priceId is forgeable
+// GOOD, load from DB, never accept amount from request body
 const product = await supabase
   .from('products').select('stripe_price_id').eq('id', productId).single()
 await stripe.checkout.sessions.create({
@@ -54,7 +54,7 @@ Money amounts in cents (`$29.00 = 2900`). Integer rule: `fintech-principles.md`.
 
 Always pass `{ idempotencyKey: \`pi_${orderId}_${userId}\` }` as the second arg to Stripe mutations. WHY: retries are inevitable; no key = double charge.
 
-Connect: use pure destination charge -- do NOT combine `on_behalf_of` + `transfer_data.destination` pointing to the same account (ambiguous dashboard, hard to audit).
+Connect: use pure destination charge, do NOT combine `on_behalf_of` + `transfer_data.destination` pointing to the same account (ambiguous dashboard, hard to audit).
 
 ```ts
 // GOOD
@@ -71,7 +71,7 @@ payment_intent_data: {
 - `sk_test_*` dev/staging only; `sk_live_*` production only.
 - Restricted keys (`rk_*`) per service; never full `sk_*` to MCP/AI agents.
 - Connect accounts: `controller` properties, not legacy `type: 'express'`.
-- Keys from env vars -- see `apps/web/.env.example`; never copy values here.
+- Keys from env vars, see `apps/web/.env.example`; never copy values here.
 - Cross-ref: `backend-layers.md` (Edge Function, not Route Handler, for webhooks).
 - CLAUDE.md anchor: "Stripe webhooks: verify signature, prevent replay, validate amount."
 
@@ -79,7 +79,7 @@ payment_intent_data: {
 
 ## AI Provider (D15 BINDING)
 
-Three components that COMPOSE -- not alternatives:
+Three components that COMPOSE, not alternatives:
 
 | Layer | Choice | Role |
 |---|---|---|
@@ -87,7 +87,7 @@ Three components that COMPOSE -- not alternatives:
 | **Gateway** | OpenRouter (`@openrouter/ai-sdk-provider`) | Default provider; routes to any model; no lock-in |
 | **Default model** | Latest Claude (e.g. `claude-sonnet-4-5`) | Set in `platform_settings`; admin-changeable without deploy |
 
-✅ `gpt-4o-mini` as a hardcoded default is **dead**. Do not carry it forward.
+✅ `gpt-4o-mini` as a hardcoded default (or fallback) is **dead**. Both tiers route through OpenRouter to a Claude model; do not carry the OpenAI default forward.
 
 ### Provider factory
 
@@ -101,13 +101,13 @@ export function createAIProvider(settings: AppSettings) {
   return customProvider({
     languageModels: {
       primary:  openrouter(settings.ai_model         ?? 'anthropic/claude-sonnet-4-5'),
-      fallback: openrouter(settings.ai_fallback_model ?? 'openai/gpt-4o-mini'),
+      fallback: openrouter(settings.ai_fallback_model ?? 'anthropic/claude-haiku-4.5'),
     },
   })
 }
 ```
 
-`settings.ai_model` comes from `platform_settings` table -- never hardcode at call sites.
+`settings.ai_model` comes from `platform_settings` table, never hardcode at call sites.
 
 ### Call patterns
 
@@ -131,7 +131,7 @@ await logAnalytics({ event: 'ai.completion', metadata: { ...usage, model: settin
 
 ### Architecture
 
-Auth flows (signup confirmation, recovery, magic link, invite, email change): use the **Send Email Hook** -- Supabase Auth POSTs to the Edge Function; handler selects template by `email_action_type` and calls Resend. Never call `resend.emails.send()` directly from app code for auth flows.
+Auth flows (signup confirmation, recovery, magic link, invite, email change): use the **Send Email Hook**, Supabase Auth POSTs to the Edge Function; handler selects template by `email_action_type` and calls Resend. Never call `resend.emails.send()` directly from app code for auth flows.
 
 Non-auth transactional email: call `sendEmail()` wrapper from an Edge Function or DB trigger.
 
@@ -142,7 +142,7 @@ Non-auth transactional email: call `sendEmail()` wrapper from an Edge Function o
 interface SendEmailParams {
   to: string; subject: string; template: string
   data: Record<string, unknown>
-  text?: string  // plain-text part -- required (L3-02, ADR-0121)
+  text?: string  // plain-text part, required (L3-02, ADR-0121)
 }
 
 export async function sendEmail(params: SendEmailParams) {
@@ -172,7 +172,7 @@ Fire welcome from `email_confirmed_at` NULL -> NOT NULL UPDATE (DB trigger + `pg
 | L3 deliverability | SPF/DKIM/DMARC day 1; plain-text part always; click-tracking OFF on auth emails (L3-03); `{{.ConfirmationURL}}` verbatim (L3-04) |
 | L4 adapter parity | `SendEmailParams` in both adapters same PR (all checks critical, ADR-0080) |
 
-⚠️ L3-03: Resend click-tracking rewrites hrefs -- GoTrue one-time tokens break. Disable for all auth emails.
+⚠️ L3-03: Resend click-tracking rewrites hrefs, GoTrue one-time tokens break. Disable for all auth emails.
 Email design system (EmailLayout, tokens, GoTrue bake pipeline): `email-design` skill.
 
 ### Deliverability rules
@@ -188,10 +188,10 @@ Email design system (EmailLayout, tokens, GoTrue bake pipeline): `email-design` 
 ### Server-verification-only
 
 ```ts
-// BAD -- client SDK cache is spoofable
+// BAD, client SDK cache is spoofable
 if ((await Purchases.getCustomerInfo()).entitlements.active['premium']) { ... }
 
-// GOOD -- query DB via RPC; RLS blocks unauthenticated reads
+// GOOD, query DB via RPC; RLS blocks unauthenticated reads
 const { data: hasAccess } = await supabase.rpc('check_active_entitlement', {
   p_entitlement_id: 'premium',
 })

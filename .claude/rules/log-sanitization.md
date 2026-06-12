@@ -75,6 +75,6 @@ The `project-standards` skill (`observability-logging`).
 
 ## Cross-refs
 
-- Logging enforcement rule: `~/.claude/rules/logging-enforcement.md`
+- Logging enforcement rule: `.claude/rules/logging-enforcement.md`
 - Logging strategy: `lib/logging/` (always-on baseline)
 - Memory: capture via `/capture-knowledge` if a session-specific strategy is needed

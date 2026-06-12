@@ -12,13 +12,13 @@ root/
 │   ├── web/              # Next.js (App Router)
 │   └── mobile/           # Expo
 ├── packages/
-│   ├── config/           # TS/ESLint configs, design tokens — zero runtime deps
+│   ├── config/           # TS/ESLint configs, design tokens, zero runtime deps
 │   ├── types/            # Pure TS interfaces + database.types.ts (codegen)
 │   ├── validators/       # Zod schemas shared web+mobile
 │   ├── utils/            # Platform-agnostic utilities (clsx, tailwind-merge only)
 │   ├── db/               # Supabase client factory (.web.ts / .native.ts)
 │   └── hooks/            # TanStack Query hooks
-├── supabase/             # Migrations, seed, edge functions — repo root, NOT inside any app
+├── supabase/             # Migrations, seed, edge functions, repo root, NOT inside any app
 ├── pnpm-workspace.yaml
 ├── turbo.json
 └── package.json          # devDependencies ONLY (turbo, typescript, eslint)
@@ -51,7 +51,7 @@ Key invariants:
 ```
 
 ```jsonc
-// apps/web/package.json — reference internal packages
+// apps/web/package.json, reference internal packages
 {
   "dependencies": {
     "@repo/hooks": "workspace:*",
@@ -82,7 +82,7 @@ Key invariants:
 - `build` depends on `^build`: upstream packages build before consumers. Always declare `outputs`.
 - `lint` and `test` run in parallel with no dependency chain.
 
-### Filtering — always run from root
+### Filtering, always run from root
 
 ❌ BAD: `cd apps/web && pnpm dev`
 ✅ GOOD: `pnpm --filter @repo/web dev`
@@ -112,7 +112,7 @@ Prevents platform-specific code from leaking into shared packages.
 
 ### Platform adapters via optional peers
 
-`packages/db` needs platform-specific auth adapters. Declare them as optional peers — not direct or devDeps.
+`packages/db` needs platform-specific auth adapters. Declare them as optional peers, not direct or devDeps.
 
 ```jsonc
 // packages/db/package.json
@@ -156,9 +156,9 @@ Both may point to the same Supabase project but use different prefixes.
 
 | Variable | Prefix | Browser visible? |
 |---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | `NEXT_PUBLIC_` | Yes — safe (public URL) |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `NEXT_PUBLIC_` | Yes — limited by RLS |
-| `SUPABASE_SERVICE_ROLE_KEY` | (none) | ❌ NEVER — bypasses all RLS |
+| `NEXT_PUBLIC_SUPABASE_URL` | `NEXT_PUBLIC_` | Yes, safe (public URL) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `NEXT_PUBLIC_` | Yes, limited by RLS |
+| `SUPABASE_SERVICE_ROLE_KEY` | (none) | ❌ NEVER, bypasses all RLS |
 
 Key: `PUBLISHABLE_KEY` is the canonical name (not `ANON_KEY`); CLAUDE.md and `apps/web/lib/supabase/` are the SSoT. Update `.env.example` whenever a new var is added.
 
@@ -186,7 +186,7 @@ export const env = createEnv({
 ```
 
 ❌ BAD: `process.env.NEXT_PUBLIC_SUPABASE_URL!` (crashes at runtime, not build).
-✅ GOOD: `import { env } from "@/env"` — validated at build, fully typed.
+✅ GOOD: `import { env } from "@/env"`, validated at build, fully typed.
 
 ### Mobile: plain Zod (t3-env is Next.js-only)
 
@@ -227,22 +227,22 @@ Committed config must be prod-safe by default. Dev convenience is opt-in.
 
 ✅ Pattern A (split files):
 ```toml
-# supabase/config.toml — committed, prod-safe
+# supabase/config.toml, committed, prod-safe
 [auth.email]
 enable_confirmations = true
 
-# supabase/config.local.toml — gitignored, dev overrides
+# supabase/config.local.toml, gitignored, dev overrides
 [auth.email]
 enable_confirmations = false
 ```
 
 ✅ Pattern B (env interpolation):
 ```toml
-# supabase/config.toml — committed, prod-safe default
+# supabase/config.toml, committed, prod-safe default
 enable_confirmations = env(SUPABASE_AUTH_REQUIRE_EMAIL_CONFIRM, "true")
 ```
 
-❌ BAD: `enable_confirmations = false` committed with comment "flip to true in prod" — the comment is not a mechanism.
+❌ BAD: `enable_confirmations = false` committed with comment "flip to true in prod", the comment is not a mechanism.
 
 **Fork rule:** `.env.example` must contain prod-safe values only. Never copy `.env.local` values into it.
 
@@ -281,7 +281,7 @@ Required strictness flags (must be on in the base):
 }
 ```
 
-`noUncheckedIndexedAccess` is the most impactful flag not in `strict: true` — array access returns `T | undefined`, preventing the classic `arr[0].field` crash on empty arrays.
+`noUncheckedIndexedAccess` is the most impactful flag not in `strict: true`, array access returns `T | undefined`, preventing the classic `arr[0].field` crash on empty arrays.
 
 The PRINCIPLE (why strict, `satisfies` vs `as`, `unknown` + narrowing) lives in the user skill [code-quality.md](../../standards/reference/code-quality.md).
 
