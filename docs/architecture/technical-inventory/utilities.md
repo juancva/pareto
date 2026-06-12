@@ -273,7 +273,7 @@ Centralized logging API — all server code uses these functions to write to the
 
 | Function                                         | File                   | Description                                                                                                 |
 | ------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `logError(source, message, context?)`            | `lib/logging/index.ts` | Writes an `error`-level entry to `system_logs` via `log_event()` RPC.                                       |
+| `logError(source, message, context?, opts?)`     | `lib/logging/index.ts` | Writes an `error`-level entry to `system_logs` via `log_event()` RPC. `opts.alert: true` (Alertable error, ADR-0135) also pages PostHog via `reportError` with the SAME sanitized payload, single page guaranteed even if the logging RPC fails. |
 | `logWarn(source, message, context?)`             | `lib/logging/index.ts` | Writes a `warn`-level entry to `system_logs` via `log_event()` RPC.                                         |
 | `logInfo(source, message, context?)`             | `lib/logging/index.ts` | Writes an `info`-level entry to `system_logs` via `log_event()` RPC.                                        |
 | `logDebug(source, message, context?)`            | `lib/logging/index.ts` | Writes a `debug`-level entry to `system_logs` via `log_event()` RPC.                                        |
@@ -283,15 +283,30 @@ Centralized logging API — all server code uses these functions to write to the
 
 All functions swallow errors silently — logging must never crash app flow. In development (`NODE_ENV === "development"`), failures also emit `console.error` for visibility. Types defined in `lib/logging/types.ts`.
 
-## Log Sanitizer (`lib/logging/sanitizer.ts`)
+## Unified Scrub Core (`lib/sanitization/scrub.ts`) + Sink Appliers (ADR-0135)
 
-Applied automatically inside `lib/logging/index.ts` before every RPC call. Call sites do not need to sanitize manually; the wiring is at the library boundary. Canonical sensitive-key list and behavior: `agent-os/standards/global/logging-parameter-sanitizer.md`. Edit-time guard: `.claude/rules/log-sanitization.md`.
+ONE traversal (key-name redaction with SAFE_KEYS allowlist, value regex scrub, JSON-shaped-string recursion, cycle safety, depth ceiling 16) with sink policies as data. Keys/patterns SSoT: `lib/sanitization/keys.ts` / `lib/sanitization/regex.ts`. Universal module (no server-only imports). Parity acceptance test: `tests/unit/sanitization/scrub-parity.test.ts`.
 
 | Export | Description |
 | ------ | ----------- |
-| `sanitize(value)` | Recursively walks any JSON-compatible value. Redacts leaf values whose parent key matches the canonical sensitive-key list (case-insensitive substring). Keys matched: `passw`, `token`, `secret`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`, `authorization`, `bearer`, `cookie`, `credit_card`, `card_number`, `phone`, `address`, `dob`, `national_id`, `iban`, `passcode`, `mfa_code`. Email values are partially masked `jua***@example.com` by default; `LOG_STRICT_PII=true` forces full `[REDACTED]`. |
-| `scrubMessage(str)` | Regex-based scrubber for inline log message strings. Redacts JWT tokens (`eyJ…`), bearer tokens, and API keys with common vendor prefixes. Returns the cleaned string. |
+| `scrub(value, policy)` | Recursively redacts any JSON-compatible value under the given `ScrubPolicy`. |
+| `scrubText(text, policy)` | Applies the policy's value regexes to a freeform string. |
+| `DB_POLICY` | DB logging sink: `"[REDACTED]"` token, emails partial-masked, UUIDs PRESERVED (forensic audit correlation ids). |
+| `POSTHOG_POLICY` | PostHog sink: `"[redacted]"` token, email keys fully redacted, UUIDs REDACTED (anti resource-path reconstruction / enumeration). |
+
+### DB applier (`lib/logging/sanitizer.ts`, server-only)
+
+Applied automatically inside `lib/logging/index.ts` before every RPC call. Call sites do not need to sanitize manually; the wiring is at the library boundary. Resolves the DB policy variant: `LOG_STRICT_PII` env override and `exemptEmail` forensic option (ADR-0123). Canonical sensitive-key list and behavior: `agent-os/standards/global/logging-parameter-sanitizer.md`. Edit-time guard: `.claude/rules/log-sanitization.md`.
+
+| Export | Description |
+| ------ | ----------- |
+| `sanitize(value, opts?)` | `scrub(value, DB_POLICY)` with per-call options: `exemptEmail` (forensic audit paths preserve full emails), `strict` (force full email redaction; defaults from `LOG_STRICT_PII`). |
+| `scrubMessage(str)` | Regex-based scrubber for inline log message strings (emails + JWTs). Returns the cleaned string. |
 | `REDACTED` | Canonical replacement string (`"[REDACTED]"`). Import when a call site needs to supply the sentinel value explicitly. |
+
+### PostHog applier (`lib/observability/scrub.ts`, isomorphic)
+
+Runs inside `lib/observability/index.ts` on every context before it crosses the PostHog SDK boundary. Exports `scrubPII(value)` and `scrubContext(context)` = `scrub(..., POSTHOG_POLICY)`.
 
 ## Mobile Utilities (Expo — `apps/mobile/src/lib/`)
 
