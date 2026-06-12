@@ -23,4 +23,4 @@ Not implemented yet. Document here when AI provider is configured.
 
 ## Related Standards
 
-- See `agent-os/standards/integrations/ai-provider.md`
+- See `.claude/skills/project-standards/reference/integrations.md`

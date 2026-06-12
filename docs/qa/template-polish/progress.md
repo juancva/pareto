@@ -25,7 +25,7 @@ that new users encounter first: README, CLAUDE.md, CHANGELOG, QA session logs.
 - [x] `docs(readme)`: fix standards/ADR count drift (206 standards, 93 ADRs)
   - README had 3 inconsistent counts: hero (205/92), Why AI-native (205/105), comparison table (92/205).
   - CLAUDE.md had stale "187 conventions" (predates recent standards additions).
-  - Source-verified: `find agent-os/standards -name "*.md" ! -name index.yml | wc -l = 206`; `ls docs/decisions/*.md | wc -l = 93`.
+  - Source-verified: `find .claude/skills/project-standards/reference/ -name "*.md" ! -name index.yml | wc -l = 206`; `ls docs/decisions/*.md | wc -l = 93`.
   - Commit `77e44365`.
 - [x] `docs(qa)`: archive 12 dev-session logs to docs/archive/dev-sessions/
   - 9 dated QA session reports (2026-05-17 to 2026-05-31): smoke tests, worktree inventory, pre-test-gate logs.
@@ -523,7 +523,7 @@ User explicit `/polish-template /loop` invocation. Post-PR-#10 new surface:
 - session-start gitStatus showed `template-polish-discipline.md` as untracked: FALSE POSITIVE. File was committed in PR #10 (`96d6732`); gitStatus captured before PR merge updated local dev.
 
 **Real findings:**
-- T1: `agent-os/standards/index.yml` missing `template-polish-discipline` entry (orphan standard)
+- T1: `.claude/skills/project-standards/reference/` missing `template-polish-discipline` entry (orphan standard)
 - Rules: 28 files / 1274 lines; largest = design-system-enforcement.md 167 lines. No growth vs iter-3.
 - QA docs: 3 files (ledger + 2 May-8 results). No archiving warranted (<30 days old).
 - ADRs: 0090 most recent, all <127 lines. No freshness triggers.
@@ -531,7 +531,7 @@ User explicit `/polish-template /loop` invocation. Post-PR-#10 new surface:
 
 ### Tier 1 applied (auto, gated)
 
-- change: "index template-polish-discipline in agent-os/standards/index.yml"
+- change: "index template-polish-discipline in .claude/skills/project-standards/reference/"
   files_modified: 1
   commit: 4c6e71b
   gate: cac/behavior/burden/kiss = pass
@@ -584,13 +584,13 @@ User explicit `/polish-template /loop`. State since iter-4 (9a742f5, same day):
 - `apps/mobile/jest.config.js.TODO.md`: referenced as "known blocker" in iter-2/3 notes; `git log --all` confirms file NEVER existed. Hallucinated reference in progress notes — no action.
 
 **Real findings (Tier 1):**
-- T1: `supabase/auth-hooks.md` + `global/entity-hook-ssot.md` absent from `agent-os/standards/index.yml`
+- T1: `supabase/auth-hooks.md` + `global/entity-hook-ssot.md` absent from `.claude/skills/project-standards/reference/`
 
 **No Tier 2/3:** Rules 1274 lines (unchanged), 0 archivable QA docs, 0 ADR freshness triggers, T3-A web CI deferred (4th iter).
 
 ### Tier 1 applied (auto, gated)
 
-- change: "index auth-hooks + entity-hook-ssot in agent-os/standards/index.yml"
+- change: "index auth-hooks + entity-hook-ssot in .claude/skills/project-standards/reference/"
   files_modified: 1
   commit: 226e8a1
   gate: cac/behavior/burden/kiss = pass
@@ -600,7 +600,7 @@ User explicit `/polish-template /loop`. State since iter-4 (9a742f5, same day):
 
 - type: recurring_orphan_standard_pattern
   description: "Three iters in a row have found orphan standards (iter-4: template-polish-discipline; iter-5: auth-hooks + entity-hook-ssot). All created in focused PRs without updating index.yml."
-  proposal: "Standard creation convention: index.yml entry is part of the standard's definition. Add to playbook: when creating any agent-os/standards/*.md, add index.yml entry in the SAME commit."
+  proposal: "Standard creation convention: index.yml entry is part of the standard's definition. Add to playbook: when creating any .claude/skills/project-standards/reference/*.md, add index.yml entry in the SAME commit."
 
 - type: worktree_nesting_gotcha
   description: "git worktree add with relative path resolves from CWD. Inside another worktree = nested incorrectly."
@@ -687,7 +687,7 @@ User explicit `/polish-template /loop`. State since iter-6:
 ### Phase A audit findings
 
 **Real findings (Tier 1):**
-- T1: `global/dev-principles.md` created in commit `b845331` but absent from `agent-os/standards/index.yml`. Grep confirmed "dev-principles" returns nothing in index. Same recurring orphan-standard pattern (iters 4, 5, 6).
+- T1: `global/dev-principles.md` created in commit `b845331` but absent from `.claude/skills/project-standards/reference/`. Grep confirmed "dev-principles" returns nothing in index. Same recurring orphan-standard pattern (iters 4, 5, 6).
 
 **False positives:** none detected this iter.
 
@@ -699,7 +699,7 @@ User explicit `/polish-template /loop`. State since iter-6:
 
 ### Tier 1 applied (auto, gated)
 
-- change: "index dev-principles in agent-os/standards/index.yml"
+- change: "index dev-principles in .claude/skills/project-standards/reference/"
   files_modified: 1
   commit: 087124b
   gate:
@@ -832,7 +832,7 @@ Docs-only: no code changes. Target surface identified via 3-agent parallel explo
 - [ ] Phase 2: Root + product docs (CHANGELOG reset, Linear links strip, app-snapshot cleanup)
 - [ ] Phase 3A: Feature docs archival — stripe, ai, export-reports, sms, context placeholders
 - [ ] Phase 3B: Feature docs audit — chat, billing, residual placeholders
-- [ ] Phase 4: QA + historical cleanup (stale qa reports, agent-os/specs archive)
+- [ ] Phase 4: QA + historical cleanup (stale qa reports, the retired specs/planning workflow (see ADR-0133; replacement on roadmap) archive)
 - [ ] Phase 5: docs/index.yml sync + docs/decisions/README.md index
 
 ### Files targeted
@@ -848,7 +848,7 @@ docs/features/stripe/, ai/, export-reports/, sms/ → docs/archive/features-back
 docs/context/domain-rules/commerce-rules.md → docs/archive/features-backlog/context/
 docs/context/state-transitions/subscription-lifecycle.md → docs/archive/features-backlog/context/
 docs/qa/2026-05-03-*, 2026-05-09-*, 2026-05-10-* → delete
-agent-os/specs/ → docs/archive/project-specs/
+the retired specs/planning workflow (see ADR-0133; replacement on roadmap) → docs/archive/project-specs/
 
 ### History
 
@@ -859,7 +859,7 @@ agent-os/specs/ → docs/archive/project-specs/
   - Phase 2 (root/product): CHANGELOG 1121 → 26 lines; 0 Linear links in roadmap; app-snapshot cleaned; template-capabilities got Status column.
   - Phase 3A: 4 not-implemented feature dirs archived (stripe, ai, export-reports, sms); 2 context placeholders archived; billing + onboarding archived.
   - Phase 3B: chat docs marked; billing moved to archive; onboarding (removed feature) moved to archive.
-  - Phase 4: 87 stale QA report files deleted; agent-os/specs/ archived to docs/archive/project-specs/.
+  - Phase 4: 87 stale QA report files deleted; the retired specs/planning workflow (see ADR-0133; replacement on roadmap) archived to docs/archive/project-specs/.
   - Phase 5: 0 broken paths in docs/index.yml; docs/decisions/README.md got category index for 88 ADRs.
   - Final state: docs/archive/ has 4 dirs (2026-05, dev-history, features-backlog, project-specs).
 
@@ -931,7 +931,7 @@ Cherry-pick committed in Phase 0 (security-findings archive, `5932684`).
 | T2-12 | db | Add composite partial index `idx_user_files_user_active (user_id, created_at DESC) WHERE deleted_at IS NULL`; drop bare `idx_user_files_user_id`. | new migration | XS |
 | T2-13 | db | Add `CHECK (bucket IN ('avatars','files','temp','app-assets'))` or parallel `is_valid_bucket` allowlist. | new migration | XS |
 | T2-14 | code | Add cross-file SSoT banner on `constants.ts` ↔ Deno `_shared/storage-constants.ts` pair (two-adapters Deno drift surface). | both files | XS |
-| MISSING | standards | `agent-os/standards/global/change-burden-of-proof.md` referenced in global CLAUDE.md but not in this project's corpus. Either port from global or remove the reference. | agent-os/standards/ | XS |
+| MISSING | standards | `~/.claude/skills/standards/reference/code-quality.md` referenced in global CLAUDE.md but not in this project's corpus. Either port from global or remove the reference. | .claude/skills/project-standards/reference/ | XS |
 
 **Tier 3 — architectural / behavior-changing, needs design discussion before any code:**
 
@@ -978,7 +978,7 @@ Explicit user request: polish entire app in order of fork-readiness impact, with
 
 Additional signal:
 - 14 T2/T3 items deferred from iter-10 storage deepening
-- `agent-os/standards/global/change-burden-of-proof.md` referenced in 3 project files (dev-principles.md, ADR-0082, progress.md) but did not exist on disk: fork-trap dangling reference
+- `~/.claude/skills/standards/reference/code-quality.md` referenced in 3 project files (dev-principles.md, ADR-0082, progress.md) but did not exist on disk: fork-trap dangling reference
 - `trees/deepen-storage` orphan directory (not a registered worktree, leftover from a removed worktree session)
 
 ### Working mode
@@ -993,7 +993,7 @@ Additional signal:
 ### Pre-flight
 
 - Removed `trees/deepen-storage` orphan directory (was not a registered git worktree; the `refactor/deepen-storage` branch only exists at `origin`, never merged)
-- Created `agent-os/standards/global/change-burden-of-proof.md` (eef4927c): codifies the "default no-op" principle that 3 project files already cited but the file did not exist. Indexed under global.
+- Created `~/.claude/skills/standards/reference/code-quality.md` (eef4927c): codifies the "default no-op" principle that 3 project files already cited but the file did not exist. Indexed under global.
 
 ### Phase A (audit, condensed)
 
@@ -1003,7 +1003,7 @@ Standard Phase A audit skipped: iter-10 had reached terminal convergence on the 
 
 | # | SHA | Track | Closes | Surface |
 |---|---|---|---|---|
-| 1 | eef4927c | Pre-flight | (gap) | `agent-os/standards/global/change-burden-of-proof.md` (new) + index entry |
+| 1 | eef4927c | Pre-flight | (gap) | `~/.claude/skills/standards/reference/code-quality.md` (new) + index entry |
 | 2 | 6e8d8145 | Code | T2-3 + T2-7 | `unwrapEnvelopeOrThrow` helper extracted to `_internal/types.ts`; 3 envelope-check blocks in `file.ts` collapse; empty-file message split from oversized-file message |
 | 3 | f28009d1 | Code | T2-4 | `VALIDATION_ERROR_MESSAGES` → `VALIDATION_ERROR_PREFIXES` rename across `error-messages.ts`, `index.ts`, `file-upload.tsx`; explicit `.startsWith()` contract in comment |
 | 4 | 372f2b47 | Code | T2-9 | Compression fallback: `compressImage` returns `file` (original) when `compressed.size > file.size` (small already-optimized PNG case) |
@@ -1071,7 +1071,7 @@ Score delta: template-readiness sub-skill not re-run (terminal convergence alrea
 
 1. **Concern-layer parallelization beats area parallelization for polish iters.** Splitting by code / DB / docs gave 3 natural batches (5 commits + 1 commit + 4 commits) with zero cross-track file overlap. Splitting by area/module/page would have fragmented the natural batches (the storage hardening migration touches one file; splitting it would have multiplied commits without reducing risk).
 2. **Sequential main-thread beats parallel sub-agent dispatch for small surface.** The 14 T2/T3 items mostly touched 2-3 files each. Spawning 3 sub-agents would have added isolation overhead (each agent gets its own worktree, then 3 separate merges back). Main thread with `/senior-commit` per fix was faster.
-3. **A missing standard is sneakier than a missing file.** `change-burden-of-proof.md` had 3 active references (project standards, ADR, CLAUDE.md global) but no file. Three sessions read those references over months and none flagged it. Fork-trap. Periodic broken-link sweep over `agent-os/standards/**` would catch this; iter-11 added one but did not formalize a recurring sweep.
+3. **A missing standard is sneakier than a missing file.** `change-burden-of-proof.md` had 3 active references (project standards, ADR, CLAUDE.md global) but no file. Three sessions read those references over months and none flagged it. Fork-trap. Periodic broken-link sweep over `.claude/skills/project-standards/reference/**` would catch this; iter-11 added one but did not formalize a recurring sweep.
 4. **Numeric claims in fork-facing docs decay silently.** "193 standards" and "194 conventions" both drifted 6-7 entries off without any reviewer flagging it. Forks read those numbers and assume the docs are maintained. Treat numeric claims in CaC docs as code (re-verify at every iter; if expensive, add a CI check).
 5. **`trees/<name>` directory presence is not a worktree.** `trees/deepen-storage` had a `supabase/` subfolder but git did not list it as a worktree. The `git worktree list` is authoritative; never assume directory presence implies an active worktree.
 
@@ -1094,7 +1094,7 @@ status: closed (material impact; severity floor NOT reached)
 - **Wave D (Mobile):** React Query AsyncStorage persist excludes PII queries (admin/profile/notifications/audit), `mountedRef` guard on sign-up screen, EAS explicit profile flags + `eas.json` cli config, redundant tsconfig overrides removed.
 - **Wave E (Packages/Shared):** `formatDate` empty-string on invalid input (was Unix epoch), `uploadAvatar` session check before compression, `storage-create-upload-url` surfaces real EF error, `"use client"` removed from `@pareto/storage` package source, `VALIDATION_ERROR_PREFIXES` moved out of `_internal/`.
 
-Plus Wave F (separate user commit 13402f01): NQU engineering principles harvested into `agent-os/standards/` DB and schema standards.
+Plus Wave F (separate user commit 13402f01): NQU engineering principles harvested into `.claude/skills/project-standards/reference/` DB and schema standards.
 
 ### Findings summary
 

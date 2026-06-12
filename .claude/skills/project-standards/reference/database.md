@@ -1,6 +1,6 @@
 # Database (Supabase/Postgres)
 
-Cross-links: `./supabase-rpc-rls.md` (RLS, RPC bodies, response envelopes) | `./frontend-ui.md` (pagination UI) | `agent-os/standards/database/` (source files).
+Cross-links: `./supabase-rpc-rls.md` (RLS, RPC bodies, response envelopes) | `./frontend-ui.md` (pagination UI).
 
 ---
 
@@ -362,4 +362,4 @@ Enforce `minLength >= 3` for pg_trgm inputs. `immutable_unaccent()` is orthogona
 
 ## Event Logging
 
-Three log tables: `analytics_events` (business), `audit_log` (compliance), `system_logs` (debugging). DDL + when-to-log matrix: `agent-os/standards/database/event-logging.md`. Retention policy: ADR-0122.
+Three log tables: `analytics_events` (business), `audit_log` (compliance), `system_logs` (debugging). DDL + when-to-log matrix: ADR-0001 (logging tables) + the event-logging migration. Retention policy: ADR-0122.

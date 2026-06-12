@@ -26,4 +26,4 @@ Not implemented yet. Document here when chat/messaging is built.
 
 ## Related Standards
 
-- See `agent-os/standards/supabase/realtime-cleanup.md`
+- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`

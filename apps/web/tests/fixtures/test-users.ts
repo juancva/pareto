@@ -3,7 +3,7 @@
  *
  * IMPORTANT: These values MUST match supabase/seed.sql exactly.
  * Source of truth: supabase/seed.sql §3 (TEST USERS).
- * Convention: agent-os/standards/global/test-user-conventions.md
+ * Convention: .claude/skills/project-standards/reference/testing-tooling.md
  *
  * DO NOT change credentials here without updating seed.sql first.
  */

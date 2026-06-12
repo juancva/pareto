@@ -5,7 +5,7 @@
 //   - Serves both web (cookie session) and mobile (Bearer token) via the same
 //     HTTP endpoint. Mobile calls supabase.functions.invoke() only for Deno EFs;
 //     for JSX email rendering the Node Route Handler is the right layer.
-//   Standard: agent-os/standards/global/backend-layer-selection.md (JSX rendering → Route Handler).
+//   Standard: .claude/skills/project-standards/reference/backend-layers.md (JSX rendering → Route Handler).
 //
 // Idempotency: email_logs is APPEND-ONLY (trigger blocks UPDATE/DELETE).
 //   On send failure: do NOT insert a 'failed' row — it would block retries.
@@ -214,7 +214,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   });
 
   // Generate plain-text fallback. HTML-only emails incur spam-filter penalties.
-  // Standard: agent-os/standards/integrations/email-template-quality.md (L3).
+  // Standard: .claude/skills/project-standards/reference/integrations.md (L3).
   const text = await render(reactElement, { plainText: true });
 
   // 5. Send.

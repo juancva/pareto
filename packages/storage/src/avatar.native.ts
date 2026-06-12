@@ -11,7 +11,7 @@
  * Magic-byte validation is skipped here: RN assets are identified by URI, not
  * byte stream. Picker-side MIME filtering (expo-image-picker) is the equivalent
  * client-side gate, and RLS on storage.objects is the authoritative boundary.
- * See: agent-os/standards/supabase/storage-rls-exception.md
+ * See: .claude/skills/project-standards/reference/supabase-rpc-rls.md
  *
  * Cross-references:
  *   - ADR-0080 two-adapters rule: when fixing a bug here, check avatar.ts (web)

@@ -3,7 +3,7 @@
  * - guards.ts redirects (page-level)
  * - this file returns ActionError | context (server-action level)
  *
- * Standard: agent-os/standards/global/server-actions-security.md
+ * Standard: .claude/skills/project-standards/reference/backend-layers.md
  * ADR-0071: defense-in-depth (auth check in action + RPC re-checks via RLS).
  */
 

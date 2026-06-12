@@ -170,9 +170,9 @@ Standard: `frontend/loading-skeleton-patterns`.
 
 ## Standards referenced
 
-All under `agent-os/standards/frontend/`: `tailwind-design-tokens`, `platform-first-ui`, `typography-spacing-system`, `spacing-scale`, `content-area-layout`, `modal-sheet-drawer-patterns`, `ai-design-system-gotchas`, `accessibility-baseline`, `async-ui-states`, `table-filter-patterns`, `modular-layout`, `toast-notification-system`, `inline-clear-pattern`, `marketing-layout-rhythm`, `data-table-interactivity`, `useEffect-discipline`, `component-patterns`, `form-patterns`, `loading-skeleton-patterns`.
+All under `.claude/skills/project-standards/reference/frontend/`: `tailwind-design-tokens`, `platform-first-ui`, `typography-spacing-system`, `spacing-scale`, `content-area-layout`, `modal-sheet-drawer-patterns`, `ai-design-system-gotchas`, `accessibility-baseline`, `async-ui-states`, `table-filter-patterns`, `modular-layout`, `toast-notification-system`, `inline-clear-pattern`, `marketing-layout-rhythm`, `data-table-interactivity`, `useEffect-discipline`, `component-patterns`, `form-patterns`, `loading-skeleton-patterns`.
 
-Routing + spacing decision tree (when to read vs edit-time): `agent-os/standards/frontend/spacing-scale.md` and the `frontend/*` index in `agent-os/standards/index.yml`.
+Routing + spacing decision tree (when to read vs edit-time): `.claude/skills/project-standards/reference/frontend-ui.md` and the `frontend/*` index in `.claude/skills/project-standards/reference/`.
 
 ## Related rules
 

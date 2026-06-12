@@ -23,4 +23,4 @@ Not implemented yet. Document here when email provider is configured.
 
 ## Related Standards
 
-- See `agent-os/standards/integrations/transactional-email.md`
+- See `.claude/skills/project-standards/reference/integrations.md`

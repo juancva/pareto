@@ -29,7 +29,7 @@ const SEGMENT_LABELS: Record<string, string> = {
  * area, not the area itself. So `/admin/account` -> `Account`, and a future
  * `/admin/users/123/sessions` -> `Users > 123 > Sessions`.
  *
- * Policy: agent-os/standards/frontend/navigation-patterns.md (Breadcrumb policy)
+ * Policy: .claude/skills/project-standards/reference/frontend-ui.md (Breadcrumb policy)
  * Decision: docs/decisions/0116-breadcrumb-omits-area-root.md
  */
 export function buildCrumbs(pathname: string): Crumb[] {

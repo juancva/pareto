@@ -80,5 +80,5 @@ Each tab uses `space-y-8` to separate sections. Sections are wrapped in `<sectio
 
 ## Related Standards
 
-- See `agent-os/standards/frontend/form-patterns.md`
-- See `agent-os/standards/frontend/spacing-scale.md`
+- See `.claude/skills/project-standards/reference/frontend-ui.md`
+- See `.claude/skills/project-standards/reference/frontend-ui.md`

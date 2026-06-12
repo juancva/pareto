@@ -43,7 +43,7 @@ All Track A templates are composed from the shared React Email design-system:
 
 ## Standards
 
-- Design-system standard: `agent-os/standards/frontend/transactional-email-templates.md`
-- Review checklist: `agent-os/standards/integrations/email-template-quality.md`
+- Design-system standard: `.claude/skills/project-standards/reference/integrations.md`
+- Review checklist: `.claude/skills/project-standards/reference/integrations.md`
 - ADR-0111: `docs/decisions/0111-email-activation-and-dry-strategy.md`
 - ADR-0121: `docs/decisions/0121-email-design-system.md`

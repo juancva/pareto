@@ -6,7 +6,7 @@
  * lib/logging/sanitizer.ts (DB logs) and the isomorphic
  * lib/observability/scrub.ts (PostHog). Do NOT add `import "server-only"` here.
  *
- * SSoT standard: agent-os/standards/global/logging-parameter-sanitizer.md
+ * SSoT standard: .claude/skills/project-standards/reference/observability-logging.md
  */
 
 /**

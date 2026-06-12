@@ -34,5 +34,5 @@ Shared database with Row Level Security (RLS). All organization-scoped tables us
 
 ## Related Standards
 
-- See `agent-os/standards/supabase/rls-pragmatic.md`
+- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
 - See `docs/database/supabase-foundation.md` for full RLS policy details

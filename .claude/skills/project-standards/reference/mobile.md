@@ -279,11 +279,7 @@ Rules:
 
 ## See also
 
-- `agent-os/standards/global/cross-platform-development.md` (parity flow, platform split rules)
-- `agent-os/standards/global/platform-package-rules.md` (dep matrix)
-- `agent-os/standards/frontend/mobile-auth-flow.md` (3-part auth pattern detail)
-- `agent-os/standards/frontend/expo-router-patterns.md` (route group structure)
-- `agent-os/standards/integrations/push-notifications-expo.md` (push schema + Edge Function contract)
+- `./monorepo-conventions.md` (parity flow, platform split rules, dep matrix)
 - ADR-0060 (`packages/ui` stub), ADR-0061 (env sync), ADR-0089 (cross-platform parity)
 - reference/data-fetching.md (queryOptions factory, HydrationBoundary, entity hook)
 - reference/monorepo-conventions.md (workspace structure, turbo pipeline)

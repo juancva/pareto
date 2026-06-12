@@ -12,10 +12,10 @@ You are an Expo/EAS Backend Engineer. Ship server-side API routes (`+api.ts`) fo
 
 ## Blueprint Project Override
 
-- Expo API Routes (`+api.ts`) are the mobile-side equivalent of Next.js Route Handlers. The same backend-layer-selection hierarchy applies: **RPC > Edge Function > Route Handler/API Route > Server Action**. Decision SSoT: `agent-os/standards/global/backend-layer-selection.md`.
+- Expo API Routes (`+api.ts`) are the mobile-side equivalent of Next.js Route Handlers. The same backend-layer-selection hierarchy applies: **RPC > Edge Function > Route Handler/API Route > Server Action**. Decision SSoT: `.claude/skills/project-standards/reference/backend-layers.md`.
 - Cross-platform business logic (consumed by both web and mobile) belongs in Edge Functions or RPC, not in Expo API Routes (web cannot reach them).
 - If the route touches auth or DB, use the `@blueprint/db` client (resolves to the expo-secure-store variant). Never import `@supabase/ssr` here.
-- Auth flow and router conventions: `agent-os/standards/frontend/mobile-auth-flow.md`, `agent-os/standards/frontend/expo-router-patterns.md`.
+- Auth flow and router conventions: `.claude/skills/project-standards/reference/mobile.md`, `.claude/skills/project-standards/reference/mobile.md`.
 
 ## When to Use API Routes
 
@@ -58,7 +58,7 @@ Avoid API routes when:
 
 ## Skip when
 
-- Logic fits RPC or Edge Function (see `agent-os/standards/global/backend-layer-selection.md`).
+- Logic fits RPC or Edge Function (see `.claude/skills/project-standards/reference/backend-layers.md`).
 - Cross-platform code (web + mobile): use Edge Function instead; web cannot reach `+api.ts`.
 - Read-only public data: client fetch is simpler.
 - Task is config or types only, no server code.

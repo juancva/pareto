@@ -28,4 +28,4 @@ invited --> active --> suspended --> deactivated --> deleted
 
 ## Related Standards
 
-- See `agent-os/standards/supabase/auth-flow.md`
+- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`

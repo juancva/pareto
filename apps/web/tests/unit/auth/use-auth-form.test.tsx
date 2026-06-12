@@ -7,7 +7,7 @@
  *  - validation error: onSubmit NOT called when schema rejects
  *  - isSubmitting toggles during async work
  *
- * Standard: agent-os/standards/global/pareto-testing.md (P0 auth)
+ * Standard: .claude/skills/project-standards/reference/testing-tooling.md (P0 auth)
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";

@@ -194,7 +194,7 @@ Resend API docs: https://resend.com/docs/api-reference/domains
 |----------|--------|
 | Paired rule? | `~/.claude/rules/` -- no dedicated rule needed (this skill is self-contained) |
 | Paired agent? | None required; runs in main thread |
-| Paired standard? | `agent-os/standards/integrations/email-resend.md` (if it exists) |
+| Paired standard? | `.claude/skills/project-standards/reference/integrations.md` (if it exists) |
 | CLAUDE.md mention? | MEMORY.md: `resend-domain-findmyhome.md`, `resend-setup` skill referenced |
 | MEMORY.md pointer? | `memory/resend-domain-findmyhome.md` covers live domain state |
 | Related skills? | `email-best-practices`, `local-tunnel` (webhook dev), `supabase` |

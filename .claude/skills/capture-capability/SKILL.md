@@ -99,7 +99,7 @@ Then confirm: "Capability '{name}' documented at {tier} tier."
 | 11  | Testing Foundation                  | Vitest config, test helpers, P0/P1/P2 tiers, coverage                   |
 | 12  | Developer Experience                | pnpm scripts, type generation, hot reload, env setup                    |
 | 13  | Documentation System (DAC)          | docs/, index.yml, technical inventory, /update-docs                     |
-| 14  | Coding Standards (agent-os)         | Standards count, domains, enforcement rules                             |
+| 14  | Coding Standards (skills)           | Standards count, domains, enforcement rules                             |
 | 15  | AI Developer Ecosystem              | Skills, agents, rules, hooks, CLAUDE.md                                 |
 | 16  | Feature Registry & Code Patterns    | features/registry.json, Server Actions, form patterns                   |
 | 17  | Configuration & Infrastructure      | next.config.ts, env vars, proxy.ts, monorepo structure                  |
@@ -190,7 +190,7 @@ Use this to detect capabilities that AI tends to miss.
 ### P2 DX/Tooling
 
 - New ADR (architectural decision recorded in `docs/decisions/`)
-- New standard in `agent-os/standards/` (cross-project convention)
+- New standard in `.claude/skills/project-standards/reference/` (cross-project convention)
 - New `.claude/rules/` file that auto-enforces a pattern
 - New skill or agent that accelerates Pareto development
 - New test helper or test pattern

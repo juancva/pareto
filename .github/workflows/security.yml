@@ -6,7 +6,7 @@ name: Security Scan
 # to dev/main, on every push to dev/main, and once a day on a schedule so
 # CVEs that appear without a commit still get caught.
 #
-# Standard SSoT: agent-os/standards/global/ci-security-scanning.md
+# Standard SSoT: .claude/skills/project-standards/reference/testing-tooling.md
 # Companion files: .github/dependabot.yml, .github/SECURITY.md
 #
 # Why pull_request (not pull_request_target):

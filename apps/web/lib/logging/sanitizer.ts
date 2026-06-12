@@ -7,7 +7,7 @@
  *
  * Adapted from build-new's Rails `filter_parameter_logging.rb` pattern
  * (build-new reverse-engineering report 2026-05-23, hallazgos CP-03 / SE-02).
- * SSoT standard: agent-os/standards/global/logging-parameter-sanitizer.md.
+ * SSoT standard: .claude/skills/project-standards/reference/observability-logging.md.
  * ADR addendum: docs/decisions/0022-posthog-optional-db-logging-default.md.
  *
  * Sister scrubber: apps/web/lib/observability/scrub.ts (regex value-scrub for

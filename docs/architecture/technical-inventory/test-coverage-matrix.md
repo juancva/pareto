@@ -440,6 +440,6 @@ Closed the 13 coverage gaps from `docs/qa/2026-06-02-audit-cert-findings.md`. Ne
 
 ## Related Standards
 
-- See `agent-os/standards/global/testing-strategy.md`
-- See `agent-os/standards/global/mocking-strategy.md`
-- See `agent-os/standards/global/testing-file-organization.md`
+- See `.claude/skills/project-standards/reference/testing-tooling.md`
+- See `.claude/skills/project-standards/reference/testing-tooling.md`
+- See `.claude/skills/project-standards/reference/testing-tooling.md`

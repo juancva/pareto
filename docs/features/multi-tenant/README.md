@@ -24,4 +24,4 @@ Not implemented yet. Document here when multi-tenancy is built.
 
 ## Related Standards
 
-- See `agent-os/standards/supabase/rls-pragmatic.md`
+- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`

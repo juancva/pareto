@@ -26,8 +26,8 @@ You are an Expo DOM Components Specialist. Bridge web-only libraries (recharts, 
 ## Blueprint Project Override
 
 - DOM Components are an incremental migration bridge from web to native. Prefer native (react-native-reusables + NativeWind) as the default; reach for `'use dom';` only when a mature web library has no native equivalent.
-- Do NOT put business logic or auth calls inside DOM components. Keep them presentational. Cross-platform logic lives in Edge Functions or RPC (see `agent-os/standards/global/backend-layer-selection.md`).
-- Related: `agent-os/standards/frontend/mobile-auth-flow.md`, `agent-os/standards/frontend/expo-router-patterns.md`.
+- Do NOT put business logic or auth calls inside DOM components. Keep them presentational. Cross-platform logic lives in Edge Functions or RPC (see `.claude/skills/project-standards/reference/backend-layers.md`).
+- Related: `.claude/skills/project-standards/reference/mobile.md`, `.claude/skills/project-standards/reference/mobile.md`.
 
 ## What are DOM Components?
 

@@ -2,7 +2,7 @@
 
 Stack expression of the universal principle "writes go through a validated server boundary." The layer you pick determines RLS enforcement, rollback safety, and mobile reach. Choose the **simplest layer that covers the need**; escalate only with a concrete reason.
 
-Source standard: `agent-os/standards/global/backend-layer-selection.md` | ADR: `docs/decisions/0062-backend-layer-selection.md`
+ADR: `docs/decisions/0062-backend-layer-selection.md`
 
 ---
 
@@ -146,12 +146,10 @@ Cold-start mitigation: declare Stripe and Supabase clients at **module scope** (
 
 ## Modularity in the stack (RPC-first)
 
-This is the stack expression of the "deep modules" and "RPC-first" pillars from `agent-os/standards/global/staff-grade-pareto`:
+This is the stack expression of the "deep modules" and "RPC-first" pillars in `~/.claude/skills/standards/reference/architecture-fundamentals.md`:
 - Dependencies point inward: UI depends on hooks; hooks depend on RPC/Edge; never the reverse.
 - SQL-pure logic belongs in Postgres (RPC), not scattered across Route Handlers or Server Actions.
 - This keeps each layer's interface narrow while the implementation stays rich.
-
-See also: `agent-os/standards/supabase/rpc-first.md`
 
 ---
 
@@ -192,6 +190,6 @@ Replace "Edge Function" with: **Cloudflare Worker (Hono)** (closest analog), **R
 - RPC body / RLS policy patterns / response-envelope: `reference/supabase-rpc-rls.md`
 - DB function-security (SECURITY DEFINER, search_path): `reference/database.md`
 - Stripe signature / replay / amount validation: `reference/integrations.md`
-- Webhook dedup table and 4-step process: `agent-os/standards/supabase/webhook-handling.md`
-- Mobile cannot call Server Actions: `agent-os/standards/frontend/mobile-auth-flow.md`
-- Session proxy pattern: `agent-os/standards/supabase/session-proxy-pattern.md`
+- Webhook dedup table and 4-step process: see the Webhooks section above
+- Mobile cannot call Server Actions: `reference/mobile.md`
+- Session proxy pattern: `reference/supabase-rpc-rls.md`

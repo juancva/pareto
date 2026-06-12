@@ -14,7 +14,7 @@ TECH: [domain]
 
 # Product Roadmap
 
-> **Ubicación canónica:** `docs/product/roadmap.md` — también accesible como `agent-os/product/roadmap.md` (symlink usado por `/shape-spec` y `/plan-product`).
+> **Ubicación canónica:** `docs/product/roadmap.md` — también accesible como `docs/product/roadmap-ideas.md` (symlink usado por `/shape-spec` y `/plan-product`).
 
 Living roadmap for the Pareto boilerplate. Not a committed timeline — a prioritized plan built incrementally. For the full feature backlog with cross-app-type coverage matrix, see `roadmap-ideas.md`.
 

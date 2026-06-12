@@ -210,7 +210,7 @@ G1-G6 resolved.
 
 ## 9. Applicable Standards and Rules
 
-27 frontend standards in `agent-os/standards/frontend/` apply to this codebase. Key ones for the cleanup:
+27 frontend standards in `.claude/skills/project-standards/reference/frontend/` apply to this codebase. Key ones for the cleanup:
 
 | Standard | Relevance |
 |----------|-----------|

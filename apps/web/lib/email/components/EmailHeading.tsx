@@ -1,7 +1,7 @@
 /**
  * EmailHeading: section heading using COLOR_TEXT_PRIMARY and heading weight.
  *
- * Standard: agent-os/standards/frontend/transactional-email-templates.md
+ * Standard: .claude/skills/project-standards/reference/integrations.md
  */
 import type { CSSProperties, ReactNode } from "react";
 import { Heading } from "@react-email/components";

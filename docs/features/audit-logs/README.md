@@ -84,7 +84,7 @@ Implement via `pg_cron` job. Add it when row count crosses ~1M or compliance bec
 
 ## Realtime
 
-`broadcast_audit_log_insert` trigger publishes to a private Realtime channel scoped to admins. The hook `useAdminAuditLogs()` subscribes and invalidates the React Query cache on each broadcast. See `agent-os/standards/supabase/realtime-by-default.md` for channel auth.
+`broadcast_audit_log_insert` trigger publishes to a private Realtime channel scoped to admins. The hook `useAdminAuditLogs()` subscribes and invalidates the React Query cache on each broadcast. See `.claude/skills/project-standards/reference/supabase-rpc-rls.md` for channel auth.
 
 ## Related ADRs
 
@@ -94,6 +94,6 @@ Implement via `pg_cron` job. Add it when row count crosses ~1M or compliance bec
 
 ## Related standards
 
-- `agent-os/standards/database/event-logging.md` (table architecture: 3 active tables + analytics secondary)
-- `agent-os/standards/supabase/audit-log-rpc.md` (RPC security pattern)
-- `agent-os/standards/global/logging-observability.md` (DB-first philosophy)
+- `.claude/skills/project-standards/reference/database.md` (table architecture: 3 active tables + analytics secondary)
+- `.claude/skills/project-standards/reference/supabase-rpc-rls.md` (RPC security pattern)
+- `.claude/skills/project-standards/reference/observability-logging.md` (DB-first philosophy)

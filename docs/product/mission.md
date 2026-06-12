@@ -8,7 +8,7 @@ TECH: [domain]
 
 # Product Mission
 
-> **Ubicación canónica:** `docs/product/mission.md` — también accesible como `agent-os/product/mission.md` (symlink usado por `/shape-spec` y `/plan-product`).
+> **Ubicación canónica:** `docs/product/mission.md` — también accesible como `docs/product/mission.md` (symlink usado por `/shape-spec` y `/plan-product`).
 
 ## Problem
 

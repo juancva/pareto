@@ -1,6 +1,6 @@
 // NO "use client": imported by both the Server Component page (createLoader) and
 // the client table (useQueryStates), so the prefetch and client queryKeys match.
-// Per agent-os/standards/global/data-fetching-strategy.md (shape-match).
+// Per .claude/skills/project-standards/reference/data-fetching.md (shape-match).
 import { parseAsString, parseAsInteger, type inferParserType } from "nuqs/server";
 import type { AdminUsersParams } from "@repo/hooks";
 

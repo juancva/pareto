@@ -1,7 +1,7 @@
 -- Post-Squash Hardening Verification Probe
 --
 -- Asserts the three security primitives that `supabase db dump` (pg_dump) drops
--- on every squash (ADR-0096 / agent-os/standards/supabase/post-squash-hardening.md).
+-- on every squash (ADR-0096 / .claude/skills/project-standards/reference/database.md).
 -- Run AFTER `supabase db reset` (it is wired into scripts/squash-to-main.sh Step 2).
 -- Each assertion RAISEs EXCEPTION on regression, so psql exits non-zero and the
 -- squash stops before a regressed baseline can be committed.

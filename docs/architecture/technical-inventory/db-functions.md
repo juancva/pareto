@@ -52,7 +52,7 @@ Tiers support **forks and MVPs**: what you can defer removing without breaking c
 | -------------------------- | ------- | ------------------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `immutable_unaccent(text)` | `text`  | IMMUTABLE PARALLEL SAFE STRICT | —    | Wraps `extensions.unaccent()` as IMMUTABLE for use in GIN functional index expressions. Strips diacritics: é→e, ñ→n, ü→u. Returns NULL for NULL (STRICT) | `supabase/migrations/20260404013626_unaccent_search_infrastructure.sql` |
 
-Standard: `agent-os/standards/database/accent-insensitive-search.md`.
+Standard: `.claude/skills/project-standards/reference/database.md`.
 
 ---
 
@@ -145,5 +145,5 @@ No functions in the base template. When a feature ships as an installable module
 
 ## Related standards
 
-- See `agent-os/standards/supabase/rpc-first.md`
-- See `agent-os/standards/supabase/type-safe-rpc.md`
+- See `.claude/skills/project-standards/reference/backend-layers.md`
+- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`

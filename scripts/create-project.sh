@@ -25,7 +25,7 @@ fi
 #   pnpm dlx shadcn@latest init --preset b1Z5tkzpI  (blue/Radix)
 #   pnpm dlx shadcn@latest init --preset bIkeymG    (neutral/Radix)
 #
-#   Standard: agent-os/standards/frontend/design-system-primitive.md
+#   Standard: .claude/skills/project-standards/reference/frontend-ui.md
 # =============================================================================
 
 PARETO_DIR="$(cd "$(dirname "$0")/.." && pwd)"

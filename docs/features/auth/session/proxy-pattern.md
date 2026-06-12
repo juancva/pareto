@@ -51,5 +51,5 @@ After session validation, `proxy.ts` runs these fire-and-forget side effects. Th
 ## Reference
 
 - Rule: `.claude/rules/proxy-public-files.md` (PUBLIC_FILES protection)
-- Standard: `agent-os/standards/supabase/session-proxy-pattern.md`
+- Standard: `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
 - Feature: `docs/features/admin/user-activity-tracking.md` (last-active side effect)

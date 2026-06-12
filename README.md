@@ -15,7 +15,7 @@ _En espanol: calidad nivel Staff Engineer aplicada con esfuerzo Pareto. Forkeas 
 
 Pareto treats AI coding assistants (Claude Code, Cursor, Codex) as first-class collaborators, not a bolt-on. The AI ecosystem is the moat:
 
-- **207 coding standards** in `agent-os/standards/` codify HOW: backend layer selection (RPC > Edge > Route > Server Action), RLS pragmatic, response envelopes, query anti-patterns, React Native parity. Your AI reads them, you do not re-explain.
+- **207 coding standards** in `.claude/skills/project-standards/reference/` codify HOW: backend layer selection (RPC > Edge > Route > Server Action), RLS pragmatic, response envelopes, query anti-patterns, React Native parity. Your AI reads them, you do not re-explain.
 - **106 ADRs** in `docs/decisions/` lock in WHY. Past decisions never get re-debated.
 - **DAC (Documentation-as-Context)** in `docs/`: `index.yml` master manifest + technical inventory as a DRY guard so AI checks before duplicating.
 - **Claude Code config baked in**: project rules in `.claude/rules/` (auto-loaded by context), project skills in `.claude/skills/`, MCP servers (`shadcn`, `posthog`) wired, `CLAUDE.md` with explicit conventions.

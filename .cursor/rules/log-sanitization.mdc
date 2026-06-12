@@ -70,7 +70,7 @@ Rails.application.config.filter_parameters += [
 ]
 ```
 
-Pareto equivalent: `apps/web/lib/logging/sanitizer.ts` (to be created per standard `agent-os/standards/global/logging-parameter-sanitizer.md`).
+Pareto equivalent: `apps/web/lib/logging/sanitizer.ts` (to be created per standard `.claude/skills/project-standards/reference/observability-logging.md`).
 
 ## Skip when
 
@@ -80,7 +80,7 @@ Pareto equivalent: `apps/web/lib/logging/sanitizer.ts` (to be created per standa
 
 ## SSoT standard
 
-`agent-os/standards/global/logging-parameter-sanitizer.md`
+`.claude/skills/project-standards/reference/observability-logging.md`
 
 ## Cross-refs
 

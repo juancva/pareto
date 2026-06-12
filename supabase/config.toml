@@ -220,7 +220,7 @@ password_requirements = "lower_upper_letters_digits"
 # (signup confirm + magic-link retry + password reset = >2) and made E2E email tests
 # impossible to run more than twice per hour. 30/h is a prod-reasonable baseline.
 # Forks on the Supabase-bundled SMTP (2/h hard cap) MUST configure custom SMTP
-# (Resend/Postmark) for this to take effect. See agent-os/standards rate-limits.
+# (Resend/Postmark) for this to take effect. See .claude/skills/project-standards/reference/supabase-rpc-rls.md (rate limits).
 email_sent = 30
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
@@ -526,7 +526,7 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # When `supabase link --project-ref <prod-ref>` is set to a project tagged as
 # `production` in `supabase/config.toml`, the values below override the local
 # defaults above. This is the dev/prod split required by
-# `agent-os/standards/global/dev-vs-prod-config-split`.
+# `.claude/skills/project-standards/reference/monorepo-conventions.md`.
 #
 # WHY this block exists:
 # Local dev runs with relaxed auth (no email confirmation, 1s rate limits,

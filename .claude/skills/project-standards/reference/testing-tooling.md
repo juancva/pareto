@@ -431,11 +431,4 @@ Shared packages (`packages/hooks`, `packages/validators`, `packages/utils`) use 
 ## Cross-references
 
 - `testing-philosophy.md` (user skill) — Pareto 80/20, TDD-for-critical, what-NOT-to-test, visual regression when-to-invest
-- `agent-os/standards/global/testing-strategy.md` — source of truth for toolchain + RLS patterns
-- `agent-os/standards/global/ci-test-gates.md` — gate mapping + flaky policy
-- `agent-os/standards/global/test-user-conventions.md` — @example.com grammar, identity types
-- `agent-os/standards/global/test-data-management.md` — factories, isolation, DB seeding
-- `agent-os/standards/global/testing-file-organization.md` — colocation rules
-- `agent-os/standards/global/browser-debugging.md` — full agent-browser + DevTools MCP reference
-- `agent-os/standards/global/visual-regression.md` — Playwright visual regression setup
-- `supabase/rls-pragmatic.md` — RLS policy design
+- `./supabase-rpc-rls.md` — RLS policy design + two-layer RLS test patterns

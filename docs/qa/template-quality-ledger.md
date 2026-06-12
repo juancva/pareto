@@ -4,7 +4,7 @@ Cross-session state dashboard for the Pareto template. **SSoT** for "how is each
 
 Sibling artifact: `docs/qa/template-polish/progress.md` (operations log per iter, append-only).
 
-Standard: `agent-os/standards/global/template-polish-discipline.md`
+Standard: `~/.claude/skills/standards/reference/process-discipline.md`
 
 > **How to use:**
 > 1. Read this file at the start of any session touching template polish
@@ -53,5 +53,5 @@ Not tracked yet. Add a row when one of these accumulates concrete pending items:
 
 - Operations log: `docs/qa/template-polish/progress.md`
 - App health: `docs/product/app-snapshot.md` (Bugs + Tech Debt)
-- Standard: `agent-os/standards/global/template-polish-discipline.md`
+- Standard: `~/.claude/skills/standards/reference/process-discipline.md`
 - Skill: `/polish-template`

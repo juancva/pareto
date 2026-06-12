@@ -112,7 +112,7 @@ Canonical pattern (ADR-0113, standard `global/data-fetching-strategy`): each ent
 > by `scripts/verify-post-squash-hardening.sql`. Topics: `admin-users-updates`,
 > `admin-audit-logs-updates`, `legal-pages-updates` (admin only), `app-settings-updates` (ALL
 > authenticated, drives branding), `user:{uid}:profile` (owner only). See ADR-0096 +
-> `agent-os/standards/supabase/realtime-broadcast-hardening.md`.
+> `.claude/skills/project-standards/reference/supabase-rpc-rls.md`.
 
 | Hook                                            | Type     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                      | File                                             |
 | ----------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -171,5 +171,5 @@ Margin-free form UI primitives for React Native. Parent composes via `flex flex-
 
 ## Related Standards
 
-- See `agent-os/standards/react-query/query-key-factory.md`
-- See `agent-os/standards/react-query/staletime-tiers.md`
+- See `.claude/skills/project-standards/reference/data-fetching.md`
+- See `.claude/skills/project-standards/reference/data-fetching.md`

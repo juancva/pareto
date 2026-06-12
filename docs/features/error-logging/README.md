@@ -85,5 +85,5 @@ Failure branches: DB insert to `system_logs` fails -> PostHog still receives the
 
 ## Related standards
 
-- `agent-os/standards/global/logging-observability.md`
-- `agent-os/standards/global/error-taxonomy.md`
+- `.claude/skills/project-standards/reference/observability-logging.md`
+- `.claude/skills/project-standards/reference/observability-logging.md`

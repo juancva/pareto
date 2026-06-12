@@ -5,7 +5,7 @@
  *   Success: { data, error: null } with HTTP 200
  *   Error:   { data: null, error: { code, message } } with HTTP 4xx/5xx
  *
- * SSoT: agent-os/standards/supabase/response-envelope.md
+ * SSoT: .claude/skills/project-standards/reference/supabase-rpc-rls.md
  */
 
 import { corsHeaders } from "./cors.ts";

@@ -16,12 +16,12 @@ files:
     status: active
     tech: [domain]
   - path: product/mission.md
-    context: "Load when understanding what the product is, who it's for, and why it exists. Also accessible at agent-os/product/mission.md (symlink used by /shape-spec)."
+    context: "Load when understanding what the product is, who it's for, and why it exists. Also accessible at docs/product/mission.md (symlink used by /shape-spec)."
     priority: high
     status: active
     tech: [domain]
   - path: product/fork-checklist-ui-copy.md
-    context: "Load when forking Pareto and choosing UI capitalization (sentence vs hybrid vs title case). Human checklist with pros/cons; ties to agent-os ui-text-capitalization."
+    context: "Load when forking Pareto and choosing UI capitalization (sentence vs hybrid vs title case). Human checklist with pros/cons; ties to project-standards skill (frontend-ui reference), ui-text-capitalization."
     priority: medium
     status: active
     tech: [domain, nextjs]
@@ -31,7 +31,7 @@ files:
     status: active
     tech: [domain]
   - path: product/roadmap.md
-    context: "Load when planning features or understanding the phased build plan (Phase 1/2/3). For the detailed backlog with lifecycle status, see product/roadmap-ideas.md. Also accessible at agent-os/product/roadmap.md (symlink)."
+    context: "Load when planning features or understanding the phased build plan (Phase 1/2/3). For the detailed backlog with lifecycle status, see product/roadmap-ideas.md. Also accessible at docs/product/roadmap-ideas.md (symlink)."
     priority: high
     status: active
     tech: [domain]

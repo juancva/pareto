@@ -19,7 +19,7 @@ import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
  * shape so invalid combinations are rejected with a clear error before the
  * RPC is ever called. Forks that introduce new keys must add a variant here.
  *
- * Standard: agent-os/standards/global/server-actions-security.md
+ * Standard: .claude/skills/project-standards/reference/backend-layers.md
  */
 const stringValueShared = {
   description: z.string().max(500).optional(),

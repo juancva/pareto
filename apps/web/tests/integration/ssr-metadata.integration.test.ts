@@ -32,7 +32,7 @@
  * Note: routes under (auth) group inherit layout metadata by design (rule:
  * `mandatory-page-metadata.md`). We assert that the inherited metadata renders.
  *
- * Standard: agent-os/standards/global/testing-strategy.md (SSR Smoke Test section)
+ * Standard: .claude/skills/project-standards/reference/testing-tooling.md (SSR Smoke Test section)
  */
 
 import { describe, expect, it } from "vitest";

@@ -74,9 +74,9 @@ TECH: [supabase]
 
 ## Related Standards
 
-- See `agent-os/standards/supabase/auth-flow.md`
-- See `agent-os/standards/global/security-first.md`
+- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
+- See `~/.claude/skills/standards/reference/security-principles.md`
 
 ## Related Patterns
 
-**Edge Function calls:** All authenticated Edge Function calls must refresh the session token first. See `agent-os/standards/supabase/edge-function-design.md` (Client-Side Auth Pattern section).
+**Edge Function calls:** All authenticated Edge Function calls must refresh the session token first. See `.claude/skills/project-standards/reference/backend-layers.md` (Client-Side Auth Pattern section).

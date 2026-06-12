@@ -37,7 +37,7 @@ fixes ship before public details.
 This policy covers:
 
 - The Pareto template repository itself (this repo).
-- Code patterns and standards documented in `agent-os/standards/` that, if misapplied, would
+- Code patterns and standards documented in `.claude/skills/project-standards/reference/` that, if misapplied, would
   produce a vulnerability in any fork.
 
 Forks: the fork maintainer owns vulnerabilities specific to their deployment. Report those

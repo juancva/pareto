@@ -37,7 +37,7 @@ Hosted values: [Supabase Dashboard > Project Settings > API](https://supabase.co
 
 **Physical device:** `127.0.0.1:54321` is fine for simulators on the same computer. For a **real phone**, use your dev machine’s **LAN IP** for the Supabase API URL in both web and mobile env files, or point both apps at a hosted Supabase project. See `docs/database/supabase-foundation.md` §12.
 
-Note: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the new name for the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Both work during the transition period. See `agent-os/standards/supabase/env-variables.md`.
+Note: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the new name for the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Both work during the transition period. See `.claude/skills/project-standards/reference/monorepo-conventions.md`.
 
 Root `.env.example` lists all optional variables (PostHog, Resend, OAuth, and so on) across apps.
 
@@ -60,7 +60,7 @@ npx shadcn@latest add <component-name>
 
 ## Proxy Pattern
 
-This project uses `proxy.ts` at root instead of `middleware.ts`. This is the Supabase starter kit pattern for session management. See `agent-os/standards/supabase/session-proxy-pattern.md`.
+This project uses `proxy.ts` at root instead of `middleware.ts`. This is the Supabase starter kit pattern for session management. See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`.
 
 Do NOT create a `middleware.ts` file -- it would conflict with `proxy.ts`.
 
@@ -177,6 +177,6 @@ See CLAUDE.md "Development Workflow" section for full details.
 
 ## Related Standards
 
-- See `agent-os/standards/supabase/env-variables.md`
-- See `agent-os/standards/global/env-management.md`
-- See `agent-os/standards/global/git-workflow.md`
+- See `.claude/skills/project-standards/reference/monorepo-conventions.md`
+- See `.claude/skills/project-standards/reference/monorepo-conventions.md`
+- See `~/.claude/skills/standards/reference/process-discipline.md`

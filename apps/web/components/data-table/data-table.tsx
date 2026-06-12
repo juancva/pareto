@@ -235,7 +235,7 @@ export function DataTable<TData, TValue>({
         </TableBody>
       </TableWithOverflowHint>
 
-      {/* For cursor-based pagination, see agent-os/standards/database/cursor-pagination.md */}
+      {/* For cursor-based pagination, see .claude/skills/project-standards/reference/database.md */}
       <DataTablePagination
         table={table}
         pageCount={pageCount}

@@ -4,7 +4,7 @@
  * Generic branding via props so each fork can customize without touching this file.
  * Uses EmailLayout + primitives; zero inline style objects (all values via tokens).
  *
- * Standard: agent-os/standards/frontend/transactional-email-templates.md
+ * Standard: .claude/skills/project-standards/reference/integrations.md
  * Token SSoT: apps/web/lib/email/styles.ts
  */
 import {

@@ -2,7 +2,7 @@
  * Canonical pathname strings and related URL segments (single source of truth).
  * Use for: sidebar links, Next.js redirects, `router.push`, tests, breadcrumb maps.
  *
- * @see agent-os/standards/global/naming-conventions.md (Canonical pathname constants)
+ * @see ~/.claude/skills/standards/reference/code-quality.md (Canonical pathname constants)
  */
 
 const ADMIN_BASE = "/admin";

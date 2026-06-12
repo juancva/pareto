@@ -23,4 +23,4 @@ Not implemented yet. Document here when image optimization pipeline is configure
 
 ## Related Standards
 
-- See `agent-os/standards/supabase/storage-and-images.md`
+- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`

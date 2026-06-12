@@ -222,7 +222,7 @@ Required vars (the dev server fails fast if missing): `NEXT_PUBLIC_SUPABASE_URL`
 dev, prod URL in production: it drives canonical URLs in JSON-LD, OG tags, sitemap, and auth
 email redirects).
 
-Optional mobile: run `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env (no manual copy needed). Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults), and walk `agent-os/standards/global/pre-fork-security-checklist.md` (ALLOWED_ORIGINS, prod auth overrides, verified sending domain) before the first non-local deploy.
+Optional mobile: run `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env (no manual copy needed). Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults), and walk `~/.claude/skills/standards/reference/security-principles.md` (ALLOWED_ORIGINS, prod auth overrides, verified sending domain) before the first non-local deploy.
 
 ### `app_role` JWT claim (auth hook): manual enable on remote
 
