@@ -14,7 +14,36 @@
 import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
 
 /**
- * Single-page auth and utility routes — exact-match only.
+ * Re-login candidates: pages that prompt for credentials (or restart the auth
+ * flow). Forbidden as return-url destinations: redirecting back to them after
+ * login creates a redirect loop. Consumed by `validateRedirectUrl()`.
+ */
+export const RELOGIN_AUTH_ROUTES = [
+  "/login",
+  "/sign-up",
+  "/forgot-password",
+  "/confirm",
+  "/callback",
+] as const;
+
+/**
+ * Terminal auth routes: terminal or error-state pages that never prompt for
+ * re-login, so they are safe as return-url destinations.
+ *   /update-password  - post-OTP password change page (navigated TO from email link)
+ *   /sign-up-success  - terminal confirmation page (no further auth action)
+ *   /error            - error display page (no auth loop risk)
+ *   /logout           - actively clearing session
+ */
+export const TERMINAL_AUTH_ROUTES = [
+  "/update-password",
+  "/sign-up-success",
+  "/error",
+  "/logout",
+] as const;
+
+/**
+ * Single-page auth and utility routes (exact-match only). Union of the two
+ * lists above: every auth route is either a re-login candidate or terminal.
  * Each entry is a standalone page with NO public descendants.
  * If you need a route with public child routes, add it to PUBLIC_ROUTES instead.
  *
@@ -23,15 +52,8 @@ import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
  * See rule: `.claude/rules/proxy-public-routes-no-descendants.md`.
  */
 export const PUBLIC_AUTH_ROUTES: readonly string[] = [
-  "/login",
-  "/sign-up",
-  "/forgot-password",
-  "/update-password",
-  "/sign-up-success",
-  "/error",
-  "/confirm",
-  "/callback",
-  "/logout",
+  ...RELOGIN_AUTH_ROUTES,
+  ...TERMINAL_AUTH_ROUTES,
 ];
 
 /**
