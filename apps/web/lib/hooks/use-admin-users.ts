@@ -63,16 +63,10 @@ function useDeactivateUser() {
       if (error) throw toAppError(error);
       return data as unknown as AdminMutationStatus;
     },
-    onSuccess: (data, userId) => {
+    // No client-side audit log: the RPC writes the audit row in the same
+    // transaction as the deactivation (migration 20260611130000).
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
-      // Skip audit on no-op (stale UI click on an already-deactivated user).
-      if (data?.status === "ok") {
-        void logAdminAction({
-          action: AUDIT_ACTIONS.USER_DEACTIVATED,
-          entityType: ENTITY_TYPES.USER,
-          entityId: userId,
-        });
-      }
     },
     onError: (err) => reportError(err),
   });
@@ -90,15 +84,10 @@ function useReactivateUser() {
       if (error) throw toAppError(error);
       return data as unknown as AdminMutationStatus;
     },
-    onSuccess: (data, userId) => {
+    // No client-side audit log: the RPC writes the audit row in the same
+    // transaction as the reactivation (migration 20260611130000).
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
-      if (data?.status === "ok") {
-        void logAdminAction({
-          action: AUDIT_ACTIONS.USER_REACTIVATED,
-          entityType: ENTITY_TYPES.USER,
-          entityId: userId,
-        });
-      }
     },
     onError: (err) => reportError(err),
   });
