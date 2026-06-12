@@ -70,6 +70,64 @@ describe("logError", () => {
   });
 });
 
+describe("logError — alertable escalation ({ alert: true })", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("pages PostHog with the SAME sanitized payload that goes to system_logs", async () => {
+    await logError(
+      "auth/callback",
+      "Consent write failed for user@example.com",
+      { documentType: "terms_of_service", password: "leak" },
+      { alert: true },
+    );
+
+    expect(mockRpc).toHaveBeenCalledWith("log_event", {
+      p_level: "error",
+      p_source: "auth/callback",
+      p_message: "Consent write failed for [REDACTED]",
+      p_context: { documentType: "terms_of_service", password: "[REDACTED]" },
+    });
+    expect(mockReportError).toHaveBeenCalledOnce();
+    const [err, context] = mockReportError.mock.calls[0];
+    expect((err as Error).message).toBe("Consent write failed for [REDACTED]");
+    expect(context).toEqual({
+      source: "auth/callback",
+      documentType: "terms_of_service",
+      password: "[REDACTED]",
+    });
+  });
+
+  it("does NOT page PostHog when alert is omitted and the RPC succeeds", async () => {
+    await logError("auth/callback", "Routine error", {});
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
+  it("pages exactly ONCE when alert: true AND the logging RPC fails (no double page)", async () => {
+    mockRpc.mockRejectedValueOnce(new Error("DB connection lost"));
+
+    await expect(logError("system", "Crash", {}, { alert: true })).resolves.toBeUndefined();
+    // The alert page already went out; callRpc's internal fallback is suppressed.
+    expect(mockReportError).toHaveBeenCalledOnce();
+  });
+
+  it("still pages once via fallback when the sanitizer throws before the alert page", async () => {
+    const badContext: Record<string, unknown> = {};
+    Object.defineProperty(badContext, "bad", {
+      get() {
+        throw new Error("getter boom");
+      },
+      enumerable: true,
+    });
+
+    await expect(
+      logError("test/alert", "message", badContext, { alert: true }),
+    ).resolves.toBeUndefined();
+    expect(mockReportError).toHaveBeenCalledOnce();
+  });
+});
+
 describe("logWarn", () => {
   beforeEach(() => {
     vi.clearAllMocks();

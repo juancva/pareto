@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
-import { reportError } from "@/lib/observability";
 import { getClientIp } from "@/lib/security/client-ip";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
@@ -90,18 +89,15 @@ async function recordSignupConsent(
       p_user_agent: userAgent,
     });
     if (error) {
-      void logError("auth/callback", "Failed to record consent post-confirmation", {
-        documentType,
-        errorCode: error.code ?? "unknown",
-      });
-      // SEC-1: escalate to observability so a missing GDPR consent record is
-      // alertable, not just buried in the DB log. Best-effort: still never blocks
-      // the user from reaching the app.
-      reportError(new Error("Failed to record consent post-confirmation"), {
-        context: "auth/callback",
-        documentType,
-        errorCode: error.code ?? "unknown",
-      });
+      // SEC-1: alert: true escalates to observability so a missing GDPR consent
+      // record is alertable, not just buried in the DB log. Best-effort: still
+      // never blocks the user from reaching the app.
+      void logError(
+        "auth/callback",
+        "Failed to record consent post-confirmation",
+        { documentType, errorCode: error.code ?? "unknown" },
+        { alert: true },
+      );
     }
   }
 }

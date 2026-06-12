@@ -1,6 +1,6 @@
 # ADR-0135: Telemetry keeps the dual API; alert escalation via logError option
 
-**Status:** Accepted (design approved 2026-06-11; implementation pending)
+**Status:** Accepted (design approved 2026-06-11; implemented 2026-06-11)
 **Date:** 2026-06-11
 **Cross-ref:** ADR-0020 (DB-first logging), ADR-0022 (PostHog observability opt-in), `agent-os/standards/global/logging-observability.md`
 

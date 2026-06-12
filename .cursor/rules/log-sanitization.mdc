@@ -13,10 +13,10 @@ When writing code that calls `logError`, `logAudit`, `logIntegration`, or `logAn
 
 You are writing or editing TypeScript that calls any of these functions with an `extras`, `metadata`, `params`, or similar object argument:
 
-- `logError(message, extras?)`
-- `logAudit(action, metadata?)`
-- `logIntegration(provider, payload?)`
-- `logAnalytics(event, properties?)`
+- `logError(source, message, context?, opts?)` (`opts.alert: true` = alertable error, also pages PostHog with the same sanitized payload; ADR-0135)
+- `logAudit(payload)`
+- `logIntegration(payload)`
+- `logAnalytics(payload)`
 
 ## Sensitive field names (redact automatically)
 
@@ -70,7 +70,7 @@ Rails.application.config.filter_parameters += [
 ]
 ```
 
-Pareto equivalent: `apps/web/lib/logging/sanitizer.ts` (to be created per standard `agent-os/standards/global/logging-parameter-sanitizer.md`).
+Pareto equivalent: `apps/web/lib/logging/sanitizer.ts` — a thin DB-policy applier over the unified scrub core `apps/web/lib/sanitization/scrub.ts` (one walker, sink policies as data: DB preserves UUIDs, PostHog redacts them; ADR-0135). Keys/patterns SSoT: `apps/web/lib/sanitization/`. Standard: `agent-os/standards/global/logging-parameter-sanitizer.md`.
 
 ## Skip when
 

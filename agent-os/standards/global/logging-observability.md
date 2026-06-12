@@ -4,6 +4,22 @@ Know what happened, when, and why — without logging PII.
 
 > **Analogía:** Como las cámaras de seguridad de un edificio — no graban conversaciones privadas (PII), pero sí registran quién entró, a qué hora, y por qué puerta. Si algo sale mal, puedes revisar la grabación.
 
+## Telemetry Contract: logError vs reportError (ADR-0135, MANDATORY)
+
+The dual API is deliberate — it communicates a real architectural boundary (DB-first logging, ADR-0020, vs opt-in observability, ADR-0022). Do NOT propose a unified telemetry module with sinks; rejected by ADR-0135.
+
+| Situation | Call |
+|-----------|------|
+| Server error (any try/catch) | `logError(source, message, context)` — ALWAYS |
+| Alertable server error (a human must act: GDPR consent write failure, email provider down) | `logError(source, message, context, { alert: true })` — writes `system_logs` AND pages PostHog with the SAME sanitized payload |
+| Client error | `reportError(error, context)` — client code physically cannot reach `system_logs` |
+
+Rules:
+
+- **NEVER hand-build a manual `logError` + `reportError` double call** on the server — that is exactly what `{ alert: true }` replaces (same payload, sanitized once, no double page when the logging RPC itself fails).
+- "Alertable error" is a domain term: see root `CONTEXT.md`.
+- Scrubbing is policy-owned per sink: one core walker in `lib/sanitization/scrub.ts`; `DB_POLICY` preserves UUIDs (forensic audit ids), `POSTHOG_POLICY` redacts them (anti-enumeration). Parity acceptance test: `apps/web/tests/unit/sanitization/scrub-parity.test.ts`.
+
 ## Structured Logging (Server-Side)
 
 ```ts
@@ -127,6 +143,7 @@ See `docs/infrastructure/posthog/README.md` for MCP setup.
 ## Rules
 
 - **Structured JSON** over string concatenation — always
+- **Telemetry contract:** server ALWAYS `logError`; alertable → `{ alert: true }`; client → `reportError`; never a manual double call (ADR-0135)
 - **Never log PII** — see `error-sanitization` standard
 - **Client errors → observability layer** (PostHog primary, Sentry complement) — not just console
 - **Core Web Vitals** — track in production to catch performance regressions
