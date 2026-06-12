@@ -51,6 +51,7 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `observability.test.ts`        | `lib/observability/` facade — `reportError`, `trackEvent`, `identifyUser`, `resetUser` gate correctly on env var; 8 tests                                             | P1       | pass   | `tests/unit/observability/observability.test.ts`       |
 | `avatars-server.test.ts`       | `getSignedAvatarUrl()` — signed URL generation, expiry param, storage error handling; 2 tests                                                                         | P1       | pass   | `tests/unit/storage/avatars-server.test.ts`            |
 | `file-actions.test.ts`         | `lib/storage/file-actions.ts` Server Actions — auth guard, MIME/size validation, signed URL creation, file row tracking, deletion order (storage before DB); 21 tests | P1       | pass   | `tests/unit/storage/file-actions.test.ts`              |
+| `storage-constants-parity.test.ts` | Cross-runtime storage constants parity (ADR-0080) — imports the three mirrored copies (packages/storage TS, supabase/functions Deno `_shared`, apps/web lib TS) and compares content: entity types, upload buckets, MIME allowlist (`ALLOWED_MIME_TYPES` Deno vs `FILE_UPLOAD_MIME_TYPES` TS), MIME maps, size cap, timeout bounds; pins the documented avatars-bucket bypass; 9 tests | P1 | pass | `packages/storage/src/_internal/storage-constants-parity.test.ts` |
 | `use-legal-pages.test.ts`      | `useUpsertLegalPage` mutation — `expectedUpdatedAt` forwarded to RPC, ERRCODE `40001` mapped to `LegalPageConflictError`, successful path returns `LegalPageRaw` with fresh `updated_at`; 4 tests | P1 | pass | `packages/hooks/__tests__/use-legal-pages.test.ts` |
 | `legal-page-editor.test.tsx`   | `LegalPageEditor` component — `savingRef` double-submit guard (S13), `expectedUpdatedAt` baseline advances on success, `conflictOpen` AlertDialog opens on `LegalPageConflictError`, conflict resolve resets to `initialContent` + current `updatedAt`; 4 tests | P1 | pass | `apps/web/tests/unit/admin/legal-page-editor.test.tsx` |
 
@@ -429,6 +430,15 @@ Closed the 13 coverage gaps from `docs/qa/2026-06-02-audit-cert-findings.md`. Ne
 | E2E P2 | `apps/web/tests/e2e/error-page.spec.ts` | /error reason->message render |
 | E2E P0 | `apps/web/tests/e2e/auth/otp-confirm.spec.ts` | /confirm negatives + real-token positive |
 | E2E P2 | `apps/web/tests/e2e/api-ai-chat.spec.ts` | auth 401 + 503 degradation (+ AI_CHAT_LIVE=1 streaming) |
+
+## Storage constants parity (C5, 2026-06-11)
+
+ADR-0080 declared the storage allowlists MUST-match across runtimes, but nothing enforced it. Two layers now do:
+
+| Layer | File | Covers |
+|---|---|---|
+| Unit P1 (PR gate) | `packages/storage/src/_internal/storage-constants-parity.test.ts` | The three importable copies (packages/storage TS, Deno `_shared`, apps/web lib TS) compared by content |
+| Integration P1 (`SUPABASE_INTEGRATION=1`) | `apps/web/tests/integration/storage/entity-type-sql-parity.integration.test.ts` | SQL `is_valid_entity_type` vs TS `ALLOWED_ENTITY_TYPES` against real local Postgres: every allowed value true, non-allowlisted false, NULL in returns NULL; service-role client (EXECUTE revoked from anon/authenticated) |
 
 **EF Deno runner (known limitation):** `pnpm test:functions` runs with `--node-modules-dir=auto --no-check`. The `auto` flag is required because pnpm's symlinked `node_modules` is not followed by Deno's `npm:` resolution; `--no-check` is required because that flag then exposes pnpm's `@types/react`, which conflicts with `send-email-hook`'s React Email render type-check. Net: EF tests validate guard-order at RUNTIME; per-file type-checking is still available via `deno check <file>`. send-email-hook's react import is pinned to the exact lockfile version so the runner does not clobber `node_modules/react`.
 
