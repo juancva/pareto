@@ -48,7 +48,7 @@ idempotency_key, idempotency-key, request_id, trace_id
 email   // email, email_address, user_email, contact_email
 ```
 
-Reference implementation: `apps/web/lib/logging/sanitizer.ts`. Tests: `apps/web/tests/unit/logging/sanitizer.test.ts`.
+Reference implementation: `apps/web/lib/logging/sanitizer.ts` — since ADR-0135 a thin DB-policy applier; the traversal lives in the unified core `apps/web/lib/sanitization/scrub.ts` (shared with the PostHog applier `apps/web/lib/observability/scrub.ts`, policies as data). Tests: `apps/web/tests/unit/logging/sanitizer.test.ts` + parity `apps/web/tests/unit/sanitization/scrub-parity.test.ts`.
 
 ```ts
 // Canonical sanitize() signature
