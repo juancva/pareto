@@ -49,14 +49,26 @@ describe("scrubPII", () => {
     expect(scrubPII(undefined)).toBeUndefined();
   });
 
-  it("caps recursion depth", () => {
-    const deep = { a: { b: { c: { d: { e: { email: "deep@example.com" } } } } } };
-    const out = scrubPII(deep) as typeof deep;
-    // depth 4 means the deepest string at level 5 is NOT visited
-    expect(out.a.b.c.d.e.email).toBe("deep@example.com");
-    // shallower levels are
+  it("redacts past the depth ceiling instead of passing values through", () => {
+    // Unified core (ADR-0135): beyond MAX_DEPTH (16) the value is replaced with
+    // the redaction token — fail-closed, unlike the old depth-4 pass-through.
+    let deep: Record<string, unknown> = { email: "deep@example.com" };
+    for (let i = 0; i < 20; i++) {
+      deep = { next: deep };
+    }
+    expect(JSON.stringify(scrubPII(deep))).toContain("[redacted]");
+    expect(JSON.stringify(scrubPII(deep))).not.toContain("deep@example.com");
+
     const shallow = { a: { b: { email: "shallow@example.com" } } };
     expect((scrubPII(shallow) as typeof shallow).a.b.email).toBe("[redacted]");
+  });
+
+  it("breaks reference cycles without throwing (PostHog rejects cyclic objects)", () => {
+    const cycle: Record<string, unknown> = { id: "abc" };
+    cycle.self = cycle;
+    const out = scrubPII(cycle) as Record<string, unknown>;
+    expect(out.id).toBe("abc");
+    expect(out.self).toBe("[redacted]");
   });
 });
 
