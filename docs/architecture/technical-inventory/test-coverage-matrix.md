@@ -30,7 +30,6 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `redirect.test.ts`          | `validateRedirectUrl()` open-redirect prevention — same-origin pass, external domain block, URL encoding tricks; 19 tests                                                      | P0       | pass   | `tests/unit/auth/redirect.test.ts`          |
 | `server-actions.test.ts`    | `recordConsentAction()` + `logAuthEvent()` server actions — consent persistence, auth event audit logging; 14 tests                                                            | P0       | pass   | `tests/unit/auth/server-actions.test.ts`    |
 | `validate-password.test.ts` | `validatePassword()` + `PASSWORD_RULES` — policy enforcement, all rule branches; 13 tests                                                                                      | P0       | pass   | `tests/unit/auth/validate-password.test.ts` |
-| `admin-rpcs.test.ts`        | Admin RPC contracts: `deactivate_user`, `reactivate_user`, `get_admin_users` call shapes, parameter types, and pagination shape (`deactivate_my_account` dropped 2026-05-08 via migration `20260508130000_drop_deactivate_my_account.sql`)        | P0       | pass   | `tests/unit/admin/admin-rpcs.test.ts`       |
 
 ## Unit Tests (P1 — Business Logic)
 
@@ -440,6 +439,15 @@ ADR-0080 declared the storage allowlists MUST-match across runtimes, but nothing
 |---|---|---|
 | Unit P1 (PR gate) | `packages/storage/src/_internal/storage-constants-parity.test.ts` | The three importable copies (packages/storage TS, Deno `_shared`, apps/web lib TS) compared by content |
 | Integration P1 (`SUPABASE_INTEGRATION=1`) | `apps/web/tests/integration/storage/entity-type-sql-parity.integration.test.ts` | SQL `is_valid_entity_type` vs TS `ALLOWED_ENTITY_TYPES` against real local Postgres: every allowed value true, non-allowlisted false, NULL in returns NULL; service-role client (EXECUTE revoked from anon/authenticated) |
+
+## Admin RPC invariants (C6, 2026-06-11)
+
+`tests/unit/admin/admin-rpcs.test.ts` was DELETED: it mocked `supabase.rpc` and asserted the mock received what the test passed in (zero production code involved; the param shape is already locked by `database.types.ts` + the canonical hooks). Replaced by a real-invariant integration suite. Same change set moved the deactivate/reactivate audit write INTO the RPC transaction (migration `20260612024824_audit_in_deactivate_reactivate_rpcs.sql`; previously a skippable client-side fire-and-forget Server Action call).
+
+| Layer | File | Covers |
+|---|---|---|
+| Integration P1 (`SUPABASE_INTEGRATION=1`) | `apps/web/tests/integration/admin/admin-deactivate-reactivate.integration.test.ts` | `deactivate_user`/`reactivate_user` against real local Supabase: non-admin caller rejected (authz inside the RPC), self-deactivation rejected, happy paths flip `is_active` + write the audit row atomically, last-admin lockout guard (kill criterion: removing the guard from the SQL fails the suite; message-specific assertion). NOT covered: `no_change` idempotent envelope. |
+| Unit P1 (PR gate) | `apps/web/tests/unit/hooks/use-admin-users.test.ts` | Updated: hooks must NOT fire client-side `logAdminAction` for deactivate/reactivate (audit row now written by the RPC; a client call would double-write) |
 
 **EF Deno runner (known limitation):** `pnpm test:functions` runs with `--node-modules-dir=auto --no-check`. The `auto` flag is required because pnpm's symlinked `node_modules` is not followed by Deno's `npm:` resolution; `--no-check` is required because that flag then exposes pnpm's `@types/react`, which conflicts with `send-email-hook`'s React Email render type-check. Net: EF tests validate guard-order at RUNTIME; per-file type-checking is still available via `deno check <file>`. send-email-hook's react import is pinned to the exact lockfile version so the runner does not clobber `node_modules/react`.
 
