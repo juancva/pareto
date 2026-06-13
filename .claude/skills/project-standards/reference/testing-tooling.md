@@ -38,7 +38,7 @@ pnpm test:all        # Full suite incl. integration + E2E
 | Gate | Trigger | Must pass | Blocks |
 |---|---|---|---|
 | Pre-commit | `git commit` | lint + `tsc --noEmit` | Local commit |
-| Pre-merge | PR to `dev` | lint + TS + unit + integration + `/full-review` + `/deslop` | Merge to dev |
+| Pre-merge | PR to `dev` | lint + TS + unit + integration + full review + slop-removal pass | Merge to dev |
 | Staging | After merge to `dev` | E2E + visual regression | Production deploy |
 | Pre-production | PR to `main` | Full suite + visual regression | Production release |
 

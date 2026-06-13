@@ -32,7 +32,7 @@ Flag `font-family` declarations outside `tailwind.config.ts` or `globals.css`.
 
 ### 5. Custom component gate (should-fix)
 
-New component without shadcn/platform base must show `/find-ui-components` search evidence (or document why skipped) plus user approval.
+New component without shadcn/platform base must show registry search evidence (or document why skipped) plus user approval.
 
 ### 6. Spacing scale violations (should-fix)
 
@@ -88,7 +88,7 @@ Standard: `frontend/async-ui-states`.
 
 ### 17. AI slop wrappers (nit)
 
-`<div>` whose only child is another `<div>` or single component, with no `className|handler|ref|role|id|data-*` or conditional. Exception: forwardRef refs, `data-*` attrs, `{condition && <div>...}`. Note: `/deslop` catches these at branch level; this is the write-time guard.
+`<div>` whose only child is another `<div>` or single component, with no `className|handler|ref|role|id|data-*` or conditional. Exception: forwardRef refs, `data-*` attrs, `{condition && <div>...}`. Note: a slop-removal pass catches these at branch level; this is the write-time guard.
 
 ### 18. Duplicate shadcn primitive (should-fix)
 

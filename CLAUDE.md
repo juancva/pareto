@@ -2,7 +2,7 @@
 
 ## Project Purpose
 
-Staff-grade Pareto quality bar (defined in global CLAUDE.md). **Clarity Triad:** code clear enough that a junior or no-coder reads the interface without the implementation, and AI codes correctly by analogy; 7 binary proxies in the `standards` skill (`architecture-fundamentals`), audit via `/clarity-census` (ADR-0114). **Foundations axis:** every reviewer, builder, and plan task judges code as Code-as-Context for the FUTURE (understand/maintain/build-on), code-shape + realtime lenses, NOT conformity to current code (pre-existing bad patterns are CaC-debt). Full axis in the `standards` skill.
+Staff-grade Pareto quality bar (defined in global CLAUDE.md). **Clarity Triad:** code clear enough that a junior or no-coder reads the interface without the implementation, and AI codes correctly by analogy; 7 binary proxies in the `standards` skill (`architecture-fundamentals`); clarity-census audit per ADR-0114. **Foundations axis:** every reviewer, builder, and plan task judges code as Code-as-Context for the FUTURE (understand/maintain/build-on), code-shape + realtime lenses, NOT conformity to current code (pre-existing bad patterns are CaC-debt). Full axis in the `standards` skill.
 
 Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current state: Auth + Account + Storage + Email + Admin + Legal CMS + Marketing + AI chat. Roadmap: `docs/product/roadmap-ideas.md`.
 **Target apps:** SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM/ERP, e-commerce, fintech.
@@ -65,7 +65,7 @@ main (ultra-clean, forkable) ← squash ← dev (functional features) ← merge 
 - `dev` receives complete features after quality gates pass
 - `main` = clean milestones via `git merge --squash dev`; never commit directly
 
-**Quality gates `feat/*` -> `dev`:** (1) `npx tsc --noEmit && pnpm lint` 0 new errors; (2) `/deslop`; (3) `/full-review` critical/should-fix resolved.
+**Quality gates `feat/*` -> `dev`:** (1) `npx tsc --noEmit && pnpm lint` 0 new errors; (2) remove AI slop; (3) review resolves critical/should-fix findings.
 
 ### Supabase Local + Squash
 
@@ -98,7 +98,7 @@ Auth forms: client (`useState` + browser `createClient()`). Server components: `
 
 ## Design System
 
-Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. Install via CLI only. Pipeline: `/ux-patterns` > `/find-ui-components` > `/frontend-review` > `/visual-qa`. Full docs: `docs/design-system/README.md`.
+Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. Install via CLI only. Pipeline: UX patterns -> find UI components -> frontend review -> visual QA. Full docs: `docs/design-system/README.md`.
 **Marketing:** first above-the-fold `<Image>` in any marketing route MUST set `priority` (skill `project-standards`, `frontend-ui`).
 
 ## Key Conventions
@@ -110,7 +110,7 @@ Search order: shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom. 
 - **Env vars web:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`. Mobile: same with `EXPO_PUBLIC_*`.
 - **Realtime (MANDATORY):** every mutable-data UI uses Supabase Realtime. Skip needs comment `// realtime: skipped: {reason}: authorized by {name} on {date}`. Skill: `project-standards` (`supabase-rpc-rls`).
 - **Observability (opt-in):** PostHog via `lib/observability/` only (`reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`). OFF localhost; `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022.
-- **MCPs:** shadcn (`.mcp.json`) for component search. PostHog + Sentry: delegate to `debugger`/`error-fixer`.
+- **MCPs:** shadcn (`.mcp.json`) for component search. PostHog + Sentry MCPs available for debugging.
 - **Worktrees:** `.worktreeinclude` copies `.env.local` into native worktrees.
 - **llms.txt:** expose `/public/llms.txt` for AI crawlers (skill `project-standards`, `frontend-ui`).
 
@@ -141,30 +141,29 @@ DB-first (ADR-0022): `lib/logging/` always-on, PostHog (`lib/observability/`) op
 | **UI & Design** | 0026 (UI-first), 0049 (pagination), 0053 (overlays), 0065 (route group index), 0070 (marketing navbar sticky), 0076 (Base UI intent), 0084 (mobile drawer Sheet) |
 | **Recent foundation** | 0080 (two-adapters drift), 0090 (error mapper allowlist), 0091 (fork-time index filter), 0095 (DB dump strategy), 0113 (canonical data-fetching) |
 
-DAC sync: small (1-2 docs) -> `/update-docs` main thread; large (3+ files / architectural) -> `doc-manager` agent. Verbal business rule/threshold -> `/capture-knowledge`. Sub-agents do not inherit skills; pass the relevant `standards`/`project-standards` reference content explicitly in the sub-agent prompt.
+DAC sync: small (1-2 docs) update in the main thread; large (3+ files / architectural) batch deliberately. Capture verbal business rules/thresholds into `docs/`. Sub-agents do not inherit skills; pass the relevant `standards`/`project-standards` reference content explicitly in the sub-agent prompt.
 
 ## Pattern SSoT (code-as-context)
 
-Highest-traffic patterns; consult BEFORE writing equivalents.
+Highest-traffic patterns; consult the owning skill BEFORE writing equivalents.
 
 - **Build a data module by analogy (START HERE):** before a list/table, cursor feed, search, form/CRUD, or detail view, open `docs/architecture/patterns/canonical-module-patterns.md` (best existing module per category: Admin Users = offset table, Admin Audit Logs = cursor feed). Examples not mandates; if no exemplar (e.g. dashboard), suggest or ask.
-- **Search (RPC + UI):** debounce + minLength=3 + `placeholderData: (prev) => prev` on the backing hook (prevents SearchInput focus loss). Skill `project-standards` (`data-fetching`, `database`).
-- **Accent-insensitive search:** `immutable_unaccent()` wrapper + functional GIN indexes; default for any RPC over user text. Skill `project-standards` (`database`).
-- **Pagination:** offset (`DataTablePagination`, bounded "Page X of Y") vs cursor (`CursorPagination`, append-only, keyset on `created_at DESC, id DESC`). Skill `project-standards` (`frontend-ui`, `database`). Decision: `docs/architecture/patterns/admin-table-pagination.md`.
-- **Response envelopes (MANDATORY):** RPC flat snake_case `{data, total, page, page_size, total_pages}` (offset) or `{data, has_more, next_cursor}` (cursor). Edge: `{data, error}` + HTTP status. Skill `project-standards` (`supabase-rpc-rls`).
-- **Data fetching (canonical):** ONE server-safe `queryOptions` factory per entity in `packages/hooks/src/queries/<entity>.ts` (NO `"use client"`) shared by RSC prefetch + thin browser hook; param defaults inside the factory so server+client queryKeys match. 3-tier (RSC-only / Hybrid prefetch+hydration / Client-only). Hybrid pages read the SAME nuqs params via a shared `search-params.ts` SSoT. Prefer HydrationBoundary over `initialData`. Skill `project-standards` (`data-fetching`). ADR-0113.
+- **Search / accent-insensitive search:** skill `project-standards` (`data-fetching`, `database`).
+- **Pagination (offset vs cursor):** skill `project-standards` (`frontend-ui`, `database`); decision in `docs/architecture/patterns/admin-table-pagination.md`.
+- **Response envelopes (MANDATORY):** RPC flat snake_case `{data, total, page, page_size, total_pages}` (offset) or `{data, has_more, next_cursor}` (cursor); Edge `{data, error}` + HTTP status. Skill `project-standards` (`supabase-rpc-rls`).
+- **Data fetching (canonical, 3-tier `queryOptions` factory):** skill `project-standards` (`data-fetching`), ADR-0113.
 - **DRY / DB functions:** check `docs/architecture/technical-inventory/db-functions.md` (RPC registry) before creating new logic.
-- **Performance defaults:** cache tiers via `packages/hooks/src/query-config.ts` (`CACHE_TIERS`). React Query `retry: 1` + `placeholderData` for perceived speed.
+- **Performance defaults (cache tiers):** `packages/hooks/src/query-config.ts` (`CACHE_TIERS`); skill `project-standards` (`data-fetching`).
 
 ## Lifecycle Documentation
 
 Present: `docs/product/app-snapshot.md`. Past: `docs/decisions/` (ADRs, immutable). Future: `docs/product/roadmap-ideas.md`. Timeline: `CHANGELOG.md`.
-After code: `/update-docs`. Feature complete: `/ship-feature`. Decision: `/record-decision`. Never re-debate recorded ADRs.
+After code: sync docs. Feature complete: ship-feature docs sync. Decision: record an ADR. Never re-debate recorded ADRs.
 
 ## PM Tool
 
-Forks: replace this line with your PM tool (Linear, ClickUp, Jira, GitHub Issues): ticket prefix (e.g. `FOO-NNN`) + workspace URL + MCP/CLI integration. Sync skill `/sync-project-status`. (The agent-os specs/planning workflow was retired with ADR-0133; a replacement is on the roadmap.)
+Forks: replace this line with your PM tool (Linear, ClickUp, Jira, GitHub Issues): ticket prefix (e.g. `FOO-NNN`) + workspace URL + MCP/CLI integration. Sync your PM tool with docs as part of the workflow. (The agent-os specs/planning workflow was retired with ADR-0133; a replacement is on the roadmap.)
 
 ## Commit Convention
 
-**One commit per plan task** (file, not feature; task = unit from `/shape-spec` plan). Run `/senior-commit` after each. Exception: trivial <5 lines may group if tightly coupled.
+**One commit per plan task** (file, not feature; task = unit from the implementation plan). Make a senior-grade commit after each. Exception: trivial <5 lines may group if tightly coupled.

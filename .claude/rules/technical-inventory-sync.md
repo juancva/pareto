@@ -4,7 +4,7 @@ paths: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.py", "**/*.xs", "supabase/**/*.s
 
 # Technical Inventory Sync (Create / Update / Delete)
 
-Keep `docs/architecture/technical-inventory/` in sync with the code whenever an artifact is created, materially changed, or removed, in any project that has that directory. The inventory is the DRY guard and the source of `/clarity-census`; a stale inventory means the census loses items.
+Keep `docs/architecture/technical-inventory/` in sync with the code whenever an artifact is created, materially changed, or removed, in any project that has that directory. The inventory is the DRY guard and the source for the clarity census; a stale inventory means the census loses items.
 
 ## Trigger
 
