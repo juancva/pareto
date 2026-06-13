@@ -7,10 +7,7 @@ import { isAuthError } from "@supabase/supabase-js";
 import { createClient } from "@repo/db";
 import { handleAuthError } from "@repo/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
-import {
-  changeEmailWithCurrentSchema,
-  type ChangeEmailWithCurrentValues,
-} from "@repo/validators";
+import { changeEmailWithCurrentSchema, type ChangeEmailWithCurrentValues } from "@repo/validators";
 import { AlertCircle, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";

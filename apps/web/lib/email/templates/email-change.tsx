@@ -19,13 +19,14 @@
  */
 import { Hr, Link, Text } from "@react-email/components";
 
+import { EmailButton, EmailHeading, EmailLayout, EmailText } from "@/lib/email/components";
 import {
-  EmailButton,
-  EmailHeading,
-  EmailLayout,
-  EmailText,
-} from "@/lib/email/components";
-import { COLOR_BORDER, COLOR_TEXT_MUTED, COLOR_TEXT_SECONDARY, FONT_SIZE_BASE, FONT_SIZE_SMALL } from "@/lib/email/styles";
+  COLOR_BORDER,
+  COLOR_TEXT_MUTED,
+  COLOR_TEXT_SECONDARY,
+  FONT_SIZE_BASE,
+  FONT_SIZE_SMALL,
+} from "@/lib/email/styles";
 
 export type EmailChangeEmailProps = {
   /** Brand name shown in copy and preview text. */
@@ -94,7 +95,14 @@ export function EmailChangeEmail({
 
       <Hr style={{ borderColor: COLOR_BORDER, margin: "24px 0" }} />
 
-      <Text style={{ margin: 0, fontSize: FONT_SIZE_SMALL, lineHeight: "20px", color: COLOR_TEXT_MUTED }}>
+      <Text
+        style={{
+          margin: 0,
+          fontSize: FONT_SIZE_SMALL,
+          lineHeight: "20px",
+          color: COLOR_TEXT_MUTED,
+        }}
+      >
         If the button above does not work, copy and paste this URL into your browser:
         <br />
         <Link href={confirmUrl} style={{ color: COLOR_TEXT_SECONDARY, wordBreak: "break-all" }}>
@@ -102,7 +110,14 @@ export function EmailChangeEmail({
         </Link>
       </Text>
       {supportEmail ? (
-        <Text style={{ margin: "8px 0 0", fontSize: FONT_SIZE_SMALL, lineHeight: "20px", color: COLOR_TEXT_MUTED }}>
+        <Text
+          style={{
+            margin: "8px 0 0",
+            fontSize: FONT_SIZE_SMALL,
+            lineHeight: "20px",
+            color: COLOR_TEXT_MUTED,
+          }}
+        >
           Need help? Contact us at{" "}
           <Link href={`mailto:${supportEmail}`} style={{ color: COLOR_TEXT_MUTED }}>
             {supportEmail}
