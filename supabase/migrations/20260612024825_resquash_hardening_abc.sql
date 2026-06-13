@@ -52,11 +52,8 @@ REVOKE EXECUTE ON FUNCTION public.log_integration_event(p_service text, p_direct
 
 REVOKE EXECUTE ON FUNCTION public.log_analytics_event(p_user_id uuid, p_event_name text, p_properties jsonb, p_session_id text) FROM anon, authenticated;
 
-REVOKE EXECUTE ON FUNCTION public.bulk_insert_notifications(p_rows jsonb) FROM anon, authenticated;
 
-REVOKE EXECUTE ON FUNCTION public.create_notification(p_user_id uuid, p_title text, p_body text, p_type text, p_metadata jsonb, p_created_by uuid) FROM anon, authenticated;
 
-REVOKE EXECUTE ON FUNCTION public.get_push_tokens_for_users(p_user_ids uuid[]) FROM anon, authenticated;
 
 -- upsert_legal_page: the ONLY function here that pg_dump actually re-GRANTed to
 -- anon + authenticated (the logging/notification fns above kept service_role-only
@@ -161,3 +158,23 @@ CREATE POLICY "User can delete own avatar" ON storage.objects
     bucket_id = 'avatars'
     AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
   );
+
+-- ============================================================================
+-- Section B-extra: realtime.messages topic policies added AFTER the prior
+-- post-squash hardening migration (recovered here so the squash probe's 5-named-
+-- policy Class B check passes). pg_dump drops realtime.* policies every squash.
+-- ============================================================================
+
+-- App settings topic (anon): the login page subscribes as anon to live-refresh
+-- branding. Recovered from 20260609120000_magic_link_login_toggle.
+DROP POLICY IF EXISTS "App settings topic anon" ON realtime.messages;
+CREATE POLICY "App settings topic anon" ON realtime.messages
+  FOR SELECT TO anon
+  USING (realtime.topic() = 'app-settings-updates');
+
+-- Legal pages topic (anon + authenticated): /legal/* Live Refresh for signed-out
+-- and signed-in visitors. Recovered from 20260610045429_legal_pages_realtime_anon.
+DROP POLICY IF EXISTS "Legal pages topic public" ON realtime.messages;
+CREATE POLICY "Legal pages topic public" ON realtime.messages
+  FOR SELECT TO anon, authenticated
+  USING (realtime.topic() = 'legal-pages-updates');

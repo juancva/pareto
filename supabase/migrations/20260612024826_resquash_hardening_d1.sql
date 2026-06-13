@@ -75,7 +75,6 @@ REVOKE EXECUTE ON FUNCTION public.is_valid_entity_type(p_value text) FROM PUBLIC
 -- D1c. Service-role-only / internal-gated RPCs (zero authenticated/anon callers).
 REVOKE EXECUTE ON FUNCTION public.has_welcome_email(p_user_id uuid) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.get_security_definer_grants() FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.delete_stale_push_tokens(p_pairs jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.record_email_event(p_svix_id text, p_email_id text, p_event_type text, p_occurred_at timestamp with time zone, p_payload jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.cleanup_orphan_user_files() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.get_alert_email() FROM PUBLIC, anon, authenticated;
@@ -152,20 +151,10 @@ REVOKE EXECUTE ON FUNCTION public.record_consent(p_document_type text, p_documen
 GRANT EXECUTE ON FUNCTION public.record_consent(p_document_type text, p_document_version text, p_ip_address inet, p_user_agent text) TO authenticated;
 REVOKE EXECUTE ON FUNCTION public.check_user_consent(p_document_type text, p_document_version text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.check_user_consent(p_document_type text, p_document_version text) TO authenticated;
-REVOKE EXECUTE ON FUNCTION public.register_push_token(p_token text, p_platform text, p_device_id text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.register_push_token(p_token text, p_platform text, p_device_id text) TO authenticated;
 
 -- D2e. Notification self-service RPCs (authenticated packages/hooks callers).
-REVOKE EXECUTE ON FUNCTION public.get_my_notifications(p_page integer, p_page_size integer) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.get_my_notifications(p_page integer, p_page_size integer) TO authenticated;
 REVOKE EXECUTE ON FUNCTION public.get_notification_flags() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_notification_flags() TO authenticated;
-REVOKE EXECUTE ON FUNCTION public.get_unread_notification_count() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.get_unread_notification_count() TO authenticated;
-REVOKE EXECUTE ON FUNCTION public.mark_notification_read(p_notification_id bigint) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.mark_notification_read(p_notification_id bigint) TO authenticated;
-REVOKE EXECUTE ON FUNCTION public.mark_all_notifications_read() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.mark_all_notifications_read() TO authenticated;
 
 -- D2f. Storage RPCs called from edge functions using the FORWARDED user JWT
 -- (createAuthClient(authHeader) -> authenticated role, NOT service_role).
@@ -191,3 +180,19 @@ GRANT EXECUTE ON FUNCTION public.soft_delete_user_file(p_file_id uuid) TO authen
 --    authenticated MUST keep it (held via PUBLIC). Dropping anon yields zero security
 --    benefit (pure accent-folding, leaks nothing) against nonzero breakage risk, so it
 --    is left fully granted. CONSTRAINT: keep this function IMMUTABLE + harmless.
+
+-- ============================================================================
+-- D1 follow-up: retention purge fns (ADR-0122, created in 20260531232036).
+-- SECURITY DEFINER + service_role-only. pg_dump re-grants EXECUTE to PUBLIC on
+-- squash; lock them back to service_role. Probe Class D1 asserts these.
+-- ============================================================================
+REVOKE ALL ON FUNCTION public.purge_system_logs()      FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.purge_system_logs()      TO service_role;
+REVOKE ALL ON FUNCTION public.purge_integration_logs() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.purge_integration_logs() TO service_role;
+REVOKE ALL ON FUNCTION public.purge_analytics_events() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.purge_analytics_events() TO service_role;
+REVOKE ALL ON FUNCTION public.purge_email_logs()       FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.purge_email_logs()       TO service_role;
+REVOKE ALL ON FUNCTION public.purge_email_events()     FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.purge_email_events()     TO service_role;
