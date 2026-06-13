@@ -10,10 +10,9 @@
  *
  * What this validates (end-to-end against a real PostgREST + Postgres):
  *   1. profiles      - User B cannot SELECT User A's profile row (own-row isolation)
- *   2. notifications - User B cannot SELECT User A's notifications (per-user RLS)
- *   3. audit_logs    - Non-admin users cannot SELECT audit_logs at all (admin-only)
- *   4. legal_pages   - Public read filtered by is_published (published visible, unpublished hidden)
- *   5. profiles UPD  - User B UPDATE on User A's row silently returns 0 rows (RLS UPDATE pattern, ADR-0072)
+ *   2. audit_logs    - Non-admin users cannot SELECT audit_logs at all (admin-only)
+ *   3. legal_pages   - Public read filtered by is_published (published visible, unpublished hidden)
+ *   4. profiles UPD  - User B UPDATE on User A's row silently returns 0 rows (RLS UPDATE pattern, ADR-0072)
  *
  * Why this exists (BUG-004):
  *   The unit-tested RLS layer uses SQL fixtures and mocks. A policy regression can ship green
@@ -22,7 +21,7 @@
  *   the app uses in production.
  *
  * Gate via env var so default `pnpm test` stays clean (no Supabase prerequisite):
- *   SUPABASE_INTEGRATION=1 pnpm --filter @pareto/web test -- tests/integration/rls
+ *   SUPABASE_INTEGRATION=1 pnpm --filter @repo/web test -- tests/integration/rls
  *
  * Env vars (all optional, with local defaults):
  *   SUPABASE_URL                http://127.0.0.1:54321
@@ -43,8 +42,8 @@ const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 // the local project changes its anon JWT. If overridden via env var, pass yours.
 const PUBLISHABLE_KEY =
   process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
-// Local Supabase service-role key. Required to seed cross-user fixtures (notifications,
-// audit_logs, legal_pages) that authenticated callers cannot insert under RLS.
+// Local Supabase service-role key. Required to seed cross-user fixtures (audit_logs,
+// legal_pages) that authenticated callers cannot insert under RLS.
 // Default is the well-known local key emitted by `supabase start`; override for any
 // non-local target.
 const SERVICE_ROLE_KEY =
@@ -68,7 +67,7 @@ interface TestUser {
  */
 async function createTestUser(label: string): Promise<TestUser> {
   const email = `rls-${label}-${RUN_ID}@example.com`;
-  const password = "Password123!";
+  const password = "Ab12345678.";
   const client = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -90,31 +89,37 @@ async function createTestUser(label: string): Promise<TestUser> {
 describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
   let userA: TestUser;
   let userB: TestUser;
+  // adminUser is a third real user promoted to app_role='admin' via service-role.
+  // is_admin() (squashed_baseline.sql:1716) reads app_role from the profiles table at
+  // query time, so the promotion takes effect for adminUser's existing session without
+  // re-minting the JWT. This gives us the admin-POSITIVE half of audit_logs RLS.
+  let adminUser: TestUser;
   let admin: SupabaseClient;
 
   // Fixture row IDs we insert via service-role; cleaned up in afterAll.
-  const notificationIds: string[] = [];
   const auditLogIds: string[] = [];
 
   beforeAll(async () => {
     admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    [userA, userB] = await Promise.all([createTestUser("a"), createTestUser("b")]);
+    [userA, userB, adminUser] = await Promise.all([
+      createTestUser("a"),
+      createTestUser("b"),
+      createTestUser("admin"),
+    ]);
+    // Promote the third user to admin via service-role (bypasses RLS on profiles).
+    const { error: promoteErr } = await admin
+      .from("profiles")
+      .update({ app_role: "admin" })
+      .eq("id", adminUser.userId);
+    if (promoteErr) {
+      throw new Error(`failed to promote admin test user: ${promoteErr.message}`);
+    }
   });
 
   afterAll(async () => {
     // Best-effort cleanup. We use service-role to bypass RLS on the tables we seeded.
-    if (notificationIds.length > 0) {
-      await admin
-        .from("notifications")
-        .delete()
-        .in("id", notificationIds)
-        .then(
-          () => undefined,
-          () => undefined,
-        );
-    }
     if (auditLogIds.length > 0) {
       await admin
         .from("audit_logs")
@@ -126,7 +131,7 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
         );
     }
     // Delete the auth.users we created. Cascades to profiles.
-    for (const u of [userA, userB]) {
+    for (const u of [userA, userB, adminUser]) {
       if (u?.userId) {
         await admin.auth.admin.deleteUser(u.userId).catch(() => undefined);
       }
@@ -157,42 +162,6 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
     });
   });
 
-  describe("notifications SELECT", () => {
-    it("User B cannot see notifications owned by User A", async () => {
-      // Seed via service-role (notifications has no client INSERT policy; only
-      // `bulk_insert_notifications` RPC writes, gated to service_role).
-      const { data: seeded, error: seedErr } = await admin
-        .from("notifications")
-        .insert({
-          user_id: userA.userId,
-          title: "User A only",
-          body: "RLS isolation fixture",
-          type: "system",
-        })
-        .select("id")
-        .single();
-
-      expect(seedErr).toBeNull();
-      if (seeded?.id) notificationIds.push(seeded.id);
-
-      // User A sees the row.
-      const { data: aRows, error: aErr } = await userA.client
-        .from("notifications")
-        .select("id, user_id")
-        .eq("user_id", userA.userId);
-      expect(aErr).toBeNull();
-      expect(aRows?.length ?? 0).toBeGreaterThanOrEqual(1);
-
-      // User B does not.
-      const { data: bRows, error: bErr } = await userB.client
-        .from("notifications")
-        .select("id, user_id")
-        .eq("user_id", userA.userId);
-      expect(bErr).toBeNull();
-      expect(bRows).toEqual([]);
-    });
-  });
-
   describe("audit_logs SELECT (admin-only)", () => {
     it("Non-admin users (both A and B) cannot read any audit_logs row", async () => {
       // Seed a sentinel via service-role.
@@ -219,6 +188,33 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
       expect(bErr).toBeNull();
       expect(aRows).toEqual([]);
       expect(bRows).toEqual([]);
+    });
+
+    it("An admin user CAN read audit_logs rows (admin-positive case)", async () => {
+      // Seed a sentinel via service-role so there is at least one row to read.
+      const { data: seeded, error: seedErr } = await admin
+        .from("audit_logs")
+        .insert({
+          user_id: adminUser.userId,
+          action: "rls.admin-positive",
+          entity_type: "profile",
+          entity_id: adminUser.userId,
+        })
+        .select("id")
+        .single();
+      expect(seedErr).toBeNull();
+      if (seeded?.id) auditLogIds.push(seeded.id);
+
+      // The promoted admin passes the audit_logs_select_admin policy (is_admin() = true)
+      // and reads rows. This is the positive complement to the standard-user 0-rows case
+      // above: without it, a policy that silently denied admins too would pass undetected.
+      const { data: adminRows, error: adminErr } = await adminUser.client
+        .from("audit_logs")
+        .select("id")
+        .limit(5);
+
+      expect(adminErr).toBeNull();
+      expect(adminRows?.length ?? 0).toBeGreaterThanOrEqual(1);
     });
   });
 

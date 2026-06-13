@@ -24,5 +24,5 @@ Not implemented yet. Document here when monitoring is configured.
 
 ## Related Standards
 
-- See `agent-os/standards/global/monitoring-health-checks.md`
-- See `agent-os/standards/global/logging-observability.md`
+- See `.claude/skills/project-standards/reference/observability-logging.md`
+- See `.claude/skills/project-standards/reference/observability-logging.md`

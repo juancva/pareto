@@ -1,10 +1,10 @@
 import { cache } from "react";
 import Link from "next/link";
-import type { UserProfile } from "@pareto/types";
-import type { AppRole } from "@pareto/types";
-import { getPublicStorageUrl, STORAGE_BUCKETS } from "@pareto/db/storage";
+import type { AppRole } from "@repo/types";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
+import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
 import type { NavUserBase } from "@/components/auth/nav-user-profile";
 import { logError } from "@/lib/logging";
@@ -20,14 +20,15 @@ const getAuthSession = cache(async (): Promise<AuthSession | null> => {
   const claims = data?.claims;
   if (!claims) return null;
 
-  const { data: profile, error: profileError } = await supabase.rpc("get_my_profile");
-  if (profileError) {
-    void logError("auth/auth-button", profileError.message, {
-      code: profileError.code,
+  // Tolerates profile failure: renders from JWT claims with null profile fields.
+  const result = await loadMyProfile(supabase);
+  if (!result.ok && result.reason === "rpc_failed") {
+    void logError("auth/auth-button", result.detail?.message ?? result.reason, {
+      code: result.detail?.code,
       user_id: claims.sub,
     });
   }
-  const typedProfile = profile as UserProfile | null;
+  const typedProfile = result.ok ? result.profile : null;
 
   return {
     user: {

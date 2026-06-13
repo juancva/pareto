@@ -23,4 +23,4 @@ Not implemented yet. Document here when feature flags are built.
 
 ## Related Standards
 
-- See `agent-os/standards/frontend/feature-flag-lifecycle.md`
+- See `.claude/skills/project-standards/reference/frontend-ui.md`

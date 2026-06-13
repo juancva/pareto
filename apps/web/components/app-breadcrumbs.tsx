@@ -25,7 +25,7 @@ interface AppBreadcrumbsProps {
  * no injectable label-resolvers. Depth lives in buildCrumbs().
  *
  * @see lib/navigation/breadcrumbs.ts — label registry + buildCrumbs logic
- * @see agent-os/standards/global/software-fundamentals (F3 deep modules)
+ * @see ~/.claude/skills/standards/reference/architecture-fundamentals.md (F3 deep modules)
  */
 export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
   const crumbs = buildCrumbs(pathname);

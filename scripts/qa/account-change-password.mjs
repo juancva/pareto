@@ -27,7 +27,7 @@ import {
 const FLOW = 'account-change-password';
 const TS = Date.now();
 const EMAIL = `qa-${FLOW}-${TS}@example.com`;
-const PASSWORD_OLD = 'Password123!';
+const PASSWORD_OLD = 'Ab12345678.';
 const PASSWORD_NEW = 'NewSecure456@';
 const BASE = 'http://localhost:3000';
 const RUN_DIR = resolve(

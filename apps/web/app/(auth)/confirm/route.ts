@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
 import { type EmailOtpType } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
@@ -35,7 +36,20 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ type, token_hash });
   if (!error) {
-    redirect(next);
+    // Recovery: verifyOtp put the session in the cookie server-side, so the client
+    // sees INITIAL_SESSION-with-session (NOT PASSWORD_RECOVERY). Without an explicit
+    // signal the update-password form cannot tell "arrived to reset" from "already
+    // signed in" and shows "Link expired". Append recovery=1 (informational only;
+    // the session was already verified above) so the form unlocks. next is already
+    // validated by validateRedirectUrl; the flag is ours, not user input.
+    if (type === "recovery") {
+      const sep = next.includes("?") ? "&" : "?";
+      redirect(`${next}${sep}recovery=1`);
+    }
+    // ADR-0129: route non-recovery OTP confirmations by app_role too (was: always
+    // redirect(next)). Recovery is exempt above — it must reach /update-password.
+    const role = await getAppRoleClaim(supabase);
+    redirect(await resolveDestination({ role, returnUrl: next, supabase }));
   }
   void logError("auth/confirm", error.message, { type });
   redirect("/error?reason=otp-failed");

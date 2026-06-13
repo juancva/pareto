@@ -35,7 +35,7 @@ function shot(dir, name) {
 const FLOW = 'auth-reset';
 const TS = Date.now();
 const EMAIL = `qa-auth-reset-${TS}@example.com`;
-const PASSWORD = 'Password123!';
+const PASSWORD = 'Ab12345678.';
 const NEW_PASSWORD = 'NewPassword456!';
 const BASE_127 = 'http://127.0.0.1:3000';
 

@@ -76,4 +76,4 @@ Tracked as `BUG-003`..`BUG-005` and `DEBT-016` in `docs/product/app-snapshot.md`
 - ADR-0019: Progressive Testing Strategy (rationale for P0/P1/P2 tiers and why E2E lives in a later phase).
 - ADR-0021: QA Tool Hierarchy (when to reach for `agent-browser`, `visual-qa`, `web-qa`).
 - `docs/architecture/technical-inventory/test-coverage-matrix.md`: per-file coverage matrix.
-- `agent-os/standards/global/ai-loop-safety-patterns.md`: how review loops keep tests honest.
+- `~/.claude/skills/standards/reference/code-quality.md`: how review loops keep tests honest.

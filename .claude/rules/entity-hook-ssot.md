@@ -9,9 +9,9 @@ standards:
 
 # Entity-Hook SSoT (Edit-Time Enforcement)
 
-**Policy:** Client code that reads a domain entity MUST use the canonical hook from `@pareto/hooks`. Raw `supabase.rpc()` or `supabase.from()` calls for listed entities are a bypass.
+**Policy:** Client code that reads a domain entity MUST use the canonical hook from `@repo/hooks`. Raw `supabase.rpc()` or `supabase.from()` calls for listed entities are a bypass.
 
-Standard (SSoT): `agent-os/standards/global/entity-hook-ssot.md`
+Standard (SSoT): the `project-standards` skill (`data-fetching`)
 
 ## Trigger
 
@@ -19,7 +19,7 @@ Flag when ALL of these are true:
 
 1. Editing a `.ts` or `.tsx` file under `apps/web/**` or `apps/mobile/**` (NOT `packages/**`, tests, migrations, or server-side files)
 2. The file contains `supabase.rpc("get_` or `supabase.from("` targeting a listed entity
-3. The file does NOT import the canonical hook for that entity from `@pareto/hooks`
+3. The file does NOT import the canonical hook for that entity from `@repo/hooks`
 4. No authorized-skip comment is present above the query
 
 ## READ-path entities (trigger on these)
@@ -42,12 +42,13 @@ Flag when ALL of these are true:
 - Query is fire-and-forget: RPC name contains `touch_`, `track_`, `log_`, `record_`
 - An authorized-skip comment is present: `// entity-hook-ssot: bypass —`
 - File already imports the canonical hook AND the raw call is for a different purpose (seeding, testing)
+- Live Query seeding code (`setQueryData`/`prefetchQuery` + `dehydrate` in a layout or a seed helper like `lib/auth/profile-cache.ts`): it populates the SAME cache slot the canonical hook reads; exempt per `.claude/rules/realtime-rsc-boundary.md` (ADR-0132)
 
 ## Flag format
 
 ```
 [entity-hook-ssot: should-fix] {file}:{line} bypasses canonical hook `{useX}`.
-Use `{useX}()` from `@pareto/hooks` instead. All DTO mapping, URL derivation,
+Use `{useX}()` from `@repo/hooks` instead. All DTO mapping, URL derivation,
 and realtime subscriptions are handled by the hook.
 
 Server-side exception allowed with:
@@ -61,13 +62,13 @@ Server Components are exempt from Trigger A (they can call `supabase.rpc` for pr
 Flag when ALL of these are true:
 
 1. Editing a `.ts`/`.tsx` file under `apps/web/**` with NO `"use client"` directive (a Server Component / server module)
-2. The diff contains a cast `as {Entity}` or `as {Entity}[]` where `{Entity}` is a DTO exported from `@pareto/hooks` (`AdminUser`, `AuditLogEntry`, `LegalPage`, `Profile`, etc.)
-3. The file does NOT import the canonical mapper (`to{Entity}`) or call `{entity}QueryOptions(...)` from `@pareto/hooks`
+2. The diff contains a cast `as {Entity}` or `as {Entity}[]` where `{Entity}` is a DTO exported from `@repo/hooks` (`AdminUser`, `AuditLogEntry`, `LegalPage`, `Profile`, etc.)
+3. The file does NOT import the canonical mapper (`to{Entity}`) or call `{entity}QueryOptions(...)` from `@repo/hooks`
 
 ```
 [entity-hook-ssot: should-fix] {file}:{line} casts a raw RPC row to `{Entity}` without the canonical mapper.
 The raw shape is snake_case; the DTO is camelCase. This compiles, then renders undefined fields.
-Use `to{Entity}(raw, client)` from `@pareto/hooks`, or prefetch via `{entity}QueryOptions(serverClient, params)`
+Use `to{Entity}(raw, client)` from `@repo/hooks`, or prefetch via `{entity}QueryOptions(serverClient, params)`
 + HydrationBoundary so the mapped shape is seeded into the cache the client hook reads.
 ```
 
@@ -77,4 +78,4 @@ Factory modules (`packages/hooks/src/queries/<entity>.ts`) MUST NOT carry `"use 
 
 ## Reference
 
-Standard: `agent-os/standards/global/entity-hook-ssot.md`, `agent-os/standards/global/data-fetching-strategy.md`
+Standard: the `project-standards` skill (`data-fetching`)

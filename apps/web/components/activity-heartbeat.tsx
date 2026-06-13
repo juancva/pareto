@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 import { reportError } from "@/lib/observability";
 
 /**
@@ -15,7 +15,7 @@ const INTERVAL_MS = 60_000;
 
 export function ActivityHeartbeat() {
   useEffect(() => {
-    // Client is created per mount, not at module level: @pareto/db
+    // Client is created per mount, not at module level: @repo/db
     // createClient() is not a singleton and would throw during SSR module
     // evaluation. (app)/layout mounts once per session, so the cost is
     // negligible. If this component is ever moved to a subtree that

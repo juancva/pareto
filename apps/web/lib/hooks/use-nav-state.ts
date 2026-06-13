@@ -8,7 +8,7 @@ import {
   isUnderAdmin,
   isUnderPortal,
 } from "@/lib/routes";
-import type { AppRole } from "@pareto/types";
+import type { AppRole } from "@repo/types";
 
 export interface NavState {
   isOnAdmin: boolean;
@@ -52,7 +52,7 @@ export interface NavState {
  * Prevents the "one reader per component" scatter that existed across nav-user.tsx,
  * nav-user-menu.tsx, and nav-user-mobile.tsx.
  *
- * @see agent-os/standards/frontend/navigation-patterns — "One reader, one writer for URLs"
+ * @see .claude/skills/project-standards/reference/frontend-ui.md — "One reader, one writer for URLs"
  */
 export function useNavState(role: AppRole): NavState {
   const pathname = usePathname() ?? "";

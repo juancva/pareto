@@ -5,7 +5,7 @@ import { AdminAuditLogTable } from "@/components/admin/admin-audit-log-table";
 import { PageShell } from "@/components/page-shell";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
-import { adminAuditLogsQueryOptions } from "@pareto/hooks";
+import { adminAuditLogsQueryOptions } from "@repo/hooks";
 import { adminAuditLogsSearchParams, toAdminAuditLogsParams } from "./search-params";
 
 export const metadata: Metadata = {

@@ -13,7 +13,7 @@
  *     ['wait', '--load', 'networkidle'],
  *     ['wait', 'input[autocomplete="email"]'],
  *     ['fill', 'input[autocomplete="email"]', 'user@test.com'],
- *     ['fill', 'input[autocomplete="current-password"]', 'Password123!'],
+ *     ['fill', 'input[autocomplete="current-password"]', 'Ab12345678.'],
  *     ['click', 'button[type="submit"]'],
  *     ['wait', '--load', 'networkidle'],
  *   ]);

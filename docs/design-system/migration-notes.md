@@ -156,4 +156,4 @@ Files, skills, agents, and rules that reference shadcn/ui. Project-level updates
 
 | Standard                 | What to update                       |
 | ------------------------ | ------------------------------------ |
-| `frontend/*` in agent-os | Token format, component search order |
+| `frontend/*` in .claude/skills/project-standards/reference/frontend-ui.md | Token format, component search order |

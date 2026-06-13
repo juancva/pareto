@@ -14,7 +14,7 @@ import type {
   IntegrationLogPayload,
   LogLevel,
   Database,
-} from "@pareto/types";
+} from "@repo/types";
 
 // Typed RPC name: the compiler now catches typos in function names (e.g. the
 // prior log_error->log_event regression that shipped to production). Using
@@ -30,6 +30,7 @@ function sanitizeContext(context?: Record<string, unknown>): Record<string, unkn
 async function callRpc(
   fnName: LoggingRpcName,
   buildParams: () => Record<string, unknown>,
+  opts?: { suppressReportFallback?: boolean },
 ): Promise<void> {
   try {
     // buildParams() runs INSIDE the try so a throwing getter on a payload (or a
@@ -43,12 +44,27 @@ async function callRpc(
     // shapes; validation happens at each typed call site (logError, logAudit…).
     await supabase.rpc(fnName, params as never);
   } catch (err) {
-    // PostHog fallback (separate system from DB logging, no recursion risk)
-    reportError(err instanceof Error ? err : new Error(`RPC ${fnName} failed`), { fnName });
+    // PostHog fallback (separate system from DB logging, no recursion risk).
+    // Suppressed on the alert path: logError({ alert: true }) already paged
+    // PostHog with the incident payload, so a failing log RPC must not page twice.
+    if (!opts?.suppressReportFallback) {
+      reportError(err instanceof Error ? err : new Error(`RPC ${fnName} failed`), { fnName });
+    }
     if (process.env.NODE_ENV !== "production") {
       console.error(`[logging] ${fnName} failed:`, err);
     }
   }
+}
+
+/** Options for logError(). */
+export interface LogErrorOpts {
+  /**
+   * Alertable error (CONTEXT.md): besides writing system_logs, page PostHog
+   * (reportError) with the SAME sanitized payload. Use for errors a human must
+   * act on (e.g. GDPR consent write failure) — never hand-build a manual
+   * logError + reportError double call.
+   */
+  alert?: boolean;
 }
 
 function logSystem(
@@ -56,21 +72,36 @@ function logSystem(
   source: string,
   message: string,
   context?: Record<string, unknown>,
+  opts?: LogErrorOpts,
 ): Promise<void> {
-  return callRpc("log_event", () => ({
+  const buildParams = () => ({
     p_level: level,
     p_source: source,
     p_message: scrubMessage(message),
     p_context: sanitizeContext(context) ?? {},
-  }));
+  });
+  if (!opts?.alert) return callRpc("log_event", buildParams);
+
+  try {
+    // Sanitize ONCE; the identical payload goes to both sinks. reportError
+    // additionally applies the PostHog scrub policy internally (UUID redaction).
+    const params = buildParams();
+    reportError(new Error(params.p_message), { source, ...params.p_context });
+    return callRpc("log_event", () => params, { suppressReportFallback: true });
+  } catch {
+    // Sanitization threw before the page went out: fall back to the standard
+    // path, whose internal reportError fallback becomes the single page.
+    return callRpc("log_event", buildParams);
+  }
 }
 
 export function logError(
   source: string,
   message: string,
   context?: Record<string, unknown>,
+  opts?: LogErrorOpts,
 ): Promise<void> {
-  return logSystem("error", source, message, context);
+  return logSystem("error", source, message, context, opts);
 }
 
 // logWarn/logDebug are intentional template API (complete 4-level surface);

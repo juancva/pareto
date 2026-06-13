@@ -59,7 +59,7 @@ export function CookieConsentBanner() {
               Privacy policy
             </Link>
           </p>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex shrink-0 justify-end gap-2">
             <Button variant="outline" size="sm" onClick={decline}>
               Decline
             </Button>

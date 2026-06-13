@@ -13,6 +13,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { sendEmail } from "../_shared/email.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
+import type { Json } from "../_shared/database.types.ts";
 import {
   checkRateLimit,
   rateLimitKeyFromRequest,
@@ -83,7 +84,8 @@ const TEMPLATES: Record<
  */
 const TEMPLATE_FLAG_MAP: Record<string, string> = {};
 
-Deno.serve(async (req) => {
+// Core handler (exported for tests; no top-level Deno.serve when under test).
+export async function handler(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
 
   // CORS preflight
@@ -207,10 +209,10 @@ Deno.serve(async (req) => {
           p_to_email: body.to,
           p_subject: `[skipped] ${body.template}`,
           p_template: body.template,
-          p_provider_id: null,
+          p_provider_id: undefined,
           p_status: "skipped",
-          p_error_message: null,
-          p_metadata: { user_id: user.id, gated_by: flagKey },
+          p_error_message: undefined,
+          p_metadata: { user_id: user.id, gated_by: flagKey } as Json,
         });
       } catch (logErr) {
         console.error("[send-email] Failed to log skipped email:", logErr);
@@ -232,10 +234,10 @@ Deno.serve(async (req) => {
       p_to_email: body.to,
       p_subject: subject,
       p_template: body.template,
-      p_provider_id: result.data?.id ?? null,
+      p_provider_id: result.data?.id ?? undefined,
       p_status: result.data ? "sent" : "failed",
-      p_error_message: result.error?.message ?? null,
-      p_metadata: { user_id: user.id, ...(result.data ? { props: body.props ?? {} } : {}) },
+      p_error_message: result.error?.message ?? undefined,
+      p_metadata: { user_id: user.id, ...(result.data ? { props: body.props ?? {} } : {}) } as Json,
     });
   } catch (logErr) {
     console.error("[send-email] Failed to log email:", logErr);
@@ -245,4 +247,8 @@ Deno.serve(async (req) => {
     return envelopeError(result.error.code, result.error.message, 500, { origin });
   }
   return envelopeOk(result.data, { origin });
-});
+}
+
+if (!Deno.env.get("SEND_EMAIL_TEST")) {
+  Deno.serve(handler);
+}

@@ -34,10 +34,10 @@ import {
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useAdminUpdateProfile, useAdminUpdateEmail } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
-import { uploadAvatar } from "@/lib/storage/avatars";
+import { getUploadErrorMessage, uploadAvatar } from "@repo/storage";
 import { reportError } from "@/lib/observability";
-import { adminEditUserSchema } from "@pareto/validators";
-import type { AdminUser } from "@pareto/hooks";
+import { adminEditUserSchema } from "@repo/validators";
+import type { AdminUser } from "@repo/hooks";
 
 interface EditUserDialogProps {
   user: AdminUser | null;
@@ -161,7 +161,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
           source: "edit-user-dialog",
           userId: user.id,
         });
-        setSubmitError("Could not upload avatar. Please try again.");
+        setSubmitError(getUploadErrorMessage(err, "Could not upload avatar. Please try again."));
         return;
       } finally {
         setIsUploadingAvatar(false);
@@ -256,7 +256,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
           </DialogHeader>
 
           {/* gap-4 is correct in dialog context (gap-6 is for full-page forms) */}
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
             <AvatarUploader
               currentAvatarUrl={user.avatarUrl}
               firstName={firstName || (user.firstName ?? "")}
@@ -322,8 +322,8 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 aria-invalid={!!fieldErrors.email}
                 aria-describedby="edit-email-hint edit-email-error"
               />
-              <p id="edit-email-hint" className="text-muted-foreground text-xs">
-                Changes take effect immediately. The user is not notified.
+              <p id="edit-email-hint" className="text-muted-foreground text-xs leading-none">
+                Sign-in email updates instantly. User isn&apos;t notified.
               </p>
               <p
                 id="edit-email-error"
@@ -343,7 +343,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                   aria-required="true"
                   aria-invalid={!!fieldErrors.appRole}
                   aria-describedby="edit-role-error"
-                  className="w-40"
+                  className="w-full"
                 >
                   <SelectValue />
                 </SelectTrigger>

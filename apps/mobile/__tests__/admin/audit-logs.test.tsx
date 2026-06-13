@@ -15,7 +15,7 @@ import React from "react";
 // (useRealtimeChannel with event: "audit_log_created") is wired inside
 // useAdminAuditLogs itself; the screen-level contract is "consume the canonical
 // hook", asserted by the final test below.
-jest.mock("@pareto/hooks", () => ({
+jest.mock("@repo/hooks", () => ({
   useAdminAuditLogs: jest.fn(),
 }));
 
@@ -45,7 +45,7 @@ const entry = (overrides: Record<string, unknown> = {}) => ({
 
 function setHookReturn(value: Record<string, unknown>) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { useAdminAuditLogs } = require("@pareto/hooks");
+  const { useAdminAuditLogs } = require("@repo/hooks");
   (useAdminAuditLogs as jest.Mock).mockReturnValue(value);
 }
 
@@ -142,7 +142,7 @@ describe("AdminAuditLogsScreen", () => {
 
   it("advances cursor when Next is pressed and returns when Previous is pressed", () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { useAdminAuditLogs } = require("@pareto/hooks");
+    const { useAdminAuditLogs } = require("@repo/hooks");
 
     // First call: page 1 has more
     (useAdminAuditLogs as jest.Mock).mockReturnValue({
@@ -196,7 +196,7 @@ describe("AdminAuditLogsScreen", () => {
   });
 
   it("uses canonical hook which subscribes to the audit_log_created realtime channel", () => {
-    // The canonical hook (useAdminAuditLogs in @pareto/hooks) is the SSoT for
+    // The canonical hook (useAdminAuditLogs in @repo/hooks) is the SSoT for
     // realtime: it calls useRealtimeChannel({ event: 'audit_log_created' })
     // internally. The screen-level guarantee is "we consume the canonical hook",
     // not "we wire realtime ourselves" — that is exactly the entity-hook-ssot
@@ -211,7 +211,7 @@ describe("AdminAuditLogsScreen", () => {
     render(<AdminAuditLogsScreen />);
 
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { useAdminAuditLogs } = require("@pareto/hooks");
+    const { useAdminAuditLogs } = require("@repo/hooks");
     expect(useAdminAuditLogs).toHaveBeenCalled();
   });
 });

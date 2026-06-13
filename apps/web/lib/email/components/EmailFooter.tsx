@@ -4,7 +4,7 @@
  * Note: EmailLayout already renders a standard brand footer. Use EmailFooter only
  * when composing layouts that need extra footer copy beyond what EmailLayout provides.
  *
- * Standard: agent-os/standards/frontend/transactional-email-templates.md
+ * Standard: .claude/skills/project-standards/reference/integrations.md
  */
 import type { CSSProperties, ReactNode } from "react";
 import { Text } from "@react-email/components";

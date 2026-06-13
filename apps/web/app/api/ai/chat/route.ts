@@ -14,7 +14,7 @@
 // Template note: this route assumes NO tool use. Forks enabling tool calls MUST add an
 // explicit per-tool allowlist (name + description validation) before passing tools to
 // streamText. Without an allowlist, a compromised or malicious client could name a tool
-// to shadow a system-level capability. See agent-os/standards/global/ai-loop-safety-patterns.md.
+// to shadow a system-level capability. See ~/.claude/skills/standards/reference/code-quality.md.
 
 import { createClient } from "@/lib/supabase/server";
 import { logError, logIntegration } from "@/lib/logging";

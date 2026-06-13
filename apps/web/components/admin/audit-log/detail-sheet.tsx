@@ -13,7 +13,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { getActionVariant } from "@/lib/admin/utils";
-import type { AuditLogEntry } from "@pareto/hooks";
+import type { AuditLogEntry } from "@repo/hooks";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */

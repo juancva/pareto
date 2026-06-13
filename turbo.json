@@ -20,24 +20,24 @@
     "test": {
       "outputs": []
     },
-    "@pareto/mobile#test": {
+    "@repo/mobile#test": {
       "dependsOn": ["^build"],
       "inputs": ["src/**", "__tests__/**", "__mocks__/**", "jest.config.js", "jest.setup.ts", "package.json"],
       "outputs": ["coverage/**"],
       "cache": true
     },
-    "@pareto/web#test": {
+    "@repo/web#test": {
       "inputs": ["app/**", "components/**", "lib/**", "tests/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
       "outputs": ["coverage/**"],
       "cache": true
     },
-    "@pareto/hooks#test": {
+    "@repo/hooks#test": {
       "dependsOn": ["^build"],
       "inputs": ["src/**", "__tests__/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
       "outputs": ["coverage/**"],
       "cache": true
     },
-    "@pareto/utils#test": {
+    "@repo/utils#test": {
       "inputs": ["src/**", "__tests__/**", "vitest.config.ts", "package.json"],
       "outputs": ["coverage/**"],
       "cache": true
@@ -45,16 +45,16 @@
     "test:critical": {
       "outputs": []
     },
-    "@pareto/validators#test:critical": {
+    "@repo/validators#test:critical": {
       "inputs": ["src/**", "__tests__/validate-password.test.ts", "__tests__/password-schemas.test.ts", "package.json"],
       "outputs": []
     },
-    "@pareto/hooks#test:critical": {
+    "@repo/hooks#test:critical": {
       "dependsOn": ["^build"],
       "inputs": ["src/**", "__tests__/use-realtime-channel.test.ts", "__tests__/use-profile.test.ts", "__tests__/use-realtime-profile.test.ts", "package.json"],
       "outputs": []
     },
-    "@pareto/utils#test:critical": {
+    "@repo/utils#test:critical": {
       "inputs": ["src/**", "__tests__/sanitize.test.ts", "package.json"],
       "outputs": []
     },

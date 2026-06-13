@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 function TooltipProvider({
   delayDuration = 0,

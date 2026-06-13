@@ -1,5 +1,5 @@
-import { useAdminUsers, type AdminUser } from "@pareto/hooks";
-import { firstGlyph } from "@pareto/utils";
+import { useAdminUsers, type AdminUser } from "@repo/hooks";
+import { firstGlyph } from "@repo/utils";
 import React, { useCallback } from "react";
 import {
   ActivityIndicator,

@@ -77,6 +77,6 @@ All auth forms follow the same implementation pattern:
 
 ## Related Standards
 
-- See `agent-os/standards/frontend/form-patterns.md`
-- See `agent-os/standards/frontend/async-ui-states.md`
-- See `agent-os/standards/global/error-sanitization.md`
+- See `.claude/skills/project-standards/reference/frontend-ui.md`
+- See `.claude/skills/project-standards/reference/frontend-ui.md`
+- See `.claude/skills/project-standards/reference/observability-logging.md`

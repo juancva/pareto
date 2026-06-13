@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 interface ResizeProps extends React.ComponentProps<"div"> {
   isResizing?: boolean;

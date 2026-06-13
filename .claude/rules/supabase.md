@@ -1,7 +1,5 @@
 ---
 paths:
-  - "src/**/*.ts"
-  - "src/**/*.tsx"
   - "apps/web/**/*.ts"
   - "apps/web/**/*.tsx"
   - "supabase/**/*"
@@ -15,7 +13,7 @@ Edge Functions and application code MUST use `supabase.rpc('function')` for data
 
 ## Project Targeting Safety (MANDATORY)
 
-1. **Default target is ALWAYS dev** unless the user explicitly says "prod" or "production".
+1. **Default target is ALWAYS local** unless the user explicitly says "staging", "preview", or "prod".
 2. **Before ANY destructive operation** (`execute_sql`, `apply_migration`, `supabase db push`, `supabase secrets set`): state which project you're targeting and get user confirmation.
 3. **Prod operations require explicit user confirmation** — never assume prod intent.
 4. **MCP `SUPABASE_ACCESS_TOKEN` is account-scoped** — it can reach ALL projects in the account. You must self-enforce correct targeting.

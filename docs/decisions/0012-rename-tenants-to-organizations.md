@@ -3,7 +3,6 @@ ID: ADR-0012
 TITLE: Rename tenants to organizations
 AI_CONTEXT: Load when discussing multi-tenant naming, organization tables, or tenant_id references
 DEPENDENCIES:
-  - 0003-multi-tenant-in-phase-one.md
   - 0011-rls-strategy.md
 ---
 

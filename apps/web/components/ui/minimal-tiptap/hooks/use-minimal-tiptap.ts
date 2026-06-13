@@ -19,7 +19,7 @@ import {
   FileHandler,
   MarkdownPaste,
 } from "../extensions";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 import { fileToBase64, getOutput, randomId } from "../utils";
 import { useThrottle } from "../hooks/use-throttle";
 import { toast } from "sonner";

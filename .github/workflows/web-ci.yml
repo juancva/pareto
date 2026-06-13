@@ -96,20 +96,43 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Scope regression check
+        run: |
+          FOUND=$(grep -rln '@pareto/' . \
+            --include='*.ts' --include='*.tsx' --include='*.json' \
+            --include='*.yml' --include='*.yaml' --include='*.js' \
+            --include='*.cjs' --include='*.sh' --include='*.md' \
+            | grep -v node_modules | grep -v '\.git/' \
+            | grep -v 'pnpm-lock.yaml' \
+            | grep -vE '(^|/)docs/(decisions|archive|research|qa|security)/' \
+            | grep -vE '(^|/)CHANGELOG\.md' \
+            | grep -vE '(^|/)docs/index\.yml' \
+            | grep -vE 'trees/' \
+            | grep -vE '\.github/workflows/web-ci\.yml' \
+            | grep -vE '\.c(ursor|laude)/rules/workspace-scope-neutral\.(mdc|md)' \
+            | head -10)
+          if [ -n "$FOUND" ]; then
+            echo "ERROR: @pareto/ scope found in non-historical files:"
+            echo "$FOUND"
+            echo "The workspace scope must be @repo/*. See .claude/rules/workspace-scope-neutral.md"
+            exit 1
+          fi
+          echo "✓ Scope check passed: no @pareto/ references outside historical docs"
+
       - name: Lint
-        run: pnpm turbo lint --filter=@pareto/web...
+        run: pnpm turbo lint --filter=@repo/web...
 
       - name: Typecheck
-        run: pnpm turbo typecheck --filter=@pareto/web...
+        run: pnpm turbo typecheck --filter=@repo/web...
 
       - name: Unit tests
-        run: pnpm turbo test --filter=@pareto/web...
+        run: pnpm turbo test --filter=@repo/web...
 
       - name: Build
-        run: pnpm turbo build --filter=@pareto/web
+        run: pnpm turbo build --filter=@repo/web
 
   # Integration tests against a REAL local Supabase started on the runner.
-  # Blocking gate (P0/P1 per agent-os/standards/global/ci-test-gates). ubuntu-latest
+  # Blocking gate (P0/P1 per .claude/skills/project-standards/reference/testing-tooling.md). ubuntu-latest
   # has Docker, which `supabase start` needs (macOS runners do not: see mobile-e2e.yml).
   # Local keys are the well-known demo JWTs (public, not secrets); captured from
   # `supabase status -o env` so they survive any future key-format change.
@@ -154,18 +177,22 @@ jobs:
           SUPABASE_URL: ${{ env.API_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-        run: pnpm turbo test:integration --filter=@pareto/web
+        run: pnpm turbo test:integration --filter=@repo/web
 
   # E2E tests (agent-browser headless) against a built web server + local Supabase.
-  # NON-BLOCKING (continue-on-error): per agent-os/standards/global/ci-test-gates, E2E
-  # runs post-merge, not as a PR gate. agent-browser headless on ubuntu is the de-risk
-  # point validated on first real run; until stable it reports but does not block merges.
-  # Promote to blocking (remove continue-on-error) once it proves stable across runs.
+  # GATE POLICY (per .claude/skills/project-standards/reference/testing-tooling.md): E2E is a STAGING gate,
+  # not a PR gate. It blocks on push-to-dev (the post-merge state that feeds the
+  # squash-to-main production release) but stays non-blocking on pull_request so PR
+  # feedback stays fast (unit + integration are the PR gate). Implemented via a
+  # conditional continue-on-error keyed on the event.
+  # Stability: proven green across 8 consecutive Linux runs since the CI-Linux email
+  # delivery fixes landed (functions/.env + inbucket container-name networking +
+  # SEND_EMAIL_HOOK_SECRET placeholder). DEBT-018 closed 2026-06-04.
   e2e:
-    name: E2E tests (agent-browser, non-blocking)
+    name: E2E tests (agent-browser, blocking on push-to-dev)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: true
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
 
     steps:
       - name: Checkout repository
@@ -225,7 +252,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
           NEXT_PUBLIC_OBSERVABILITY_ENABLED: 'false'
-        run: pnpm --filter @pareto/web build
+        run: pnpm --filter @repo/web build
 
       - name: Start web server + wait for readiness
         env:
@@ -237,7 +264,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           RESEND_FROM_EMAIL: "Pareto CI <noreply@localhost>"
         run: |
-          pnpm --filter @pareto/web start &
+          pnpm --filter @repo/web start &
           for i in $(seq 1 30); do
             curl -sf http://localhost:3000 >/dev/null && echo "server up" && exit 0
             sleep 2
@@ -253,7 +280,7 @@ jobs:
           SUPABASE_URL: ${{ env.API_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-        run: pnpm turbo test:e2e --filter=@pareto/web
+        run: pnpm turbo test:e2e --filter=@repo/web
 
       - name: Upload agent-browser artifacts on failure
         if: failure()

@@ -7,7 +7,7 @@
  *  - validation error: onSubmit NOT called when schema rejects
  *  - isSubmitting toggles during async work
  *
- * Standard: agent-os/standards/global/pareto-testing.md (P0 auth)
+ * Standard: .claude/skills/project-standards/reference/testing-tooling.md (P0 auth)
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -18,7 +18,7 @@ const { mockHandleAuthError } = vi.hoisted(() => ({
   mockHandleAuthError: vi.fn((err) => `mapped: ${(err as Error).message}`),
 }));
 
-vi.mock("@pareto/db/errors", () => ({
+vi.mock("@repo/db/errors", () => ({
   handleAuthError: mockHandleAuthError,
 }));
 

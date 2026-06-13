@@ -6,12 +6,12 @@
  * payload as JSON (0-byte uploads). We use fetch + FormData { uri, name, type }
  * which RN's fetch handles as a real multipart upload with actual file bytes.
  * The exported interface matches avatar.ts (web) exactly so callers import from
- * @pareto/storage without any platform branching.
+ * @repo/storage without any platform branching.
  *
  * Magic-byte validation is skipped here: RN assets are identified by URI, not
  * byte stream. Picker-side MIME filtering (expo-image-picker) is the equivalent
  * client-side gate, and RLS on storage.objects is the authoritative boundary.
- * See: agent-os/standards/supabase/storage-rls-exception.md
+ * See: .claude/skills/project-standards/reference/supabase-rpc-rls.md
  *
  * Cross-references:
  *   - ADR-0080 two-adapters rule: when fixing a bug here, check avatar.ts (web)
@@ -22,7 +22,7 @@
  *     instead of an inline fetch in apps/mobile.
  */
 
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 import {
   AVATARS_BUCKET,
   UPSERT_CACHE_CONTROL,
@@ -33,6 +33,7 @@ import { compressImage } from "./_internal/compress-image";
 import { toUploadUserMessage } from "./_internal/error-messages";
 import { withUploadTimeout } from "./_internal/timeout";
 import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
+import { logStorageOperation, extractStatusCode } from "./_internal/log-storage-operation";
 
 const AVATAR_MAX_DIMENSION = 400;
 const UPLOAD_TIMEOUT_MS = 30_000;
@@ -90,52 +91,71 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
     throw new Error(toUploadUserMessage(new Error("Compressed image is missing a URI.")));
   }
 
-  await withRetry(
-    async () => {
-      const formData = new FormData();
-      formData.append("file", {
-        uri: assetUri,
-        name: "avatar.webp",
-        type: "image/webp",
-      } as unknown as Blob);
+  // startedAt covers the full retry window (parity with avatar.ts web):
+  // integration_logs.duration_ms is "what the user waited on Storage".
+  const startedAt = Date.now();
+  try {
+    await withRetry(
+      async () => {
+        const formData = new FormData();
+        formData.append("file", {
+          uri: assetUri,
+          name: "avatar.webp",
+          type: "image/webp",
+        } as unknown as Blob);
 
-      // Pass fetch as a callback so the AbortController signal can be threaded
-      // in when the Fetch API respects it on this RN runtime.
-      const res = await withUploadTimeout<Response>(
-        (signal) =>
-          fetch(`${supabaseUrl}/storage/v1/object/${AVATARS_BUCKET}/${path}`, {
-            method: "POST",
-            headers: {
-              // Do NOT log session.access_token. withRetry/reportError must not
-              // capture this header into thrown errors.
-              Authorization: `Bearer ${session.access_token}`,
-              // x-upsert overwrites the existing object without creating a new
-              // version row. Required so the user has at most one avatar object.
-              "x-upsert": "true",
-              // Cache-Control parity with avatar.ts (web sets via supabase-js).
-              "Cache-Control": `max-age=${UPSERT_CACHE_CONTROL}`,
-            },
-            body: formData,
-            signal,
-          }),
-        UPLOAD_TIMEOUT_MS,
-      );
+        // Pass fetch as a callback so the AbortController signal can be threaded
+        // in when the Fetch API respects it on this RN runtime.
+        const res = await withUploadTimeout<Response>(
+          (signal) =>
+            fetch(`${supabaseUrl}/storage/v1/object/${AVATARS_BUCKET}/${path}`, {
+              method: "POST",
+              headers: {
+                // Do NOT log session.access_token. withRetry/reportError must not
+                // capture this header into thrown errors.
+                Authorization: `Bearer ${session.access_token}`,
+                // x-upsert overwrites the existing object without creating a new
+                // version row. Required so the user has at most one avatar object.
+                "x-upsert": "true",
+                // Cache-Control parity with avatar.ts (web sets via supabase-js).
+                "Cache-Control": `max-age=${UPSERT_CACHE_CONTROL}`,
+              },
+              body: formData,
+              signal,
+            }),
+          UPLOAD_TIMEOUT_MS,
+        );
 
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({ message: "Upload failed" }));
-        // CRITICAL: sanitize via toUploadUserMessage so raw storage REST errors
-        // (e.g., "new row violates row-level security policy") never reach the UI.
-        // Parity with avatar.ts (web) via _internal/error-messages.
-        const sanitized = toUploadUserMessage({ status: res.status, message: body.message });
-        throw Object.assign(new Error(sanitized), { status: res.status });
-      }
-    },
-    {
-      maxAttempts: UPLOAD_MAX_RETRIES + 1,
-      delaysMs: UPLOAD_RETRY_DELAYS_MS,
-      shouldRetry: defaultShouldRetryUpload,
-    },
-  );
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({ message: "Upload failed" }));
+          // CRITICAL: sanitize via toUploadUserMessage so raw storage REST errors
+          // (e.g., "new row violates row-level security policy") never reach the UI.
+          // Parity with avatar.ts (web) via _internal/error-messages.
+          const sanitized = toUploadUserMessage({ status: res.status, message: body.message });
+          throw Object.assign(new Error(sanitized), { status: res.status });
+        }
+      },
+      {
+        maxAttempts: UPLOAD_MAX_RETRIES + 1,
+        delaysMs: UPLOAD_RETRY_DELAYS_MS,
+        shouldRetry: defaultShouldRetryUpload,
+      },
+    );
+  } catch (err) {
+    // Thrown path (HTTP failure / timeout / exhausted retries): log, then
+    // rethrow unchanged so caller-side error mapping keeps working.
+    logStorageOperation(client, "avatar_upload", {
+      success: false,
+      statusCode: extractStatusCode(err),
+      durationMs: Date.now() - startedAt,
+    });
+    throw err;
+  }
+
+  logStorageOperation(client, "avatar_upload", {
+    success: true,
+    durationMs: Date.now() - startedAt,
+  });
 
   return path;
 }

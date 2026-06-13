@@ -7,14 +7,9 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
+import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import type {
-  AppRole,
-  AuthGuardResult,
-  JwtClaims,
-  RequireRoleOptions,
-  UserProfile,
-} from "@pareto/types/auth";
+import type { AppRole, AuthGuardResult, JwtClaims, RequireRoleOptions } from "@repo/types/auth";
 
 /**
  * Verifies the user is authenticated via JWT claims (no DB call).
@@ -45,38 +40,24 @@ export async function requireAuth(): Promise<JwtClaims> {
 export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
   const supabase = await createClient();
 
-  // IMPORTANT: do not call redirect() inside the try block.
-  // Next.js redirect() throws a NEXT_REDIRECT error internally — a catch-all
-  // would swallow it and execute the wrong redirect destination.
-  let profile: UserProfile | null = null;
-  let rpcFailed = false;
+  // IMPORTANT: never call redirect() inside a try block — Next.js redirect()
+  // throws NEXT_REDIRECT internally and a catch-all would swallow it.
+  // loadMyProfile never throws, so no try block is needed here.
+  const result = await loadMyProfile(supabase);
 
-  try {
-    const { data, error } = await supabase.rpc("get_my_profile");
-    // Supabase client errors (network, etc.) — treat as unauthenticated
-    if (error || !data) {
-      void logError("auth/guards", error?.message ?? "get_my_profile returned no data", {
-        code: error?.code,
-      });
-      rpcFailed = true;
-    } else {
-      profile = data as UserProfile;
-    }
-  } catch (err) {
-    // RPC raises ERRCODE 28000 for missing/deleted profiles — treat as unauthenticated.
-    void logError("auth/guards", err instanceof Error ? err.message : String(err));
-    rpcFailed = true;
-  }
-
-  if (rpcFailed || !profile) {
+  if (!result.ok) {
+    // rpc_failed and no_profile both mean unauthenticated (incl. ERRCODE 28000).
+    void logError("auth/guards", result.detail?.message ?? result.reason, {
+      code: result.detail?.code,
+    });
     redirect("/login");
   }
 
-  if (!profile.is_active) {
+  if (!result.profile.is_active) {
     redirect("/login?reason=deactivated");
   }
 
-  return { profile };
+  return { profile: result.profile };
 });
 
 /**

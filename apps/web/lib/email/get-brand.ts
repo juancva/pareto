@@ -1,7 +1,8 @@
 /**
  * Brand SSoT for server-side email rendering.
- * Reads app_name, support_email, logo_url, and postal_address from
- * app_settings via get_public_app_settings() RPC.
+ * Reads app_name, support_email, and postal_address from app_settings via
+ * get_public_app_settings() RPC. The email logo is NOT a setting: it is a
+ * constant derived from the Supabase Storage base URL (see buildEmailLogoUrl).
  * Wrapped in React cache() so it resolves once per request.
  *
  * ADR-0080: Two-adapters policy. This Node adapter and the Deno mirror
@@ -17,22 +18,41 @@ import { logError } from "@/lib/logging";
 import { createServiceClient } from "@/lib/supabase/service";
 
 /**
- * Resolves a raw logo_url setting value to an absolute URL or undefined.
- *
- * Rules (ADR-0080: identical logic in supabase/functions/_shared/get-brand.ts):
- *   - empty/whitespace/absent → undefined (template wordmark fallback; never <Img src="">)
- *   - starts with "/" (relative path) → `${siteUrl}${value}` (env-correct per environment)
- *   - absolute ("http://" or "https://") → used as-is (CDN-hosted logos in forks)
+ * Object path of the brand logo inside the public `app-assets` Storage bucket.
+ * The PNG is seeded reproducibly via `objects_path` in supabase/config.toml
+ * (supabase/storage/app-assets/branding/email-logo.png). ADR-0130.
  */
-export function resolveLogoUrl(
-  raw: string | null | undefined,
-  siteUrl: string,
-): string | undefined {
-  if (!raw || typeof raw !== "string") return undefined;
-  const value = raw.trim();
-  if (value === "") return undefined;
-  if (value.startsWith("/")) return `${siteUrl.replace(/\/$/, "")}${value}`;
-  return value;
+const EMAIL_LOGO_PATH = "app-assets/branding/email-logo.png";
+
+/**
+ * Builds the absolute, public URL of the email logo from the Supabase base URL.
+ *
+ * Email clients fetch the <img src> directly, so the logo must live on a public,
+ * frontend-independent URL — Storage always exposes one, even with no frontend
+ * deployed. Deriving it from the Supabase URL makes it auto-correct per environment
+ * (local 127.0.0.1, remote <ref>.supabase.co) with zero manual config.
+ *
+ * ADR-0080: identical logic in supabase/functions/_shared/get-brand.ts.
+ *   empty/whitespace/absent base URL → undefined (template wordmark fallback; never <Img src="">)
+ *   present base URL → `${base}/storage/v1/object/public/app-assets/branding/email-logo.png`
+ *
+ * Local-dev caveat: inside Supabase local the Edge Function sees SUPABASE_URL as the
+ * internal Docker gateway (http://kong:8000), which no email client on the host can
+ * resolve, so the logo would break in the Mailpit preview. Rewrite that one internal
+ * host to the host-mapped address (127.0.0.1:54321, the default local API port) so
+ * local previews load the logo. Remote URLs (https://<ref>.supabase.co) are untouched.
+ * 54321 is the slot-0 [api].port from supabase/config.toml; a fork that changes that
+ * port must update this rewrite (impact: the local Mailpit preview logo only).
+ * (The Node adapter never sees kong:8000 — NEXT_PUBLIC_SUPABASE_URL is host-mapped —
+ * so this rewrite is a no-op here; it lives in the shared helper to keep the twins
+ * byte-identical per ADR-0080.)
+ */
+export function buildEmailLogoUrl(supabaseUrl: string | null | undefined): string | undefined {
+  if (!supabaseUrl || typeof supabaseUrl !== "string" || supabaseUrl.trim() === "") {
+    return undefined;
+  }
+  const base = supabaseUrl.trim().replace(/\/$/, "").replace("//kong:8000", "//127.0.0.1:54321");
+  return `${base}/storage/v1/object/public/${EMAIL_LOGO_PATH}`;
 }
 
 export type Brand = {
@@ -44,8 +64,8 @@ export type Brand = {
   supportEmail: string;
   dashboardUrl: string;
   /**
-   * Hosted brand logo URL for emails. Returns `undefined` (not "") when absent or
-   * empty so that EmailLayout does not render a broken <Img src="">.
+   * Hosted brand logo URL for emails. Returns `undefined` (not "") when the Supabase
+   * base URL is absent/empty so that EmailLayout does not render a broken <Img src="">.
    *
    * Intentional asymmetry vs supportEmail: supportEmail returning "" is historical
    * and used in many call sites; logoUrl is new and must never be an empty string.
@@ -66,9 +86,10 @@ export type Brand = {
  * Throws if app_name row is missing entirely (loud cold-start misconfiguration).
  * Falls back to "App" if app_name row is present but empty, logging once.
  *
- * logoUrl and postalAddress return undefined (not "") when the row is absent,
- * empty, or whitespace-only. This prevents EmailLayout from rendering a broken
- * <Img src=""> when no logo has been configured.
+ * logoUrl is a CONSTANT derived from the Supabase URL (the email logo is a fixed
+ * brand asset in Storage, NOT a runtime setting — ADR-0130); it returns undefined
+ * when the URL is absent so EmailLayout falls back to the wordmark. postalAddress
+ * returns undefined (not "") when its row is absent/empty/whitespace.
  */
 export const getBrand = cache(async (): Promise<Brand> => {
   const supabase = createServiceClient();
@@ -83,7 +104,6 @@ export const getBrand = cache(async (): Promise<Brand> => {
 
   const appNameRow = rows.find((r) => r.key === "app_name");
   const supportEmailRow = rows.find((r) => r.key === "support_email");
-  const logoUrlRow = rows.find((r) => r.key === "logo_url");
   const postalAddressRow = rows.find((r) => r.key === "postal_address");
 
   if (!appNameRow) {
@@ -114,13 +134,23 @@ export const getBrand = cache(async (): Promise<Brand> => {
       ? rawSupportEmail.trim()
       : "";
 
-  // logoUrl: resolve relative paths to absolute using NEXT_PUBLIC_SITE_URL.
-  // ADR-0080: identical resolution logic lives in supabase/functions/_shared/get-brand.ts.
-  //   empty/whitespace/absent → undefined (template falls back to wordmark; never <Img src="">)
-  //   starts with "/" (relative) → ${SITE_URL}${value} (env-correct per environment)
-  //   absolute ("http://" / "https://") → use as-is (forks may host logo on a CDN)
-  const rawLogoUrl = logoUrlRow?.value as string | null | undefined;
-  const logoUrl = resolveLogoUrl(rawLogoUrl, env.NEXT_PUBLIC_SITE_URL);
+  // logoUrl: a CONSTANT derived from the Supabase URL (the Storage base of THIS
+  // instance), so it auto-resolves to a public URL the recipient can reach in every
+  // environment. ADR-0080: identical derivation lives in the Deno mirror.
+  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
+  const logoUrl = buildEmailLogoUrl(supabaseUrl);
+
+  // Guard against the one combination that silently breaks: sending a REAL email
+  // (not captured locally by Mailpit) while the logo points at a local Storage
+  // instance no external recipient can reach. Warn, never block.
+  const capturingLocally = env.LOCAL_EMAIL_CAPTURE === "true";
+  if (!capturingLocally && /localhost|127\.0\.0\.1/.test(supabaseUrl)) {
+    console.warn(
+      `[brand] Sending a real email with a logo on local Storage (${supabaseUrl}). ` +
+        "External recipients will see a broken logo. Use a remote NEXT_PUBLIC_SUPABASE_URL " +
+        "for real sends, or set LOCAL_EMAIL_CAPTURE=true to route to Mailpit.",
+    );
+  }
 
   const rawPostalAddress = postalAddressRow?.value as string | null | undefined;
   const postalAddress =
@@ -128,6 +158,7 @@ export const getBrand = cache(async (): Promise<Brand> => {
       ? rawPostalAddress.trim()
       : undefined;
 
+  // Email links (button, dashboard) point at the frontend, not Storage.
   const dashboardUrl = env.NEXT_PUBLIC_SITE_URL;
 
   return { appName, supportEmail, dashboardUrl, logoUrl, postalAddress };

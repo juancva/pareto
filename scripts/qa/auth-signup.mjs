@@ -31,7 +31,7 @@ function shot(dir, name) {
 const FLOW = 'auth-signup';
 const TS = Date.now();
 const EMAIL = `qa-auth-signup-${TS}@example.com`;
-const PASSWORD = 'Password123!';
+const PASSWORD = 'Ab12345678.';
 const BASE = 'http://localhost:3000';
 
 const RUN_DIR = resolve(`docs/qa/2026-05-09-overnight-autonomous-qa/runs/${FLOW}-iter2`);

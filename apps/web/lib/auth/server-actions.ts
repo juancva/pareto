@@ -13,7 +13,7 @@ import {
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { getClientIp } from "@/lib/security/client-ip";
-import type { ConsentDocumentType } from "@pareto/types/auth";
+import type { ConsentDocumentType } from "@repo/types/auth";
 
 /** Runtime validation for consent document types. SSoT: DB CHECK constraint. */
 const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"]);

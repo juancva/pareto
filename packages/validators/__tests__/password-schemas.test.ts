@@ -1,9 +1,9 @@
 /**
- * Unit tests for Zod password schemas in @pareto/validators.
+ * Unit tests for Zod password schemas in @repo/validators.
  * P0 — schema validation guards auth RPCs; failures here mean bad data reaches the server.
  *
  * Zod v4 is used (import from "zod/v4" in source).
- * passwordSchema enforces: min 8 chars, uppercase, lowercase, digit, max 128.
+ * passwordSchema enforces: min 8 chars, uppercase, lowercase, digit, max 72 (bcrypt limit).
  * signUpSchema and updatePasswordSchema add cross-field confirmPassword matching.
  * emailSchema is tested via loginSchema and signUpSchema (both include it).
  */
@@ -22,6 +22,12 @@ import {
 
 const VALID_PASSWORD = "Secure1Pass";
 const VALID_EMAIL = "maria.garcia@example.com";
+
+/** First validation message Zod reports for a password input, or undefined if it passes. */
+function firstPasswordMessage(input: string): string | undefined {
+  const r = passwordSchema.safeParse(input);
+  return r.success ? undefined : r.error.issues[0]?.message;
+}
 
 // ─── emailSchema ─────────────────────────────────────────────────────────────
 
@@ -108,6 +114,39 @@ describe("passwordSchema", () => {
 
   it("accepts a password with special characters alongside required chars", () => {
     expect(passwordSchema.safeParse("Secure1P@ss!").success).toBe(true);
+  });
+
+  // ── Message contract (regression: short passwords showed a misleading "whitespace" error) ──
+  // The live requirements checklist owns complexity feedback; the schema deliberately has NO
+  // explicit min(8) message. Empty -> "required"; any other failure -> generic "does not meet
+  // all requirements" (which the UI renders as a header above the checklist). Never "whitespace".
+
+  it("reports 'Password is required' for an empty string", () => {
+    expect(firstPasswordMessage("")).toBe("Password is required");
+  });
+
+  it("reports the generic requirements message for a short numeric password", () => {
+    expect(firstPasswordMessage("12")).toBe("Password does not meet all requirements");
+  });
+
+  it("reports the generic requirements message for a 6-char password that meets character rules", () => {
+    expect(firstPasswordMessage("Ab1cDe")).toBe("Password does not meet all requirements");
+  });
+
+  it("reports the generic requirements message for an all-whitespace password", () => {
+    expect(firstPasswordMessage("        ")).toBe("Password does not meet all requirements");
+  });
+
+  it("never surfaces the word 'whitespace' in any password error", () => {
+    for (const input of ["12", "Ab1cDe", "        ", ""]) {
+      expect(firstPasswordMessage(input) ?? "").not.toContain("whitespace");
+    }
+  });
+
+  it("never surfaces a standalone length message (checklist owns the 8-char rule)", () => {
+    for (const input of ["12", "Ab1cDe"]) {
+      expect(firstPasswordMessage(input)).not.toContain("at least 8");
+    }
   });
 });
 

@@ -9,14 +9,14 @@ Default `pnpm test` and `pnpm test:critical` skip this directory; the gate is
 ```bash
 # 1. Start the local stack (each in its own terminal, or backgrounded):
 pnpm supabase:start
-pnpm --filter @pareto/web dev
+pnpm --filter @repo/web dev
 
 # 2. Verify agent-browser is on PATH (v0.22+):
 which agent-browser
 agent-browser --version
 
 # 3. Run the suite:
-E2E=1 pnpm --filter @pareto/web test:e2e
+E2E=1 pnpm --filter @repo/web test:e2e
 ```
 
 ## What runs here

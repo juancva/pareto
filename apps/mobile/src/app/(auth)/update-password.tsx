@@ -7,8 +7,8 @@
  * the password to change: otherwise, if user A taps a reset link on a phone
  * where user B is signed in, the form would silently overwrite B's password.
  */
-import { createClient } from "@pareto/db";
-import { updatePasswordSchema, type UpdatePasswordInput } from "@pareto/validators";
+import { createClient } from "@repo/db";
+import { updatePasswordSchema, type UpdatePasswordInput } from "@repo/validators";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, View } from "react-native";
@@ -19,7 +19,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { handleAuthError } from "@pareto/db/errors";
+import { handleAuthError } from "@repo/db/errors";
 import { reportError, trackEvent } from "@/lib/observability";
 
 type FieldErrors = Partial<Record<keyof UpdatePasswordInput, string>>;

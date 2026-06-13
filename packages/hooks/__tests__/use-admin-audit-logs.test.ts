@@ -16,11 +16,11 @@ const { mockRpc, mockToAppError } = vi.hoisted(() => ({
   mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({ rpc: mockRpc })),
 }));
 
-vi.mock("@pareto/db/errors", () => ({
+vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
 }));
 

@@ -1,19 +1,37 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@pareto/db";
-import { toAppError } from "@pareto/db/errors";
-import type { ThemePreference } from "@pareto/types/auth";
+import { createClient } from "@repo/db";
+import { toAppError } from "@repo/db/errors";
+import type { ThemePreference } from "@repo/types/auth";
 
 import { profileKeys } from "./query-keys/profile";
 import { useRealtimeProfile } from "./use-realtime-profile";
 import { profileQueryOptions } from "./queries/profile";
 
+interface UseProfileOptions {
+  /**
+   * Low-frequency refetch fallback for consumers that must observe profile
+   * flips (e.g. is_active) even when the realtime broadcast is missed (tab
+   * offline or asleep at the moment of the change). The interval only runs
+   * while the tab is focused (React Query pauses it in background tabs), and
+   * regaining focus always refetches, covering the tab-was-hidden window.
+   * Realtime stays the primary freshness path; this never replaces it.
+   */
+  pollIntervalMs?: number;
+}
+
 /** Fetches the current user's profile with app and org-level role. */
-function useProfile() {
+function useProfile({ pollIntervalMs }: UseProfileOptions = {}) {
   useRealtimeProfile();
 
-  return useQuery(profileQueryOptions(createClient()));
+  return useQuery({
+    ...profileQueryOptions(createClient()),
+    ...(pollIntervalMs !== undefined && {
+      refetchInterval: pollIntervalMs,
+      refetchOnWindowFocus: "always" as const,
+    }),
+  });
 }
 
 /** undefined = keep existing value, null = clear field to NULL. theme_preference cannot be cleared (not nullable). */
@@ -75,7 +93,6 @@ function useUpdateOrganizationName() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
     },
-    onError: (err) => console.error("[pareto/hooks] useUpdateOrganizationName mutation error", err),
   });
 }
 

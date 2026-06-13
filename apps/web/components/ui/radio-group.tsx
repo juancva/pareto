@@ -3,7 +3,7 @@
 import * as React from "react";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 function RadioGroup({
   className,

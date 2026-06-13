@@ -12,7 +12,7 @@ TECH:
 
 ## Supabase Clients
 
-Six client variants for different execution contexts. See `agent-os/standards/supabase/client-selection.md`.
+Six client variants for different execution contexts. See `.claude/skills/project-standards/reference/backend-layers.md`.
 
 | Client  | File                      | When to Use                                                                                                                                                                                            |
 | ------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -32,8 +32,8 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
-| `getPublicStorageUrl(bucket, path)` | `packages/db/src/storage.ts` | Composes a permanent public URL for a Supabase Storage object using only the project URL and bucket/path. No async call, no client instance required. Platform-agnostic (web + mobile). Exported as `@pareto/db/storage`. Use in hook mappers to compose avatar and asset URLs at the data layer. Replaces signed-URL generation for public buckets. ADR-0087. |
-| `toAppError(error)` | `packages/db/src/errors.ts` | Maps a `PostgrestError` to a user-friendly `Error` via the `ERROR_MESSAGES` lookup (covers PG codes `23505`, `23503`, `42501`, `42883`, `22023`, `28000`, `P0002`, `PGRST116`, `PGRST301`). Falls back to `FALLBACK_MESSAGE` and logs the original via `reportError` for unmapped codes. Exported as `@pareto/db/errors`. |
+| `getPublicStorageUrl(bucket, path)` | `packages/db/src/storage.ts` | Composes a permanent public URL for a Supabase Storage object using only the project URL and bucket/path. No async call, no client instance required. Platform-agnostic (web + mobile). Exported as `@repo/db/storage`. Use in hook mappers to compose avatar and asset URLs at the data layer. Replaces signed-URL generation for public buckets. ADR-0087. |
+| `toAppError(error)` | `packages/db/src/errors.ts` | Maps a `PostgrestError` to a user-friendly `Error` via the `ERROR_MESSAGES` lookup (covers PG codes `23505`, `23503`, `42501`, `42883`, `22023`, `28000`, `P0002`, `PGRST116`, `PGRST301`). Falls back to `FALLBACK_MESSAGE` and logs the original via `reportError` for unmapped codes. Exported as `@repo/db/errors`. |
 | `toAuthError(error)` | `packages/db/src/errors.ts` | Maps a Supabase `AuthError` to a user-friendly `Error` via the `AUTH_ERROR_MESSAGES` lookup (covers `invalid_credentials`, `email_not_confirmed`, `user_not_found`, `email_exists`, `weak_password`, `over_request_rate_limit`, `same_password`, `otp_expired`, `session_not_found`, `flow_state_*`, `user_already_exists`, `over_email_send_rate_limit`). **`AUTH_ERROR_MESSAGES` is now exported** (was internal) — consumers can reference the map directly. |
 | `handleAuthError(err)` | `packages/db/src/errors.ts` | Catch-block helper for auth flows. Returns `toAuthError(err).message` if `isAuthError(err)`; otherwise reports and returns `FALLBACK_MESSAGE`. Used by all four mobile auth screens (login, sign-up, forgot-password, update-password) and web auth forms. |
 | `handleError(err)` | `packages/db/src/errors.ts` | Unified catch-block helper for forms that hit both auth and PostgREST surfaces (e.g., `ProfileForm`). Routes `AuthError` to `toAuthError`; for plain `Error`, returns `err.message` ONLY if it appears in `USER_FACING_MESSAGES` (allowlist derived from `ERROR_MESSAGES` + `AUTH_ERROR_MESSAGES` + `FALLBACK_MESSAGE`); unmapped messages are replaced with `FALLBACK_MESSAGE` and reported. Defense-in-depth against info-disclosure regressions in future hooks. ADR-0093. |
@@ -41,7 +41,7 @@ Six client variants for different execution contexts. See `agent-os/standards/su
 
 ## Shared storage package (`packages/storage/src/`)
 
-Cross-platform upload module. Web + mobile import from `@pareto/storage`. Server-side calls go through three Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). ADR-0090.
+Cross-platform upload module. Web + mobile import from `@repo/storage`. Server-side calls go through three Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). ADR-0090.
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
@@ -52,6 +52,8 @@ Cross-platform upload module. Web + mobile import from `@pareto/storage`. Server
 | `deleteFile(fileId)` | `packages/storage/src/file.ts` | Soft-deletes a file via `storage-delete-file` EF. |
 | `_internal/validateImageMagicBytes` | `packages/storage/src/_internal/validate-image.ts` | Magic-byte image validation (JPEG, PNG, WebP, GIF). Used by both adapters when content is image; rejects browser MIME lies. |
 | `_internal/compressImage` | `packages/storage/src/_internal/compress-image.ts` (web) + `compress-image.native.ts` (mobile stub) | Platform-resolved image compressor. Web uses `browser-image-compression` (`useWebWorker:false`, L1 lesson). Mobile stub returns the input File unchanged until a mobile caller uploads images (DEBT-013, ADR-0090 Amendment). |
+| `getUploadErrorMessage(err, fallback?)` | `packages/storage/src/errors.ts` | Maps `uploadAvatar` / adapter errors to UI copy. Trusts messages already sanitized by `toUploadUserMessage` (checked against `UPLOAD_USER_FACING_MESSAGES` allowlist + `VALIDATION_ERROR_PREFIXES`). Falls back to `"Upload failed. Please try again."`. Exported from `@repo/storage`. |
+| `UPLOAD_USER_FACING_MESSAGES` | `packages/storage/src/errors.ts` | Readonly allowlist of exact upload error strings safe to display in the UI. Used by `getUploadErrorMessage` and by `errors.test.ts` to assert no raw internal messages leak. |
 | `_internal/toUploadUserMessage` | `packages/storage/src/_internal/error-messages.ts` | Maps Supabase error codes (RLS, payload-too-large, bucket-not-found, network, timeout) to user-friendly copy. |
 | `_internal/withUploadTimeout` | `packages/storage/src/_internal/timeout.ts` | 30s safety net wrapping all storage operations. |
 | `_internal/withRetry` + `defaultShouldRetryUpload` | `packages/storage/src/_internal/with-retry.ts` | Generic retry-with-backoff helper used by both upload adapters. Default policy retries network errors + HTTP 5xx/408/429; surfaces 4xx immediately (no auth-bug masking). Restored after ADR-0090 refactor dropped the pre-existing retry loop. |
@@ -76,6 +78,7 @@ Cross-platform upload module. Web + mobile import from `@pareto/storage`. Server
 | ------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ADMIN_ROUTES`, `PORTAL_ROUTES`, `ACCOUNT_ROUTE`, `ACCOUNT_TABS`, `DEFAULT_ACCOUNT_TAB`, `ADMIN_BREADCRUMB_SEGMENTS`, `isUnderAdmin()`, `isUnderPortal()` | `lib/routes.ts` | Canonical path strings + navigation constants. `ACCOUNT_TABS = ["profile","security","appearance"]` and `DEFAULT_ACCOUNT_TAB = "profile"` are the SSoT for account tab routing (ADR-0117). `isUnderAdmin/isUnderPortal`: boolean helpers for area detection. ADR-0115. |
 | `buildCrumbs(pathname)` | `lib/navigation/breadcrumbs.ts` | Pure function: absolute pathname string → `Crumb[]` array (`{ label, href }`). Omits the leading portal/admin area-root segment; remaining segments link to their own path prefix. `SEGMENT_LABELS` covers dashboard, account, users, audit-logs, settings, profile, security, appearance (updated for account tab routes). `/admin/account/profile` → `[Account, Profile]`. ADR-0115, ADR-0116, ADR-0117. |
+| `RELOGIN_AUTH_ROUTES`, `TERMINAL_AUTH_ROUTES`, `PUBLIC_AUTH_ROUTES`, `PUBLIC_ROUTES`, `PUBLIC_FILES`, `isPublicRoute()`, `isApiRoute()` | `lib/auth/routes.ts` | Client-safe route allowlists (ADR-0106). Auth route taxonomy: `RELOGIN_AUTH_ROUTES` (re-prompt for credentials; rejected as `return-url` by `validateRedirectUrl`) vs `TERMINAL_AUTH_ROUTES` (terminal/error-state; safe as `return-url`); `PUBLIC_AUTH_ROUTES` is their union (exact-match, no public descendants). `proxy.ts` re-exports for the middleware path. |
 
 ## General Utilities
 
@@ -87,7 +90,7 @@ Cross-platform upload module. Web + mobile import from `@pareto/storage`. Server
 | `canActivateCursorPageIndex(target, pageIndex, hasPrevious, hasNext, goToFirstEnabled)` | `lib/data-table/pagination-pages.ts` | Pure helper: which numbered rail indices are one-click reachable (current, ±1, optional page 0 when go-to-first wired). Used by **`CursorPagination`**.                                                                                                                                                                                         |
 | `PASSWORD_RULES`                                                                        | `lib/auth/validate-password.ts`      | Exported `const` array of 4 password rules (min 8 chars, uppercase, lowercase, digit) with `label` + `regex`. SSoT for both validation logic and the visual strength indicator in `PasswordForm`.                                                                                                                                               |
 | `validatePassword(password)`                                                            | `lib/auth/validate-password.ts`      | Returns a user-facing error string if the password fails policy (min 8 chars, uppercase, lowercase, digit), or `null` if valid. Used in sign-up and update-password forms.                                                                                                                                                                      |
-| `validateRedirectUrl(url)`                                                              | `lib/auth/redirect.ts`               | Validates a redirect URL against an allowlist using URL parser (not string match). Returns the URL if safe, or `DEFAULT_AUTHENTICATED_ROUTE` (`"/portal"`) as fallback. Prevents open redirect attacks. Used by proxy and auth forms for `return-url` param.                                                                                    |
+| `validateRedirectUrl(url)`                                                              | `lib/auth/redirect.ts`               | Validates a redirect URL against an allowlist using URL parser (not string match). Returns the URL if safe, or `DEFAULT_AUTHENTICATED_ROUTE` (`"/portal"`) as fallback. Prevents open redirects and rejects `RELOGIN_AUTH_ROUTES` (redirect-loop guard). Used by proxy and auth forms for `return-url` param.                                   |
 | `DEFAULT_AUTHENTICATED_ROUTE`                                                           | `lib/auth/redirect.ts`               | Exported constant (`"/portal"`). SSoT for the default post-login destination. Import from here — never hardcode `"/portal"` in auth flows.                                                                                                                                                                                                      |
 | `performLogout()`                                                                       | `lib/auth/logout.ts`                 | Signs out user via Supabase browser client. Used by `LogoutButton` and `/logout` page.                                                                                                                                                                                                                                                          |
 | `passwordSchema` / `signUpPasswordSchema` / `updatePasswordSchema`                      | `lib/auth/password-schemas.ts`       | Shared Zod v4 schemas for auth form password fields. `passwordSchema` = single field; `signUpPasswordSchema` and `updatePasswordSchema` = objects with `password` + `confirmPassword` + `.refine()` equality check. SSoT for password validation across all auth forms.                                                                         |
@@ -122,7 +125,7 @@ Central configuration toggles for fork customization. Import from here — never
 
 ## Shared Validators Package (`packages/validators/src/`)
 
-Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mobile/`). Consumed via `@pareto/validators` workspace import.
+Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mobile/`). Consumed via `@repo/validators` workspace import.
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
@@ -163,7 +166,10 @@ Cached helpers for reading app settings from Server Components and Server Action
 | Export                    | File                                      | Description                                                                                                                                                                                                                                                      |
 | ------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `getPublicAppSettings()`  | `lib/settings/get-public-app-settings.ts` | Server-only. Fetches `app_settings` rows where `is_public = true` via `get_public_app_settings` RPC. Wrapped in `unstable_cache` with tag `"public-app-settings"` and a 5-minute TTL. Safe to call in unauthenticated Server Components (login page, marketing). |
-| `PUBLIC_APP_SETTINGS_TAG` | `lib/settings/get-public-app-settings.ts` | Exported cache tag constant (`"public-app-settings"`). Pass to `revalidateTag()` wherever `app_settings` with `is_public = true` are mutated (e.g., `upsertAppSettingAction`).                                                                                   |
+| `PUBLIC_APP_SETTINGS_TAG` | `lib/settings/get-public-app-settings.ts` | Exported cache tag constant (`"public-app-settings"`). Pass to `updateTag()` (hard expire, read-your-writes; NOT SWR `revalidateTag`, ADR-0132) wherever `app_settings` with `is_public = true` are mutated (e.g., `upsertAppSettingAction`). |
+| `getLegalPage(slug)` | `lib/legal/get-legal-page.ts` | Server-only. Fetches one published legal page via the anon-callable `get_legal_page` RPC with `createAnonServerClient()`. `React.cache` (per-request dedup) + `unstable_cache` tag `"legal-pages"`, 5-minute TTL. Returns the mapped `LegalPage` DTO (`toLegalPage` from `@repo/hooks`). Mirror of `getPublicAppSettings`. |
+| `LEGAL_PAGES_TAG` | `lib/legal/get-legal-page.ts` | Exported cache tag constant (`"legal-pages"`). `upsertLegalPageAction` calls `updateTag(LEGAL_PAGES_TAG)` after a successful upsert; the legal layout's `RealtimeRefreshListener` pushes the change live to open tabs (ADR-0132). |
+| `AUTH_MAGIC_LINK_KEY` / `parseBooleanSetting()` | `lib/settings/flags.ts` | SSoT for public boolean app_settings flag keys (TS side) + shared fail-open parser (missing/malformed row = enabled). Imported by `getPublicAppSettings`, `SignInMethodsCard`, and the `upsertAppSettingAction` zod variant so server read, admin UI, and schema can never disagree on key or fallback. |
 
 ## Shared Action Types
 
@@ -198,15 +204,9 @@ Server Actions in `apps/web/lib/admin/server-actions.ts`. All gated by `requireA
 | Function / Export | File | Description |
 | --- | --- | --- |
 | `sendEmail(options)` | `apps/web/lib/email/index.ts` | Sends an email via Resend SDK; logs every attempt to `integration_logs`; dev fallback logs to console when `RESEND_API_KEY` is not set. Server-only (`import "server-only"`). Accepts `{ to, subject, react, tags? }`. Returns `{ data, error }`. |
-| `getBrand()` | `apps/web/lib/email/get-brand.ts` | Server-only, React `cache()`-wrapped. Reads `app_name`, `support_email`, `logo_url`, and `postal_address` from `get_public_app_settings()` RPC. Returns `Brand`: `{ appName, supportEmail, dashboardUrl, logoUrl?, postalAddress? }`. `logoUrl` and `postalAddress` return `undefined` (never `""`) when the row is absent or empty, preventing `EmailLayout` from rendering a broken `<Img src="">`. Node adapter; Deno mirror at `supabase/functions/_shared/get-brand.ts` must stay in sync (ADR-0080). |
+| `getBrand()` / `buildEmailLogoUrl()` | `apps/web/lib/email/get-brand.ts` | Server-only, React `cache()`-wrapped. Reads `app_name`, `support_email`, and `postal_address` from `get_public_app_settings()` RPC. `logoUrl` is NOT a setting: `buildEmailLogoUrl()` derives it as a constant from `NEXT_PUBLIC_SUPABASE_URL` (`/storage/v1/object/public/app-assets/branding/email-logo.png`). Returns `Brand`: `{ appName, supportEmail, dashboardUrl, logoUrl?, postalAddress? }`. `logoUrl` returns `undefined` (never `""`) when the base URL is empty, and `postalAddress` when its row is absent/empty, preventing `EmailLayout` from rendering a broken `<Img src="">`. Node adapter; Deno mirror at `supabase/functions/_shared/get-brand.ts` must stay in sync (ADR-0080, ADR-0130). |
 | `welcomeSubject(appName)` | `apps/web/lib/email/templates/welcome.tsx` | Returns the welcome email subject string (`"Welcome to {appName}"`). Named export so the Route Handler imports it without duplicating the string. |
-| `EmailLayout` + 5 primitives | `apps/web/lib/email/components/` | React Email design-system components. Barrel at `components/index.ts`. Exports: `EmailLayout`, `EmailButton`, `EmailHeading`, `EmailText`, `EmailFooter`, `EmailDivider`. Token SSoT: `apps/web/lib/email/styles.ts`. Full doc: `docs/features/email/templates/react-email.md`. Standard: `agent-os/standards/frontend/transactional-email-templates.md`. |
-
-## Notification Utilities
-
-| Function                     | File                         | Description                                                                                                                                                              |
-| ---------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `createNotification(params)` | `lib/notifications/index.ts` | Creates a notification for a user via `create_notification` RPC (service_role only); fire-and-forget (never throws); logs errors silently via `logError()`. Server-only. |
+| `EmailLayout` + 5 primitives | `apps/web/lib/email/components/` | React Email design-system components. Barrel at `components/index.ts`. Exports: `EmailLayout`, `EmailButton`, `EmailHeading`, `EmailText`, `EmailFooter`, `EmailDivider`. Token SSoT: `apps/web/lib/email/styles.ts`. Full doc: `docs/features/email/templates/react-email.md`. Standard: `.claude/skills/project-standards/reference/integrations.md`. |
 
 ## Auth Guards (Server-Side)
 
@@ -214,6 +214,7 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 
 | Function                      | File                 | Description                                                                                                                                                                                                                     |
 | ----------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `loadMyProfile(supabase)` | `lib/auth/load-my-profile.ts` | Client-safe core that owns the `get_my_profile` RPC call: single `UserProfile` cast, failure taxonomy `{ok: true, profile} \| {ok: false, reason: "rpc_failed" \| "no_profile", detail}`. Never throws, never logs. Adapters (guards, action-guards, redirect-by-role, auth-button) compose logging, redirects, timeouts, and `is_active` policy. ADR-0134. |
 | `requireAuth()`               | `lib/auth/guards.ts` | Verifies session via JWT claims (no DB call). Redirects to `/login` if no valid session. Returns `JwtClaims`. Use when only session presence is needed.                                                                         |
 | `requireActiveUser()`         | `lib/auth/guards.ts` | Verifies session AND active profile (DB round-trip via `get_my_profile`). Redirects to `/login?reason=deactivated` if `is_active === false`. Returns `{ profile: UserProfile }`. Use on pages that need deactivation awareness. |
 | `requireRole(role, options?)` | `lib/auth/guards.ts` | Calls `requireActiveUser()` first, then checks `profile.role`. Redirects to `options.redirectTo` (default: `/`) if role does not match. Returns `{ profile: UserProfile }`.                                                     |
@@ -231,7 +232,7 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 | `SIGNED_URL_EXPIRY_SECONDS`  | `lib/storage/constants.ts`      | Shared constant: signed URL TTL in seconds (300). SSoT for both client and server URL generation.                                                                                                |
 | `uploadAvatar(file, userId)` | `lib/storage/avatars.ts`        | Validates MIME type via magic bytes (JPEG, PNG, WebP, GIF), compresses via `browser-image-compression` (1 MB, 400px, WebP), upserts to `avatars/{userId}/avatar.webp` bucket path. Browser-only. |
 | `removeAvatar(_userId)`      | `lib/storage/avatars.ts`        | No-op by design — avatar file is preserved in storage; caller clears `avatar_url` via `update_my_profile` RPC. Prevents re-upload cost on accidental removal.                                    |
-| `getPublicAvatarUrl(userId)` | `lib/storage/avatars.ts`        | Composes a permanent public URL for a user's avatar by delegating to `getPublicStorageUrl` from `@pareto/db/storage`. No async call required. Browser-safe. Replaces the deprecated `getClientSignedUrl`. |
+| `getPublicAvatarUrl(userId)` | `lib/storage/avatars.ts`        | Composes a permanent public URL for a user's avatar by delegating to `getPublicStorageUrl` from `@repo/db/storage`. No async call required. Browser-safe. Replaces the deprecated `getClientSignedUrl`. |
 | `getClientSignedUrl(userId)` | `lib/storage/avatars.ts`        | **Deprecated.** Generates a signed URL for the caller's avatar via the Supabase browser client. Replaced by `getPublicAvatarUrl` following the `avatars` bucket becoming public (ADR-0087). |
 | `FILES_BUCKET`               | `lib/storage/constants.ts`      | Shared constant: bucket name `"files"`. Import from here — never hardcode.                                                                                                                       |
 | `TEMP_BUCKET`                | `lib/storage/constants.ts`      | Shared constant: bucket name `"temp"`. Import from here — never hardcode.                                                                                                                        |
@@ -240,7 +241,7 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 
 ## File Management
 
-File management operations migrated from Server Actions to Edge Functions in ADR-0090. The three Server Actions (`createUploadUrl`, `confirmFileUpload`, `deleteFile`) at `lib/storage/file-actions.ts` were deleted. Cross-platform replacements live in `@pareto/storage` (`uploadFile`, `linkFile`, `deleteFile`) and call Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). See `docs/architecture/technical-inventory/edge-functions.md` (storage section) for the Edge Function specs and `db-functions.md` for the underlying RPCs.
+File management operations migrated from Server Actions to Edge Functions in ADR-0090. The three Server Actions (`createUploadUrl`, `confirmFileUpload`, `deleteFile`) at `lib/storage/file-actions.ts` were deleted. Cross-platform replacements live in `@repo/storage` (`uploadFile`, `linkFile`, `deleteFile`) and call Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). See `docs/architecture/technical-inventory/edge-functions.md` (storage section) for the Edge Function specs and `db-functions.md` for the underlying RPCs.
 
 ## Observability Utilities
 
@@ -273,7 +274,7 @@ Centralized logging API — all server code uses these functions to write to the
 
 | Function                                         | File                   | Description                                                                                                 |
 | ------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `logError(source, message, context?)`            | `lib/logging/index.ts` | Writes an `error`-level entry to `system_logs` via `log_event()` RPC.                                       |
+| `logError(source, message, context?, opts?)`     | `lib/logging/index.ts` | Writes an `error`-level entry to `system_logs` via `log_event()` RPC. `opts.alert: true` (Alertable error, ADR-0135) also pages PostHog via `reportError` with the SAME sanitized payload, single page guaranteed even if the logging RPC fails. |
 | `logWarn(source, message, context?)`             | `lib/logging/index.ts` | Writes a `warn`-level entry to `system_logs` via `log_event()` RPC.                                         |
 | `logInfo(source, message, context?)`             | `lib/logging/index.ts` | Writes an `info`-level entry to `system_logs` via `log_event()` RPC.                                        |
 | `logDebug(source, message, context?)`            | `lib/logging/index.ts` | Writes a `debug`-level entry to `system_logs` via `log_event()` RPC.                                        |
@@ -283,15 +284,30 @@ Centralized logging API — all server code uses these functions to write to the
 
 All functions swallow errors silently — logging must never crash app flow. In development (`NODE_ENV === "development"`), failures also emit `console.error` for visibility. Types defined in `lib/logging/types.ts`.
 
-## Log Sanitizer (`lib/logging/sanitizer.ts`)
+## Unified Scrub Core (`lib/sanitization/scrub.ts`) + Sink Appliers (ADR-0135)
 
-Applied automatically inside `lib/logging/index.ts` before every RPC call. Call sites do not need to sanitize manually; the wiring is at the library boundary. Canonical sensitive-key list and behavior: `agent-os/standards/global/logging-parameter-sanitizer.md`. Edit-time guard: `.claude/rules/log-sanitization.md`.
+ONE traversal (key-name redaction with SAFE_KEYS allowlist, value regex scrub, JSON-shaped-string recursion, cycle safety, depth ceiling 16) with sink policies as data. Keys/patterns SSoT: `lib/sanitization/keys.ts` / `lib/sanitization/regex.ts`. Universal module (no server-only imports). Parity acceptance test: `tests/unit/sanitization/scrub-parity.test.ts`.
 
 | Export | Description |
 | ------ | ----------- |
-| `sanitize(value)` | Recursively walks any JSON-compatible value. Redacts leaf values whose parent key matches the canonical sensitive-key list (case-insensitive substring). Keys matched: `passw`, `token`, `secret`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`, `authorization`, `bearer`, `cookie`, `credit_card`, `card_number`, `phone`, `address`, `dob`, `national_id`, `iban`, `passcode`, `mfa_code`. Email values are partially masked `jua***@example.com` by default; `LOG_STRICT_PII=true` forces full `[REDACTED]`. |
-| `scrubMessage(str)` | Regex-based scrubber for inline log message strings. Redacts JWT tokens (`eyJ…`), bearer tokens, and API keys with common vendor prefixes. Returns the cleaned string. |
+| `scrub(value, policy)` | Recursively redacts any JSON-compatible value under the given `ScrubPolicy`. |
+| `scrubText(text, policy)` | Applies the policy's value regexes to a freeform string. |
+| `DB_POLICY` | DB logging sink: `"[REDACTED]"` token, emails partial-masked, UUIDs PRESERVED (forensic audit correlation ids). |
+| `POSTHOG_POLICY` | PostHog sink: `"[redacted]"` token, email keys fully redacted, UUIDs REDACTED (anti resource-path reconstruction / enumeration). |
+
+### DB applier (`lib/logging/sanitizer.ts`, server-only)
+
+Applied automatically inside `lib/logging/index.ts` before every RPC call. Call sites do not need to sanitize manually; the wiring is at the library boundary. Resolves the DB policy variant: `LOG_STRICT_PII` env override and `exemptEmail` forensic option (ADR-0123). Canonical sensitive-key list and behavior: `.claude/skills/project-standards/reference/observability-logging.md`. Edit-time guard: `.claude/rules/log-sanitization.md`.
+
+| Export | Description |
+| ------ | ----------- |
+| `sanitize(value, opts?)` | `scrub(value, DB_POLICY)` with per-call options: `exemptEmail` (forensic audit paths preserve full emails), `strict` (force full email redaction; defaults from `LOG_STRICT_PII`). |
+| `scrubMessage(str)` | Regex-based scrubber for inline log message strings (emails + JWTs). Returns the cleaned string. |
 | `REDACTED` | Canonical replacement string (`"[REDACTED]"`). Import when a call site needs to supply the sentinel value explicitly. |
+
+### PostHog applier (`lib/observability/scrub.ts`, isomorphic)
+
+Runs inside `lib/observability/index.ts` on every context before it crosses the PostHog SDK boundary. Exports `scrubPII(value)` and `scrubContext(context)` = `scrub(..., POSTHOG_POLICY)`.
 
 ## Mobile Utilities (Expo — `apps/mobile/src/lib/`)
 
@@ -303,11 +319,11 @@ Mobile-only utilities. Platform: `[expo]`.
 | `trackEvent(name, properties?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed event tracking shim. Calls `console.log`. |
 | `pickAvatar()` | `apps/mobile/src/lib/storage/avatar.native.ts` | Pick-only: prompts the user to pick an image via `expo-image-picker`, validates MIME type (JPEG/PNG/WebP) and 5 MB cap. Returns the picked asset for the caller to stage; does NOT upload. Used by the account screen to implement staged-until-save behavior (ADR-0120). Never throws. |
 | `pickAndUploadAvatar(userId, accessToken)` | `apps/mobile/src/lib/storage/avatar.native.ts` | Pick + upload in one call (kept for backward-compat use cases). Calls `pickAvatar()` then uploads to `avatars/{userId}/avatar.{ext}` via Supabase Storage REST API with `FormData {uri, name, type}` (Hermes-compatible). `upsert: true`, stable filename per extension. Returns storage path. Handles 401 with session-expired message. Never throws. |
-| ~~`resolveAvatarUrl(path)`~~ | ~~`apps/mobile/src/lib/storage/resolve-avatar-url.ts`~~ | **Deleted (Phase 0, 2026-05-19).** Was a no-op shim; `useProfile` already composes the avatar URL via `getPublicStorageUrl` (`@pareto/db/storage`) in the hook mapper. |
-| ~~`friendlyAuthError(error)`~~ | ~~`apps/mobile/src/lib/auth/error-messages.ts`~~ | **Deleted (Phase 1, 2026-05-19).** Replaced by the canonical `handleAuthError` from `@pareto/db/errors` — all four mobile auth screens now use the shared error handler instead of the mobile-only duplicate. |
+| ~~`resolveAvatarUrl(path)`~~ | ~~`apps/mobile/src/lib/storage/resolve-avatar-url.ts`~~ | **Deleted (Phase 0, 2026-05-19).** Was a no-op shim; `useProfile` already composes the avatar URL via `getPublicStorageUrl` (`@repo/db/storage`) in the hook mapper. |
+| ~~`friendlyAuthError(error)`~~ | ~~`apps/mobile/src/lib/auth/error-messages.ts`~~ | **Deleted (Phase 1, 2026-05-19).** Replaced by the canonical `handleAuthError` from `@repo/db/errors` — all four mobile auth screens now use the shared error handler instead of the mobile-only duplicate. |
 
 ## Related Standards
 
-- See `agent-os/standards/supabase/client-selection.md`
-- See `agent-os/standards/supabase/session-proxy-pattern.md`
-- See `agent-os/standards/global/logging-observability.md`
+- See `.claude/skills/project-standards/reference/backend-layers.md`
+- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
+- See `.claude/skills/project-standards/reference/observability-logging.md`

@@ -1,4 +1,4 @@
-import { useProfile } from "@pareto/hooks";
+import { useProfile } from "@repo/hooks";
 import React from "react";
 import { View } from "react-native";
 

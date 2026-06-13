@@ -6,7 +6,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
-import type { AuditLogEntry } from "@pareto/hooks";
+import type { AuditLogEntry } from "@repo/hooks";
 import { getActionVariant } from "@/lib/admin/utils";
 
 /* ------------------------------------------------------------------ */
@@ -83,7 +83,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
       const action = row.original.action;
       const variant = getActionVariant(action);
       return (
-        <Badge variant={variant} className="pointer-events-none cursor-default">
+        <Badge variant={variant} className="pointer-events-none">
           {getActionLabel(action)}
         </Badge>
       );
@@ -99,10 +99,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
       const displayId = needsTruncate ? entityId.slice(0, 12) + "..." : entityId;
       const content = (
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Badge
-            variant="secondary"
-            className="pointer-events-none w-fit cursor-default capitalize"
-          >
+          <Badge variant="secondary" className="pointer-events-none w-fit capitalize">
             {entityType}
           </Badge>
           {entityId && <span className="text-muted-foreground font-mono text-xs">{displayId}</span>}

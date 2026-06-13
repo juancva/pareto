@@ -11,7 +11,7 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ZodType } from "zod/v4";
 
-import { handleAuthError } from "@pareto/db/errors";
+import { handleAuthError } from "@repo/db/errors";
 
 interface UseAuthFormOptions<T extends FieldValues> {
   schema: ZodType<T>;
@@ -38,11 +38,11 @@ interface UseAuthFormReturn<T extends FieldValues> {
  * - try/catch wraps onSubmit; thrown errors land on form.errors.root via handleAuthError.
  * - Re-entrant guard: a ref mirrors isSubmitting so a double-click (before the first
  *   setIsSubmitting(true) paint) cannot fire two concurrent signInWithPassword calls.
- *   Standard: agent-os/standards/frontend/form-handler-guard.md
+ *   Standard: .claude/skills/project-standards/reference/frontend-ui.md
  * - Form-specific logic (redirect-by-role, consent recording, cooldowns) lives in the
  *   onSubmit callback — this hook stays generic.
  *
- * Standard: agent-os/standards/frontend/form-patterns.md
+ * Standard: .claude/skills/project-standards/reference/frontend-ui.md
  */
 export function useAuthForm<T extends FieldValues>(
   opts: UseAuthFormOptions<T>,

@@ -26,7 +26,7 @@ function shot(dir, name) {
 
 const FLOW = 'auth-logout';
 const SEED_EMAIL = 'member@test.com';
-const SEED_PASSWORD = 'Password123!';
+const SEED_PASSWORD = 'Ab12345678.';
 const BASE = 'http://localhost:3000';
 
 const RUN_DIR = resolve(`docs/qa/2026-05-09-overnight-autonomous-qa/runs/${FLOW}-iter2`);

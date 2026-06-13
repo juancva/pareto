@@ -5,11 +5,11 @@ import { DashboardHome } from "@/components/dashboard/dashboard-home";
 export const metadata: Metadata = {
   title: "Dashboard",
   description:
-    "Your home base. Manage your account, view notifications, and access your tools, integrations, and settings all in one place.",
+    "Your home base. Manage your account, update your profile, and access your tools, integrations, and settings in one place.",
   openGraph: {
     title: "Dashboard",
     description:
-      "Your home base. Manage your account, view notifications, and access your tools, integrations, and settings all in one place.",
+      "Your home base. Manage your account, update your profile, and access your tools, integrations, and settings in one place.",
   },
 };
 

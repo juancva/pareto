@@ -2,7 +2,7 @@
  * Unit tests for legalPagesQueryOptions factory and toLegalPage mapper.
  * P1 — legal pages are on the admin settings critical path.
  *
- * @pareto/db and @pareto/db/errors are mocked; no real Supabase connection needed.
+ * @repo/db and @repo/db/errors are mocked; no real Supabase connection needed.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -15,11 +15,11 @@ const { mockRpc, mockToAppError } = vi.hoisted(() => ({
   mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({ rpc: mockRpc })),
 }));
 
-vi.mock("@pareto/db/errors", () => ({
+vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
   FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));

@@ -2,7 +2,7 @@
  * Native OAuth (PKCE) for Pareto mobile.
  *
  * supabase-js owns the PKCE verifier/challenge when the client is created with
- * `flowType: 'pkce'` (the default in `@pareto/db`'s native client). We must
+ * `flowType: 'pkce'` (the default in `@repo/db`'s native client). We must
  * NOT generate or pass code_challenge ourselves: doing so creates a verifier
  * the SDK never stored, and the final exchange will fail.
  *
@@ -16,8 +16,8 @@
  *
  * Security: never log tokens, code, or callback URL.
  */
-import { createClient } from "@pareto/db";
-import { handleAuthError } from "@pareto/db/errors";
+import { createClient } from "@repo/db";
+import { handleAuthError } from "@repo/db/errors";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 

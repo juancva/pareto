@@ -19,7 +19,6 @@ import type { ReactElement } from "react";
 
 import { env } from "@/lib/env";
 import { logError, logIntegration } from "@/lib/logging";
-import { reportError } from "@/lib/observability";
 
 export type SendEmailOptions = {
   to: string | string[];
@@ -180,15 +179,12 @@ export async function sendEmail({
     const durationMs = Date.now() - startTime;
 
     if (error) {
-      void logError("email", `Resend API error: ${error.message}`, {
-        to: recipients,
-        subject,
-      });
-      reportError(new Error(error.message), {
-        context: "email-send",
-        to: recipients,
-        subject,
-      });
+      void logError(
+        "email",
+        `Resend API error: ${error.message}`,
+        { to: recipients, subject },
+        { alert: true },
+      );
       void logIntegration({
         service: "resend",
         direction: "outbound",
@@ -219,15 +215,9 @@ export async function sendEmail({
     void logError(
       "email",
       `Resend send exception: ${err instanceof Error ? err.message : String(err)}`,
-      {
-        to: recipients,
-        subject,
-      },
+      { to: recipients, subject },
+      { alert: true },
     );
-    reportError(err instanceof Error ? err : new Error(String(err)), {
-      context: "email-send-exception",
-      to: recipients,
-    });
     void logIntegration({
       service: "resend",
       direction: "outbound",

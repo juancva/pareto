@@ -1,1 +1,1 @@
-pnpm --filter @pareto/web exec lint-staged
+pnpm --filter @repo/web exec lint-staged

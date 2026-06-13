@@ -23,6 +23,7 @@ For positioning and quick start, see [README.md](README.md).
 - [Detailed setup](#detailed-setup)
 - [Monorepo structure](#monorepo-structure)
 - [Shared packages](#shared-packages)
+- [Workspace scope (`@repo/*`)](#workspace-scope-repo)
 - [Current state & roadmap](#current-state--roadmap)
 - [Deploy to Vercel](#deploy-to-vercel)
 - [Claude Code (local config)](#claude-code-local-config)
@@ -118,7 +119,7 @@ Tests that actually run, not just a testing framework installed.
 
 The same auth flows work on web and on iOS/Android. No separate mobile auth system to maintain.
 
-- **Email/password auth on mobile:** login, sign-up, forgot password, and update-password screens. Zod validation from `@pareto/validators` (shared with web). `friendlyAuthError()` maps Supabase error codes to user-readable messages.
+- **Email/password auth on mobile:** login, sign-up, forgot password, and update-password screens. Zod validation from `@repo/validators` (shared with web). `friendlyAuthError()` maps Supabase error codes to user-readable messages.
 - **OAuth PKCE (Apple + GitHub) on mobile:** `supabase-js` owns the PKCE verifier. `openAuthSessionAsync` + `exchangeCodeForSession` complete the flow without manual crypto. Never logs token, code, or verifier.
 - **Profile management on mobile:** same `get_my_profile` / `update_my_profile` RPCs and `useProfile` / `useUpdateProfile` hooks as the web app. Avatar upload via `expo-image-picker` to the shared `avatars` Supabase Storage bucket.
 - **Deep-link routing:** `pareto://update-password` and `pareto://auth/callback` handle email deep-links and OAuth callbacks.
@@ -143,7 +144,7 @@ A clear decision matrix for where business logic lives, so forks do not drift in
 - **AI streaming** uses Route Handlers with Vercel AI SDK + AI Gateway (multi-provider fallback)
 - **Server Actions** only when the flow passes the 2-year web-only test
 - **Edge Function CORS:** set `ALLOWED_ORIGINS` per Supabase project before going live: `supabase secrets set ALLOWED_ORIGINS=https://app.example.com,https://example.com --project-ref <ref>`. Local dev is permissive; prod requires an explicit allow-list (see `apps/web/.env.example`).
-- Full matrix, anti-patterns, and cost analysis: `agent-os/standards/global/backend-layer-selection.md` (ADR-0062)
+- Full matrix, anti-patterns, and cost analysis: `.claude/skills/project-standards/reference/backend-layers.md` (ADR-0062)
 
 ### Documentation system (DAC)
 
@@ -151,7 +152,7 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 
 - **`docs/index.yml`** serves as a master manifest. AI tools and developers check it first to find any document.
 - **Technical inventory** registers every component, hook, endpoint, and database function. Check it before creating something new to avoid duplication.
-- **200 coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations) in `agent-os/standards/`. These are enforced during code review.
+- **200 coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations) in `.claude/skills/project-standards/reference/`. These are enforced during code review.
 - **Feature docs, domain rules, and operations SOPs** for onboarding and maintenance.
 - **Monorepo structure contract** ([ADR-0063](docs/decisions/0063-monorepo-structure-audit-cleanup.md)): 10 codified rules for test placement, config hygiene, tsconfig chain, and workspace layout. Enforced by review.
 
@@ -164,8 +165,8 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 | Framework       | Next.js 16 (App Router)                                 | Expo SDK 55 (Expo Router)                   |
 | Database & auth | Supabase (PostgreSQL, Auth, Storage, Realtime)          | Same (shared)                               |
 | UI              | React 19 + Tailwind v4 + shadcn/ui (radix-vega, OKLCH)  | React Native + NativeWind + RN Reusables    |
-| Data fetching   | TanStack React Query v5                                 | Same (shared via `@pareto/hooks`)           |
-| Forms           | react-hook-form + Zod                                   | Zod (shared via `@pareto/validators`)       |
+| Data fetching   | TanStack React Query v5                                 | Same (shared via `@repo/hooks`)           |
+| Forms           | react-hook-form + Zod                                   | Zod (shared via `@repo/validators`)       |
 | Observability   | PostHog (client + server)                               | PostHog React Native                        |
 | Testing         | Vitest + React Testing Library                          | Vitest (shared packages)                    |
 | Language        | TypeScript (strict mode)                                | Same                                        |
@@ -231,6 +232,16 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 
 Local Supabase Studio: [http://127.0.0.1:54323](http://127.0.0.1:54323). Inbucket (email testing): [http://127.0.0.1:54324](http://127.0.0.1:54324).
 
+**Email delivery mode (Mailpit vs Resend).** Auth and welcome emails route to Mailpit (local capture, the test-safe default) or to Resend (real inboxes). Switch with:
+
+```bash
+pnpm email:status     # show the current mode
+pnpm email:resend     # send real mail via Resend (needs RESEND_API_KEY in apps/web/.env.local)
+pnpm email:mailpit    # capture in Mailpit (required before pnpm test:e2e)
+```
+
+`pnpm test:e2e` fails fast if you are not in Mailpit mode (its email-link specs poll Mailpit), so you cannot forget to switch back.
+
 ## Monorepo structure
 
 ```
@@ -253,21 +264,31 @@ pareto/
     validators/          Zod schemas (universal)
   supabase/              Migrations, edge functions, seed (shared infra)
   docs/                  DAC documentation system (index.yml master manifest)
-  agent-os/standards/    200 coding standards across 6 domains
+  .claude/skills/project-standards/reference/    200 coding standards across 6 domains
 ```
 
 ## Shared packages
 
 | Package              | Purpose                                       | Consumed by                |
 | -------------------- | --------------------------------------------- | -------------------------- |
-| `@pareto/config`     | Tailwind design tokens, TypeScript configs    | web, mobile                |
-| `@pareto/db`         | Supabase clients with platform resolution     | web, mobile                |
-| `@pareto/hooks`      | TanStack Query hooks (useProfile, etc.)       | web, mobile                |
-| `@pareto/types`      | Database types, auth types, DTOs              | web, mobile, all packages  |
-| `@pareto/utils`      | `cn()`, formatters, helpers                   | web, mobile                |
-| `@pareto/validators` | Zod validation schemas                        | web, mobile                |
+| `@repo/config`     | Tailwind design tokens, TypeScript configs    | web, mobile                |
+| `@repo/db`         | Supabase clients with platform resolution     | web, mobile                |
+| `@repo/hooks`      | TanStack Query hooks (useProfile, etc.)       | web, mobile                |
+| `@repo/types`      | Database types, auth types, DTOs              | web, mobile, all packages  |
+| `@repo/utils`      | `cn()`, formatters, helpers                   | web, mobile                |
+| `@repo/validators` | Zod validation schemas                        | web, mobile                |
 
-Platform resolution: `@pareto/db` exports `.web.ts` (SSR cookies via `@supabase/ssr`) for Next.js and `.native.ts` (expo-secure-store) for Expo. Metro and Next.js resolve the correct file automatically.
+Platform resolution: `@repo/db` exports `.web.ts` (SSR cookies via `@supabase/ssr`) for Next.js and `.native.ts` (expo-secure-store) for Expo. Metro and Next.js resolve the correct file automatically.
+
+## Workspace scope (`@repo/*`)
+
+The internal workspace scope is **`@repo/*`** by design — it is brand-neutral so forks do not need to rename it.
+
+**Do NOT rename `@repo/` when forking.** This scope is an internal monorepo convention (invisible to end users). Renaming it adds churn and failure surface on every fork. The fork script does not rename it.
+
+If you see `@repo/hooks`, `@repo/db`, `@repo/web`, etc. in imports: that is intentional. It is the scope of _this template's_ shared packages, and it carries to your product repo as-is.
+
+> If you strongly prefer a product-branded scope: do the rename manually after the fork is stable, as one committed find-replace. The CI check in `.github/workflows/web-ci.yml` (`Scope regression check` step) will then need to be updated or removed.
 
 ## Current state & roadmap
 
@@ -303,7 +324,7 @@ The shared Claude Code configuration that DOES ship with forks:
 - `.claude/rules/` (auto-loaded behavioral rules: `dac.md`, `documentation.md`, `security.md`, `backend-layer-selection.md`, and more)
 - `.claude/skills/` (project-level skills: `capture-capability`, `resend-setup`)
 - `.mcp.json` (MCP servers: shadcn for component search, posthog for analytics)
-- `agent-os/standards/` (200 coding standards consumed by review skills)
+- `.claude/skills/project-standards/reference/` (200 coding standards consumed by review skills)
 - `docs/decisions/` (93 ADRs that lock in past decisions)
 
 When you fork, your AI assistant gets all of the above automatically.

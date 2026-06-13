@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { cn } from "@pareto/utils";
-import { createClient } from "@pareto/db";
+import { cn } from "@repo/utils";
+import { createClient } from "@repo/db";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
-import { updatePasswordSchema, type UpdatePasswordValues } from "@pareto/validators";
+import { updatePasswordSchema, type UpdatePasswordValues } from "@repo/validators";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";

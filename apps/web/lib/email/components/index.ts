@@ -2,7 +2,7 @@
  * Email component primitives.
  * Import from this barrel to compose transactional email templates.
  *
- * Standard: agent-os/standards/frontend/transactional-email-templates.md
+ * Standard: .claude/skills/project-standards/reference/integrations.md
  * Token SSoT: apps/web/lib/email/styles.ts
  */
 export { EmailLayout } from "./EmailLayout";

@@ -33,4 +33,4 @@ PostHog is the primary observability tool (Phase 1). See `infrastructure/posthog
 
 ## Related Standards
 
-- See `agent-os/standards/global/logging-observability.md`
+- See `.claude/skills/project-standards/reference/observability-logging.md`

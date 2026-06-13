@@ -5,7 +5,7 @@ import { PageShell } from "@/components/page-shell";
 import { createClient } from "@/lib/supabase/server";
 import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import { getQueryClient } from "@/lib/get-query-client";
-import { legalPagesQueryOptions } from "@pareto/hooks";
+import { legalPagesQueryOptions } from "@repo/hooks";
 
 export const metadata: Metadata = {
   title: "Settings",

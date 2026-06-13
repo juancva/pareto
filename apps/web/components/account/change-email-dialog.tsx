@@ -4,13 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { isAuthError } from "@supabase/supabase-js";
-import { createClient } from "@pareto/db";
-import { handleAuthError } from "@pareto/db/errors";
+import { createClient } from "@repo/db";
+import { handleAuthError } from "@repo/db/errors";
 import { logAuthEvent } from "@/lib/auth/server-actions";
-import {
-  changeEmailWithCurrentSchema,
-  type ChangeEmailWithCurrentValues,
-} from "@pareto/validators";
+import { changeEmailWithCurrentSchema, type ChangeEmailWithCurrentValues } from "@repo/validators";
 import { AlertCircle, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";

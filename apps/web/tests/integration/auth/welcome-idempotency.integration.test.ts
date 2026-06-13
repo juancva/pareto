@@ -19,7 +19,7 @@
  * A mock cannot prove the index fires.
  *
  * Gate via env so default `pnpm test` stays clean:
- *   SUPABASE_INTEGRATION=1 pnpm --filter @pareto/web test -- tests/integration/auth
+ *   SUPABASE_INTEGRATION=1 pnpm --filter @repo/web test -- tests/integration/auth
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -50,7 +50,7 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
     // email_logs.user_id FK can reference (regardless of enable_confirmations).
     const { data, error } = await admin.auth.admin.createUser({
       email,
-      password: "Password123!",
+      password: "Ab12345678.",
       email_confirm: true,
     });
     if (error || !data.user) {

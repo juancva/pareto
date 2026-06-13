@@ -28,8 +28,8 @@ const {
   mockReplaceState: vi.fn(),
 }));
 
-// @pareto/db createClient — browser client used inside the component
-vi.mock("@pareto/db", () => ({
+// @repo/db createClient — browser client used inside the component
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     auth: {
       onAuthStateChange: mockOnAuthStateChange,

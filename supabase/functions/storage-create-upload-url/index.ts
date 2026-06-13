@@ -12,7 +12,7 @@
  * Output: { data: { token, path, fileId }, error: null }
  *
  * Cross-platform: callable from web (supabase.functions.invoke) and mobile
- * (@pareto/db supabase.functions.invoke). Both auto-attach the session token.
+ * (@repo/db supabase.functions.invoke). Both auto-attach the session token.
  * ADR-0062, ADR-0089, ADR-0090.
  */
 
@@ -57,7 +57,8 @@ function sanitizeFileName(raw: string): string {
   return ext ? `${safeName}.${ext}` : safeName;
 }
 
-Deno.serve(async (req: Request) => {
+// Core handler (exported for tests; no top-level Deno.serve when under test).
+export async function handler(req: Request): Promise<Response> {
   const origin = req.headers.get("Origin");
 
   if (req.method === "OPTIONS") {
@@ -231,4 +232,8 @@ Deno.serve(async (req: Request) => {
     });
     return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
   }
-});
+}
+
+if (!Deno.env.get("STORAGE_CREATE_UPLOAD_URL_TEST")) {
+  Deno.serve(handler);
+}

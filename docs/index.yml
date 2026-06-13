@@ -16,12 +16,12 @@ files:
     status: active
     tech: [domain]
   - path: product/mission.md
-    context: "Load when understanding what the product is, who it's for, and why it exists. Also accessible at agent-os/product/mission.md (symlink used by /shape-spec)."
+    context: "Load when understanding what the product is, who it's for, and why it exists. Also accessible at docs/product/mission.md (symlink used by /shape-spec)."
     priority: high
     status: active
     tech: [domain]
   - path: product/fork-checklist-ui-copy.md
-    context: "Load when forking Pareto and choosing UI capitalization (sentence vs hybrid vs title case). Human checklist with pros/cons; ties to agent-os ui-text-capitalization."
+    context: "Load when forking Pareto and choosing UI capitalization (sentence vs hybrid vs title case). Human checklist with pros/cons; ties to project-standards skill (frontend-ui reference), ui-text-capitalization."
     priority: medium
     status: active
     tech: [domain, nextjs]
@@ -31,7 +31,7 @@ files:
     status: active
     tech: [domain]
   - path: product/roadmap.md
-    context: "Load when planning features or understanding the phased build plan (Phase 1/2/3). For the detailed backlog with lifecycle status, see product/roadmap-ideas.md. Also accessible at agent-os/product/roadmap.md (symlink)."
+    context: "Load when planning features or understanding the phased build plan (Phase 1/2/3). For the detailed backlog with lifecycle status, see product/roadmap-ideas.md. Also accessible at docs/product/roadmap-ideas.md (symlink)."
     priority: high
     status: active
     tech: [domain]
@@ -577,7 +577,49 @@ files:
     tech: [supabase, nextjs]
   - path: decisions/0125-integration-e2e-ci-gates.md
     context: "Load when editing web-ci.yml test jobs, the test:integration / test:e2e turbo tasks, the requireSuiteEnv guard, or asked why integration blocks a PR but E2E does not. ADR-0125: integration tests run as a BLOCKING CI job (local Supabase on ubuntu); E2E runs NON-BLOCKING (continue-on-error, post-merge per ci-test-gates); requireSuiteEnv throws in CI when a suite's flag is unset (kills the silent-skip illusory-green); local keys captured from `supabase status -o env`, not secrets."
+  - path: decisions/0127-workspace-scope-neutral-repo.md
+    context: "Load when working with the monorepo package scope, editing create-project.sh fork tooling, or asked why packages are named @repo/* and whether to rename on fork. ADR-0127: the workspace scope is neutral @repo/* by design (Turborepo convention) so forks never rename it; the old template-branded scope was renamed once; a CI guard (web-ci.yml Scope regression check) + .claude/rules/workspace-scope-neutral.md prevent regression; historical docs keep the old scope literal as immutable records."
+    tech: [nextjs, domain]
     priority: high
+    status: active
+  - path: decisions/0129-role-in-jwt-claim-routing.md
+    context: "Load when working on post-login redirect, role-based routing, proxy role-gating, the custom access token hook, or admin/portal area resolution. ADR-0129: app_role is injected into the JWT via a Supabase Custom Access Token Hook so the proxy can role-gate at the edge and all login paths redirect role-aware instantly; the claim is an OPTIMIZATION never a hard dependency (absent/stale claim degrades to server-side requireRole + resolveRedirectByRole round-trip); staleness closed by realtime-triggered refreshSession (~2s online); requireRole + RLS remain the correctness floor."
+    priority: high
+    status: active
+    tech: [supabase, nextjs]
+  - path: decisions/0130-email-logo-storage-constant.md
+    context: "Load when editing getBrand (Deno or Node), the email logo, the app-assets Storage bucket, or asked why logo_url was removed from app_settings. ADR-0130: the email logo is a CONSTANT served from the public app-assets Storage bucket, its URL derived at runtime from SUPABASE_URL (template-safe, no project-ref) — NOT an app_setting (single-brand apps ship a fixed logo). resolveLogoUrl + the logo_url DB read are deleted; empty base URL falls back to the wordmark; local kong:8000 is rewritten to 127.0.0.1:54321 for Mailpit previews. Branding SSoT (3 fixed assets) in docs/fork-guide.md."
+    tech: [supabase, nextjs]
+    priority: high
+    status: active
+  - path: decisions/0131-remove-notifications-feature.md
+    context: "Load when asked about the notifications feature, the bell icon, push delivery, or why notifications/push_tokens tables are absent. ADR-0131: the producer-less in-app notifications + push rail (2 tables, 9 RPCs, send-push EF, hooks, bell UI, mobile push registration) was removed wholesale on 2026-06-10; the email notification-flags subsystem (email_welcome_enabled, admin Notifications tab) is unrelated and stays. Re-introduction MUST ship with at least one real producer."
+    priority: medium
+    status: active
+    tech: [supabase, nextjs, expo]
+  - path: decisions/0132-realtime-rsc-boundary-two-primitives.md
+    context: "Load when a server component fetches a mutable entity, when wiring realtime past the hook layer, or when choosing between hook consumption and router.refresh. ADR-0132: two named primitives -- Live Query (default: client component reads the canonical hook, RSC seeds via queryOptions factory + HydrationBoundary; mutable data NEVER travels as a static RSC prop) and Live Refresh (RSC-pure/anon surfaces: generic RealtimeRefreshListener + debounced router.refresh + tag-cached fetch + updateTag in the action; Next 16 revalidateTag is SWR and silently serves stale to the first refresh). Never both on the same UI. Exemplars: NavUser (A), legal pages (B)."
+    tech: [supabase, nextjs]
+    priority: high
+    status: active
+  - path: decisions/0133-standards-skill-system.md
+    context: "Load when working on the agent-os to skills migration (standards/project-standards skills), deciding the fate of .claude/rules, or launching Phase A/B of the steering migration. ADR-0133: self-contained plan + executed cold audit + BINDING decision log D1-D18 (16 edit-time guard rules survive as paths: rules; 1-line policy anchors stay in CLAUDE.md while HOW migrates; runbooks route to docs/operations-sop/; only LIVE agent-os cross-refs get rewritten; PK = id uuid + optional prefixed public_id; AI = Vercel AI SDK + OpenRouter + latest Claude)."
+    priority: medium
+    status: active
+    tech: [domain]
+  - path: decisions/0134-load-my-profile-core-defer-check-access.md
+    context: "Load when editing lib/auth/guards.ts, action-guards.ts, redirect-by-role.ts, or proposing to unify auth guard ladders. ADR-0134: a client-safe loadMyProfile() core (discriminated ok/rpc_failed/no_profile result, no logging inside, timeout and is_active policy stay in adapters) is the single get_my_profile loader; a checkAccess() ladder unification was DEFERRED until real policy drift between guards.ts and action-guards.ts is demonstrated. Do not re-suggest it without that signal."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
+  - path: decisions/0135-telemetry-dual-api-alert-escalation.md
+    context: "Load when editing lib/logging, lib/observability, lib/sanitization, or proposing a unified telemetry module. ADR-0135: logError/reportError stay the canonical dual API; alertable server errors declare logError(..., { alert: true }) (never manual logError+reportError double calls); the two scrub walkers merge into one scrub(value, policy) core with DB_POLICY (keeps UUIDs) vs POSTHOG_POLICY (redacts them) and a cross-sink parity test. A new telemetry module with sinks was REJECTED: a universal interface hides the physics that client errors never reach system_logs."
+    priority: medium
+    status: active
+    tech: [nextjs, supabase]
+  - path: decisions/0136-single-runtime-email-dispatch.md
+    context: "Load when editing send-email-hook, send-email EF, post-signup-email route, lib/email, getBrand, or proposing email refactors. ADR-0136: ONE email dispatch core in Deno _shared (idempotency backed by email_logs, gate as declared policy per email class, email_logs ALWAYS including auth emails); the three send doors become adapters; the welcome flow re-platforms to the EF layer; NO cross-runtime mirroring or shared-package machinery (the Node getBrand copy dissolves); getBrand never throws (fallback + alertable error). Mirrored dispatch pairs were REJECTED as two coordinated shallow modules."
+    priority: medium
     status: active
     tech: [supabase, nextjs]
   - path: operations-sop/testing-testsprite-setup.md
@@ -1036,9 +1078,9 @@ files:
     status: active
     tech: [supabase, nextjs]
   - path: features/auth/session/realtime-kick-out.md
-    context: "Load when implementing Realtime Kick-Out."
+    context: "Load when working on account deactivation, DeactivationGuard, or real-time kick-out flows. Documents the component, subscription reuse pattern, and redirect behavior."
     priority: critical
-    status: stub
+    status: active
     tech: [supabase]
   - path: features/auth/session/refresh-strategy.md
     context: "Load when implementing Session Refresh Strategy."
@@ -1538,76 +1580,6 @@ files:
   - path: features/multi-tenant/switching/tenant-picker.md
     context: "Load when implementing Tenant Picker UI."
     priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/README.md
-    context: "Load when implementing in-app notifications, push, or notification preferences."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/email-notifications/README.md
-    context: "Load when implementing Email Notifications."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/email-notifications/digests.md
-    context: "Load when implementing Email Digests."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/email-notifications/notification-templates.md
-    context: "Load when implementing Notification Email Templates."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/in-app/README.md
-    context: "Load when implementing In-App Notifications."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/in-app/notification-bell.md
-    context: "Load when implementing Notification Bell."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/in-app/notification-list.md
-    context: "Load when implementing Notification List."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/in-app/realtime-delivery.md
-    context: "Load when implementing Realtime Delivery."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/preferences/README.md
-    context: "Load when implementing Notification Preferences."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/preferences/channel-settings.md
-    context: "Load when implementing Per-Channel Settings."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/preferences/frequency.md
-    context: "Load when implementing Frequency Control."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/push/README.md
-    context: "Load when implementing Push Notifications."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/push/fcm-apns.md
-    context: "Load when implementing FCM / APNs."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/notifications/push/service-worker.md
-    context: "Load when implementing Service Worker."
-    priority: medium
     status: stub
     tech: [supabase, nextjs]
   - path: features/search/README.md

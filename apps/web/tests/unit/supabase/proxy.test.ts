@@ -48,6 +48,7 @@ import {
   updateSession,
 } from "@/lib/supabase/proxy";
 import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
+import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 
 function makeRequest(pathname: string): NextRequest {
   const url = new URL(`http://localhost:3000${pathname}`);
@@ -228,7 +229,7 @@ describe("updateSession", () => {
 
     it("does not redirect an authenticated request to a protected route", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-abc" } } });
-      const req = makeRequest("/admin/users");
+      const req = makeRequest("/portal/dashboard");
 
       const res = await updateSession(req);
 
@@ -333,6 +334,71 @@ describe("updateSession", () => {
 
       expect(res).toBeInstanceOf(NextResponse);
       expect(typeof res.cookies).toBe("object");
+    });
+  });
+
+  // ADR-0129: the proxy edge-gates /admin/* on the app_role JWT claim as a
+  // fast-path UX optimization. requireRole("admin") in admin/layout.tsx is the
+  // real boundary (see route-guards.test.ts). Fail-safe direction: an absent or
+  // unknown claim is treated as NON-admin so a fork without the hook degrades to
+  // a redirect here, never to silent admin access.
+  describe("admin edge-gate (ADR-0129 — app_role claim, fail-safe)", () => {
+    it("passes an admin claim through to /admin/*", async () => {
+      mockGetClaims.mockResolvedValue({
+        data: { claims: { sub: "admin-1", app_role: "admin" } },
+      });
+      const req = makeRequest("/admin/users");
+
+      const res = await updateSession(req);
+
+      expect(res.headers.get("location")).toBeNull();
+      expect(res.status).not.toBe(307);
+    });
+
+    it("redirects a non-admin claim away from /admin/* to the default route", async () => {
+      mockGetClaims.mockResolvedValue({
+        data: { claims: { sub: "user-1", app_role: "standard" } },
+      });
+      const req = makeRequest("/admin/users");
+
+      const res = await updateSession(req);
+
+      expect(res.status).toBe(307);
+      expect(new URL(res.headers.get("location")!).pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+    });
+
+    it("redirects an ABSENT app_role claim away from /admin/* (fail-safe)", async () => {
+      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-2" } } });
+      const req = makeRequest("/admin");
+
+      const res = await updateSession(req);
+
+      expect(res.status).toBe(307);
+      expect(new URL(res.headers.get("location")!).pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+    });
+
+    it("drops any leftover query string when bouncing a non-admin off /admin/*", async () => {
+      mockGetClaims.mockResolvedValue({
+        data: { claims: { sub: "user-3", app_role: "standard" } },
+      });
+      const req = makeRequest("/admin/users?tab=invites");
+
+      const res = await updateSession(req);
+
+      const location = new URL(res.headers.get("location")!);
+      expect(location.pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+      expect(location.search).toBe("");
+    });
+
+    it("does not gate a non-admin claim on a non-admin route", async () => {
+      mockGetClaims.mockResolvedValue({
+        data: { claims: { sub: "user-4", app_role: "standard" } },
+      });
+      const req = makeRequest("/portal/dashboard");
+
+      const res = await updateSession(req);
+
+      expect(res.headers.get("location")).toBeNull();
     });
   });
 });

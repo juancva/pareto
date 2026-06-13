@@ -11,7 +11,7 @@
 //   - You are unsure about future mobile needs: default to Edge Function (safe choice)
 //
 // WARNING: Server Actions are RSC-bound and cookie-based. Expo cannot call them.
-// See: agent-os/standards/global/backend-layer-selection.md (2-year test)
+// See: .claude/skills/project-standards/reference/backend-layers.md (2-year test)
 
 "use client";
 

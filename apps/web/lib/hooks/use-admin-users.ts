@@ -1,16 +1,16 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@pareto/db";
-import { toAppError } from "@pareto/db/errors";
+import { createClient } from "@repo/db";
+import { toAppError } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
-import { adminUsersKeys } from "@pareto/hooks";
+import { adminUsersKeys } from "@repo/hooks";
 import { logAdminAction, sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 // Re-export query hook and types so existing web imports keep working.
-export { useAdminUsers, type AdminUser, type AdminUsersParams } from "@pareto/hooks";
-import type { AdminUsersResponse } from "@pareto/hooks";
+export { useAdminUsers, type AdminUser, type AdminUsersParams } from "@repo/hooks";
+import type { AdminUsersResponse } from "@repo/hooks";
 
 /* ------------------------------------------------------------------ */
 /*  Web-only mutations (call Server Actions — cannot move to packages) */
@@ -63,16 +63,10 @@ function useDeactivateUser() {
       if (error) throw toAppError(error);
       return data as unknown as AdminMutationStatus;
     },
-    onSuccess: (data, userId) => {
+    // No client-side audit log: the RPC writes the audit row in the same
+    // transaction as the deactivation (migration 20260611130000).
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
-      // Skip audit on no-op (stale UI click on an already-deactivated user).
-      if (data?.status === "ok") {
-        void logAdminAction({
-          action: AUDIT_ACTIONS.USER_DEACTIVATED,
-          entityType: ENTITY_TYPES.USER,
-          entityId: userId,
-        });
-      }
     },
     onError: (err) => reportError(err),
   });
@@ -90,15 +84,10 @@ function useReactivateUser() {
       if (error) throw toAppError(error);
       return data as unknown as AdminMutationStatus;
     },
-    onSuccess: (data, userId) => {
+    // No client-side audit log: the RPC writes the audit row in the same
+    // transaction as the reactivation (migration 20260611130000).
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
-      if (data?.status === "ok") {
-        void logAdminAction({
-          action: AUDIT_ACTIONS.USER_REACTIVATED,
-          entityType: ENTITY_TYPES.USER,
-          entityId: userId,
-        });
-      }
     },
     onError: (err) => reportError(err),
   });

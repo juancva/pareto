@@ -3,7 +3,7 @@
  * - guards.ts redirects (page-level)
  * - this file returns ActionError | context (server-action level)
  *
- * Standard: agent-os/standards/global/server-actions-security.md
+ * Standard: .claude/skills/project-standards/reference/backend-layers.md
  * ADR-0071: defense-in-depth (auth check in action + RPC re-checks via RLS).
  */
 
@@ -11,9 +11,10 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
 import { logError } from "@/lib/logging";
+import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { actionFail, type ActionError } from "@/lib/actions/types";
-import type { AppRole, UserProfile } from "@pareto/types/auth";
-import type { Database } from "@pareto/types";
+import type { AppRole, UserProfile } from "@repo/types/auth";
+import type { Database } from "@repo/types";
 
 type SupabaseServerClient = SupabaseClient<Database>;
 
@@ -47,14 +48,14 @@ export async function requireActiveUserAction(): Promise<ActiveUserContext | Act
   const auth = await requireAuthAction();
   if ("error" in auth) return auth;
 
-  const { data, error } = await auth.supabase.rpc("get_my_profile");
-  if (error || !data) {
-    void logError("action-guards/get_my_profile", error?.message ?? "no profile", {
-      code: error?.code,
+  const result = await loadMyProfile(auth.supabase);
+  if (!result.ok) {
+    void logError("action-guards/get_my_profile", result.detail?.message ?? result.reason, {
+      code: result.detail?.code,
     });
     return actionFail("auth_required", "Could not load your profile.");
   }
-  const profile = data as unknown as UserProfile;
+  const profile = result.profile;
   if (!profile.is_active) {
     return actionFail("deactivated", "Your account is deactivated.");
   }

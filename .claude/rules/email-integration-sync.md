@@ -43,10 +43,10 @@ If the change touches the welcome-email flow specifically, also reconsider:
 
 ## Why this rule exists
 
-The integration doc is the load-bearing artifact at fork-time: AI agents read it to plan domain verification, choose test addresses (`*@resend.dev` vs real inboxes), and tell the human what they still need to do at their DNS registrar. If the doc drifts from the actual code or from Resend's published limits, the fork-time playbook produces wrong commands (e.g., assumes 2 req/s when Resend allows 5; assumes "sandbox" mode when Resend uses no such term) and tests fail silently. This rule fires at edit time, which is the cheapest moment to keep the doc current. Same pattern as `supabase-foundation-sync.md`.
+The integration doc is the load-bearing artifact at fork-time: AI agents read it to plan domain verification, choose test addresses (`*@resend.dev` vs real inboxes), and tell the human what they still need to do at their DNS registrar. If the doc drifts from the actual code or from Resend's published limits, the fork-time playbook produces wrong commands (e.g., assumes 2 req/s when Resend allows 5; assumes "sandbox" mode when Resend uses no such term) and tests fail silently. This rule fires at edit time, which is the cheapest moment to keep the doc current. Same pattern as `.claude/rules/post-migration-doc-sync.md`.
 
 ## Reference
 
 - SSoT: `docs/integrations/email-resend.md`
 - Setup walkthrough: `docs/operations-sop/email-resend-setup.md`
-- Sister rule: `.claude/rules/supabase-foundation-sync.md`
+- Sister rule: `.claude/rules/post-migration-doc-sync.md`

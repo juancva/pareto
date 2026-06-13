@@ -6,17 +6,19 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockUpload, mockGetPublicUrl, mockGetSession } = vi.hoisted(() => ({
+const { mockUpload, mockGetPublicUrl, mockGetSession, mockRpc } = vi.hoisted(() => ({
   mockUpload: vi.fn().mockResolvedValue({ error: null }),
   mockGetPublicUrl: vi.fn(() => ({ data: { publicUrl: "" } })),
   mockGetSession: vi.fn().mockResolvedValue({
     data: { session: { access_token: "test-token" } },
   }),
+  mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
 }));
 
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     auth: { getSession: mockGetSession },
+    rpc: mockRpc,
     storage: {
       from: vi.fn(() => ({
         upload: mockUpload,
@@ -108,6 +110,55 @@ describe("uploadAvatar", () => {
 
     expect(mockUpload).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
+  });
+
+  // Integration logging (log_storage_integration RPC, fire-and-forget).
+  // Storage uploads bypass the server, so this RPC is the only seam where
+  // integration_logs can record them. See _internal/log-storage-operation.ts.
+  it("logs a success outcome via log_storage_integration after upload", async () => {
+    await uploadAvatar(makeJpegFile(), "user-123");
+
+    expect(mockRpc).toHaveBeenCalledWith(
+      "log_storage_integration",
+      expect.objectContaining({
+        p_operation: "avatar_upload",
+        p_success: true,
+        p_duration_ms: expect.any(Number),
+      }),
+    );
+  });
+
+  it("logs a failure outcome with statusCode when storage returns an error", async () => {
+    mockUpload.mockResolvedValue({ error: { message: "Payload too large", statusCode: "413" } });
+
+    await expect(uploadAvatar(makeJpegFile(), "user-123")).rejects.toThrow();
+
+    expect(mockRpc).toHaveBeenCalledWith(
+      "log_storage_integration",
+      expect.objectContaining({
+        p_operation: "avatar_upload",
+        p_success: false,
+        p_status_code: 413,
+      }),
+    );
+  });
+
+  it("does not log when validation fails before the storage call", async () => {
+    const fakeBytes = new TextEncoder().encode("not an image");
+    const fakeFile = withArrayBuffer(
+      new File([fakeBytes], "fake.jpg", { type: "image/jpeg" }),
+      new Uint8Array(fakeBytes),
+    );
+
+    await expect(uploadAvatar(fakeFile, "user-123")).rejects.toThrow();
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("upload still succeeds when the logging RPC rejects (outhouse principle)", async () => {
+    mockRpc.mockRejectedValue(new Error("rpc down"));
+
+    const path = await uploadAvatar(makeJpegFile(), "user-123");
+    expect(path).toBe("user-123/avatar.webp");
   });
 });
 

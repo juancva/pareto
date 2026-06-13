@@ -117,7 +117,7 @@ Priority order (1 = first):
 
 | Line(s)           | Content                                                                | Why remove                 |
 | ----------------- | ---------------------------------------------------------------------- | -------------------------- |
-| 252               | `agent-os/specs/pareto-master/plan-status.yml`                      | Personal tracking          |
+| 252               | `the retired specs/planning workflow (see ADR-0133; replacement on roadmap)`                      | Personal tracking          |
 | 244-252 (PM Tool) | Linear PKO config                                                      | Personal workspace         |
 | 191               | `/start-wave` mention                                                  | Personal worktree workflow |
 | 237               | `MEMORY.md` thread-end / session-end note                              | Personal lifecycle         |

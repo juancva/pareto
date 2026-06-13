@@ -26,7 +26,7 @@ function shot(dir, name) {
 
 const FLOW = 'auth-login';
 const SEED_EMAIL = 'member@test.com';
-const SEED_PASSWORD = 'Password123!';
+const SEED_PASSWORD = 'Ab12345678.';
 const WRONG_PASSWORD = 'WrongPassword999!';
 const BASE = 'http://localhost:3000';
 

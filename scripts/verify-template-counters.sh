@@ -30,7 +30,10 @@ actual_adrs=$(find docs/decisions -maxdepth 1 -name "0*.md" 2>/dev/null | wc -l 
 actual_rpcs=$(grep -hiE "^create (or replace )?function" supabase/migrations/*.sql 2>/dev/null | sed -E 's/^create (or replace )?function //I; s/^public\.//; s/[ (].*//' | sort -u | wc -l | tr -d ' ')
 actual_query_keys=$(find packages/hooks/src/query-keys -maxdepth 1 -name "*.ts" 2>/dev/null | wc -l | tr -d ' ')
 actual_shadcn=$(find apps/web/components/ui -maxdepth 1 -name "*.tsx" 2>/dev/null | wc -l | tr -d ' ')
-actual_standards=$(grep -cE "^  [a-z][a-z0-9-]+:" agent-os/standards/index.yml 2>/dev/null || echo 0)
+# Standards migrated to progressive-disclosure skills (ADR-0133): count reference files
+# across the project skill (in-repo) + the user skill (if present). The legacy "~207 standards"
+# corpus is now ~17 reference files, so the README/template-cap claims are info-only below.
+actual_standards=$(find .claude/skills/project-standards/reference "$HOME/.claude/skills/standards/reference" -maxdepth 1 -name "*.md" 2>/dev/null | wc -l | tr -d ' ')
 actual_pnpm_scripts=$(node -e "console.log(Object.keys(require('./package.json').scripts).length)" 2>/dev/null || echo "?")
 actual_migrations=$(find supabase/migrations -maxdepth 1 -name "*.sql" 2>/dev/null | wc -l | tr -d ' ')
 actual_edge_functions=$(find supabase/functions -maxdepth 1 -mindepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')
@@ -100,11 +103,11 @@ check "ADRs (README)"               "$readme_adrs"      "$actual_adrs"        "R
 check "ADRs (template-capabilities)" "$tc_adrs"          "$actual_adrs"        "template-capabilities.md"
 check "RPCs (README, info-only)"    "$readme_rpcs"      "$actual_rpcs"        "README.md (RPC+trigger+helper mixed; manual judgement)" 1
 check "shadcn components (README)"  "$readme_shadcn"    "$actual_shadcn"      "README.md"
-check "standards (README)"          "$readme_standards" "$actual_standards"   "README.md"
+check "standards (README, info-only)" "$readme_standards" "$actual_standards" "README.md (legacy rule-count vs skill reference-file count; manual judgement)" 1
 check "tables (README, info-only)"  "$readme_tables"    "$actual_migrations"  "README.md (migrations != tables; manual judgement)" 1
 check "query key factories"         "$tc_query_keys"    "$actual_query_keys"  "template-capabilities.md"
 check "root pnpm scripts"           "$tc_pnpm_scripts"  "$actual_pnpm_scripts" "template-capabilities.md"
-check "standards (template-cap.)"   "$tc_standards"     "$actual_standards"   "template-capabilities.md"
+check "standards (template-cap., info-only)" "$tc_standards" "$actual_standards" "template-capabilities.md (legacy rule-count vs skill reference-file count; manual judgement)" 1
 
 # Tests claim is checked manually (cannot run suite without side effects)
 if [ "$MODE" = "table" ] && [ -n "$readme_tests" ]; then

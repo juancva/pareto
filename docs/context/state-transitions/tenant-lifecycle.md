@@ -28,4 +28,4 @@ provisioning --> active --> suspended --> archived
 
 ## Related Standards
 
-- See `agent-os/standards/supabase/rls-pragmatic.md`
+- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`

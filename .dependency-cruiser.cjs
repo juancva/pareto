@@ -55,6 +55,18 @@ module.exports = {
         ],
       },
     },
+    {
+      // Deps point INWARD: shared packages/* must never import app code.
+      // A packages/* file reaching into apps/* inverts the dependency direction
+      // and breaks the cross-platform contract (web + mobile both consume
+      // packages/, so an apps/web import would not resolve on mobile). This was
+      // implicit before; declared here as a living doc (AR-n1).
+      name: "packages-no-apps",
+      severity: "error",
+      comment: "packages/* must not import from apps/* — dependencies point inward.",
+      from: { path: "^packages/" },
+      to: { path: "^apps/" },
+    },
   ],
 
   options: {
@@ -64,9 +76,9 @@ module.exports = {
     /* ---- TypeScript ---- */
     tsConfig: {
       // Flat tsconfig (no workspace-package extends) at repo root.
-      // Inlines all @pareto/* paths and the @/ alias.
+      // Inlines all @repo/* paths and the @/ alias.
       // apps/web/tsconfig.json was NOT used directly because it extends
-      // "@pareto/config/typescript/nextjs" (a workspace package that depcruise
+      // "@repo/config/typescript/nextjs" (a workspace package that depcruise
       // cannot resolve via TS compiler when running at the repo root).
       fileName: "tsconfig.depcruise.json",
     },

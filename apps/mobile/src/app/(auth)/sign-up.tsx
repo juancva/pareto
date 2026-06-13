@@ -5,9 +5,9 @@
  * Email confirmation is disabled in this template, so success routes into (app).
  * If projects re-enable confirmation, branch on `data.session == null`.
  */
-import { createClient } from "@pareto/db";
-import { signUpSchema, type SignUpInput } from "@pareto/validators";
-import { triggerWelcomeEmail } from "@pareto/utils";
+import { createClient } from "@repo/db";
+import { signUpSchema, type SignUpInput } from "@repo/validators";
+import { triggerWelcomeEmail } from "@repo/utils";
 import { Link, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
@@ -18,7 +18,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { handleAuthError, AUTH_ERROR_MESSAGES } from "@pareto/db/errors";
+import { handleAuthError, AUTH_ERROR_MESSAGES } from "@repo/db/errors";
 import { reportError, trackEvent } from "@/lib/observability";
 
 type FieldErrors = Partial<Record<keyof SignUpInput, string>>;
@@ -59,7 +59,7 @@ export default function SignUpScreen() {
     setIsPending(true);
     try {
       // Construct client lazily inside the handler. Module-scope clients couple
-      // import-time execution to side-effects and break Jest mocking of @pareto/db.
+      // import-time execution to side-effects and break Jest mocking of @repo/db.
       const supabase = createClient();
       const { data, error } = await supabase.auth.signUp({
         email: parsed.data.email,

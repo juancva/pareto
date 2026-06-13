@@ -2,7 +2,7 @@
 
 import { forwardRef, useState, type ComponentPropsWithoutRef } from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 import { Input } from "@/components/ui/input";
 
 const PasswordInput = forwardRef<HTMLInputElement, ComponentPropsWithoutRef<typeof Input>>(

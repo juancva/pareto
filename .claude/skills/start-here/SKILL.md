@@ -95,7 +95,7 @@ Run, in this exact order, confirming the heavyweight checkpoint (project creatio
 7. **Brand + remote + security.** Point the user to, in this order:
    - `docs/fork-checklist-brand.md` (replace app name, color, font, radius, logo).
    - `/setup-providers` (Supabase remote + Vercel + Resend + email activation).
-   - `agent-os/standards/global/pre-fork-security-checklist.md` before any non-local deploy.
+   - `~/.claude/skills/standards/reference/security-principles.md` before any non-local deploy.
 
 End state to confirm out loud: app running on `localhost:<assigned port>`, login works, env auto-generated, typecheck clean.
 
@@ -104,7 +104,7 @@ End state to confirm out loud: app running on `localhost:<assigned port>`, login
 1. **Say it plainly:** "The <backend> path is not implemented yet. v1 does not strip the Supabase data layer; you get the full working base and a planning handoff to design <backend> on top."
 2. **Scaffold the base** anyway (same `create-project.sh <name>` checkpoint as Step 2.1) so the user has a clean, working monorepo + design system + tooling to build on.
 3. **Record the backend choice** in the fork (see below) + **add the CLAUDE.md pointer**.
-4. **Fire `/handoff`** to spawn a fresh planning thread. Pass it a curated resume task: "Design and wire the <backend> data layer for the fork at ~/code/<name>; the Supabase layer is present but unused (OQ1: leave-in-place)." Include READ FIRST pointers: `docs/specs/fork-onboarding/spec.md` (Out of scope + OQ1), `agent-os/standards/global/backend-layer-selection.md`, and the recorded backend in `~/code/<name>/.pareto/setup-state.json`.
+4. **Fire `/handoff`** to spawn a fresh planning thread. Pass it a curated resume task: "Design and wire the <backend> data layer for the fork at ~/code/<name>; the Supabase layer is present but unused (OQ1: leave-in-place)." Include READ FIRST pointers: `docs/specs/fork-onboarding/spec.md` (Out of scope + OQ1), `.claude/skills/project-standards/reference/backend-layers.md`, and the recorded backend in `~/code/<name>/.pareto/setup-state.json`.
 
 ## Recording the backend choice
 
@@ -137,8 +137,8 @@ Default driver is the **CLI** per `.claude/rules/tool-cli-first-policy.md`: this
 
 ## Cross-references
 
-- Spec + plan: `docs/specs/fork-onboarding/spec.md`, `agent-os/specs/fork-onboarding/plan.md` (OQ1/OQ2/OQ3 locked).
+- Spec + plan: `docs/specs/fork-onboarding/spec.md`, `the retired specs/planning workflow (see ADR-0133; replacement on roadmap)` (OQ1/OQ2/OQ3 locked).
 - Composed modules (do not rebuild): `scripts/create-project.sh`, `scripts/dev-start.sh`, `.claude/skills/setup-providers/`, `/handoff`, `docs/fork-checklist-brand.md`.
 - State helper: `.claude/skills/setup-providers/scripts/state.sh` (run with `PROJECT_ROOT` set to the fork dir).
 - Fork docs front-door: `docs/fork-guide.md` (Phase 3 wires `/start-here` as step 0).
-- Security gate: `agent-os/standards/global/pre-fork-security-checklist.md`.
+- Security gate: `~/.claude/skills/standards/reference/security-principles.md`.

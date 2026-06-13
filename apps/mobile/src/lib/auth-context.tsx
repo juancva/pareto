@@ -16,7 +16,7 @@ import React, {
 } from "react";
 import { Alert, AppState } from "react-native";
 
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 
 import { clearPersistedCache } from "./query-client";
 
@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // onAuthStateChange("INITIAL_SESSION") can fire before the getSession()
   // Promise resolves. Without this flag the Promise overwrites the listener's
   // fresher session with a potentially stale read.
-  // Standard: agent-os/standards/frontend/mobile-auth-flow.md (3-part pattern)
+  // Standard: .claude/skills/project-standards/reference/mobile.md (3-part pattern)
   const initialSessionFiredRef = useRef(false);
 
   useEffect(() => {

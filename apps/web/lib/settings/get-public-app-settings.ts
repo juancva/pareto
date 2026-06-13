@@ -3,8 +3,9 @@ import "server-only";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createAnonServerClient } from "@/lib/supabase/anon";
+import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 import { logError } from "@/lib/logging";
-import type { Database } from "@pareto/types";
+import type { Database } from "@repo/types";
 
 export const PUBLIC_APP_SETTINGS_TAG = "public-app-settings";
 
@@ -14,6 +15,8 @@ export type PublicAppSetting =
 export interface PublicAppSettings {
   appName: string;
   supportEmail: string;
+  /** Whether the login page offers magic-link (passwordless) sign-in. */
+  magicLinkEnabled: boolean;
   raw: PublicAppSetting[];
 }
 
@@ -53,6 +56,9 @@ export const getPublicAppSettings = cache(async (): Promise<PublicAppSettings> =
   const supportEmail =
     (raw.find((s) => s.key === "support_email")?.value as string | undefined) ??
     FALLBACK_SUPPORT_EMAIL;
+  const magicLinkEnabled = parseBooleanSetting(
+    raw.find((s) => s.key === AUTH_MAGIC_LINK_KEY)?.value,
+  );
 
-  return { appName, supportEmail, raw };
+  return { appName, supportEmail, magicLinkEnabled, raw };
 });

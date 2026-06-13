@@ -8,15 +8,13 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRequireAdmin, mockLogError, mockLogAudit, mockRpc, mockRevalidateTag } = vi.hoisted(
-  () => ({
-    mockRequireAdmin: vi.fn(),
-    mockLogError: vi.fn(),
-    mockLogAudit: vi.fn(),
-    mockRpc: vi.fn(),
-    mockRevalidateTag: vi.fn(),
-  }),
-);
+const { mockRequireAdmin, mockLogError, mockLogAudit, mockRpc, mockUpdateTag } = vi.hoisted(() => ({
+  mockRequireAdmin: vi.fn(),
+  mockLogError: vi.fn(),
+  mockLogAudit: vi.fn(),
+  mockRpc: vi.fn(),
+  mockUpdateTag: vi.fn(),
+}));
 
 vi.mock("@/lib/auth/action-guards", () => ({
   requireAuthAction: vi.fn(),
@@ -31,7 +29,8 @@ vi.mock("@/lib/logging", () => ({
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
-  revalidateTag: mockRevalidateTag,
+  revalidateTag: vi.fn(),
+  updateTag: mockUpdateTag,
 }));
 
 // Avoid loading lib/supabase/anon -> lib/env which fails without env vars in tests.
@@ -126,6 +125,55 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
     expect(result.data).toBeNull();
     expect(result.error?.code).toBe("invalid_input");
     expect(mockRpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("upsertAppSettingAction — auth_magic_link_enabled variant", () => {
+  it("accepts a boolean value and pins is_public=true + value_type=boolean via defaults", async () => {
+    const result = await upsertAppSettingAction({
+      key: "auth_magic_link_enabled",
+      value: false,
+    });
+    expect(result.error).toBeNull();
+    expect(mockRpc).toHaveBeenCalledWith(
+      "upsert_app_setting",
+      expect.objectContaining({
+        p_key: "auth_magic_link_enabled",
+        p_value: false,
+        p_value_type: "boolean",
+        p_is_public: true,
+      }),
+    );
+  });
+
+  it("rejects a non-boolean value", async () => {
+    const result = await upsertAppSettingAction({
+      key: "auth_magic_link_enabled",
+      value: "false",
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe("invalid_input");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("rejects isPublic=false (the login page reads this flag as anon)", async () => {
+    const result = await upsertAppSettingAction({
+      key: "auth_magic_link_enabled",
+      value: true,
+      isPublic: false,
+    });
+    expect(result.data).toBeNull();
+    expect(result.error?.code).toBe("invalid_input");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("invalidates the public settings cache tag after a successful update", async () => {
+    await upsertAppSettingAction({
+      key: "auth_magic_link_enabled",
+      value: false,
+    });
+    // updateTag (hard expire, read-your-writes), not SWR revalidateTag (ADR-0132).
+    expect(mockUpdateTag).toHaveBeenCalledWith("public-app-settings");
   });
 });
 

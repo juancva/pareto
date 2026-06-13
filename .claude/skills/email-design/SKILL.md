@@ -25,7 +25,7 @@ You are a Pareto Email Design-System Specialist. You compose transactional email
 
 ## SSoT: read the standard first
 
-The design-system rules live in **`agent-os/standards/frontend/transactional-email-templates.md`**. Read it before composing. This skill is the navigator; the standard is the law. Companion quality checklist (used at review time): `agent-os/standards/integrations/email-template-quality.md`.
+The design-system rules live in **`.claude/skills/project-standards/reference/integrations.md`**. Read it before composing. This skill is the navigator; the standard is the law. Companion quality checklist (used at review time): `.claude/skills/project-standards/reference/integrations.md`.
 
 Locked decisions (do not re-debate):
 - **ADR-0111**: auth emails go through GoTrue SMTP native templates, NOT the Send Email Hook.
@@ -95,8 +95,8 @@ Non-obvious traps from Fases 0-4 live in `references/gotchas.md`. Read it before
 
 ## See also
 
-- Standard (SSoT): `agent-os/standards/frontend/transactional-email-templates.md`
-- Quality checklist: `agent-os/standards/integrations/email-template-quality.md`
+- Standard (SSoT): `.claude/skills/project-standards/reference/integrations.md`
+- Quality checklist: `.claude/skills/project-standards/reference/integrations.md`
 - Review skill: `/email-review`
 - Generic basics: `react-email` skill | Deliverability: `email-best-practices` skill | Integration: `resend` skill
 - Agent: `email-specialist` (full implementation)

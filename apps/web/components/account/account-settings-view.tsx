@@ -3,7 +3,7 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
-import { profileQueryOptions } from "@pareto/hooks";
+import { profileQueryOptions } from "@repo/hooks";
 import { AccountPageSkeleton } from "@/components/account/account-page-skeleton";
 import { AccountTabs } from "@/components/account/account-tabs";
 import { PageShell } from "@/components/page-shell";
@@ -35,12 +35,8 @@ async function AccountContent({ activeTab, basePath }: AccountSettingsViewProps)
 
 export async function AccountSettingsView({ activeTab, basePath }: AccountSettingsViewProps) {
   return (
-    <PageShell
-      title="Account"
-      description="Manage your profile, security, and account settings."
-      maxWidth="2xl"
-    >
-      <Suspense fallback={<AccountPageSkeleton />}>
+    <PageShell title="Account" description="Manage your profile, security, and account settings.">
+      <Suspense fallback={<AccountPageSkeleton activeTab={activeTab} />}>
         <AccountContent activeTab={activeTab} basePath={basePath} />
       </Suspense>
     </PageShell>

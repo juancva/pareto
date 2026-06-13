@@ -1,9 +1,10 @@
 "use server";
 
 import { z } from "zod/v4";
-import { revalidateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
-import type { Database } from "@pareto/types";
+import { AUTH_MAGIC_LINK_KEY } from "@/lib/settings/flags";
+import type { Database } from "@repo/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { logAudit } from "@/lib/logging";
@@ -18,7 +19,7 @@ import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
  * shape so invalid combinations are rejected with a clear error before the
  * RPC is ever called. Forks that introduce new keys must add a variant here.
  *
- * Standard: agent-os/standards/global/server-actions-security.md
+ * Standard: .claude/skills/project-standards/reference/backend-layers.md
  */
 const stringValueShared = {
   description: z.string().max(500).optional(),
@@ -49,10 +50,23 @@ const alertEmailVariant = z.object({
   ...stringValueShared,
 });
 
+// Login-method availability flag. Pinned public + boolean via defaults so a
+// caller cannot accidentally hide the row from get_public_app_settings (the
+// login page reads it as anon; isPublic=false would silently re-enable the
+// fallback default instead of the stored value).
+const magicLinkEnabledVariant = z.object({
+  key: z.literal(AUTH_MAGIC_LINK_KEY),
+  value: z.boolean(),
+  valueType: z.literal("boolean").default("boolean"),
+  description: z.string().max(500).optional(),
+  isPublic: z.literal(true).default(true),
+});
+
 const upsertAppSettingSchema = z.discriminatedUnion("key", [
   appNameVariant,
   supportEmailVariant,
   alertEmailVariant,
+  magicLinkEnabledVariant,
 ]);
 
 /**
@@ -97,8 +111,13 @@ export async function upsertAppSettingAction(raw: unknown) {
     });
 
     // Invalidate server-side cache so /login and other auth pages see the new value.
+    // updateTag (hard expire, read-your-writes), NOT revalidateTag: SWR semantics
+    // would serve the OLD entry to the first post-invalidation request. Here that
+    // was masked because the admin tab's own router.refresh() consumed the stale
+    // hit before the anon listener's debounced refresh; legal pages hit the bug
+    // for real (see upsert-legal-page.ts, verified live 2026-06-10).
     if (input.isPublic) {
-      revalidateTag(PUBLIC_APP_SETTINGS_TAG, "default");
+      updateTag(PUBLIC_APP_SETTINGS_TAG);
     }
 
     return null;

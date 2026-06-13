@@ -1,4 +1,4 @@
-# @pareto/ui
+# @repo/ui
 
 ## UI Component Strategy
 
@@ -9,7 +9,7 @@ Pareto uses **different component libraries per platform** with **shared design 
 | Components | shadcn/ui (Radix + DOM) | react-native-reusables (RN primitives) |
 | Styling | Tailwind CSS v4 | NativeWind v4 (Tailwind CSS v3) |
 | Tokens | CSS custom properties in `globals.css` | NativeWind reads same Tailwind config |
-| Token source | `@pareto/config/tailwind/tokens` | `@pareto/config/tailwind/tokens` |
+| Token source | `@repo/config/tailwind/tokens` | `@repo/config/tailwind/tokens` |
 
 ## Why Not Share Components?
 
@@ -27,6 +27,6 @@ Web components use DOM elements (`<div>`, `<button>`, `<input>`) that do not exi
 
 This package is an **intentional stub** -- it is not WIP or forgotten. The decision to keep it empty is recorded in ADR-0060 (`docs/decisions/0060-packages-ui-stub-vs-real.md`).
 
-The stub reserves the `@pareto/ui` namespace for future use. If a viable cross-platform primitive layer emerges (e.g., Tamagui v2 with full RN + DOM parity, or react-native-web maturing), components would move here. Until then, keep components platform-specific and share only tokens and logic.
+The stub reserves the `@repo/ui` namespace for future use. If a viable cross-platform primitive layer emerges (e.g., Tamagui v2 with full RN + DOM parity, or react-native-web maturing), components would move here. Until then, keep components platform-specific and share only tokens and logic.
 
-See also: `agent-os/standards/global/monorepo-conventions.md` (Stub Packages section).
+See also: `.claude/skills/project-standards/reference/monorepo-conventions.md` (Stub Packages section).

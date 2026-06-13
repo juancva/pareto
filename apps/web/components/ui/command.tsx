@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Command as CommandPrimitive } from "cmdk";
 
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 import {
   Dialog,
   DialogContent,

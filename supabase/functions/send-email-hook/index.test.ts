@@ -129,3 +129,22 @@ Deno.test("valid signature but missing user email returns 400", async () => {
   const res = await handler(req);
   assertEquals(res.status, 400);
 });
+
+// Bug 1 (DEBT-018): an email_change confirmation must reach the NEW mailbox to prove
+// the user controls it (double_confirm_changes=false). If GoTrue omits new_email we
+// fail-closed with a 400 instead of silently sending the confirm link to the OLD
+// address. This guard runs before getBrand/transport, so it needs no live DB.
+Deno.test("email_change without new_email returns 400 (fail-closed)", async () => {
+  const body = JSON.stringify({
+    user: { email: "old@b.com" },
+    email_data: {
+      token_hash: "th-old",
+      token_hash_new: "th-new",
+      email_action_type: "email_change",
+      site_url: "http://x",
+    },
+  });
+  const req = await signedRequest(body);
+  const res = await handler(req);
+  assertEquals(res.status, 400);
+});

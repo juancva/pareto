@@ -3,13 +3,13 @@
  * @domain dashboard
  * @covers DashboardScreen: loading state, error state, welcome card, stat cards, quick actions, navigation
  */
-import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, screen, fireEvent } from "@testing-library/react-native";
 import React from "react";
 
 // Mock hooks BEFORE importing the screen
 const mockPush = jest.fn();
 
-jest.mock("@pareto/hooks", () => ({
+jest.mock("@repo/hooks", () => ({
   useProfile: jest.fn(() => ({
     data: {
       firstName: "Ada",
@@ -41,7 +41,6 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("lucide-react-native", () => {
   const MockIcon = () => null;
   return {
-    Bell: MockIcon,
     PenLine: MockIcon,
     Users: MockIcon,
   };
@@ -56,7 +55,7 @@ beforeEach(() => {
 
 describe("DashboardScreen", () => {
   it("renders loading state (ActivityIndicator) when profile is loading", () => {
-    const { useProfile } = require("@pareto/hooks");
+    const { useProfile } = require("@repo/hooks");
     (useProfile as jest.Mock).mockReturnValueOnce({
       data: null,
       isLoading: true,
@@ -67,12 +66,12 @@ describe("DashboardScreen", () => {
     render(<DashboardScreen />);
     // When loading, quick actions and stat cards should not be visible
     expect(screen.queryByText("Edit profile")).not.toBeOnTheScreen();
-    expect(screen.queryByText("View notifications")).not.toBeOnTheScreen();
+    expect(screen.queryByText("Team")).not.toBeOnTheScreen();
   });
 
   it("renders error state with retry button when profile errors", () => {
     const mockRefetch = jest.fn();
-    const { useProfile } = require("@pareto/hooks");
+    const { useProfile } = require("@repo/hooks");
     (useProfile as jest.Mock).mockReturnValueOnce({
       data: null,
       isLoading: false,
@@ -92,27 +91,19 @@ describe("DashboardScreen", () => {
     expect(screen.getByText(/Ada/)).toBeOnTheScreen();
   });
 
-  it("renders stat cards for Notifications and Team", () => {
+  it("renders the Team stat card", () => {
     render(<DashboardScreen />);
-    expect(screen.getByText("Notifications")).toBeOnTheScreen();
     expect(screen.getByText("Team")).toBeOnTheScreen();
   });
 
-  it("renders quick action buttons for Edit profile and View notifications", () => {
+  it("renders the Edit profile quick action button", () => {
     render(<DashboardScreen />);
     expect(screen.getByText("Edit profile")).toBeOnTheScreen();
-    expect(screen.getByText("View notifications")).toBeOnTheScreen();
   });
 
   it("navigates to account screen when Edit profile is pressed", () => {
     render(<DashboardScreen />);
     fireEvent.press(screen.getByLabelText("Edit profile"));
     expect(mockPush).toHaveBeenCalledWith("/(app)/account");
-  });
-
-  it("navigates to notifications screen when View notifications is pressed", () => {
-    render(<DashboardScreen />);
-    fireEvent.press(screen.getByLabelText("View notifications"));
-    expect(mockPush).toHaveBeenCalledWith("/(app)/notifications");
   });
 });

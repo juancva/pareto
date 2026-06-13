@@ -5,7 +5,7 @@
 //   - Serves both web (cookie session) and mobile (Bearer token) via the same
 //     HTTP endpoint. Mobile calls supabase.functions.invoke() only for Deno EFs;
 //     for JSX email rendering the Node Route Handler is the right layer.
-//   Standard: agent-os/standards/global/backend-layer-selection.md (JSX rendering → Route Handler).
+//   Standard: .claude/skills/project-standards/reference/backend-layers.md (JSX rendering → Route Handler).
 //
 // Idempotency: email_logs is APPEND-ONLY (trigger blocks UPDATE/DELETE).
 //   On send failure: do NOT insert a 'failed' row — it would block retries.
@@ -20,7 +20,6 @@ import { logError } from "@/lib/logging";
 import { sendEmail } from "@/lib/email";
 import { getBrand } from "@/lib/email/get-brand";
 import { WelcomeEmail, welcomeSubject } from "@/lib/email/templates/welcome";
-import { reportError } from "@/lib/observability";
 import { render } from "@react-email/render";
 import React from "react";
 
@@ -214,7 +213,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   });
 
   // Generate plain-text fallback. HTML-only emails incur spam-filter penalties.
-  // Standard: agent-os/standards/integrations/email-template-quality.md (L3).
+  // Standard: .claude/skills/project-standards/reference/integrations.md (L3).
   const text = await render(reactElement, { plainText: true });
 
   // 5. Send.
@@ -222,16 +221,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   if (result.error) {
     // Do NOT insert a failed welcome row — the unique slot would block retries.
-    void logError(SOURCE, `sendEmail failed: ${result.error.code}`, {
-      user_id: user.id,
-      // log-sanitization: ok — no email address logged, only error code and non-PII
-      error_code: result.error.code,
-    });
-    reportError(new Error(result.error.message), {
-      context: SOURCE,
-      user_id: user.id,
-      error_code: result.error.code,
-    });
+    void logError(
+      SOURCE,
+      `sendEmail failed: ${result.error.code}`,
+      {
+        user_id: user.id,
+        // log-sanitization: ok — no email address logged, only error code and non-PII
+        error_code: result.error.code,
+        error_message: result.error.message,
+      },
+      { alert: true },
+    );
     const status = result.error.code === "EMAIL_002" ? 502 : 500;
     return json({ ok: false, error: result.error.message }, status, cors);
   }

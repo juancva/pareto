@@ -2,12 +2,12 @@
 
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 import { env } from "@/lib/env";
-import { createClient } from "@pareto/db";
+import { createClient } from "@repo/db";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
-import { forgotPasswordSchema, type ForgotPasswordValues } from "@pareto/validators";
+import { forgotPasswordSchema, type ForgotPasswordValues } from "@repo/validators";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";

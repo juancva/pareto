@@ -10,14 +10,17 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 
-const { mockExchangeCodeForSession, mockLogError } = vi.hoisted(() => ({
+const { mockExchangeCodeForSession, mockGetClaims, mockRpc, mockLogError } = vi.hoisted(() => ({
   mockExchangeCodeForSession: vi.fn(),
+  mockGetClaims: vi.fn(),
+  mockRpc: vi.fn(),
   mockLogError: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
-    auth: { exchangeCodeForSession: mockExchangeCodeForSession },
+    auth: { exchangeCodeForSession: mockExchangeCodeForSession, getClaims: mockGetClaims },
+    rpc: mockRpc,
   }),
 }));
 
@@ -61,6 +64,9 @@ describe("GET /callback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     makeRedirectThrow();
+    // Default: a standard-role claim so resolveDestination (ADR-0129) returns the
+    // default route without a DB round-trip. Admin-routing test overrides this.
+    mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "standard" } } });
   });
 
   describe("successful code exchange", () => {
@@ -98,6 +104,32 @@ describe("GET /callback", () => {
       }
 
       expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+    });
+
+    it("routes an admin claim to the admin dashboard (ADR-0129)", async () => {
+      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+      mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
+
+      try {
+        await GET(makeRequest({ code: "valid-oauth-code" }));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockRedirect).toHaveBeenCalledWith("/admin/dashboard");
+    });
+
+    it("respects an explicit non-default next even for an admin claim", async () => {
+      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+      mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
+
+      try {
+        await GET(makeRequest({ code: "valid-oauth-code", next: "/account" }));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockRedirect).toHaveBeenCalledWith("/account");
     });
 
     it("passes the code to exchangeCodeForSession", async () => {

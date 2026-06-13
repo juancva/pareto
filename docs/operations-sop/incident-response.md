@@ -24,4 +24,4 @@ Not implemented yet. Document here when incident response procedures are establi
 
 ## Related Standards
 
-- See `agent-os/standards/global/monitoring-health-checks.md`
+- See `.claude/skills/project-standards/reference/observability-logging.md`

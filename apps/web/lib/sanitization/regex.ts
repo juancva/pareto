@@ -1,19 +1,18 @@
 /**
  * Shared PII/secret regex patterns for sanitization and scrubbing.
  *
- * Single source of truth for EMAIL_RE, JWT_RE, and UUID_RE used by:
- *   - lib/logging/sanitizer.ts  (DB log field-level scrubbing)
- *   - lib/observability/scrub.ts (PostHog context scrubbing)
+ * Single source of truth for EMAIL_RE, JWT_RE, and UUID_RE, consumed by the
+ * unified scrub core (lib/sanitization/scrub.ts) via its sink policies.
  *
- * UUID_RE policy by consumer:
- *   - scrub.ts IMPORTS and uses UUID_RE: UUIDs in PostHog observability
+ * UUID_RE policy by sink (data, not code — see scrub.ts):
+ *   - POSTHOG_POLICY includes UUID_RE: UUIDs in PostHog observability
  *     contexts are redacted because they can be used to reconstruct resource
  *     paths and enumerate entities across users.
- *   - sanitizer.ts does NOT import UUID_RE: UUIDs in DB logs are legitimate
- *     audit identifiers (user_id, entity_id, file_id). Redacting them would
+ *   - DB_POLICY omits UUID_RE: UUIDs in DB logs are legitimate audit
+ *     identifiers (user_id, entity_id, file_id). Redacting them would
  *     break incident investigation by removing the correlation keys.
- *   If your consumer should redact UUIDs, import UUID_RE explicitly. If it
- *   should preserve them, do not import it.
+ *   If your new sink should redact UUIDs, include UUID_RE in its policy's
+ *   valuePatterns. If it should preserve them, leave it out.
  */
 
 /** Email address pattern (local@domain). Global flag: use with String.replace(). */

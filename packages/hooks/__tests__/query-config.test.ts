@@ -1,5 +1,5 @@
 /**
- * Unit tests for CACHE_TIERS in @pareto/hooks.
+ * Unit tests for CACHE_TIERS in @repo/hooks.
  * P1 — incorrect cache values silently degrade UX (stale data shown too long)
  * or hammer the DB (staleTime=0 on non-realtime queries).
  *

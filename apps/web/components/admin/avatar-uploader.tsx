@@ -1,10 +1,14 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
+import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+// Mirror the file input's `accept` list. `image/*` would also let through SVG
+// (an XSS-adjacent format) and other unsupported types; gate on the exact set.
+const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export interface AvatarUploaderProps {
   /** Server-persisted URL; used as preview fallback before Save. */
@@ -89,8 +93,8 @@ export function AvatarUploader({
       return;
     }
 
-    if (!file.type.startsWith("image/")) {
-      setValidationError("Only image files are allowed.");
+    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+      setValidationError("Accepted formats: JPEG, PNG, WebP, GIF.");
       return;
     }
 
@@ -104,6 +108,8 @@ export function AvatarUploader({
     setValidationError(null);
     onFileStaged(file);
   };
+
+  const openFilePicker = () => fileInputRef.current?.click();
 
   const handleRemove = () => {
     if (stagedObjectUrlRef.current) {
@@ -119,31 +125,38 @@ export function AvatarUploader({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-4">
-        <UserAvatar
-          src={previewUrl}
-          firstName={firstName}
-          lastName={lastName}
-          email={email}
-          size="lg"
-        />
+        <button
+          type="button"
+          className="group focus-visible:ring-ring/50 relative shrink-0 rounded-full outline-none focus-visible:ring-3"
+          onClick={openFilePicker}
+          aria-label={hasAvatar ? "Change profile photo" : "Upload profile photo"}
+        >
+          <UserAvatar
+            src={previewUrl}
+            firstName={firstName}
+            lastName={lastName}
+            email={email}
+            size="lg"
+          />
+          <span
+            aria-hidden="true"
+            className="bg-foreground/60 absolute inset-0 flex items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+          >
+            <Pencil className="text-background size-4" />
+          </span>
+        </button>
         <div className="flex items-center gap-2">
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="min-h-11 min-w-32"
-            onClick={() => fileInputRef.current?.click()}
+            size="default"
+            className="min-w-32"
+            onClick={openFilePicker}
           >
             {hasAvatar ? "Change photo" : "Upload photo"}
           </Button>
           {hasAvatar && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-11"
-              onClick={handleRemove}
-            >
+            <Button type="button" variant="ghost" size="default" onClick={handleRemove}>
               Remove
             </Button>
           )}

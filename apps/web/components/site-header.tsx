@@ -8,8 +8,9 @@ import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
 import { NavUserMobile } from "@/components/auth/nav-user-mobile";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
-import type { NavUserBase } from "@/components/auth/nav-user-profile";
-import type { AppRole } from "@pareto/types";
+import { profileToNavUserBase, type NavUserBase } from "@/components/auth/nav-user-profile";
+import { useProfile } from "@repo/hooks";
+import type { AppRole } from "@repo/types";
 
 interface NavUserSlotProps {
   user: NavUserBase;
@@ -19,28 +20,27 @@ interface NavUserSlotProps {
 
 function NavUserSlot({ user, role, compact = false }: NavUserSlotProps) {
   if (compact) {
-    return (
-      <div className="ml-auto flex shrink-0 items-center">
-        <NavUserMenu user={user} role={role} compact />
-      </div>
-    );
+    return <NavUserMenu user={user} role={role} compact />;
   }
   return (
-    <div className="ml-auto flex shrink-0 items-center">
+    <>
       <NavUserMenu user={user} role={role} className="hidden lg:flex" />
       <NavUserMobile user={user} role={role} className="lg:hidden" />
-    </div>
+    </>
   );
 }
 
 interface SiteHeaderProps {
-  user: NavUserBase | null;
-  role: AppRole | null;
   hasSidebar: boolean;
   appName?: string;
 }
 
-function SiteHeaderWithSidebar({ user, role }: Pick<SiteHeaderProps, "user" | "role">) {
+interface SiteHeaderVariantProps {
+  user: NavUserBase | null;
+  role: AppRole | null;
+}
+
+function SiteHeaderWithSidebar({ user, role }: SiteHeaderVariantProps) {
   const pathname = usePathname();
   const { state, isMobile } = useSidebar();
 
@@ -54,7 +54,11 @@ function SiteHeaderWithSidebar({ user, role }: Pick<SiteHeaderProps, "user" | "r
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
         <SidebarTrigger className="-ml-1 min-h-11 min-w-11" />
         <AppBreadcrumbs pathname={pathname} />
-        {showNavUser && <NavUserSlot user={user} role={role} compact />}
+        {showNavUser && (
+          <div className="ml-auto flex shrink-0 items-center">
+            <NavUserSlot user={user} role={role} compact />
+          </div>
+        )}
       </div>
     </header>
   );
@@ -64,7 +68,7 @@ function SiteHeaderStandalone({
   user,
   role,
   appName,
-}: Pick<SiteHeaderProps, "user" | "role" | "appName">) {
+}: SiteHeaderVariantProps & Pick<SiteHeaderProps, "appName">) {
   return (
     <header aria-label="Page header" className="flex h-14 shrink-0 items-center gap-2 border-b">
       <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
@@ -77,13 +81,29 @@ function SiteHeaderStandalone({
             {appName?.trim() || MARKETING_LOGO.title}
           </span>
         </Link>
-        {user !== null && role !== null && <NavUserSlot user={user} role={role} compact />}
+        {user !== null && role !== null && (
+          <div className="ml-auto flex shrink-0 items-center">
+            <NavUserSlot user={user} role={role} compact />
+          </div>
+        )}
       </div>
     </header>
   );
 }
 
-export function SiteHeader({ user, role, hasSidebar, appName }: SiteHeaderProps) {
+/**
+ * Live Query consumer (Mechanism A): the user slot derives from useProfile()
+ * instead of static RSC props, so profile edits broadcast from any tab render
+ * here live. While the cache is unseeded (data == null) both variants fall back
+ * to their existing null render (header without user slot); the layouts seed
+ * the cache server-side, so that frame is not visible in practice.
+ */
+export function SiteHeader({ hasSidebar, appName }: SiteHeaderProps) {
+  const { data: profile } = useProfile();
+
+  const user: NavUserBase | null = profile ? profileToNavUserBase(profile) : null;
+  const role: AppRole | null = profile?.appRole ?? null;
+
   if (hasSidebar) {
     return <SiteHeaderWithSidebar user={user} role={role} />;
   }

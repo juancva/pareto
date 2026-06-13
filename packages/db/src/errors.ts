@@ -39,6 +39,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   "42883": "This operation is not available. Please try again later.",
   "22023": "Invalid input. Please check your data and try again.",
   "28000": "Your session has expired. Please log in again.",
+  "40001": "This record was changed by someone else. Reload and try again.",
   P0002: "The requested record was not found.",
   PGRST116: "The requested record was not found.",
   PGRST301: "Connection to the database timed out. Please try again.",
@@ -51,7 +52,7 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   user_not_found: "Invalid email or password.",
   email_exists: "An account with this email already exists.",
   // This message surfaces Supabase's weak_password auth error. Client-side
-  // policy enforcement lives in @pareto/validators (PASSWORD_RULES + validatePassword).
+  // policy enforcement lives in @repo/validators (PASSWORD_RULES + validatePassword).
   weak_password:
     "Password must be at least 8 characters and include uppercase, lowercase, and a number.",
   over_request_rate_limit: "Too many attempts. Please wait a moment and try again.",

@@ -1,7 +1,7 @@
 /**
  * EmailButton: primary CTA button for transactional emails.
  *
- * Standard: agent-os/standards/frontend/transactional-email-templates.md
+ * Standard: .claude/skills/project-standards/reference/integrations.md
  * Rule: one <EmailButton> per email. Secondary links go in <EmailText> or <EmailFooter>.
  */
 import type { CSSProperties, ReactNode } from "react";

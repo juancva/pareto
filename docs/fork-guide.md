@@ -121,6 +121,21 @@ refactor against the live code. The default needs no action.
 | `package.json`                               | Description (name already set by script)                               |
 | `supabase/config.toml`                       | Verify project_id (already set by script)                              |
 
+### Branding assets (logo, favicon, email logo)
+
+Pareto apps are **single-brand**: the brand lives in fixed assets, not a runtime setting. There are
+exactly three brand assets, each in a known place. Replace these three files and your brand is set
+across app, browser tab, and emails (ADR-0130).
+
+| Asset | File to change | Format | Notes |
+| ----- | -------------- | ------ | ----- |
+| App logo (sidebar, auth, marketing) | `apps/web/components/pareto-logo.tsx` | SVG (inline) | One component, shared by all four web surfaces — edit the SVG and every surface updates. Stays fixed in code (not DB-driven). |
+| Favicon (browser tab) | `apps/web/app/icon.*` / `apps/web/app/favicon.ico` | square PNG/ICO | Static file; Next.js serves it cached. |
+| Email logo | `supabase/storage/app-assets/branding/email-logo.png` | **horizontal PNG** | Email clients do not render SVG, so this is a PNG. Served from Supabase Storage; `getBrand` derives the public URL from `SUPABASE_URL`. After replacing it, run `supabase db reset` (local) so the bucket re-seeds; on remote it uploads on the next `db push`/deploy. |
+
+The email logo is intentionally NOT in `app_settings` (a fixed logo is a constant, not a setting).
+If you ever go white-label (per-tenant logos), re-introduce a setting then — see ADR-0130.
+
 ### Do NOT modify
 
 | Path                    | Why                                              |
@@ -207,7 +222,41 @@ Required vars (the dev server fails fast if missing): `NEXT_PUBLIC_SUPABASE_URL`
 dev, prod URL in production: it drives canonical URLs in JSON-LD, OG tags, sitemap, and auth
 email redirects).
 
-Optional mobile: run `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env (no manual copy needed). Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults), and walk `agent-os/standards/global/pre-fork-security-checklist.md` (ALLOWED_ORIGINS, prod auth overrides, verified sending domain) before the first non-local deploy.
+Optional mobile: run `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env (no manual copy needed). Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults), and walk `~/.claude/skills/standards/reference/security-principles.md` (ALLOWED_ORIGINS, prod auth overrides, verified sending domain) before the first non-local deploy.
+
+### `app_role` JWT claim (auth hook): manual enable on remote
+
+The template injects `app_role` into every JWT via a Custom Access Token Hook
+(`public.custom_access_token_hook`, ADR-0129). The proxy edge-gate and the instant role-aware
+login redirect read this claim. The migration ships the function + grants, but **enabling the
+hook is a separate, per-environment step**:
+
+- **Local:** `supabase/config.toml` enables it (`[auth.hook.custom_access_token]`). Nothing to do.
+- **Remote (staging/prod):** `config.toml` does NOT apply. Enable it manually in
+  Dashboard > Authentication > Hooks > "Customize Access Token (JWT) Claims" and point it at
+  `public.custom_access_token_hook`. **Skipping this locks admins out of `/admin`:** the proxy
+  edge-gate is fail-safe (absent claim = non-admin, ADR-0129), so without the claim it bounces
+  every user — including real admins — to the portal. Standard users and login redirects keep
+  working (redirect degrades to a DB round-trip), which makes the breakage easy to miss until
+  an admin complains. That is why the smoke below fails loudly.
+
+Local gotchas (both produce a login that works but a JWT with NO `app_role`):
+
+1. **Hook env loads only on `supabase start`.** GoTrue reads
+   `GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_*` at boot. A `supabase db reset` or a
+   `docker restart supabase_auth_<project>` does NOT reload it. After enabling or changing the
+   hook in `config.toml`, run `supabase stop && supabase start` (a fresh `pnpm dev:start` also
+   boots clean).
+2. **Orphan `supabase db reset` races the schema.** A `db reset` you abandoned (timeout) can keep
+   running in the background and recreate the DB underneath later commands, making the hook
+   function appear and disappear. Before re-running anything: `pkill -f "supabase db reset"` and
+   confirm `ps aux | grep "db reset"` is empty.
+
+**Verify it (fails loudly when the claim is missing):**
+
+```bash
+bash .claude/skills/setup-providers/scripts/smoke.sh smoke_app_role_claim
+```
 
 **Mobile production builds (EXPO_TOKEN):** To publish real builds to the App Store and Google Play, add an `EXPO_TOKEN` secret to your GitHub repo (Settings > Secrets and variables > Actions > New repository secret). Without it, the Mobile Production Build workflow passes with a warning but publishes nothing. The token is a personal access token from your [Expo account dashboard](https://expo.dev/settings/access-tokens).
 

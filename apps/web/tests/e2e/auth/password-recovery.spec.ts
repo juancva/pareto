@@ -11,7 +11,7 @@
  *   3. `agent-browser` CLI on PATH (v0.22+)
  *
  * Run:
- *   E2E=1 pnpm --filter @pareto/web test:e2e
+ *   E2E=1 pnpm --filter @repo/web test:e2e
  *
  * What this covers:
  *   - A confirmed user triggers forgot-password via the UI.
@@ -56,7 +56,7 @@ const E2E_TEST_TIMEOUT_MS = 90_000;
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 // Password used when creating the fixture user.
-const FIXTURE_PASSWORD = "RecoveryFixture!2026";
+const FIXTURE_PASSWORD = "Ab12345678.";
 // New password set via the recovery flow.
 const NEW_PASSWORD = "RecoveryNewPass!2026";
 

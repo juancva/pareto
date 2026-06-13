@@ -18,7 +18,7 @@
  *   layer that reproduces the bug. Fix: migration 20260525221021 (direct audit INSERT).
  *
  * Gate via env var so default `pnpm test` stays clean (no Supabase prerequisite):
- *   SUPABASE_INTEGRATION=1 pnpm --filter @pareto/web test -- tests/integration/admin
+ *   SUPABASE_INTEGRATION=1 pnpm --filter @repo/web test -- tests/integration/admin
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -39,7 +39,7 @@ const SERVICE_ROLE_KEY =
 
 // Seeded fixtures from supabase/seed.sql.
 const ADMIN_EMAIL = "admin@example.com";
-const ADMIN_PASSWORD = "Password123!";
+const ADMIN_PASSWORD = "Ab12345678.";
 // owner@example.com: a non-admin target the admin is allowed to edit.
 const TARGET_ID = "00000000-0000-0000-0000-000000000011";
 

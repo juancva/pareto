@@ -1,7 +1,7 @@
 /**
  * EmailDivider: thin horizontal rule using the border color token.
  *
- * Standard: agent-os/standards/frontend/transactional-email-templates.md
+ * Standard: .claude/skills/project-standards/reference/integrations.md
  */
 import type { CSSProperties } from "react";
 import { Hr } from "@react-email/components";

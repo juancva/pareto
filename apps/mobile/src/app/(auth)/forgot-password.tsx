@@ -4,8 +4,8 @@
  * Sends reset email via supabase.auth.resetPasswordForEmail with deep link
  * back to pareto://update-password (configured via app.json expo.scheme).
  */
-import { createClient } from "@pareto/db";
-import { forgotPasswordSchema, type ForgotPasswordInput } from "@pareto/validators";
+import { createClient } from "@repo/db";
+import { forgotPasswordSchema, type ForgotPasswordInput } from "@repo/validators";
 import * as Linking from "expo-linking";
 import { Link } from "expo-router";
 import React, { useState } from "react";
@@ -17,7 +17,7 @@ import { FormField } from "@/components/forms/form-field";
 import { FormInput } from "@/components/forms/form-input";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { handleAuthError } from "@pareto/db/errors";
+import { handleAuthError } from "@repo/db/errors";
 import { reportError, trackEvent } from "@/lib/observability";
 
 type FieldErrors = Partial<Record<keyof ForgotPasswordInput, string>>;

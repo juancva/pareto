@@ -23,4 +23,4 @@ Not implemented yet. Document here when Stripe is configured.
 
 ## Related Standards
 
-- See `agent-os/standards/integrations/stripe-integration.md`
+- See `.claude/skills/project-standards/reference/integrations.md`

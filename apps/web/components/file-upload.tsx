@@ -4,8 +4,8 @@ import { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { CheckCircle, FileUp, RotateCcw, Upload, XCircle } from "lucide-react";
 
-import { cn } from "@pareto/utils";
-import { VALIDATION_ERROR_PREFIXES } from "@pareto/storage";
+import { cn } from "@repo/utils";
+import { VALIDATION_ERROR_PREFIXES } from "@repo/storage";
 import { useFileUpload } from "@/lib/hooks/use-file-upload";
 import {
   FILE_UPLOAD_MAX_SIZE_BYTES,

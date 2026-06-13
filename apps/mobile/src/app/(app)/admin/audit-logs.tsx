@@ -12,7 +12,7 @@
  * Pagination: cursor-based, mirroring the web table. A cursor stack tracks
  * Previous/Next navigation through pages returned by get_admin_audit_logs.
  */
-import { useAdminAuditLogs, type AuditLogEntry } from "@pareto/hooks";
+import { useAdminAuditLogs, type AuditLogEntry } from "@repo/hooks";
 import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,

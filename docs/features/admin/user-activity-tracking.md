@@ -152,7 +152,7 @@ The three time constants must move together. Changing one in isolation creates v
 
 ## Related
 
-- `agent-os/standards/database/query-anti-patterns.md` (HOT updates and write amplification)
+- `.claude/skills/project-standards/reference/database.md` (HOT updates and write amplification)
 - `docs/database/supabase-foundation.md` (table schema + RPC catalog)
 - `docs/architecture/technical-inventory/db-functions.md` (`touch_user_activity` + `get_admin_users` entries)
 - `docs/architecture/technical-inventory/components.md` (`ActivityHeartbeat` entry)

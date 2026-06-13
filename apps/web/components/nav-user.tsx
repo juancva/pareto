@@ -1,6 +1,6 @@
 "use client";
 
-import type { AppRole } from "@pareto/types";
+import { useProfile } from "@repo/hooks";
 import { EllipsisVerticalIcon } from "lucide-react";
 
 import {
@@ -16,18 +16,41 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { NavUserBase, NavUserProfile } from "@/components/auth/nav-user-profile";
+import { Skeleton } from "@/components/ui/skeleton";
+import { NavUserProfile, profileToNavUserBase } from "@/components/auth/nav-user-profile";
 import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
 import { NavUserDropdownItems } from "@/components/auth/nav-user-dropdown-items";
 
-export interface NavUserProps {
-  user: NavUserBase;
-  appRole: AppRole;
-}
-
-export function NavUser({ user, appRole }: NavUserProps) {
+/**
+ * Live Query consumer (Mechanism A): reads the canonical useProfile() hook so
+ * name/avatar/role updates broadcast from any tab render here without refresh.
+ * The (app) layout seeds the cache server-side, so `data` is present on first
+ * paint; the skeleton branch only covers the unseeded edge (e.g. cache reset).
+ */
+export function NavUser() {
   const { isMobile, setOpenMobile } = useSidebar();
-  const sections = useNavMenuItems(appRole);
+  const { data: profile } = useProfile();
+  // "standard" only feeds menu-item URL resolution during the unseeded frame,
+  // which the guard below never renders.
+  const sections = useNavMenuItems(profile?.appRole ?? "standard");
+
+  if (!profile) {
+    return (
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton size="lg" disabled aria-hidden="true">
+            <Skeleton className="size-8 rounded-full" />
+            <div className="grid flex-1 gap-1">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-3 w-32" />
+            </div>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    );
+  }
+
+  const user = profileToNavUserBase(profile);
 
   return (
     <SidebarMenu>

@@ -11,14 +11,17 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 
-const { mockVerifyOtp, mockLogError } = vi.hoisted(() => ({
+const { mockVerifyOtp, mockGetClaims, mockRpc, mockLogError } = vi.hoisted(() => ({
   mockVerifyOtp: vi.fn(),
+  mockGetClaims: vi.fn(),
+  mockRpc: vi.fn(),
   mockLogError: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
-    auth: { verifyOtp: mockVerifyOtp },
+    auth: { verifyOtp: mockVerifyOtp, getClaims: mockGetClaims },
+    rpc: mockRpc,
   }),
 }));
 
@@ -53,6 +56,9 @@ describe("GET /confirm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     makeRedirectThrow();
+    // Default: standard-role claim so resolveDestination (ADR-0129) returns the
+    // default route with no DB round-trip. Recovery is exempt from role routing.
+    mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "standard" } } });
   });
 
   describe("successful OTP verification", () => {
@@ -74,6 +80,32 @@ describe("GET /confirm", () => {
       expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
     });
 
+    it("routes an admin claim to the admin dashboard for a non-recovery OTP (ADR-0129)", async () => {
+      mockVerifyOtp.mockResolvedValue({ error: null });
+      mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
+
+      try {
+        await GET(makeRequest({ token_hash: "abc123hash", type: "signup" }));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockRedirect).toHaveBeenCalledWith("/admin/dashboard");
+    });
+
+    it("does not role-route a recovery OTP even for an admin claim", async () => {
+      mockVerifyOtp.mockResolvedValue({ error: null });
+      mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
+
+      try {
+        await GET(makeRequest({ token_hash: "abc123hash", type: "recovery" }));
+      } catch {
+        // NEXT_REDIRECT
+      }
+
+      expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
+    });
+
     it("redirects to /update-password when next param is absent and type is recovery", async () => {
       mockVerifyOtp.mockResolvedValue({ error: null });
 
@@ -83,7 +115,7 @@ describe("GET /confirm", () => {
         // NEXT_REDIRECT
       }
 
-      expect(mockRedirect).toHaveBeenCalledWith("/update-password");
+      expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
     });
 
     it("falls back to /update-password when next is an external URL and type is recovery", async () => {
@@ -102,14 +134,14 @@ describe("GET /confirm", () => {
       }
 
       // Open-redirect blocked; falls back to defaultNext for recovery = /update-password
-      expect(mockRedirect).toHaveBeenCalledWith("/update-password");
+      expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
     });
 
     it("handles all valid OTP types without error", async () => {
       // recovery → /update-password; all others → DEFAULT_AUTHENTICATED_ROUTE (/portal/dashboard)
       const cases: [string, string][] = [
         ["signup", "/portal/dashboard"],
-        ["recovery", "/update-password"],
+        ["recovery", "/update-password?recovery=1"],
         ["invite", "/portal/dashboard"],
         ["magiclink", "/portal/dashboard"],
         ["email_change", "/portal/dashboard"],

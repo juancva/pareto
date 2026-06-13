@@ -11,7 +11,7 @@
  *   3. `agent-browser` CLI on PATH (v0.22+, snapshot+refs model)
  *
  * Run:
- *   E2E=1 pnpm --filter @pareto/web test:e2e
+ *   E2E=1 pnpm --filter @repo/web test:e2e
  *
  * Default `pnpm test` / `pnpm test:critical` / `pnpm test:pr` MUST skip this
  * file (gate via `describe.skipIf` at module load).

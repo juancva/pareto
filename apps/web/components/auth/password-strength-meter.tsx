@@ -1,5 +1,5 @@
-import { PASSWORD_RULES } from "@pareto/validators";
-import { cn } from "@pareto/utils";
+import { PASSWORD_RULES } from "@repo/validators";
+import { cn } from "@repo/utils";
 
 export function PasswordStrengthMeter({
   password,

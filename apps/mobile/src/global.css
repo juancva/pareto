@@ -13,7 +13,7 @@
  * All values are OKLCH strings matching packages/config/tailwind/tokens.ts
  * (SSoT). Update tokens.ts first; then regenerate these blocks to match.
  *
- * Standard: agent-os/standards/frontend/design-tokens-sync.md
+ * Standard: .claude/skills/project-standards/reference/frontend-ui.md
  */
 @layer base {
   :root {

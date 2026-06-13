@@ -20,8 +20,10 @@ Dominio: configuracion de plataforma y gestion de usuarios, NO un dominio de neg
 | **System Log** | Log tecnico de errores/eventos de servidor (`system_logs` tabla). Solo escribe via `log_event()` RPC. | - |
 | **App Settings** | Configuracion global de la plataforma (`app_settings` tabla). Solo Admin puede escribir. | docs/context/data-dictionary/core-tables/app-settings.md |
 | **Legal Page** | Pagina de contenido legal (TOS, Privacy) gestionada por Admin (`legal_pages` tabla). | - |
-| **Notification** | Mensaje en-app para un Profile especifico (`notifications` tabla). | - |
 | **User Consent** | Registro de aceptacion de terminos legales por un User (`user_consents` tabla). | - |
+| **Re-login candidate** | Auth route que vuelve a pedir credenciales (`/login`, `/sign-up`...). Prohibida como return-url: produciria un redirect loop. Opuesto: **Terminal auth route** (`/error`, `/sign-up-success`...), pagina final inofensiva, segura como return-url. Clasificacion en `apps/web/lib/auth/routes.ts`. | - |
+| **Alertable error** | Error de servidor que ademas de escribirse en System Log debe pagear observability (PostHog) para ser alertable por un humano (ej. fallo de GDPR consent). Se declara con `logError(..., { alert: true })`; nunca con doble llamada manual logError+reportError. | - |
+| **Email dispatch core** | Unica puerta de salida de email de la plataforma (Deno, `supabase/functions/_shared/`). Aplica la politica uniforme: idempotencia respaldada en `email_logs`, gate por clase de email (security = always_send), registro en `email_logs` SIEMPRE (auth incluido). Toda puerta nueva de envio es un adapter de este core; nunca un sender paralelo. | - |
 
 _Avoid_: "member" para referirse a Profile en general (usar "Profile" o "User"); "member" es
 un Org Role especifico. "client" o "customer" son terminos de negocio, no de esta plantilla.
@@ -40,23 +42,19 @@ un Org Role especifico. "client" o "customer" son terminos de negocio, no de est
 ## Architecture vocabulary
 
 Vocabulario obligatorio cuando se discute arquitectura (nunca substituir por
-"component", "service", "API", "boundary"; estos estan sobrecargados). Detalle
-en `agent-os/standards/global/architecture-vocabulary.md`.
+"component", "service", "API", "boundary"; estos estan sobrecargados). Definiciones
+completas (Module, Interface, Implementation, Depth, Seam, Adapter, Leverage, Locality)
+en la skill `standards` (`architecture-fundamentals`). Este archivo mantiene solo los
+terminos con exemplar project-specific.
 
-| Termino | Que es |
+| Termino | Que es (project exemplar) |
 |---------|--------|
-| **Module** | Unidad con interface + implementation. Scale-agnostic (function, package, vertical slice). |
-| **Interface** | Todo lo que un caller debe saber: type signature, invariants, ordering, error modes, perf. |
-| **Implementation** | Codigo interno del module; el caller no deberia necesitar leerlo. |
-| **Depth** | Leverage de la interface. Deep = mucha behavior detras de una interface chica. |
-| **Seam** | Lugar donde se puede alterar el behavior sin editar el codigo in-place. |
-| **Adapter** | Cosa concreta que satisface una interface en un seam (rol, no sustancia). |
-| **Leverage** | Lo que los callers ganan con la depth (mas capability por unidad de interface). |
-| **Locality** | Lo que los maintainers ganan con la depth (cambios concentrados, no esparcidos). |
+| **Live Query** | Mecanismo A de realtime en el RSC boundary (default universal): el client component lee el hook canonico de la entidad; el RSC siembra el cache (queryOptions factory + HydrationBoundary). Data mutable NUNCA viaja como prop RSC estatica a un client component. Exemplar: NavUser. |
+| **Live Refresh** | Mecanismo B de realtime (solo superficies RSC-pure/anon): `RealtimeRefreshListener` escucha un broadcast y dispara `router.refresh()` debounced; la action mutadora usa `updateTag`. Nunca ambos mecanismos en la misma UI. Exemplar: legal pages. Mecanismo: skill `project-standards` (`supabase-rpc-rls`, realtime + RSC boundary). |
 
 _Avoid_: "component" (overloaded con UI component y DDD); "service" (microservice? DI service?
 Supabase service-role?); "API" (REST? RPC? library API?); "boundary" (overloaded con DDD bounded
-context). Usar siempre los terminos de la tabla.
+context). Usar siempre los terminos de la tabla / la skill.
 
 ## Flagged ambiguities
 

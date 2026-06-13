@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Github } from "lucide-react";
-import { cn } from "@pareto/utils";
-import { createClient } from "@pareto/db";
+import { cn } from "@repo/utils";
+import { createClient } from "@repo/db";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";

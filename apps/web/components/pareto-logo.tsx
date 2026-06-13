@@ -1,4 +1,4 @@
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 export function ParetoLogo({ className }: { className?: string }) {
   return (

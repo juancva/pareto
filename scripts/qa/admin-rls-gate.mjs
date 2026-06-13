@@ -26,7 +26,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const FLOW = 'admin-rls-gate';
 const MEMBER_EMAIL = 'member@test.com';
-const PASSWORD = 'Password123!';
+const PASSWORD = 'Ab12345678.';
 const BASE_URL = 'http://localhost:3000';
 const RUN_DIR = resolve(`docs/qa/2026-05-09-overnight-autonomous-qa/runs/${FLOW}-iter1`);
 

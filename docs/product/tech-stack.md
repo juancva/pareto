@@ -8,7 +8,7 @@ TECH: [domain]
 
 # Tech Stack
 
-> **Ubicación canónica:** `docs/product/tech-stack.md` — también accesible como `agent-os/product/tech-stack.md` (symlink usado por `/shape-spec` y `/plan-product`).
+> **Ubicación canónica:** `docs/product/tech-stack.md` — también accesible como `docs/product/tech-stack.md` (symlink usado por `/shape-spec` y `/plan-product`).
 
 Technologies used (or planned) in the Pareto boilerplate. Organized by category with integration phase.
 

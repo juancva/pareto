@@ -5,8 +5,9 @@ import { useTheme } from "next-themes";
 import { LaptopIcon, MoonIcon, SunIcon } from "lucide-react";
 // S5-SF01: use wrapper with dedup guards.
 import { toast } from "@/components/ui/sonner";
-import { useUpdateProfile } from "@pareto/hooks";
-import { isThemePreference } from "@pareto/types/auth";
+import { useUpdateProfile } from "@repo/hooks";
+import { isThemePreference } from "@repo/types/auth";
+import { ThemeOptionsSkeleton } from "@/components/account/account-page-skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -57,11 +58,7 @@ export function AppearanceSettings() {
       </CardHeader>
       <CardContent>
         {!mounted ? (
-          <div className="grid max-w-md grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="border-muted bg-muted/50 h-[104px] animate-pulse rounded-md border-2" />
-            <div className="border-muted bg-muted/50 h-[104px] animate-pulse rounded-md border-2" />
-            <div className="border-muted bg-muted/50 h-[104px] animate-pulse rounded-md border-2" />
-          </div>
+          <ThemeOptionsSkeleton />
         ) : (
           <RadioGroup
             value={theme}

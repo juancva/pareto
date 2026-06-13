@@ -5,9 +5,9 @@
  * Each server action becomes a thin definition that returns withAction(...).
  *
  * Standards:
- *  - agent-os/standards/global/server-actions-security.md
- *  - agent-os/standards/global/error-taxonomy.md
- *  - agent-os/standards/global/error-sanitization.md
+ *  - .claude/skills/project-standards/reference/backend-layers.md
+ *  - .claude/skills/project-standards/reference/observability-logging.md
+ *  - .claude/skills/project-standards/reference/observability-logging.md
  *
  * Errors are mapped:
  *  - Postgres 42501 (insufficient_privilege) -> forbidden

@@ -4,7 +4,9 @@
  *
  * useAdminUsers: calls get_admin_users RPC with filter params, maps snake_case to camelCase.
  * useUpdateUserRole: calls update_user_app_role RPC and fires logAdminAction with before/after data.
- * useDeactivateUser / useReactivateUser: call respective RPCs and fire logAdminAction.
+ * useDeactivateUser / useReactivateUser: call respective RPCs; the RPC writes the
+ * audit row in its own transaction (migration 20260611130000), so the hook must
+ * NOT fire logAdminAction (that would double-write the audit trail).
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -30,7 +32,7 @@ const { mockRpc, mockLogAdminAction, mockToAppError, mockReportError, mockChanne
 );
 
 // auth mock needed for use-realtime-admin-users.ts (onAuthStateChange TOKEN_REFRESHED guard)
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
     channel: mockChannel,
@@ -41,7 +43,7 @@ vi.mock("@pareto/db", () => ({
   })),
 }));
 
-vi.mock("@pareto/db/errors", () => ({
+vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
 }));
 
@@ -59,7 +61,7 @@ import {
   useDeactivateUser,
   useReactivateUser,
 } from "@/lib/hooks/use-admin-users";
-import { adminUsersKeys } from "@pareto/hooks";
+import { adminUsersKeys } from "@repo/hooks";
 
 function makeWrapper() {
   const queryClient = new QueryClient({
@@ -271,9 +273,7 @@ describe("useDeactivateUser", () => {
     expect(mockRpc).toHaveBeenCalledWith("deactivate_user", { p_user_id: "user-444" });
   });
 
-  it("fires logAdminAction on success", async () => {
-    // RPC returns idempotent envelope (status: 'ok' | 'no_change') since
-    // 20260510222619. Audit fires only when status === 'ok'.
+  it("does NOT fire logAdminAction (audit row is written by the RPC)", async () => {
     mockRpc.mockResolvedValue({
       data: { status: "ok", user_id: "user-444" },
       error: null,
@@ -284,9 +284,7 @@ describe("useDeactivateUser", () => {
     result.current.mutate("user-444");
 
     await waitFor(() => result.current.isSuccess);
-    expect(mockLogAdminAction).toHaveBeenCalledWith(
-      expect.objectContaining({ entityId: "user-444" }),
-    );
+    expect(mockLogAdminAction).not.toHaveBeenCalled();
   });
 
   it("throws toAppError when RPC returns an error", async () => {
@@ -318,7 +316,7 @@ describe("useReactivateUser", () => {
     expect(mockRpc).toHaveBeenCalledWith("reactivate_user", { p_user_id: "user-666" });
   });
 
-  it("fires logAdminAction on success", async () => {
+  it("does NOT fire logAdminAction (audit row is written by the RPC)", async () => {
     mockRpc.mockResolvedValue({
       data: { status: "ok", user_id: "user-666" },
       error: null,
@@ -329,9 +327,7 @@ describe("useReactivateUser", () => {
     result.current.mutate("user-666");
 
     await waitFor(() => result.current.isSuccess);
-    expect(mockLogAdminAction).toHaveBeenCalledWith(
-      expect.objectContaining({ entityId: "user-666" }),
-    );
+    expect(mockLogAdminAction).not.toHaveBeenCalled();
   });
 
   it("throws toAppError when RPC returns an error", async () => {

@@ -28,7 +28,7 @@ import { DataTablePagination } from "@/components/data-table/data-table-paginati
 import { FIXED_ADMIN_TABLE_PAGE_SIZE } from "@/components/data-table/table-pagination-shared";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 /** Tailwind responsive hide class for table header/cells (mobile width relief). */
 function columnMetaResponsiveHideClass(meta: unknown): string | undefined {
@@ -235,7 +235,7 @@ export function DataTable<TData, TValue>({
         </TableBody>
       </TableWithOverflowHint>
 
-      {/* For cursor-based pagination, see agent-os/standards/database/cursor-pagination.md */}
+      {/* For cursor-based pagination, see .claude/skills/project-standards/reference/database.md */}
       <DataTablePagination
         table={table}
         pageCount={pageCount}

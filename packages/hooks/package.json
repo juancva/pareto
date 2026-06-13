@@ -1,5 +1,5 @@
 {
-  "name": "@pareto/hooks",
+  "name": "@repo/hooks",
   "version": "0.0.0",
   "private": true,
   "exports": {
@@ -20,14 +20,13 @@
     "@types/react": "^19",
     "@vitejs/plugin-react": "^4.0.0",
     "happy-dom": "^20.8.9",
-    "react-dom": "19.2.0",
-    "rollup": "^4.0.0",
+    "react-dom": "19.2.7",
     "vitest": "^4.1.0"
   },
   "dependencies": {
-    "@pareto/db": "workspace:*",
-    "@pareto/types": "workspace:*",
-    "@pareto/utils": "workspace:*",
+    "@repo/db": "workspace:*",
+    "@repo/types": "workspace:*",
+    "@repo/utils": "workspace:*",
     "@tanstack/react-query": "^5.100.9"
   }
 }

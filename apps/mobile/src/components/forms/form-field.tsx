@@ -17,7 +17,7 @@ import React from "react";
 import { View } from "react-native";
 
 import { Text } from "@/components/ui/text";
-import { cn } from "@pareto/utils";
+import { cn } from "@repo/utils";
 
 type FormFieldProps = {
   label: string;

@@ -1,3 +1,10 @@
+---
+description: "Sanitize PII/secrets before logError/logAudit/logIntegration/logAnalytics calls. PII in logs is a silent compliance risk not visible until audit."
+paths: ["apps/web/**/*.ts", "apps/web/**/*.tsx", "apps/mobile/**/*.ts", "apps/mobile/**/*.tsx", "packages/**/*.ts"]
+standards:
+  - global/logging-parameter-sanitizer
+---
+
 # Log Sanitization
 
 When writing code that calls `logError`, `logAudit`, `logIntegration`, or `logAnalytics` with arguments that may contain user-supplied input, apply field-level sanitization before logging. PII and secrets in logs are a silent security incident: they are not visible until a log audit and cannot be deleted from most log sinks.
@@ -54,16 +61,7 @@ Use sanitize() from @/lib/logging/sanitizer or manually redact before logging.
 
 ## Reference implementation
 
-Brian Casel's `build-new` uses Rails `filter_parameters`:
-
-```ruby
-Rails.application.config.filter_parameters += [
-  :passw, :email, :secret, :token, :_key,
-  :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc
-]
-```
-
-Pareto equivalent: `apps/web/lib/logging/sanitizer.ts` (to be created per standard `agent-os/standards/global/logging-parameter-sanitizer.md`).
+Pareto equivalent: `apps/web/lib/logging/sanitizer.ts`. Full HOW: the `project-standards` skill (`observability-logging`).
 
 ## Skip when
 
@@ -73,10 +71,10 @@ Pareto equivalent: `apps/web/lib/logging/sanitizer.ts` (to be created per standa
 
 ## SSoT standard
 
-`agent-os/standards/global/logging-parameter-sanitizer.md`
+The `project-standards` skill (`observability-logging`).
 
 ## Cross-refs
 
-- Logging enforcement rule: `~/.claude/rules/logging-enforcement.md`
+- Logging enforcement rule: `.claude/rules/logging-enforcement.md`
 - Logging strategy: `lib/logging/` (always-on baseline)
 - Memory: capture via `/capture-knowledge` if a session-specific strategy is needed

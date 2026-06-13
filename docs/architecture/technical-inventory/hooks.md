@@ -12,7 +12,7 @@ STATUS: active
 
 # React Hooks Inventory
 
-All hooks are client-only (`"use client"`). Each creates a fresh `createClient()` inside `queryFn`/`mutationFn` — never stored in module scope (Fluid compute requirement). Error handling goes through `toAppError()` (`@pareto/db/errors`), which maps PostgREST codes to user-friendly messages and reports raw errors via `reportError()`.
+All hooks are client-only (`"use client"`). Each creates a fresh `createClient()` inside `queryFn`/`mutationFn` — never stored in module scope (Fluid compute requirement). Error handling goes through `toAppError()` (`@repo/db/errors`), which maps PostgREST codes to user-friendly messages and reports raw errors via `reportError()`.
 
 `QueryProvider` sets default `gcTime: CACHE_TIERS.GC` (10 min) so inactive queries stay in memory for navigations. ReactQueryDevtools loaded lazily via `next/dynamic` (`ssr: false`) to keep the dev bundle lean.
 
@@ -41,19 +41,15 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 
 ## Hooks — Universal (`packages/hooks/src/`)
 
-These hooks are platform-agnostic and exported from `@pareto/hooks`. Safe to use in both `apps/web` and `apps/mobile`.
+These hooks are platform-agnostic and exported from `@repo/hooks`. Safe to use in both `apps/web` and `apps/mobile`.
 
 ### P0 — Shipped
 
 | Hook                                 | Type     | Calls                                    | Description                                                                                                                                                                                                                                                                                                  | File                                     |
 | ------------------------------------ | -------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `useProfile()`                       | query    | `get_my_profile`                         | Fetches current user profile + org name + org role; explicit `staleTime: CACHE_TIERS.STABLE`; runtime shape guard (`isProfileRaw`) reports unexpected shapes via `reportError()` + throws `FALLBACK_MESSAGE`; transforms snake_case RPC response to camelCase `Profile` type (adds `organizationName` field); mapper composes `avatarUrl` as a permanent public URL via `getPublicStorageUrl` (`@pareto/db/storage`) — no signed URL, no async round-trip. ADR-0087. | `packages/hooks/src/use-profile.ts`               |
+| `useProfile(options?)`               | query    | `get_my_profile`                         | Fetches current user profile + org name + org role; explicit `staleTime: CACHE_TIERS.STABLE`; optional `pollIntervalMs` adds a focused-tab refetch interval + `refetchOnWindowFocus: "always"` (fallback for missed realtime broadcasts; used by `DeactivationGuard`); runtime shape guard (`isProfileRaw`) reports unexpected shapes via `reportError()` + throws `FALLBACK_MESSAGE`; transforms snake_case RPC response to camelCase `Profile` type (adds `organizationName` field); mapper composes `avatarUrl` as a permanent public URL via `getPublicStorageUrl` (`@repo/db/storage`) — no signed URL, no async round-trip. ADR-0087. | `packages/hooks/src/use-profile.ts`               |
 | `useUpdateProfile()`                 | mutation | `update_my_profile`                      | Updates `firstName`, `lastName`, `avatarUrl`, `timezone`; pass `null` to clear a field (maps to `p_clear_*` RPC params); invalidates profile cache on success                                                                                                                                                | `packages/hooks/src/use-profile.ts`               |
 | `useUpdateOrganizationName()`        | mutation | `update_my_organization_name`            | Sets organization name and locks auto-naming permanently (`is_name_custom = true`); invalidates profile cache on success; reports errors via `reportError()`                                                                                                                                                 | `packages/hooks/src/use-profile.ts`               |
-| `useNotifications(page?, pageSize?)` | query    | `get_my_notifications`                   | Fetches paginated notifications for the current user; `CACHE_TIERS.FRESH` stale time; parses JSON envelope (`data` to `notifications`, `total` to `totalCount`, `total_pages` to `totalPages`)                                                                                                               | `packages/hooks/src/use-notifications.ts`         |
-| `useUnreadCount()`                   | query    | `get_unread_notification_count`          | Fetches count of unread notifications; `CACHE_TIERS.REALTIME` stale time; `placeholderData: (prev) => prev` prevents badge flicker between fetches; self-mounts `useRealtimeNotifications()` so the badge updates even when `useNotifications` is not mounted                                               | `packages/hooks/src/use-notifications.ts`         |
-| `useMarkRead()`                      | mutation | `mark_notification_read`                 | Marks a single notification as read; invalidates notifications and unread-count caches on success                                                                                                                                                                                                            | `packages/hooks/src/use-notifications.ts`         |
-| `useMarkAllRead()`                   | mutation | `mark_all_notifications_read`            | Marks all unread notifications as read; invalidates notifications and unread-count caches on success                                                                                                                                                                                                         | `packages/hooks/src/use-notifications.ts`         |
 | `useRealtimeProfile()`               | realtime | Supabase Realtime broadcast              | Subscribes to user-scoped `user:{userId}:profile` broadcast channel; resolves userId via `getClaims()`; invalidates `profileKeys.mine()` cache on `profile_updated` event; cancelled guard for async cleanup                                                                                                | `packages/hooks/src/use-realtime-profile.ts` |
 | `useRealtimeAppSettings()`           | realtime | Supabase Realtime broadcast              | Subscribes to `app-settings-updates` broadcast channel and invalidates `useAppSettings` / `usePublicAppSettings` cache on `settings_changed` event; returns void                                                                                                                                             | `packages/hooks/src/use-realtime-app-settings.ts` |
 | `useRealtimeLegalPages()`            | realtime | Supabase Realtime broadcast              | Subscribes to `legal-pages-updates` broadcast channel; invalidates `legalKeys.all` cache on `legal_page_changed` event; returns void                                                                                                                                                                        | `packages/hooks/src/use-realtime-legal-pages.ts` |
@@ -79,7 +75,6 @@ These hooks are platform-agnostic and exported from `@pareto/hooks`. Safe to use
 | `adminKeys`      | `packages/hooks/src/query-keys/admin.ts`          | `['admin-users']`, `['admin-audit-logs']` |
 | `appSettingsKeys`| `packages/hooks/src/query-keys/app-settings.ts`   | `['app-settings']`, `['public-app-settings']` |
 | `legalKeys`      | `packages/hooks/src/query-keys/legal.ts`          | `['legal-pages']`, `['legal-page', slug]` |
-| `notificationKeys`| `packages/hooks/src/query-keys/notifications.ts` | `['notifications']`, `['unread-count']`   |
 | `profileKeys`    | `packages/hooks/src/query-keys/profile.ts`        | `['profile', 'mine']`                     |
 
 ### Query Options Factories (Universal)
@@ -92,7 +87,6 @@ Canonical pattern (ADR-0113, standard `global/data-fetching-strategy`): each ent
 | `profileQueryOptions(client)` | `packages/hooks/src/queries/profile.ts` |
 | `appSettingsQueryOptions(client)` | `packages/hooks/src/queries/app-settings.ts` |
 | `notificationFlagsQueryOptions(client)` | `packages/hooks/src/queries/notification-flags.ts` |
-| `notificationsQueryOptions(client, params?)` | `packages/hooks/src/queries/notifications.ts` |
 | `adminUsersQueryOptions(client, params?)` | `packages/hooks/src/queries/admin-users.ts` |
 | `adminAuditLogsQueryOptions(client, params?)` | `packages/hooks/src/queries/admin-audit-logs.ts` |
 
@@ -118,7 +112,7 @@ Canonical pattern (ADR-0113, standard `global/data-fetching-strategy`): each ent
 > by `scripts/verify-post-squash-hardening.sql`. Topics: `admin-users-updates`,
 > `admin-audit-logs-updates`, `legal-pages-updates` (admin only), `app-settings-updates` (ALL
 > authenticated, drives branding), `user:{uid}:profile` (owner only). See ADR-0096 +
-> `agent-os/standards/supabase/realtime-broadcast-hardening.md`.
+> `.claude/skills/project-standards/reference/supabase-rpc-rls.md`.
 
 | Hook                                            | Type     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                      | File                                             |
 | ----------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -139,7 +133,7 @@ Canonical pattern (ADR-0113, standard `global/data-fetching-strategy`): each ent
 
 ## Hooks — Web-only (`apps/web/lib/hooks/`)
 
-These hooks depend on Next.js APIs, the web observability layer, or browser-only behavior. They are NOT exported from `@pareto/hooks` and must not be used in `apps/mobile`.
+These hooks depend on Next.js APIs, the web observability layer, or browser-only behavior. They are NOT exported from `@repo/hooks` and must not be used in `apps/mobile`.
 
 ### Data Hooks (Web-only)
 
@@ -165,14 +159,6 @@ These hooks depend on Next.js APIs, the web observability layer, or browser-only
 | `useLazyRef(fn)`                      | utility | Lazy-initializes a ref by calling `fn()` only on the first render. Avoids expensive initialization on every render while keeping the result in a ref.                                                                                                                                                                                                           | `apps/web/lib/hooks/use-lazy-ref.ts`   |
 | `useFileUpload()`                     | utility | Manages file upload state (progress, error, cancel). Uploads to Supabase Storage via `createClient()`. Returns `upload`, `progress`, `error`, and `abort` helpers.                                                                                                                                                                                              | `apps/web/lib/hooks/use-file-upload.ts`|
 
-## Mobile Hooks (Expo — `apps/mobile/src/`)
-
-These are React Native hooks used only in the mobile app. They are NOT in `packages/hooks` because they depend on Expo native modules.
-
-| Hook | Type | Calls / Module | Description | File |
-| ---- | ---- | -------------- | ----------- | ---- |
-| `usePushRegistration()` | side-effect | `register_push_token` RPC + `expo-notifications` | Requests push permission on mount and on `AppState` resume (24h throttle). Fetches `ExpoPushToken`, calls `register_push_token` RPC. Errors via `reportError`. Returns void. Dev Client mandatory (APNs/FCM requires native modules). | `apps/mobile/src/lib/notifications/register.ts` |
-
 ## Mobile Form Primitives (`apps/mobile/src/components/forms/`)
 
 Margin-free form UI primitives for React Native. Parent composes via `flex flex-col gap-*` (standard: `frontend/component-patterns`).
@@ -185,5 +171,5 @@ Margin-free form UI primitives for React Native. Parent composes via `flex flex-
 
 ## Related Standards
 
-- See `agent-os/standards/react-query/query-key-factory.md`
-- See `agent-os/standards/react-query/staletime-tiers.md`
+- See `.claude/skills/project-standards/reference/data-fetching.md`
+- See `.claude/skills/project-standards/reference/data-fetching.md`

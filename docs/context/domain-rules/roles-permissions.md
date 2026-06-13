@@ -72,6 +72,6 @@ A boolean is correct only for a dimension genuinely independent of the role enum
 
 ## Related Standards
 
-- See `agent-os/standards/supabase/rls-pragmatic.md`
+- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
 - See `docs/database/supabase-foundation.md` for full RLS policy details
 - See `docs/decisions/0118-single-org-default-multi-org-opt-in.md` for the membership-model decision and the multi-org fork-time opt-in

@@ -2,18 +2,18 @@
 TITLE: Resend Bootstrap (fork-ready transactional email)
 AI_CONTEXT: Spec for `/resend-bootstrap` skill + Edge Function `send-email` + welcome email pipeline. Input for `/shape-spec`.
 DEPENDENCIES:
-  - agent-os/standards/integrations/transactional-email.md
-  - agent-os/standards/supabase/auth-hooks.md
-  - agent-os/standards/supabase/webhook-handling.md
-  - agent-os/standards/supabase/serverless-webhook-reliability.md
-  - agent-os/standards/supabase/edge-function-design.md
-  - agent-os/standards/supabase/edge-function-organization.md
-  - agent-os/standards/supabase/auth-flow.md
-  - agent-os/standards/supabase/cors-shared-module.md
-  - agent-os/standards/frontend/transactional-email-templates.md
-  - agent-os/standards/global/env-management.md
-  - agent-os/standards/global/redirect-security.md
-  - agent-os/standards/global/error-sanitization.md
+  - .claude/skills/project-standards/reference/integrations.md
+  - .claude/skills/project-standards/reference/supabase-rpc-rls.md
+  - .claude/skills/project-standards/reference/backend-layers.md
+  - .claude/skills/project-standards/reference/backend-layers.md
+  - .claude/skills/project-standards/reference/backend-layers.md
+  - .claude/skills/project-standards/reference/backend-layers.md
+  - .claude/skills/project-standards/reference/supabase-rpc-rls.md
+  - .claude/skills/project-standards/reference/backend-layers.md
+  - .claude/skills/project-standards/reference/integrations.md
+  - .claude/skills/project-standards/reference/monorepo-conventions.md
+  - ~/.claude/skills/standards/reference/security-principles.md
+  - .claude/skills/project-standards/reference/observability-logging.md
   - ~/.claude/skills/resend/send-email/references/supabase-edge-functions.md (source-of-truth code reference)
 TECH: [supabase, resend, nextjs, deno, react-email]
 ---

@@ -24,4 +24,4 @@ Not implemented yet. Document here when search is built.
 
 ## Related Standards
 
-- See `agent-os/standards/database/search-progressive-upgrade.md`
+- See `.claude/skills/project-standards/reference/database.md`

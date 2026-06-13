@@ -9,13 +9,13 @@ paths:
 
 Trigger: writing or editing `.tsx`, `.jsx`, `.css`. Apply to NEW code in diff only; ignore untouched legacy. Surface as `[improvement: <severity>]` bundled at end of response. Non-blocking.
 
-Sub-agent dispatch (mandatory): when dispatching builder/ui-builder agents that create UI, include this in the prompt: "All colors must use semantic tokens from `app/globals.css`. If a needed color has no token, create the CSS variable in `globals.css` (`:root` + `.dark` + `@theme inline`) FIRST, then use it. Never hardcode palette colors like `bg-amber-500`."
+Sub-agent dispatch (mandatory): when dispatching builder/ui-builder agents that create UI, include this in the prompt: "All colors must use semantic tokens from `apps/web/app/globals.css`. If a needed color has no token, create the CSS variable in `globals.css` (`:root` + `.dark` + `@theme inline`) FIRST, then use it. Never hardcode palette colors like `bg-amber-500`."
 
 ## Checks
 
 ### 1. No hardcoded colors (critical)
 
-Flag hex (`#fff`), `rgb(`, `rgba(`, `hsl(`, or palette classes (`bg-blue-500`, `text-red-600`, `bg-amber-500`, etc.). Allowed: semantic tokens only (see `app/globals.css` `@theme inline` for the live list). Need a color with no token? Create the CSS variable first (both themes + `@theme inline`), then use it. No exceptions.
+Flag hex (`#fff`), `rgb(`, `rgba(`, `hsl(`, or palette classes (`bg-blue-500`, `text-red-600`, `bg-amber-500`, etc.). Allowed: semantic tokens only (see `apps/web/app/globals.css` `@theme inline` for the live list). Need a color with no token? Create the CSS variable first (both themes + `@theme inline`), then use it. No exceptions.
 Standard: `frontend/tailwind-design-tokens`.
 
 ### 2. No arbitrary Tailwind values (should-fix)
@@ -151,7 +151,7 @@ Standard: `frontend/marketing-layout-rhythm`.
 ### 30. Fieldset/legend inside flex/grid container (should-fix)
 
 `<fieldset className="flex|grid">` containing `<legend>` child. `<legend>` does NOT participate in flex/grid `gap` (HTML4 legacy), causing missing spacing. Replace with `<div>` + `<Label>` and add `role="group"` + `aria-labelledby` for a11y.
-Rule: `~/.claude/rules/fieldset-legend-flex-gap.md`.
+See Related rules below for the fix detail.
 
 ### 31. External clear/reset button on combobox or select (should-fix)
 
@@ -163,13 +163,17 @@ Standard: `frontend/inline-clear-pattern`.
 Form control whose Zod schema field is NOT `.optional()` (i.e. required) but the rendered input lacks `aria-required="true"` (or the HTML `required` attribute). The programmatic signal is MANDATORY on every required control, regardless of visual treatment, so screen readers announce "required" before submit (not only as a post-submit error). Separately, apply the visual MARK-THE-MINORITY rule: all-required/short forms (login, signup) get NO per-field asterisk; mixed forms mark the minority (asterisk the required ones via the `required` prop on `FormLabel`/`Label`, or label the optional ones "(optional)"). Derive required from the schema, never by hand. Skip: non-form inputs, search boxes, filters, read-only fields.
 Standard: `frontend/form-patterns` (Required field indicators).
 
+### 33. Suspense fallback shape mismatch (should-fix)
+
+A `*Skeleton` component used as the fallback of a boundary that covers multiple structurally different states (a `[[...tab]]`/`[[...step]]` route segment, tabs, wizard steps, view modes) WITHOUT receiving the prop that selects the state: every state flashes one shape (usually the first tab's) and mismatched content lands. Also flag: a skeleton hardcoding item counts (tab triggers, columns, rows) that the real UI derives from a constant or prop (`ACCOUNT_TABS`, `columnCount`); and inline `animate-pulse` divs where the `Skeleton` primitive + shared fragment should be reused. Fix: one skeleton component whose body switches on the same prop that drives the real UI (exemplar: `account-page-skeleton.tsx`, `activeTab`). Skip when the covered states genuinely share chrome (same Card/header/table shape: a parameterized generic is correct).
+Standard: `frontend/loading-skeleton-patterns`.
+
 ## Standards referenced
 
-All under `agent-os/standards/frontend/`: `tailwind-design-tokens`, `platform-first-ui`, `typography-spacing-system`, `spacing-scale`, `content-area-layout`, `modal-sheet-drawer-patterns`, `ai-design-system-gotchas`, `accessibility-baseline`, `async-ui-states`, `table-filter-patterns`, `modular-layout`, `toast-notification-system`, `inline-clear-pattern`, `marketing-layout-rhythm`, `data-table-interactivity`, `useEffect-discipline`, `component-patterns`, `form-patterns`.
+Full HOW: the `project-standards` skill (`frontend-ui`).
 
-Gateway (when to read vs edit-time): `.claude/rules/ui-ux-standards-gateway.md`.
+Routing + spacing decision tree (when to read vs edit-time): the `project-standards` skill (`frontend-ui`).
 
 ## Related rules
 
-- `~/.claude/rules/component-install-adaptation.md`: post-install checklist for shadcn/shadcnblocks blocks (vendor code deliberately skipped here).
-- `~/.claude/rules/fieldset-legend-flex-gap.md`: deeper fix detail for Check 30.
+- Check 30 fieldset/legend fix: replace `<fieldset className="flex|grid">` + `<legend>` with `<div>` + `<Label>` + `role="group"` + `aria-labelledby` (flex/grid gap does not apply to `<legend>` per HTML4 legacy).

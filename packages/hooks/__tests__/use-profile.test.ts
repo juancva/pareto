@@ -1,9 +1,9 @@
 /**
  * Unit tests for useProfile, useUpdateProfile, useUpdateOrganizationName
- * from @pareto/hooks.
+ * from @repo/hooks.
  * P1 — profile hooks are on the critical path for every authenticated page.
  *
- * @pareto/db and @pareto/db/errors are mocked; no real Supabase connection needed.
+ * @repo/db and @repo/db/errors are mocked; no real Supabase connection needed.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -18,13 +18,13 @@ const { mockRpc, mockToAppError } = vi.hoisted(() => ({
   mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
-vi.mock("@pareto/db", () => ({
+vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
   })),
 }));
 
-vi.mock("@pareto/db/errors", () => ({
+vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
   FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));
@@ -32,7 +32,7 @@ vi.mock("@pareto/db/errors", () => ({
 // getPublicStorageUrl needs a real supabase.storage namespace; the rpc-only
 // mock above does not provide one. Stub it to a deterministic URL so the
 // profile mapper can build the avatar URL without touching the SDK.
-vi.mock("@pareto/db/storage", () => ({
+vi.mock("@repo/db/storage", () => ({
   getPublicStorageUrl: vi.fn(
     (_client: unknown, _bucket: string, path: string) => `mock://avatars/${path}`,
   ),
@@ -181,6 +181,37 @@ describe("useProfile", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(queryClient.getQueryData(profileKeys.mine())).toBeDefined();
   });
+
+  it("re-fetches on the poll interval when pollIntervalMs is provided", async () => {
+    mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useProfile({ pollIntervalMs: 50 }), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const callsAfterFirstFetch = mockRpc.mock.calls.length;
+
+    // The interval (50ms) must trigger at least one more fetch. Real timers:
+    // fake timers fight React Query's internal scheduling in jsdom.
+    await waitFor(() => expect(mockRpc.mock.calls.length).toBeGreaterThan(callsAfterFirstFetch), {
+      timeout: 2000,
+    });
+  });
+
+  it("does not poll by default (no pollIntervalMs)", async () => {
+    mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const callsAfterFirstFetch = mockRpc.mock.calls.length;
+
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(mockRpc.mock.calls.length).toBe(callsAfterFirstFetch);
+  });
 });
 
 // ─── useUpdateProfile ────────────────────────────────────────────────────────
@@ -305,20 +336,12 @@ describe("useUpdateOrganizationName", () => {
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
-  it("calls console.error on mutation error", async () => {
-    mockRpc.mockResolvedValue({
-      data: null,
-      error: { code: "42501", message: "denied", details: "", hint: "" },
-    });
-    const { Wrapper } = makeWrapper();
-    mockConsoleError.mockClear();
-
-    const { result } = renderHook(() => useUpdateOrganizationName(), { wrapper: Wrapper });
-    result.current.mutate("Error Corp");
-
-    await waitFor(() => result.current.isError);
-    expect(mockConsoleError).toHaveBeenCalled();
-  });
+  // C3 (audit-cert): useUpdateOrganizationName no longer carries an onError
+  // console.error (aligned with useUpdateProfile — neither logs; the calling
+  // component surfaces the thrown error). The prior "calls console.error on
+  // mutation error" test was removed with the hook change. The RPC-error path
+  // is still covered by "maps RPC error via toAppError" above (toAppError call +
+  // isError state); only the now-absent logging assertion was dropped.
 
   it("invalidates profileKeys.mine() on successful mutation", async () => {
     mockRpc.mockResolvedValue({ data: null, error: null });

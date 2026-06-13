@@ -11,17 +11,32 @@
  *   3. `agent-browser` CLI on PATH (v0.22+)
  *
  * Run:
- *   E2E=1 pnpm --filter @pareto/web test:e2e
+ *   E2E=1 pnpm --filter @repo/web test:e2e
  *
  * What this covers (per ADR-0109, the email-link happy-path is the execution
  * layer's job, not TestSprite):
  *   - A logged-in user opens account security and requests an email change via
  *     the ChangeEmailDialog (re-auth with current password, then updateUser({email})).
- *   - GoTrue sends a REAL "Confirm your new email" message that Mailpit captures
- *     (this email IS sent by GoTrue over SMTP, so Mailpit is the right tool here,
- *     unlike the welcome email which uses lib/email's dev-fallback).
+ *   - GoTrue emits a "Confirm your new email" message that Mailpit captures.
+ *     NOTE (post ADR-0126): GoTrue no longer sends this over SMTP directly. The
+ *     send_email hook delegates to the send-email-hook Edge Function, which routes
+ *     to Mailpit only when LOCAL_EMAIL_CAPTURE=true (config read from
+ *     supabase/functions/.env at runtime, NOT the shell env).
  *   - Following the confirmation link applies the change. The user's email is now
  *     the new address (verified via admin lookup).
+ *
+ * CI STATUS (2026-06-02): this spec PASSES locally (Mac/Docker Desktop) but FAILS
+ * on the GitHub Actions ubuntu runner: the email never reaches Mailpit. It is gated
+ * non-blocking (continue-on-error) in .github/workflows/web-ci.yml. Investigated via
+ * /debug; three fixes landed and were necessary but not sufficient in CI:
+ *   1. SEND_EMAIL_HOOK_SECRET placeholder so `supabase start` boots (web-ci.yml env).
+ *   2. MAILPIT_PORT override + target the inbucket container by name (host.docker.internal
+ *      is Docker-Desktop-only; it does not resolve inside a container on Linux Engine).
+ *   3. Write supabase/functions/.env in CI so the EF reads its runtime config.
+ * Still timing out after all three. Remaining unknown needs the edge-runtime container
+ * logs ON the runner (not exposed in the job log) to confirm whether the EF is invoked,
+ * whether it reaches the inbucket container, or whether GoTrue dispatches the hook at all.
+ * Local coverage is intact; promote to blocking once the CI delivery path is closed.
  *
  * Config note (verified in supabase/config.toml): `double_confirm_changes = false`,
  * so ONLY the new address must confirm (a single link). If a fork enables
@@ -52,7 +67,7 @@ const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 const E2E_TEST_TIMEOUT_MS = 120_000;
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-const FIXTURE_PASSWORD = "EmailChange!2026";
+const FIXTURE_PASSWORD = "Ab12345678.";
 
 async function assertAppReachable(): Promise<void> {
   try {

@@ -6,7 +6,7 @@
  * - requireActiveUserAction: + DB profile + is_active check
  * - requireRoleAction / requireAdminAction: + app_role check
  *
- * Standard: agent-os/standards/global/pareto-testing.md (P0)
+ * Standard: .claude/skills/project-standards/reference/testing-tooling.md (P0)
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";

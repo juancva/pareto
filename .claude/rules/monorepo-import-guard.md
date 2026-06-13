@@ -37,7 +37,7 @@ Exception: `typeof window !== 'undefined'` guard is acceptable for SSR checks in
 
 1. If editing a shared file in `packages/` and you need a platform-specific import: split into `.web.ts` / `.native.ts` pair
 2. If the import is for types only: use `import type` (type-only imports are safe)
-3. Reference: `agent-os/standards/global/platform-package-rules.md`
+3. Reference: the `project-standards` skill (`monorepo-conventions`)
 
 ## Scope
 

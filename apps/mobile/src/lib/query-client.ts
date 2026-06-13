@@ -1,7 +1,7 @@
 /**
  * TanStack Query client for Pareto mobile.
  *
- * Uses CACHE_TIERS from @pareto/hooks for consistent cache behavior across platforms.
+ * Uses CACHE_TIERS from @repo/hooks for consistent cache behavior across platforms.
  *
  * Bridges (focusManager + onlineManager) are wired via `setupQueryClientBridges()`,
  * which MUST be called once from the root layout inside a `useEffect`. This avoids
@@ -29,7 +29,7 @@ import {
   persistQueryClient,
   type Persister,
 } from "@tanstack/react-query-persist-client";
-import { CACHE_TIERS } from "@pareto/hooks";
+import { CACHE_TIERS } from "@repo/hooks";
 import { AppState, type AppStateStatus } from "react-native";
 
 const CACHE_KEY = "pareto-query-cache";
@@ -103,7 +103,6 @@ export function clearPersistedCache(): void {
  * Excluded (contain PII or sensitive data):
  *   - auth: session tokens managed by expo-secure-store
  *   - profile: user email, name, avatar URL
- *   - notifications: user-scoped notification preferences and history
  *   - admin-users: full user list with emails (admin only)
  *   - admin-audit-logs: action audit trail with user identifiers
  *
