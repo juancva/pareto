@@ -186,6 +186,85 @@ Never duplicate mapping logic in the page.
 
 ---
 
+## Mutation input validation (Zod at the boundary)
+
+Validate mutation inputs with Zod at the system boundary (form submission, external webhook). Skip validation for internal, already-typed flows: re-validating typed data is noise, not safety.
+
+| Source | Validate? | Why |
+|--------|-----------|-----|
+| Form submission | Yes | User input is untrusted |
+| External webhook | Yes | External data is untrusted |
+| Internal hook-to-hook | No | Already typed by TypeScript |
+| Admin action with typed params | Light | `.parse()` the critical fields only |
+
+```ts
+// Schema at module scope (reusable, testable). Lives in src/lib/schemas/ or co-located with the hook.
+const createResourceSchema = z.object({
+  title: z.string().min(1).max(200),
+  price: z.number().min(0),
+  seller_id: z.string().uuid(),
+});
+
+mutationFn: async (input: unknown) => {           // `unknown` only when input is from a form/external
+  const validated = createResourceSchema.parse(input);
+  const { data, error } = await supabase.rpc("create_resource", validated);
+  if (error) throw toAppError(error);
+  return data;
+},
+```
+
+- Reuse base schemas with `.extend()` / `.pick()` / `.omit()`.
+- Validate what matters (IDs, amounts, required strings); let the DB enforce uniqueness/FKs. Zod handles shape, not business rules.
+- Pareto: validate the 20% of inputs that prevent 80% of data corruption.
+
+---
+
+## Optimistic updates (reversible, low-risk only)
+
+Use optimistic UI only for reversible operations. Never for creates, multi-step mutations, or financial operations.
+
+| Operation | Optimistic? | Why |
+|-----------|-------------|-----|
+| Remove from cart, toggle active, reorder list | Yes | Reversible, instant rollback |
+| Create resource | No | Multi-step, file uploads, no undo |
+| Process payment, update price | No | Financial/business-critical, irreversible |
+
+```ts
+onMutate: async (itemId) => {
+  await queryClient.cancelQueries({ queryKey: cartKeys.all(userId) }); // 1. cancel in-flight
+  const previous = queryClient.getQueryData(cartKeys.all(userId));     // 2. snapshot for rollback
+  queryClient.setQueryData(cartKeys.all(userId), (old) =>             // 3. optimistic update
+    old?.filter((i) => i.id !== itemId));
+  return { previous };
+},
+onError: (_e, _id, ctx) => ctx?.previous &&                            // 4. rollback + toast
+  queryClient.setQueryData(cartKeys.all(userId), ctx.previous),
+onSettled: () => queryClient.invalidateQueries({ queryKey: cartKeys.all(userId) }), // 5. re-sync
+```
+
+- Always: cancel in-flight first, snapshot before update, invalidate in `onSettled` (re-sync regardless of outcome).
+- For add operations use a temp id (`temp-` + index) and an `_optimistic` flag; replace with the server row in `onSuccess`.
+- Never leave the UI optimistic without a timeout: if `onSettled` does not fire within 10s, force invalidation. On rollback, toast "Action failed, reverted" with the reason.
+
+---
+
+## ReactQueryDevtools production gating
+
+Devtools add ~200KB to the production bundle if imported unconditionally. Gate by `NODE_ENV` so the import tree-shakes out of production builds.
+
+```tsx
+import dynamic from "next/dynamic";
+
+const ReactQueryDevtools =
+  process.env.NODE_ENV === "development"
+    ? dynamic(() => import("@tanstack/react-query-devtools").then((m) => m.ReactQueryDevtools))
+    : () => null;
+```
+
+The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` keeps the import client-side and dev-only. Without it, the devtools bundle ships to production users.
+
+---
+
 ## Adding a new entity (checklist)
 
 1. `packages/hooks/src/queries/{entity}.ts`, factory: raw+DTO types, `to{Entity}(raw, client)` mapper, `{entity}QueryOptions(client, params?)` with `queryOptions(...)`.

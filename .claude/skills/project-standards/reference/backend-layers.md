@@ -179,6 +179,34 @@ export async function updateAdminSetting(formData: FormData) {
 
 ---
 
+## Edge Function CORS (shared module, origin allowlist)
+
+One centralized CORS module imported by every Edge Function. Never wildcard `*`; allowlist origins only.
+
+```ts
+// supabase/functions/_shared/cors.ts
+const ALLOWED_ORIGINS = Deno.env.get("ALLOWED_ORIGINS")?.split(",") || [];
+if (!ALLOWED_ORIGINS.length && Deno.env.get("ENV") === "production") {
+  throw new Error("ALLOWED_ORIGINS must be set in production"); // fail at startup, not per-request
+}
+
+export function corsHeaders(origin: string | null): Record<string, string> {
+  const isAllowed = origin && ALLOWED_ORIGINS.some((a) => origin === a || origin.endsWith(`.${a}`));
+  return {
+    "Access-Control-Allow-Origin": isAllowed ? origin : "", // echo the requesting origin when allowed
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+  };
+}
+```
+
+- Single shared module from `supabase/functions/_shared/`; never re-declare headers per function.
+- Never `'*'` for `Access-Control-Allow-Origin`. Origin-echo pattern only.
+- Fail at startup if `ALLOWED_ORIGINS` missing in production. Localhost origins only in development.
+- Case-sensitive exact/suffix match, no regex wildcards.
+
+---
+
 ## Non-Supabase stacks
 
 Replace "Edge Function" with: **Cloudflare Worker (Hono)** (closest analog), **Railway / Fly.io** (long-running / heavy SDK), or **split Vercel deployment** (isolated webhook surface). The webhook isolation rule is unchanged: never in the same deploy as your frontend.
