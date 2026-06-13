@@ -2,9 +2,10 @@
  * Shared sensitive-key list and matcher for server log sanitization and
  * observability scrubbing.
  *
- * Non-server-only intentionally: consumed by both the server-only
- * lib/logging/sanitizer.ts (DB logs) and the isomorphic
- * lib/observability/scrub.ts (PostHog). Do NOT add `import "server-only"` here.
+ * Non-server-only intentionally: consumed by the unified scrub core
+ * (lib/sanitization/scrub.ts), which serves both the server-only DB applier
+ * (lib/logging/sanitizer.ts) and the isomorphic PostHog applier
+ * (lib/observability/scrub.ts). Do NOT add `import "server-only"` here.
  *
  * SSoT standard: .claude/skills/project-standards/reference/observability-logging.md
  */

@@ -78,6 +78,7 @@ Cross-platform upload module. Web + mobile import from `@repo/storage`. Server-s
 | ------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ADMIN_ROUTES`, `PORTAL_ROUTES`, `ACCOUNT_ROUTE`, `ACCOUNT_TABS`, `DEFAULT_ACCOUNT_TAB`, `ADMIN_BREADCRUMB_SEGMENTS`, `isUnderAdmin()`, `isUnderPortal()` | `lib/routes.ts` | Canonical path strings + navigation constants. `ACCOUNT_TABS = ["profile","security","appearance"]` and `DEFAULT_ACCOUNT_TAB = "profile"` are the SSoT for account tab routing (ADR-0117). `isUnderAdmin/isUnderPortal`: boolean helpers for area detection. ADR-0115. |
 | `buildCrumbs(pathname)` | `lib/navigation/breadcrumbs.ts` | Pure function: absolute pathname string → `Crumb[]` array (`{ label, href }`). Omits the leading portal/admin area-root segment; remaining segments link to their own path prefix. `SEGMENT_LABELS` covers dashboard, account, users, audit-logs, settings, profile, security, appearance (updated for account tab routes). `/admin/account/profile` → `[Account, Profile]`. ADR-0115, ADR-0116, ADR-0117. |
+| `RELOGIN_AUTH_ROUTES`, `TERMINAL_AUTH_ROUTES`, `PUBLIC_AUTH_ROUTES`, `PUBLIC_ROUTES`, `PUBLIC_FILES`, `isPublicRoute()`, `isApiRoute()` | `lib/auth/routes.ts` | Client-safe route allowlists (ADR-0106). Auth route taxonomy: `RELOGIN_AUTH_ROUTES` (re-prompt for credentials; rejected as `return-url` by `validateRedirectUrl`) vs `TERMINAL_AUTH_ROUTES` (terminal/error-state; safe as `return-url`); `PUBLIC_AUTH_ROUTES` is their union (exact-match, no public descendants). `proxy.ts` re-exports for the middleware path. |
 
 ## General Utilities
 
@@ -89,7 +90,7 @@ Cross-platform upload module. Web + mobile import from `@repo/storage`. Server-s
 | `canActivateCursorPageIndex(target, pageIndex, hasPrevious, hasNext, goToFirstEnabled)` | `lib/data-table/pagination-pages.ts` | Pure helper: which numbered rail indices are one-click reachable (current, ±1, optional page 0 when go-to-first wired). Used by **`CursorPagination`**.                                                                                                                                                                                         |
 | `PASSWORD_RULES`                                                                        | `lib/auth/validate-password.ts`      | Exported `const` array of 4 password rules (min 8 chars, uppercase, lowercase, digit) with `label` + `regex`. SSoT for both validation logic and the visual strength indicator in `PasswordForm`.                                                                                                                                               |
 | `validatePassword(password)`                                                            | `lib/auth/validate-password.ts`      | Returns a user-facing error string if the password fails policy (min 8 chars, uppercase, lowercase, digit), or `null` if valid. Used in sign-up and update-password forms.                                                                                                                                                                      |
-| `validateRedirectUrl(url)`                                                              | `lib/auth/redirect.ts`               | Validates a redirect URL against an allowlist using URL parser (not string match). Returns the URL if safe, or `DEFAULT_AUTHENTICATED_ROUTE` (`"/portal"`) as fallback. Prevents open redirect attacks. Used by proxy and auth forms for `return-url` param.                                                                                    |
+| `validateRedirectUrl(url)`                                                              | `lib/auth/redirect.ts`               | Validates a redirect URL against an allowlist using URL parser (not string match). Returns the URL if safe, or `DEFAULT_AUTHENTICATED_ROUTE` (`"/portal"`) as fallback. Prevents open redirects and rejects `RELOGIN_AUTH_ROUTES` (redirect-loop guard). Used by proxy and auth forms for `return-url` param.                                   |
 | `DEFAULT_AUTHENTICATED_ROUTE`                                                           | `lib/auth/redirect.ts`               | Exported constant (`"/portal"`). SSoT for the default post-login destination. Import from here — never hardcode `"/portal"` in auth flows.                                                                                                                                                                                                      |
 | `performLogout()`                                                                       | `lib/auth/logout.ts`                 | Signs out user via Supabase browser client. Used by `LogoutButton` and `/logout` page.                                                                                                                                                                                                                                                          |
 | `passwordSchema` / `signUpPasswordSchema` / `updatePasswordSchema`                      | `lib/auth/password-schemas.ts`       | Shared Zod v4 schemas for auth form password fields. `passwordSchema` = single field; `signUpPasswordSchema` and `updatePasswordSchema` = objects with `password` + `confirmPassword` + `.refine()` equality check. SSoT for password validation across all auth forms.                                                                         |
@@ -213,6 +214,7 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 
 | Function                      | File                 | Description                                                                                                                                                                                                                     |
 | ----------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `loadMyProfile(supabase)` | `lib/auth/load-my-profile.ts` | Client-safe core that owns the `get_my_profile` RPC call: single `UserProfile` cast, failure taxonomy `{ok: true, profile} \| {ok: false, reason: "rpc_failed" \| "no_profile", detail}`. Never throws, never logs. Adapters (guards, action-guards, redirect-by-role, auth-button) compose logging, redirects, timeouts, and `is_active` policy. ADR-0134. |
 | `requireAuth()`               | `lib/auth/guards.ts` | Verifies session via JWT claims (no DB call). Redirects to `/login` if no valid session. Returns `JwtClaims`. Use when only session presence is needed.                                                                         |
 | `requireActiveUser()`         | `lib/auth/guards.ts` | Verifies session AND active profile (DB round-trip via `get_my_profile`). Redirects to `/login?reason=deactivated` if `is_active === false`. Returns `{ profile: UserProfile }`. Use on pages that need deactivation awareness. |
 | `requireRole(role, options?)` | `lib/auth/guards.ts` | Calls `requireActiveUser()` first, then checks `profile.role`. Redirects to `options.redirectTo` (default: `/`) if role does not match. Returns `{ profile: UserProfile }`.                                                     |
@@ -272,7 +274,7 @@ Centralized logging API — all server code uses these functions to write to the
 
 | Function                                         | File                   | Description                                                                                                 |
 | ------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `logError(source, message, context?)`            | `lib/logging/index.ts` | Writes an `error`-level entry to `system_logs` via `log_event()` RPC.                                       |
+| `logError(source, message, context?, opts?)`     | `lib/logging/index.ts` | Writes an `error`-level entry to `system_logs` via `log_event()` RPC. `opts.alert: true` (Alertable error, ADR-0135) also pages PostHog via `reportError` with the SAME sanitized payload, single page guaranteed even if the logging RPC fails. |
 | `logWarn(source, message, context?)`             | `lib/logging/index.ts` | Writes a `warn`-level entry to `system_logs` via `log_event()` RPC.                                         |
 | `logInfo(source, message, context?)`             | `lib/logging/index.ts` | Writes an `info`-level entry to `system_logs` via `log_event()` RPC.                                        |
 | `logDebug(source, message, context?)`            | `lib/logging/index.ts` | Writes a `debug`-level entry to `system_logs` via `log_event()` RPC.                                        |
@@ -282,15 +284,30 @@ Centralized logging API — all server code uses these functions to write to the
 
 All functions swallow errors silently — logging must never crash app flow. In development (`NODE_ENV === "development"`), failures also emit `console.error` for visibility. Types defined in `lib/logging/types.ts`.
 
-## Log Sanitizer (`lib/logging/sanitizer.ts`)
+## Unified Scrub Core (`lib/sanitization/scrub.ts`) + Sink Appliers (ADR-0135)
 
-Applied automatically inside `lib/logging/index.ts` before every RPC call. Call sites do not need to sanitize manually; the wiring is at the library boundary. Canonical sensitive-key list and behavior: `.claude/skills/project-standards/reference/observability-logging.md`. Edit-time guard: `.claude/rules/log-sanitization.md`.
+ONE traversal (key-name redaction with SAFE_KEYS allowlist, value regex scrub, JSON-shaped-string recursion, cycle safety, depth ceiling 16) with sink policies as data. Keys/patterns SSoT: `lib/sanitization/keys.ts` / `lib/sanitization/regex.ts`. Universal module (no server-only imports). Parity acceptance test: `tests/unit/sanitization/scrub-parity.test.ts`.
 
 | Export | Description |
 | ------ | ----------- |
-| `sanitize(value)` | Recursively walks any JSON-compatible value. Redacts leaf values whose parent key matches the canonical sensitive-key list (case-insensitive substring). Keys matched: `passw`, `token`, `secret`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`, `authorization`, `bearer`, `cookie`, `credit_card`, `card_number`, `phone`, `address`, `dob`, `national_id`, `iban`, `passcode`, `mfa_code`. Email values are partially masked `jua***@example.com` by default; `LOG_STRICT_PII=true` forces full `[REDACTED]`. |
-| `scrubMessage(str)` | Regex-based scrubber for inline log message strings. Redacts JWT tokens (`eyJ…`), bearer tokens, and API keys with common vendor prefixes. Returns the cleaned string. |
+| `scrub(value, policy)` | Recursively redacts any JSON-compatible value under the given `ScrubPolicy`. |
+| `scrubText(text, policy)` | Applies the policy's value regexes to a freeform string. |
+| `DB_POLICY` | DB logging sink: `"[REDACTED]"` token, emails partial-masked, UUIDs PRESERVED (forensic audit correlation ids). |
+| `POSTHOG_POLICY` | PostHog sink: `"[redacted]"` token, email keys fully redacted, UUIDs REDACTED (anti resource-path reconstruction / enumeration). |
+
+### DB applier (`lib/logging/sanitizer.ts`, server-only)
+
+Applied automatically inside `lib/logging/index.ts` before every RPC call. Call sites do not need to sanitize manually; the wiring is at the library boundary. Resolves the DB policy variant: `LOG_STRICT_PII` env override and `exemptEmail` forensic option (ADR-0123). Canonical sensitive-key list and behavior: `.claude/skills/project-standards/reference/observability-logging.md`. Edit-time guard: `.claude/rules/log-sanitization.md`.
+
+| Export | Description |
+| ------ | ----------- |
+| `sanitize(value, opts?)` | `scrub(value, DB_POLICY)` with per-call options: `exemptEmail` (forensic audit paths preserve full emails), `strict` (force full email redaction; defaults from `LOG_STRICT_PII`). |
+| `scrubMessage(str)` | Regex-based scrubber for inline log message strings (emails + JWTs). Returns the cleaned string. |
 | `REDACTED` | Canonical replacement string (`"[REDACTED]"`). Import when a call site needs to supply the sentinel value explicitly. |
+
+### PostHog applier (`lib/observability/scrub.ts`, isomorphic)
+
+Runs inside `lib/observability/index.ts` on every context before it crosses the PostHog SDK boundary. Exports `scrubPII(value)` and `scrubContext(context)` = `scrub(..., POSTHOG_POLICY)`.
 
 ## Mobile Utilities (Expo — `apps/mobile/src/lib/`)
 

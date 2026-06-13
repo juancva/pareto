@@ -28,16 +28,17 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `security-definer-grants.test.ts` | SECURITY DEFINER smoke test — no public RPC callable by anon/authenticated outside the explicit allow-list; wired into `pnpm test:critical`; prevents post-squash regression | P0 | pass | `tests/unit/security/security-definer-grants.test.ts` |
 | `password-schemas.test.ts`  | Zod password schemas — valid/invalid passwords, confirm mismatch, schema reuse across forms, bcrypt 72-byte cap (max 72), and the error-message contract (empty -> "required", any other failure -> generic "does not meet all requirements"; never the word "whitespace", never a standalone length message: the checklist owns the 8-char rule) | P0 | pass | `packages/validators/__tests__/password-schemas.test.ts` |
 | `redirect.test.ts`          | `validateRedirectUrl()` open-redirect prevention — same-origin pass, external domain block, URL encoding tricks; 19 tests                                                      | P0       | pass   | `tests/unit/auth/redirect.test.ts`          |
+| `auth-route-taxonomy.test.ts` | Auth route taxonomy guard — `RELOGIN_AUTH_ROUTES`/`TERMINAL_AUTH_ROUTES` disjoint, `PUBLIC_AUTH_ROUTES` exact union, `validateRedirectUrl()` rejects every relogin route (exact/`?`/`/` variants) and accepts every terminal route as `return-url`; 21 tests | P0       | pass   | `tests/unit/auth/auth-route-taxonomy.test.ts` |
 | `server-actions.test.ts`    | `recordConsentAction()` + `logAuthEvent()` server actions — consent persistence, auth event audit logging; 14 tests                                                            | P0       | pass   | `tests/unit/auth/server-actions.test.ts`    |
 | `validate-password.test.ts` | `validatePassword()` + `PASSWORD_RULES` — policy enforcement, all rule branches; 13 tests                                                                                      | P0       | pass   | `tests/unit/auth/validate-password.test.ts` |
-| `admin-rpcs.test.ts`        | Admin RPC contracts: `deactivate_user`, `reactivate_user`, `get_admin_users` call shapes, parameter types, and pagination shape (`deactivate_my_account` dropped 2026-05-08 via migration `20260508130000_drop_deactivate_my_account.sql`)        | P0       | pass   | `tests/unit/admin/admin-rpcs.test.ts`       |
 
 ## Unit Tests (P1 — Business Logic)
 
 | Test File                      | What It Tests                                                                                                                                                         | Priority | Status | File                                                   |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------------------------------------------------ |
 | `sanitizer.test.ts`            | Log sanitizer module — recursive redaction for 20+ sensitive key patterns, partial email masking, full redaction under `LOG_STRICT_PII`, nested array handling, idempotency on safe objects; 33 tests | P1 | pass | `tests/unit/logging/sanitizer.test.ts` |
-| `logging.test.ts`              | Server-side logging module — each of 7 functions calls correct RPC with expected params; failed RPC does NOT propagate (logging never crashes app flow); updated assertions for scrubMessage() behavior | P1 | pass | `tests/unit/logging/logging.test.ts`                   |
+| `logging.test.ts`              | Server-side logging module — each of 7 functions calls correct RPC with expected params; failed RPC does NOT propagate (logging never crashes app flow); alertable escalation `logError({ alert: true })` pages PostHog once with the same sanitized payload, no double page on RPC failure (ADR-0135) | P1 | pass | `tests/unit/logging/logging.test.ts`                   |
+| `scrub-parity.test.ts`         | Unified scrub core cross-sink parity (ADR-0135 acceptance) — same dirty payload through `DB_POLICY` and `POSTHOG_POLICY`: key-redaction + pattern-redaction in both sinks; deliberate UUID divergence (DB preserves, PostHog redacts); 7 tests | P1 | pass | `tests/unit/sanitization/scrub-parity.test.ts` |
 | `core-rpcs.test.ts`            | Core RPC response shape and error handling — `get_my_profile`, `get_app_settings` hook integration at module boundary                                                 | P1       | pass   | `tests/unit/rpcs/core-rpcs.test.ts`                    |
 | `avatars.test.ts`              | Storage utilities — `uploadAvatar()` compression + upsert, `removeAvatar()` no-op behavior, `getAvatarPublicUrl()` path construction; 7 tests                         | P1       | pass   | `tests/unit/storage/avatars.test.ts`                   |
 | `send-email.test.ts`           | Email infrastructure — `sendEmail()` dev fallback (no API key), successful send via Resend mock, error handling and integration_logs logging                          | P1       | pass   | `tests/unit/email/send-email.test.ts`                  |
@@ -51,6 +52,7 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `observability.test.ts`        | `lib/observability/` facade — `reportError`, `trackEvent`, `identifyUser`, `resetUser` gate correctly on env var; 8 tests                                             | P1       | pass   | `tests/unit/observability/observability.test.ts`       |
 | `avatars-server.test.ts`       | `getSignedAvatarUrl()` — signed URL generation, expiry param, storage error handling; 2 tests                                                                         | P1       | pass   | `tests/unit/storage/avatars-server.test.ts`            |
 | `file-actions.test.ts`         | `lib/storage/file-actions.ts` Server Actions — auth guard, MIME/size validation, signed URL creation, file row tracking, deletion order (storage before DB); 21 tests | P1       | pass   | `tests/unit/storage/file-actions.test.ts`              |
+| `storage-constants-parity.test.ts` | Cross-runtime storage constants parity (ADR-0080) — imports the three mirrored copies (packages/storage TS, supabase/functions Deno `_shared`, apps/web lib TS) and compares content: entity types, upload buckets, MIME allowlist (`ALLOWED_MIME_TYPES` Deno vs `FILE_UPLOAD_MIME_TYPES` TS), MIME maps, size cap, timeout bounds; pins the documented avatars-bucket bypass; 9 tests | P1 | pass | `packages/storage/src/_internal/storage-constants-parity.test.ts` |
 | `use-legal-pages.test.ts`      | `useUpsertLegalPage` mutation — `expectedUpdatedAt` forwarded to RPC, ERRCODE `40001` mapped to `LegalPageConflictError`, successful path returns `LegalPageRaw` with fresh `updated_at`; 4 tests | P1 | pass | `packages/hooks/__tests__/use-legal-pages.test.ts` |
 | `legal-page-editor.test.tsx`   | `LegalPageEditor` component — `savingRef` double-submit guard (S13), `expectedUpdatedAt` baseline advances on success, `conflictOpen` AlertDialog opens on `LegalPageConflictError`, conflict resolve resets to `initialContent` + current `updatedAt`; 4 tests | P1 | pass | `apps/web/tests/unit/admin/legal-page-editor.test.tsx` |
 
@@ -429,6 +431,24 @@ Closed the 13 coverage gaps from `docs/qa/2026-06-02-audit-cert-findings.md`. Ne
 | E2E P2 | `apps/web/tests/e2e/error-page.spec.ts` | /error reason->message render |
 | E2E P0 | `apps/web/tests/e2e/auth/otp-confirm.spec.ts` | /confirm negatives + real-token positive |
 | E2E P2 | `apps/web/tests/e2e/api-ai-chat.spec.ts` | auth 401 + 503 degradation (+ AI_CHAT_LIVE=1 streaming) |
+
+## Storage constants parity (C5, 2026-06-11)
+
+ADR-0080 declared the storage allowlists MUST-match across runtimes, but nothing enforced it. Two layers now do:
+
+| Layer | File | Covers |
+|---|---|---|
+| Unit P1 (PR gate) | `packages/storage/src/_internal/storage-constants-parity.test.ts` | The three importable copies (packages/storage TS, Deno `_shared`, apps/web lib TS) compared by content |
+| Integration P1 (`SUPABASE_INTEGRATION=1`) | `apps/web/tests/integration/storage/entity-type-sql-parity.integration.test.ts` | SQL `is_valid_entity_type` vs TS `ALLOWED_ENTITY_TYPES` against real local Postgres: every allowed value true, non-allowlisted false, NULL in returns NULL; service-role client (EXECUTE revoked from anon/authenticated) |
+
+## Admin RPC invariants (C6, 2026-06-11)
+
+`tests/unit/admin/admin-rpcs.test.ts` was DELETED: it mocked `supabase.rpc` and asserted the mock received what the test passed in (zero production code involved; the param shape is already locked by `database.types.ts` + the canonical hooks). Replaced by a real-invariant integration suite. Same change set moved the deactivate/reactivate audit write INTO the RPC transaction (migration `20260612024824_audit_in_deactivate_reactivate_rpcs.sql`; previously a skippable client-side fire-and-forget Server Action call).
+
+| Layer | File | Covers |
+|---|---|---|
+| Integration P1 (`SUPABASE_INTEGRATION=1`) | `apps/web/tests/integration/admin/admin-deactivate-reactivate.integration.test.ts` | `deactivate_user`/`reactivate_user` against real local Supabase: non-admin caller rejected (authz inside the RPC), self-deactivation rejected, happy paths flip `is_active` + write the audit row atomically, last-admin lockout guard (kill criterion: removing the guard from the SQL fails the suite; message-specific assertion). NOT covered: `no_change` idempotent envelope. |
+| Unit P1 (PR gate) | `apps/web/tests/unit/hooks/use-admin-users.test.ts` | Updated: hooks must NOT fire client-side `logAdminAction` for deactivate/reactivate (audit row now written by the RPC; a client call would double-write) |
 
 **EF Deno runner (known limitation):** `pnpm test:functions` runs with `--node-modules-dir=auto --no-check`. The `auto` flag is required because pnpm's symlinked `node_modules` is not followed by Deno's `npm:` resolution; `--no-check` is required because that flag then exposes pnpm's `@types/react`, which conflicts with `send-email-hook`'s React Email render type-check. Net: EF tests validate guard-order at RUNTIME; per-file type-checking is still available via `deno check <file>`. send-email-hook's react import is pinned to the exact lockfile version so the runner does not clobber `node_modules/react`.
 

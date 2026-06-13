@@ -1,30 +1,23 @@
 /**
- * Field-level PII/secret redaction for server logs.
+ * DB-sink policy applier over the unified scrub core (ADR-0135).
  *
  * Wrap any payload passed to logError/logAudit/logIntegration/logAnalytics
  * before it reaches `system_logs`, `audit_logs`, `integration_logs`, or
  * `analytics_events`.
  *
- * Adapted from build-new's Rails `filter_parameter_logging.rb` pattern
- * (build-new reverse-engineering report 2026-05-23, hallazgos CP-03 / SE-02).
- * SSoT standard: .claude/skills/project-standards/reference/observability-logging.md.
- * ADR addendum: docs/decisions/0022-posthog-optional-db-logging-default.md.
+ * Traversal lives in lib/sanitization/scrub.ts (one core walker shared with
+ * the PostHog applier lib/observability/scrub.ts); keys/patterns SSoT in
+ * lib/sanitization/. This module only resolves the DB policy variant:
+ * LOG_STRICT_PII env override and the exemptEmail forensic option (ADR-0123).
  *
- * Sister scrubber: apps/web/lib/observability/scrub.ts (regex value-scrub for
- * PostHog). Shared key list: apps/web/lib/sanitization/keys.ts (non-server-only).
+ * UUIDs are PRESERVED here by policy (forensic audit correlation ids);
+ * the PostHog sink redacts them. See DB_POLICY/POSTHOG_POLICY.
  */
 import "server-only";
 
-// Shared key list (non-server-only so scrub.ts can also import it).
-import { SENSITIVE_KEYS, EMAIL_KEYS, keyMatches } from "@/lib/sanitization/keys";
+import { scrub, scrubText, DB_POLICY, type ScrubPolicy } from "@/lib/sanitization/scrub";
 
-// Shared regex patterns (SSoT: lib/sanitization/regex.ts).
-// UUID_RE is intentionally NOT imported: in DB log contexts, UUIDs are legitimate
-// audit correlation keys (user_id, entity_id, file_id). Redacting them would
-// destroy incident investigation. See lib/sanitization/regex.ts policy comment.
-import { EMAIL_RE, JWT_RE } from "@/lib/sanitization/regex";
-
-export const REDACTED = "[REDACTED]";
+export const REDACTED = DB_POLICY.redactionToken;
 
 const STRICT_TRUE_VALUES = new Set(["true", "1", "yes"]);
 
@@ -34,83 +27,12 @@ const readStrictMode = (): boolean => {
 };
 
 /**
- * Partial mask for emails: keep first 3 chars of local part, replace rest with ***, keep domain.
- *   "juancamilo@example.com" -> "jua***@example.com"
- *   "ab@example.com"         -> "ab***@example.com"
- *   "not-an-email"           -> "[REDACTED]"
- */
-const maskEmail = (value: unknown): string => {
-  if (typeof value !== "string") return REDACTED;
-  const atIdx = value.indexOf("@");
-  if (atIdx <= 0) return REDACTED;
-  const local = value.slice(0, atIdx);
-  const domain = value.slice(atIdx + 1);
-  return `${local.slice(0, 3)}***@${domain}`;
-};
-
-/**
  * Strip emails and JWTs from a freeform string (e.g., error messages, stringified payloads).
  * Use ONLY for string-typed log fields; for objects use sanitize() which walks keys.
  */
 export function scrubMessage(text: string): string {
-  return text.replace(JWT_RE, REDACTED).replace(EMAIL_RE, REDACTED);
+  return scrubText(text, DB_POLICY);
 }
-
-const MAX_DEPTH = 16;
-
-const sanitizeValue = (
-  value: unknown,
-  depth: number,
-  ancestors: WeakSet<object>,
-  strict: boolean,
-  exemptEmail: boolean,
-): unknown => {
-  if (value === null || value === undefined) return value;
-  if (typeof value === "string") {
-    // Best-effort: if the string looks like JSON, parse, recurse, re-stringify.
-    // Otherwise apply regex scrub to catch emails/JWTs in freeform text.
-    const trimmed = value.trim();
-    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-      try {
-        const parsed = JSON.parse(value);
-        const cleaned = sanitizeValue(parsed, depth + 1, ancestors, strict, exemptEmail);
-        return JSON.stringify(cleaned);
-      } catch {
-        // fall through to regex scrub
-      }
-    }
-    return scrubMessage(value);
-  }
-  if (typeof value !== "object") return value;
-  if (depth >= MAX_DEPTH) return REDACTED;
-  if (ancestors.has(value as object)) return REDACTED;
-
-  ancestors.add(value as object);
-  try {
-    if (Array.isArray(value)) {
-      return value.map((item) => sanitizeValue(item, depth + 1, ancestors, strict, exemptEmail));
-    }
-
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, val]) => {
-        // Email keys checked FIRST: "email_address" should partial-mask, not get caught by the
-        // "address" pattern in SENSITIVE_KEYS.
-        if (keyMatches(key, EMAIL_KEYS)) {
-          if (exemptEmail) return [key, val]; // forensic path: full value preserved
-          return [key, strict ? REDACTED : maskEmail(val)];
-        }
-        if (keyMatches(key, SENSITIVE_KEYS)) {
-          return [key, REDACTED];
-        }
-        return [key, sanitizeValue(val, depth + 1, ancestors, strict, exemptEmail)];
-      }),
-    );
-  } finally {
-    // Allow sibling branches to reuse the same legitimate shared object reference.
-    // Cycle protection is ancestor-based (path from root), not visit-based.
-    ancestors.delete(value as object);
-  }
-};
 
 /** Options for sanitize(). All fields default to off/env-derived. */
 export interface SanitizeOpts {
@@ -128,20 +50,21 @@ export interface SanitizeOpts {
   strict?: boolean;
 }
 
+const resolvePolicy = (opts?: SanitizeOpts): ScrubPolicy => {
+  const strict = opts?.strict ?? readStrictMode();
+  const emailKeyMode = opts?.exemptEmail ? "keep" : strict ? "redact" : "mask";
+  return emailKeyMode === DB_POLICY.emailKeyMode ? DB_POLICY : { ...DB_POLICY, emailKeyMode };
+};
+
 /**
- * Recursively redact sensitive fields in a logging payload (object, array, or freeform string).
+ * Recursively redact sensitive fields in a logging payload under DB_POLICY.
  *
  * - Sensitive keys (substring, case-insensitive): full mask "[REDACTED]"
- * - Email keys: partial mask "jua***@example.com" by default; full mask when LOG_STRICT_PII in {"true","1","yes"}
- * - opts.exemptEmail: skip email masking (for forensic audit paths only; other secrets still masked)
- * - Strings: scrub emails and JWTs by regex (defense-in-depth for freeform messages and stringified JSON)
- * - Arrays and nested objects traversed
- * - Cycle-safe (path-based ancestor tracking); cycles return "[REDACTED]"
- * - Depth ceiling 16; past the bound returns "[REDACTED]"
- * - Shared (non-cyclic) sub-objects preserved across branches
+ * - Email keys: partial mask "jua***@example.com" by default; full mask when
+ *   LOG_STRICT_PII in {"true","1","yes"}; preserved with opts.exemptEmail
+ * - Strings: emails and JWTs scrubbed by regex; UUIDs preserved (audit ids)
+ * - Traversal guarantees (cycles, depth, JSON-shaped strings): see scrub core
  */
 export function sanitize(input: unknown, opts?: SanitizeOpts): unknown {
-  const strict = opts?.strict ?? readStrictMode();
-  const exemptEmail = opts?.exemptEmail ?? false;
-  return sanitizeValue(input, 0, new WeakSet(), strict, exemptEmail);
+  return scrub(input, resolvePolicy(opts));
 }
