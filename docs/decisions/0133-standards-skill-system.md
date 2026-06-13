@@ -1,7 +1,7 @@
 # ADR-0133: `standards` skill system (kill agent-os, migrate to progressive-disclosure skills)
 
-- **Status:** PROPOSED + AUDITED (cold audit of §10 executed 2026-06-11; all gaps resolved into this doc; Phase A approved to launch once §0 prerequisites are done)
-- **Date:** 2026-06-11 (drafted and audited/amended same day)
+- **Status:** ACCEPTED (Phase A + Phase B complete 2026-06-12: skills are SSoT and auto-register; agent-os tree, 5 dead commands, and `~/.claude/agent-os` deleted under a green coverage-map gate; 4 orphans absorbed pre-deletion)
+- **Date:** 2026-06-11 (drafted/audited); 2026-06-12 (Phase B executed, status flipped to ACCEPTED)
 - **Scope this pass:** Pareto repo + user-level `~/.claude/CLAUDE.md`. NOT the other ~12 ecosystem repos.
 - **Owner:** juancva
 - **Type:** tooling / steering-architecture migration (not a product feature)
