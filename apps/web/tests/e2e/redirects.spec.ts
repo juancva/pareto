@@ -24,7 +24,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { open, setCookie, waitForUrlContains, close } from "./auth/helpers/agent-browser";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
-import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("E2E");
@@ -75,14 +74,11 @@ describe.skipIf(!RUN)("Route index redirects (E2E)", () => {
   it(
     "/admin redirects an authenticated admin to /admin/users",
     async () => {
-      fixture = await provisionOAuthFixture();
-      // Promote to admin so the post-redirect proxy admin check passes.
-      const admin = createAdminClient();
-      const { error } = await admin
-        .from("profiles")
-        .update({ app_role: "admin" })
-        .eq("id", fixture.userId);
-      if (error) throw new Error(`promote to admin failed: ${error.message}`);
+      // Promote to admin BEFORE minting the session so the JWT app_role claim
+      // (read by the proxy edge-gate, ADR-0129) is "admin" at issuance. Promoting
+      // after the fact leaves a stale non-admin token and the gate bounces to
+      // /portal/dashboard.
+      fixture = await provisionOAuthFixture({ appRole: "admin" });
 
       await installSession(fixture);
       await open(`${APP_URL}/admin`);
