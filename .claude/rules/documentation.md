@@ -20,10 +20,10 @@ Skills load **ON DEMAND**, they do NOT count toward the always-on budget.
 Always-on = CLAUDE.md files + rules WITHOUT `paths:`. Target: under **500 lines** total.
 
 Post-migration actuals (ADR-0133; standards HOW now lives in on-demand skills, not always-on):
-- User CLAUDE.md: ~78 lines
-- Root CLAUDE.md: ~170 lines
-- No-paths rules: ~88 lines (`dac.md`, `documentation.md`, `supabase-project.md`)
-- Total always-on: ~336 lines (~164 headroom under 500)
+- User CLAUDE.md: ~76 lines
+- Root CLAUDE.md: ~151 lines
+- No-paths rules: ~90 lines (`dac.md`, `documentation.md`, `supabase-project.md`)
+- Total always-on: ~317 lines (~183 headroom under 500)
 
 Rules WITH `paths:` frontmatter are lazy (on-demand, load only on matching files). Keep each focused but no hard line cap. New always-on rules erode the headroom above; prefer `paths:` scoping or a skill reference.
 
