@@ -124,39 +124,60 @@ CREATE POLICY "Profile topic owner only" ON realtime.messages
 -- Section C: Re-issue avatar storage policies with explicit `TO authenticated`.
 -- ============================================================================
 -- pg_dump regressed 3 of the 4 avatar policies to the PUBLIC role (INSERT,
--- UPDATE, DELETE). The USING / WITH CHECK predicates reference auth.uid(), which
--- is NULL for anon (failing the comparison), so this was never exploitable -- but
--- it breaks the explicit role-scoping convention and confuses future audits. The
+-- UPDATE, DELETE) AND dropped the `OR public.is_admin()` branch each squash. The
 -- SELECT policy ("Authenticated users can view avatars") is already on
--- {authenticated}, so only the 3 regressed policies are re-issued. Predicates are
--- verbatim from the baseline; only the role clause is restored.
+-- {authenticated}, so only the 3 regressed policies are re-issued. Two facts the
+-- squash keeps losing (this is the third recurrence; integration test
+-- avatar-storage-rls is the regression guard):
+--   1. Role clause MUST be `TO authenticated` (auth.uid() is NULL for anon, so it
+--      was never exploitable, but PUBLIC breaks the role-scoping convention).
+--   2. The write predicates MUST include `OR public.is_admin()`: the Edit User
+--      flow uploads to the TARGET user's folder while authenticated as admin, so
+--      own-folder-only INSERT/UPDATE/DELETE returns RLS 42501 (was migration
+--      20260510214510, restored 2026-06-13). Renamed to "User or admin can ..."
+--      so the admin branch is visible in the policy name.
 
 DROP POLICY IF EXISTS "User can upload own avatar" ON storage.objects;
-CREATE POLICY "User can upload own avatar" ON storage.objects
+DROP POLICY IF EXISTS "User or admin can upload avatar" ON storage.objects;
+CREATE POLICY "User or admin can upload avatar" ON storage.objects
   FOR INSERT TO authenticated
   WITH CHECK (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
+    AND (
+      (storage.foldername(name))[1] = (SELECT auth.uid())::text
+      OR public.is_admin()
+    )
   );
 
 DROP POLICY IF EXISTS "User can update own avatar" ON storage.objects;
-CREATE POLICY "User can update own avatar" ON storage.objects
+DROP POLICY IF EXISTS "User or admin can update avatar" ON storage.objects;
+CREATE POLICY "User or admin can update avatar" ON storage.objects
   FOR UPDATE TO authenticated
   USING (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
+    AND (
+      (storage.foldername(name))[1] = (SELECT auth.uid())::text
+      OR public.is_admin()
+    )
   )
   WITH CHECK (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
+    AND (
+      (storage.foldername(name))[1] = (SELECT auth.uid())::text
+      OR public.is_admin()
+    )
   );
 
 DROP POLICY IF EXISTS "User can delete own avatar" ON storage.objects;
-CREATE POLICY "User can delete own avatar" ON storage.objects
+DROP POLICY IF EXISTS "User or admin can delete avatar" ON storage.objects;
+CREATE POLICY "User or admin can delete avatar" ON storage.objects
   FOR DELETE TO authenticated
   USING (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
+    AND (
+      (storage.foldername(name))[1] = (SELECT auth.uid())::text
+      OR public.is_admin()
+    )
   );
 
 -- ============================================================================
