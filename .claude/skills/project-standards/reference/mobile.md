@@ -2,6 +2,8 @@
 
 > Cross-links: monorepo workspace/turbo -> reference/monorepo-conventions.md | web shadcn UI -> reference/frontend-ui.md | data-fetching factory/queryOptions -> reference/data-fetching.md
 
+> **Scope (avoid drift):** this file is ONLY the Pareto-specific mechanism (cross-platform parity, package dep matrix, Supabase auth wiring, push via Edge Function, env). Generic Expo/RN HOW lives in the auto-invoked skills and is NOT duplicated here: `building-native-ui` (UI/navigation/animations), `react-native-best-practices` + `react-native-guidelines` (perf/FPS/lists/memory), `native-data-fetching` (fetch/React Query/offline), `expo-tailwind-setup` (NativeWind setup), `native-auth-flow` (auth scaffold). When generic RN advice and this file disagree, the pack wins; this file wins only on the Pareto-specific rows below.
+
 ---
 
 ## Source layout
@@ -138,12 +140,9 @@ Component rules:
 
 ---
 
-## Performance checklist
+## Performance
 
-- `React.memo` / `useCallback` where it prevents real re-renders, not everywhere.
-- `FlatList` with `keyExtractor` and `getItemLayout` when row height is fixed.
-- Heavy post-navigation work inside `InteractionManager.runAfterInteractions()`.
-- All subscriptions / timers disposed in cleanup.
+Generic RN perf (FPS, TTI, lists, memory, re-renders, Hermes) lives in the `react-native-best-practices` skill (auto-invoked). Do not duplicate it here. Only the always-true baseline: dispose every subscription/timer in cleanup (a leak here is a Critical review finding, see severity table below).
 
 ---
 

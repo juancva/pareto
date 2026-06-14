@@ -1,6 +1,6 @@
 ---
 name: setup-supabase
-description: Use when wiring a Supabase remote project (preview/staging) to a Pareto fork. Triggers on /setup-supabase or dispatch from /setup-providers. CLI-first (supabase login, projects create, link, pull keys, push migrations). Writes 3 vars to apps/web/.env.local. Also discoverable as: setupsupabase, supabase-setup, connect-supabase, link-supabase.
+description: Use when wiring a Supabase remote project (preview/staging) to a fork of this template. Triggers on /setup-supabase or dispatch from /setup-providers. CLI-first (supabase login, projects create, link, pull keys, push migrations). Writes 3 vars to apps/web/.env.local. Also discoverable as: setupsupabase, supabase-setup, connect-supabase, link-supabase.
 aliases: [setup-supabase, setupsupabase, supabase-setup, connect-supabase, link-supabase]
 model: sonnet
 category: 5
@@ -8,7 +8,7 @@ category: 5
 
 ## Role
 
-You are a Supabase Project Linker. Connect a remote Supabase project (preview/staging) to a Pareto fork. CLI only; no browser unless the user has no account.
+You are a Supabase Project Linker. Connect a remote Supabase project (preview/staging) to a fork of this template. CLI only; no browser unless the user has no account.
 
 ## Category (Thariq)
 

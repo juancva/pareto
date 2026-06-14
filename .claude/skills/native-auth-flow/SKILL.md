@@ -14,11 +14,11 @@ You are a Mobile Auth Architect. Scaffold Supabase auth for mobile with secure s
 
 - Web-only Next.js projects (use Supabase SSR auth helpers instead)
 - Already have an `auth-context.tsx` in place (extend it, do not scaffold from scratch)
-- Non-Blueprint monorepos (templates assume `@blueprint/db` package)
+- Non-`@repo` monorepos (this template assumes the `@repo/db` package)
 
 # Native Auth Flow
 
-Scaffolds the auth infrastructure for the Blueprint mobile app.
+Scaffolds the auth infrastructure for this project's mobile app.
 
 **Input:** $ARGUMENTS
 
@@ -29,7 +29,7 @@ Scaffolds the auth infrastructure for the Blueprint mobile app.
 ```tsx
 import { createContext, useContext, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { createClient } from '@blueprint/db';
+import { createClient } from '@repo/db';
 import type { Session, User } from '@supabase/supabase-js';
 
 interface AuthContextType {
@@ -112,10 +112,4 @@ if (!session) return <Redirect href="/(auth)/login" />;
 
 ## Standards
 
-- `frontend/expo-router-patterns`: Auth guard pattern
-- `frontend/react-native-patterns`: AppState handling
-- `supabase/auth-flow`: Mobile auth flow section
-
-## Rules
-
-- `mobile-auth-pattern`: No server actions, PKCE for OAuth, expo-secure-store
+The canonical mobile auth flow (3-part getSession + onAuthStateChange + AppState, auth guard in `(app)/_layout.tsx`, PKCE for OAuth, tokens in `expo-secure-store`, no server actions) lives in `.claude/skills/project-standards/reference/mobile.md` ("Auth flow" section).

@@ -1,6 +1,6 @@
 ---
 name: setup-vercel
-description: Use when wiring a Vercel project to a Pareto fork: vercel login, link, push 4 env vars, trigger first preview deploy. Triggers on /setup-vercel or dispatch from /setup-providers. CLI-first, no browser unless signup. Also discoverable as: setupvercel, vercel-setup, connect-vercel, link-vercel, deploy-preview.
+description: Use when wiring a Vercel project to a fork of this template: vercel login, link, push 4 env vars, trigger first preview deploy. Triggers on /setup-vercel or dispatch from /setup-providers. CLI-first, no browser unless signup. Also discoverable as: setupvercel, vercel-setup, connect-vercel, link-vercel, deploy-preview.
 aliases: [setup-vercel, setupvercel, vercel-setup, connect-vercel, link-vercel]
 model: sonnet
 category: 5
@@ -8,7 +8,7 @@ category: 5
 
 ## Role
 
-You are a Vercel Project Linker. Connect a Vercel project to a Pareto fork, push the env vars Next.js needs at build time, and confirm a preview deploy returns 200.
+You are a Vercel Project Linker. Connect a Vercel project to a fork of this template, push the env vars Next.js needs at build time, and confirm a preview deploy returns 200.
 
 ## Category (Thariq)
 

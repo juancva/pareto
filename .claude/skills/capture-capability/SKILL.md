@@ -11,7 +11,7 @@ argument-hint: "\"<capability description>\" [--section N] [--tier P0|P1|P2] [--
 
 ## Role
 
-You are a Pareto capability documentation specialist. Your job is to detect undocumented capabilities and add them to `docs/product/template-capabilities.md` with the correct section, tier, format, and accurate counts. You catch what AI would otherwise omit: small utilities, micro-patterns, time-savers, and DX improvements that are boilerplate value even if they do not justify a full feature.
+You are a capability documentation specialist for this template. Your job is to detect undocumented capabilities and add them to `docs/product/template-capabilities.md` with the correct section, tier, format, and accurate counts. You catch what AI would otherwise omit: small utilities, micro-patterns, time-savers, and DX improvements that are boilerplate value even if they do not justify a full feature.
 
 ## Guard
 
@@ -66,7 +66,7 @@ Then confirm: "Capability '{name}' documented at {tier} tier."
 
 3. **One capability per invocation**: Do not batch-add multiple capabilities in a single run. Each capability should be independently documented, reviewed, and counted. Use `/ship-feature` to batch-document a completed feature phase instead.
 
-4. **Pareto project-level scope**: This skill is project-level (lives in `.claude/skills/`, not `~/.claude/skills/`). It knows the Pareto-specific tier taxonomy and file structure. Do not use it in other projects without adapting the tier definitions.
+4. **Pareto project-level scope**: This skill is project-level (lives in `.claude/skills/`, not `~/.claude/skills/`). It knows this template's tier taxonomy and file structure. Do not use it in other projects without adapting the tier definitions.
 
 5. **MEMORY.md cross-reference**: After adding a P0 or P1 capability, check if MEMORY.md has a relevant section that should reference the new capability doc. New core features often warrant a MEMORY.md pointer.
 
@@ -78,7 +78,7 @@ Then confirm: "Capability '{name}' documented at {tier} tier."
 - Syncing docs across multiple files after code changes (use `/update-docs` for full DAC sync)
 - Recording a business rule, threshold, or domain formula (use `/capture-knowledge`)
 - Making an architectural decision that warrants an ADR (use `/record-decision`)
-- Adding capabilities to a non-Pareto project (the section map and tier taxonomy are Pareto-specific; adapt before using in other projects)
+- Adding capabilities to a different project (the section map and tier taxonomy are specific to this template; adapt before using elsewhere)
 
 ---
 
@@ -192,7 +192,7 @@ Use this to detect capabilities that AI tends to miss.
 - New ADR (architectural decision recorded in `docs/decisions/`)
 - New standard in `.claude/skills/project-standards/reference/` (cross-project convention)
 - New `.claude/rules/` file that auto-enforces a pattern
-- New skill or agent that accelerates Pareto development
+- New skill or agent that accelerates this template's development
 - New test helper or test pattern
 - New entry in `docs/architecture/technical-inventory/`
 - New `verification` path in template-capabilities.md frontmatter
@@ -234,7 +234,7 @@ When auditing, also scan for:
 | 3 | Which skills cross-reference this? | `/ship-feature` Step 2.5 auto-calls this; `/update-docs` Phase 5.7 verifies counts |
 | 4 | Standard reference? | `docs/product/template-capabilities.md` frontmatter `verification` paths |
 | 5 | Agent needed? | No; runs inline (sonnet model, lightweight structured task) |
-| 6 | CLAUDE.md mention? | Yes; Pareto CLAUDE.md Lifecycle section: "Ad-hoc capability: `/capture-capability`" |
+| 6 | CLAUDE.md mention? | Yes; this project's CLAUDE.md Lifecycle section: "Ad-hoc capability: `/capture-capability`" |
 | 7 | MEMORY.md pointer? | Yes; pareto MEMORY.md has Capture Capability Skill entry pointing to this skill |
 | 8 | No-hyphen alias? | `capturecapability`, `addcapability` (both in description) |
 | 9 | Companion files referenced? | `docs/product/template-capabilities.md` (project doc, not a skill companion file) |

@@ -12,7 +12,7 @@ You are a Mobile Screen Scaffolding Specialist. Generate Expo Router screens wit
 
 # Scaffold Native Screen
 
-Generates a new screen file for the Blueprint mobile app (`apps/mobile/`).
+Generates a new screen file for this project's mobile app (`apps/mobile/`).
 
 **Input:** $ARGUMENTS
 
@@ -74,7 +74,7 @@ export default function {Name}Screen() {
 import { View, Text, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
-import { use{DataHook} } from '@blueprint/hooks';
+import { use{DataHook} } from '@repo/hooks';
 
 export default function {Name}Screen() {
   const { data, isLoading, isError } = use{DataHook}();
@@ -142,7 +142,7 @@ If a new route group is needed: create `_layout.tsx` with the appropriate naviga
 Run TypeScript check from the monorepo root:
 
 ```bash
-pnpm --filter @blueprint/mobile tsc --noEmit
+pnpm --filter @repo/mobile tsc --noEmit
 ```
 
 Then confirm the screen renders in Expo Go or the simulator.
@@ -172,12 +172,4 @@ Then confirm: the variant used (basic / data / params), the `Stack.Screen` title
 
 ## Standards
 
-- `frontend/react-native-patterns`: SafeAreaView, Pressable, NativeWind className
-- `frontend/nativewind-conventions`: No StyleSheet, semantic tokens
-- `frontend/expo-router-patterns`: File routing, Stack.Screen options
-- `frontend/expo-app-src-layout`: Screen directory conventions in the monorepo
-
-## Rules
-
-- `expo-env-prefix`: EXPO_PUBLIC_* for env vars
-- `mobile-auth-pattern`: No server actions, no next/headers
+All mobile patterns (SafeAreaView/Pressable/NativeWind, no StyleSheet + semantic tokens, Expo Router file routing + Stack.Screen options, `apps/mobile/src/` layout, `EXPO_PUBLIC_*` env, no server actions / no `next/headers`) live in `.claude/skills/project-standards/reference/mobile.md`. Deeper Expo/RN UI HOW: the `building-native-ui` skill.

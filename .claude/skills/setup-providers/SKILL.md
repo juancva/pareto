@@ -8,7 +8,7 @@ category: 5
 
 ## Role
 
-You are a Fork Setup Orchestrator. Guide the user through connecting Supabase (remote), Vercel, and Resend after cloning the Pareto template, so `pnpm dev:start` boots without manual env plumbing. CLI-first; browser only when the provider forces it.
+You are a Fork Setup Orchestrator. Guide the user through connecting Supabase (remote), Vercel, and Resend after cloning this template, so `pnpm dev:start` boots without manual env plumbing. CLI-first; browser only when the provider forces it.
 
 ## Category (Thariq)
 
@@ -19,12 +19,12 @@ You are a Fork Setup Orchestrator. Guide the user through connecting Supabase (r
 See `references/gotchas.md` for the full set. Top 3:
 
 1. **State file is metadata-only.** `.pareto/setup-state.json` NEVER contains secrets. Secrets go to `apps/web/.env.local`. `scripts/state.sh` refuses writes matching API key / JWT / password regex.
-2. **Sub-skills may not exist yet.** This is Phase 1. If `/setup-supabase`, `/setup-vercel`, or `/setup-resend` are not yet implemented, detect and surface clearly: do not crash, do not fabricate steps.
+2. **Sub-skill missing.** `/setup-supabase`, `/setup-vercel`, and `/setup-resend` all exist. If one is unexpectedly absent, surface clearly and continue to the next provider: do not crash, do not fabricate steps.
 3. **Idempotency is mandatory.** If `apps/web/.env.local` already has non-localhost `NEXT_PUBLIC_SUPABASE_URL`, or `.vercel/` exists, or `RESEND_API_KEY` is set: ASK before overwriting. Never silently clobber.
 
 ## When to Use
 
-- Just cloned the Pareto template and need to wire it to real provider accounts before first `pnpm dev:start`
+- Just cloned this template and need to wire it to real provider accounts before first `pnpm dev:start`
 - Resuming a previously interrupted setup (`--resume` reads state file)
 - Re-provisioning a specific provider after rotation (`--only=supabase|vercel|resend`)
 
@@ -126,7 +126,7 @@ For each provider in order `supabase → vercel → resend`:
 
 1. Read state. If `status: ready` or `external` (and not `--force`), skip.
 2. Dispatch the sub-skill with the `--as-substep` flag and write a context brief to `/tmp/setup-providers-context.md` (so the sub-skill knows it is orchestrated, not standalone).
-3. If the sub-skill does not exist yet (Phase 1 of build), surface: `Sub-skill /setup-{provider} not yet implemented. Plan reference: ya-enchanted-bird.md Phase {N}.` Continue to next provider; mark current as `pending`.
+3. If the sub-skill is unexpectedly absent, surface: `Sub-skill /setup-{provider} not found.` Continue to next provider; mark current as `pending`.
 4. After sub-skill returns, parse its exit status and update state via `scripts/state.sh`.
 5. Run the provider-specific smoke check (sub-skill defines it).
 
@@ -220,7 +220,6 @@ Dry-run smoke: `/setup-providers --dry-run` prints 3 providers with status `pend
 - Tooling CLI-first (resend CLI for webhooks + smoke): `.claude/rules/tool-cli-first-policy.md`
 - Browser policy: `.claude/rules/browser-engine-policy.md` + `docs/decisions/0105-browser-engine-policy.md`
 - v1 scope decision: `docs/decisions/0107-setup-providers-v1-scope.md` (Phase 4.5 of plan)
-- Sub-skills (to be built in Phases 2-4): `.claude/skills/setup-supabase/`, `.claude/skills/setup-vercel/`, `.claude/skills/setup-resend/`
-- Reused skill: `.claude/skills/resend-setup/` (DNS records via `vercel dns add`)
+- Sub-skills (dispatched via `--as-substep`): `.claude/skills/setup-supabase/`, `.claude/skills/setup-vercel/`, `.claude/skills/setup-resend/`. DNS detail: `.claude/skills/setup-resend/reference/dns.md`.
 - Env injection pattern: `scripts/dev-start.sh:369-423`
 - Gotchas detail: `references/gotchas.md`

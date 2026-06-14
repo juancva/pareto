@@ -14,21 +14,21 @@ You are a Mobile Data Fetching Specialist. Implement and debug network requests,
 
 - Next.js server components or API routes (use Supabase SSR or Route Handlers instead)
 - Pure Supabase Realtime subscriptions with no initial fetch (see `realtime-by-default.md`)
-- Already have `@blueprint/hooks` for the entity (check existing hooks before creating new)
+- Already have `@repo/hooks` for the entity (check existing hooks before creating new)
 
-## Blueprint Project Override
+## Project Override (this template)
 
-> **IMPORTANT:** Blueprint has established data fetching patterns. Overrides:
+> **IMPORTANT:** This project has established data fetching patterns. Overrides:
 >
 > - **staleTime (from `react-query/staletime-tiers`):** Use named cache tiers, never inline millisecond numbers.
 >   - `STABLE` = 5min (user profiles, settings)
 >   - `DYNAMIC` = 30s (lists, search results)
 >   - `REAL_TIME` = 0s (chat, notifications)
 >   - `STATIC` = 1hr (enums, app config)
->   - Import `CACHE_TIERS` from `@blueprint/hooks` (`packages/hooks/src/query-config.ts`).
-> - **Auth/tokens (Section 4):** IGNORED. Auth is handled by `@blueprint/db` (resolves to `client.native.ts` with expo-secure-store) + `AuthProvider` from `native-auth-flow`. Do NOT create `authFetch` wrappers or manual token management.
-> - **Error handling (Section 3):** Use `toAppError()` from `@blueprint/db` (`packages/db/src/errors.ts`). Do NOT create custom `ApiError` classes.
-> - **Data source:** Supabase RPC calls via `@blueprint/db`, not generic REST endpoints. Hooks in `@blueprint/hooks/`. Check existing hooks before creating new.
+>   - Import `CACHE_TIERS` from `@repo/hooks` (`packages/hooks/src/query-config.ts`).
+> - **Auth/tokens (Section 4):** IGNORED. Auth is handled by `@repo/db` (resolves to `client.native.ts` with expo-secure-store) + `AuthProvider` from `native-auth-flow`. Do NOT create `authFetch` wrappers or manual token management.
+> - **Error handling (Section 3):** Use `toAppError()` from `@repo/db` (`packages/db/src/errors.ts`). Do NOT create custom `ApiError` classes.
+> - **Data source:** Supabase RPC calls via `@repo/db`, not generic REST endpoints. Hooks in `@repo/hooks/`. Check existing hooks before creating new.
 > - **Offline support, request cancellation, env var patterns, and Expo Router loaders apply as-is.**
 
 # Expo Networking

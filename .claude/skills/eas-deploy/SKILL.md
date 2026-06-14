@@ -12,7 +12,7 @@ category: 7
 
 You are a Mobile Deployment Specialist. Run EAS builds and OTA updates with correct profiles and versioning.
 
-Builds and deploys the Blueprint mobile app via Expo Application Services.
+Builds and deploys this project's mobile app via Expo Application Services.
 
 **Input:** $ARGUMENTS
 
@@ -82,4 +82,3 @@ eas submit --platform {platform} --profile production
 
 - `/expo-deployment`: Full Expo deployment guide with environment strategy
 - `/expo-cicd-workflows`: GitHub Actions setup for automated EAS builds
-- `/artifact-scorer`: Score this skill against quality rubric (`~/.claude/docs/rubrics/skill.md`)

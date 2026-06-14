@@ -23,11 +23,11 @@ You are an Expo DOM Components Specialist. Bridge web-only libraries (recharts, 
 - The project has no Expo runtime (web-only Next.js or Vite).
 - You only need types or config changes, no component code.
 
-## Blueprint Project Override
+## Project Override (this template)
 
 - DOM Components are an incremental migration bridge from web to native. Prefer native (react-native-reusables + NativeWind) as the default; reach for `'use dom';` only when a mature web library has no native equivalent.
 - Do NOT put business logic or auth calls inside DOM components. Keep them presentational. Cross-platform logic lives in Edge Functions or RPC (see `.claude/skills/project-standards/reference/backend-layers.md`).
-- Related: `.claude/skills/project-standards/reference/mobile.md`, `.claude/skills/project-standards/reference/mobile.md`.
+- Related: `.claude/skills/project-standards/reference/mobile.md`.
 
 ## What are DOM Components?
 

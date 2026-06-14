@@ -98,7 +98,7 @@
 | Skill                 | Status   |
 | --------------------- | -------- |
 | `capture-capability/` | OK, keep |
-| `resend-setup/`       | OK, keep |
+| `resend-setup/`       | Merged into `setup-resend/` (DNS detail -> `setup-resend/reference/dns.md`), deleted |
 
 ## Skills to CREATE (slim project versions)
 

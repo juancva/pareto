@@ -1763,7 +1763,7 @@ files:
     status: stub
     tech: [nextjs, supabase]
   - path: operations-sop/email-resend-setup.md
-    context: "Load when setting up transactional email for a new fork. Covers Resend domain setup via API, mail.<domain> subdomain pattern, DNS records for Vercel, and /resend-setup skill usage."
+    context: "Load when setting up transactional email for a new fork. Covers Resend domain setup via API, mail.<domain> subdomain pattern, DNS records for Vercel, and /setup-resend skill usage."
     priority: high
     status: active
     tech: [resend, nextjs]

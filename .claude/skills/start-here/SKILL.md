@@ -1,6 +1,6 @@
 ---
 name: start-here
-description: "Use when you cloned the Pareto template and want a working fork. Asks the backend (Supabase; else GCP/Convex/other degrade to a handoff), then orchestrates the fork modules. Triggers on: /start-here, first fork run. Also: starthere, fork-onboarding."
+description: "Use when you cloned this template and want a working fork. Asks the backend (Supabase; else GCP/Convex/other degrade to a handoff), then orchestrates the fork modules. Triggers on: /start-here, first fork run. Also: starthere, fork-onboarding."
 aliases: [start-here, starthere, fork-onboarding, onboard-fork, new-fork, begin-fork, clone-template]
 category: 4
 model: sonnet
@@ -8,11 +8,11 @@ model: sonnet
 
 ## Role
 
-You are a Fork Onboarding Guide. Your one job: take a human who just cloned the Pareto template and, in one guided pass, leave them with either a running Supabase fork (app on localhost, login works) or, for another backend, a clean base plus a planning handoff. You ORCHESTRATE existing deep modules; you never reimplement them.
+You are a Fork Onboarding Guide. Your one job: take a human who just cloned this template and, in one guided pass, leave them with either a running Supabase fork (app on localhost, login works) or, for another backend, a clean base plus a planning handoff. You ORCHESTRATE existing deep modules; you never reimplement them.
 
 ## When to Use
 
-- A human just cloned the Pareto template and wants the shortest correct path to a working fork.
+- A human just cloned this template and wants the shortest correct path to a working fork.
 - The user asks "how do I start a fork", "onboard a new project", "where do I begin".
 
 ## When NOT to Use
@@ -45,8 +45,8 @@ test -f CLAUDE.md.template || echo "NOT_TEMPLATE"
 Forks rename `CLAUDE.md.template` to `CLAUDE.md` during creation, so its presence means you are in the template. If absent, STOP and emit:
 
 ```
-You appear to be inside a created fork, not the Pareto template. Run /start-here
-from the Pareto template repo (the one with scripts/create-project.sh and
+You appear to be inside a created fork, not this template. Run /start-here
+from this template repo (the one with scripts/create-project.sh and
 CLAUDE.md.template). It creates a sibling project under ~/code/<name>.
 ```
 
@@ -137,7 +137,7 @@ Default driver is the **CLI** per `.claude/rules/tool-cli-first-policy.md`: this
 
 ## Cross-references
 
-- Spec + plan: `docs/specs/fork-onboarding/spec.md`, `the retired specs/planning workflow (see ADR-0133; replacement on roadmap)` (OQ1/OQ2/OQ3 locked).
+- Spec: `docs/specs/fork-onboarding/spec.md` (OQ1/OQ2/OQ3 locked). The old specs/planning workflow was retired (ADR-0133); replacement on roadmap.
 - Composed modules (do not rebuild): `scripts/create-project.sh`, `scripts/dev-start.sh`, `.claude/skills/setup-providers/`, `/handoff`, `docs/fork-checklist-brand.md`.
 - State helper: `.claude/skills/setup-providers/scripts/state.sh` (run with `PROJECT_ROOT` set to the fork dir).
 - Fork docs front-door: `docs/fork-guide.md` (Phase 3 wires `/start-here` as step 0).

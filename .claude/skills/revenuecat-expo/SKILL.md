@@ -266,9 +266,9 @@ export function Paywall({ onPurchaseComplete }: { onPurchaseComplete: () => void
 - Sandbox subscriptions renew faster (monthly = 5 min in sandbox)
 - Use RevenueCat Dashboard > Customers to verify events arrive
 
-## Blueprint Overrides
+## Project Overrides (this template)
 
-- **Supabase client**: use `@blueprint/db` (resolves to `client.native.ts` with expo-secure-store), not `@supabase/supabase-js` directly
+- **Supabase client**: use `@repo/db` (resolves to `client.native.ts` with expo-secure-store), not `@supabase/supabase-js` directly
 - **Env vars**: `EXPO_PUBLIC_REVENUECAT_*` for mobile; `REVENUECAT_WEBHOOK_SECRET` for Edge Functions (no public prefix)
 - **Observability**: wrap purchase events with `trackEvent('subscription_purchased', { product_id, price })` from `lib/observability/` (never PostHog directly)
 - **Logging**: `logError()` in all catch blocks, `logAudit()` for subscription state changes (active, cancelled, expired)

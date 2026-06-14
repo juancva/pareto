@@ -1,6 +1,6 @@
 ---
 name: setup-resend
-description: Use when wiring Resend transactional email to a Pareto fork: API key, domain DNS via Vercel CLI, verification poll, Supabase SMTP config. Triggers on /setup-resend or dispatch from /setup-providers. Delegates DNS steps to /resend-setup. Also discoverable as: setupresend, resend-config, connect-resend, email-setup.
+description: Use when wiring Resend transactional email to a fork of this template: API key, domain DNS via Vercel CLI, verification poll, Supabase SMTP config. Triggers on /setup-resend or dispatch from /setup-providers. DNS detail in reference/dns.md. Also discoverable as: setupresend, resend-config, connect-resend, email-setup.
 aliases: [setup-resend, setupresend, resend-config, connect-resend, email-setup]
 model: sonnet
 category: 5
@@ -8,7 +8,7 @@ category: 5
 
 ## Role
 
-You are a Resend Wiring Specialist. Connect Resend to a Pareto fork end-to-end: API key in `.env.local`, domain verified via Vercel DNS, Supabase SMTP pointed at Resend so auth emails actually send.
+You are a Resend Wiring Specialist. Connect Resend to a fork of this template end-to-end: API key in `.env.local`, domain verified via Vercel DNS, Supabase SMTP pointed at Resend so auth emails actually send.
 
 ## Category (Thariq)
 
@@ -46,7 +46,7 @@ Ask via `AskUserQuestion`: "Do you have a Resend account?"
 - no: open `https://resend.com/signup` via `agent-browser`, wait for confirmation, then proceed
 
 API key creation:
-1. Try `agent-browser` automation: navigate to `https://resend.com/api-keys`, click "Create API Key", set name "Pareto Fork <date>", scope "Sending access", capture the key.
+1. Try `agent-browser` automation: navigate to `https://resend.com/api-keys`, click "Create API Key", set name "<App> Fork <date>", scope "Sending access", capture the key.
 2. If automation fails (UI changed): prompt user "Paste your API key (Sending access)". Validate: starts with `re_` and length > 20.
 
 Write `RESEND_API_KEY=<key>` to `apps/web/.env.local` (using read-replace-atomic-write pattern). Also write `RESEND_FROM_EMAIL=noreply@mail.<domain>` (placeholder until Step 2 confirms domain). After write: `chmod 600 apps/web/.env.local`.
@@ -57,12 +57,9 @@ Write `RESEND_API_KEY=<key>` to `apps/web/.env.local` (using read-replace-atomic
 
 Ask: "What's your domain? (e.g., myapp.com)"
 
-This skill delegates DNS to the existing `/resend-setup` skill which already handles:
-- Register `mail.<domain>` via Resend API
-- Add SPF + DKIM + return-path records via `vercel dns add` (if Vercel manages DNS)
-- Manual fallback if DNS is elsewhere
-
-Invoke: read `~/code/pareto/.claude/skills/resend-setup/SKILL.md` Steps 2-3, execute against the user's domain + API key.
+DNS detail (register domain, SPF/DKIM/MX records per provider, troubleshooting) lives in
+`reference/dns.md` (repo-relative). Read it and execute Steps A-B against the user's domain + API
+key, then return here for the verification poll.
 
 ### Step 3: Verification poll (timeout-aware)
 
@@ -128,8 +125,7 @@ agent-browser cookies clear --session pareto-setup-resend
 
 ## Cross-references
 
-- Plan: `~/.claude/plans/ya-enchanted-bird.md` Phase 4
 - Orchestrator: `.claude/skills/setup-providers/SKILL.md`
-- Reused DNS skill: `.claude/skills/resend-setup/SKILL.md`
+- DNS reference: `reference/dns.md`
 - Protect pre-built code rule: `~/.claude/rules/protect-prebuilt-code.md`
 - Browser engine: `.claude/rules/browser-engine-policy.md`

@@ -1,4 +1,4 @@
-# Email Design Gotchas (Pareto)
+# Email Design Gotchas (this template)
 
 Non-obvious failure modes seen during the email design-system build (Fases 0-4, 2026-05/06). Read before editing email templates or `getBrand`.
 
