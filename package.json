@@ -2,6 +2,7 @@
   "name": "pareto",
   "private": true,
   "scripts": {
+    "preinstall": "npx only-allow pnpm",
     "dev": "turbo run dev --filter=@repo/web",
     "dev:mobile": "turbo run dev --filter=@repo/mobile",
     "dev:all": "turbo run dev",
