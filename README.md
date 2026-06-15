@@ -39,6 +39,8 @@ Fork Pareto and your AI assistant arrives knowing your conventions on day one.
 
 ```bash
 git clone https://github.com/YOUR_ORG/YOUR_REPO.git my-app && cd my-app
+# Requires Node 22+ and Docker. Enable pnpm via corepack:
+corepack enable
 pnpm install
 pnpm dev:start    # Docker + Supabase + Next.js on http://localhost:3000
 ```
