@@ -51,6 +51,10 @@ Mobile standards in the `project-standards` skill (`mobile`: auth, tokens, layou
 
 ## Development Workflow
 
+### Planning
+
+Default grilling skill = `grill-with-docs` (stress-test the plan against the DAC domain model + update `docs/`/ADRs inline), NOT `grill-me`. This repo is DAC-backed, so always prefer the docs-aware variant.
+
 ### Branch Strategy
 
 ```
@@ -104,7 +108,6 @@ Search order shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom; i
 - **Realtime (MANDATORY):** every mutable-data UI uses Supabase Realtime. Skip needs comment `// realtime: skipped: {reason}: authorized by {name} on {date}`. Skill: `project-standards` (`supabase-rpc-rls`).
 - **Observability (opt-in):** PostHog via `lib/observability/` only (`reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`). OFF localhost; `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022.
 - **MCPs:** shadcn (`.mcp.json`) for component search. PostHog + Sentry MCPs available for debugging.
-- **Worktrees:** `.worktreeinclude` copies `.env.local` into native worktrees.
 - **llms.txt:** expose `/public/llms.txt` for AI crawlers (skill `project-standards`, `frontend-ui`).
 
 ## Security Rules (CRITICAL, inviolable)
