@@ -3,7 +3,8 @@ paths:
   - "apps/web/app/api/**"
   - "apps/web/pages/api/**"
   - "supabase/functions/**"
-  - "apps/web/lib/services/**"
+  - "apps/web/lib/actions/**"
+  - "apps/web/lib/**/server-actions.ts"
   - "apps/web/lib/logging/**"
 ---
 
