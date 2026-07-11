@@ -4,7 +4,7 @@
 
 Staff-grade Pareto quality bar (defined in global CLAUDE.md). **Clarity Triad** + **Foundations axis** (judge code as Code-as-Context for the FUTURE, not conformity to current code; pre-existing bad patterns are CaC-debt): full definition + 7 binary proxies in the `standards` skill (`architecture-fundamentals`); clarity-census audit per ADR-0114.
 
-Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current state: Auth + Account + Storage + Email + Admin + Legal CMS + Marketing + AI chat. Roadmap: `docs/product/roadmap-ideas.md`.
+Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current feature set + status (SoT): `docs/product/app-snapshot.md`. Roadmap: `docs/product/roadmap-ideas.md`.
 **Target apps:** SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM/ERP, e-commerce, fintech.
 
 ## Backend Layer Selection
@@ -47,7 +47,7 @@ eas update --channel preview --message "msg"
 ```
 
 Mobile env vars use `EXPO_PUBLIC_*`. After changing `apps/web/.env.local`, run `pnpm sync-env:mobile` (ADR-0061).
-Mobile standards in the `project-standards` skill (`mobile`: auth, tokens, layout, React Query, push, offline, observability, errors, testing). ADR-0060: `packages/ui` stub intentional (web=shadcn, mobile=reusables, SSoT=`packages/config/tailwind/tokens.ts`).
+Mobile standards: `project-standards` skill (`mobile`). ADR-0060: `packages/ui` stub intentional (web=shadcn, mobile=reusables, SSoT=`packages/config/tailwind/tokens.ts`).
 
 ## Development Workflow
 
@@ -86,6 +86,7 @@ Layout, structure contract (ADR-0059), intentional patterns: `docs/architecture/
 - `/`: public landing. `(auth)` group: `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`
 - `(app)` group (sidebar layout): `/portal/dashboard`, `/portal/account`, `/admin/users`, `/admin/audit-logs`, `/admin/settings`
 - Redirects: `/portal` -> `/portal/dashboard`, `/account` -> `/portal/account`, `/admin` -> `/admin/users`. ADR-0047.
+- Full route inventory (SoT): `docs/architecture/technical-inventory/routes.md`.
 
 ### Session (proxy.ts)
 
@@ -94,7 +95,7 @@ NEVER use a global Supabase client. Create a new client per request on server. F
 ### Auth + Domain Terms
 
 `CONTEXT.md` (root) = shared domain terms (User, Profile, App Role, Organization, Audit Log); read before generating. Detail in DAC `docs/context/`.
-Auth forms: client (`useState` + browser `createClient()`). Server components: `async` + server `createClient()`. `components/ui/` read-only.
+Auth-form (client) vs server-component `createClient()` patterns: `project-standards` (`frontend-ui`, `supabase-rpc-rls`). `components/ui/` is read-only (shadcn-managed).
 
 ## Design System
 
@@ -108,7 +109,7 @@ Search order shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom; i
 - **Realtime (MANDATORY):** every mutable-data UI uses Supabase Realtime. Skip needs comment `// realtime: skipped: {reason}: authorized by {name} on {date}`. Skill: `project-standards` (`supabase-rpc-rls`).
 - **Observability (opt-in):** PostHog via `lib/observability/` only (`reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`). OFF localhost; `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022.
 - **MCPs:** shadcn (`.mcp.json`) for component search. PostHog + Sentry MCPs available for debugging.
-- **llms.txt:** expose `/public/llms.txt` for AI crawlers (skill `project-standards`, `frontend-ui`).
+- **llms.txt:** `apps/web/public/llms.txt` (served at `/llms.txt`) for AI crawlers (skill `project-standards`, `frontend-ui`).
 
 ## Security Rules (CRITICAL, inviolable)
 
@@ -123,7 +124,7 @@ Generic inviolable rules (RLS INSERT/UPDATE parity, least privilege, never trust
 
 ## Standards & Documentation
 
-- **Standards (HOW):** two auto-invoked skills. `standards` (universal: architecture, code quality, security, fintech, testing, data/privacy, process) and `project-standards` (this stack: database, supabase-rpc-rls, backend-layers, frontend-ui, data-fetching, mobile, observability-logging, testing-tooling, integrations, monorepo-conventions). Each skill's `SKILL.md` routes to the right reference file; the skill auto-loads, no manual injection.
+- **Standards (HOW):** two auto-invoked skills. `standards` (universal principles) and `project-standards` (this stack's mechanism). Each skill's `SKILL.md` routes to the right reference file (do not re-list them here); both auto-load, no manual injection.
 - **DAC docs** (`docs/index.yml`): technical inventory (DRY guard), domain rules, features, SOPs. Check master map first.
 - **Technical inventory** (`docs/architecture/technical-inventory/`): check before creating components/hooks/functions.
 
