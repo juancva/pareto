@@ -2,7 +2,7 @@
 
 ## Project Purpose
 
-Staff-grade Pareto quality bar (defined in global CLAUDE.md). **Clarity Triad** + **Foundations axis** (judge code as Code-as-Context for the FUTURE, not conformity to current code; pre-existing bad patterns are CaC-debt): full definition + 7 binary proxies in the `standards` skill (`architecture-fundamentals`); clarity-census audit per ADR-0114.
+Staff-grade Pareto quality bar (defined in global AGENTS.md). **Clarity Triad** + **Foundations axis** (judge code as Code-as-Context for the FUTURE, not conformity to current code; pre-existing bad patterns are CaC-debt): full definition + 7 binary proxies in the `standards` skill (`architecture-fundamentals`); clarity-census audit per ADR-0114.
 
 Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current feature set + status (SoT): `docs/product/app-snapshot.md`. Roadmap: `docs/product/roadmap-ideas.md`.
 **Target apps:** SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM/ERP, e-commerce, fintech.
@@ -113,7 +113,7 @@ Search order shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom; i
 
 ## Security Rules (CRITICAL, inviolable)
 
-Generic inviolable rules (RLS INSERT/UPDATE parity, least privilege, never trust frontend, never commit secrets) live in global CLAUDE.md + the `standards` skill (`security-principles`). Project-specific:
+Generic inviolable rules (RLS INSERT/UPDATE parity, least privilege, never trust frontend, never commit secrets) live in global AGENTS.md + the `standards` skill (`security-principles`). Project-specific:
 
 - **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `lib/supabase/proxy.ts`. Everything else needs auth.
 - **Redirect validation:** `validateRedirectUrl()` from `lib/auth/redirect.ts`; canonical param `return-url`. Skill `project-standards` (`supabase-rpc-rls`). ADRs 0041, 0043.

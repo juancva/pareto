@@ -20,7 +20,7 @@ Async Server Components (`await` in RSC) are Playwright-only; the jsdom environm
 
 ---
 
-## Test scripts (CLAUDE.md canonical names)
+## Test scripts (AGENTS.md canonical names)
 
 ```bash
 pnpm test:critical   # P0 only (auth, money, perms), deploy gate
@@ -29,7 +29,7 @@ pnpm test:ci         # P0 + key P1 (auth, RPCs, logging), CI pipeline
 pnpm test:all        # Full suite incl. integration + E2E
 ```
 
-⚠️ The source file `ci-test-gates.md` uses different script names (`test:unit`, `test:integration`, `test:e2e`). CLAUDE.md names above are authoritative; treat the source as illustrative.
+⚠️ The source file `ci-test-gates.md` uses different script names (`test:unit`, `test:integration`, `test:e2e`). AGENTS.md names above are authoritative; treat the source as illustrative.
 
 ---
 

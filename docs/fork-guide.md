@@ -147,7 +147,7 @@ If you ever go white-label (per-tenant logos), re-introduce a setting then — s
 
 | Phase | What                                               | Session |
 | ----- | -------------------------------------------------- | ------- |
-| B     | Project identity (CLAUDE.md placeholders)           | 1       |
+| B     | Project identity (AGENTS.md placeholders)           | 1       |
 | C+E   | Provider wiring (Supabase remote + Vercel + Resend) via `/setup-providers` | 1 |
 | D     | Domain schema (your project's tables + RLS + seed) | 1-2     |
 

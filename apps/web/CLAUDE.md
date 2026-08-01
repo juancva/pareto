@@ -11,4 +11,4 @@
 - Behavior + anchors + facts (routes, commands, conventions): root `../../CLAUDE.md`.
 - Path-specific edit-time guards: `../../.claude/rules/*`.
 
-Web-specific facts that are not HOW (routes, env var names, design-system search order) live in root `CLAUDE.md`. Do not duplicate them here.
+Web-specific facts that are not HOW (routes, env var names, design-system search order) live in root `AGENTS.md`. Do not duplicate them here.

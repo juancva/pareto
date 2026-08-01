@@ -320,7 +320,7 @@ Copy environment variables from local **`apps/web/.env.local`** into the Vercel 
 
 The shared Claude Code configuration that DOES ship with forks:
 
-- `CLAUDE.md` (project conventions, behavior rules)
+- `AGENTS.md` (project conventions, behavior rules)
 - `.claude/rules/` (auto-loaded behavioral rules: `dac.md`, `documentation.md`, `security.md`, `backend-layer-selection.md`, and more)
 - `.claude/skills/` (project-level skills: `capture-capability`, `resend-setup`)
 - `.mcp.json` (MCP servers: shadcn for component search, posthog for analytics)

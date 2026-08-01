@@ -241,7 +241,7 @@ There is no `/protected` route in this project.
 
 ## 6. Realtime Channels Mechanism
 
-Policy anchor (D7) stays in CLAUDE.md. This section is the mechanism.
+Policy anchor (D7) stays in AGENTS.md. This section is the mechanism.
 
 ### Auth-event contract (SSoT, consolidated from 3 source files, FLAG §B #12)
 

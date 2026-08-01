@@ -116,7 +116,7 @@ Files, skills, agents, and rules that reference shadcn/ui. Project-level updates
 | --------------------------------- | ------------------------------------------ |
 | `components.json`                 | Done (style: radix-vega, baseColor: stone) |
 | `app/globals.css`                 | Done (OKLCH, @theme inline {})             |
-| `CLAUDE.md` Design System section | Done                                       |
+| `AGENTS.md` Design System section | Done                                       |
 | `docs/product/app-snapshot.md`    | Done                                       |
 | `.mcp.json`                       | Done (shadcn MCP server added)             |
 

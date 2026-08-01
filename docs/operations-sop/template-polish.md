@@ -10,7 +10,7 @@ TECH: [global]
 Applies only when the project is a forkable boilerplate. Skip for app projects (use the feature development workflow instead).
 
 **Detect boilerplate scope by ANY of:**
-- CLAUDE.md states "template" or "boilerplate" in Project Purpose
+- AGENTS.md states "template" or "boilerplate" in Project Purpose
 - `docs/product/template-*.md` files exist
 - Project name contains "template", "boilerplate", or "starter"
 

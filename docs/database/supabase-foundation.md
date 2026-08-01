@@ -264,7 +264,7 @@ USING (organization_id = (SELECT public.get_my_organization_id()) AND deleted_at
 
 ### INSERT/UPDATE parity rule
 
-Business logic in an INSERT policy must also appear in the corresponding UPDATE policy. Without this, a user could create a record with restricted values and then UPDATE to bypass the restriction. See CLAUDE.md "RLS INSERT/UPDATE parity" rule.
+Business logic in an INSERT policy must also appear in the corresponding UPDATE policy. Without this, a user could create a record with restricted values and then UPDATE to bypass the restriction. See AGENTS.md "RLS INSERT/UPDATE parity" rule.
 
 ### RLS policy summary
 

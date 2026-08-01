@@ -173,7 +173,7 @@ git checkout dev
 git checkout -b feat/my-feature
 ```
 
-See CLAUDE.md "Development Workflow" section for full details.
+See AGENTS.md "Development Workflow" section for full details.
 
 ## Related Standards
 

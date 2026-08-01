@@ -160,7 +160,7 @@ Both may point to the same Supabase project but use different prefixes.
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `NEXT_PUBLIC_` | Yes, limited by RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | (none) | ❌ NEVER, bypasses all RLS |
 
-Key: `PUBLISHABLE_KEY` is the canonical name (not `ANON_KEY`); CLAUDE.md and `apps/web/lib/supabase/` are the SSoT. Update `.env.example` whenever a new var is added.
+Key: `PUBLISHABLE_KEY` is the canonical name (not `ANON_KEY`); AGENTS.md and `apps/web/lib/supabase/` are the SSoT. Update `.env.example` whenever a new var is added.
 
 ### Web: t3-env build-time validation
 

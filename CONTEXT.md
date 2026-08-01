@@ -65,4 +65,4 @@ context). Usar siempre los terminos de la tabla / la skill.
 - "roles table" fue eliminada (ADR-0028): org roles viven en `profiles.org_role`. No crear
   tabla `roles` de nuevo.
 - "middleware" vs "proxy": Pareto usa `proxy.ts` (Next.js 16 convention), no `middleware.ts`.
-  Son equivalentes en funcionalidad pero con API distinta. Ver ADR en CLAUDE.md.
+  Son equivalentes en funcionalidad pero con API distinta. Ver ADR en AGENTS.md.

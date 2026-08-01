@@ -73,7 +73,7 @@ payment_intent_data: {
 - Connect accounts: `controller` properties, not legacy `type: 'express'`.
 - Keys from env vars, see `apps/web/.env.example`; never copy values here.
 - Cross-ref: `backend-layers.md` (Edge Function, not Route Handler, for webhooks).
-- CLAUDE.md anchor: "Stripe webhooks: verify signature, prevent replay, validate amount."
+- AGENTS.md anchor: "Stripe webhooks: verify signature, prevent replay, validate amount."
 
 ---
 

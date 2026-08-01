@@ -2,7 +2,7 @@
 
 ## Language and Style
 Language, doc-writing style, and file naming are user-level SSoT, do not duplicate here:
-- Language (responses ES / persisted files EN) + doc style (concise, AI-optimized, emojis, severity): `~/.claude/CLAUDE.md` + `~/.claude/skills/standards` (process-discipline).
+- Language (responses ES / persisted files EN) + doc style (concise, AI-optimized, emojis, severity): `~/.claude/AGENTS.md` + `~/.claude/skills/standards` (process-discipline).
 - File naming (kebab for docs/surface, snake for data): `~/.claude/skills/standards/reference/naming-conventions.md`.
 
 ## Portability (MANDATORY)

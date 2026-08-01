@@ -100,7 +100,7 @@ Then confirm: "Capability '{name}' documented at {tier} tier."
 | 12  | Developer Experience                | pnpm scripts, type generation, hot reload, env setup                    |
 | 13  | Documentation System (DAC)          | docs/, index.yml, technical inventory, /update-docs                     |
 | 14  | Coding Standards (skills)           | Standards count, domains, enforcement rules                             |
-| 15  | AI Developer Ecosystem              | Skills, agents, rules, hooks, CLAUDE.md                                 |
+| 15  | AI Developer Ecosystem              | Skills, agents, rules, hooks, AGENTS.md                                 |
 | 16  | Feature Registry & Code Patterns    | features/registry.json, Server Actions, form patterns                   |
 | 17  | Configuration & Infrastructure      | next.config.ts, env vars, proxy.ts, monorepo structure                  |
 | 18  | Performance Patterns                | React Query caching, lazy loading, image optimization                   |
@@ -234,7 +234,7 @@ When auditing, also scan for:
 | 3 | Which skills cross-reference this? | `/ship-feature` Step 2.5 auto-calls this; `/update-docs` Phase 5.7 verifies counts |
 | 4 | Standard reference? | `docs/product/template-capabilities.md` frontmatter `verification` paths |
 | 5 | Agent needed? | No; runs inline (sonnet model, lightweight structured task) |
-| 6 | CLAUDE.md mention? | Yes; this project's CLAUDE.md Lifecycle section: "Ad-hoc capability: `/capture-capability`" |
+| 6 | AGENTS.md mention? | Yes; this project's AGENTS.md Lifecycle section: "Ad-hoc capability: `/capture-capability`" |
 | 7 | MEMORY.md pointer? | Yes; pareto MEMORY.md has Capture Capability Skill entry pointing to this skill |
 | 8 | No-hyphen alias? | `capturecapability`, `addcapability` (both in description) |
 | 9 | Companion files referenced? | `docs/product/template-capabilities.md` (project doc, not a skill companion file) |
