@@ -81,7 +81,7 @@ Exception: pages under `(auth)` group (login, sign-up, callback, confirm, error)
 
 ## SSoT standard
 
-`.claude/skills/project-standards/reference/frontend-ui.md`
+The `project-standards` skill (`frontend-ui`).
 
 ## Why this matters
 

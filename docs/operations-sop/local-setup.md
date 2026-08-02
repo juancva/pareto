@@ -179,4 +179,4 @@ See AGENTS.md "Development Workflow" section for full details.
 
 - See `.claude/skills/project-standards/reference/monorepo-conventions.md`
 - See `.claude/skills/project-standards/reference/monorepo-conventions.md`
-- See `~/.claude/skills/standards/reference/process-discipline.md`
+- See `~/.agents/skills/standards/reference/process-discipline.md`

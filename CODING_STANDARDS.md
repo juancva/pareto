@@ -25,7 +25,7 @@ Portable, stack-independent discipline. The skill lives OUTSIDE this repo, so a 
 reaches it by **absolute path** — this works for local review; a cloud runner cannot reach it
 and falls back to the inlined anchors below + `/code-review`'s Fowler baseline.
 
-**When running locally:** read `~/.claude/skills/standards/SKILL.md` (the router; it lists the
+**When running locally:** read `~/.agents/skills/standards/SKILL.md` (the router; it lists the
 current reference docs and when each applies), then load the `reference/*.md` files relevant to
 the diff and verify against them. Do NOT hardcode the file list here — the skill's own router is
 the source of truth and may grow or shrink over time.

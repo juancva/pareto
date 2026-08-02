@@ -66,7 +66,7 @@ All three steps are orchestrated by the `/testsprite` skill (user-scope, see not
 
 ## Bootstrap wizard gotcha
 
-When `testsprite run` fires for the first time, TestSprite opens a browser wizard that **blocks** until it receives an unblock signal. The `/testsprite` skill and the companion script `~/.claude/skills/testsprite/scripts/unblock-bootstrap.sh` automate the unblock by posting to:
+When `testsprite run` fires for the first time, TestSprite opens a browser wizard that **blocks** until it receives an unblock signal. The `/testsprite` skill and the companion script `~/.agents/skills/testsprite/scripts/unblock-bootstrap.sh` automate the unblock by posting to:
 
 ```
 POST /api/commit?project_path=<encoded-path>

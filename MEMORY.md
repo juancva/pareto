@@ -25,7 +25,7 @@ Hierarchy: RPC > Edge Function > Route Handler > Server Action. Webhooks always 
 ## `/thread-end` and `/session-end` vs documentation
 
 - These flows **do not** spell out every doc file. When they say run **`/update-docs`**, that skill is the full checklist (inventory, app-snapshot, CHANGELOG, etc.).
-- This repo is a **forkable boilerplate**: `/update-docs` **Phase 5.7** (skill `update-docs` in `~/.claude/skills/`) is not optional for “counts only”. It includes:
+- This repo is a **forkable boilerplate**: `/update-docs` **Phase 5.7** (skill `update-docs` in `~/.agents/skills/`) is not optional for “counts only”. It includes:
   - `docs/product/template-capabilities.md` (sections + verification counts when relevant)
   - **Value proposition / fork narrative**: intro and “why this template” bullets must match what actually ships
   - **Root `README.md`** must stay consistent with `template-capabilities.md` when the public pitch changes

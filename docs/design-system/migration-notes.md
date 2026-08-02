@@ -124,7 +124,7 @@ Files, skills, agents, and rules that reference shadcn/ui. Project-level updates
 
 | File                                                         | What to update                             |
 | ------------------------------------------------------------ | ------------------------------------------ |
-| `~/.claude/docs/design-system-ecosystem.md`                  | Full rewrite with new ecosystem info       |
+| `~/.agents/docs/design-system-ecosystem.md`                  | Full rewrite with new ecosystem info       |
 | `~/.claude/projects/.../memory/design-system-decisions.md`   | Update with new style system               |
 | `~/.claude/projects/.../memory/platform-first-components.md` | Add third-party registries to search order |
 

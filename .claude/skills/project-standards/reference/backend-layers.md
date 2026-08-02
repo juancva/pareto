@@ -146,7 +146,7 @@ Cold-start mitigation: declare Stripe and Supabase clients at **module scope** (
 
 ## Modularity in the stack (RPC-first)
 
-This is the stack expression of the "deep modules" and "RPC-first" pillars in `~/.claude/skills/standards/reference/architecture-fundamentals.md`:
+This is the stack expression of the "deep modules" and "RPC-first" pillars in `~/.agents/skills/standards/reference/architecture-fundamentals.md`:
 - Dependencies point inward: UI depends on hooks; hooks depend on RPC/Edge; never the reverse.
 - SQL-pure logic belongs in Postgres (RPC), not scattered across Route Handlers or Server Actions.
 - This keeps each layer's interface narrow while the implementation stays rich.

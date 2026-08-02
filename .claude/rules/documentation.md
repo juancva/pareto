@@ -2,8 +2,8 @@
 
 ## Language and Style
 Language, doc-writing style, and file naming are user-level SSoT, do not duplicate here:
-- Language (responses ES / persisted files EN) + doc style (concise, AI-optimized, emojis, severity): `~/.claude/AGENTS.md` + `~/.claude/skills/standards` (process-discipline).
-- File naming (kebab for docs/surface, snake for data): `~/.claude/skills/standards/reference/naming-conventions.md`.
+- Language (responses ES / persisted files EN) + doc style (concise, AI-optimized, emojis, severity): `~/.agents/AGENTS.md` + `~/.agents/skills/standards` (process-discipline).
+- File naming (kebab for docs/surface, snake for data): `~/.agents/skills/standards/reference/naming-conventions.md`.
 
 ## Portability (MANDATORY)
 - Standards, rules, skills, and agents must be **project-agnostic**, they will be reused across projects

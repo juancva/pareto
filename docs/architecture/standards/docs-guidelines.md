@@ -11,7 +11,7 @@ TECH:
 
 This project follows the DAC (Documentation-as-Context) methodology. Conventions split by ownership:
 
-- Cross-project (user-level SSoT): doc-writing style + language in `~/.claude/skills/standards/reference/process-discipline.md`; file naming in `~/.claude/skills/standards/reference/naming-conventions.md`.
+- Cross-project (user-level SSoT): doc-writing style + language in `~/.agents/skills/standards/reference/process-discipline.md`; file naming in `~/.agents/skills/standards/reference/naming-conventions.md`.
 - DAC-specific (this project): frontmatter, `index.yml` manifest, pillar structure. See `.claude/rules/dac.md` and Key Rules below.
 
 ## Project-Specific Overrides

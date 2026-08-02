@@ -66,7 +66,7 @@ Then confirm: "Capability '{name}' documented at {tier} tier."
 
 3. **One capability per invocation**: Do not batch-add multiple capabilities in a single run. Each capability should be independently documented, reviewed, and counted. Use `/ship-feature` to batch-document a completed feature phase instead.
 
-4. **Pareto project-level scope**: This skill is project-level (lives in `.claude/skills/`, not `~/.claude/skills/`). It knows this template's tier taxonomy and file structure. Do not use it in other projects without adapting the tier definitions.
+4. **Pareto project-level scope**: This skill is project-level (lives in `.claude/skills/`, not `~/.agents/skills/`). It knows this template's tier taxonomy and file structure. Do not use it in other projects without adapting the tier definitions.
 
 5. **MEMORY.md cross-reference**: After adding a P0 or P1 capability, check if MEMORY.md has a relevant section that should reference the new capability doc. New core features often warrant a MEMORY.md pointer.
 

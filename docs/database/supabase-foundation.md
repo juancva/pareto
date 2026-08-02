@@ -734,7 +734,7 @@ Pareto ships with the Supabase GoTrue rate limiter explicitly tuned for a brute-
 | `sign_in_sign_ups` | `10` per 5 min per IP (120/h) | Lowered from Supabase default 30 to frustrate credential stuffing without blocking legitimate retries. |
 | `token_verifications` | `10` per 5 min per IP | Lowered from 30 to stop OTP / magic-link grinding. |
 | `token_refresh` | `150` per 5 min per IP | Left at Supabase default; refresh is not a brute-force vector and SDKs are chatty. |
-| `email_sent` | `30` per hour | Raised from 2/h (2/h locked out legitimate users on the third email and blocked E2E tests). See `~/.claude/skills/standards/reference/security-principles.md` + ADR-0109. Tighten further before opening signup at scale. |
+| `email_sent` | `30` per hour | Raised from 2/h (2/h locked out legitimate users on the third email and blocked E2E tests). See `~/.agents/skills/standards/reference/security-principles.md` + ADR-0109. Tighten further before opening signup at scale. |
 | `sms_sent` | `30` per hour | Default; tighten if SMS costs become a vector. |
 | `anonymous_users` | `30` per hour per IP | Default; only active when `enable_anonymous_sign_ins = true`. |
 

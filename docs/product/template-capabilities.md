@@ -182,7 +182,7 @@ Cross-platform upload module with avatar and file flows shipped. Web + mobile sh
 - `apps/web/lib/storage/{avatars,constants}.ts` (re-export shims, zero behavior; can be removed in a future cleanup)
 - `apps/web/lib/hooks/use-file-upload.ts` (thin React wrapper: state, progress, retry; delegates to `@repo/storage`)
 - `apps/web/components/file-upload.tsx` and `components/admin/avatar-uploader.tsx` (callers, unchanged by the refactor)
-- Standard: `.claude/skills/project-standards/reference/supabase-rpc-rls.md`. Two-adapters rule: `~/.claude/skills/standards/reference/architecture-fundamentals.md`.
+- Standard: `.claude/skills/project-standards/reference/supabase-rpc-rls.md`. Two-adapters rule: `~/.agents/skills/standards/reference/architecture-fundamentals.md`.
 
 ## 5. Email Infrastructure `[Shipped]`
 
@@ -382,26 +382,26 @@ Cross-project conventions that enforce consistency.
   - **react-query (7):** mutation validation, optimistic updates, query key factory, request dedup, staletime tiers, devtools production gating, mobile query client (AppState focus + NetInfo online manager)
   - **supabase (35):** auth flow, RLS patterns, storage, Edge Functions, webhooks, type generation, session proxy, response envelope, security definer trigger bypass, worktree-db-isolation (per-worktree Supabase instance pattern for parallel agent work without DB collision), rate-limiting-tiers (now covers auth endpoints: `/auth/login`, `/auth/sign-up`, `/auth/forgot-password`)
 - **Declarative format:** rule first, BAD/GOOD examples, Rules section with cross-references
-- Files: `.claude/skills/project-standards/reference/*.md` (project mechanism) + `~/.claude/skills/standards/reference/*.md` (universal principles)
+- Files: `.claude/skills/project-standards/reference/*.md` (project mechanism) + `~/.agents/skills/standards/reference/*.md` (universal principles)
 
 ## 16. AI Developer Ecosystem `[Shipped]`
 
 Comprehensive AI tooling for development, review, and operations.
 
 - **25+ specialized agents** (`~/.claude/agents/`): builder, ui-builder, debugger, error-fixer, migrator, security-reviewer, code-reviewer, architecture-reviewer, and more. Registry: `~/.claude/agents/index.yml`
-- **100+ skills** (`~/.claude/skills/`): planning pipeline, QA tools, code review, documentation sync, browser automation, PM integration, and more
+- **100+ skills** (`~/.agents/skills/`): planning pipeline, QA tools, code review, documentation sync, browser automation, PM integration, and more
 - **Auto-triggered rules** (`~/.claude/rules/` + `.claude/rules/`): design-first workflow, protect pre-built code, logging enforcement, technical inventory sync, session health check
 - **30 project-level rules** (`.claude/rules/`): beyond the named examples, notable rules include `technical-inventory-sync` (updates inventory on file creation), `post-migration-doc-sync` (docs sync after migrations), `pareto-readme-sync` (README sync on capability changes), `suggest-qa-tests` / `suggest-smoke-test` / `suggest-web-qa` (proactive QA prompts post-feature), `design-system-enforcement` (token violation guard on `.tsx`), `migration-timestamp` (14-digit UTC enforcement), `mandatory-page-metadata` (enforces `<title>` + `description` + OG on every new route), `log-sanitization` (blocks PII field names in `logError`/`logInfo` call sites), `edge-functions` (Edge Function patterns guard), `expo-env-prefix` (`EXPO_PUBLIC_*` enforcement), `monorepo-import-guard` (prevents cross-app direct imports), `no-cookies-in-cache-scope` (prevents auth cookies in Next.js cache), `platform-file-pair` (enforces `.native.ts` parity when adding platform-specific files), and other cross-platform development guards.
 - **`capture-capability` project skill** (`.claude/skills/capture-capability/`): project-local skill for documenting newly shipped capabilities into `template-capabilities.md` — with tier detection, count verification, and a comprehensive catalog of what AI tends to miss. The self-documentation loop for the boilerplate itself.
 - **`AGENTS.md` cross-tool convention file:** lean (~100 line) subset of `CLAUDE.md` — same stack, commands, architecture, security rules, and DB conventions, stripped of Claude Code-specific syntax (`/commands`, skills, MCPs, `~/.claude/` references). Consumed by Codex, Cursor, OpenCode, Windsurf, and any AI tool that respects the AGENTS.md open standard (backed by Anthropic/OpenAI/Google/AWS). Kept in sync with `CLAUDE.md` via `/agents-md` skill + `agents-md-sync.sh` hook.
 - **Hooks:** `.env.example` sync, pre-commit validation, `agents-md-sync.sh` (detects AGENTS.md staleness)
-- **`/local-tunnel` webhook dev skill** (`~/.claude/skills/local-tunnel/`): guided workflow for exposing localhost to the internet during webhook development. Covers Stripe (stripe-cli native alt), n8n, Supabase Edge Functions, RevenueCat, Resend, GitHub, Twilio, Shopify, and OAuth. Handles HMAC signature warnings, tool detection (cloudflared + ngrok + localtunnel + serveo), service-specific dashboard instructions, health check diagnostics, and cleanup protocol. Installed tools: `stripe-cli` + `cloudflared`. See `docs/operations-sop/machine-setup.md` section 6 and `docs/fork-guide.md` phase D+.
+- **`/local-tunnel` webhook dev skill** (`~/.agents/skills/local-tunnel/`): guided workflow for exposing localhost to the internet during webhook development. Covers Stripe (stripe-cli native alt), n8n, Supabase Edge Functions, RevenueCat, Resend, GitHub, Twilio, Shopify, and OAuth. Handles HMAC signature warnings, tool detection (cloudflared + ngrok + localtunnel + serveo), service-specific dashboard instructions, health check diagnostics, and cleanup protocol. Installed tools: `stripe-cli` + `cloudflared`. See `docs/operations-sop/machine-setup.md` section 6 and `docs/fork-guide.md` phase D+.
 - **6 GitHub Actions workflows** (`.github/workflows/`): `web-ci.yml` (TypeScript + lint + full test suite on every PR to `dev`/`main`), `security.yml` (CodeQL static analysis + `pnpm audit` CVE gate, daily schedule + PR trigger), `eas-update.yml` (OTA update to the preview Expo channel on push to `dev`), `mobile-preview.yml` (EAS build for internal distribution), `mobile-production.yml` (EAS build for App Store / Play Store), `mobile-e2e.yml` (nightly Maestro E2E suite with `supabase db reset`). Plus `.github/dependabot.yml` for weekly npm + GitHub Actions dependency PRs (capped 5 npm + 3 actions, grouped minor/patch).
 - **Planning pipeline:** `/plan-product` to `/product-discovery` to `/intake-spec` to `/shape-spec` to `/audit-plan` to `/execute-plan`
 - **QA tools:** `/generate-qa-tests` (E2E scripts), `/visual-qa` (5 viewports), `/web-qa` (Lighthouse), `/smoke-test` (critical paths), `/dogfood` (exploratory)
 - **Browser automation:** agent-browser (headless E2E), claude --chrome (real session), Chrome DevTools MCP (debugging)
 - **PM integration:** Linear (PKO workspace), bidirectional sync via `/sync-project-status`, retroactive ticket tracking
-- Files: `~/.claude/agents/`, `~/.claude/skills/`, `~/.claude/rules/`, `.claude/rules/`
+- Files: `~/.claude/agents/`, `~/.agents/skills/`, `~/.claude/rules/`, `.claude/rules/`
 
 ## 17. Code Patterns `[Shipped]`
 
@@ -538,7 +538,7 @@ WCAG 2.1 AA patterns built into the template's components and pages.
 - **Cookie consent system:** `CookieConsentBanner` (GDPR/CCPA, fixed bottom, accept/decline), `lib/consent/` utilities (`getConsentStatus`, `setConsentStatus`, `subscribeToConsentChanges`). SSR-safe. Cross-tab sync via StorageEvent. CONSENT_GRANTED_EVENT bridges banner to PostHog.
 - **Consent-gated analytics:** PostHog only initializes after explicit user consent. `opt_out_capturing()` + `reset()` on revocation. `opt_in_capturing()` on re-grant. Environment property preserved across revoke/re-grant.
 - **Legal pages:** `/legal/privacy` (7 sections: collection, use, cookies, retention, third parties, GDPR/CCPA rights, contact) and `/legal/terms` (9 sections) with canonical URL metadata. Accessible without auth.
-- **Standards defined:** `~/.claude/skills/standards/reference/data-and-privacy.md` (PII handling, data retention, right-to-erasure patterns), `.claude/skills/project-standards/reference/observability-logging.md` (never expose internal errors to users)
+- **Standards defined:** `~/.agents/skills/standards/reference/data-and-privacy.md` (PII handling, data retention, right-to-erasure patterns), `.claude/skills/project-standards/reference/observability-logging.md` (never expose internal errors to users)
 - **Soft deletes by default:** `deleted_at` field on all tables supports future right-to-erasure compliance
 - **Audit logs:** append-only `audit_logs` table provides compliance trail for who changed what, when
 - **DB-backed consent (fork guidance):** `lib/consent/index.ts` uses localStorage (sufficient for most forks). Forks targeting EU users requiring server-side consent proof should store the decision in the database with a timestamp when the user is authenticated.

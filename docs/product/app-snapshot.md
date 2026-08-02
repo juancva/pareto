@@ -261,7 +261,7 @@ _No known bugs._
 
 ### TestSprite skill scope (2026-05-25)
 
-The `/testsprite` skill and `~/.claude/skills/testsprite/scripts/unblock-bootstrap.sh` currently live **user-scope** and do not travel with a fork of this template. A forker who has not installed these from the author's `~/.claude/` ecosystem must use the TestSprite CLI directly and handle the bootstrap wizard unblock manually.
+The `/testsprite` skill and `~/.agents/skills/testsprite/scripts/unblock-bootstrap.sh` currently live **user-scope** and do not travel with a fork of this template. A forker who has not installed these from the author's `~/.claude/` ecosystem must use the TestSprite CLI directly and handle the bootstrap wizard unblock manually.
 
 Repo-side pieces that DO travel with a fork: the setup SOP (`docs/operations-sop/testing-testsprite-setup.md`), ADRs 0108 and 0109, the coverage matrix SSoT (`docs/architecture/technical-inventory/test-coverage-matrix.md`), and the `.mcp.json` `testsprite` server entry (key excluded, gitignored).
 

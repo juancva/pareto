@@ -79,5 +79,5 @@ All 5 marketing pages ship with `robots: { index: false, follow: false }`. They 
 ## See also
 
 - `.claude/skills/project-standards/reference/frontend-ui.md`
-- `~/.claude/skills/standards/reference/code-quality.md` → UI copy (admin screens)
-- `~/.claude/docs/shadcnblocks-reference.md` → full block catalog and setup
+- `~/.agents/skills/standards/reference/code-quality.md` → UI copy (admin screens)
+- `~/.agents/docs/shadcnblocks-reference.md` → full block catalog and setup

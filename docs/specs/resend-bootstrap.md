@@ -12,9 +12,9 @@ DEPENDENCIES:
   - .claude/skills/project-standards/reference/backend-layers.md
   - .claude/skills/project-standards/reference/integrations.md
   - .claude/skills/project-standards/reference/monorepo-conventions.md
-  - ~/.claude/skills/standards/reference/security-principles.md
+  - ~/.agents/skills/standards/reference/security-principles.md
   - .claude/skills/project-standards/reference/observability-logging.md
-  - ~/.claude/skills/resend/send-email/references/supabase-edge-functions.md (source-of-truth code reference)
+  - ~/.agents/skills/resend/send-email/references/supabase-edge-functions.md (source-of-truth code reference)
 TECH: [supabase, resend, nextjs, deno, react-email]
 ---
 
@@ -96,7 +96,7 @@ When a developer forks Pareto and adds `RESEND_API_KEY` to `apps/web/.env.local`
 ## Dependencies
 
 - **Standards (extended/new in Fase 1+2 of meta-plan):** all listed in frontmatter `DEPENDENCIES`.
-- **Existing skill reference:** `~/.claude/skills/resend/send-email/references/supabase-edge-functions.md` is the source-of-truth code reference. Builder must consult it.
+- **Existing skill reference:** `~/.agents/skills/resend/send-email/references/supabase-edge-functions.md` is the source-of-truth code reference. Builder must consult it.
 - **External:** Resend account with full-access API key; Supabase project (local or remote); React Email + `@react-email/components` package (to add).
 - **Project:** `lib/auth/redirect.ts`, `lib/logging/`, `packages/config/tailwind/tokens.ts` already exist and are SSoT for redirects, logging, and design tokens.
 

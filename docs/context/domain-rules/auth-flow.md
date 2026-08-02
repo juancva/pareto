@@ -75,7 +75,7 @@ TECH: [supabase]
 ## Related Standards
 
 - See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
-- See `~/.claude/skills/standards/reference/security-principles.md`
+- See `~/.agents/skills/standards/reference/security-principles.md`
 
 ## Related Patterns
 

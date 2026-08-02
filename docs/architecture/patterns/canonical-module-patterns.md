@@ -2,7 +2,7 @@
 TITLE: Canonical Module Patterns (Pareto reference library)
 AI_CONTEXT: Load BEFORE building a new data module (list/table, cursor feed, search, form/CRUD, detail view). A curated map of the BEST existing module per category so agents build BY ANALOGY from real working code. These are EXAMPLES, not mandates. When a case has no exemplar or an exemplar looks wrong for the situation, SUGGEST the pattern or ASK the human; do not force it. The rigid layer lives in software-fundamentals + the foundations-axis; this doc is the suggestion/exemplar layer.
 DEPENDENCIES:
-  - ~/.claude/skills/standards/reference/architecture-fundamentals.md
+  - ~/.agents/skills/standards/reference/architecture-fundamentals.md
   - .claude/skills/project-standards/reference/supabase-rpc-rls.md
   - .claude/skills/project-standards/reference/database.md
   - .claude/skills/project-standards/reference/database.md
@@ -20,7 +20,7 @@ TECH: [nextjs, supabase, react-query]
 
 When several agents build different features at once, they drift in HOW they build (one uses cursor pagination, another offset; one has accent-insensitive search, another not; one returns the response envelope, another a raw array). This doc is the cure: a curated map of the BEST existing module per category, so an agent builds a new module **by analogy** from real, working, senior-quality code.
 
-**These are EXAMPLES to learn from, not obligations.** The rigid, always-on layer is `~/.claude/skills/standards/reference/architecture-fundamentals.md` (+ software-fundamentals, dev-principles, staff-grade-pareto). This doc is the softer suggestion/exemplar layer: build by analogy, and when a case does not fit any exemplar (or an exemplar looks wrong for the situation), **SUGGEST the pattern or ASK the human**, do not force it.
+**These are EXAMPLES to learn from, not obligations.** The rigid, always-on layer is `~/.agents/skills/standards/reference/architecture-fundamentals.md` (+ software-fundamentals, dev-principles, staff-grade-pareto). This doc is the softer suggestion/exemplar layer: build by analogy, and when a case does not fit any exemplar (or an exemplar looks wrong for the situation), **SUGGEST the pattern or ASK the human**, do not force it.
 
 ## Why it stays correct over time (dynamic, not a snapshot)
 

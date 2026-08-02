@@ -95,7 +95,7 @@ Run, in this exact order, confirming the heavyweight checkpoint (project creatio
 7. **Brand + remote + security.** Point the user to, in this order:
    - `docs/fork-checklist-brand.md` (replace app name, color, font, radius, logo).
    - `/setup-providers` (Supabase remote + Vercel + Resend + email activation).
-   - `~/.claude/skills/standards/reference/security-principles.md` before any non-local deploy.
+   - `~/.agents/skills/standards/reference/security-principles.md` before any non-local deploy.
 
 End state to confirm out loud: app running on `localhost:<assigned port>`, login works, env auto-generated, typecheck clean.
 
@@ -141,4 +141,4 @@ Default driver is the **CLI** per `.claude/rules/tool-cli-first-policy.md`: this
 - Composed modules (do not rebuild): `scripts/create-project.sh`, `scripts/dev-start.sh`, `.claude/skills/setup-providers/`, `/handoff`, `docs/fork-checklist-brand.md`.
 - State helper: `.claude/skills/setup-providers/scripts/state.sh` (run with `PROJECT_ROOT` set to the fork dir).
 - Fork docs front-door: `docs/fork-guide.md` (Phase 3 wires `/start-here` as step 0).
-- Security gate: `~/.claude/skills/standards/reference/security-principles.md`.
+- Security gate: `~/.agents/skills/standards/reference/security-principles.md`.

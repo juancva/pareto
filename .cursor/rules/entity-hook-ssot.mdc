@@ -9,7 +9,7 @@ alwaysApply: false
 
 **Policy:** Client code that reads a domain entity MUST use the canonical hook from `@repo/hooks`. Raw `supabase.rpc()` or `supabase.from()` calls for listed entities are a bypass.
 
-Standard (SSoT): `.claude/skills/project-standards/reference/data-fetching.md`
+Standard (SSoT): the `project-standards` skill (`data-fetching`)
 
 ## Trigger
 
@@ -76,4 +76,4 @@ Factory modules (`packages/hooks/src/queries/<entity>.ts`) MUST NOT carry `"use 
 
 ## Reference
 
-Standard: `.claude/skills/project-standards/reference/data-fetching.md`, `.claude/skills/project-standards/reference/data-fetching.md`
+Standard: the `project-standards` skill (`data-fetching`)

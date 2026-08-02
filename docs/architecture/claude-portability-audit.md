@@ -121,7 +121,7 @@ Priority order (1 = first):
 | 244-252 (PM Tool) | Linear PKO config                                                      | Personal workspace         |
 | 191               | `/start-wave` mention                                                  | Personal worktree workflow |
 | 237               | `MEMORY.md` thread-end / session-end note                              | Personal lifecycle         |
-| 241               | Reference to `~/.claude/docs/planning-pipeline.md`, `ai-build-loop.md` | Personal docs              |
+| 241               | Reference to `~/.agents/docs/planning-pipeline.md`, `ai-build-loop.md` | Personal docs              |
 | 229               | `/agent-os:inject-standards` runs                                      | Personal pipeline          |
 
 ## Phase 2 deliverables (next phase, NOT this phase)

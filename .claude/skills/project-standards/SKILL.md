@@ -39,4 +39,4 @@ Load the relevant reference doc(s) before implementing or reviewing:
 - **WHY/WHAT** (domain, decisions) live in `docs/` + `CONTEXT.md` + ADRs.
 
 ## Self-heal
-Fold new discoveries back into the section that owns them as you run; use the edit ritual when asked to improve this skill. See `~/.claude/docs/skill-self-heal.md`.
+Fold new discoveries back into the section that owns them as you run; use the edit ritual when asked to improve this skill. See `~/.agents/docs/skill-self-heal.md`.
