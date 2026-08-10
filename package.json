@@ -45,7 +45,7 @@
   "devDependencies": {
     "dependency-cruiser": "^17.4.3",
     "husky": "^9.1.7",
-    "tsx": "^4.19.2",
+    "tsx": "^4.23.10",
     "turbo": "latest",
     "typescript": "^5"
   },
