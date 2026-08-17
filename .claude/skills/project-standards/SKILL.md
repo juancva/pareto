@@ -37,6 +37,3 @@ Load the relevant reference doc(s) before implementing or reviewing:
 - **AGENTS.md** keeps facts (routes, commands, proxy.ts) + 1-line policy anchors; the HOW is here.
 - **Runbooks/procedures** live in `docs/operations-sop/`, not here.
 - **WHY/WHAT** (domain, decisions) live in `docs/` + `CONTEXT.md` + ADRs.
-
-## Self-heal
-Fold new discoveries back into the section that owns them as you run; use the edit ritual when asked to improve this skill. See `~/.agents/docs/skill-self-heal.md`.
