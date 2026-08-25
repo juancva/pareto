@@ -2,7 +2,7 @@
 
 ## Project Purpose
 
-Staff-grade Pareto quality bar (defined in global AGENTS.md). **Clarity Triad** + **Foundations axis** (judge code as Code-as-Context for the FUTURE, not conformity to current code; pre-existing bad patterns are CaC-debt): full definition + 7 binary proxies in the `standards` skill (`architecture-fundamentals`); clarity-census audit per ADR-0114.
+Staff-grade quality bar: **Clarity Triad** + **Foundations axis** (judge code as Code-as-Context for the FUTURE, not conformity to current code; pre-existing bad patterns are CaC-debt): full definition + 7 binary proxies in the `standards` skill (`architecture-fundamentals`); clarity-census audit per ADR-0114.
 
 Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current feature set + status (SoT): `docs/product/app-snapshot.md`. Roadmap: `docs/product/roadmap-ideas.md`.
 **Target apps:** SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM/ERP, e-commerce, fintech.
@@ -11,7 +11,7 @@ Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current fea
 
 Hierarchy **RPC > Edge Function > Route Handler > Server Action** (matrix + patterns: skill `project-standards` `backend-layers`, ADR-0062). **Entity hook SSoT** (one canonical hook per entity in `packages/hooks/src/`, ADR-0088) and **cross-platform parity** (web-first; DB/RPC/hooks/validators/types in `packages/`, UI per surface; order migration -> typegen -> validator -> hook -> web UI -> mobile UI, ADR-0089): detail in `project-standards` (`data-fetching`, `mobile`) + the matching `paths:` rules.
 
-**NEVER (anchors):** webhooks in `apps/web/app/api/` if mobile exists (Vercel rollback kills billing); SQL-pure logic in Route Handlers/Server Actions (loses RLS). Server Actions need >=95% web-only-for-2-years certainty.
+**NEVER (anchors):** webhooks in `apps/web/app/api/` if mobile exists; SQL-pure logic in Route Handlers/Server Actions; Server Actions without >=95% web-only-for-2-years certainty. Why + patterns: `backend-layers` reference, rule `backend-layer-selection.md`.
 
 ## Commands
 
@@ -53,7 +53,7 @@ Mobile standards: `project-standards` skill (`mobile`). ADR-0060: `packages/ui` 
 
 ### Planning
 
-Default grilling skill = `grill-with-docs` (stress-test the plan against the DAC domain model + update `docs/`/ADRs inline), NOT `grill-me`. This repo is DAC-backed, so always prefer the docs-aware variant.
+On a grill trigger, RECOMMEND the user run `/grill-with-docs` (it is `disable-model-invocation`, so the agent cannot start it): it stress-tests the plan against the DAC domain model and updates `docs/`/ADRs inline. This repo is DAC-backed, so the docs-blind variants (`grilling`, `grill-me`) are the fallback, never the first suggestion.
 
 ### Branch Strategy
 
@@ -69,9 +69,7 @@ main (ultra-clean, forkable) ← squash ← dev (functional features) ← merge 
 
 ### Supabase Local + Squash
 
-`pnpm supabase:start` / `:reset` / `:status` / `:stop`. Slot 0 (ports 54321/54322/54323/3000). `dev-start.sh` auto-injects keys into `apps/web/.env.local`.
-
-Squash-to-main: `supabase migration squash` then `supabase db reset` then `git merge --squash dev`. See `scripts/squash-to-main.sh`.
+Local Supabase lifecycle (`pnpm supabase:*`, slot 0 ports, key injection) and the squash-to-main runbook: `docs/operations-sop/local-setup.md`, `scripts/squash-to-main.sh`, then `docs/operations-sop/post-squash-hardening.md`.
 
 ## Architecture
 
@@ -79,7 +77,7 @@ Squash-to-main: `supabase migration squash` then `supabase db reset` then `git m
 
 ### Monorepo Structure
 
-Layout, structure contract (ADR-0059), intentional patterns: `docs/architecture/monorepo/structure.md`. Top 5 most-violated rules: (1) tests live with code, (2) `.env.example` in `apps/{app}/` not root, (3) every tsconfig extends `@repo/config/typescript/*`, (4) no empty dirs, (5) root clean (no ghost `.next/`).
+Layout, structure contract (ADR-0059), intentional patterns and the most-violated rules: `docs/architecture/monorepo/structure.md`; mechanism: `project-standards` (`monorepo-conventions`).
 
 ### Route Structure
 
@@ -90,7 +88,7 @@ Layout, structure contract (ADR-0059), intentional patterns: `docs/architecture/
 
 ### Session (proxy.ts)
 
-NEVER use a global Supabase client. Create a new client per request on server. Five-client reference + PUBLIC_FILES vs PUBLIC_ROUTES rules: `docs/features/auth/session/proxy-pattern.md`. Rule: `.claude/rules/proxy-public-files.md`.
+NEVER use a global Supabase client on the server; one client per request. Five-client reference + `PUBLIC_FILES` vs `PUBLIC_ROUTES`: `docs/features/auth/session/proxy-pattern.md`, rule `proxy-public-files.md`, skill `project-standards` (`supabase-rpc-rls`).
 
 ### Auth + Domain Terms
 
@@ -99,12 +97,11 @@ Auth-form (client) vs server-component `createClient()` patterns: `project-stand
 
 ## Design System
 
-Search order shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom; install via CLI only. Pipeline + full mechanism: skill `project-standards` (`frontend-ui`), `docs/design-system/README.md`, rule `design-system-enforcement.md`.
-**Marketing (anchor):** first above-the-fold `<Image>` in any marketing route MUST set `priority`.
+Search order shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom; install via CLI only. **Marketing anchor:** the first above-the-fold `<Image>` in any marketing route MUST set `priority`. Pipeline + mechanism: skill `project-standards` (`frontend-ui`), `docs/design-system/README.md`, rule `design-system-enforcement.md`.
 
 ## Key Conventions
 
-- **Web conventions:** `@/` aliases (never `../`); semantic tokens only (never hardcoded colors); dark mode via CSS vars + `next-themes` `dark:` variants (never conditional render); named exports. Detail: skill `project-standards` (`frontend-ui`).
+- **Web conventions** (`@/` aliases, semantic tokens, dark mode via CSS vars, named exports): skill `project-standards` (`frontend-ui`) + rule `design-system-enforcement.md`.
 - **Env vars web:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`. Mobile: same with `EXPO_PUBLIC_*`.
 - **Realtime (MANDATORY):** every mutable-data UI uses Supabase Realtime. Skip needs comment `// realtime: skipped: {reason}: authorized by {name} on {date}`. Skill: `project-standards` (`supabase-rpc-rls`).
 - **Observability (opt-in):** PostHog via `lib/observability/` only (`reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`). OFF localhost; `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022.
@@ -120,7 +117,7 @@ Generic inviolable rules (RLS INSERT/UPDATE parity, least privilege, never trust
 
 ## Logging Strategy
 
-**Anchor:** `logError()` mandatory in every try/catch. DB-first (`lib/logging/` always-on, PostHog opt-in, ADR-0022); `logAudit()`/`logAnalytics()`/`logIntegration()` recommended. Mechanism + DDL: skill `project-standards` (`observability-logging`, `database`).
+**Anchor:** `logError()` mandatory in every try/catch. The other helpers, DB-first strategy (ADR-0022), sanitizer and DDL: skill `project-standards` (`observability-logging`, `database`), rules `logging-enforcement.md` + `log-sanitization.md`.
 
 ## Standards & Documentation
 
@@ -130,21 +127,21 @@ Generic inviolable rules (RLS INSERT/UPDATE parity, least privilege, never trust
 
 **ADRs:** full index with per-ADR load-context in `docs/index.yml`; bodies in `docs/decisions/`. Load on demand.
 
-DAC sync: small (1-2 docs) update in the main thread; large (3+ files / architectural) batch deliberately. Capture verbal business rules/thresholds into `docs/`. Sub-agents do not inherit skills; pass the relevant `standards`/`project-standards` reference content explicitly in the sub-agent prompt.
+DAC sync cadence + verbal-knowledge capture: rule `dac.md` (always-on). Sub-agents do not inherit skills; pass the relevant `standards`/`project-standards` reference content explicitly in the sub-agent prompt.
 
 ## Pattern SSoT (code-as-context)
 
 Highest-traffic patterns; consult the owning skill BEFORE writing equivalents.
 
 - **Build a data module by analogy (START HERE):** before a list/table, cursor feed, search, form/CRUD, or detail view, open `docs/architecture/patterns/canonical-module-patterns.md` (best existing module per category). Examples not mandates; if no exemplar, suggest or ask.
-- **Response envelopes (MANDATORY anchor):** RPC flat snake_case `{data, total, page, page_size, total_pages}` (offset) or `{data, has_more, next_cursor}` (cursor); Edge `{data, error}` + HTTP status.
+- **Response envelopes (MANDATORY anchor):** RPC flat snake_case (offset or cursor shape), Edge `{data, error}` + HTTP status; never a bespoke shape. Exact keys: `project-standards` (`supabase-rpc-rls` § 3).
 - **DRY / DB functions:** check `docs/architecture/technical-inventory/db-functions.md` (RPC registry) before creating new logic.
 - **Search, pagination, 3-tier data fetching (ADR-0113), cache tiers:** skill `project-standards` (`data-fetching`, `frontend-ui`, `database`, `supabase-rpc-rls`).
 
 ## Lifecycle Documentation
 
 Present: `docs/product/app-snapshot.md`. Past: `docs/decisions/` (ADRs, immutable). Future: `docs/product/roadmap-ideas.md`. Timeline: `CHANGELOG.md`.
-After code: sync docs. Feature complete: ship-feature docs sync. Decision: record an ADR. Never re-debate recorded ADRs.
+After code: sync docs (`docs/product/app-snapshot.md`, technical inventory, `CHANGELOG.md`; cadence in rule `dac.md`). Decision: record an ADR. Never re-debate recorded ADRs.
 
 ## PM Tool
 
