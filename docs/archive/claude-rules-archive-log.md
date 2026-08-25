@@ -1,11 +1,7 @@
----
-description: Archived Rules Log
-globs: ".claude/rules/**"
-alwaysApply: false
----
-
-
 # Archived Rules Log
+
+Ledger, not a rule: moved here from `.cursor/rules/_archive-log.mdc` on 2026-08-25 so `rules/` holds only
+rules (steering-refactor tidy step 8).
 
 Tracked ledger of `.claude/rules/` files moved to `.claude/_archived/rules/` (gitignored).
 Rationale: "more is less" / prevent AI rigidity / guide-don't-instruct. The cost lives in
