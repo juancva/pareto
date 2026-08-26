@@ -114,7 +114,7 @@ agent-browser set viewport 1280 800 ; agent-browser screenshot /tmp/fcm-desktop.
 agent-browser set viewport 390 844 ; agent-browser screenshot /tmp/fcm-mobile.png
 ```
 
-Read the PNGs. Check: no horizontal scroll on mobile, grids reflow, sidebar collapses, status pills colored correctly, drawer opens on click, dark mode keeps contrast. Report "Gate 3: N viewports + light/dark OK" or list what you fixed. Browser engine: agent-browser default per `.claude/rules/browser-engine-policy.md`.
+Read the PNGs. Check: no horizontal scroll on mobile, grids reflow, sidebar collapses, status pills colored correctly, drawer opens on click, dark mode keeps contrast. Report "Gate 3: N viewports + light/dark OK" or list what you fixed. Browser engine: agent-browser default per the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`; the repo rule file moved to `_archived/.claude/rules/`).
 
 ### 6. Open and report
 

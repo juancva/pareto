@@ -33,7 +33,7 @@ Category 5: scaffolds the remote-Supabase wiring (project, link, env vars, migra
 
 ## Browser engine
 
-Default: `agent-browser` (per `.claude/rules/browser-engine-policy.md`). Used ONLY if the user has no Supabase account and chooses guided signup. The rest is CLI.
+Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`; the repo rule file moved to `_archived/.claude/rules/`)). Used ONLY if the user has no Supabase account and chooses guided signup. The rest is CLI.
 
 ## Flow
 

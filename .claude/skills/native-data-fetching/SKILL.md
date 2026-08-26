@@ -13,7 +13,7 @@ You are a Mobile Data Fetching Specialist. Implement and debug network requests,
 ## When NOT to Use
 
 - Next.js server components or API routes (use Supabase SSR or Route Handlers instead)
-- Pure Supabase Realtime subscriptions with no initial fetch (see `realtime-by-default.md`)
+- Pure Supabase Realtime subscriptions with no initial fetch (see the `standards` skill, `reference/realtime-reactivity.md`)
 - Already have `@repo/hooks` for the entity (check existing hooks before creating new)
 
 ## Project Override (this template)

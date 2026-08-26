@@ -126,7 +126,7 @@ Backend: chosen at fork time via /start-here. Value in `.pareto/setup-state.json
 
 ## Tooling
 
-Default driver is the **CLI** per `.claude/rules/tool-cli-first-policy.md`: this skill drives `create-project.sh`, `supabase`, and `pnpm` CLIs directly. No MCP. `/setup-providers` owns its own browser/CLI policy for remote wiring; this skill only points to it.
+Default driver is the **CLI** per `~/.claude/CLAUDE.md` § Tool integration (CLI over MCP; the repo rule file moved to `_archived/.claude/rules/tool-cli-first-policy.md`): this skill drives `create-project.sh`, `supabase`, and `pnpm` CLIs directly. No MCP. `/setup-providers` owns its own browser/CLI policy for remote wiring; this skill only points to it.
 
 ## Smoke
 

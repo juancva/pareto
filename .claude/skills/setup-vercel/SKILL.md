@@ -33,7 +33,7 @@ Category 5: scaffolds the Vercel project + env + first deploy end-to-end.
 
 ## Browser engine
 
-Default: `agent-browser` (per `.claude/rules/browser-engine-policy.md`). Used ONLY for guided signup. All linking, env, and deploy are CLI.
+Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`; the repo rule file moved to `_archived/.claude/rules/`)). Used ONLY for guided signup. All linking, env, and deploy are CLI.
 
 ## Flow
 
