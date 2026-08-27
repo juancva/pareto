@@ -81,4 +81,3 @@ eas submit --platform {platform} --profile production
 ## Related
 
 - `/expo-deployment`: Full Expo deployment guide with environment strategy
-- `/expo-cicd-workflows`: GitHub Actions setup for automated EAS builds
