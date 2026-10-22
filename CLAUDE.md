@@ -15,45 +15,12 @@ Hierarchy **RPC > Edge Function > Route Handler > Server Action** (matrix + patt
 
 ## Commands
 
-```bash
-pnpm dev:start    # Full startup: Docker + Supabase + kill port 3000 + web dev server
-pnpm dev          # Web dev server only (assumes Supabase already running)
-pnpm dev:mobile   # Expo dev server (mobile, separate terminal)
-pnpm dev:all      # Web + mobile in parallel via Turbo
-pnpm build        # Production build
-pnpm lint         # ESLint
-
-pnpm dlx shadcn@latest add <component-name>   # Add shadcn/ui component (never copy-paste)
-
-# Testing
-pnpm test:critical  # P0 only (auth) - deploy gate
-pnpm test:pr        # All unit tests - PR gate
-pnpm test:ci        # P0 + key P1 (auth, rpcs, logging) - CI
-pnpm test:all       # Full suite incl. integration/E2E
-```
+Scripts: `package.json`. Test tiers and which one gates deploy, PR and CI: `project-standards` (`testing-tooling`).
 
 **Start a fork:** `/start-here` (backend choice + create-project.sh -> dev:start -> verify -> setup-providers). **Post-fork:** `/setup-providers` (Supabase remote + Vercel + Resend). See `docs/integrations/setup-providers.md`.
 Package manager: **pnpm** (lockfile enforced). First local run: `pnpm dev:start` (`scripts/dev-start.sh`).
 
-### Monorepo + Mobile Commands
-
-```bash
-pnpm --filter @repo/web dev           # Next.js
-pnpm --filter @repo/mobile start      # Expo dev client
-pnpm supabase:gen:types               # → packages/types/database.types.ts
-
-eas build --platform ios --profile preview
-eas update --channel preview --message "msg"
-```
-
-Mobile env vars use `EXPO_PUBLIC_*`. After changing `apps/web/.env.local`, run `pnpm sync-env:mobile` (ADR-0061).
-Mobile standards: `project-standards` skill (`mobile`). ADR-0060: `packages/ui` stub intentional (web=shadcn, mobile=reusables, SSoT=`packages/config/tailwind/tokens.ts`).
-
 ## Development Workflow
-
-### Planning
-
-On a grill trigger, RECOMMEND the user run `/grill-with-docs` (it is `disable-model-invocation`, so the agent cannot start it): it stress-tests the plan against the DAC domain model and updates `docs/`/ADRs inline. This repo is DAC-backed, so the docs-blind variants (`grilling`, `grill-me`) are the fallback, never the first suggestion.
 
 ### Branch Strategy
 
@@ -73,18 +40,11 @@ Local Supabase lifecycle (`pnpm supabase:*`, slot 0 ports, key injection) and th
 
 ## Architecture
 
-**Stack:** Next.js 16 (App Router) · Expo SDK 55 (React Native) · Supabase (auth, DB) · React 19 · Tailwind + shadcn/ui (web) · NativeWind + react-native-reusables (mobile) · TypeScript strict
-
 ### Monorepo Structure
 
 Layout, structure contract (ADR-0059), intentional patterns and the most-violated rules: `docs/architecture/monorepo/structure.md`; mechanism: `project-standards` (`monorepo-conventions`).
 
-### Route Structure
-
-- `/`: public landing. `(auth)` group: `/login`, `/sign-up`, `/forgot-password`, `/update-password`, `/sign-up-success`, `/error`, `/callback`, `/confirm`
-- `(app)` group (sidebar layout): `/portal/dashboard`, `/portal/account`, `/admin/users`, `/admin/audit-logs`, `/admin/settings`
-- Redirects: `/portal` -> `/portal/dashboard`, `/account` -> `/portal/account`, `/admin` -> `/admin/users`. ADR-0047.
-- Full route inventory (SoT): `docs/architecture/technical-inventory/routes.md`.
+Route inventory (SoT): `docs/architecture/technical-inventory/routes.md`. Redirects: ADR-0047.
 
 ### Session (proxy.ts)
 
@@ -102,10 +62,9 @@ Search order shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom; i
 ## Key Conventions
 
 - **Web conventions** (`@/` aliases, semantic tokens, dark mode via CSS vars, named exports): skill `project-standards` (`frontend-ui`) + rule `design-system-enforcement.md`.
-- **Env vars web:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`. Mobile: same with `EXPO_PUBLIC_*`.
 - **Realtime (MANDATORY):** every mutable-data UI uses Supabase Realtime. Skip needs comment `// realtime: skipped: {reason}: authorized by {name} on {date}`. Skill: `project-standards` (`supabase-rpc-rls`).
 - **Observability (opt-in):** PostHog via `lib/observability/` only (`reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`). OFF localhost; `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022.
-- **MCPs:** shadcn (`.mcp.json`) for component search. PostHog + Sentry MCPs available for debugging.
+- **MCPs:** PostHog + Sentry MCPs available for debugging; shadcn MCP in `.mcp.json`.
 - **llms.txt:** `apps/web/public/llms.txt` (served at `/llms.txt`) for AI crawlers (skill `project-standards`, `frontend-ui`).
 
 ## Security Rules (CRITICAL, inviolable)

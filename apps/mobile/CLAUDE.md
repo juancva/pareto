@@ -11,3 +11,5 @@
 - Path-specific edit-time guards: `../../.claude/rules/*` (cross-platform-parity, monorepo-import-guard, etc.).
 
 Cross-platform order (web-first): migration -> typegen -> validator -> hook -> web UI -> mobile UI. `packages/ui` is an intentional stub (ADR-0060): web=shadcn, mobile=reusables, shared SSoT = `packages/config/tailwind/tokens.ts`.
+
+EAS builds and OTA updates: `eas build --platform ios --profile preview`, `eas update --channel preview --message "msg"`.
