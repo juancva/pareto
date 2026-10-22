@@ -24,13 +24,7 @@ Package manager: **pnpm** (lockfile enforced). First local run: `pnpm dev:start`
 
 ### Branch Strategy
 
-```
-main (ultra-clean, forkable) ← squash ← dev (functional features) ← merge ← feat/*
-```
-
-- `feat/*` branches from `dev`, merges back to `dev`
-- `dev` receives complete features after quality gates pass
-- `main` = clean milestones via `git merge --squash dev`; never commit directly
+`main ← squash ← dev ← merge ← feat/*`, with no `staging` tier; the decision is ADR-0009 (`docs/decisions/0009-supabase-local-branch-strategy-squash.md`). `main` only receives `git merge --squash dev`; never commit to it directly.
 
 **Quality gates `feat/*` -> `dev`:** (1) `npx tsc --noEmit && pnpm lint` 0 new errors; (2) remove AI slop; (3) review resolves critical/should-fix findings.
 
@@ -57,7 +51,7 @@ Auth-form (client) vs server-component `createClient()` patterns: `project-stand
 
 ## Design System
 
-Search order shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom; install via CLI only. **Marketing anchor:** the first above-the-fold `<Image>` in any marketing route MUST set `priority`. Pipeline + mechanism: skill `project-standards` (`frontend-ui`), `docs/design-system/README.md`, rule `design-system-enforcement.md`.
+Component search order and install: skill `project-standards` (`frontend-ui`). **Marketing anchor:** the first above-the-fold `<Image>` in any marketing route MUST set `priority`. Pipeline + mechanism: skill `project-standards` (`frontend-ui`), `docs/design-system/README.md`, rule `design-system-enforcement.md`.
 
 ## Key Conventions
 
@@ -69,7 +63,7 @@ Search order shadcn/ui > Supabase UI > Vercel AI Elements > Magic UI > Custom; i
 
 ## Security Rules (CRITICAL, inviolable)
 
-Generic inviolable rules (RLS INSERT/UPDATE parity, least privilege, never trust frontend, never commit secrets) live in global AGENTS.md + the `standards` skill (`security-principles`). Project-specific:
+Generic inviolable rules (RLS INSERT/UPDATE parity, least privilege, never trust frontend, never commit secrets) live in the user's global instructions (`~/.claude/CLAUDE.md`; `AGENTS.md` in Codex) + the `standards` skill (`security-principles`). Project-specific:
 
 - **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `lib/supabase/proxy.ts`. Everything else needs auth.
 - **Redirect validation:** `validateRedirectUrl()` from `lib/auth/redirect.ts`; canonical param `return-url`. Skill `project-standards` (`supabase-rpc-rls`). ADRs 0041, 0043.
