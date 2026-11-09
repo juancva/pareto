@@ -46,7 +46,7 @@ Regenerating the HTML by asking the model to redraw it each time causes drift (c
 |--------|--------------|
 | `docs/architecture/technical-inventory/test-coverage-matrix.md` | `### User Flows (E2E)` -> `#### Summary` table: flow, category, priority, status (the deterministic core) |
 | `docs/product/app-snapshot.md` | `## Route Map` table; `### Known Bugs` + `### Tech Debt` for the health summary |
-| `CONTEXT.md` | Project framing for the intro line; hashed into the manifest |
+| `GLOSSARY.md` | Project framing for the intro line; hashed into the manifest |
 
 If a source path differs in this fork, adjust the flags. Read `references/gotchas.md` before editing any script.
 
@@ -76,7 +76,7 @@ If it prints `FRESH`, tell the user the dashboard is already current and ask whe
 python3 .claude/skills/feature-coverage-map/scripts/extract-flows.py \
   --matrix docs/architecture/technical-inventory/test-coverage-matrix.md \
   --snapshot docs/product/app-snapshot.md \
-  --context CONTEXT.md \
+  --context GLOSSARY.md \
   --out /tmp/fcm-model.json
 ```
 

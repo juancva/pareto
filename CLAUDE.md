@@ -46,7 +46,7 @@ NEVER use a global Supabase client on the server; one client per request. Five-c
 
 ### Auth + Domain Terms
 
-`CONTEXT.md` (root) = shared domain terms (User, Profile, App Role, Organization, Audit Log); read before generating. Detail in DAC `docs/context/`.
+`GLOSSARY.md` (root) = shared domain terms (User, Profile, App Role, Organization, Audit Log); read before generating. Detail in DAC `docs/context/`.
 Auth-form (client) vs server-component `createClient()` patterns: `project-standards` (`frontend-ui`, `supabase-rpc-rls`). `components/ui/` is read-only (shadcn-managed).
 
 ## Design System

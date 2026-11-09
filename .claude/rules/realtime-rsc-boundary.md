@@ -10,7 +10,7 @@ standards:
 
 **Policy:** mutable data NEVER travels as a static RSC prop into a client component. A server component that fetches a mutable listed entity either seeds the canonical hook's cache (Mechanism A "Live Query": prefetch/setQueryData + HydrationBoundary) or stays RSC-pure behind a `RealtimeRefreshListener` (Mechanism B "Live Refresh"). Never both for the same UI.
 
-Standard (SSoT): the `project-standards` skill (`supabase-rpc-rls`) ("RSC boundary" section). Terms: root `CONTEXT.md`.
+Standard (SSoT): the `project-standards` skill (`supabase-rpc-rls`) ("RSC boundary" section). Terms: root `GLOSSARY.md`.
 
 ## Trigger
 

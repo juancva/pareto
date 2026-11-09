@@ -18,7 +18,7 @@ no()   { echo "FAIL $1 -- $2"; fail=$((fail+1)); }
 python3 "$SK/extract-flows.py" \
   --matrix docs/architecture/technical-inventory/test-coverage-matrix.md \
   --snapshot docs/product/app-snapshot.md \
-  --context CONTEXT.md --out "$TMP/model.json" 2>/dev/null
+  --context GLOSSARY.md --out "$TMP/model.json" 2>/dev/null
 n=$(python3 -c "import json;m=json.load(open('$TMP/model.json'));print(len(m['flows']))" 2>/dev/null)
 groups=$(python3 -c "import json;m=json.load(open('$TMP/model.json'));print(len(m['routes']))" 2>/dev/null)
 if [ "$n" = "31" ] && [ "$groups" -ge 1 ] 2>/dev/null; then ok "O1 extract ($n flows, $groups route groups)"; else no "O1 extract" "got $n flows, $groups groups"; fi
@@ -53,7 +53,7 @@ if [ $rc -eq 0 ] && echo "$out" | grep -q FRESH; then ok "O3 freshness FRESH (ex
 python3 - "$TMP/out.html" "$TMP/stale.html" <<'PY'
 import re,sys
 h=open(sys.argv[1],encoding='utf-8').read()
-h=re.sub(r'("CONTEXT.md": ")[0-9a-f]{32}(")', r'\1deadbeefdeadbeefdeadbeefdeadbeef\2', h)
+h=re.sub(r'("GLOSSARY.md": ")[0-9a-f]{32}(")', r'\1deadbeefdeadbeefdeadbeefdeadbeef\2', h)
 open(sys.argv[2],'w',encoding='utf-8').write(h)
 PY
 out=$(python3 "$SK/check-freshness.py" --html "$TMP/stale.html" 2>&1); rc=$?

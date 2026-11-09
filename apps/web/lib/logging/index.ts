@@ -59,7 +59,7 @@ async function callRpc(
 /** Options for logError(). */
 export interface LogErrorOpts {
   /**
-   * Alertable error (CONTEXT.md): besides writing system_logs, page PostHog
+   * Alertable error (GLOSSARY.md): besides writing system_logs, page PostHog
    * (reportError) with the SAME sanitized payload. Use for errors a human must
    * act on (e.g. GDPR consent write failure) — never hand-build a manual
    * logError + reportError double call.

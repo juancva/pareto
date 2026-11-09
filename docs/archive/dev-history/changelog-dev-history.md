@@ -128,7 +128,7 @@ Versioning: `YYYY-MM-DD-name` — date-first for chronological sorting, name for
 - **`.templateignore` defensive additions:** `.archive`, `trees`, `plan-status.yml` (all `.gitignore`d but lacked layered defense).
 - **`CLAUDE.md.template` enriched with parity-shipped rules.** Was 3.5 KB vs project CLAUDE.md 10.5 KB. Added commands (`dev:mobile`, `dev:all`, `sync-env:mobile`, `test:*`, `supabase:gen:types`), expanded Security Rules CRITICAL block (RLS parity, redirect validation, webhook signature), added Realtime by Default + Logging Strategy sections.
 - **`README.md` accuracy:** test count 399 -> 528+, RPC count 30 -> 31+, marketing routes claim corrected (single-page landing, not 5 inner routes), Admin Portal "planned" -> "shipped".
-- **`CONTEXT.md`:** removed Onboarding glossary entry (feature dropped in migration `20260507154906`).
+- **`GLOSSARY.md`:** removed Onboarding glossary entry (feature dropped in migration `20260507154906`).
 - **`docs/fork-guide.md`:** `pnpm supabase:reset` (was raw CLI); added `pnpm sync-env:mobile` step + `[remotes.production]` uncomment reminder.
 - **`docs/fork-checklist-brand.md`:** `PartoLogo` typo -> `ParetoLogo`.
 

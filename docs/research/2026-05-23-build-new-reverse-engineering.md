@@ -236,7 +236,7 @@ Detalle exhaustivo de los 48 hallazgos en `/tmp/build-new-analysis-out/synthesis
 | EDIT | `CLAUDE.md` (project) Key Conventions | project | ST-01 | +1 line: pointer a llms.txt convention en seccion Key Conventions | XS | H |
 | EDIT | `CLAUDE.md` (project) Security Rules | project | PH-01 | inline ref "Known footgun: ... full context: MEMORY.md > footgun-pedagogy" | XS | M |
 | AUTO-SYNC | `AGENTS.md` | project | post-edit CLAUDE.md | run `/agents-md sync` | - | - |
-| NO ACTION | `CONTEXT.md` | - | - | vocabulario no cambia | - | - |
+| NO ACTION | `GLOSSARY.md` | - | - | vocabulario no cambia | - | - |
 | NO ACTION | `CLAUDE.md` user-level | user | - | hallazgos son project-scoped | - | - |
 
 **Aviso de tamano (auto-health rule J):**

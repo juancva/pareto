@@ -146,7 +146,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--matrix", required=True)
     ap.add_argument("--snapshot", required=True)
-    ap.add_argument("--context", required=True, help="CONTEXT.md path (for manifest)")
+    ap.add_argument("--context", required=True, help="GLOSSARY.md path (for manifest)")
     ap.add_argument("--out", default="-")
     args = ap.parse_args()
 

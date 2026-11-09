@@ -25,7 +25,7 @@ None.
 | Cross-platform parity (ADR-0089) | PASS | 0 |
 | Cross-app imports | PASS | 0 |
 | URL state (nuqs adoption) | PASS with note | 4 read-once auth params use useSearchParams (correct) |
-| Terminology drift (CONTEXT.md) | PASS | 0 |
+| Terminology drift (GLOSSARY.md) | PASS | 0 |
 | packages/hooks export completeness | PASS | 11/11 exported |
 | Mobile shared package consumption | PASS | 6/6 @pareto/* consumed |
 

@@ -84,14 +84,14 @@
 
 ---
 
-## Notas sobre AGENTS.md y CONTEXT.md
+## Notas sobre AGENTS.md y GLOSSARY.md
 
 **AGENTS.md (100 líneas):**
 - Contiene resumen de CLAUDE.md (distillation para Cursor/Codex)
 - After ANY edit a CLAUDE.md, run `/agents-md sync` para actualizar AGENTS.md
 - No requiere change manual en Phase 4; sync es automático
 
-**CONTEXT.md (71 líneas):**
+**GLOSSARY.md (71 líneas):**
 - Glosario de términos de dominio (User, Profile, Organization, etc.)
 - NO REQUIERE CAMBIOS en Phase 4 (reflection items no afectan vocabulario)
 - Nota: PH-06 (Brian no incluye Agent OS) es decision estratégica, no vocabulario
@@ -148,4 +148,4 @@ Escribir edits en orden a ejecutar:
 - **Files to create:** 4 memory files bajo `~/.claude/projects/-Users-juancamilovasquezardila-code-pareto/memory/`
 - **Files to edit:** 2 (CLAUDE.md project, MEMORY.md project)
 - **Auto-sync:** AGENTS.md (no manual edit)
-- **No changes:** CONTEXT.md, README.md, user CLAUDE.md
+- **No changes:** GLOSSARY.md, README.md, user CLAUDE.md

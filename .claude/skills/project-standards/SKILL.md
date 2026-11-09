@@ -36,4 +36,4 @@ Load the relevant reference doc(s) before implementing or reviewing:
   content is mirrored here. The rule fires on file edits; this skill is the explanation + pattern.
 - **AGENTS.md** keeps facts (routes, commands, proxy.ts) + 1-line policy anchors; the HOW is here.
 - **Runbooks/procedures** live in `docs/operations-sop/`, not here.
-- **WHY/WHAT** (domain, decisions) live in `docs/` + `CONTEXT.md` + ADRs.
+- **WHY/WHAT** (domain, decisions) live in `docs/` + `GLOSSARY.md` + ADRs.
