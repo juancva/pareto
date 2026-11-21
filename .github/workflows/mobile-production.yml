@@ -69,7 +69,7 @@ jobs:
 
       - name: Setup Expo and EAS CLI
         if: steps.expo_token.outputs.skip != 'true'
-        uses: expo/expo-github-action@v8
+        uses: expo/expo-github-action@v9
         with:
           eas-version: 16.0.0
           token: ${{ secrets.EXPO_TOKEN }}
