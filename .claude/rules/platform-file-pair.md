@@ -4,6 +4,6 @@ paths: ["packages/**/*.native.ts", "packages/**/*.native.tsx", "packages/**/*.we
 
 # Platform File Pair
 
-Creating a `.native.ts(x)` or `.web.ts(x)` requires a counterpart + shared base types. Full HOW: the `project-standards` skill (`monorepo-conventions`).
+Creating a `.native.ts(x)` or `.web.ts(x)` requires a counterpart + shared base types. Full HOW: the `PROJECT_STANDARDS.md` (`monorepo-conventions`).
 
 **Inviolable:** every `.native.ts(x)` needs a `.web.ts(x)` counterpart (and vice versa) or a documented single-platform comment.

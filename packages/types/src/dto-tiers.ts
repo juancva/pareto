@@ -1,7 +1,7 @@
 /**
  * DTO tier types for API response shaping.
  *
- * Standard: .claude/skills/project-standards/reference/supabase-rpc-rls.md
+ * Standard: docs/standards/supabase-rpc-rls.md
  * Convention:
  *   - Ref = Pick (id + 1-2 display fields) for FK references, dropdowns
  *   - Summary = Pick (5-8 fields) for lists, cards, search results

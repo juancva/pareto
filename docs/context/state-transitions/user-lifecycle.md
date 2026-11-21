@@ -28,4 +28,4 @@ invited --> active --> suspended --> deactivated --> deleted
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
+- See `docs/standards/supabase-rpc-rls.md`

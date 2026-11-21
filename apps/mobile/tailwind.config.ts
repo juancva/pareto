@@ -10,7 +10,7 @@ import type { Config } from "tailwindcss";
  * correct set at runtime — no manual colorScheme propagation required.
  *
  * Token SSoT: packages/config/tailwind/tokens.ts
- * Standard:  .claude/skills/project-standards/reference/frontend-ui.md
+ * Standard:  docs/standards/frontend-ui.md
  *
  * NativeWind v4 requires Tailwind CSS v3 (not v4).
  */

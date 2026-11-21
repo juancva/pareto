@@ -1,23 +1,10 @@
 # Coding Standards
 
-> **Purpose:** discovery bridge for review sub-agents (e.g. `/code-review`).
-> Sub-agents do NOT inherit skills, so this file points them at the standards that
-> otherwise live only in auto-invoked skills. Humans/agents in the main thread should
-> rely on the `standards` + `project-standards` skills directly; this file is the
-> machine-readable index for anything that spawns a sub-agent.
+Before planning, writing or reviewing, read [PROJECT_STANDARDS.md](PROJECT_STANDARDS.md)
+and follow the topic references relevant to the work. This project guidance is available
+in any checkout.
 
-## Project mechanism (SSoT: `project-standards` skill)
-
-The concrete HOW for this stack (Next.js + Supabase + Expo monorepo) lives as plain
-Markdown under `.claude/skills/project-standards/reference/`.
-
-**When reviewing:** read `.claude/skills/project-standards/SKILL.md` (the router; it lists the
-current reference docs and when each applies), then load the `reference/*.md` files relevant to
-the diff and verify against them. Do NOT hardcode the file list here — the skill's own router is
-the source of truth and may grow or shrink over time.
-
-Path-specific edit-time nets live in `.claude/rules/*` (mirror of the reference docs). If a diff
-contradicts a documented pattern, cite the reference file + the rule.
+Path-specific editing rules in `.claude/rules/` also apply.
 
 ## Universal principles (SSoT: user-level `standards` skill)
 

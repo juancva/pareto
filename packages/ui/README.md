@@ -29,4 +29,4 @@ This package is an **intentional stub** -- it is not WIP or forgotten. The decis
 
 The stub reserves the `@repo/ui` namespace for future use. If a viable cross-platform primitive layer emerges (e.g., Tamagui v2 with full RN + DOM parity, or react-native-web maturing), components would move here. Until then, keep components platform-specific and share only tokens and logic.
 
-See also: `.claude/skills/project-standards/reference/monorepo-conventions.md` (Stub Packages section).
+See also: `docs/standards/monorepo-conventions.md` (Stub Packages section).

@@ -112,4 +112,4 @@ if (!session) return <Redirect href="/(auth)/login" />;
 
 ## Standards
 
-The canonical mobile auth flow (3-part getSession + onAuthStateChange + AppState, auth guard in `(app)/_layout.tsx`, PKCE for OAuth, tokens in `expo-secure-store`, no server actions) lives in `.claude/skills/project-standards/reference/mobile.md` ("Auth flow" section).
+The canonical mobile auth flow (3-part getSession + onAuthStateChange + AppState, auth guard in `(app)/_layout.tsx`, PKCE for OAuth, tokens in `expo-secure-store`, no server actions) lives in `docs/standards/mobile.md` ("Auth flow" section).

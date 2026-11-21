@@ -88,4 +88,4 @@ echo "✅ Pre-fork security checks passed"
 
 - Secret rotation schedule: `./secret-rotation-log.md`
 - ADR-0091: fork-time `index.yml` filtering
-- Skill: `project-standards` (security section covers CORS, RLS, auth hardening mechanisms)
+- `PROJECT_STANDARDS.md` (security section covers CORS, RLS, auth hardening mechanisms)

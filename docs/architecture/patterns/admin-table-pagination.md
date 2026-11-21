@@ -3,8 +3,8 @@ TITLE: Admin Table Pagination (Pareto)
 AI_CONTEXT: Load when changing admin Users or Audit logs pagination, footer totals, rows-per-page visibility, FIXED_ADMIN_TABLE_PAGE_SIZE, or restoring full "Showing …" copy. Single runbook with file map, flags, and restore checklists. Search strings PARETO_PAGINATION_RANGE_COPY and PARETO_ADMIN_ROWS_PER_PAGE_UI.
 DEPENDENCIES:
   - ../../decisions/0049-cursor-pagination-for-append-only-tables.md
-  - .claude/skills/project-standards/reference/frontend-ui.md
-  - .claude/skills/project-standards/reference/frontend-ui.md
+  - docs/standards/frontend-ui.md
+  - docs/standards/frontend-ui.md
 TECH: [nextjs]
 ---
 
@@ -12,7 +12,7 @@ TECH: [nextjs]
 
 ## Why this doc exists
 
-Footer behavior for **Users** (offset) and **Audit logs** (cursor) is controlled by a few flags and shared constants. This file is the **DAC runbook**: where to edit, what to search, and how to restore optional UI. Narrative standards and typography live in **`.claude/skills/project-standards/reference/frontend-ui.md`** (Pagination sections) and **`.claude/skills/project-standards/reference/frontend-ui.md`**.
+Footer behavior for **Users** (offset) and **Audit logs** (cursor) is controlled by a few flags and shared constants. This file is the **DAC runbook**: where to edit, what to search, and how to restore optional UI. Narrative standards and typography live in **`docs/standards/frontend-ui.md`** (Pagination sections) and **`docs/standards/frontend-ui.md`**.
 
 ## Repo search strings
 

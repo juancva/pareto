@@ -41,7 +41,7 @@ Full rationale for trigger design (SECURITY DEFINER, COALESCE patterns): `docs/d
 | `append_only_user_consents`    | `user_consents`      | BEFORE UPDATE OR DELETE | `enforce_append_only()` | Same as above, applied to user_consents (GDPR Article 7 immutability). | `supabase/migrations/20260522230314_slice2_db_hardening.sql` |
 | `append_only_email_events`     | `email_events`       | BEFORE UPDATE OR DELETE | `enforce_append_only()` | Same as above, applied to email_events (Resend delivery event log). | `supabase/migrations/20260525194545_email_events.sql` |
 
-**Trigger function `enforce_append_only()`:** Raises `'Table % is append-only; UPDATE and DELETE are not permitted'` (ERRCODE 42501). Defense-in-depth: even if a future migration adds an UPDATE policy, the trigger raises before data changes. Added in slice 2 hardening (S2-D01). Standard: `.claude/skills/project-standards/reference/database.md`.
+**Trigger function `enforce_append_only()`:** Raises `'Table % is append-only; UPDATE and DELETE are not permitted'` (ERRCODE 42501). Defense-in-depth: even if a future migration adds an UPDATE policy, the trigger raises before data changes. Added in slice 2 hardening (S2-D01). Standard: `docs/standards/database.md`.
 
 ## Triggers (P1 — Pending)
 
@@ -58,9 +58,9 @@ Two RLS policies on `realtime.messages` lock down who can publish to Realtime br
 | `realtime_broadcast_private` | `20260515225949_realtime_admin_topics_acl.sql` | Requires `private = true` on every broadcast message sent via `realtime.send()` | Prevents unauthenticated or cross-tenant listeners from subscribing to arbitrary channels |
 | `realtime_admin_topics_service_role_only` | `20260516195038_narrow_protect_profile_fields_bypass.sql` | Topic name matches `admin-%` pattern → only `service_role` may publish | Ensures admin-facing channels (`admin-users-updates`, `admin-audit-logs-updates`) cannot be poisoned by authenticated non-admin callers |
 
-**Why this matters:** Without these policies an authenticated user could publish fake `user_updated` or `audit_log_created` events to admin channels, potentially triggering cache invalidation or UI glitches in other admin sessions. Standard: `.claude/skills/project-standards/reference/supabase-rpc-rls.md`.
+**Why this matters:** Without these policies an authenticated user could publish fake `user_updated` or `audit_log_created` events to admin channels, potentially triggering cache invalidation or UI glitches in other admin sessions. Standard: `docs/standards/supabase-rpc-rls.md`.
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/database.md`
-- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
+- See `docs/standards/database.md`
+- See `docs/standards/supabase-rpc-rls.md`

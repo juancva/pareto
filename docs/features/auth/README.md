@@ -48,7 +48,7 @@ Hub doc for the auth surface of this template. Every flow below has its own deep
 
 Failure branches: email already registered -> inline form error; token expired -> `/error` route with retry CTA; RPC failure on role lookup -> fall back to default route (login still succeeds).
 
-Mobile equivalent: same confirm-and-redirect flow via Expo PKCE; OAuth uses `expo-web-browser` + deep link back to the app. See [`.claude/skills/project-standards/reference/mobile.md`](.claude/skills/project-standards/reference/mobile.md) and the mobile coverage note in the Tests section below.
+Mobile equivalent: same confirm-and-redirect flow via Expo PKCE; OAuth uses `expo-web-browser` + deep link back to the app. See [`docs/standards/mobile.md`](../../standards/mobile.md) and the mobile coverage note in the Tests section below.
 
 ## Status at a glance
 

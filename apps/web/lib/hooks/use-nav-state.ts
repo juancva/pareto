@@ -52,7 +52,7 @@ export interface NavState {
  * Prevents the "one reader per component" scatter that existed across nav-user.tsx,
  * nav-user-menu.tsx, and nav-user-mobile.tsx.
  *
- * @see .claude/skills/project-standards/reference/frontend-ui.md — "One reader, one writer for URLs"
+ * @see docs/standards/frontend-ui.md — "One reader, one writer for URLs"
  */
 export function useNavState(role: AppRole): NavState {
   const pathname = usePathname() ?? "";

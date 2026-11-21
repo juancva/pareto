@@ -46,7 +46,7 @@ GOOD: Tested on real mobile device + incognito browser
 
 - [ ] No secrets in client-side code (check Network tab — no service role keys)
 - [ ] CORS configured: `ALLOWED_ORIGINS` set as Supabase secret with prod origins only
-- [ ] Webhook signatures verified (Stripe, Resend) — mechanism: `project-standards` skill, `security`
+- [ ] Webhook signatures verified (Stripe, Resend) — mechanism: `PROJECT_STANDARDS.md`, `security`
 - [ ] Rate limiting on auth endpoints enabled
 - [ ] `enable_signup` evaluated per business model in `supabase/config.toml` production block
 

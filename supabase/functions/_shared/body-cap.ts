@@ -6,7 +6,7 @@
 // measuring real UTF-8 bytes (NOT string.length, which counts UTF-16 code units
 // and undercounts emoji 2-to-1), and rejecting before parse closes the gap.
 //
-// Standard: `.claude/skills/project-standards/reference/backend-layers.md` (Body cap
+// Standard: `docs/standards/backend-layers.md` (Body cap
 // before parse). Sister adapter: `apps/web/lib/security/rate-limit.ts` reads
 // body via `req.text()` for the same reason on the Node side.
 

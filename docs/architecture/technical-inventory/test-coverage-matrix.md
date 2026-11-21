@@ -460,6 +460,6 @@ ADR-0080 declared the storage allowlists MUST-match across runtimes, but nothing
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/testing-tooling.md`
-- See `.claude/skills/project-standards/reference/testing-tooling.md`
-- See `.claude/skills/project-standards/reference/testing-tooling.md`
+- See `docs/standards/testing-tooling.md`
+- See `docs/standards/testing-tooling.md`
+- See `docs/standards/testing-tooling.md`

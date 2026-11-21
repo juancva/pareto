@@ -3,7 +3,7 @@
 # This file (.local.yml) is gitignored and personal; the .example is committed.
 #
 # Used by: ~/.claude/rules/test-identity-resolution.md
-# Convention: .claude/skills/project-standards/reference/testing-tooling.md
+# Convention: docs/standards/testing-tooling.md
 
 # Who you are (the local-part of your personal inbox)
 # Used to generate plus-aliased accounts: {base_local_part}+{tag}@{working_domain}

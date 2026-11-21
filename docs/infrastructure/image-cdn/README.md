@@ -23,4 +23,4 @@ Not implemented yet. Document here when image optimization pipeline is configure
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
+- See `docs/standards/supabase-rpc-rls.md`

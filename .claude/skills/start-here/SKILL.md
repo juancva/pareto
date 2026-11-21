@@ -104,7 +104,7 @@ End state to confirm out loud: app running on `localhost:<assigned port>`, login
 1. **Say it plainly:** "The <backend> path is not implemented yet. v1 does not strip the Supabase data layer; you get the full working base and a planning handoff to design <backend> on top."
 2. **Scaffold the base** anyway (same `create-project.sh <name>` checkpoint as Step 2.1) so the user has a clean, working monorepo + design system + tooling to build on.
 3. **Record the backend choice** in the fork (see below) + **add the AGENTS.md pointer**.
-4. **Fire `/handoff`** to spawn a fresh planning thread. Pass it a curated resume task: "Design and wire the <backend> data layer for the fork at ~/code/<name>; the Supabase layer is present but unused (OQ1: leave-in-place)." Include READ FIRST pointers: `docs/specs/fork-onboarding/spec.md` (Out of scope + OQ1), `.claude/skills/project-standards/reference/backend-layers.md`, and the recorded backend in `~/code/<name>/.pareto/setup-state.json`.
+4. **Fire `/handoff`** to spawn a fresh planning thread. Pass it a curated resume task: "Design and wire the <backend> data layer for the fork at ~/code/<name>; the Supabase layer is present but unused (OQ1: leave-in-place)." Include READ FIRST pointers: `docs/specs/fork-onboarding/spec.md` (Out of scope + OQ1), `docs/standards/backend-layers.md`, and the recorded backend in `~/code/<name>/.pareto/setup-state.json`.
 
 ## Recording the backend choice
 

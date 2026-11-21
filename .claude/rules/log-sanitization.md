@@ -61,7 +61,7 @@ Use sanitize() from @/lib/logging/sanitizer or manually redact before logging.
 
 ## Reference implementation
 
-Pareto equivalent: `apps/web/lib/logging/sanitizer.ts`. Full HOW: the `project-standards` skill (`observability-logging`).
+Pareto equivalent: `apps/web/lib/logging/sanitizer.ts`. Full HOW: the `PROJECT_STANDARDS.md` (`observability-logging`).
 
 ## Skip when
 
@@ -71,7 +71,7 @@ Pareto equivalent: `apps/web/lib/logging/sanitizer.ts`. Full HOW: the `project-s
 
 ## SSoT standard
 
-The `project-standards` skill (`observability-logging`).
+The `PROJECT_STANDARDS.md` (`observability-logging`).
 
 ## Cross-refs
 

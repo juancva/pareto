@@ -13,7 +13,7 @@ standards:
 
 **Policy:** Mobile features that already exist (or have equivalents) on web MUST consume the shared layer in `packages/` instead of re-implementing in `apps/mobile/`. Same applies in reverse for web.
 
-Standard (SSoT): the `project-standards` skill (`mobile`) (Web-First Parity Flow section)
+Standard (SSoT): the `PROJECT_STANDARDS.md` (`mobile`) (Web-First Parity Flow section)
 
 ## Trigger
 

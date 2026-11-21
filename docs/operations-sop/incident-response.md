@@ -24,4 +24,4 @@ Not implemented yet. Document here when incident response procedures are establi
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/observability-logging.md`
+- See `docs/standards/observability-logging.md`

@@ -12,7 +12,7 @@ TECH:
 
 ## Supabase Clients
 
-Six client variants for different execution contexts. See `.claude/skills/project-standards/reference/backend-layers.md`.
+Six client variants for different execution contexts. See `docs/standards/backend-layers.md`.
 
 | Client  | File                      | When to Use                                                                                                                                                                                            |
 | ------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -206,7 +206,7 @@ Server Actions in `apps/web/lib/admin/server-actions.ts`. All gated by `requireA
 | `sendEmail(options)` | `apps/web/lib/email/index.ts` | Sends an email via Resend SDK; logs every attempt to `integration_logs`; dev fallback logs to console when `RESEND_API_KEY` is not set. Server-only (`import "server-only"`). Accepts `{ to, subject, react, tags? }`. Returns `{ data, error }`. |
 | `getBrand()` / `buildEmailLogoUrl()` | `apps/web/lib/email/get-brand.ts` | Server-only, React `cache()`-wrapped. Reads `app_name`, `support_email`, and `postal_address` from `get_public_app_settings()` RPC. `logoUrl` is NOT a setting: `buildEmailLogoUrl()` derives it as a constant from `NEXT_PUBLIC_SUPABASE_URL` (`/storage/v1/object/public/app-assets/branding/email-logo.png`). Returns `Brand`: `{ appName, supportEmail, dashboardUrl, logoUrl?, postalAddress? }`. `logoUrl` returns `undefined` (never `""`) when the base URL is empty, and `postalAddress` when its row is absent/empty, preventing `EmailLayout` from rendering a broken `<Img src="">`. Node adapter; Deno mirror at `supabase/functions/_shared/get-brand.ts` must stay in sync (ADR-0080, ADR-0130). |
 | `welcomeSubject(appName)` | `apps/web/lib/email/templates/welcome.tsx` | Returns the welcome email subject string (`"Welcome to {appName}"`). Named export so the Route Handler imports it without duplicating the string. |
-| `EmailLayout` + 5 primitives | `apps/web/lib/email/components/` | React Email design-system components. Barrel at `components/index.ts`. Exports: `EmailLayout`, `EmailButton`, `EmailHeading`, `EmailText`, `EmailFooter`, `EmailDivider`. Token SSoT: `apps/web/lib/email/styles.ts`. Full doc: `docs/features/email/templates/react-email.md`. Standard: `.claude/skills/project-standards/reference/integrations.md`. |
+| `EmailLayout` + 5 primitives | `apps/web/lib/email/components/` | React Email design-system components. Barrel at `components/index.ts`. Exports: `EmailLayout`, `EmailButton`, `EmailHeading`, `EmailText`, `EmailFooter`, `EmailDivider`. Token SSoT: `apps/web/lib/email/styles.ts`. Full doc: `docs/features/email/templates/react-email.md`. Standard: `docs/standards/integrations.md`. |
 
 ## Auth Guards (Server-Side)
 
@@ -297,7 +297,7 @@ ONE traversal (key-name redaction with SAFE_KEYS allowlist, value regex scrub, J
 
 ### DB applier (`lib/logging/sanitizer.ts`, server-only)
 
-Applied automatically inside `lib/logging/index.ts` before every RPC call. Call sites do not need to sanitize manually; the wiring is at the library boundary. Resolves the DB policy variant: `LOG_STRICT_PII` env override and `exemptEmail` forensic option (ADR-0123). Canonical sensitive-key list and behavior: `.claude/skills/project-standards/reference/observability-logging.md`. Edit-time guard: `.claude/rules/log-sanitization.md`.
+Applied automatically inside `lib/logging/index.ts` before every RPC call. Call sites do not need to sanitize manually; the wiring is at the library boundary. Resolves the DB policy variant: `LOG_STRICT_PII` env override and `exemptEmail` forensic option (ADR-0123). Canonical sensitive-key list and behavior: `docs/standards/observability-logging.md`. Edit-time guard: `.claude/rules/log-sanitization.md`.
 
 | Export | Description |
 | ------ | ----------- |
@@ -324,6 +324,6 @@ Mobile-only utilities. Platform: `[expo]`.
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/backend-layers.md`
-- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
-- See `.claude/skills/project-standards/reference/observability-logging.md`
+- See `docs/standards/backend-layers.md`
+- See `docs/standards/supabase-rpc-rls.md`
+- See `docs/standards/observability-logging.md`

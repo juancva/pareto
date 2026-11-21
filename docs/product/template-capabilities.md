@@ -3,12 +3,12 @@ TITLE: Template Capabilities
 AI_CONTEXT: Load when documenting what Pareto provides, writing marketing copy, comparing to alternatives, or checking if a capability already exists before building. Comprehensive reference of all template capabilities with AI-verifiable counts.
 DEPENDENCIES:
   - ./app-snapshot.md
-  - .claude/skills/project-standards/reference/
+  - docs/standards/
   - ../../README.md
 TECH: [domain]
 verification:
   shadcn_components: "components/ui/*.tsx"
-  standards: ".claude/skills/project-standards/reference/"
+  standards: "docs/standards/"
   adrs: "docs/decisions/0*.md"
   test_files: "tests/**/*.test.{ts,tsx}"
   rpc_functions: "docs/architecture/technical-inventory/db-functions.md"
@@ -80,7 +80,7 @@ Use these when scoping a **fork** or **MVP**. They name **capability areas**, no
 | **Backend / API**    | P1   | 5 (email Edge Function), 6 (realtime infrastructure)                      | [`edge-functions.md`](../architecture/technical-inventory/edge-functions.md)                                                                                                                               |
 | **Frontend**         | P0   | 1 (auth and account UI), 10 (app shell, design system)                     | [`routes.md`](../architecture/technical-inventory/routes.md), [`components.md`](../architecture/technical-inventory/components.md)                                                                         |
 | **Frontend**         | P1   | 7 (admin), 4 (upload UI)                         | Same                                                                                                                                                                                                       |
-| **Docs / standards** | P1   | 13 (DAC), 14 (standards skills)                                                    | [`index.yml`](../index.yml), `.claude/skills/project-standards/reference/`                                                                                                                                                         |
+| **Docs / standards** | P1   | 13 (DAC), 14 (standards skills)                                                    | [`index.yml`](../index.yml), `docs/standards/`                                                                                                                                                         |
 | **DX / tooling**     | P1   | 11 (tests), 12 (scripts, types)                                            | `package.json`, `vitest.config.ts`                                                                                                                                                                         |
 | **DX / tooling**     | P2   | 15 (AI ecosystem), 25 (monitoring standards without shipped `/api/health`) | Local machine setup                                                                                                                                                                                        |
 
@@ -182,7 +182,7 @@ Cross-platform upload module with avatar and file flows shipped. Web + mobile sh
 - `apps/web/lib/storage/{avatars,constants}.ts` (re-export shims, zero behavior; can be removed in a future cleanup)
 - `apps/web/lib/hooks/use-file-upload.ts` (thin React wrapper: state, progress, retry; delegates to `@repo/storage`)
 - `apps/web/components/file-upload.tsx` and `components/admin/avatar-uploader.tsx` (callers, unchanged by the refactor)
-- Standard: `.claude/skills/project-standards/reference/supabase-rpc-rls.md`. Two-adapters rule: `~/.agents/skills/standards/reference/architecture-fundamentals.md`.
+- Standard: `docs/standards/supabase-rpc-rls.md`. Two-adapters rule: `~/.agents/skills/standards/reference/architecture-fundamentals.md`.
 
 ## 5. Email Infrastructure `[Shipped]`
 
@@ -228,7 +228,7 @@ DB-first logging (always-on baseline) + PostHog (opt-in complement).
 
 - **4-table logging system:** `system_logs` (debug/error), `audit_logs` (compliance trail), `analytics_events` (product metrics), `integration_logs` (third-party API calls)
 - **Server-side logging library** (`lib/logging/`): 7 functions (`logError`, `logWarn`, `logInfo`, `logDebug`, `logAudit`, `logAnalytics`, `logIntegration`)
-- **PII/secret sanitizer** (`lib/logging/sanitizer.ts`, since ADR-0135 a thin DB-policy applier over the unified core `lib/sanitization/scrub.ts`; the PostHog applier `lib/observability/scrub.ts` shares the same walker, with the deliberate UUID divergence: DB preserves, PostHog redacts): `sanitize()` recursively redacts sensitive keys (password, token, secret, _key, email, cvv, ssn, phone, address, dob, national_id, iban, ...) before any log RPC. Email partial-mask `jua***@example.com` by default for debug correlation; `LOG_STRICT_PII=true|1|yes` forces full `[REDACTED]`. `scrubMessage()` regex-scrubs emails + JWTs from freeform `p_message` strings. JSON-shaped string values get parsed, recursed, re-stringified (closes the bypass where callers pass `JSON.stringify(payload)`). SAFE_KEYS allowlist preserves correlation tokens (`idempotency_key`, `request_id`, `trace_id`). 33 dedicated tests under `tests/unit/logging/sanitizer.test.ts`. Standard: `.claude/skills/project-standards/reference/observability-logging.md`. ADR addendum: 0022.
+- **PII/secret sanitizer** (`lib/logging/sanitizer.ts`, since ADR-0135 a thin DB-policy applier over the unified core `lib/sanitization/scrub.ts`; the PostHog applier `lib/observability/scrub.ts` shares the same walker, with the deliberate UUID divergence: DB preserves, PostHog redacts): `sanitize()` recursively redacts sensitive keys (password, token, secret, _key, email, cvv, ssn, phone, address, dob, national_id, iban, ...) before any log RPC. Email partial-mask `jua***@example.com` by default for debug correlation; `LOG_STRICT_PII=true|1|yes` forces full `[REDACTED]`. `scrubMessage()` regex-scrubs emails + JWTs from freeform `p_message` strings. JSON-shaped string values get parsed, recursed, re-stringified (closes the bypass where callers pass `JSON.stringify(payload)`). SAFE_KEYS allowlist preserves correlation tokens (`idempotency_key`, `request_id`, `trace_id`). 33 dedicated tests under `tests/unit/logging/sanitizer.test.ts`. Standard: `docs/standards/observability-logging.md`. ADR addendum: 0022.
 - **Append-only audit tables:** once written, cannot be modified or deleted
 - **PostHog observability layer** (`lib/observability/`): `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`. Activates only when env vars are set; app works fully without it (ADR-0022)
 - **Environment gating:** observability OFF by default in localhost; toggle via `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true`. All events tagged with `environment` property
@@ -278,7 +278,7 @@ Closes SE-01 from build-new reverse engineering. Every fork inherits these from 
 - **Triggers:** PR + push to `dev`/`main`, daily 06:00 UTC schedule (catches CVEs that appear without commits), workflow_dispatch for manual reruns. Uses `pull_request` not `pull_request_target` so secrets stay safe from fork PRs.
 - **`.github/dependabot.yml`:** weekly auto-PRs against `dev` for npm + github-actions ecosystems. Capped at 5 npm + 3 actions PRs, grouped minor + patch to reduce avalanche.
 - **`.github/SECURITY.md`:** private vulnerability disclosure policy. SLAs (72h ack, 7d assessment, 30d/90d fix) plus a "what we care about most" list aimed at template-level patterns (RLS, auth, webhooks, payment idempotency, secrets, CI exploits).
-- **Standard:** `.claude/skills/project-standards/reference/testing-tooling.md` (now indexed in `.claude/skills/project-standards/reference/`, documents pnpm/npm/yarn/bun variants and why `pull_request_target` is unsafe).
+- **Standard:** `docs/standards/testing-tooling.md` (now indexed in `docs/standards/`, documents pnpm/npm/yarn/bun variants and why `pull_request_target` is unsafe).
 - **CodeQL while repo is private:** SARIF upload to the Security tab requires GitHub Advanced Security on private repos. The analyze step uses `continue-on-error` until the repo flips to public; the audit job is the real merge gate today.
 
 ## 10. UI & Design System `[Shipped]`
@@ -374,7 +374,7 @@ Documentation-as-Context designed for AI consumption.
 
 Cross-project conventions that enforce consistency.
 
-- **207 standards** across 6 domains. Verify: `.claude/skills/project-standards/reference/`
+- **207 standards** across 6 domains. Verify: `docs/standards/`
   - **database (20):** audit fields, naming, migrations, soft deletes, primary keys, function security, triggers, pagination, validation
   - **frontend (69):** accessibility (baseline + wcag-22 comprehensive), async UI states, forms, responsive design, SEO, state management, component patterns, dark mode, design-first workflow, route protection patterns, content-area-layout, modal-sheet-drawer-patterns, overlay consistency, UI text capitalization, horizontal overflow prevention, admin-ui-patterns, data-table interactivity, touch targets, Expo/React Native patterns (NativeWind conventions, error boundaries, offline sync), navigation patterns, marketing-layout-rhythm, tailwind-v4-container, mandatory-page-metadata (SSR `<title>` + `description` + OG contract), semantic-html-base-styling (base element styles via `@layer components`), admin-design-system-route (`/admin/design-system` for fork-time visual QA), tailwind-layer-components (layer discipline: components vs utilities)
   - **global (68):** backend layer selection (ADR-0062), code quality, testing strategy (now includes SSR smoke tier for metadata drift detection), git workflow, error handling, logging, security, deployment, documentation structure, user state verification, cross-platform development, platform package rules, monorepo/RN standards, worktree safety, ci-security-scanning (CodeQL + pnpm audit + Dependabot + SECURITY.md; SHIPPED 2026-05-23 via PR #52, see `.github/workflows/security.yml`), logging-parameter-sanitizer (structured log field allowlist to prevent PII leakage in server logs), design-system-enforcement (token violation guard on `.tsx`, check #32 for required-field `data-testid` conventions)
@@ -382,7 +382,7 @@ Cross-project conventions that enforce consistency.
   - **react-query (7):** mutation validation, optimistic updates, query key factory, request dedup, staletime tiers, devtools production gating, mobile query client (AppState focus + NetInfo online manager)
   - **supabase (35):** auth flow, RLS patterns, storage, Edge Functions, webhooks, type generation, session proxy, response envelope, security definer trigger bypass, worktree-db-isolation (per-worktree Supabase instance pattern for parallel agent work without DB collision), rate-limiting-tiers (now covers auth endpoints: `/auth/login`, `/auth/sign-up`, `/auth/forgot-password`)
 - **Declarative format:** rule first, BAD/GOOD examples, Rules section with cross-references
-- Files: `.claude/skills/project-standards/reference/*.md` (project mechanism) + `~/.agents/skills/standards/reference/*.md` (universal principles)
+- Files: `docs/standards/*.md` (project mechanism) + `~/.agents/skills/standards/reference/*.md` (universal principles)
 
 ## 16. AI Developer Ecosystem `[Shipped]`
 
@@ -466,7 +466,7 @@ Systematic error handling from day one, not added after the first production inc
 - **Error boundaries:** `app/error.tsx` (global) catches unhandled React errors, reports via `reportError()`, renders recovery UI. Detects stale-deploy chunk load errors (`ChunkLoadError` / `Loading chunk` pattern) and shows a "Reload page" CTA instead of a generic error message — prevents user confusion after a new deployment.
 - **Auth error mapping:** `toAuthError()` and `toAppError()` (`lib/auth/errors.ts`) map raw Supabase error codes to user-friendly, actionable messages
 - **`useReportBoundaryError` hook:** automatically reports error boundary catches to observability layer
-- **Loading/error/empty states:** every async operation has all three states handled (enforced by `.claude/skills/project-standards/reference/frontend-ui.md`)
+- **Loading/error/empty states:** every async operation has all three states handled (enforced by `docs/standards/frontend-ui.md`)
 - **Skeleton loading:** shimmer placeholders instead of spinners for perceived performance
 - **AlertDialog for destructive actions:** confirmation dialogs before account deactivation, session revocation, and other irreversible operations
 - **Toast notifications:** success/error feedback via Sonner for all user-initiated mutations. Position: top-right with a visible close button. Toast deduplication (300ms window): identical message + type combinations are suppressed so rapid retries or double-clicks never show stacked toasts.
@@ -538,7 +538,7 @@ WCAG 2.1 AA patterns built into the template's components and pages.
 - **Cookie consent system:** `CookieConsentBanner` (GDPR/CCPA, fixed bottom, accept/decline), `lib/consent/` utilities (`getConsentStatus`, `setConsentStatus`, `subscribeToConsentChanges`). SSR-safe. Cross-tab sync via StorageEvent. CONSENT_GRANTED_EVENT bridges banner to PostHog.
 - **Consent-gated analytics:** PostHog only initializes after explicit user consent. `opt_out_capturing()` + `reset()` on revocation. `opt_in_capturing()` on re-grant. Environment property preserved across revoke/re-grant.
 - **Legal pages:** `/legal/privacy` (7 sections: collection, use, cookies, retention, third parties, GDPR/CCPA rights, contact) and `/legal/terms` (9 sections) with canonical URL metadata. Accessible without auth.
-- **Standards defined:** `~/.agents/skills/standards/reference/data-and-privacy.md` (PII handling, data retention, right-to-erasure patterns), `.claude/skills/project-standards/reference/observability-logging.md` (never expose internal errors to users)
+- **Standards defined:** `~/.agents/skills/standards/reference/data-and-privacy.md` (PII handling, data retention, right-to-erasure patterns), `docs/standards/observability-logging.md` (never expose internal errors to users)
 - **Soft deletes by default:** `deleted_at` field on all tables supports future right-to-erasure compliance
 - **Audit logs:** append-only `audit_logs` table provides compliance trail for who changed what, when
 - **DB-backed consent (fork guidance):** `lib/consent/index.ts` uses localStorage (sufficient for most forks). Forks targeting EU users requiring server-side consent proof should store the decision in the database with a timestamp when the user is authenticated.
@@ -548,7 +548,7 @@ WCAG 2.1 AA patterns built into the template's components and pages.
 
 Standards defined, implementation pending.
 
-- **Standards defined:** `.claude/skills/project-standards/reference/observability-logging.md` (health endpoints, uptime monitoring, alerting), `.claude/skills/project-standards/reference/observability-logging.md` (request tracing across services)
+- **Standards defined:** `docs/standards/observability-logging.md` (health endpoints, uptime monitoring, alerting), `docs/standards/observability-logging.md` (request tracing across services)
 - **Environment gating shipped:** observability layer tags all events with `environment` property; alert rules only fire for preview + production
 - **Implementation pending:** `/api/health` endpoint, uptime monitoring integration, correlation ID middleware, structured logging with request IDs. Add when deploying to production.
 
@@ -571,7 +571,7 @@ Turborepo monorepo with shared packages and Expo mobile scaffold.
 - **Zod env validation:** `env.ts` imported as side-effect in `_layout.tsx` for fail-fast startup. `zod` is a direct dependency (not transitive)
 - **EAS configuration:** 3 profiles (development/simulator, preview/internal, production/store). Template infrastructure; forks create their own Expo account
 - **Mobile admin portal (Mobile Parity Week, Phases 5-6):** `apps/mobile/src/app/(app)/admin/` with `dashboard.tsx`, `users.tsx`, `audit-logs.tsx`, `settings.tsx`. Role gate centralized in `_layout.tsx` (useProfile + redirect, fail-closed on error). Audit logs use cursor pagination + Realtime invalidation via canonical `useAdminAuditLogs` hook (`admin-audit-logs-updates` broadcast channel).
-- **Pattern: mobile-admin defers mutations to web.** Settings screen on mobile renders a "managed on web" info card instead of duplicating the mutation forms. Reusable for forks that extend the admin surface without rewriting forms per platform. Aligned with `.claude/skills/project-standards/reference/monorepo-conventions.md` (Web-First Parity Flow).
+- **Pattern: mobile-admin defers mutations to web.** Settings screen on mobile renders a "managed on web" info card instead of duplicating the mutation forms. Reusable for forks that extend the admin surface without rewriting forms per platform. Aligned with `docs/standards/monorepo-conventions.md` (Web-First Parity Flow).
 - **Mobile legal pages (Mobile Parity Week, Phase 4):** `apps/mobile/src/app/(app)/legal/[slug].tsx` renders DB-driven legal content via `useLegalPages` + a custom `legal-html-renderer.tsx` (htmlparser2 + domhandler turn server-sanitized HTML into a React Native ScrollView tree, no WebView dependency). Realtime broadcast invalidates the cache so admin edits propagate live.
 - **Mobile auth parity screens (Mobile Parity Week):** `(auth)/error.tsx` (deep-link error landing with friendly code mapping), `(auth)/sign-up-success.tsx` (post-signup confirmation when email verification is enabled), native `Alert.alert` sign-out confirmation on account screen (parity with web `AlertDialog`).
 - **Migration playbook** (`docs/archive/2026-05/migration-playbook.md`): 5-phase step-by-step guide tested on Pareto, reusable for forks. Phase 5 includes 13 gotchas covering PKCE ownership, race guards, Hermes FormData workaround, and stable avatar filenames

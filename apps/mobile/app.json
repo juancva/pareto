@@ -54,7 +54,7 @@
       "eas": {
         "projectId": "<FILL_IN>"
       },
-      "_fork_checklist": "Before first EAS build, replace every <FILL_IN>: (1) expo.owner — your EAS account/org slug; (2) extra.eas.projectId — run `eas init` to create the project and get this UUID (required for push tokens on Expo SDK 53+); (3) expo.slug, expo.scheme, ios.bundleIdentifier, android.package — all must be unique to your app (scheme impacts OAuth deep links; bundleIdentifier/package must not be com.pareto.mobile or App Store will reject). Also update: expo.name, brand color (#208AEF in adaptiveIcon.backgroundColor + splash backgroundColor), and replace assets/images/ icon/splash files. See .claude/skills/project-standards/reference/mobile.md for the complete checklist."
+      "_fork_checklist": "Before first EAS build, replace every <FILL_IN>: (1) expo.owner — your EAS account/org slug; (2) extra.eas.projectId — run `eas init` to create the project and get this UUID (required for push tokens on Expo SDK 53+); (3) expo.slug, expo.scheme, ios.bundleIdentifier, android.package — all must be unique to your app (scheme impacts OAuth deep links; bundleIdentifier/package must not be com.pareto.mobile or App Store will reject). Also update: expo.name, brand color (#208AEF in adaptiveIcon.backgroundColor + splash backgroundColor), and replace assets/images/ icon/splash files. See docs/standards/mobile.md for the complete checklist."
     }
   }
 }

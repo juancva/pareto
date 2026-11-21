@@ -10,7 +10,7 @@ standards:
 
 `packages/hooks/src/queries/<entity>.ts` factories are imported by BOTH Server Components (prefetch)
 and the browser hook. For hydration to be a no-op, both callers MUST build the identical `queryKey`.
-Full HOW: the `project-standards` skill (`data-fetching`).
+Full HOW: the `PROJECT_STANDARDS.md` (`data-fetching`).
 
 ## Defaults live INSIDE the factory (MUST)
 

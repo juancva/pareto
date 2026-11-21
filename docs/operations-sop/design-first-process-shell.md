@@ -27,7 +27,7 @@ order, not HOW to design well.
    adapter; never overloaded synonyms). New term or contested meaning: settle it in
    `GLOSSARY.md` first.
 3. **Check the source-of-truth hierarchy before deciding anything.** Code wins for reading
-   existing behaviour; the `standards` / `project-standards` skills prescribe for new code;
+   existing behaviour; the `standards` / `PROJECT_STANDARDS.md` skills prescribe for new code;
    ADRs (`docs/decisions/**`) lock past decisions (never re-debate them). Divergent existing
    code is CaC-debt: flag it, do not copy it forward.
 4. **Confirm the interface is the test surface.** If the design is hard to test, the

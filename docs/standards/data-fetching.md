@@ -297,7 +297,7 @@ RSC-only (no factory): marketing/static pages, one-shot Server Action reads, tes
 
 ## Cross-links
 
-- Realtime channel setup (how `useRealtimeChannel` works): `reference/supabase-rpc-rls.md`
-- RPC envelope shape (`{data, total, ...}`): `reference/supabase-rpc-rls.md`
-- Pagination UI (`DataTablePagination`, `CursorPagination`): `reference/frontend-ui.md`
-- Backend layer choice (RPC vs Edge vs Route Handler): `reference/backend-layers.md`
+- Realtime channel setup (how `useRealtimeChannel` works): `supabase-rpc-rls.md`
+- RPC envelope shape (`{data, total, ...}`): `supabase-rpc-rls.md`
+- Pagination UI (`DataTablePagination`, `CursorPagination`): `frontend-ui.md`
+- Backend layer choice (RPC vs Edge vs Route Handler): `backend-layers.md`

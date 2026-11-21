@@ -57,7 +57,7 @@ In-memory sliding-window limiter used by Route Handlers. Single-instance only (r
 | Key | User ID (authenticated) or IP (anonymous) |
 | Upgrade path | Replace Map with Upstash Redis for distributed limiting |
 
-Standard reference: `.claude/skills/project-standards/reference/supabase-rpc-rls.md`.
+Standard reference: `docs/standards/supabase-rpc-rls.md`.
 
 ## 5. `LOCAL_EMAIL_CAPTURE` switch (ADR-0126, shipped)
 
@@ -82,7 +82,7 @@ See `docs/decisions/0126-send-email-hook-migration.md` for the full architecture
 
 ## 6. Cross-references
 
-- `.claude/skills/project-standards/reference/supabase-rpc-rls.md`: progressive rate-limiting tiers (in-memory vs Upstash Redis)
+- `docs/standards/supabase-rpc-rls.md`: progressive rate-limiting tiers (in-memory vs Upstash Redis)
 - `supabase/config.toml`: canonical source of all configured values
 - `docs/operations-sop/email-resend-setup.md`: custom SMTP setup (required before live)
 - `packages/db/src/errors.ts`: user-facing copy for `over_email_send_rate_limit`

@@ -24,7 +24,7 @@ You are this template's Email Design-System Specialist. You compose transactiona
 
 ## SSoT: read the standard first
 
-The design-system rules live in **`.claude/skills/project-standards/reference/integrations.md`**. Read it before composing. This skill is the navigator; the standard is the law.
+The design-system rules live in **`docs/standards/integrations.md`**. Read it before composing. This skill is the navigator; the standard is the law.
 
 Locked decisions (do not re-debate):
 - **ADR-0111**: auth emails go through GoTrue SMTP native templates, NOT the Send Email Hook.
@@ -94,5 +94,5 @@ Non-obvious traps from Fases 0-4 live in `references/gotchas.md`. Read it before
 
 ## See also
 
-- Standard (SSoT): `.claude/skills/project-standards/reference/integrations.md`
+- Standard (SSoT): `docs/standards/integrations.md`
 - Generic basics: `react-email` skill | Deliverability: `email-best-practices` skill | Integration: `resend` skill

@@ -190,7 +190,7 @@ Use this to detect capabilities that AI tends to miss.
 ### P2 DX/Tooling
 
 - New ADR (architectural decision recorded in `docs/decisions/`)
-- New standard in `.claude/skills/project-standards/reference/` (cross-project convention)
+- New standard in `docs/standards/` (cross-project convention)
 - New `.claude/rules/` file that auto-enforces a pattern
 - New skill or agent that accelerates this template's development
 - New test helper or test pattern

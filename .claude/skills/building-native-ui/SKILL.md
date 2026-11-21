@@ -15,7 +15,7 @@ You are a React Native UI Specialist. Guide building beautiful mobile apps with 
 > **IMPORTANT:** This skill was authored for vanilla Expo (inline styles). This project uses **NativeWind v4** (`className` prop). Overrides:
 >
 > - **Styling (lines 121, 126, 153):** IGNORED. The body says "CSS and Tailwind are not supported, use inline styles" (line 153); that is FALSE for this repo. Always use NativeWind `className`. Never inline styles or `StyleSheet.create`.
-> - **Key NativeWind rules (full set in `.claude/skills/project-standards/reference/mobile.md`):**
+> - **Key NativeWind rules (full set in `docs/standards/mobile.md`):**
 >   - `className` prop on ALL components (View, Text, Pressable, Image, ScrollView)
 >   - Semantic tokens: `bg-background`, `text-foreground`, `text-muted-foreground` (shared with web)
 >   - Platform prefixes: `ios:`, `android:` for platform-specific styles

@@ -7,7 +7,7 @@ import { AccountRoutePage } from "@/components/account/account-route-page";
  * Renders AccountSettingsView so the user stays in the admin shell; only metadata differs
  * across twins. Do NOT merge the twins: nav link resolution lives in useNavState, not here.
  * Auth gate: inherited from the admin layout's requireRole("admin").
- * Pattern: .claude/skills/project-standards/reference/frontend-ui.md (Pattern 5).
+ * Pattern: docs/standards/frontend-ui.md (Pattern 5).
  */
 
 const BASE_PATH = "/admin/account";

@@ -144,7 +144,7 @@ A clear decision matrix for where business logic lives, so forks do not drift in
 - **AI streaming** uses Route Handlers with Vercel AI SDK + AI Gateway (multi-provider fallback)
 - **Server Actions** only when the flow passes the 2-year web-only test
 - **Edge Function CORS:** set `ALLOWED_ORIGINS` per Supabase project before going live: `supabase secrets set ALLOWED_ORIGINS=https://app.example.com,https://example.com --project-ref <ref>`. Local dev is permissive; prod requires an explicit allow-list (see `apps/web/.env.example`).
-- Full matrix, anti-patterns, and cost analysis: `.claude/skills/project-standards/reference/backend-layers.md` (ADR-0062)
+- Full matrix, anti-patterns, and cost analysis: `docs/standards/backend-layers.md` (ADR-0062)
 
 ### Documentation system (DAC)
 
@@ -152,7 +152,7 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 
 - **`docs/index.yml`** serves as a master manifest. AI tools and developers check it first to find any document.
 - **Technical inventory** registers every component, hook, endpoint, and database function. Check it before creating something new to avoid duplication.
-- **200 coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations) in `.claude/skills/project-standards/reference/`. These are enforced during code review.
+- **200 coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations) in `docs/standards/`. These are enforced during code review.
 - **Feature docs, domain rules, and operations SOPs** for onboarding and maintenance.
 - **Monorepo structure contract** ([ADR-0063](docs/decisions/0063-monorepo-structure-audit-cleanup.md)): 10 codified rules for test placement, config hygiene, tsconfig chain, and workspace layout. Enforced by review.
 
@@ -264,7 +264,7 @@ pareto/
     validators/          Zod schemas (universal)
   supabase/              Migrations, edge functions, seed (shared infra)
   docs/                  DAC documentation system (index.yml master manifest)
-  .claude/skills/project-standards/reference/    200 coding standards across 6 domains
+  docs/standards/    200 coding standards across 6 domains
 ```
 
 ## Shared packages
@@ -324,7 +324,7 @@ The shared Claude Code configuration that DOES ship with forks:
 - `.claude/rules/` (auto-loaded behavioral rules: `dac.md`, `documentation.md`, `security.md`, `backend-layer-selection.md`, and more)
 - `.claude/skills/` (project-level skills: `capture-capability`, `resend-setup`)
 - `.mcp.json` (MCP servers: shadcn for component search, posthog for analytics)
-- `.claude/skills/project-standards/reference/` (200 coding standards consumed by review skills)
+- `docs/standards/` (200 coding standards consumed by review skills)
 - `docs/decisions/` (93 ADRs that lock in past decisions)
 
 When you fork, your AI assistant gets all of the above automatically.

@@ -27,4 +27,4 @@ None currently. All DAC conventions follow the standard as-is.
 - Every `index.yml` entry must include `tech:` (technology classification array)
 - Stub files add `STATUS: not-implemented` to frontmatter
 - Language + doc style (English, no slop, functional emojis): user-level SSoT, see intro
-- Link to `.claude/skills/project-standards/reference/` for cross-project rules — never duplicate
+- Link to `docs/standards/` for cross-project rules — never duplicate

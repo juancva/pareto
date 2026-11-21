@@ -115,7 +115,7 @@ Result: 5/5 PASS
 
 ## Rules
 
-- Smoke tests are NOT substitutes for unit, integration, or E2E tests (mechanism: `project-standards` skill, `testing-strategy`)
+- Smoke tests are NOT substitutes for unit, integration, or E2E tests (mechanism: `PROJECT_STANDARDS.md`, `testing-strategy`)
 - Keep total run time under 30 seconds
 - Use test/staging credentials — never production user accounts in scripts
 - Clean up any test data created during smoke (delete test records)

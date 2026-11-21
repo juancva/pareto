@@ -23,4 +23,4 @@ Not implemented yet. Document here when SMS provider is configured.
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/integrations.md` (similar delivery patterns)
+- See `docs/standards/integrations.md` (similar delivery patterns)

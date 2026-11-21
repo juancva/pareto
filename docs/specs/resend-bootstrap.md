@@ -2,18 +2,18 @@
 TITLE: Resend Bootstrap (fork-ready transactional email)
 AI_CONTEXT: Spec for `/resend-bootstrap` skill + Edge Function `send-email` + welcome email pipeline. Input for `/shape-spec`.
 DEPENDENCIES:
-  - .claude/skills/project-standards/reference/integrations.md
-  - .claude/skills/project-standards/reference/supabase-rpc-rls.md
-  - .claude/skills/project-standards/reference/backend-layers.md
-  - .claude/skills/project-standards/reference/backend-layers.md
-  - .claude/skills/project-standards/reference/backend-layers.md
-  - .claude/skills/project-standards/reference/backend-layers.md
-  - .claude/skills/project-standards/reference/supabase-rpc-rls.md
-  - .claude/skills/project-standards/reference/backend-layers.md
-  - .claude/skills/project-standards/reference/integrations.md
-  - .claude/skills/project-standards/reference/monorepo-conventions.md
+  - docs/standards/integrations.md
+  - docs/standards/supabase-rpc-rls.md
+  - docs/standards/backend-layers.md
+  - docs/standards/backend-layers.md
+  - docs/standards/backend-layers.md
+  - docs/standards/backend-layers.md
+  - docs/standards/supabase-rpc-rls.md
+  - docs/standards/backend-layers.md
+  - docs/standards/integrations.md
+  - docs/standards/monorepo-conventions.md
   - ~/.agents/skills/standards/reference/security-principles.md
-  - .claude/skills/project-standards/reference/observability-logging.md
+  - docs/standards/observability-logging.md
   - ~/.agents/skills/resend/send-email/references/supabase-edge-functions.md (source-of-truth code reference)
 TECH: [supabase, resend, nextjs, deno, react-email]
 ---

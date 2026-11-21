@@ -1,7 +1,7 @@
 # Observability & logging
 
 **Scope:** DB-first logging layer, PostHog opt-in observability, sanitizer, error code taxonomy, correlation IDs, health-check mechanism.
-**Cross-links:** response envelope shape -> `reference/supabase-rpc-rls.md` | security principles -> user skill `security-principles.md` | PostHog MCP setup runbook -> `docs/operations-sop/observability-workflow.md`
+**Cross-links:** response envelope shape -> `supabase-rpc-rls.md` | security principles -> user skill `security-principles.md` | PostHog MCP setup runbook -> `docs/operations-sop/observability-workflow.md`
 
 ---
 
@@ -94,7 +94,7 @@ Tests at `apps/web/tests/unit/logging/sanitizer.test.ts` are mandatory (P1 prior
 
 ## 5. Canonical error taxonomy (FLAG §B #10 reconciliation)
 
-This file owns the error code catalog. The response envelope shape (how codes travel to clients) lives in `reference/supabase-rpc-rls.md`.
+This file owns the error code catalog. The response envelope shape (how codes travel to clients) lives in `supabase-rpc-rls.md`.
 
 **Resolution of divergence:** error-taxonomy defined `AUTHZ/BIZ/SYS`; response-envelope draft used `RES`; error-sanitization used free-form strings. The table below is the single reconciled source of truth. The `RES` prefix is retired.
 
@@ -135,7 +135,7 @@ NNN    = sequential within domain (3 digits)
 ### Error object shape
 
 ```ts
-// Owned by reference/supabase-rpc-rls.md (envelope); this is only the error sub-object:
+// Owned by supabase-rpc-rls.md (envelope); this is only the error sub-object:
 { code: 'VAL_001', message: 'Email is required', field?: 'email' }
 // Frontend: map code to action (field error, toast, or generic fallback)
 ```

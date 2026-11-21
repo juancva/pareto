@@ -82,8 +82,8 @@ Source of truth: [`../../context/domain-rules/roles-permissions.md`](../../conte
 
 ## Related standards
 
-- `.claude/skills/project-standards/reference/supabase-rpc-rls.md`: RLS patterns for admin-scoped tables.
-- `.claude/skills/project-standards/reference/backend-layers.md`: RPC-first for all admin mutations.
+- `docs/standards/supabase-rpc-rls.md`: RLS patterns for admin-scoped tables.
+- `docs/standards/backend-layers.md`: RPC-first for all admin mutations.
 
 ## When to use which deep doc
 

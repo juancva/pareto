@@ -244,5 +244,5 @@ Installed shadcnblocks blocks used as implementation reference or directly adapt
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/frontend-ui.md`
-- See `.claude/skills/project-standards/reference/monorepo-conventions.md`
+- See `docs/standards/frontend-ui.md`
+- See `docs/standards/monorepo-conventions.md`

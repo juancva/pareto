@@ -172,4 +172,4 @@ Then confirm: the variant used (basic / data / params), the `Stack.Screen` title
 
 ## Standards
 
-All mobile patterns (SafeAreaView/Pressable/NativeWind, no StyleSheet + semantic tokens, Expo Router file routing + Stack.Screen options, `apps/mobile/src/` layout, `EXPO_PUBLIC_*` env, no server actions / no `next/headers`) live in `.claude/skills/project-standards/reference/mobile.md`. Deeper Expo/RN UI HOW: the `building-native-ui` skill.
+All mobile patterns (SafeAreaView/Pressable/NativeWind, no StyleSheet + semantic tokens, Expo Router file routing + Stack.Screen options, `apps/mobile/src/` layout, `EXPO_PUBLIC_*` env, no server actions / no `next/headers`) live in `docs/standards/mobile.md`. Deeper Expo/RN UI HOW: the `building-native-ui` skill.

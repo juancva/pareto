@@ -47,7 +47,7 @@ Estrategia B (fallback, only when `tsx`/deps are unavailable): if the render scr
 
 At fork time, run the template build after configuring your `app_name` and `support_email` settings. The `/setup-providers` skill (Resend step) does this automatically.
 
-Invariant: `{{ .ConfirmationURL }}` MUST appear verbatim in the CTA href. Never URL-encode it or route it through Resend click-tracking (it would break the one-time token). See `.claude/skills/project-standards/reference/integrations.md` L3-04.
+Invariant: `{{ .ConfirmationURL }}` MUST appear verbatim in the CTA href. Never URL-encode it or route it through Resend click-tracking (it would break the one-time token). See `docs/standards/integrations.md` L3-04.
 
 ## SMTP config
 

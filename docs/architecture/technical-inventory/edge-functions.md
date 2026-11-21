@@ -28,7 +28,7 @@ Shared Deno modules available to all Edge Functions via import. Not deployed as 
 
 | Module                    | File                                       | Description                                                                                                                                                                                                 |
 | ------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `envelopeOk` / `envelopeError` | `supabase/functions/_shared/envelope.ts` | Builds typed response envelopes enforcing the `{ data, error }` contract. `envelopeOk<T>(data, init?)` returns HTTP 200 (or custom status) with `{ data, error: null }`. `envelopeError(code, message, status, init?)` returns 4xx/5xx with `{ data: null, error: { code, message } }`. Both accept optional `origin` for CORS headers. Exports `Envelope<T>`, `EnvelopeSuccess<T>`, `EnvelopeFailure`, `EnvelopeError` types. SSoT: `.claude/skills/project-standards/reference/supabase-rpc-rls.md`. |
+| `envelopeOk` / `envelopeError` | `supabase/functions/_shared/envelope.ts` | Builds typed response envelopes enforcing the `{ data, error }` contract. `envelopeOk<T>(data, init?)` returns HTTP 200 (or custom status) with `{ data, error: null }`. `envelopeError(code, message, status, init?)` returns 4xx/5xx with `{ data: null, error: { code, message } }`. Both accept optional `origin` for CORS headers. Exports `Envelope<T>`, `EnvelopeSuccess<T>`, `EnvelopeFailure`, `EnvelopeError` types. SSoT: `docs/standards/supabase-rpc-rls.md`. |
 | `logger`                  | `supabase/functions/_shared/logger.ts`     | Structured JSON logger for Deno Edge Functions. Exports `log(level, message, context?)` and level-specific helpers (`logInfo`, `logWarn`, `logError`). Outputs JSON to stdout for Supabase log aggregation. |
 | `rateLimitKeyFromRequest` | `supabase/functions/_shared/rate-limit.ts` | Extracts a rate-limit key from a Deno `Request` (e.g. IP from `x-forwarded-for`). Used by the in-memory rate limiter.                                                                                       |
 | `InMemoryRateLimiter`     | `supabase/functions/_shared/rate-limit.ts` | Token-bucket in-memory rate limiter for Deno Edge Functions. Accepts `{ maxRequests, windowMs }`. Warns that state resets on cold starts; suitable for soft limits, not strict enforcement.                 |
@@ -47,5 +47,5 @@ Typed wrapper for calling Edge Functions from the Next.js app server.
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/backend-layers.md`
-- See `.claude/skills/project-standards/reference/backend-layers.md`
+- See `docs/standards/backend-layers.md`
+- See `docs/standards/backend-layers.md`

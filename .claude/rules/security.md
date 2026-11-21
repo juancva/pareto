@@ -7,7 +7,7 @@ paths:
 
 # Security Standards
 
-Security principles and RLS patterns. Full HOW: the `standards` skill (`security-principles`) + the `project-standards` skill (`supabase-rpc-rls`).
+Security principles and RLS patterns. Full HOW: the `standards` skill (`security-principles`) + the `PROJECT_STANDARDS.md` (`supabase-rpc-rls`).
 
 **NEVER trust the frontend** — all validation is server-side (RPC functions, Edge Functions, RLS policies). UI gating is UX only.
 

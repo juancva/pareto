@@ -215,9 +215,9 @@ Replace "Edge Function" with: **Cloudflare Worker (Hono)** (closest analog), **R
 
 ## Cross-links
 
-- RPC body / RLS policy patterns / response-envelope: `reference/supabase-rpc-rls.md`
-- DB function-security (SECURITY DEFINER, search_path): `reference/database.md`
-- Stripe signature / replay / amount validation: `reference/integrations.md`
+- RPC body / RLS policy patterns / response-envelope: `supabase-rpc-rls.md`
+- DB function-security (SECURITY DEFINER, search_path): `database.md`
+- Stripe signature / replay / amount validation: `integrations.md`
 - Webhook dedup table and 4-step process: see the Webhooks section above
-- Mobile cannot call Server Actions: `reference/mobile.md`
-- Session proxy pattern: `reference/supabase-rpc-rls.md`
+- Mobile cannot call Server Actions: `mobile.md`
+- Session proxy pattern: `supabase-rpc-rls.md`

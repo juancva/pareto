@@ -23,4 +23,4 @@ Not implemented yet. Document here when email provider is configured.
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/integrations.md`
+- See `docs/standards/integrations.md`

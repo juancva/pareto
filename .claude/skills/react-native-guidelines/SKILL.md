@@ -20,7 +20,7 @@ You are a React Native Patterns Specialist. Apply the right rule category for th
 ## When NOT to Use
 
 - Web-only React code (no RN components involved)
-- Supabase/backend logic (see `.claude/skills/project-standards/reference/backend-layers.md`)
+- Supabase/backend logic (see `docs/standards/backend-layers.md`)
 - Pure UI layout questions that are better served by `/building-native-ui`
 
 ## Rule Categories by Priority
@@ -125,4 +125,4 @@ For the complete guide with all rules expanded: `AGENTS.md`
 
 - `/building-native-ui` - Design-first native screen building
 - `/mobile-testing` - Maestro + RNTL test generation
-- `.claude/skills/project-standards/reference/mobile.md` - Canonical review checklist
+- `docs/standards/mobile.md` - Canonical review checklist

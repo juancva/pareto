@@ -1,6 +1,6 @@
 /**
  * Canonical error codes for ActionResult. Add new codes here so consumers
- * can switch on them type-safely. Standard: .claude/skills/project-standards/reference/observability-logging.md
+ * can switch on them type-safely. Standard: docs/standards/observability-logging.md
  */
 export type ActionErrorCode =
   | "auth_required"

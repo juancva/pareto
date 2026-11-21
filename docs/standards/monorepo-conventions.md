@@ -1,6 +1,6 @@
 # Monorepo conventions
 
-Stack: Turborepo + pnpm workspaces. ADR-0059. This file covers workspace layout, import guards, env management, and TypeScript wiring. Cross-links: [mobile.md](./mobile.md) (Expo sync-env, EAS), [code-quality.md](../../standards/reference/code-quality.md) (TypeScript PRINCIPLE), [backend-layers.md](./backend-layers.md) (RPC/EF/SA hierarchy).
+Stack: Turborepo + pnpm workspaces. ADR-0059. This file covers workspace layout, import guards, env management, and TypeScript wiring. Cross-links: [mobile.md](mobile.md) (Expo sync-env, EAS), [code-quality.md](../../standards/reference/code-quality.md) (TypeScript PRINCIPLE), [backend-layers.md](backend-layers.md) (RPC/EF/SA hierarchy).
 
 ---
 

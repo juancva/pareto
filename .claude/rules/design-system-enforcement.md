@@ -170,9 +170,9 @@ Standard: `frontend/loading-skeleton-patterns`.
 
 ## Standards referenced
 
-Full HOW: the `project-standards` skill (`frontend-ui`).
+Full HOW: the `PROJECT_STANDARDS.md` (`frontend-ui`).
 
-Routing + spacing decision tree (when to read vs edit-time): the `project-standards` skill (`frontend-ui`).
+Routing + spacing decision tree (when to read vs edit-time): the `PROJECT_STANDARDS.md` (`frontend-ui`).
 
 ## Related rules
 

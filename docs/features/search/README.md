@@ -24,4 +24,4 @@ Not implemented yet. Document here when search is built.
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/database.md`
+- See `docs/standards/database.md`

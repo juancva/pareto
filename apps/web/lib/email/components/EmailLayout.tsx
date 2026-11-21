@@ -8,7 +8,7 @@
  * Dark-mode posture: force light in Apple Mail / iOS Mail via color-scheme meta tags.
  * Values from styles.ts remain legible under automatic inversion (acceptable dark).
  *
- * Standard: .claude/skills/project-standards/reference/integrations.md
+ * Standard: docs/standards/integrations.md
  */
 import type { CSSProperties, ReactNode } from "react";
 import {

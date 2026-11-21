@@ -5,9 +5,9 @@
  * Each server action becomes a thin definition that returns withAction(...).
  *
  * Standards:
- *  - .claude/skills/project-standards/reference/backend-layers.md
- *  - .claude/skills/project-standards/reference/observability-logging.md
- *  - .claude/skills/project-standards/reference/observability-logging.md
+ *  - docs/standards/backend-layers.md
+ *  - docs/standards/observability-logging.md
+ *  - docs/standards/observability-logging.md
  *
  * Errors are mapped:
  *  - Postgres 42501 (insufficient_privilege) -> forbidden

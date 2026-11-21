@@ -53,4 +53,4 @@ Setup: `npx @posthog/wizard@latest mcp add` or manually configure `.mcp.json` wi
 ## Related
 
 - Phase 2 complement: `infrastructure/sentry/README.md`
-- Standards: `.claude/skills/project-standards/reference/observability-logging.md`
+- Standards: `docs/standards/observability-logging.md`

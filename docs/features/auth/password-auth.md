@@ -77,6 +77,6 @@ All auth forms follow the same implementation pattern:
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/frontend-ui.md`
-- See `.claude/skills/project-standards/reference/frontend-ui.md`
-- See `.claude/skills/project-standards/reference/observability-logging.md`
+- See `docs/standards/frontend-ui.md`
+- See `docs/standards/frontend-ui.md`
+- See `docs/standards/observability-logging.md`

@@ -10,6 +10,6 @@ paths:
 
 # Logging Enforcement
 
-Enforced patterns: `logError()`, `logIntegration()`, `logAudit()`, `logAnalytics()` calls for server-side code. Full HOW + escalation matrix: the `project-standards` skill (`observability-logging`).
+Enforced patterns: `logError()`, `logIntegration()`, `logAudit()`, `logAnalytics()` calls for server-side code. Full HOW + escalation matrix: the `PROJECT_STANDARDS.md` (`observability-logging`).
 
 **`logError()` is mandatory** in every `try/catch` block. Skip: client-side, tests, type definitions, `lib/logging/` itself.

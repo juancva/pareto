@@ -50,7 +50,7 @@ terminos con exemplar project-specific.
 | Termino | Que es (project exemplar) |
 |---------|--------|
 | **Live Query** | Mecanismo A de realtime en el RSC boundary (default universal): el client component lee el hook canonico de la entidad; el RSC siembra el cache (queryOptions factory + HydrationBoundary). Data mutable NUNCA viaja como prop RSC estatica a un client component. Exemplar: NavUser. |
-| **Live Refresh** | Mecanismo B de realtime (solo superficies RSC-pure/anon): `RealtimeRefreshListener` escucha un broadcast y dispara `router.refresh()` debounced; la action mutadora usa `updateTag`. Nunca ambos mecanismos en la misma UI. Exemplar: legal pages. Mecanismo: skill `project-standards` (`supabase-rpc-rls`, realtime + RSC boundary). |
+| **Live Refresh** | Mecanismo B de realtime (solo superficies RSC-pure/anon): `RealtimeRefreshListener` escucha un broadcast y dispara `router.refresh()` debounced; la action mutadora usa `updateTag`. Nunca ambos mecanismos en la misma UI. Exemplar: legal pages. Mecanismo: `PROJECT_STANDARDS.md` (`supabase-rpc-rls`, realtime + RSC boundary). |
 
 _Avoid_: "component" (overloaded con UI component y DDD); "service" (microservice? DI service?
 Supabase service-role?); "API" (REST? RPC? library API?); "boundary" (overloaded con DDD bounded

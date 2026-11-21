@@ -33,7 +33,7 @@ export interface NavMenuItem {
  *
  * No route container is needed here — this is a shared content module, not a route.
  *
- * @see .claude/skills/project-standards/reference/frontend-ui.md — Pattern 6
+ * @see docs/standards/frontend-ui.md — Pattern 6
  */
 export function useNavMenuItems(role: AppRole): NavMenuItem[][] {
   const { showAdminLink, showPortalLink, accountUrl } = useNavState(role);

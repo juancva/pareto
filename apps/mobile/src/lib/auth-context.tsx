@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // onAuthStateChange("INITIAL_SESSION") can fire before the getSession()
   // Promise resolves. Without this flag the Promise overwrites the listener's
   // fresher session with a potentially stale read.
-  // Standard: .claude/skills/project-standards/reference/mobile.md (3-part pattern)
+  // Standard: docs/standards/mobile.md (3-part pattern)
   const initialSessionFiredRef = useRef(false);
 
   useEffect(() => {

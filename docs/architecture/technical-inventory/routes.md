@@ -83,7 +83,7 @@ Path strings use **`ADMIN_ROUTES`** from **`lib/routes.ts`** (single source of t
 
 ## Middleware (Proxy Pattern)
 
-This project uses `proxy.ts` at root (NOT `middleware.ts`). See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`.
+This project uses `proxy.ts` at root (NOT `middleware.ts`). See `docs/standards/supabase-rpc-rls.md`.
 
 - **File:** `proxy.ts` exports `proxy(request)` + `config.matcher`
 - **Delegates to:** `lib/supabase/proxy.ts` → `updateSession()`
@@ -94,5 +94,5 @@ This project uses `proxy.ts` at root (NOT `middleware.ts`). See `.claude/skills/
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/backend-layers.md`
-- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
+- See `docs/standards/backend-layers.md`
+- See `docs/standards/supabase-rpc-rls.md`

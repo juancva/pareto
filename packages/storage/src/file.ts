@@ -31,7 +31,7 @@
  * supabase.storage.uploadToSignedUrl is a direct Storage API call (not a base
  * table query), so it does not violate the "no supabase.from() from frontend"
  * rule. The RLS on storage.objects enforces who can write.
- * See: .claude/skills/project-standards/reference/supabase-rpc-rls.md
+ * See: docs/standards/supabase-rpc-rls.md
  */
 
 import { createClient } from "@repo/db";
