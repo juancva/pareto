@@ -15,16 +15,16 @@ Hierarchy **RPC > Edge Function > Route Handler > Server Action** (matrix + patt
 
 ## Commands
 
-Scripts: `package.json`. Test tiers and which one gates deploy, PR and CI: `PROJECT_STANDARDS.md` (`testing-tooling`).
+Test tiers and which one gates deploy, PR and CI: `PROJECT_STANDARDS.md` (`testing-tooling`).
 
 **Start a fork:** `/start-here` (backend choice + create-project.sh -> dev:start -> verify -> setup-providers). **Post-fork:** `/setup-providers` (Supabase remote + Vercel + Resend). See `docs/integrations/setup-providers.md`.
-Package manager: **pnpm** (lockfile enforced). First local run: `pnpm dev:start` (`scripts/dev-start.sh`).
+First local run: `pnpm dev:start` (`scripts/dev-start.sh`).
 
 ## Development Workflow
 
 ### Branch Strategy
 
-`main ← squash ← dev ← merge ← feat/*`, with no `staging` tier; the decision is ADR-0009 (`docs/decisions/0009-supabase-local-branch-strategy-squash.md`). `main` only receives `git merge --squash dev`; never commit to it directly.
+`main ← squash ← dev ← merge ← feat/*`, with no `staging` tier; the decision is ADR-0009 (`docs/decisions/0009-supabase-local-branch-strategy-squash.md`). `main` only receives `git merge --squash dev`.
 
 **Quality gates `feat/*` -> `dev`:** (1) `npx tsc --noEmit && pnpm lint` 0 new errors; (2) remove AI slop; (3) review resolves critical/should-fix findings.
 
@@ -56,21 +56,19 @@ Component search order and install: `PROJECT_STANDARDS.md` (`frontend-ui`). **Ma
 ## Key Conventions
 
 - **Web conventions** (`@/` aliases, semantic tokens, dark mode via CSS vars, named exports): `PROJECT_STANDARDS.md` (`frontend-ui`) + rule `design-system-enforcement.md`.
-- **Realtime (MANDATORY):** every mutable-data UI uses Supabase Realtime. Skip needs comment `// realtime: skipped: {reason}: authorized by {name} on {date}`. `PROJECT_STANDARDS.md` (`supabase-rpc-rls`).
+- **Realtime:** mechanism is Supabase Realtime; the skip comment here also names who authorized it: `// realtime: skipped: {reason}: authorized by {name} on {date}`. `PROJECT_STANDARDS.md` (`supabase-rpc-rls`).
 - **Observability (opt-in):** PostHog via `lib/observability/` only (`reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`). OFF localhost; `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022.
 - **MCPs:** PostHog + Sentry MCPs available for debugging; shadcn MCP in `.mcp.json`.
 - **llms.txt:** `apps/web/public/llms.txt` (served at `/llms.txt`) for AI crawlers (`PROJECT_STANDARDS.md`, `frontend-ui`).
 
-## Security Rules (CRITICAL, inviolable)
-
-Generic inviolable rules (RLS INSERT/UPDATE parity, least privilege, never trust frontend, never commit secrets) live in the user's global instructions (`~/.claude/CLAUDE.md`; `AGENTS.md` in Codex) + the `standards` skill (`security-principles`). Project-specific:
+## Security Rules (project-specific)
 
 - **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `lib/supabase/proxy.ts`. Everything else needs auth.
 - **Redirect validation:** `validateRedirectUrl()` from `lib/auth/redirect.ts`; canonical param `return-url`. `PROJECT_STANDARDS.md` (`supabase-rpc-rls`). ADRs 0041, 0043.
 
 ## Logging Strategy
 
-**Anchor:** `logError()` mandatory in every try/catch. The other helpers, DB-first strategy (ADR-0022), sanitizer and DDL: `PROJECT_STANDARDS.md` (`observability-logging`, `database`), rules `logging-enforcement.md` + `log-sanitization.md`.
+Helpers live in `apps/web/lib/logging/`. The non-`logError()` helpers, DB-first strategy (ADR-0022), sanitizer and DDL: `PROJECT_STANDARDS.md` (`observability-logging`, `database`), rules `logging-enforcement.md` + `log-sanitization.md`.
 
 ## Standards & Documentation
 
@@ -95,10 +93,6 @@ Highest-traffic patterns; consult the owning skill BEFORE writing equivalents.
 
 Present: `docs/product/app-snapshot.md`. Past: `docs/decisions/` (ADRs, immutable). Future: `docs/product/roadmap-ideas.md`. Timeline: `CHANGELOG.md`.
 After code: sync docs (`docs/product/app-snapshot.md`, technical inventory, `CHANGELOG.md`; cadence in rule `dac.md`). Decision: record an ADR. Never re-debate recorded ADRs.
-
-## PM Tool
-
-Forks: replace this line with your PM tool (Linear, ClickUp, Jira, GitHub Issues): ticket prefix (e.g. `FOO-NNN`) + workspace URL + MCP/CLI integration. Sync your PM tool with docs as part of the workflow. (The agent-os specs/planning workflow was retired with ADR-0133; a replacement is on the roadmap.)
 
 ## Commit Convention
 
