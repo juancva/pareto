@@ -3,11 +3,12 @@ paths:
   - ".claude/**"
   - "docs/**"
   - "**/*.md"
+  - "CLAUDE.md.template"
+  - ".cursor/rules/**"
+  - "docs-local/**"
 ---
 
 # Documentation Standards
-
-File naming (kebab for docs/surface, snake for data): `~/.agents/skills/standards/reference/naming-conventions.md`.
 
 ## Portability (MANDATORY)
 - Standards, rules, skills, and agents must be **project-agnostic**, they will be reused across projects
@@ -17,4 +18,4 @@ File naming (kebab for docs/surface, snake for data): `~/.agents/skills/standard
 
 ## Auto-loaded Context Budget
 
-Always-on = CLAUDE.md files + rules WITHOUT `paths:`. Target: under **500 lines** total; measure with `wc -l` before adding. A new rule gets `paths:` scoping or becomes a skill reference unless it applies to every file.
+Always-on = CLAUDE.md files + rules WITHOUT `paths:`. Target: under **500 lines** total; measure with `wc -l` before adding. A new rule gets `paths:` scoping or becomes a skill reference unless it applies to every file. Keep each rule file focused on one domain.

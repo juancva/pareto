@@ -21,6 +21,8 @@ None currently. All DAC conventions follow the standard as-is.
 ## Key Rules
 
 - `docs/index.yml` is the master manifest — AI reads it FIRST
+- 5-level depth: L1 Category (`architecture/`) → L2 Domain → L3 Sub-domain → L4 Module → L5 atomic file with pure rules
+- A new `tech:` value matches the integration folder name
 - All files use `kebab-case.md` naming (no numerical prefixes)
 - Every file has YAML frontmatter: ID, TITLE, AI_CONTEXT, DEPENDENCIES, TECH
 - `TECH:` array in frontmatter — first value = primary technology owner. Must match `tech:` in index.yml. Use `[domain]` for tech-agnostic business logic.

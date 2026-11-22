@@ -24,7 +24,7 @@ First local run: `pnpm dev:start` (`scripts/dev-start.sh`).
 
 ### Branch Strategy
 
-`main ← squash ← dev ← merge ← feat/*`, with no `staging` tier; the decision is ADR-0009 (`docs/decisions/0009-supabase-local-branch-strategy-squash.md`). `main` only receives `git merge --squash dev`.
+`main ← squash ← dev ← merge ← feat/*`, with no `staging` tier; the decision is ADR-0009 (`docs/decisions/0009-supabase-local-branch-strategy-squash.md`). `main` only receives `git merge --squash dev`; never commit to it directly.
 
 **Quality gates `feat/*` -> `dev`:** (1) `npx tsc --noEmit && pnpm lint` 0 new errors; (2) remove AI slop; (3) review resolves critical/should-fix findings.
 
@@ -55,6 +55,7 @@ Component search order and install: `PROJECT_STANDARDS.md` (`frontend-ui`). **Ma
 
 ## Key Conventions
 
+- **Naming** (creating or renaming a file, folder, symbol, route or DB object): `~/.agents/skills/standards/reference/naming-conventions.md` (kebab for docs/surface, snake for data).
 - **Web conventions** (`@/` aliases, semantic tokens, dark mode via CSS vars, named exports): `PROJECT_STANDARDS.md` (`frontend-ui`) + rule `design-system-enforcement.md`.
 - **Realtime:** mechanism is Supabase Realtime; the skip comment here also names who authorized it: `// realtime: skipped: {reason}: authorized by {name} on {date}`. `PROJECT_STANDARDS.md` (`supabase-rpc-rls`).
 - **Observability (opt-in):** PostHog via `lib/observability/` only (`reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`). OFF localhost; `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA. ADR-0022.
