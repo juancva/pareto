@@ -11,7 +11,7 @@ Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current fea
 
 Hierarchy **RPC > Edge Function > Route Handler > Server Action** (matrix + patterns: `PROJECT_STANDARDS.md` `backend-layers`, ADR-0062). **Entity hook SSoT** (one canonical hook per entity in `packages/hooks/src/`, ADR-0088) and **cross-platform parity** (web-first; DB/RPC/hooks/validators/types in `packages/`, UI per surface; order migration -> typegen -> validator -> hook -> web UI -> mobile UI, ADR-0089): detail in `PROJECT_STANDARDS.md` (`data-fetching`, `mobile`) + the matching `paths:` rules.
 
-**NEVER (anchors):** webhooks in `apps/web/app/api/` if mobile exists; SQL-pure logic in Route Handlers/Server Actions; Server Actions without >=95% web-only-for-2-years certainty. Why + patterns: `backend-layers` reference, rule `backend-layer-selection.md`.
+**Off-limits (anchors):** webhooks in `apps/web/app/api/` if mobile exists; SQL-pure logic in Route Handlers/Server Actions; Server Actions without >=95% web-only-for-2-years certainty. Why + patterns: `backend-layers` reference, rule `backend-layer-selection.md`.
 
 ## Commands
 
@@ -42,7 +42,7 @@ Route inventory (SoT): `docs/architecture/technical-inventory/routes.md`. Redire
 
 ### Session (proxy.ts)
 
-NEVER use a global Supabase client on the server; one client per request. Five-client reference + `PUBLIC_FILES` vs `PUBLIC_ROUTES`: `docs/features/auth/session/proxy-pattern.md`, rule `proxy-public-files.md`, `PROJECT_STANDARDS.md` (`supabase-rpc-rls`).
+Use one Supabase client per request on the server, not a global one, so sessions never leak across requests. Five-client reference + `PUBLIC_FILES` vs `PUBLIC_ROUTES`: `docs/features/auth/session/proxy-pattern.md`, rule `proxy-public-files.md`, `PROJECT_STANDARDS.md` (`supabase-rpc-rls`).
 
 ### Auth + Domain Terms
 
@@ -51,7 +51,7 @@ Auth-form (client) vs server-component `createClient()` patterns: `PROJECT_STAND
 
 ## Design System
 
-Component search order and install: `PROJECT_STANDARDS.md` (`frontend-ui`). **Marketing anchor:** the first above-the-fold `<Image>` in any marketing route MUST set `priority`. Pipeline + mechanism: `PROJECT_STANDARDS.md` (`frontend-ui`), `docs/design-system/README.md`, rule `design-system-enforcement.md`.
+Component search order and install: `PROJECT_STANDARDS.md` (`frontend-ui`). **Marketing anchor:** the first above-the-fold `<Image>` in any marketing route sets `priority`, because it is the likely LCP element. Pipeline + mechanism: `PROJECT_STANDARDS.md` (`frontend-ui`), `docs/design-system/README.md`, rule `design-system-enforcement.md`.
 
 ## Key Conventions
 
