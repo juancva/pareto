@@ -1,7 +1,6 @@
 export type TriggerWelcomeEmailResult = {
   ok: boolean;
   skipped?: boolean;
-  provider_id?: string;
 };
 
 export async function triggerWelcomeEmail(

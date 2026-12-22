@@ -89,7 +89,7 @@ The app name and support email are data: an admin edits them in `/admin/settings
 | Logo in the app          | The SVG in `apps/web/components/pareto-logo.tsx`                                                                                            |
 | Favicon and share images | `favicon.ico`, `opengraph-image.png` and `twitter-image.png` in `apps/web/app/`                                                             |
 | Email logo               | `supabase/storage/app-assets/branding/email-logo.png`. A horizontal PNG, because mail clients do not render SVG                             |
-| Email colors             | `apps/web/lib/email/styles.ts` and `supabase/functions/_shared/email-styles.ts`                                                             |
+| Email colors             | `supabase/functions/_shared/email-styles.ts`                                                                                                |
 | Site description         | `description` in `apps/web/app/layout.tsx`, and `apps/web/public/llms.txt`                                                                  |
 
 Leave `background`, `card`, `muted`, `border` and the status colors alone unless the brand really needs it: they work with any accent. After changing `--primary`, check that its foreground still has a contrast of at least 4.5:1 in both themes.

@@ -67,10 +67,11 @@ check_existing_config() {
       echo "supabase_external"
       found=1
     fi
-    if grep -qE '^RESEND_API_KEY=.+' "$ENV_LOCAL_PATH" 2>/dev/null; then
-      echo "resend_configured"
-      found=1
-    fi
+  fi
+
+  if grep -qE '^RESEND_API_KEY=.+' "${PROJECT_ROOT}/supabase/functions/.env" 2>/dev/null; then
+    echo "resend_configured"
+    found=1
   fi
 
   if [ -d "${PROJECT_ROOT}/.vercel" ]; then

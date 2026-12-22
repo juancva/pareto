@@ -143,33 +143,34 @@ await logAnalytics({ event: "ai.completion", metadata: { ...usage, model: settin
 
 ### Architecture
 
-| Email                                                                                                                   | Path                                                                    | Sender                                              |
-| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------- |
-| Auth (signup confirmation, invitation, recovery, magic link, reauthentication, email change, notice to the old address) | Supabase Auth calls the **Send Email Hook** (ADR-0126)                  | `supabase/functions/send-email-hook/`, Deno adapter |
-| Welcome                                                                                                                 | `apps/web/app/api/auth/post-signup-email/route.ts`, called after signup | `apps/web/lib/email/index.ts`, Node adapter         |
+| Email                                                                                                                   | Path                                                                 | Sender                                   |
+| ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------- |
+| Auth (signup confirmation, invitation, recovery, magic link, reauthentication, email change, notice to the old address) | Supabase Auth calls the **Send Email Hook** (ADR-0126)               | `supabase/functions/send-email-hook/`    |
+| Welcome                                                                                                                 | After signup, `/api/auth/post-signup-email` asks the function for it | `supabase/functions/send-welcome-email/` |
 
-The hook has a template for every action it accepts, `invite` included: Supabase sends that one when you invite a user from its dashboard or `auth.admin.inviteUserByEmail`. There is no screen for it. After a user confirms an email change, Supabase Auth's own `email_changed` notification makes the hook write to the old address. An address changed by an admin does not trigger it. There is no database trigger that sends email. The welcome route needs a session, sends at most once per user (`has_welcome_email`) and obeys the `email_welcome_enabled` flag.
+Every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none.
 
-`email_logs` holds every email that was sent. The transport (`supabase/functions/_shared/send-email-transport.ts`) writes the row after the send: recipient, subject, template and provider id, never the body, a link or a token. A row that cannot be written is logged and changes nothing else. Auth emails carry no `user_id`, because Supabase Auth calls the hook before it commits the new user.
+The hook has a template for every action it accepts, `invite` included: Supabase sends that one when you invite a user from its dashboard or `auth.admin.inviteUserByEmail`. There is no screen for it. After a user confirms an email change, Supabase Auth's own `email_changed` notification makes the hook write to the old address. An address changed by an admin does not trigger it. There is no database trigger that sends email.
 
-⚠️ The Node adapter (`apps/web/lib/email/index.ts`) and the Deno adapter (`supabase/functions/_shared/email.ts`) are twins. A change to one lands in the other in the same PR. The same holds for `get-brand.ts`. Why: [backend-layers.md](backend-layers.md) § Code that exists twice.
+`send-welcome-email` accepts only a request signed with `SEND_EMAIL_HOOK_SECRET`, checked by the same `_shared/verify-webhook.ts` as the hook. A browser cannot sign one: it calls the web route, which needs a session and signs the id of that user. The function reads the address from Supabase Auth by that id, never from the request. It sends nothing when `has_welcome_email` finds an earlier one or the `email_welcome_enabled` flag is off.
 
-The hook's only authentication is the webhook signature with its time window, so `verify_jwt` is off for it. It remembers sent emails in memory, so a retry that lands on another instance can send twice; that is accepted. The welcome email checks before it sends, and a unique index on `email_logs` rejects a second row. `email_logs` is append-only, so the delivery status is computed from `email_events`.
+`email_logs` holds every email that was sent. The transport writes the row after the send: recipient, subject, template and provider id, never the body, a link or a token. A row that cannot be written is logged and changes nothing else. Auth emails carry no `user_id`, because Supabase Auth calls the hook before it commits the new user.
+
+The only authentication of both functions is the signature with its time window, so `verify_jwt` is off for them. The hook remembers sent emails in memory, so a retry that lands on another instance can send twice; that is accepted. `email_logs` is append-only, so the delivery status is computed from `email_events`.
 
 **Logo.** `supabase/storage/app-assets/branding/email-logo.png`, served from a public bucket with a URL built from `SUPABASE_URL`. It is a file and not a setting, because the template has one brand per project. It must be a PNG: mail clients do not render SVG. Without a base URL the email shows the app name as text.
 
-With `LOCAL_EMAIL_CAPTURE=true` both adapters deliver to Mailpit instead of Resend. Never set it in production: users would receive nothing. With neither that flag nor `RESEND_API_KEY`, both adapters return `EMAIL_004` and log it, so the failure is visible.
+With `LOCAL_EMAIL_CAPTURE=true` the transport delivers to Mailpit instead of Resend. Never set it in production: users would receive nothing. With neither that flag nor `RESEND_API_KEY`, it returns `EMAIL_004` and logs it, so the failure is visible.
 
 **Real recipients only in production.** The transport writes to the real recipient only when the function secret `ENV` is `production`. Anywhere else, an unset `ENV` included, it writes only to `EMAIL_REDIRECT_TO`, and without that address it returns `EMAIL_005` and logs it.
 
-### Email template quality (4-layer checklist)
+### Email template quality (3-layer checklist)
 
 | Layer             | Critical invariants                                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | L1 rendering      | Inline CSS only; no flex/grid; system font stack; VML buttons for Outlook                                                                   |
 | L2 content        | Subject <=60 chars; one CTA; anti-enumeration copy on auth emails (L2-07 critical)                                                          |
 | L3 deliverability | SPF/DKIM/DMARC day 1; plain-text part always; click-tracking OFF on auth emails (L3-03); one-time links reach the reader unmodified (L3-04) |
-| L4 adapter parity | Both adapters change in the same PR                                                                                                         |
 
 ⚠️ L3-03: Resend click-tracking rewrites hrefs, GoTrue one-time tokens break. Disable for all auth emails.
 How to compose a template (EmailLayout, tokens): `email-design` skill.

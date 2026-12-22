@@ -15,9 +15,7 @@ describe("triggerWelcomeEmail", () => {
   it("POSTs to /api/auth/post-signup-email with the bearer token", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ ok: true, provider_id: "abc" }), { status: 200 }),
-      );
+      .mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
     await triggerWelcomeEmail(token, baseUrl);
@@ -33,15 +31,11 @@ describe("triggerWelcomeEmail", () => {
   it("returns the parsed body on a 200 (sent)", async () => {
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response(JSON.stringify({ ok: true, provider_id: "prov_1" }), { status: 200 }),
-        ),
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 })),
     );
 
     const result = await triggerWelcomeEmail(token, baseUrl);
-    expect(result).toEqual({ ok: true, provider_id: "prov_1" });
+    expect(result).toEqual({ ok: true });
   });
 
   it("passes through skipped:true (idempotent no-send)", async () => {

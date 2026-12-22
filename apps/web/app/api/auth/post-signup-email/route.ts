@@ -2,14 +2,9 @@ export const runtime = "nodejs";
 
 import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { logError } from "@/lib/logging";
-import { sendEmail } from "@/lib/email";
-import { getBrand } from "@/lib/email/get-brand";
-import { WelcomeEmail, welcomeSubject } from "@/lib/email/templates/welcome";
-import { render } from "@react-email/render";
-import React from "react";
+import { requestWelcomeEmail } from "@/lib/email/request-welcome-email";
 
 const SOURCE = "api/auth/post-signup-email";
 
@@ -50,119 +45,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
   }
 
-  const serviceClient = createServiceClient();
-
   try {
-    const { data: alreadySent, error: preCheckError } = await serviceClient.rpc(
-      "has_welcome_email",
-      { p_user_id: user.id },
-    );
-    if (preCheckError) {
-      void logError(SOURCE, "has_welcome_email RPC error", {
-        user_id: user.id,
-        error: preCheckError.message,
-      });
-    } else if (alreadySent) {
-      return json({ ok: true, skipped: true }, 200);
-    }
+    const { sent } = await requestWelcomeEmail(user.id);
+    return json(sent ? { ok: true } : { ok: true, skipped: true }, 200);
   } catch (err) {
-    void logError(SOURCE, "has_welcome_email threw", {
-      user_id: user.id,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
-
-  try {
-    const { data: welcomeEnabled, error: flagError } = await serviceClient.rpc(
-      "get_notification_flag",
-      { p_key: "email_welcome_enabled" },
-    );
-    if (flagError) {
-      void logError(SOURCE, "get_notification_flag RPC error", {
-        user_id: user.id,
-        error: flagError.message,
-      });
-    } else if (welcomeEnabled === false) {
-      return json({ ok: true, skipped: true }, 200);
-    }
-  } catch (err) {
-    void logError(SOURCE, "get_notification_flag threw", {
-      user_id: user.id,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
-
-  let brand: Awaited<ReturnType<typeof getBrand>>;
-  try {
-    brand = await getBrand();
-  } catch (err) {
-    void logError(SOURCE, "getBrand failed", {
-      user_id: user.id,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return json({ ok: false, error: "Email service configuration error." }, 500);
-  }
-
-  const subject = welcomeSubject(brand.appName);
-  const userName: string | undefined =
-    typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : undefined;
-
-  const reactElement = React.createElement(WelcomeEmail, {
-    appName: brand.appName,
-    supportEmail: brand.supportEmail || undefined,
-    dashboardUrl: brand.dashboardUrl,
-    logoUrl: brand.logoUrl,
-    postalAddress: brand.postalAddress,
-    userName,
-  });
-
-  const text = await render(reactElement, { plainText: true });
-
-  const result = await sendEmail({ to: user.email!, subject, react: reactElement, text });
-
-  if (result.error) {
     void logError(
       SOURCE,
-      `sendEmail failed: ${result.error.code}`,
-      {
-        user_id: user.id,
-        error_code: result.error.code,
-        error_message: result.error.message,
-      },
+      err instanceof Error ? err.message : String(err),
+      { user_id: user.id },
       { alert: true },
     );
-    const status = result.error.code === "EMAIL_002" ? 502 : 500;
-    return json({ ok: false, error: result.error.message }, status);
+    return json({ ok: false, error: "Email could not be sent. Please try again." }, 502);
   }
-
-  const providerId = result.data?.id ?? "unknown";
-
-  try {
-    const { error: logError_ } = await serviceClient.rpc("log_email", {
-      p_to_email: user.email!,
-      p_subject: subject,
-      p_template: "welcome",
-      p_provider_id: providerId,
-      p_status: "sent",
-      p_metadata: {},
-      p_user_id: user.id,
-    });
-
-    if (logError_) {
-      if ((logError_ as { code?: string }).code === "23505") {
-        return json({ ok: true, skipped: true, provider_id: providerId }, 200);
-      }
-      void logError(SOURCE, "log_email RPC error (non-23505)", {
-        user_id: user.id,
-        error: logError_.message,
-      });
-    }
-  } catch (err) {
-    void logError(SOURCE, "log_email threw", {
-      user_id: user.id,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
-
-  return json({ ok: true, provider_id: providerId }, 200);
 }

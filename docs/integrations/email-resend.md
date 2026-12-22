@@ -32,11 +32,11 @@ A hosted project does not read these values from the file by itself. Check them 
 
 1. **Domain.** In Resend add a subdomain such as `mail.yourapp.com`, never the root domain, so a spam problem does not touch the reputation of the main one. Add the DNS records Resend shows and verify. It usually takes minutes, sometimes two hours. Then add DMARC, or mail lands in spam: a TXT record `_dmarc.mail` with `v=DMARC1; p=none; rua=mailto:<your address>`.
 2. **Key.** Create an API key with "Sending access" only.
-3. **Web app** (sends the welcome email). Set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` in Vercel, for Production only, so previews never write to real people.
-4. **Auth emails.** In the hosted Supabase project:
+3. **Functions.** They send every email. In the hosted Supabase project:
 
    ```bash
    supabase functions deploy send-email-hook --project-ref <ref>
+   supabase functions deploy send-welcome-email --project-ref <ref>
    supabase secrets set --project-ref <ref> \
      ENV=production \
      SEND_EMAIL_HOOK_SECRET="v1,whsec_$(openssl rand -base64 32)" \
@@ -47,15 +47,18 @@ A hosted project does not read these values from the file by itself. Check them 
 
    `ENV=production` belongs in the production project only. In a preview or staging project leave it out and set `EMAIL_REDIRECT_TO=<your inbox>`: every email then goes to that address. With neither, nothing is sent and the function logs `EMAIL_REDIRECT_TO`.
 
-   Then in the dashboard open Authentication, Hooks, Send Email, enter the function URL and the same `SEND_EMAIL_HOOK_SECRET`. `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it. Turn on the "Email address changed" security notification too, or the old address gets no notice when an account changes email: `config.toml` turns it on only for local.
+   `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it.
 
-5. **Check.** Reset the password of a real account. The mail arrives from your domain with your app name, and the link opens your app.
+4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the same `SEND_EMAIL_HOOK_SECRET`. Turn on the "Email address changed" security notification too, or the old address gets no notice when an account changes email: `config.toml` turns it on only for local.
+
+5. **Welcome email.** Set the same `SEND_EMAIL_HOOK_SECRET` in Vercel: the web app signs its request to `send-welcome-email` with it. No Resend value goes in Vercel.
+6. **Check.** Reset the password of a real account. The mail arrives from your domain with your app name, and the link opens your app.
 
 **Delivery events (optional).** To store deliveries, bounces and complaints, deploy `resend-webhook`, create a webhook in Resend that points to it and save its signing secret as `RESEND_WEBHOOK_SECRET`. Nothing acts on a bounce yet.
 
 ## Local and tests
 
-`LOCAL_EMAIL_CAPTURE=true` sends every email to Mailpit (http://127.0.0.1:54324) and none to real people. In `resend` mode every email goes to `EMAIL_REDIRECT_TO`, never to the user. Switch with `pnpm email:mailpit` and `pnpm email:resend`, which keep `apps/web/.env.local` and `supabase/functions/.env` in step.
+`LOCAL_EMAIL_CAPTURE=true` sends every email to Mailpit (http://127.0.0.1:54324) and none to real people. In `resend` mode every email goes to `EMAIL_REDIRECT_TO`, never to the user. Switch with `pnpm email:mailpit` and `pnpm email:resend`, which change `supabase/functions/.env` and restart Supabase.
 
 **Never set it in production.** The hook would try to reach a local mail server, and every auth email would fail.
 
@@ -65,12 +68,13 @@ A hosted project does not read these values from the file by itself. Check them 
 
 ## When something fails
 
-| Symptom                                             | Cause                                                                                |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Log says `RESEND_API_KEY is not set`                | The key is missing in Vercel or in the function secrets, so nothing was sent         |
-| Log says `Nothing was sent: outside production`     | `ENV=production` is missing in production, or `EMAIL_REDIRECT_TO` anywhere else      |
-| Success, but nothing arrives                        | The domain is not verified, or it is in spam. The first mail to a new inbox often is |
-| Links open port 54321 or the wrong site             | `NEXT_PUBLIC_SITE_URL` in the function secrets                                       |
-| A change in `supabase/functions/.env` has no effect | The local functions read it only at start: `supabase stop && pnpm dev:start`         |
-| Sign up fails with a hook error                     | The function returned an error, and Supabase has no fallback. Read its logs          |
-| DKIM does not verify                                | The record name must include the subdomain: `resend._domainkey.mail`                 |
+| Symptom                                             | Cause                                                                                                                      |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Log says `RESEND_API_KEY is not set`                | The key is missing in the function secrets, so nothing was sent                                                            |
+| Log says `Nothing was sent: outside production`     | `ENV=production` is missing in production, or `EMAIL_REDIRECT_TO` anywhere else                                            |
+| Success, but nothing arrives                        | The domain is not verified, or it is in spam. The first mail to a new inbox often is                                       |
+| Links open port 54321 or the wrong site             | `NEXT_PUBLIC_SITE_URL` in the function secrets                                                                             |
+| A change in `supabase/functions/.env` has no effect | The local functions read it only at start: `supabase stop && pnpm dev:start`                                               |
+| Sign up fails with a hook error                     | The function returned an error, and Supabase has no fallback. Read its logs                                                |
+| Auth emails arrive, the welcome email does not      | `SEND_EMAIL_HOOK_SECRET` is missing in Vercel or differs from the function secret, or `send-welcome-email` is not deployed |
+| DKIM does not verify                                | The record name must include the subdomain: `resend._domainkey.mail`                                                       |

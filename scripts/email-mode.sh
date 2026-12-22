@@ -3,7 +3,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EF_ENV="$ROOT/supabase/functions/.env"
-WEB_ENV="$ROOT/apps/web/.env.local"
 mode="${1:-status}"
 
 read_capture() {
@@ -38,12 +37,7 @@ if [ "$current" = "$target" ]; then
 fi
 
 if [ "$mode" = "resend" ] && ! grep -q '^RESEND_API_KEY=re_' "$EF_ENV"; then
-  if grep -q '^RESEND_API_KEY=re_' "$WEB_ENV" 2>/dev/null; then
-    grep '^RESEND_API_KEY=' "$WEB_ENV" >> "$EF_ENV"
-    echo "Copied RESEND_API_KEY from apps/web/.env.local into functions/.env"
-  else
-    echo "✗ Resend mode needs RESEND_API_KEY (re_...) in $EF_ENV or $WEB_ENV. Aborting."; exit 1
-  fi
+  echo "✗ Resend mode needs RESEND_API_KEY (re_...) in $EF_ENV. Aborting."; exit 1
 fi
 
 if [ "$mode" = "resend" ] && ! grep -Eq '^EMAIL_REDIRECT_TO="?[^"[:space:]]+' "$EF_ENV"; then

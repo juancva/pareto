@@ -4,14 +4,6 @@
       "count": 1
     }
   },
-  "apps/web/app/api/auth/post-signup-email/route.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/account/account-tabs.tsx": {
     "max-lines-per-function": {
       "count": 1
@@ -159,19 +151,6 @@
   },
   "apps/web/lib/actions/with-action.ts": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "apps/web/lib/email/get-brand.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "apps/web/lib/email/index.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },

@@ -49,7 +49,7 @@ Rules:
 - **A test that passes only on retry is a failure.** No suite retries. Find the cause; do not add `retry`.
 - A flaky test you cannot fix gets `test.skip` plus an issue. Delete it if it stays skipped for two weeks.
 - The suites gate on env vars with `describe.skipIf`. `requireSuiteEnv()` throws in CI when the flag is missing, so a misconfigured job fails instead of reporting green with nothing run. Use it in every new gated suite.
-- The CI `e2e` job runs `next start`, which means `NODE_ENV=production`. Server variables are read when the server starts, so set them on the "Start web server" step, not on the build or test step. Its `RESEND_FROM_EMAIL` placeholder works only with `LOCAL_EMAIL_CAPTURE=true`, which delivers to Mailpit; without that flag and without `RESEND_API_KEY` the welcome email fails.
+- The CI `e2e` job runs `next start`, which means `NODE_ENV=production`. Server variables are read when the server starts, so set them on the "Start web server" step, not on the build or test step. Email settings are different: the functions send every email, so they go in the `supabase/functions/.env` that the job writes.
 - No coverage threshold is enforced.
 
 ---
