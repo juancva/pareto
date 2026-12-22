@@ -52,8 +52,11 @@ echo ""
 echo "=== Step 1: Copying pareto to $TARGET_DIR ==="
 mkdir -p "$TARGET_DIR"
 
+COMMITTED_FILES="$(mktemp -d)"
+trap 'rm -rf "$COMMITTED_FILES"' EXIT
+git -C "$PARETO_DIR" archive HEAD | tar -x -C "$COMMITTED_FILES"
 rsync -a --exclude-from="$PARETO_DIR/.templateignore" \
-  "$PARETO_DIR/" "$TARGET_DIR/"
+  "$COMMITTED_FILES/" "$TARGET_DIR/"
 
 echo "Copied $(find "$TARGET_DIR" -type f | wc -l | tr -d ' ') files."
 

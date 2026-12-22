@@ -1,4 +1,5 @@
 # Files excluded when forking this pareto into a new project.
+# Only files committed to git are copied; this list removes some of those too.
 # Read by scripts/create-project.sh (rsync --exclude-from).
 # One path per line. Supports glob patterns.
 
