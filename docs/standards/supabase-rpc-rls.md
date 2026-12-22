@@ -17,7 +17,7 @@ Cross-refs: [database.md](database.md) DDL/function-security/search_path;
 | Public catalog, search | `supabase.rpc()`     | Encapsulates logic, hides schema |
 | User purchases, cart   | `supabase.rpc()`     | Server validates ownership       |
 | Any write              | `supabase.rpc()`     | Clients have no write grants     |
-| Realtime subscriptions | `supabase.channel()` | Requires table access            |
+| Realtime subscriptions | `useRealtimeChannel` | See section 6                    |
 
 ```ts
 // ✅ RPC for public/user-facing data
@@ -291,67 +291,20 @@ The realtime-by-default policy anchor stays in AGENTS.md. This section is the me
 
 ### Auth-event contract (SSoT)
 
-Every hook owning a Realtime channel MUST handle the 4-event lifecycle:
+`subscribeToBroadcast` (`packages/hooks/src/subscribe-to-broadcast.ts`) is the only code that opens a channel. `useRealtimeChannel`, `useRealtimeProfile` and `RealtimeRefreshListener` call it. It takes a channel name, or a function that builds the name from the user id, and shares one connection per channel.
 
-| Event             | Action                                                              |
-| ----------------- | ------------------------------------------------------------------- |
-| `TOKEN_REFRESHED` | Re-subscribe (broadcast channels do NOT auto-rejoin)                |
-| `SIGNED_IN`       | Re-subscribe (initial sign-in fires SIGNED_IN, not TOKEN_REFRESHED) |
-| `SIGNED_OUT`      | Tear down channel + clear refs                                      |
-| `USER_UPDATED`    | Refresh if hook depends on profile data; no-op if only user.id      |
+| What happens                                 | Action                                                                                                                                                                                             |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TOKEN_REFRESHED`, `SIGNED_IN`               | Keep the open channel: Supabase sends it the new token and uses it to rejoin. Open one if none is open, or if the user id changed the name. `SIGNED_IN` also fires each time the tab regains focus |
+| `SIGNED_OUT`                                 | Close the channel. The next sign-in reopens it and refetches                                                                                                                                       |
+| `CHANNEL_ERROR`, `TIMED_OUT`, then connected | Refetch once. Supabase rejoins by itself, but does not resend events missed meanwhile                                                                                                              |
+| `CLOSED` by the server                       | Supabase does not rejoin. The next `SIGNED_IN` or `TOKEN_REFRESHED` reopens the channel and refetches                                                                                              |
 
-Race guard: for async setup, maintain `signedOut` flag. Check before AND after `.subscribe()`.
-`onAuthStateChange` callback MUST be sync; fire-and-forget async via `void setup()`.
+The first connection does not refetch. A change made between the initial fetch and that connection stays unseen until the next event or refetch.
 
-```ts
-useEffect(() => {
-  const supabase = createClient();
-  let channel: ReturnType<typeof supabase.channel> | null = null;
-  let cancelled = false,
-    signedOut = false;
+The `onAuthStateChange` callback stays synchronous: awaiting a Supabase call inside it can deadlock the client.
 
-  const setup = async () => {
-    const { data } = await supabase.auth.getClaims();
-    const userId = data?.claims?.sub;
-    if (!userId || cancelled || signedOut) return; // pre-await gate
-    if (channel) supabase.removeChannel(channel);
-    const ch = supabase
-      .channel(`user:${userId}:topic`, { config: { private: true } })
-      .on("broadcast", { event: "x" }, handler)
-      .subscribe();
-    if (cancelled || signedOut) {
-      supabase.removeChannel(ch);
-      return;
-    } // post-subscribe gate
-    channel = ch;
-  };
-  void setup();
-
-  const {
-    data: { subscription },
-  } = supabase.auth.onAuthStateChange((event) => {
-    if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") {
-      signedOut = false;
-      void setup();
-    } else if (event === "SIGNED_OUT") {
-      signedOut = true;
-      if (channel) {
-        supabase.removeChannel(channel);
-        channel = null;
-      }
-    }
-    // USER_UPDATED: handle only if hook depends on profile data beyond user.id
-  });
-
-  return () => {
-    cancelled = true;
-    if (channel) supabase.removeChannel(channel);
-    subscription.unsubscribe();
-  };
-}, []);
-```
-
-Use `useRealtimeChannel` for every broadcast: it already implements this. `useRealtimeProfile` stays separate on purpose, because its channel name depends on the user id, which it must resolve first.
+Client code uses `useRealtimeChannel` for a query and `RealtimeRefreshListener` for a server-rendered surface.
 
 ### RSC boundary: two-primitive system
 
@@ -441,5 +394,5 @@ function useProducts() {
 | Global Supabase client on server                     | New client per request                                 |
 | Static RSC prop for mutable data to client component | Mechanism A or B                                       |
 | `setInterval` / `refetchInterval` polling            | Replace with Realtime subscription                     |
-| Channel without cleanup                              | `return () => supabase.removeChannel(channel)`         |
+| `supabase.channel()` in a component or hook          | `subscribeToBroadcast`, which also cleans up           |
 | `gen types` output to `src/types/`                   | Correct target: `packages/types/src/database.types.ts` |

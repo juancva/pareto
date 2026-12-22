@@ -2,8 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@repo/db";
-import type { AuthChangeEvent } from "@supabase/supabase-js";
+import { subscribeToBroadcast } from "@repo/hooks";
 
 interface RealtimeRefreshListenerProps {
   channel: string;
@@ -23,8 +22,6 @@ export function RealtimeRefreshListener({
   }, [router]);
 
   useEffect(() => {
-    const supabase = createClient();
-
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
     const scheduleRefresh = () => {
       if (refreshTimer) clearTimeout(refreshTimer);
@@ -34,30 +31,11 @@ export function RealtimeRefreshListener({
       }, debounceMs);
     };
 
-    const subscribe = () =>
-      supabase
-        .channel(channel, { config: { private: true } })
-        .on("broadcast", { event }, scheduleRefresh)
-        .subscribe();
-
-    let activeChannel: ReturnType<typeof supabase.channel> | null = subscribe();
-
-    const {
-      data: { subscription: authSubscription },
-    } = supabase.auth.onAuthStateChange((authEvent: AuthChangeEvent) => {
-      if (authEvent === "TOKEN_REFRESHED" || authEvent === "SIGNED_IN") {
-        if (activeChannel) supabase.removeChannel(activeChannel);
-        activeChannel = subscribe();
-      } else if (authEvent === "SIGNED_OUT") {
-        if (activeChannel) supabase.removeChannel(activeChannel);
-        activeChannel = null;
-      }
-    });
+    const unsubscribe = subscribeToBroadcast({ channel, event, onChange: scheduleRefresh });
 
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
-      authSubscription.unsubscribe();
-      if (activeChannel) supabase.removeChannel(activeChannel);
+      unsubscribe();
     };
   }, [channel, event, debounceMs]);
 

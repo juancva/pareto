@@ -108,11 +108,6 @@
       "count": 1
     }
   },
-  "packages/hooks/src/use-realtime-profile.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "supabase/functions/_shared/email.ts": {
     "max-lines-per-function": {
       "count": 1
