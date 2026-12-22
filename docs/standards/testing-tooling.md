@@ -89,7 +89,7 @@ expect(data).toHaveLength(1); // only their own row
 - INSERT blocked by RLS returns error `42501`.
 - UPDATE and DELETE blocked by RLS do **not** return an error: HTTP 200 and 0 rows. Check the row afterwards with the admin client.
 - Every INSERT policy with a business condition has a paired UPDATE test. Missing parity is privilege escalation.
-- `callable-functions.integration.test.ts` holds one row per function that `anon` or `authenticated` may execute, with the personas allowed to use it, and calls each function as every persona. A new callable function without a row fails. Add the row only when the grant is intended, never to make a change pass. Its two `STILL_` lists name known gaps: a fix turns the test red until the name is removed, and nothing may be added.
+- `callable-functions.integration.test.ts` holds one row per function that `anon` or `authenticated` may execute, with the personas allowed to use it, and calls each function as every persona. A new callable function without a row fails. Add the row only when the grant is intended, never to make a change pass.
 - `tables-have-rls.integration.test.ts` fails when a `public` table has row level security off.
 
 ---

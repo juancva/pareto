@@ -5,6 +5,7 @@ import { makeTrackError } from "../_shared/track-error.ts";
 import { logger } from "../_shared/logger.ts";
 import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
+import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import { ALLOWED_ENTITY_TYPES } from "../_shared/storage-constants.ts";
 
 const SOURCE = "storage-confirm-file";
@@ -109,7 +110,7 @@ export async function handler(req: Request): Promise<Response> {
       if (error.code === "P0002") {
         return envelopeError("not_found", "File not found.", 404, { origin });
       }
-      if (error.code === "42501") {
+      if (isNotAuthorized(error)) {
         return envelopeError("forbidden", "Not authorized.", 403, { origin });
       }
 

@@ -4,6 +4,7 @@ import { createAuthClient, createServiceClient } from "../_shared/supabase-clien
 import { makeTrackError } from "../_shared/track-error.ts";
 import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
+import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import {
   ALLOWED_UPLOAD_BUCKETS,
   ALLOWED_ENTITY_TYPES,
@@ -144,14 +145,14 @@ export async function handler(req: Request): Promise<Response> {
     });
 
     if (rpcError) {
+      if (isNotAuthorized(rpcError)) {
+        return envelopeError("forbidden", "Not authorized.", 403, { origin });
+      }
       trackError("create_user_file RPC failed", {
         user_id: user.id,
         error: rpcError.message,
         code: rpcError.code,
       });
-      if (rpcError.code === "42501") {
-        return envelopeError("forbidden", "Not authorized.", 403, { origin });
-      }
       return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
     }
 
@@ -166,7 +167,7 @@ export async function handler(req: Request): Promise<Response> {
       return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
     }
 
-    const { data: signedData, error: signedError } = await supabase.storage
+    const { data: signedData, error: signedError } = await adminSupabase.storage
       .from(bucket)
       .createSignedUploadUrl(storagePath, { upsert: false });
 

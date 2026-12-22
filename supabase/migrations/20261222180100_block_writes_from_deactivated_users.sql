@@ -1,3 +1,17 @@
+DO $$
+BEGIN
+  PERFORM pg_catalog.set_config('app.bypass_columns', 'is_active,deactivated_at', true);
+
+  UPDATE public.profiles
+  SET is_active = false, deactivated_at = COALESCE(deactivated_at, now())
+  WHERE is_active <> (deactivated_at IS NULL);
+
+  PERFORM pg_catalog.set_config('app.bypass_columns', '', true);
+END $$;
+
+ALTER TABLE public.profiles
+  ADD CONSTRAINT profiles_active_state_agrees CHECK (is_active = (deactivated_at IS NULL));
+
 CREATE FUNCTION public.is_active_user()
  RETURNS boolean
  LANGUAGE sql
@@ -262,6 +276,11 @@ BEGIN
     RAISE EXCEPTION 'theme_preference must be one of: light, dark, system'
       USING ERRCODE = '22023';
   END IF;
+
+  PERFORM 1
+  FROM public.organizations
+  WHERE id = (SELECT organization_id FROM public.profiles WHERE id = v_uid)
+  FOR NO KEY UPDATE;
 
   UPDATE public.profiles
   SET

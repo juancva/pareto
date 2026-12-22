@@ -75,14 +75,7 @@ DECLARE
     'public.get_all_legal_pages()',
     'public.immutable_unaccent(text)'
   ];
-  f_client_read_only_tables text[] := ARRAY(
-    SELECT format('public.%I', relname)
-    FROM pg_class
-    WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p', 'v', 'm', 'f')
-  );
   sig text;
-  tbl text;
-  write_priv text;
   realtime_policy_count int;
   storage_public_count int;
 BEGIN
@@ -145,14 +138,13 @@ BEGIN
     END IF;
   END LOOP;
 
-  FOREACH tbl IN ARRAY f_client_read_only_tables LOOP
-    FOREACH write_priv IN ARRAY ARRAY['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] LOOP
-      IF has_table_privilege('anon', tbl, write_priv)
-         OR has_table_privilege('authenticated', tbl, write_priv) THEN
-        RAISE EXCEPTION
-          'CLIENT WRITE GRANT REGRESSED (Class F): a browser role can % on %. Re-apply 20261222180200_clients_write_only_through_functions.', write_priv, tbl;
-      END IF;
-    END LOOP;
+  FOR sig IN
+    SELECT format('%s has %s on %s', grantee, privilege, table_name)
+    FROM public.get_client_table_privileges()
+    WHERE privilege <> 'SELECT'
+  LOOP
+    RAISE EXCEPTION
+      'CLIENT WRITE GRANT REGRESSED (Class F): %. Re-apply 20261222180200_clients_write_only_through_functions.', sig;
   END LOOP;
   IF EXISTS (
     SELECT 1 FROM pg_policies
@@ -231,6 +223,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F tables read-only for browser roles (%), Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth.users triggers present.',
-    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1), array_length(f_client_read_only_tables, 1);
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F tables read-only for browser roles, Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth.users triggers present.',
+    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1);
 END $$;

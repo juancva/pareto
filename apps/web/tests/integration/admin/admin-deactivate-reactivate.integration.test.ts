@@ -194,7 +194,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
 
     const { error: flipError } = await service
       .from("profiles")
-      .update({ is_active: false })
+      .update({ is_active: false, deactivated_at: new Date().toISOString() })
       .in("id", otherIds);
     expect(flipError).toBeNull();
 
@@ -211,7 +211,10 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
         .maybeSingle();
       expect(a?.is_active).toBe(true);
     } finally {
-      await service.from("profiles").update({ is_active: true }).in("id", otherIds);
+      await service
+        .from("profiles")
+        .update({ is_active: true, deactivated_at: null })
+        .in("id", otherIds);
     }
   });
 });

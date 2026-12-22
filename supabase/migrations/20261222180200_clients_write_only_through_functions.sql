@@ -12,6 +12,7 @@ CREATE EXTENSION hypopg WITH SCHEMA extensions;
 CREATE EXTENSION index_advisor WITH SCHEMA extensions;
 
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO authenticated;
 GRANT SELECT ON public.app_settings, public.legal_pages TO anon;
 
@@ -46,9 +47,16 @@ AS $function$
     CASE WHEN acl.grantee = 0 THEN 'public' ELSE acl.grantee::pg_catalog.regrole::text END,
     acl.privilege_type
   FROM pg_catalog.pg_class c
-  CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) acl
+  CROSS JOIN LATERAL (
+    SELECT * FROM pg_catalog.aclexplode(c.relacl)
+    UNION
+    SELECT column_acl.*
+    FROM pg_catalog.pg_attribute a
+    CROSS JOIN LATERAL pg_catalog.aclexplode(a.attacl) column_acl
+    WHERE a.attrelid = c.oid AND NOT a.attisdropped
+  ) acl
   WHERE c.relnamespace = 'public'::pg_catalog.regnamespace
-    AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+    AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
     AND (acl.grantee = 0
       OR acl.grantee IN ('anon'::pg_catalog.regrole, 'authenticated'::pg_catalog.regrole))
 $function$;

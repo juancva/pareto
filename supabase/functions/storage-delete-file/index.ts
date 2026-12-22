@@ -5,6 +5,7 @@ import { makeTrackError } from "../_shared/track-error.ts";
 import { logger } from "../_shared/logger.ts";
 import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
+import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 
 const SOURCE = "storage-delete-file";
 
@@ -92,7 +93,7 @@ export async function handler(req: Request): Promise<Response> {
       if (error.code === "P0002") {
         return envelopeError("not_found", "File not found.", 404, { origin });
       }
-      if (error.code === "42501") {
+      if (isNotAuthorized(error)) {
         return envelopeError("forbidden", "Not authorized.", 403, { origin });
       }
 
@@ -115,7 +116,7 @@ export async function handler(req: Request): Promise<Response> {
       return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
     }
 
-    const { error: storageError } = await supabase.storage
+    const { error: storageError } = await adminSupabase.storage
       .from(payload.bucket)
       .remove([payload.storage_path]);
 

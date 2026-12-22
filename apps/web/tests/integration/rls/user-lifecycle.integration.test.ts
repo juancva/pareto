@@ -131,6 +131,14 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     expect(error?.message).toMatch(/row-level security/);
   });
 
+  it("never stores a user as half deactivated", async () => {
+    const { error } = await service
+      .from("profiles")
+      .update({ is_active: false, deactivated_at: null })
+      .eq("id", second.id);
+    expect(error?.message).toMatch(/profiles_active_state_agrees/);
+  });
+
   it("hides a colleague's profile row but keeps your own", async () => {
     const { data, error } = await first.client.from("profiles").select("id");
     expect(error).toBeNull();

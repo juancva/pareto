@@ -43,8 +43,8 @@ BEGIN
 
 EXCEPTION WHEN OTHERS THEN
   RAISE LOG 'auto_create_profile failed: user_id=% sqlstate=%', NEW.id, SQLSTATE;
-  RAISE;
+  RAISE EXCEPTION 'Could not create the profile' USING ERRCODE = SQLSTATE;
 END;
 $$;
 
-COMMENT ON FUNCTION public.auto_create_profile() IS 'Auto-creates organization and profile with owner role when a new auth.users row is inserted. Idempotent (front-guards on existing profile). On failure it writes the user id and SQLSTATE to the Postgres log, which survives the rollback, and re-raises so no auth user exists without a profile.';
+COMMENT ON FUNCTION public.auto_create_profile() IS 'Auto-creates organization and profile with owner role when a new auth.users row is inserted. Idempotent (front-guards on existing profile). On failure it writes the user id and SQLSTATE to the Postgres log, which survives the rollback, and raises an error without the row, whose personal data would reach the log, so no auth user exists without a profile.';

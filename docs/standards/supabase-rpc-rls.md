@@ -34,7 +34,7 @@ const { data } = await supabase.from("products").select("*, categories(*)");
 **Naming:** `verb_noun` functions, `p_` params. Default `SECURITY INVOKER`; use
 `SECURITY DEFINER` only when deliberately bypassing RLS.
 
-**Exceptions:** `supabase.storage.from()` for avatars and signed uploads (no RPC equivalent), and
+**Exceptions:** `supabase.storage.from()` for avatars, `app-assets` and signed uploads (no RPC equivalent), and
 reading your own rows with `supabase.from()` when there are no joins, such as `user_files`.
 
 A function that writes for a signed-in user calls `require_active_user()` first. It returns the user

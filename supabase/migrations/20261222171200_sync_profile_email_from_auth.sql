@@ -29,6 +29,13 @@ BEGIN
   PERFORM pg_catalog.set_config('app.bypass_columns', 'email', true);
 
   UPDATE public.profiles p
+  SET email = p.id::text
+  FROM auth.users u
+  WHERE u.id = p.id
+    AND u.email IS NOT NULL
+    AND p.email IS DISTINCT FROM u.email;
+
+  UPDATE public.profiles p
   SET email = u.email
   FROM auth.users u
   WHERE u.id = p.id
