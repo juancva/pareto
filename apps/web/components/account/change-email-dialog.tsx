@@ -65,6 +65,7 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
 
   const form = useForm<ChangeEmailWithCurrentValues>({
     resolver: zodResolver(changeEmailWithCurrentSchema),
+    mode: "onTouched",
     defaultValues: { currentPassword: "", email: "" },
   });
 

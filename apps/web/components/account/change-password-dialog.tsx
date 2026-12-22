@@ -64,6 +64,7 @@ async function changePassword(
 export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswordDialogProps) {
   const form = useForm<ChangePasswordWithCurrentValues>({
     resolver: zodResolver(changePasswordWithCurrentSchema),
+    mode: "onTouched",
     defaultValues: { currentPassword: "", password: "", confirmPassword: "" },
   });
 
