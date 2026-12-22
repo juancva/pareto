@@ -7,7 +7,7 @@ const {
   mockHeaders,
   mockLogError,
   mockLogAudit,
-  mockLogAnalytics,
+  mockReadLegalPage,
 } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
   mockUserRpc: vi.fn(),
@@ -15,7 +15,7 @@ const {
   mockHeaders: vi.fn(),
   mockLogError: vi.fn(),
   mockLogAudit: vi.fn(),
-  mockLogAnalytics: vi.fn(),
+  mockReadLegalPage: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -25,8 +25,9 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => ({ rpc: mockRpc }) }));
-vi.mock("@/lib/env", () => ({
-  env: { NEXT_PUBLIC_TERMS_VERSION: "v2.0", NEXT_PUBLIC_PRIVACY_VERSION: "v1.3" },
+vi.mock("@/lib/legal/get-legal-page", () => ({
+  getLegalPage: vi.fn(),
+  readLegalPage: mockReadLegalPage,
 }));
 
 vi.mock("next/headers", () => ({
@@ -36,7 +37,6 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
   logAudit: mockLogAudit,
-  logAnalytics: mockLogAnalytics,
 }));
 
 import { recordConsent, logAuthEvent } from "@/lib/auth/server-actions";
@@ -49,6 +49,14 @@ function makeHeaders(overrides: Record<string, string> = {}) {
 }
 
 describe("recordConsent", () => {
+  const expectAlert = (context: unknown) =>
+    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+      "action.auth.record_consent",
+      "The consent was not recorded",
+      context,
+      { alert: true },
+    );
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetUser.mockResolvedValue({
@@ -62,43 +70,62 @@ describe("recordConsent", () => {
       }),
     );
     mockRpc.mockResolvedValue({ error: null });
+    mockReadLegalPage.mockImplementation(async (slug: string) => ({
+      version: slug === "terms" ? 3 : 2,
+    }));
     mockUserRpc.mockResolvedValue({ data: RAW_PROFILE, error: null });
   });
 
-  it("returns ActionSuccess when RPC succeeds", async () => {
-    const result = await recordConsent("terms_of_service", "v2.0");
-    expect(result).toEqual({ data: null, error: null });
+  it("records both documents as the trusted server, for the signed-in user", async () => {
+    expect(await recordConsent("3,2")).toEqual({ data: null, error: null });
+
+    const evidence = {
+      p_user_id: "user-123",
+      p_ip_address: "203.0.113.42",
+      p_user_agent: "Mozilla/5.0 (test)",
+    };
+    expect(mockRpc.mock.calls).toEqual([
+      [
+        "record_consent",
+        { ...evidence, p_document_type: "terms_of_service", p_document_version: "3" },
+      ],
+      [
+        "record_consent",
+        { ...evidence, p_document_type: "privacy_policy", p_document_version: "2" },
+      ],
+    ]);
   });
 
-  it("refuses a version that is not the current one", async () => {
-    const result = await recordConsent("terms_of_service", "v9.9");
-    expect(result.error?.code).toBe("invalid_input");
+  it.each(["2,2", "3,1", "2,3", "3", "", null, { terms: 3 }])(
+    "records nothing for %j, which is not what is published now",
+    async (shownVersions) => {
+      const result = await recordConsent(shownVersions);
+      expect(result.error?.code).toBe("invalid_input");
+      expect(mockRpc).not.toHaveBeenCalled();
+      expectAlert(expect.objectContaining({ hasSession: true }));
+    },
+  );
+
+  it("records nothing while one of the pages is not published", async () => {
+    mockReadLegalPage.mockImplementation(async (slug: string) =>
+      slug === "terms" ? { version: 3 } : null,
+    );
+    expect((await recordConsent("3,2")).error?.code).toBe("invalid_input");
     expect(mockRpc).not.toHaveBeenCalled();
+    expectAlert(expect.objectContaining({ versions: "3,2" }));
   });
 
   it("refuses a deactivated user", async () => {
     mockUserRpc.mockResolvedValue({ data: { ...RAW_PROFILE, is_active: false }, error: null });
-    const result = await recordConsent("terms_of_service", "v2.0");
+    const result = await recordConsent("3,2");
     expect(result.error?.code).toBe("deactivated");
     expect(mockRpc).not.toHaveBeenCalled();
-  });
-
-  it("records it as the trusted server, for the signed-in user", async () => {
-    await recordConsent("privacy_policy", "v1.3");
-
-    expect(mockRpc).toHaveBeenCalledWith("record_consent", {
-      p_user_id: "user-123",
-      p_document_type: "privacy_policy",
-      p_document_version: "v1.3",
-      p_ip_address: "203.0.113.42",
-      p_user_agent: "Mozilla/5.0 (test)",
-    });
   });
 
   it("passes undefined for ip_address when no IP headers are present", async () => {
     mockHeaders.mockResolvedValue(makeHeaders({}));
 
-    await recordConsent("terms_of_service", "v2.0");
+    await recordConsent("3,2");
 
     expect(mockRpc).toHaveBeenCalledWith(
       "record_consent",
@@ -106,24 +133,23 @@ describe("recordConsent", () => {
     );
   });
 
-  it("returns ActionError when RPC returns an error (mapped by withAction)", async () => {
+  it("returns an error and raises an alert for each consent that the database refuses", async () => {
     mockRpc.mockResolvedValue({ error: { message: "RLS policy violation" } });
 
-    const result = await recordConsent("terms_of_service", "v2.0");
+    const result = await recordConsent("3,2");
 
     expect(result.error).not.toBeNull();
     expect(result.error?.code).toBe("unexpected");
-    expect(mockLogError).toHaveBeenCalledWith(
-      "action.auth.record_consent",
-      "RLS policy violation",
-      expect.objectContaining({ reference: result.error?.reference }),
-    );
+    expect(mockLogError.mock.calls.map(([, , context]) => context)).toEqual([
+      { documentType: "terms_of_service", error: "RLS policy violation" },
+      { documentType: "privacy_policy", error: "RLS policy violation" },
+    ]);
   });
 
   it("returns ActionError when an exception is thrown (network error, etc.)", async () => {
     mockRpc.mockRejectedValue(new Error("Network timeout"));
 
-    const result = await recordConsent("terms_of_service", "v2.0");
+    const result = await recordConsent("3,2");
 
     expect(result.error).not.toBeNull();
     expect(result.error?.code).toBe("unexpected");
@@ -134,7 +160,7 @@ describe("recordConsent", () => {
     const longUserAgent = "A".repeat(600);
     mockHeaders.mockResolvedValue(makeHeaders({ "user-agent": longUserAgent }));
 
-    await recordConsent("terms_of_service", "v2.0");
+    await recordConsent("3,2");
 
     expect(mockRpc).toHaveBeenCalledWith(
       "record_consent",
@@ -149,16 +175,16 @@ describe("logAuthEvent", () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: "user-abc-123" } } });
   });
 
-  it("calls logAudit with the user id and event type for a non-analytics event", async () => {
+  it("calls logAudit with the user id and event type", async () => {
     await logAuthEvent("password_update_failed");
 
     expect(mockLogAudit).toHaveBeenCalledWith(
       expect.objectContaining({ userId: "user-abc-123", action: "password_update_failed" }),
     );
-    expect(mockLogAnalytics).not.toHaveBeenCalled();
   });
 
   it.each([
+    "signup",
     "login",
     "password_changed",
     "email_changed",
@@ -168,18 +194,10 @@ describe("logAuthEvent", () => {
     await logAuthEvent(event);
 
     expect(mockLogAudit).not.toHaveBeenCalled();
-    expect(mockLogAnalytics).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith("logAuthEvent", "invalid_input", expect.any(Object));
   });
 
-  it("calls both logAudit and logAnalytics for signup event", async () => {
-    await logAuthEvent("signup");
-
-    expect(mockLogAudit).toHaveBeenCalled();
-    expect(mockLogAnalytics).toHaveBeenCalledWith(expect.objectContaining({ eventName: "signup" }));
-  });
-
-  it.each(["signup", "not-an-event"])(
+  it.each(["password_update_failed", "not-an-event"])(
     "writes nothing for %s from a signed-out caller, who could flood the tables",
     async (event) => {
       mockGetUser.mockResolvedValue({ data: { user: null } });
@@ -187,7 +205,6 @@ describe("logAuthEvent", () => {
       await logAuthEvent(event);
 
       expect(mockLogAudit).not.toHaveBeenCalled();
-      expect(mockLogAnalytics).not.toHaveBeenCalled();
       expect(mockLogError).not.toHaveBeenCalled();
     },
   );
@@ -195,7 +212,7 @@ describe("logAuthEvent", () => {
   it("swallows errors and calls logError when supabase throws", async () => {
     mockGetUser.mockRejectedValue(new Error("Supabase unavailable"));
 
-    await expect(logAuthEvent("signup")).resolves.toBeUndefined();
+    await expect(logAuthEvent("password_update_failed")).resolves.toBeUndefined();
     expect(mockLogError).toHaveBeenCalledWith(
       "logAuthEvent",
       "Supabase unavailable",
@@ -209,7 +226,6 @@ describe("logAuthEvent", () => {
     ).resolves.toBeUndefined();
 
     expect(mockLogAudit).not.toHaveBeenCalled();
-    expect(mockLogAnalytics).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith("logAuthEvent", "invalid_input", expect.any(Object));
   });
 

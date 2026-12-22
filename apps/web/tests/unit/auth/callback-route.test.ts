@@ -2,14 +2,25 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 
-const { mockExchangeCodeForSession, mockGetClaims, mockRpc, mockLogError, mockCompleteSignup } =
-  vi.hoisted(() => ({
-    mockExchangeCodeForSession: vi.fn(),
-    mockGetClaims: vi.fn(),
-    mockRpc: vi.fn(),
-    mockLogError: vi.fn(),
-    mockCompleteSignup: vi.fn(),
-  }));
+const {
+  mockExchangeCodeForSession,
+  mockGetClaims,
+  mockRpc,
+  mockLogError,
+  mockCompleteSignup,
+  mockRecordConsent,
+  mockReadLegalPage,
+  cookieJar,
+} = vi.hoisted(() => ({
+  mockRecordConsent: vi.fn(),
+  mockReadLegalPage: vi.fn(),
+  cookieJar: { shown: undefined as string | undefined, remove: vi.fn() },
+  mockExchangeCodeForSession: vi.fn(),
+  mockGetClaims: vi.fn(),
+  mockRpc: vi.fn(),
+  mockLogError: vi.fn(),
+  mockCompleteSignup: vi.fn(),
+}));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
@@ -35,6 +46,23 @@ vi.mock("@/lib/auth/complete-signup", () => ({
   completeSignup: mockCompleteSignup,
 }));
 
+vi.mock("@/lib/supabase/service", () => ({
+  createServiceClient: () => ({ rpc: mockRecordConsent }),
+}));
+vi.mock("@/lib/legal/get-legal-page", () => ({
+  getLegalPage: vi.fn(),
+  readLegalPage: mockReadLegalPage,
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === "shown-terms" && cookieJar.shown !== undefined
+        ? { name, value: cookieJar.shown }
+        : undefined,
+    delete: cookieJar.remove,
+  }),
+}));
+
 import { GET } from "@/app/(auth)/callback/route";
 
 const mockRedirect = vi.mocked(redirect);
@@ -52,13 +80,18 @@ function makeRequest(params: Record<string, string>): NextRequest {
   for (const [k, v] of Object.entries(params)) {
     url.searchParams.set(k, v);
   }
-  return { url: url.toString() } as unknown as NextRequest;
+  const headers = new Headers({ "user-agent": "vitest", "x-forwarded-for": "203.0.113.42" });
+  return { url: url.toString(), headers } as unknown as NextRequest;
 }
 
 describe("GET /callback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     makeRedirectThrow();
+    cookieJar.shown = undefined;
+    mockReadLegalPage.mockImplementation(async (slug: string) => ({
+      version: slug === "terms" ? 3 : 2,
+    }));
     mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "standard" } } });
   });
 
@@ -150,6 +183,156 @@ describe("GET /callback", () => {
       });
       await GET(makeRequest({ code: "x", consent: "1", welcome: "1" })).catch(() => {});
       expect(mockCompleteSignup).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("consent of a person who came from an OAuth provider", () => {
+    const LOST = "The consent was not recorded";
+    const acceptedBefore = new Set<string>();
+
+    const arrive = async (params: Record<string, string> = {}) => {
+      await GET(makeRequest({ code: "valid-oauth-code", ...params })).catch(() => {});
+      expect(mockRedirect).toHaveBeenCalledExactlyOnceWith("/portal/dashboard");
+    };
+    const signedInWith = (amr: unknown) =>
+      mockGetClaims.mockResolvedValue({
+        data: { claims: { sub: "user-123", app_role: "standard", amr } },
+        error: null,
+      });
+    const recorded = () =>
+      mockRecordConsent.mock.calls.map(([, args]) => [
+        args.p_document_type,
+        args.p_document_version,
+      ]);
+    const alerts = () => mockLogError.mock.calls.filter(([, message]) => message === LOST);
+
+    beforeEach(() => {
+      acceptedBefore.clear();
+      signedInWith([{ method: "oauth", timestamp: 1 }]);
+      mockExchangeCodeForSession.mockResolvedValue({ data: { session: {} }, error: null });
+      mockRecordConsent.mockResolvedValue({ data: null, error: null });
+      mockRpc.mockImplementation(async (name: string, args: Record<string, string>) => {
+        expect(name).toBe("check_user_consent");
+        return {
+          data: acceptedBefore.has(`${args.p_document_type}:${args.p_document_version}`),
+          error: null,
+        };
+      });
+    });
+
+    it("records the versions of the cookie", async () => {
+      cookieJar.shown = "3,2";
+      await arrive();
+      expect(recorded()).toEqual([
+        ["terms_of_service", "3"],
+        ["privacy_policy", "2"],
+      ]);
+      expect(mockRecordConsent).toHaveBeenCalledWith(
+        "record_consent",
+        expect.objectContaining({
+          p_user_id: "user-123",
+          p_ip_address: "203.0.113.42",
+          p_user_agent: "vitest",
+        }),
+      );
+      expect(alerts()).toEqual([]);
+    });
+
+    it("records only what the person had not accepted yet", async () => {
+      cookieJar.shown = "3,2";
+      acceptedBefore.add("terms_of_service:3");
+      await arrive();
+      expect(recorded()).toEqual([["privacy_policy", "2"]]);
+    });
+
+    it.each([undefined, "3,2", "2,2"])(
+      "records nothing and stays quiet when both are accepted already, with the cookie %s",
+      async (shown) => {
+        cookieJar.shown = shown;
+        acceptedBefore.add("terms_of_service:3").add("privacy_policy:2");
+        await arrive();
+        expect(recorded()).toEqual([]);
+        expect(alerts()).toEqual([]);
+      },
+    );
+
+    it.each([undefined, "", "2,2", "2,3", "3"])(
+      "records nothing and raises an alert for a person without consent, with the cookie %s",
+      async (shown) => {
+        cookieJar.shown = shown;
+        await arrive();
+        expect(recorded()).toEqual([]);
+        expect(alerts()).toEqual([["auth/callback", LOST, expect.anything(), { alert: true }]]);
+      },
+    );
+
+    it("never takes the versions from the address", async () => {
+      await arrive({ consent: "3,2", "shown-terms": "3,2" });
+      expect(recorded()).toEqual([]);
+      expect(alerts()).toHaveLength(1);
+    });
+
+    it.each([
+      ["an email link", [{ method: "email/signup", timestamp: 1 }]],
+      ["a magic link", [{ method: "magiclink", timestamp: 1 }]],
+      ["a session that does not say how it started", undefined],
+    ])("ignores the cookie for %s", async (_case, amr) => {
+      cookieJar.shown = "3,2";
+      signedInWith(amr);
+      await arrive();
+      expect(recorded()).toEqual([]);
+      expect(alerts()).toEqual([]);
+    });
+
+    it("asks for nothing while the pages are not published", async () => {
+      mockReadLegalPage.mockResolvedValue(null);
+      await arrive();
+      expect(recorded()).toEqual([]);
+      expect(alerts()).toEqual([]);
+    });
+
+    it("raises an alert when a page was unpublished after the button showed the terms", async () => {
+      cookieJar.shown = "3,2";
+      mockReadLegalPage.mockResolvedValue(null);
+      await arrive();
+      expect(recorded()).toEqual([]);
+      expect(alerts()).toEqual([
+        ["auth/callback", LOST, expect.objectContaining({ versions: "3,2" }), { alert: true }],
+      ]);
+    });
+
+    it.each([
+      [
+        "the database refuses it",
+        () => mockRecordConsent.mockResolvedValue({ error: { message: "refused" } }),
+      ],
+      [
+        "the earlier consent cannot be read",
+        () => mockRpc.mockResolvedValue({ data: null, error: { message: "down" } }),
+      ],
+      [
+        "the session cannot be read",
+        () => mockGetClaims.mockResolvedValue({ data: null, error: { message: "down" } }),
+      ],
+      ["the versions cannot be read", () => mockReadLegalPage.mockRejectedValue(new Error("down"))],
+    ])("lets the person in and raises an alert when %s", async (_case, fail) => {
+      cookieJar.shown = "3,2";
+      fail();
+      await arrive();
+      expect(alerts().length).toBeGreaterThan(0);
+    });
+
+    it.each([
+      ["signs in", { code: "x" }, null],
+      ["fails", { code: "x" }, { message: "bad", code: "bad" }],
+      ["comes back without a code", {}, null],
+    ])("clears the cookie when the person %s", async (_case, params, error) => {
+      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error });
+      await GET(makeRequest(params as Record<string, string>)).catch(() => {});
+      expect(cookieJar.remove).toHaveBeenCalledExactlyOnceWith({
+        name: "shown-terms",
+        path: "/callback",
+      });
     });
   });
 

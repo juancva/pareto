@@ -2,28 +2,24 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { redirect } from "next/navigation";
 
-const { mockVerifyOtp, mockGetUser, mockLogError, mockConfirmAction, consentConfig } = vi.hoisted(
-  () => ({
-    consentConfig: {
-      enabled: true,
-      termsVersion: "3.1",
-      privacyVersion: "2.0",
-      termsUrl: "/legal/terms",
-      privacyUrl: "/legal/privacy",
-    },
+const { mockVerifyOtp, mockGetUser, mockLogError, mockConfirmAction, mockGetLegalPage } =
+  vi.hoisted(() => ({
+    mockGetLegalPage: vi.fn(),
     mockVerifyOtp: vi.fn(),
     mockGetUser: vi.fn(),
     mockLogError: vi.fn(),
     mockConfirmAction: vi.fn(),
-  }),
-);
+  }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi
     .fn()
     .mockResolvedValue({ auth: { verifyOtp: mockVerifyOtp, getUser: mockGetUser } }),
 }));
-vi.mock("@/lib/auth/consent-config", () => ({ CONSENT_CONFIG: consentConfig }));
+vi.mock("@/lib/legal/get-legal-page", () => ({
+  getLegalPage: mockGetLegalPage,
+  readLegalPage: vi.fn(),
+}));
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
 vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: mockConfirmAction }));
 vi.mock("@/components/auth/auth-split-layout", () => ({
@@ -49,7 +45,9 @@ function submittedFields(): Record<string, FormDataEntryValue> {
 describe("/confirm page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    consentConfig.enabled = true;
+    mockGetLegalPage.mockImplementation(async (slug: string) => ({
+      version: slug === "terms" ? 3 : 2,
+    }));
     mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
     mockRedirect.mockImplementation((url) => {
       throw new Error(String(url));
@@ -84,7 +82,7 @@ describe("/confirm page", () => {
       token_hash: "hash",
       type: "signup",
       next: "/portal/account",
-      consent: "3.1,2.0",
+      consent: "3,2",
       welcome: "1",
     });
   });
@@ -101,7 +99,7 @@ describe("/confirm page", () => {
       "href",
       "/legal/privacy",
     );
-    expect(submittedFields().consent).toBe("3.1,2.0");
+    expect(submittedFields().consent).toBe("3,2");
   });
 
   it.each([
@@ -113,8 +111,10 @@ describe("/confirm page", () => {
     expect(submittedFields()).not.toHaveProperty("consent");
   });
 
-  it("mentions no terms when the app has none", async () => {
-    consentConfig.enabled = false;
+  it("mentions no terms until both pages are published", async () => {
+    mockGetLegalPage.mockImplementation(async (slug: string) =>
+      slug === "terms" ? { version: 3 } : null,
+    );
     await openLink({ token_hash: "hash", type: "signup", consent: "1" });
     expect(screen.queryByText(/you accept/)).not.toBeInTheDocument();
   });

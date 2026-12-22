@@ -3,28 +3,15 @@
 import { headers } from "next/headers";
 import { z } from "zod/v4";
 import { createClient } from "@/lib/supabase/server";
-import { logError, logAudit, logAnalytics } from "@/lib/logging";
-import {
-  AUDIT_ACTIONS,
-  AUTH_EVENT_ACTIONS,
-  ENTITY_TYPES,
-  type AuthEventAction,
-} from "@/lib/audit/types";
+import { logError, logAudit } from "@/lib/logging";
+import { AUTH_EVENT_ACTIONS, ENTITY_TYPES, type AuthEventAction } from "@/lib/audit/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
-import { currentDocuments } from "@/lib/auth/current-versions";
-import { writeConsent } from "@/lib/auth/record-consent";
-import type { ConsentDocumentType } from "@repo/types/auth";
-
-const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"]);
+import { recordShownConsent } from "@/lib/auth/record-consent";
 
 const authEventTypeSchema = z.enum([...AUTH_EVENT_ACTIONS] as [
   AuthEventAction,
   ...AuthEventAction[],
-]);
-
-const ANALYTICS_EVENTS: ReadonlySet<AuthEventAction> = new Set<AuthEventAction>([
-  AUDIT_ACTIONS.SIGNUP,
 ]);
 
 export async function logAuthEvent(type: unknown): Promise<void> {
@@ -39,11 +26,7 @@ export async function logAuthEvent(type: unknown): Promise<void> {
       return;
     }
 
-    const userId = data.user.id;
-    void logAudit({ userId, action: parsed.data, entityType: ENTITY_TYPES.AUTH });
-    if (ANALYTICS_EVENTS.has(parsed.data)) {
-      void logAnalytics({ eventName: parsed.data, userId });
-    }
+    void logAudit({ userId: data.user.id, action: parsed.data, entityType: ENTITY_TYPES.AUTH });
   } catch (err) {
     void logError("logAuthEvent", err instanceof Error ? err.message : String(err), {
       received: typeof type,
@@ -51,21 +34,14 @@ export async function logAuthEvent(type: unknown): Promise<void> {
   }
 }
 
-export async function recordConsent(documentType: ConsentDocumentType, documentVersion: string) {
-  const type = consentDocumentTypeSchema.safeParse(documentType);
-  const isCurrent = currentDocuments().some(
-    (current) => current.documentType === type.data && current.documentVersion === documentVersion,
-  );
-  if (!type.success || !isCurrent) {
-    return actionFail("invalid_input");
-  }
-
+export async function recordConsent(shownVersions: unknown) {
   return withAction("auth.record_consent", { guard: "active" }, async ({ user }) => {
-    const { error } = await writeConsent(
-      { userId: user.id, documentType: type.data, documentVersion },
-      await headers(),
-    );
-    if (error) throw error;
-    return null;
+    const failure = await recordShownConsent({
+      source: "action.auth.record_consent",
+      shownVersions: typeof shownVersions === "string" ? shownVersions : undefined,
+      userId: user.id,
+      requestHeaders: await headers(),
+    });
+    return failure && actionFail(failure);
   });
 }

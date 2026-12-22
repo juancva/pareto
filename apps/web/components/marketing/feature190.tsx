@@ -48,7 +48,7 @@ const DATA: Feature[] = [
     id: "logging",
     title: "Logging",
     description:
-      "DB-first error and audit logging with logError(), logAudit(), and logAnalytics() helpers.",
+      "DB-first error and audit logging with logError(), logAudit(), and logIntegration() helpers.",
     icon: FileText,
   },
 ];

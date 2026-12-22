@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { errorText } from "@repo/db/errors";
 import { useLegalPages, type LegalPage } from "@repo/hooks";
 import { ErrorState } from "@/components/error-state";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const PAGE_NAMES = {
@@ -12,9 +11,13 @@ const PAGE_NAMES = {
   privacy: "Privacy Policy",
 } as const;
 
+type SavedLegalPage = Pick<LegalPage, "contentHtml"> & { updatedAt: string | null };
+
+const NOT_WRITTEN_YET: SavedLegalPage = { contentHtml: "", updatedAt: null };
+
 interface LegalPageLoaderProps {
   slug: keyof typeof PAGE_NAMES;
-  children: (page: LegalPage) => ReactNode;
+  children: (page: SavedLegalPage) => ReactNode;
 }
 
 export function LegalPageLoader({ slug, children }: LegalPageLoaderProps) {
@@ -39,19 +42,5 @@ export function LegalPageLoader({ slug, children }: LegalPageLoaderProps) {
     );
   }
 
-  const page = pages.find((candidate) => candidate.slug === slug);
-  return page ? children(page) : <LegalPageMissing name={name} />;
-}
-
-function LegalPageMissing({ name }: { name: string }) {
-  return (
-    <Card className="py-0">
-      <CardContent className="py-8 text-center">
-        <p className="text-muted-foreground text-sm">
-          No {name} content found. Check that the database seed ran correctly, or contact an
-          administrator.
-        </p>
-      </CardContent>
-    </Card>
-  );
+  return children(pages.find((page) => page.slug === slug) ?? NOT_WRITTEN_YET);
 }

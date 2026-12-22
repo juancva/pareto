@@ -41,13 +41,12 @@ posthog.capture("error", { message: error.message });
 | `logError(source, message, context?)`         | **MANDATORY** | every server `catch` that handles an error; pass `{ alert: true }` as the fourth argument when a human must be paged |
 | `logAudit({ userId, action, entityType, … })` | Recommended   | mutations, admin actions                                                                                             |
 | `logIntegration({ service, direction, … })`   | Recommended   | external API calls                                                                                                   |
-| `logAnalytics({ userId, eventName, … })`      | Recommended   | key business events                                                                                                  |
 
 The log tables accept writes from the server only: their RPCs reject `anon` and `authenticated`. In a Client Component use `reportFailure()`.
 
 `void logError(...)` is safe: the module hands each write to Next's `after()`, so the server stays alive until the row is written and its alert is delivered. Do not call `after()` around a logging call.
 
-Skipping `logError()` in a server catch block is a defect. The other three are best-effort, instrument them whenever possible.
+Skipping `logError()` in a server catch block is a defect. The other two are best-effort, instrument them whenever possible.
 
 ---
 

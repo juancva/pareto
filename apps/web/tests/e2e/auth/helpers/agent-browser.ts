@@ -132,12 +132,6 @@ export async function waitForSelector(
   await run(["wait", selector], { ...opts, timeoutMs });
 }
 
-export async function getCount(selector: string, opts?: RunOptions): Promise<number> {
-  const out = await run(["get", "count", selector], opts);
-  const n = parseInt(out.trim(), 10);
-  return Number.isNaN(n) ? 0 : n;
-}
-
 export async function waitForUrlContains(
   substring: string,
   timeoutMs = 15_000,

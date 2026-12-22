@@ -1,22 +1,79 @@
 import "server-only";
 
-import type { LegalDocument } from "@/lib/auth/current-versions";
+import { errorDetail } from "@repo/db/errors";
+import {
+  readCurrentDocuments,
+  versionsOf,
+  type LegalDocument,
+} from "@/lib/legal/published-documents";
+import { logError } from "@/lib/logging";
 import { getClientIp } from "@/lib/security/client-ip";
 import { createServiceClient } from "@/lib/supabase/service";
 
-interface AcceptedDocument extends LegalDocument {
-  userId: string;
+type ConsentSource = "auth/callback" | "auth/confirm" | "action.auth.record_consent";
+
+interface ShownConsent {
+  source: ConsentSource;
+  shownVersions: string | undefined;
+  userId: string | undefined;
+  requestHeaders: Headers;
+  keepPending?: (documents: LegalDocument[]) => Promise<LegalDocument[]>;
 }
 
-export async function writeConsent(
-  { userId, documentType, documentVersion }: AcceptedDocument,
+export function reportLostConsent(source: ConsentSource, context: Record<string, unknown>): void {
+  void logError(source, "The consent was not recorded", context, { alert: true });
+}
+
+async function writeConsent(
+  userId: string,
+  { documentType, documentVersion }: LegalDocument,
   requestHeaders: Headers,
-): Promise<{ error: { message: string } | null }> {
-  return createServiceClient().rpc("record_consent", {
+): Promise<void> {
+  const { error } = await createServiceClient().rpc("record_consent", {
     p_user_id: userId,
     p_document_type: documentType,
     p_document_version: documentVersion,
     p_ip_address: getClientIp(requestHeaders) ?? undefined,
     p_user_agent: (requestHeaders.get("user-agent") ?? "").slice(0, 512) || undefined,
   });
+  if (error) throw error;
+}
+
+export async function recordShownConsent({
+  source,
+  shownVersions,
+  userId,
+  requestHeaders,
+  keepPending = async (documents) => documents,
+}: ShownConsent): Promise<"invalid_input" | "unexpected" | null> {
+  try {
+    const current = await readCurrentDocuments();
+    if (!current && !shownVersions) return null;
+
+    const pending = current && (await keepPending(current));
+    if (pending?.length === 0) return null;
+
+    if (!pending || !userId || shownVersions !== versionsOf(current)) {
+      reportLostConsent(source, {
+        hasSession: Boolean(userId),
+        versions: shownVersions?.slice(0, 50) ?? "none",
+      });
+      return "invalid_input";
+    }
+
+    let failure: "unexpected" | null = null;
+    for (const document of pending) {
+      await writeConsent(userId, document, requestHeaders).catch((error: unknown) => {
+        failure = "unexpected";
+        reportLostConsent(source, {
+          documentType: document.documentType,
+          error: errorDetail(error).message,
+        });
+      });
+    }
+    return failure;
+  } catch (error) {
+    reportLostConsent(source, { error: errorDetail(error).message });
+    return "unexpected";
+  }
 }

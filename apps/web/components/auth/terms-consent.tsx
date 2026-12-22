@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { Checkbox } from "@/components/ui/checkbox";
-import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 
 interface TermsConsentProps {
   checked: boolean;
@@ -26,8 +25,8 @@ function LegalLink({ href, children }: { href: string; children: string }) {
 function LegalLinks() {
   return (
     <>
-      <LegalLink href={CONSENT_CONFIG.termsUrl}>Terms of service</LegalLink> and{" "}
-      <LegalLink href={CONSENT_CONFIG.privacyUrl}>Privacy policy</LegalLink>
+      <LegalLink href="/legal/terms">Terms of service</LegalLink> and{" "}
+      <LegalLink href="/legal/privacy">Privacy policy</LegalLink>
     </>
   );
 }

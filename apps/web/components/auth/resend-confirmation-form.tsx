@@ -10,7 +10,6 @@ import { EmailField } from "@/components/auth/email-field";
 import { TermsConsent } from "@/components/auth/terms-consent";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
 import { signupRedirectTo } from "@/lib/auth/signup-redirect";
@@ -33,10 +32,10 @@ function sendConfirmation(email: string, emailRedirectTo: string) {
   );
 }
 
-export function ResendConfirmationForm() {
+export function ResendConfirmationForm({ asksForTerms }: { asksForTerms: boolean }) {
   const returnUrl = validateRedirectUrl(useSearchParams().get("return-url"));
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const needsTerms = CONSENT_CONFIG.enabled && !termsAccepted;
+  const needsTerms = asksForTerms && !termsAccepted;
   const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS);
   const [requestedEmail, setRequestedEmail] = useState<string | null>(null);
 
@@ -56,7 +55,7 @@ export function ResendConfirmationForm() {
     <Form {...form}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <EmailField control={form.control} name="email" />
-        {CONSENT_CONFIG.enabled && (
+        {asksForTerms && (
           <TermsConsent
             checked={termsAccepted}
             onCheckedChange={setTermsAccepted}

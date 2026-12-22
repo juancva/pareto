@@ -18,6 +18,7 @@ vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.
 vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn() }));
 vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: vi.fn() }));
 vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
+vi.mock("@/lib/legal/published-documents", () => ({ getShownVersions: async () => null }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () =>
     Promise.resolve({ auth: { getUser: () => Promise.resolve({ data: { user: null } }) } }),
@@ -39,7 +40,7 @@ it.each([
   ["Confirm it’s you", confirmPage],
   ["Reset your password", async () => <UpdatePasswordForm />],
   ["Reset your password", async () => <ForgotPasswordForm />],
-  ["Check your email", async () => <SignUpSuccessPage />],
+  ["Check your email", SignUpSuccessPage],
 ])("announces the heading %s once", async (title, page) => {
   render(await page());
   expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();

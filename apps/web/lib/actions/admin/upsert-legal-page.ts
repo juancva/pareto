@@ -3,6 +3,7 @@
 import { z } from "zod/v4";
 import { updateTag } from "next/cache";
 import { parseReply } from "@repo/db/parse-reply";
+import { hasVisibleText } from "@repo/validators";
 import { legalPageSchema, toLegalPage } from "@repo/hooks";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
@@ -26,6 +27,7 @@ export async function upsertLegalPageAction(raw: unknown) {
   const input = parsed.data;
 
   const safeHtml = sanitizeLegalPageHtml(input.contentHtml);
+  if (input.isPublished && !hasVisibleText(safeHtml)) return actionFail("legal_page_empty");
 
   return withAction("legal-pages.upsert", { guard: "admin" }, async ({ user }) => {
     const service = createServiceClient();

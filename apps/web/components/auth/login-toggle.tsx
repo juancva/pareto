@@ -12,9 +12,10 @@ type AuthMethod = "password" | "magic-link";
 interface LoginToggleProps {
   supportEmail: string;
   magicLinkEnabled: boolean;
+  shownVersions: string | null;
 }
 
-export function LoginToggle({ supportEmail, magicLinkEnabled }: LoginToggleProps) {
+export function LoginToggle({ supportEmail, magicLinkEnabled, shownVersions }: LoginToggleProps) {
   const [authMethod, setAuthMethod] = useState<AuthMethod>("password");
   const searchParams = useSearchParams();
   const reason = searchParams.get("reason");
@@ -37,7 +38,7 @@ export function LoginToggle({ supportEmail, magicLinkEnabled }: LoginToggleProps
   return (
     <>
       <Suspense fallback={<AuthFormSkeleton noCard />}>
-        <LoginForm supportEmail={supportEmail} />
+        <LoginForm supportEmail={supportEmail} shownVersions={shownVersions} />
       </Suspense>
       {!isBlocking && magicLinkEnabled && (
         <div className="mt-4 text-center text-sm">

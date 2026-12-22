@@ -24,7 +24,6 @@ import {
   logInfo,
   logDebug,
   logAudit,
-  logAnalytics,
   logIntegration,
 } from "@/lib/logging/index";
 
@@ -246,41 +245,6 @@ describe("logAudit", () => {
   });
 });
 
-describe("logAnalytics", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_analytics_event RPC with correct mapped params", async () => {
-    await logAnalytics({
-      userId: "user-123",
-      eventName: "feature_used",
-      properties: { feature: "export" },
-      sessionId: "sess-abc",
-    });
-
-    expect(mockRpc).toHaveBeenCalledWith("log_analytics_event", {
-      p_user_id: "user-123",
-      p_event_name: "feature_used",
-      p_properties: { feature: "export" },
-      p_session_id: "sess-abc",
-    });
-  });
-
-  it("maps optional fields to null when omitted", async () => {
-    await logAnalytics({ eventName: "page_viewed" });
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "log_analytics_event",
-      expect.objectContaining({
-        p_user_id: null,
-        p_properties: null,
-        p_session_id: null,
-      }),
-    );
-  });
-});
-
 describe("logIntegration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -420,7 +384,6 @@ describe("a write that nobody waits for", () => {
     ["logError", () => logError("source", "message")],
     ["logError with alert", () => logError("source", "message", {}, { alert: true })],
     ["logAudit", () => logAudit({ userId: "u1", action: "logout" })],
-    ["logAnalytics", () => logAnalytics({ eventName: "page_viewed" })],
     ["logIntegration", () => logIntegration({ service: "resend", direction: "outbound" })],
   ])("%s keeps the server alive until its row is written", async (_name, write) => {
     let finishWrite!: (result: { error: null }) => void;

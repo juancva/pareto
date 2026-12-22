@@ -1,9 +1,7 @@
 import "server-only";
 
 import type { Session } from "@supabase/supabase-js";
-import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
-import { currentDocuments, currentVersions } from "@/lib/auth/current-versions";
-import { writeConsent } from "@/lib/auth/record-consent";
+import { recordShownConsent, reportLostConsent } from "@/lib/auth/record-consent";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { logError } from "@/lib/logging";
 import type { createClient } from "@/lib/supabase/server";
@@ -25,9 +23,11 @@ export async function completeSignup({
   session,
   source,
 }: CompleteSignupParams): Promise<void> {
-  const acceptedVersions = flags.get("consent");
-  if (acceptedVersions && CONSENT_CONFIG.enabled) {
-    await recordSignupConsent(acceptedVersions, session?.user.id, requestHeaders, source);
+  const shownVersions = flags.get("consent");
+  if (shownVersions && source === "auth/callback") {
+    reportLostConsent(source, { versionsFromUrl: shownVersions.slice(0, 50) });
+  } else if (shownVersions) {
+    await recordShownConsent({ source, shownVersions, userId: session?.user.id, requestHeaders });
   }
 
   if (flags.get("welcome") === "1" && session?.access_token) {
@@ -39,31 +39,6 @@ export async function completeSignup({
         { error: error.message },
         { alert: true },
       );
-    }
-  }
-}
-
-async function recordSignupConsent(
-  acceptedVersions: string,
-  userId: string | undefined,
-  requestHeaders: Headers,
-  source: CompleteSignupParams["source"],
-): Promise<void> {
-  const reportLostConsent = (context: Record<string, unknown>) =>
-    void logError(source, "Failed to record consent post-confirmation", context, { alert: true });
-
-  const sawCurrentTerms = source === "auth/confirm" && acceptedVersions === currentVersions();
-  if (!sawCurrentTerms || !userId) {
-    reportLostConsent({ hasSession: Boolean(userId), versions: acceptedVersions.slice(0, 50) });
-    return;
-  }
-
-  for (const document of currentDocuments()) {
-    const { error } = await writeConsent({ userId, ...document }, requestHeaders).catch(
-      (thrown: unknown) => ({ error: { message: String(thrown) } }),
-    );
-    if (error) {
-      reportLostConsent({ documentType: document.documentType, error: error.message });
     }
   }
 }

@@ -12,10 +12,9 @@ import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { signUpSchema, type SignUpValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { signupRedirectTo } from "@/lib/auth/signup-redirect";
-import { useCompleteSignup } from "@/lib/auth/use-complete-signup";
+import { recordConsent } from "@/lib/auth/server-actions";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
@@ -44,16 +43,30 @@ async function sendWelcomeEmail(): Promise<void> {
   if (error) reportFailure("sign-up.welcome-email", error);
 }
 
-export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
+async function recordSignupConsent(shownVersions: string): Promise<void> {
+  const failure = await recordConsent(shownVersions).then(
+    ({ error }) => error,
+    (thrown: unknown) => thrown,
+  );
+  if (failure) {
+    reportFailure("sign-up.consent", new Error("The consent was not recorded"), { failure });
+  }
+}
+
+interface SignUpFormProps extends React.ComponentPropsWithoutRef<"div"> {
+  shownVersions: string | null;
+}
+
+export function SignUpForm({ shownVersions, className, ...props }: SignUpFormProps) {
+  const asksForTerms = shownVersions !== null;
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
   const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
 
-  const [termsAccepted, setTermsAccepted] = useState(!CONSENT_CONFIG.enabled);
+  const [termsAccepted, setTermsAccepted] = useState(!asksForTerms);
   const [termsError, setTermsError] = useState(false);
-  const signup = useCompleteSignup();
 
   const { form, isSubmitting, submit } = useAuthForm<SignUpValues>({
     source: "sign-up",
@@ -68,16 +81,15 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         setTermsError(true);
         return;
       }
-      const { user, session } = await createAccount(
+      const { session } = await createAccount(
         values,
-        signupRedirectTo(returnUrl, { consent: CONSENT_CONFIG.enabled }),
+        signupRedirectTo(returnUrl, { consent: asksForTerms }),
       );
       if (!session) {
-        signup.completeOnSignInOf(user?.id ?? null);
         router.push(authPageHref("/sign-up-success", { returnUrl }));
         return;
       }
-      signup.complete();
+      if (shownVersions) void recordSignupConsent(shownVersions);
       void sendWelcomeEmail();
       router.push(returnUrl);
     },
@@ -95,7 +107,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         <form onSubmit={submit} noValidate>
           <div className="flex flex-col gap-6">
             <SignUpFields form={form} />
-            {CONSENT_CONFIG.enabled && (
+            {asksForTerms && (
               <TermsConsent
                 checked={termsAccepted}
                 onCheckedChange={(checked) => {
@@ -111,7 +123,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
             </Button>
           </div>
           <LoginLink href={authPageHref("/login", { email, returnUrl })} />
-          <OAuthButtons returnUrl={returnUrl} className="mt-4" />
+          <OAuthButtons shownVersions={shownVersions} returnUrl={returnUrl} className="mt-4" />
         </form>
       </Form>
     </div>

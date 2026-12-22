@@ -129,6 +129,32 @@ describe("upsertLegalPageAction — server-side HTML sanitization (Wave 3B)", ()
     expect(args?.p_content_html).toContain("<li>item</li>");
   });
 
+  it.each(["", "<p></p>", "<p>&nbsp;</p>", "<script>alert(1)</script>"])(
+    "refuses to publish %j, which leaves no text once it is sanitized",
+    async (contentHtml) => {
+      const result = await upsertLegalPageAction({
+        slug: "terms",
+        title: "Terms",
+        contentHtml,
+        isPublished: true,
+        expectedUpdatedAt: null,
+      });
+      expect(result.error?.code).toBe("legal_page_empty");
+      expect(mockRpc).not.toHaveBeenCalled();
+    },
+  );
+
+  it("saves an empty page that is not published", async () => {
+    const result = await upsertLegalPageAction({
+      slug: "terms",
+      title: "Terms",
+      contentHtml: "",
+      isPublished: false,
+      expectedUpdatedAt: null,
+    });
+    expect(result.error).toBeNull();
+  });
+
   it("rejects invalid slug before sanitizing or calling the RPC", async () => {
     const result = await upsertLegalPageAction({
       slug: "evil",

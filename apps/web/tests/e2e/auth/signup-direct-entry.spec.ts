@@ -8,9 +8,10 @@ import {
   fill,
   click,
   check,
-  getCount,
   close,
 } from "./helpers/agent-browser";
+import { consentsOf, publishedVersions } from "./helpers/legal-consent";
+import { countRecordedSignups } from "./helpers/recorded-signups";
 import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -58,7 +59,7 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
   });
 
   it(
-    "signs up, lands on dashboard immediately, and fires the welcome email",
+    "signs up, lands on dashboard immediately, fires the welcome email and records the consent",
     async () => {
       const email = `direct-e2e-${RUN_ID}@example.com`;
       const password = "Ab12345678.";
@@ -70,9 +71,7 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
       await fill("input[name=password]", password);
       await fill("input[name=confirmPassword]", password);
 
-      if ((await getCount("#terms")) > 0) {
-        await check("#terms");
-      }
+      await check("#terms");
 
       await click("button[type=submit]");
       await waitNetworkIdle();
@@ -97,6 +96,11 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
       expect(welcomeSent, "welcome email should be logged after direct-entry signup").toBe(true);
+
+      await expect
+        .poll(() => consentsOf(adminClient, createdUser!.id), { timeout: 15_000, interval: 500 })
+        .toEqual(await publishedVersions(adminClient));
+      expect(await countRecordedSignups(adminClient, createdUser!.id)).toBe(1);
     },
     E2E_TEST_TIMEOUT_MS,
   );

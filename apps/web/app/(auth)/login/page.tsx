@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { LoginToggle } from "@/components/auth/login-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CONFIGURED_PROVIDERS } from "@/lib/auth/oauth-providers";
+import { getShownVersions } from "@/lib/legal/published-documents";
 import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 
 export const metadata: Metadata = {
@@ -27,11 +29,16 @@ function LoginToggleSkeleton() {
 
 export default async function Page() {
   const { supportEmail, magicLinkEnabled } = await getPublicAppSettings();
+  const shownVersions = CONFIGURED_PROVIDERS.length > 0 ? await getShownVersions() : null;
 
   return (
     <AuthSplitLayout>
       <Suspense fallback={<LoginToggleSkeleton />}>
-        <LoginToggle supportEmail={supportEmail} magicLinkEnabled={magicLinkEnabled} />
+        <LoginToggle
+          supportEmail={supportEmail}
+          magicLinkEnabled={magicLinkEnabled}
+          shownVersions={shownVersions}
+        />
       </Suspense>
     </AuthSplitLayout>
   );

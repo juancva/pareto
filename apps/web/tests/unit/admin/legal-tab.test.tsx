@@ -32,6 +32,7 @@ vi.mock("@/components/rich-text-editor", () => ({
 }));
 
 import { ERROR_TEXT } from "@repo/db/errors";
+import { reportError } from "@/lib/observability";
 import { LegalTabContent } from "@/components/admin/settings-tabs/legal-tab";
 import { Tabs } from "@/components/ui/tabs";
 
@@ -85,4 +86,30 @@ it("does not offer the latest text when it could not be read", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.forbidden);
   expect(screen.queryByRole("button", { name: "Load latest" })).toBeNull();
   expect(screen.getByLabelText("Text")).toHaveValue("<p>mine</p>");
+});
+
+it("publishes the first text of a page that did not exist", async () => {
+  rpc.mockResolvedValue({ data: [], error: null });
+  upsert.mockResolvedValue({ data: { updatedAt: "2026-05-02T01:00:00Z" }, error: null });
+  renderTab();
+  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>first</p>" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(upsert).toHaveBeenCalledExactlyOnceWith({
+      slug: "terms",
+      title: "Terms of Service",
+      contentHtml: "<p>first</p>",
+      isPublished: true,
+      expectedUpdatedAt: null,
+    }),
+  );
+});
+
+it("says what to do when the page is published without text, and reports nothing", async () => {
+  rpc.mockResolvedValue({ data: [], error: null });
+  upsert.mockResolvedValue({ data: null, error: { code: "legal_page_empty" } });
+  renderTab();
+  fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.legal_page_empty);
+  expect(reportError).not.toHaveBeenCalled();
 });

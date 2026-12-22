@@ -1,25 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-type AuthListener = (event: string, session: { user: { id: string } } | null) => void;
-
-const { mockInvoke, mockSignUp, mockPush, mockLogAuthEvent, auth } = vi.hoisted(() => ({
+const { mockInvoke, mockSignUp, mockPush, mockRecordConsent } = vi.hoisted(() => ({
   mockInvoke: vi.fn(),
   mockSignUp: vi.fn(),
   mockPush: vi.fn(),
-  mockLogAuthEvent: vi.fn(),
-  auth: { listener: null as AuthListener | null },
+  mockRecordConsent: vi.fn(),
 }));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
-    auth: {
-      signUp: mockSignUp,
-      onAuthStateChange: (listener: AuthListener) => {
-        auth.listener = listener;
-        return { data: { subscription: { unsubscribe: vi.fn() } } };
-      },
-    },
+    auth: { signUp: mockSignUp },
     functions: { invoke: mockInvoke },
   }),
 }));
@@ -30,8 +21,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/auth/server-actions", () => ({
-  logAuthEvent: mockLogAuthEvent,
-  recordConsent: vi.fn(),
+  recordConsent: mockRecordConsent,
 }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 
@@ -40,8 +30,9 @@ import { ERROR_TEXT } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 
-function submitSignUp() {
-  render(<SignUpForm />);
+function submitSignUp(shownVersions: string | null = null) {
+  render(<SignUpForm shownVersions={shownVersions} />);
+  if (shownVersions) fireEvent.click(screen.getByRole("checkbox"));
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Str0ngPass!" } });
   fireEvent.change(screen.getByLabelText("Confirm password"), {
@@ -50,10 +41,18 @@ function submitSignUp() {
   fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
 }
 
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 describe("SignUpForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockLogAuthEvent.mockResolvedValue({});
     mockSignUp.mockResolvedValue({
       data: { user: { id: "new-user", identities: [{ id: "identity" }] }, session: null },
       error: null,
@@ -91,6 +90,65 @@ describe("SignUpForm", () => {
     );
   });
 
+  describe("when the terms are asked for", () => {
+    const signedIn = {
+      data: {
+        user: { id: "new-user", identities: [{ id: "identity" }] },
+        session: { access_token: "jwt" },
+      },
+      error: null,
+    };
+
+    beforeEach(() => {
+      mockInvoke.mockResolvedValue({ data: null, error: null });
+      mockSignUp.mockResolvedValue(signedIn);
+    });
+
+    it("sends the versions that the page showed, once", async () => {
+      mockRecordConsent.mockResolvedValue({ data: null, error: null });
+      submitSignUp("3,2");
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
+      expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("3,2");
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it("lets the person in and raises an alert when the consent is refused", async () => {
+      mockRecordConsent.mockResolvedValue({ data: null, error: { code: "invalid_input" } });
+      submitSignUp("3,2");
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
+      await waitFor(() =>
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ message: "The consent was not recorded" }),
+          expect.objectContaining({ source: "sign-up.consent" }),
+        ),
+      );
+    });
+
+    it("asks the emailed link for the consent when the email must be confirmed first", async () => {
+      mockSignUp.mockResolvedValue({
+        data: { user: signedIn.data.user, session: null },
+        error: null,
+      });
+      submitSignUp("3,2");
+      await waitFor(() => expect(mockPush).toHaveBeenCalled());
+      const link = new URL(mockSignUp.mock.calls[0]![0].options.emailRedirectTo);
+      expect(link.searchParams.get("consent")).toBe("1");
+      expect(mockRecordConsent).not.toHaveBeenCalled();
+    });
+
+    it("keeps the button off until the terms are accepted", () => {
+      render(<SignUpForm shownVersions="3,2" />);
+      expect(screen.getByRole("button", { name: "Sign up" })).toBeDisabled();
+    });
+  });
+
+  it("asks for no terms before both pages are published", async () => {
+    submitSignUp(null);
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(mockRecordConsent).not.toHaveBeenCalled();
+  });
+
   it("shows an error instead of the success page when the email is already registered", async () => {
     mockSignUp.mockResolvedValue({
       data: { user: { id: "decoy", identities: [] }, session: null },
@@ -113,19 +171,6 @@ describe("SignUpForm", () => {
 
     expect(await screen.findByText(ERROR_TEXT.sign_up_refused)).toBeInTheDocument();
     expect(mockPush).not.toHaveBeenCalled();
-  });
-
-  it("completes the sign-up only for its own user, not for one who signs in on another tab", async () => {
-    submitSignUp();
-    await waitFor(() =>
-      expect(mockPush).toHaveBeenCalledWith("/sign-up-success?return-url=%2Fportal%2Fteam"),
-    );
-
-    act(() => auth.listener?.("SIGNED_IN", { user: { id: "someone-else" } }));
-    expect(mockLogAuthEvent).not.toHaveBeenCalled();
-
-    act(() => auth.listener?.("SIGNED_IN", { user: { id: "new-user" } }));
-    expect(mockLogAuthEvent).toHaveBeenCalledExactlyOnceWith("signup");
   });
 
   it("reports an account that could not be created, without the person's data", async () => {

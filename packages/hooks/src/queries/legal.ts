@@ -18,12 +18,9 @@ export const legalPageSchema = z.object({
   updated_by_name: z.string().nullable(),
 });
 
-export const publishedLegalPageSchema = legalPageSchema.pick({
-  slug: true,
-  title: true,
-  content_html: true,
-  updated_at: true,
-});
+export const publishedLegalPageSchema = legalPageSchema
+  .pick({ slug: true, title: true, content_html: true, updated_at: true })
+  .extend({ version: z.int().positive() });
 
 export interface LegalPage {
   slug: string;

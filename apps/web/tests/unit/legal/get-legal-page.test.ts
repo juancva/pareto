@@ -10,18 +10,23 @@ vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   cache: <T>(fn: T) => fn,
 }));
-vi.mock("next/cache", () => ({ unstable_cache: <T>(fn: T) => fn }));
+vi.mock("next/cache", () => ({ unstable_cache: vi.fn(<T>(fn: T) => fn) }));
 vi.mock("next/server", () => ({ connection: mockConnection }));
 vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/anon", () => ({ createAnonServerClient: () => ({ rpc: mockRpc }) }));
 vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
 
+import { unstable_cache } from "next/cache";
 import { logError } from "@/lib/logging";
-import { getLegalPage } from "@/lib/legal/get-legal-page";
+import { getLegalPage, readLegalPage } from "@/lib/legal/get-legal-page";
 
 const DATABASE_DOWN = { data: null, error: { code: "PGRST002", message: "raw text" } };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  mockRpc.mockReset();
+  mockConnection.mockReset();
+  vi.mocked(logError).mockClear();
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe("getLegalPage", () => {
@@ -36,6 +41,7 @@ describe("getLegalPage", () => {
       title: "Terms",
       content_html: "<p>Text</p>",
       updated_at: "2026-05-01T10:00:00Z",
+      version: 3,
     };
     mockRpc.mockResolvedValue({ data: published, error: null });
     expect(await getLegalPage("terms")).toStrictEqual({
@@ -43,7 +49,25 @@ describe("getLegalPage", () => {
       title: "Terms",
       contentHtml: "<p>Text</p>",
       updatedAt: "2026-05-01T10:00:00Z",
+      version: 3,
     });
+  });
+
+  it("fails instead of publishing a page that does not say its version", async () => {
+    const withoutVersion = {
+      slug: "terms",
+      title: "Terms",
+      content_html: "<p>Text</p>",
+      updated_at: "2026-05-01T10:00:00Z",
+    };
+    mockRpc.mockResolvedValue({ data: withoutVersion, error: null });
+    await expect(getLegalPage("terms")).rejects.toMatchObject({ code: "unexpected" });
+  });
+
+  it("reads the page again, past the cache, to check what a person accepted", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    expect(await readLegalPage("terms")).toBeNull();
+    expect(vi.mocked(unstable_cache).mock.calls.map(([read]) => read)).toEqual([readLegalPage]);
   });
 
   it("fails instead of publishing a page without its text", async () => {
