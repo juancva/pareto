@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockGetUser, mockRpc, mockLogError } = vi.hoisted(() => ({
+const { mockGetUser, mockRpc, mockLogError, mockLogAudit } = vi.hoisted(() => ({
+  mockLogAudit: vi.fn(),
   mockGetUser: vi.fn(),
   mockRpc: vi.fn(),
   mockLogError: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
+  logAudit: mockLogAudit,
 }));
 
 import {
@@ -101,22 +103,60 @@ describe("requireRoleAction", () => {
   it("returns forbidden when role mismatch", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: ACTIVE_STANDARD, error: null });
-    const result = await requireRoleAction("admin");
+    const result = await requireRoleAction("admin", "legal-pages.upsert");
     expect("error" in result && result.error?.code).toBe("forbidden");
   });
 
   it("returns context when role matches", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: ACTIVE_ADMIN, error: null });
-    const result = await requireRoleAction("admin");
+    const result = await requireRoleAction("admin", "legal-pages.upsert");
     expect("profile" in result).toBe(true);
   });
 
   it("propagates upstream errors (deactivated)", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: DEACTIVATED, error: null });
-    const result = await requireRoleAction("admin");
+    const result = await requireRoleAction("admin", "legal-pages.upsert");
     expect("error" in result && result.error?.code).toBe("deactivated");
+  });
+});
+
+describe("requireRoleAction: refusals leave a record", () => {
+  const refusal = (reason: string) => ({
+    userId: FAKE_USER.id,
+    action: "access.refused",
+    afterData: { attempted_action: "legal-pages.upsert", reason },
+  });
+
+  it.each([
+    ["forbidden", ACTIVE_STANDARD],
+    ["deactivated", DEACTIVATED],
+  ])("records who tried, what and why: %s", async (reason, profile) => {
+    mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
+    mockRpc.mockResolvedValue({ data: profile, error: null });
+
+    await requireRoleAction("admin", "legal-pages.upsert");
+
+    expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(refusal(reason)));
+  });
+
+  it("still refuses when the record cannot be written", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
+    mockRpc.mockResolvedValue({ data: ACTIVE_STANDARD, error: null });
+    mockLogAudit.mockRejectedValue(new Error("log table is down"));
+
+    const result = await requireRoleAction("admin", "legal-pages.upsert");
+
+    expect("error" in result && result.error?.code).toBe("forbidden");
+    expect(mockLogError).toHaveBeenCalledOnce();
+  });
+
+  it("records nothing when the action is allowed", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
+    mockRpc.mockResolvedValue({ data: ACTIVE_ADMIN, error: null });
+    await requireRoleAction("admin", "legal-pages.upsert");
+    expect(mockLogAudit).not.toHaveBeenCalled();
   });
 });
 
@@ -124,7 +164,7 @@ describe("requireAdminAction", () => {
   it("is sugar for requireRoleAction(admin)", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: ACTIVE_ADMIN, error: null });
-    const result = await requireAdminAction();
+    const result = await requireAdminAction("legal-pages.upsert");
     expect("profile" in result).toBe(true);
     if ("profile" in result) {
       expect(result.profile.app_role).toBe("admin");
@@ -134,7 +174,7 @@ describe("requireAdminAction", () => {
   it("returns forbidden for standard user", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: ACTIVE_STANDARD, error: null });
-    const result = await requireAdminAction();
+    const result = await requireAdminAction("legal-pages.upsert");
     expect("error" in result && result.error?.code).toBe("forbidden");
   });
 });

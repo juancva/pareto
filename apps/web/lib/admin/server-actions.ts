@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { logAudit, logError } from "@/lib/logging";
 import { requireAdminAction } from "@/lib/auth/action-guards";
 import { createServiceClient } from "@/lib/supabase/service";
+import { recordRefusal } from "@/lib/audit/record-refusal";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 export type AdminUserActionError =
@@ -20,6 +21,7 @@ type AdminUserActionResult<T> =
   { data: T; error: null } | { data: null; error: AdminUserActionError };
 
 async function assertCanModifyUser(
+  attemptedAction: string,
   actorUserId: string,
   target: { id: string } | { email: string },
 ): Promise<
@@ -41,12 +43,26 @@ async function assertCanModifyUser(
     void logError("assertCanModifyUser", "target_profile_missing", {
       key: "id" in target ? "id" : "email",
     });
+    await recordRefusal({
+      actorId: actorUserId,
+      attemptedAction,
+      reason: "target_not_found",
+      targetUserId: "id" in target ? target.id : undefined,
+    });
     return { ok: false, error: "cannot_modify_admin" };
   }
 
   if (data.id === actorUserId) return { ok: true, targetUserId: data.id };
 
-  if (data.app_role === "admin") return { ok: false, error: "cannot_modify_admin" };
+  if (data.app_role === "admin") {
+    await recordRefusal({
+      actorId: actorUserId,
+      attemptedAction,
+      reason: "cannot_modify_admin",
+      targetUserId: data.id,
+    });
+    return { ok: false, error: "cannot_modify_admin" };
+  }
   return { ok: true, targetUserId: data.id };
 }
 
@@ -69,10 +85,12 @@ export async function generateRecoveryLinkAction(
     return { data: null, error: "invalid_input" };
   }
 
-  const ctx = await requireAdminAction();
+  const ctx = await requireAdminAction("generateRecoveryLinkAction");
   if ("error" in ctx) return { data: null, error: "forbidden" };
 
-  const guard = await assertCanModifyUser(ctx.user.id, { email: parsed.data.email });
+  const guard = await assertCanModifyUser("generateRecoveryLinkAction", ctx.user.id, {
+    email: parsed.data.email,
+  });
   if (!guard.ok) return { data: null, error: guard.error };
 
   try {
@@ -115,10 +133,12 @@ export async function sendPasswordResetEmailAction(
     return { data: null, error: "invalid_input" };
   }
 
-  const ctx = await requireAdminAction();
+  const ctx = await requireAdminAction("sendPasswordResetEmailAction");
   if ("error" in ctx) return { data: null, error: "forbidden" };
 
-  const guard = await assertCanModifyUser(ctx.user.id, { email: parsed.data.email });
+  const guard = await assertCanModifyUser("sendPasswordResetEmailAction", ctx.user.id, {
+    email: parsed.data.email,
+  });
   if (!guard.ok) return { data: null, error: guard.error };
 
   try {
@@ -160,10 +180,12 @@ export async function changeUserEmailAction(
     return { data: null, error: "invalid_input" };
   }
 
-  const ctx = await requireAdminAction();
+  const ctx = await requireAdminAction("changeUserEmailAction");
   if ("error" in ctx) return { data: null, error: "forbidden" };
 
-  const guard = await assertCanModifyUser(ctx.user.id, { id: parsed.data.userId });
+  const guard = await assertCanModifyUser("changeUserEmailAction", ctx.user.id, {
+    id: parsed.data.userId,
+  });
   if (!guard.ok) return { data: null, error: guard.error };
 
   try {
