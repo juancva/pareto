@@ -26,16 +26,23 @@ try {
 } catch {
   return new Response("Bad signature", { status: 400 });
 }
-// Deduplicate before any side-effect
-const { data: seen } = await supabase
-  .from("stripe_events")
-  .select("id")
-  .eq("stripe_event_id", event.id)
-  .maybeSingle();
-if (seen) return new Response("OK", { status: 200 });
-await supabase.from("stripe_events").insert({ stripe_event_id: event.id });
-// ... process event
+// Inserts into stripe_events (stripe_event_id unique, status 'pending') and returns the stored status
+const { data: status, error } = await supabase.rpc("start_stripe_event", { p_event_id: event.id });
+if (error) return new Response("Not stored", { status: 500 });
+if (status === "processed") return new Response("OK", { status: 200 });
+
+try {
+  await processEvent(event);
+} catch (err) {
+  await markEvent(event.id, "failed");
+  await trackError("stripe event failed", { event_id: event.id, error: String(err) });
+  return new Response("Failed", { status: 500 });
+}
+await markEvent(event.id, "processed");
+return new Response("OK", { status: 200 });
 ```
+
+Mark the event `processed` only after the work is done. A 500 makes Stripe send it again, and a `pending` or `failed` event is processed again; only a `processed` one is skipped. Two deliveries can overlap, so `processEvent` must be safe to run twice: do its writes in one RPC with unique keys.
 
 ⚠️ `constructEvent` (sync) throws in Deno. Use `constructEventAsync` always.
 
@@ -54,7 +61,7 @@ await stripe.checkout.sessions.create({
   metadata: { user_id: userId }, // ONLY Stripe->DB link inside webhooks
   automatic_tax: { enabled: true },
   mode: "payment",
-  ui_mode: "embedded",
+  ui_mode: "embedded_page",
 });
 ```
 
@@ -77,7 +84,7 @@ payment_intent_data: {
 
 ### Rules
 
-- Checkout Sessions over Payment Intents; `ui_mode: 'embedded'` for React/Next.js.
+- Checkout Sessions over Payment Intents; `ui_mode: "embedded_page"` for React/Next.js.
 - `sk_test_*` dev/staging only; `sk_live_*` production only.
 - Restricted keys (`rk_*`) per service; never full `sk_*` to MCP/AI agents.
 - Connect accounts: `controller` properties, not legacy `type: 'express'`.
@@ -96,7 +103,7 @@ Three components that COMPOSE, not alternatives:
 | ----------------- | ------------------------------------------ | ------------------------------------------------------------ |
 | **Library**       | Vercel AI SDK (`ai` package)               | Streaming, tool calls, `useChat`/`useCompletion` React hooks |
 | **Gateway**       | OpenRouter (`@openrouter/ai-sdk-provider`) | Default provider; routes to any model; no lock-in            |
-| **Default model** | Latest Claude (e.g. `claude-sonnet-4-5`)   | Set in `platform_settings`; admin-changeable without deploy  |
+| **Default model** | Latest Claude (e.g. `claude-sonnet-4-5`)   | Set in `app_settings`; admin-changeable without deploy       |
 
 ✅ `gpt-4o-mini` as a hardcoded default (or fallback) is **dead**. Both tiers route through OpenRouter to a Claude model; do not carry the OpenAI default forward.
 
@@ -118,7 +125,7 @@ export function createAIProvider(settings: AppSettings) {
 }
 ```
 
-`settings.ai_model` comes from `platform_settings` table, never hardcode at call sites.
+`settings.ai_model` comes from `app_settings` table, never hardcode at call sites.
 
 ### Call patterns
 
