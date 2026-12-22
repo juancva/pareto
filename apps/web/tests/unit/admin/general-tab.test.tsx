@@ -33,12 +33,16 @@ let client: QueryClient;
 const input = () => screen.getByLabelText<HTMLInputElement>("Application name");
 const save = () => screen.getByRole("button", { name: "Save" });
 
-async function renderTab() {
+function renderWithClient() {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   render(<GeneralTabContent initialAppName="Acme" />, { wrapper });
+}
+
+async function renderTab() {
+  renderWithClient();
   await waitFor(() => expect(rpc).toHaveBeenCalled());
   await waitFor(() => expect(input()).toBeEnabled());
 }
@@ -78,6 +82,13 @@ describe("GeneralTabContent", () => {
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({ value: "My draft 2", expectedUpdatedAt: "version-1" }),
     );
+  });
+
+  it("says so when the settings cannot be loaded, instead of a field that never opens", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "down" } });
+    renderWithClient();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load");
+    expect(screen.queryByLabelText("Application name")).toBeNull();
   });
 
   describe("when another admin saved first", () => {
