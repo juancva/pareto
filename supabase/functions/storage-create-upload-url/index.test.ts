@@ -90,3 +90,38 @@ Deno.test({
     );
   },
 });
+
+const FILE_ID = "22222222-2222-4222-8222-222222222222";
+const PNG = { bucket: "files", fileName: "a.png", mimeType: "image/png", fileSize: 10 };
+
+async function createdRow(upload: Record<string, unknown>) {
+  let row: Record<string, unknown> = {};
+  let authorization: string | null = null;
+  await withStubbedFetch(
+    {
+      "/auth/v1/user": signedInUser,
+      "/rest/v1/rpc/create_user_file": () => Response.json({ file_id: FILE_ID }),
+      "/storage/v1/object/upload/sign/": () => Response.json({ url: "/signed?token=tok" }),
+    },
+    async (requests) => {
+      const res = await handler(signedInRequest(upload));
+      assertEquals(res.status, 200);
+      const created = requests.find(({ path }) => path === "/rest/v1/rpc/create_user_file");
+      row = JSON.parse(created?.body ?? "{}");
+      authorization = created?.authorization ?? null;
+    },
+  );
+  return { row, authorization };
+}
+
+Deno.test({
+  name: "only the server creates the row, in the name of the user who asked",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    const { row, authorization } = await createdRow({ ...PNG, p_user_id: FILE_ID });
+
+    assertEquals(authorization, "Bearer test-service-role-key");
+    assertEquals(row.p_user_id, USER_ID);
+  },
+});

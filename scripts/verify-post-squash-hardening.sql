@@ -40,7 +40,8 @@ DECLARE
     'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
     'public.require_active_user()',
     'public.close_user_sessions(uuid, uuid)',
-    'public.get_client_table_privileges()'
+    'public.get_client_table_privileges()',
+    'public.create_user_file(uuid, text, text, text, bigint, text, text)'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',
@@ -66,7 +67,6 @@ DECLARE
     'public.record_consent(text, text, inet, text)',
     'public.check_user_consent(text, text)',
     'public.get_notification_flags()',
-    'public.create_user_file(text, text, text, bigint, text, text)',
     'public.confirm_user_file(uuid, text, uuid)',
     'public.soft_delete_user_file(uuid)'
   ];

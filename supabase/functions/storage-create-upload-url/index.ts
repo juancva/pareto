@@ -62,11 +62,12 @@ function readUploadRequest({ body, fail }: UserCall): UploadRequest | Response {
 }
 
 async function createRow(
-  { supabase, userId, trackError, fail, failUnexpectedly }: UserCall,
+  { admin, userId, trackError, fail, failUnexpectedly }: UserCall,
   { bucket, fileName, mimeType, fileSize, entityType }: UploadRequest,
   storagePath: string,
 ): Promise<string | Response> {
-  const { data, error } = await supabase.rpc("create_user_file", {
+  const { data, error } = await admin.rpc("create_user_file", {
+    p_user_id: userId,
     p_bucket: bucket,
     p_storage_path: storagePath,
     p_file_name: sanitizeFileName(fileName),

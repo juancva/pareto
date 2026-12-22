@@ -594,6 +594,7 @@ export type Database = {
           p_file_size: number;
           p_mime_type: string;
           p_storage_path: string;
+          p_user_id: string;
         };
         Returns: Json;
       };
