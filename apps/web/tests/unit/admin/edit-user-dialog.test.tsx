@@ -165,7 +165,10 @@ describe("EditUserDialog", () => {
     it("promotes again when the email goes back to the saved one", async () => {
       await demoteAndFailEmail();
       chooseRole("Admin");
+      type("Email", "not-an-email");
+      await waitFor(() => expect(screen.getByLabelText("Email")).toBeInvalid());
       type("Email", adminUser.email);
+      await waitFor(() => expect(screen.getByLabelText("Email")).toBeValid());
       save();
 
       await waitFor(() =>
