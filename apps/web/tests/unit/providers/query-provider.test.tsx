@@ -101,9 +101,9 @@ describe("QueryProvider when the account changes", () => {
     expect(mockReload).not.toHaveBeenCalled();
   });
 
-  it("lets the login form finish when it replaces the account, without reloading it", () => {
+  it.each(["/login", "/sign-up"])("lets the form on %s finish without a reload", (route) => {
     const client = openTabWithDataOf("maria");
-    nav.pathname = "/login";
+    nav.pathname = route;
     act(() => auth.emit?.("SIGNED_IN", session("carlos")));
 
     expect(mockReload).not.toHaveBeenCalled();

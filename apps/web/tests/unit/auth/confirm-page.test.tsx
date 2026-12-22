@@ -87,7 +87,11 @@ describe("/confirm page", () => {
     const [, form] = mockConfirmAction.mock.lastCall as [unknown, FormData];
     expect(form.get("token_hash")).toBe("hash");
     expect(mockLeavePage).toHaveBeenCalledExactlyOnceWith("/portal/dashboard");
-    expect(screen.getByRole("button")).toBeDisabled();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute(
+      "href",
+      "/portal/dashboard",
+    );
   });
 
   it("warns which account is open and that the link may replace it", async () => {
@@ -97,6 +101,15 @@ describe("/confirm page", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/signed in as maria@example\.com/i);
     expect(screen.getByRole("alert")).toHaveTextContent(/replaces/i);
     expect(mockVerifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("drops the warning once the link is confirmed", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.com" } }, error: null });
+    mockConfirmAction.mockResolvedValue({ destination: "/portal/dashboard" });
+    await openLink({ token_hash: "hash", type: "magiclink" });
+
+    await act(async () => fireEvent.click(screen.getByRole("button")));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows no warning when nobody is signed in", async () => {

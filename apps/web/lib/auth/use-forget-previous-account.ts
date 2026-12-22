@@ -4,7 +4,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { reportError } from "@/lib/observability";
 
-const LOGIN_FORM_ROUTE = "/login";
+const ROUTES_THAT_LEAVE_AFTER_SIGN_IN = ["/login", "/sign-up"];
 
 export function useForgetPreviousAccount(queryClient: QueryClient): void {
   const { refresh } = useRouter();
@@ -23,7 +23,8 @@ export function useForgetPreviousAccount(queryClient: QueryClient): void {
       if (event !== "SIGNED_OUT" && !accountLeft) return;
 
       const accountReplaced = accountLeft && userId !== null;
-      if (accountReplaced && window.location.pathname !== LOGIN_FORM_ROUTE) {
+      const formWillLeave = ROUTES_THAT_LEAVE_AFTER_SIGN_IN.includes(window.location.pathname);
+      if (accountReplaced && !formWillLeave) {
         window.location.reload();
         return;
       }

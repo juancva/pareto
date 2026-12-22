@@ -80,17 +80,22 @@ export default async function Page({
           <CardTitle className="text-2xl">Confirm it&rsquo;s you</CardTitle>
           <CardDescription>{copy.description}</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {signedInUser && (
-            <Alert>
-              <AlertDescription>
-                You are signed in as {signedInUser.email ?? "another account"}. If this link belongs
-                to a different account, continuing replaces that session. Continue only if you asked
-                for this link.
-              </AlertDescription>
-            </Alert>
-          )}
-          <ConfirmLinkForm buttonLabel={copy.button} fields={fields} />
+        <CardContent>
+          <ConfirmLinkForm
+            buttonLabel={copy.button}
+            fields={fields}
+            warning={
+              signedInUser && (
+                <Alert>
+                  <AlertDescription>
+                    You are signed in as {signedInUser.email ?? "another account"}. If this link
+                    belongs to a different account, continuing replaces that session. Continue only
+                    if you asked for this link.
+                  </AlertDescription>
+                </Alert>
+              )
+            }
+          />
         </CardContent>
       </Card>
     </AuthSplitLayout>
